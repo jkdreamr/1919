@@ -610,7 +610,8 @@ export function lighting(renderer,camera){
     },
     resize(width,height,quality,auto){
       // High and Ultra keep light above white for the shoulder and bloom.
-      const deep=quality>=2
+      const deep=quality>=2 && (renderer.extensions.has('EXT_color_buffer_float') ||
+        renderer.extensions.has('EXT_color_buffer_half_float'))
       const samples=deep?4:2
       const type=deep?T.HalfFloatType:T.UnsignedByteType
       if(target.samples!==samples || target.texture.type!==type || !quality) target.dispose()
