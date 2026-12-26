@@ -596,12 +596,12 @@ export class Battle {
     const yaw=p.slide?this.slideAngle:this.lastDirection
     const stride=dt*(p.slide?1.75+8*p.slide:p.speed)
     const {x,d}=p
-    if(stride) this.field.move(p,Math.sin(yaw)*stride,Math.cos(yaw)*stride)
+    const slopeScale=stride?this.field.move(p,Math.sin(yaw)*stride,Math.cos(yaw)*stride):1
     this.atCover=low && !p.slide && !p.jump && !!props[this.kind] && this.facingCover()
     p.cover+=(Number(this.atCover)-p.cover)*smooth
     p.y=1.57-.56*p.crouch+p.jump+p.cover*p.crouch*(.51*p.aim-.26)
     const travel=Math.hypot(p.x-x,p.d-d)
-    if((airborne || p.slide) && travel<stride-.0001){
+    if((airborne || p.slide) && travel<stride*slopeScale-.0001){
       // Lose the component that hit the obstacle, including on a glancing
       // slide. Don't store up speed to launch out of a wall on the next tick.
       this.lastDirection=Math.atan2(p.x-x,p.d-d)

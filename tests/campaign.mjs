@@ -578,6 +578,7 @@ for(const rate of [24,60,120]){
   assert.ok(low.p.y<1.04 && !low.p.slide)
   const slide=new Battle(new Field(),4,()=>{})
   for(let i=0;i<rate;i++) slide.tick(dt,run)
+  slide.field.elevation=(x,d)=>d*.25
   slide.tick(dt,{...run,crouch:true})
   assert.ok(slide.p.slide>0 && 1.57-slide.p.y<4*dt)
 }

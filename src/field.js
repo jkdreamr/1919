@@ -45,14 +45,16 @@ export class Field {
     return this.elevation?this.ground(b)-this.ground(a):0
   }
   move(p,dx,dd) {
+    let stride=1
     if(this.elevation){
       const slope=(this.elevation(p.x+dx,p.d+dd)-this.ground(p))/(Math.hypot(dx,dd)||1)
-      const stride=clamp(1-slope*.72,.55,1.05)
+      stride=clamp(1-slope*.72,.55,1.05)
       dx*=stride
       dd*=stride
     }
     if(this.open(p.x+dx,p.d)) p.x+=dx
     if(this.open(p.x,p.d+dd)) p.d+=dd
+    return stride
   }
   vaultLanding(p,angle,approach=0){
     const dx=Math.sin(angle),dd=Math.cos(angle)
