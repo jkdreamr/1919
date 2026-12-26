@@ -205,6 +205,15 @@ assert.equal(family.queue[0],openingLine,'Interrupted a voice lagging behind the
 family.playingLine=null
 family.update(1/60,idle)
 assert.notEqual(family.queue[0],openingLine,'Reply did not start when the line finished')
+assert.ok(family.locked && family.bite && !family.sharedRice)
+while(family.queue.length>2) family.skip()
+assert.ok(family.canShare)
+family.interact()
+assert.ok(!family.canShare && !family.sharedRice)
+for(let i=0;i<36;i++) family.update(1/60,idle)
+assert.ok(family.sharedRice && family.stage===0)
+family.skip()
+for(let i=0;i<55;i++) family.update(1/60,idle)
 assert.ok(family.queue.length && family.canInteract && !family.locked)
 assert.equal(family.stage,1)
 assert.ok(family.travelBlocked)
@@ -227,10 +236,12 @@ assert.match(sprint.raceResult,/You reached the fence first/)
 const fence=new Mission(build(0),0,()=>{},{stage:2,pose:[-1.6,15,0,0]})
 for(let i=0;i<40;i++) fence.update(1/60,{...idle,interact:true})
 assert.ok(fence.hold>0 && !fence.complete)
+assert.equal(fence.queue[0],fence.objective.lines[0])
 fence.update(1/60,idle)
 assert.equal(fence.hold,0)
 for(let i=0;i<73;i++) fence.update(1/60,{...idle,interact:true})
 assert.ok(fence.complete)
+assert.ok(!fence.queue.slice(1).includes(fence.objective.lines[0]))
 console.log('Patrol damage, concealment, crowd spacing, walk-and-talk and hold interactions passed')
 
 const lesson=new Mission(build(0),0,()=>{},{stage:4,pose:[1,35,.7,0]})
@@ -290,8 +301,9 @@ for(let frame=0;frame<95;frame++) cell.update(1/60,{...idle,interact:true})
 assert.deepEqual(signals.slice(3),[null,null,null])
 assert.ok(cell.complete && cell.queue[0].startsWith('Jun-seo|'))
 
-for(const activity of ['assist','bury','cover']){
+for(const activity of ['assist','bury','cover','fence']){
   const rig=hands(activity)
+  if(activity==='fence') rig.userData.pose({action:.5,knot:new Vector3(0,-.1,-.54)})
   rig.traverse(node=>{
     if(!node.isMesh) return
     node.geometry.computeBoundingSphere()

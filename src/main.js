@@ -3,7 +3,7 @@ import '@fontsource/noto-serif-kr/400.css'
 import './style.css'
 import {View} from './view.js'
 import {Vector3} from 'three'
-import {Mission} from './mission.js'
+import {Mission,fencePost} from './mission.js'
 import {Mountains} from './withdrawal.js'
 import {canSee} from './attention.js'
 import {Raid,raid} from './raid.js'
@@ -84,7 +84,7 @@ function screen(name,content='',style='panel'){
   $('black').style.transition=''
   $('black').style.opacity=0
   $('injury').style.opacity=0
-  if(!['loading','play','intro','memory','return'].includes(name)&&document.pointerLockElement) document.exitPointerLock()
+  if(!['loading','play','memory','return'].includes(name)&&document.pointerLockElement) document.exitPointerLock()
 }
 const btn=(label,action,extra='')=>'<button data-do="'+action+'" '+extra+'>'+label+'</button>'
 const back=(target='back')=>btn('Back',target,'class="back"')
@@ -156,7 +156,7 @@ function frontMenu(){
     back(),'panel battles')
 }
 function pause(){
-  if(!['loading','intro','play','memory','return'].includes(mode)) return
+  if(!['loading','play','memory','return'].includes(mode)) return
   pausedFrom={mode,elapsed}
   sound.pause(true)
   pauseMenu()
@@ -204,7 +204,7 @@ function page(name){
   if(name==='home') return home()
   if(name==='back') return pausedFrom?pauseMenu():home()
   if(name==='resume'){
-    if(pausedFrom.mode==='loading') prepareScene(entryMode)
+    if(pausedFrom.mode==='loading') prepareScene()
     else screen(pausedFrom.mode)
     elapsed=pausedFrom.elapsed
     pausedFrom=null
@@ -428,12 +428,11 @@ function formatTime(t){
 }
 // Compile the opening view behind the chapter card. Dialogue, movement
 // and scored time start together on the first playable frame.
-let entryMode,firstDraw
+let firstDraw
 function market(afterRaid=false){
   start(0,{stage:5,pose:[0,38.5,-.49,0]},[],undefined,afterRaid)
 }
-function prepareScene(next){
-  entryMode=next
+function prepareScene(){
   firstDraw=false
   let place='Loading',title=game.chapter.name,brief=''
   if(game.opening && !game.stage){
@@ -469,7 +468,7 @@ function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,ir
     game.bestPace=pace
   }
   hit=0
-  prepareScene('play')
+  prepareScene()
   capture()
 }
 function saveOpening(){
@@ -600,7 +599,7 @@ function start(index,save,invited,destination,afterRaid=false){
   game.difficulty=options.difficulty
   sound.house(game.inHouse)
   hit=0
-  prepareScene(!save && index===0?'intro':'play')
+  prepareScene()
   capture()
 }
 function speakerMix(actor){
@@ -742,7 +741,8 @@ function hud(dt){
   const lookout=patrol?.find(a=>game.field.visible(p,a,p.y,1.3))||patrol?.[0]
   const post=game.roadHold!=null && game.round===2?game.chapter.steps[3]:null
   const tactical=lookout||game.runner||game.bonus||game.firingPosition||post
-  const target=game.front?game.escapePoint||game.marker:game.escortBehind?companion:step.waves?tactical||game.target:step
+  const objective=step.event==='fence'?fencePost:step
+  const target=game.front?game.escapePoint||game.marker:game.escortBehind?companion:step.waves?tactical||game.target:objective
   const waiting=!game.canInteract
   let task=waiting?'':step.title
   if(game.race) task='Race Eun-ji to the fence'
@@ -872,7 +872,8 @@ function hud(dt){
   }
   if(game.race) hint='Hold Shift to run · '+(game.clock-game.raceStart).toFixed(1)+' s'
   if(game.index===0 && game.stage===5 && !game.complete){
-    hint='Tomorrow we march for independence · Take the copies from Min-jae'
+    hint=game.near?'Police are watching · Hold C to hide the copies as you take them':
+      'Tomorrow we march for independence · Take the copies from Min-jae'
   }else if(game.index===0 && step.event==='papers' && game.complete){
     hint='Hold C to hide the declaration from the police'
   }
@@ -971,6 +972,7 @@ function hud(dt){
     gate:'Leave the village',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
   const prompt=actions[step.event]||step.title
   let action=game.near&&!waiting&&!step.approach?(game.holdDuration?'Hold E':'E')+'  ·  '+prompt:''
+  if(game.canShare) action='E  ·  Share your rice with Mother'
   if(game.mountain && game.action) action=(game.action.time?'Hold E':'E')+'  ·  '+game.action.title
   if(game.readingPacket){
     if(game.unfoldAt==null) action='E  ·  Open the packet'
@@ -1048,7 +1050,7 @@ function hud(dt){
 }
 const down=code=>Number(keys.has(code))
 function look(dx,dy){
-  if(mode!=='play'||(game.locked&&!(options.still&&(game.index===3||game.objective?.event==='goodbye')))) return
+  if(mode!=='play'||(game.locked&&!game.atBreakfast&&!(options.still&&(game.index===3||game.objective?.event==='goodbye')))) return
   const p=game.p
   p.yaw+=dx
   p.pitch=clamp(p.pitch-dy,-1.42,1.42)
@@ -1097,12 +1099,11 @@ document.addEventListener('keydown',e=>{
   if(e.repeat) return
   if(e.code==='KeyM'&&(mode==='play'||mode==='map')) return page(mode==='map'?'resume':'map')
   if(e.key==='Escape'||e.code==='KeyP'){
-    if(['loading','play','intro','return','memory'].includes(mode)) pause()
+    if(['loading','play','return','memory'].includes(mode)) pause()
     else if(mode==='paused'||mode==='map') page('resume')
     else if(menu.querySelector('.back')) menu.querySelector('.back').click()
     return
   }
-  if(mode==='intro'&&e.code==='KeyF') elapsed=10
   if(mode!=='play') return
   keys.add(e.code)
   if(game.choosing){
@@ -1196,29 +1197,12 @@ function frame(now){
       elapsed+=dt
       return requestAnimationFrame(frame)
     }
-    screen(entryMode)
-    if(entryMode==='intro') $('black').style.opacity=1
+    screen('play')
     dt=0
   }
   time+=dt
   elapsed+=dt
-  if(mode==='intro'){
-    if(sound.pendingLine && elapsed<2 && game.voiceWait<1.5){
-      elapsed-=dt
-      game.voiceWait+=dt
-    }
-    $('black').style.opacity=elapsed<1.9?1:0
-    subtitle(game.queue[0])
-    const introLength=Math.max(2.65,(recordings[game.queue[0]?.split('|')[1]]?.[1]||0)+.16)
-    if(!options.still&&game.index===0){
-      const rise=clamp((elapsed-1.9)/(introLength-1.9),0,1)
-      game.p.y=.94+.63*rise*rise*(3-2*rise)
-    }
-    if(elapsed>=introLength && (!sound.line || elapsed>=introLength+5 || elapsed>=10)){
-      if(game.queue.length) game.skip()
-      screen('play')
-    }
-  }else if(mode==='play') tick(dt)
+  if(mode==='play') tick(dt)
   else if(mode==='memory'){
     subtitle(chapters[0].steps[3].lines[0])
     $('black').style.opacity=elapsed>5?1:0
@@ -1232,7 +1216,7 @@ function frame(now){
     game.clock+=dt
     sound.rain=rainfall(game.index,game.clock)
   }
-  if(['intro','play','memory','return'].includes(mode)) view.render(game,time,dt)
+  if(['play','memory','return'].includes(mode)) view.render(game,time,dt)
   requestAnimationFrame(frame)
 }
 async function launch(){

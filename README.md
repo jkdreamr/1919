@@ -64,7 +64,7 @@ Hold C facing a low crate to duck behind it. Keep C held and aim with right mous
 
 Move with WASD and hold Shift to sprint. Press Space to jump or vault a low fence or single crate. In The Broken Line and The Rear Guard, the F prompt shows how many opponents remain. Press F to start the next wave early and refill focus. Any remaining opponents stay in the fight. The victory screen shows your time and result for each leg.
 
-At breakfast, press E to eat. Meet Eun-ji outside for a race and hold E at the fence to finish the repair. At the chalkboard, follow the gold strokes with S and D or hold E for help. You can keep walking during ordinary conversations. Tap F for the next line or hold F to skip the exchange. In the procession, hold left mouse near the three marked marchers to signal them to turn back.
+At breakfast, press E to eat. You can look around the table and press E again when Eun-ji speaks to offer Mother some rice. Jun-seo shares it himself if you wait. Meet Eun-ji outside, press E to race her and sprint toward Father. Face the loose rail and hold E to tie it. At the chalkboard, follow the gold strokes with S and D or hold E for help. You can keep walking during ordinary conversations. Tap F for the next line or hold F to skip the exchange. In the procession, hold left mouse near the three marked marchers to signal them to turn back.
 
 In campaign battles, press G when prompted to bring in the next wave early and refill focus. Surviving enemies stay in the fight. If you have squadmates, they give you five seconds of covering fire.
 

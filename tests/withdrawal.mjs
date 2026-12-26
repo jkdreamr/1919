@@ -74,7 +74,6 @@ reach(point(0,84))
 use()
 game=resume(save)
 assert.equal(game.rosterSaved,true)
-const withRegister=save
 game=resume(beforeRegister)
 game.clock=game.fireAt
 game.update(1/30,idle)

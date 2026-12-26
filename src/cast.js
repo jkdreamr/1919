@@ -2595,6 +2595,10 @@ function riceBowl(detailed=false, empty=false){
     [-.049,.051,.051],[-.056,.032,.032]
   ],24)
   if(empty) return bowl
+  return fillRice(bowl)
+}
+
+function fillRice(bowl){
   bowl.oval(0xf2dec2,0,-.008,0,.073,.02,.073,20)
   const grains=30
   const tilt=new THREE.Quaternion()
@@ -3662,7 +3666,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const boot={side}
     return { upper, lower, arm, poseSleeve, leg, shin, foot, side, pouch, boot }
   })
-  let bowl, spoon, overcoat
+  let bowl, spoon, overcoat, sharedPortion
   const footing={armed,feet:limbs.map(limb=>limb.boot)}
   const {prop,tip,bolt,rounds}=armed?fieldRifle(torso,material,cache):{}
   if(role==='lee'){
@@ -3681,7 +3685,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     overcoat=wool.mesh(torso,material,'Overcoat')
   }
   if(['mother','sister','mentor','lee'].includes(role)){
-    bowl=riceBowl().mesh(torso,material,'Rice')
+    bowl=riceBowl(false,role==='mother').mesh(torso,material,'Rice')
+    if(role==='mother') sharedPortion=fillRice(new Batch()).mesh(bowl,material,'Shared rice')
     const utensil=new Batch()
     utensil.line(brass,[.055,0,.026],[-.095,0,-.09],.006)
     utensil.oval(brass,-.103,0,-.096,.025,.007,.023)
@@ -3803,7 +3808,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const soreSide=supportedWalk>.01?-partnerSide:impact?-Math.sign(impact.side || 1):bias>0?1:-1
     const wince=guard*stride*smooth(soreSide*sin(cycle-.68),-.15,.94)
     const follow=1-Math.exp(-elapsed*6)
-    work+=(Number(working&&!listening)-work)*follow
+    work+=(Number(working&&(!listening||role==='father'))-work)*follow
     handTalk+=(Number(!!speaking)-handTalk)*follow
     // A street speaker can switch to "listening" in every silent gap
     // in the recording. Don't acknowledge a new turn on every syllable.
@@ -3822,6 +3827,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const offer=serving?.5+.5*sin(time*2.1):0
     const spoonX=.09+.05*(1-bite),spoonY=.244+.345*bite+.08*offer,spoonZ=.41-.15*bite+.1*offer
     if(bowl){
+      if(sharedPortion) sharedPortion.visible=!serving
       spoon.visible=bowl.visible=meal>.08
       spoon.rotation.x=.28*(1-bite)
       spoon.scale.setScalar(meal)
@@ -4768,7 +4774,9 @@ function breakfast(root,left,right){
 
   const target=v(),offset=v()
   const duration=3.35
-  root.userData.pose=({time,action})=>{
+  root.userData.pose=({time,action,breakfast,sharing=0})=>{
+    // Pause after the first spoonful while the family talks.
+    if(breakfast) action=Math.min(action,duration-.04)
     const bites=Math.floor(action/duration)
     const cycle=action-bites*duration
     const lift=smooth(cycle,.91,1.92)*(1-smooth(cycle,2.12,3.25))
@@ -4792,6 +4800,14 @@ function breakfast(root,left,right){
     right.rotation.set(.22-.17*scoop-.043*arc,-.145+.08*lift-.06*arc,.16+.125*scoop+.09*lift)
     offset.copy(spoon.position).applyQuaternion(right.quaternion)
     right.position.copy(target).sub(offset)
+    if(sharing){
+      const offer=smooth(sharing,0,.62)
+      left.position.x-=offer*.095
+      left.position.z-=offer*.21
+      left.position.y-=offer*.075
+      right.position.y-=offer*.23
+      root.position.y=-.36*smooth(sharing,.63,.86)
+    }else root.position.y=0
 
     const serving=smooth(cycle,.62,.83)*(1-smooth(cycle,1.85,2.04))
     bite.visible=serving>0
@@ -4854,9 +4870,9 @@ function activityHands(kind,flag){
   const {root,material}=rig(kind,true)
   const open=kind==='bury'||kind==='cover'
   const paper=['papers','statement','dispatch'].includes(kind)
-  const leftPose=kind==='meal'?'cup':paper?'pinch':open?'open':'grip'
+  const leftPose=kind==='meal'?'cup':paper||kind==='fence'?'pinch':open?'open':'grip'
   const left=handShape(root,material,-1,leftPose)
-  const rightPose=kind==='meal'?'spoon':kind==='statement'?'pinch':open||kind==='assist'?'open':'grip'
+  const rightPose=kind==='meal'?'spoon':kind==='statement'||kind==='fence'?'pinch':open||kind==='assist'?'open':'grip'
   const right=handShape(root,material,1,rightPose)
   if(kind==='statement'){
     statement(root,left,right)
@@ -5019,16 +5035,29 @@ function activityHands(kind,flag){
   }else if(kind==='aid'){
     dressWound(root,material,left,right)
   }else{
-    const band=new Batch()
-    for(let i=0;i<3;i++) band.line(0xb99254,[-.14,.006*i,0],[.14,.006*i,0],.005)
-    const strip=band.mesh(root,material,'Binding')
-    root.userData.pose=({action})=>{
-      const spread=.105+.115*action
-      const y=-.17+.06*sin(action*PI)
-      left.position.set(-spread,y,-.39)
-      right.position.set(spread,y,-.39)
-      strip.position.set(0,y,-.39)
-      strip.scale.x=spread/.14
+    const cords=[left,right].map(hand=>{
+      const braid=new Batch()
+      for(let i=-1;i<=1;i++) braid.line(0xc29a62,[0,.003*i,0],[0,.003*i,1],.0036)
+      return {hand,cord:braid.mesh(root,material,'Binding')}
+    })
+    root.userData.pose=({action,knot})=>{
+      const reach=smooth(action,0,.28)
+      const release=smooth(action,1,1.39)
+      const pull=smooth(action,.63,.97)
+      const twist=sin(PI*smooth(action,.21,.76))
+      const low=.23*(1-reach)+.29*release
+      const x=knot.x*.69,y=knot.y*.72-.048-low
+      left.position.set(x-.089-.10*pull,y-.03*twist,-.394+.086*pull)
+      right.position.set(x+.11-.056*twist+.073*pull,y+.069*twist,-.411+.113*pull)
+      left.rotation.set(-.18,.24,-.32+.36*pull)
+      right.rotation.set(-.26,-.36-.54*twist,.22-.76*twist)
+      for(const {hand,cord} of cords){
+        cord.visible=release<.32
+        cord.position.copy(hand.position)
+        cord.lookAt(knot)
+        cord.scale.z=cord.position.distanceTo(knot)*(1-smooth(release,0,.32))
+        hand.userData.flex(reach*(1-release))
+      }
     }
   }
   return root

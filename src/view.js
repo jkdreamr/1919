@@ -12,6 +12,7 @@ import {countrysideLife} from './nature.js'
 import {atmosphere,flashTexture} from './atmosphere.js'
 import {deck} from './relief.js'
 import {register} from './mountains.js'
+import {fencePost} from './mission.js'
 
 function timberGate(scene,tex){
   const gate=new T.Group()
@@ -158,13 +159,16 @@ function fenceBinding(scene){
     wrap.rotation.x=Math.PI/2+.06*Math.sin(i)
     binding.add(wrap)
   }
-  binding.position.set(-3.3,.748,-15.5)
+  binding.position.set(fencePost.x,.748,-fencePost.d)
   scene.add(binding)
   return game=>{
     const tying=game.objective?.event==='fence'
     const progress=tying&&!game.complete?game.hold/game.holdDuration:1
     binding.visible=tying||game.stage>2||game.menuBackdrop
-    binding.children.forEach((wrap,i)=>wrap.visible=progress*6>i)
+    binding.children.forEach((wrap,i)=>{
+      wrap.visible=progress*6>i
+      wrap.scale.setScalar(1+.26*clamp(i+1-progress*6,0,1))
+    })
   }
 }
 
@@ -1130,8 +1134,9 @@ export class View {
       const x=a.x-p.x,d=a.d-p.d
       const range=Math.hypot(x,d)
       const inView=range<9 || x*forwardX+d*forwardD>range*cone-3
-      const nearClip=game.mountain && a.side===1 && !a.watch ? .88 : .59
-      const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=nearClip||!a.hp||a.side<0)
+      // Stay inside the closest separation allowed by spaceActors, including
+      // shoulder-supported fighters passing the player on the mountain road.
+      const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=.59||!a.hp||a.side<0)
       const entry=this.actors.get(a)
       if(!visible){
         a.headOffset=null
@@ -1408,6 +1413,7 @@ export class View {
     if(game.signalTime && !game.canWhistle) kind=game.front.prop
     else if(game.helpTime) kind=game.bonus?.bell?'answer':'aid'
     else if(meal) kind='meal'
+    else if(event==='fence' && game.complete) kind='fence'
     else if(game.statementAt!=null) kind='statement'
     else if(event==='goodbye' && game.clock-game.coveredAt<1.7) kind='cover'
     else if(game.refuge && game.clock-game.offeredAt<1.7) kind='assist'
@@ -1558,6 +1564,7 @@ export class View {
     }
     if(kind==='answer') model.position.y=game.bonus?.bell?-.055*game.knockMotion:0
     let action=game.interactionTime||0
+    if(kind==='fence' && game.complete) action=1+game.interactionTime
     if(game.hold) action=game.hold/game.holdDuration
     if(game.helpTime) action=game.helpTime
     if(kind==='aid' && game.signalTime) action=game.signalTime
@@ -1578,8 +1585,20 @@ export class View {
       palm.y=clamp(palm.y,-.6,-.16)
       palm.z=clamp(palm.z,-.74,-.31)
     }
+    // Reproject the knot into the hands' separate field of view.
+    let knot
+    if(kind==='fence'){
+      knot=new T.Vector3(fencePost.x+.08,.8,-fencePost.d).project(this.camera)
+      knot.z=0
+      knot.unproject(this.viewCamera)
+      knot.multiplyScalar(-.54/knot.z)
+      knot.x=clamp(knot.x,-.5,.5)
+      knot.y=clamp(knot.y,-.48,.38)
+    }
     model.userData.pose({
+      knot,
       time:t,action,pass,dressing,clasp:this.clasp,knock:game.knockMotion,lesson:game.lesson,kneelSide:game.kneelSide,
+      breakfast:game.atBreakfast,sharing:game.atBreakfast && game.shareAt!=null?game.clock-game.shareAt:0,
       unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),
       lift:game.flagLift||game.signalTime||0,walk:pose.walk,crouch:p.crouch,aim:p.aim,
       fire:p.fire,reload:pose.reload,sprint:p.sprint,swap:pose.swap,
@@ -1622,8 +1641,8 @@ export class View {
     const tying=!!game.hold && game.objective?.event==='fence'
     this.binding?.(game)
     const ringing=game.bonus?.bell && game.helpTime
-    if((tying||ringing) && motion){
-      const post=ringing?alarmBell:{x:-3.3,d:15.5}
+    if((tying && game.hold<.75 || ringing) && motion){
+      const post=ringing?alarmBell:fencePost
       const angle=bearing(p,post)-p.yaw
       const ease=1-Math.exp(-dt*6)
       p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
@@ -1654,7 +1673,7 @@ export class View {
       p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
       p.pitch+=(Math.atan2(.34-c.position.y,distance(p,focus))-p.pitch)*ease
     }
-    if(motion && (this.index===0 && event==='meal'||event==='rest'&&game.wait>0)){
+    if(motion && (game.atBreakfast && game.interactionTime<.52 || event==='rest'&&game.wait>0)){
       const focus=event==='rest'?{x:-2,d:39.2}:{x:-.64,d:1.6}
       const angle=bearing(p,focus)-p.yaw
       const ease=1-Math.exp(-dt*5)

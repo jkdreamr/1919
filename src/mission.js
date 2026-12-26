@@ -17,7 +17,7 @@ const patrolSize=3
 const unhurried=new Set(['answer','report','rest','dispatch','defend','aftermath'])
 const guardFall=point(-1.03,22)
 const fenceFinish=point(-1.53,16)
-const fencePost=point(-3.3,15.5)
+export const fencePost=point(-3.3,15.5)
 // Flag bearers closest to the gap in the procession, in walking order.
 const signalRows=[7,14,21]
 const runnerRoute=[point(5.9,32),point(8.6,42.5)]
@@ -204,7 +204,7 @@ export class Mission extends Chapter {
     }
     if(!this.stage){
       this.say(this.chapter.intro)
-      this.walkAndTalk=index!==0
+      this.walkAndTalk=true
     }
     this.activate()
     spaceActors(this)
@@ -245,6 +245,16 @@ export class Mission extends Chapter {
   }
   get canInteract(){
     return !this.vault && !this.complete && (!this.busy||this.walkAndTalk)
+  }
+  get atBreakfast(){
+    return this.index===0 && this.stage===0 && this.complete
+  }
+  get canShare(){
+    return this.atBreakfast && this.bite && this.queue.length===2 && this.shareAt==null
+  }
+  shareBowl(){
+    this.shareAt=this.clock
+    this.emit('ceramic',point(-1.3,1.5))
   }
   get canPush(){
     // Leave time for families to cross, and keep the last chance to reach
@@ -556,6 +566,10 @@ export class Mission extends Chapter {
     if(!this.complete) return
     const event=this.objective.event
     const remaining=this.queue.length
+    if(this.atBreakfast && remaining===1){
+      if(this.shareAt==null) this.shareBowl()
+      this.wait=Math.max(this.wait,.86)
+    }
     if(event==='remember' && !remaining) this.lesson=new Lesson(true)
     if(event==='goodbye'){
       if(remaining===4) this.coveredAt=this.clock
@@ -812,6 +826,10 @@ export class Mission extends Chapter {
     this.swap=this.reload=0
   }
   interact(){
+    if(this.canShare){
+      this.shareBowl()
+      return
+    }
     if(this.readingPacket){
       // The player can unfold the statement themselves, then rejoin the fight.
       if(this.unfoldAt==null){
@@ -847,6 +865,14 @@ export class Mission extends Chapter {
     }
     // Fast players reach the next speaker before the previous exchange ends.
     // Use shorter, self-contained takes so speech stays near its source.
+    if(this.index===0 && step.event==='walk'){
+      this.queue.splice(1)
+      return this.challenged?[step.lines[1]]:step.lines.slice(0,2)
+    }
+    if(step.event==='fence'){
+      this.queue.splice(1)
+      return step.lines.slice(1)
+    }
     if(!this.queue.length) return step.lines
     const current=this.queue[0]
     if(step.event==='alarm') this.queue.splice(1)
@@ -856,24 +882,13 @@ export class Mission extends Chapter {
       if(step.event==='knock') return step.lines.slice(-2)
     }
     if(this.index===0){
-      const [meal,walk,,fields,market]=this.chapter.steps
-      if(step.event==='walk'){
-        if(current===meal.lines[0]) this.queue.splice(1)
-        return walk.lines.slice(2)
-      }
-      if(step.event==='fence'){
-        if(meal.lines.includes(current)) this.queue.splice(meal.lines.length-meal.lines.indexOf(current))
-        else if(current===walk.lines[0]) this.queue.splice(2)
-        else if(current===walk.lines[1]) this.queue.splice(1)
-        return step.lines.slice(0,1)
-      }
+      const [,,,fields,market]=this.chapter.steps
       if(step===fields){
-        const exchange=[meal,walk].find(scene=>scene.lines.includes(current))
-        this.queue.splice(exchange?exchange.lines.length-exchange.lines.indexOf(current):1)
+        this.queue.splice(1)
         return step.lines
       }
       if(step===market){
-        if(!fields.lines.includes(current)) this.queue.splice(current===walk.lines[3]?2:1)
+        if(!fields.lines.includes(current)) this.queue.splice(1)
         else if(current===fields.lines[0]) this.queue.splice(2)
         return market.lines
       }
@@ -881,7 +896,7 @@ export class Mission extends Chapter {
         this.queue.splice(current===fields.lines[0]?2:1)
         return [step.lines[0],step.lines[3]]
       }
-      if(step.event==='gate'){
+      if(step.event==='gate' && this.chapter.steps[5].lines.includes(current)){
         const name=this.chapter.steps[5].lines[3]
         this.queue.splice(current===fields.lines[0]?2:1)
         if(current!==name) this.queue.push(name)
@@ -936,7 +951,6 @@ export class Mission extends Chapter {
             this.sharedRice=true
           }
           else {
-            this.wait=3.6
             play('ceramic',point(-.9,1))
           }
         }
@@ -945,7 +959,6 @@ export class Mission extends Chapter {
           this.say([chapters[0].steps[0].lines[4]])
           this.emit('ceramic',point(-.9,1))
         }
-        play('click')
         break
       case 'walk':
         this.follow=true
@@ -1268,6 +1281,8 @@ export class Mission extends Chapter {
     this.locals=neighborhood(this,dt)
     for(const routine of this.routines) routine(dt)
     for(const a of this.people){
+      // Keep his torso turned toward the rail even as he speaks to Jun-seo.
+      if(a===this.tags.father && a.working && this.objective.event==='fence') continue
       if(a.partner && !a.seated && !a.walk && a.hp && a.partner.hp && canSee(this,a,a.partner)){
         a.yaw=bearing(a,a.partner)
       }
@@ -1412,10 +1427,11 @@ export class Mission extends Chapter {
         const ease=1-Math.exp(-dt*4)
         this.field.move(this.p,(friend.x+this.kneelSide*.98-this.p.x)*ease,(friend.d+.63-this.p.d)*ease)
       }
-      if(this.index===0 && this.objective.event==='meal' && this.interactionTime>=1.65 && !this.bite){
+      if(this.atBreakfast && this.interactionTime>=1.65 && !this.bite){
         this.bite=true
         this.emit('ceramic',point(-.9,1))
       }
+      if(this.atBreakfast && this.clock-this.shareAt>=.5) this.sharedRice=true
       if(this.objective.event==='pouch' && this.interactionTime>=1.7){
         this.kind='pouch'
         this.foundPouch=true
@@ -1487,7 +1503,15 @@ export class Mission extends Chapter {
       }
       this.knockTime=answering?0:(time+dt)%4.8
     }
+    if(this.objective.event==='fence' && !this.complete && !this.fatherCalled &&
+        distance(this.p,fencePost)<5 && canSee(this,this.p,this.tags.father)){
+      this.fatherCalled=true
+      this.walkAndTalk=true
+      this.queue.splice(1)
+      this.say(this.objective.lines.slice(0,1))
+    }
     if(this.holdDuration && this.canInteract && this.near && input.interact){
+      if(this.objective.event==='fence' && !this.hold) this.emit('wood',fencePost)
       this.hold+=dt
       if(this.hold>=this.holdDuration) this.finish()
     }else this.hold=0
@@ -1513,7 +1537,17 @@ export class Mission extends Chapter {
           this.outside=distance(t.sister,this.objective)<=.2
           t.sister.dest=this.outside?null:this.objective
         }
-        if(this.queue.length<=1) this.sharedRice=true
+        // Call the race as she reaches the door. Save the longer chalk
+        // exchange for players who linger outside.
+        if(!this.challenged && !this.queue.length && t.sister.d>2.25 &&
+            distance(t.sister,this.p)<4.5 && canSee(this,this.p,t.sister)){
+          this.challenged=true
+          this.walkAndTalk=true
+          this.say(this.objective.lines.slice(0,1))
+        }else if(this.challenged && !this.askedForChalk && !this.queue.length && this.near){
+          this.askedForChalk=true
+          this.say(this.objective.lines.slice(2))
+        }
       }
       if(this.stage>1) this.sharedRice=true
       // Min-jae can finish his warning on the way to the gate. Keep the
@@ -1663,7 +1697,7 @@ export class Mission extends Chapter {
   get locked(){
     return !!this.lesson||this.sit||this.complete&&(['road','goodbye'].includes(this.objective?.event)||
       this.objective?.event==='rest' && (!this.destination || this.wait>0) ||
-      this.index===0&&this.objective?.event==='meal'&&this.wait>0||
+      this.atBreakfast && (this.wait>0 || this.queue.length>1) ||
       this.index===3&&['meal','pouch','bury'].includes(this.objective?.event)&&this.wait>0)
   }
 }

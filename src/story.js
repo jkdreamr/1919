@@ -49,46 +49,46 @@ export const chapters=[
     name:'When the World Was Still Ours',part:'Prologue',date:'Early 1919  ·  Korea',
     context:'Japan annexed Korea in 1910. The colonial government placed restrictions on assembly, speech and the press.',
     start:[.53,-1.84,-.27,-.16],
-    intro:['Sun-hee|준서야, 일어나. 밥 다 식겠다.|Jun-seo. Up you get. Breakfast is getting cold.'],
+    intro:['Sun-hee|준서야, 어서 와서 밥 먹어.|Jun-seo, come eat!'],
     steps:[
       go('Sit down for breakfast',-.85,1,[
-        'Sun-hee|그릇 좀 이리 줘 봐. 누룽지 긁어 줄게.|Pass your bowl. I saved you the crust from the bottom.',
-        'Jun-seo|어머니 건요?|What about yours, Mother?',
-        'Sun-hee|난 벌써 먹었어.|I already ate.',
-        'Eun-ji|거짓말. 아까 물만 드셨어.|She didn’t. She only had water.',
-        'Jun-seo|그럼 반씩 먹어요.|Then we’ll have half each.'
+        'Sun-hee|준서야, 누룽지 좀 먹어 봐.|Jun-seo, try some of the crisp rice.',
+        'Jun-seo|어머니는요?|What about you, Mother?',
+        'Sun-hee|난 벌써 먹었지.|I’ve already eaten.',
+        'Eun-ji|아닌데? 엄마 아까 물밖에 안 마셨잖아.|No you haven’t! You only had water, Mama.',
+        'Jun-seo|그럼 저랑 나눠 먹어요.|Then share mine, Mother.'
       ],'meal'),
       go('Meet Eun-ji outside',1.35,5.4,[
-        'Eun-ji|오빠, 나랑 장에 가자. 혼자 가면 또 길 잃어.|Come to the market with me. You’ll get lost again on your own.',
-        'Jun-seo|누가 길을 잃었는데?|Who was it that got lost?',
-        'Eun-ji|이 주머니에 분필 넣어도 돼?|Can I keep chalk in this pouch you gave me?',
-        'Jun-seo|선생님이 되려면 분필 한 개로 되겠어?|Will one stick be enough when you’re a teacher?',
-        'Eun-ji|반으로 쪼개면 두 개잖아.|Break it in half. Then I have two.'
+        'Eun-ji|아버지한테 먼저 가기!|Race you to Father!',
+        'Jun-seo|야, 같이 가!|Hey, wait for me!',
+        'Eun-ji|오빠, 나 오늘 분필 사 줘.|Will you buy me some chalk today?',
+        'Jun-seo|우리 선생님, 하나면 돼?|One stick enough, Teacher Han?',
+        'Eun-ji|응! 반으로 쪼개면 두 개잖아.|Yes! Break it in half and I’ve got two.'
       ],'walk'),
       go('Help Father tie up the fence',-2.68,16,[
-        'Dae-hyun|여기 좀 잡아라. 그래, 거기.|Hold that end for me. There.',
-        'Dae-hyun|면사무소에서 또 땅을 재러 온단다.|The district office is sending men to measure our land again.',
+        'Dae-hyun|여기 좀 잡아 주렴.|Hold this for me.',
+        'Dae-hyun|또 우리 땅을 재러 온다는구나.|They’re coming to measure our land again.',
         'Jun-seo|작년에도 쟀잖아요.|They measured it last year.',
-        'Dae-hyun|네가 물려받을 때도 우리 땅이면 좋겠다.|I’d like it to still be ours when I leave it to you.'
+        'Dae-hyun|이 땅은 너한테 물려줘야 하는데…|I wanted to leave this land to you…'
       ],'fence'),
       approach('Walk the fields with Eun-ji',1.1,25,[
-        'Eun-ji|오빠, 우리나라가 다시 우리 것이 되면 뭐 할 거야?|Brother, what will you do when our country belongs to us again?',
-        'Jun-seo|그때도 너랑 밥 먹고 살겠지.|I suppose I’ll still be eating meals with you.',
-        'Eun-ji|그럼 그때는 오빠가 설거지해.|Then you can wash the dishes.'
+        'Eun-ji|오빠, 우리나라를 되찾으면 뭐 할 거야?|What will you do when we get our country back?',
+        'Jun-seo|너랑 밥 먹어야지.|Have dinner with you.',
+        'Eun-ji|그럼 설거지는 오빠가 해!|Then you’re doing the dishes!'
       ]),
       go('Get chalk at the red awning',2.32,36,[
-        'Shopkeeper|값은 됐다. 네가 내 이름 쓰는 법이나 가르쳐 줘.|Keep your coin. Teach me to write my name instead.',
-        'Jun-seo|오늘은 저랑 같이 써 보세요. 내일부턴 은지가 선생님이에요.|Write it with me today. Tomorrow Eun-ji takes over.',
-        'Shopkeeper|쉿. 순사가 온다.|Quiet. The police are coming.'
+        'Shopkeeper|돈은 됐어. 내 이름 쓰는 법이나 가르쳐 줘.|Keep your money. Teach me to write my name instead.',
+        'Jun-seo|같이 써 봐요. 내일은 은지가 가르쳐 줄 거예요.|Let’s write it together. Tomorrow Eun-ji can teach you.',
+        'Shopkeeper|쉿, 순사다.|Shh! A policeman.'
       ],'patrol'),
       go('Meet Min-jae at the blue awning',-1.94,42,[
-        'Min-jae|서울에서 독립 선언서를 읽을 거래. 여기서도 사람들이 모일 거야.|They’re going to read a declaration of independence in Seoul. People here are gathering too.',
+        'Min-jae|내일 서울에서 독립 선언서를 읽는대. 우리도 모이자.|They’re reading the declaration of independence in Seoul tomorrow. Let’s gather here, too.',
         'Jun-seo|아버지가 아시면 난리 나.|Father would have a fit.',
-        'Min-jae|나도 혼자 가긴 겁나서 그래.|It’s just that I’m scared to go alone.',
+        'Min-jae|나도 혼자 가긴 무서워.|I’m scared to go alone, too.',
         'Min-jae|필요하면 내 이름 대. 박민재. 석 자면 돼.|If they ask who brought you, give them my name. Park Min-jae. Three syllables.'
       ],'papers'),
       go('Carry the declaration through the gate',0,61,[
-        'Eun-ji|오빠, 내일 아침엔 깨워 줘. 늦으면 안 돼.|Wake me up early tomorrow. I can’t be late.',
+        'Eun-ji|오빠, 내일 꼭 깨워 줘. 나도 갈래.|Wake me tomorrow, please. I want to go too.',
         'Jun-seo|알았어, 한 선생님.|Yes, Teacher Han.'
       ],'gate')
     ]
