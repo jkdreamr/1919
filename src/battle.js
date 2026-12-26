@@ -165,6 +165,7 @@ export class Battle {
     }
     if(!best) return
     const {fighter,spot,side}=best
+    if(fighter.mind) fighter.mind.ordered=null
     fighter.command={...spot,until:clock+12,target}
     fighter.waypoint=null
     this.flanker=fighter
@@ -183,6 +184,7 @@ export class Battle {
     let responding=0
     for(const a of this.people){
       if(a.side!==1 || !a.hp || a.hidden || a.shelter || a===this.retreating || distance(a,p)>15) continue
+      if(a===this.flanker && a.command?.target!==chosen) continue
       if(distance(a,chosen)>30 || !this.field.visible(a,chosen,1.55,1.3-chestDrop(chosen))) continue
       a.mind??=recruit(a)
       a.mind.ordered=chosen
