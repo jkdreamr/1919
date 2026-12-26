@@ -2,6 +2,7 @@ import {Field,random,point} from './field.js'
 import {graniteSolid} from './coverGranite.js'
 import {cellFront,gateHardware} from './cellBlock.js'
 import {supplyCases,tentSupplies,kettleRig,hearth,passBridge} from './camp.js'
+import {mountains} from './mountains.js'
 import {countryside,halfSize,coveredRoof,marketStand,doorstep} from './districts.js'
 
 export const alarmBell=point(-4.8,57)
@@ -36,6 +37,7 @@ function corridorShot(x,d,y,vx,vd,vy,limit,impact){
 
 // The collision map and the static art share this single plan.
 export function build(index, art, barricades=false) {
+  if(index===5 && barricades==='mountains') return mountains(art)
   const prison=index===2, home=index===0||index===3, street=index===1
   const burnt=index===3||index===6, forest=index===4||index===5
   const field=prison?new Field(3.8,36):new Field(halfSize,32+halfSize,32-halfSize)
