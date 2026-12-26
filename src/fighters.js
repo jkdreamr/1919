@@ -1,6 +1,7 @@
 import weights from './fighterWeights.json' with {type:'json'}
 import {bearing,chestDrop,clamp,distance,point,random,rifleHeight} from './field.js'
 import {observe} from './contacts.js'
+import {leadTime} from './npcFire.js'
 
 const training={
   story:{spread:1.36,lead:.34,cycle:1.16,reaction:1.4,voice:6,flank:.35},
@@ -57,7 +58,12 @@ function occupied(game,a,from,to){
     if(other===a || other===to || !other.hp || other.hidden || other.side===-a.side) return false
     const x=other.x-from.x,d=other.d-from.d
     const along=x*dx+d*dd
-    return along>0 && along<length && (x*dd-d*dx)**2<.47**2*length
+    if(along<=0 || along>=length || (x*dd-d*dx)**2>=.47**2*length) return false
+    if(!game.field.elevation) return true
+    const origin=game.field.elevation(from.x,from.d)+rifleHeight
+    const end=game.field.elevation(to.x,to.d)+(to===game.p?to.y-.17:1.23-chestDrop(to))
+    const height=origin+(end-origin)*along/length-game.field.elevation(other.x,other.d)
+    return height>=0 && height<2.1+(other.jump||0)
   }
   return crossing(game.p) || game.people.some(crossing) || game.locals?.some(crossing)
 }
@@ -100,7 +106,7 @@ function chooseStep(game,a,b){
   const wing=m.wing
   // Split a pair across the target's sight line. A less experienced
   // soldier often stays with his file instead of taking the open flank.
-  const split=wing?.target===b && range>5 && m.rank!=='officer' && m.bold<m.skill.flank
+  const split=wing?.target===b && range>5 && m.rank!=='officer' && m.bold*m.nerve<m.skill.flank
   if(split){
     const offset=(a.x-wing.x)*Math.cos(heading)-(a.d-wing.d)*Math.sin(heading)
     m.favor=Math.sign(offset)||m.favor
@@ -256,7 +262,10 @@ function holdPost(game,a,dt){
   const {clock}=game
   const {mind:m,target}=a
   const gap=distance(a,m.post)
-  if(gap>.48 && clock>=m.blockedUntil && (!target || (m.pressure<.42 && distance(a,target)>5))){
+  // Allow space to shoot around an obstruction before returning to
+  // the exact mark. Sentries can use cover along their perimeter.
+  const radius=target && m.post===a.guardPoint?2.6:target && m.blockedUntil>0?1.35:.48
+  if(gap>radius && clock>=m.blockedUntil && (!target || (m.pressure<.42 && distance(a,target)>5))){
     if(a.fire<.62) game.walk(a,m.post,3.6,dt)
     m.watch=a.yaw
     return true
@@ -348,7 +357,7 @@ export function maneuver(game,a,dt){
     m.stepAt=clock
   }
   const shifting=clock<m.blockedUntil
-  if(post && !shifting && !retreat) m.step=null
+  if(command && !shifting && !retreat) m.step=null
   else if(clock>=m.stepAt) chooseStep(game,a,target)
   const facing=a.yaw
   // Ease out of recoil, then shorten the last step before shouldering
@@ -360,7 +369,8 @@ export function maneuver(game,a,dt){
     const speed=(1.32+.61*m.bold+.49*m.pressure)*m.tempo
     game.walk(a,m.step,speed*Math.min(recovery,braking,approach),dt)
   }
-  const turn=bearing(a,m.lastSeen)-facing
+  const lead=leadTime(m,clock,range)
+  const turn=Math.atan2(m.track.x+m.track.vx*lead-a.x,m.track.d+m.track.vd*lead-a.d)-facing
   const angle=Math.atan2(Math.sin(turn),Math.cos(turn))
   const limit=dt*6.4/m.tempo
   a.yaw=facing+clamp(angle,-limit,limit)

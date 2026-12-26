@@ -24,6 +24,10 @@ export function trackContact(game,a,b){
   Object.assign(prev,{x:b.x,d:b.d,y,t})
 }
 
+export function leadTime(m,clock,range){
+  return m.skill.lead*clamp(clock-m.track.t+range/720,0,.4)
+}
+
 function aim(game,a,sight,range,calibration){
   const {mind:m,target:b}=a
   const {track,skill}=m
@@ -34,8 +38,7 @@ function aim(game,a,sight,range,calibration){
   if(calibration===Infinity) return center
   if(calibration===0) return {x:center.x+.34*dx,d:center.d+.34*dd,y:center.y}
 
-  const age=game.clock-track.t
-  const lead=skill.lead*clamp(age+range/720,0,.4)
+  const lead=leadTime(m,game.clock,range)
   const lagX=track.x-b.x+track.vx*lead
   const lagD=track.d-b.d+track.vd*lead
   const lagY=track.y-elevation-(b===game.p?b.y-.17:1.23-chestDrop(b))+track.vy*lead
@@ -79,7 +82,8 @@ function trace(game,a,point){
       hit=b
       stop=t
     }else if(b.side===-a.side){
-      passes.push({actor:b,t,miss:Math.hypot(offset,Math.max(0,h-top))})
+      const miss=Math.hypot(offset,Math.max(0,h-top))
+      if(miss<1.1) passes.push({actor:b,t,miss,h})
     }
   }
   inspect(p)
@@ -133,11 +137,13 @@ export function fireRifle(game,a,calibration){
   game.emit(hostile?'enemy':'ally',a,end)
   game.warnBystanders(a,end)
   if(shot.impact) game.emit('impact',end,shot.impact)
-  for(const {actor,t,miss} of shot.passes){
+  for(const {actor,t,miss,h} of shot.passes){
     if(t>=shot.stop) continue
+    const pass=shot.at(t)
+    if(!field.visible(pass,actor,pass.y,h)) continue
     if(actor===p && miss<.78 && clock>=(game.nextCrack||0)){
       game.nextCrack=clock+.23
-      game.emit('nearMiss',shot.at(t),a)
+      game.emit('nearMiss',pass,a)
     }
     suppress(game,actor,.56*(1-miss/1.2))
   }

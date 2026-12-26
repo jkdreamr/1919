@@ -8,6 +8,7 @@ function ready(field=new Field()){
   const game=new Battle(field,4,(...args)=>events.push(args))
   game.playerHitChance=()=>1
   const guard=game.add('enemy',0,10,-1)
+  guard.cooldown=1.5
   game.ai(guard,dt)
   Object.assign(guard,{cooldown:0,x:0,d:10})
   return {game,guard,events}
@@ -61,6 +62,16 @@ for(const grade of [-.5,.5]){
   assert.equal(game.p.hp,89)
 }
 
+// A companion in a gully below the rifle is outside the firing lane.
+{
+  const field=new Field()
+  field.elevation=(x,d)=>Math.abs(d-5)<1?-4:0
+  const {game,guard}=ready(field)
+  game.add('enemy',0,5,-1)
+  game.ai(guard,dt)
+  assert.equal(game.p.hp,89)
+}
+
 const idle={forward:0,right:0,crouch:false,aim:false,run:false}
 function advance(game,seconds,hz=60){
   for(let i=0;i<Math.round(seconds*hz);i++) game.tick(1/hz,idle)
@@ -91,7 +102,7 @@ for(const hz of [24,60,120]){
   const game=new Battle(new Field(40,70),4,()=>{})
   const scout=game.add('enemy',0,10,-1)
   const near=game.add('enemy',4,10,-1)
-  const far=game.add('enemy',28,10,-1)
+  const far=game.add('enemy',38,10,-1)
   const friend=game.add('man',-28,50,1)
   for(const a of game.people){
     a.guardPoint={x:a.x,d:a.d}
@@ -145,4 +156,33 @@ for(const hz of [24,60,120]){
   }
   assert.ok(guard.shotAt>0)
 }
-console.log('NPC ballistics, terrain, command, sentry, hearing and casualty checks passed')
+
+// Sample the complete acquire, turn, fire and reload loop with a
+// reproducible spread of experience, footwork and timing.
+function sample(difficulty,mode){
+  let shots=0,hits=0
+  for(let i=0;i<40;i++){
+    const game=new Battle(new Field(30,70,-10),4,event=>{
+      if(event==='enemy') shots++
+    })
+    game.difficulty=difficulty
+    game.damage=()=>hits++
+    const guard=game.add('enemy',0,14,-1)
+    guard.seed+=i*39
+    guard.cooldown=1.3
+    for(let frame=0;frame<20*60;frame++){
+      if(mode==='pressure' && guard.mind) guard.mind.pressure=.9
+      const right=mode==='moving'?Math.sign(Math.cos(game.clock*1.8)):0
+      game.tick(dt,{...idle,right})
+    }
+  }
+  assert.ok(shots>200)
+  return hits/shots
+}
+const resistance=sample('resistance')
+assert.equal(resistance,sample(undefined))
+assert.ok(resistance>sample('story')+.06)
+assert.ok(resistance<sample('veteran')-.06)
+assert.ok(resistance>sample('resistance','moving')+.035)
+assert.ok(resistance>sample('resistance','pressure')+.1)
+console.log('NPC ballistics, terrain, command, sentry, hearing, casualty and difficulty checks passed')
