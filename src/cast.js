@@ -2353,6 +2353,10 @@ export function distantActor(role,seed,activity){
   const chest=distantBody(style).mesh(root,material,'Silhouette')
   let rifle
   if(style.armed){
+    // View samples the face 132 mm above the neck joint, at eye level.
+    const head=root.userData.head=new THREE.Object3D()
+    head.position.set(0,1.52-.132,.006)
+    chest.add(head)
     const stock=new Batch()
     stock.box(0x603a24,0,-.03,.45,.055,.074,.96)
     stock.box(0x302e29,0,0,.73,.039,.036,1.08)
