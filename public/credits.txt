@@ -29,6 +29,14 @@ https://polyhaven.com/a/qwantani_morning_puresky
 https://polyhaven.com/a/kloofendal_overcast_puresky
 https://polyhaven.com/a/qwantani_dusk_1_puresky
 
+Anatomical heads
+
+Face shapes, expressions and skin detail are baked by art/heads.py from the MakeHuman base mesh, targets and Asian system skins, released as CC0 in 2020.
+The portraits painted for this game are fitted over them.
+Copyright 2020 Data Collection AB, Joel Palmius and Jonas Hauquier.
+https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.ASSETS.md
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+
 Voice recordings
 
 Original Korean and Japanese script voiced with Supertonic 3 and Qwen3-TTS preset voices.
