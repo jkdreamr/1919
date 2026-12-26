@@ -583,7 +583,16 @@ function headShape(style) {
     let y=shape[i*3+1], z=shape[i*3+2]
     // Bring the root of the neck over the shoulders of the jacket.
     z+=(young?22:34)*(1-smooth(y,-105,15))
-    positions.push(shape[i*3]*.001,y*.001,z*.001)
+    let x=shape[i*3]
+    if(kind===SKIN && y<-22){
+      // Keep the spreading base of the neck inside the collar.
+      const axis=-28+(young?22:34)*(1-smooth(y,-105,15))
+      const reach=Math.hypot(x,z-axis), limit=blend(68,48,smooth(-y,22,100))
+      const hold=reach>limit ? blend(1,limit/reach,smooth(-y,22,48)) : 1
+      x*=hold
+      z=axis+(z-axis)*hold
+    }
+    positions.push(x*.001,y*.001,z*.001)
     if(kind===SKIN){
       uv.push(u-3,t)
       colors.push(complexion.r,complexion.g,complexion.b)
@@ -620,13 +629,13 @@ function headShape(style) {
   const part=skirt?0:.52+.1*sin(phase)
   function hairPoint(t,r,extra=0){
     const az=(t-.5)*tau
-    const edge=skull.hairline(az)-.05
+    const edge=skull.hairline(az)-(cropped&&!headband?-.05:.05)
     const el=edge+(PI/2-edge)*r
     const high=smooth(el,.32,1.05)
     const front=clamp(cos(az)*1.6)
     let lift
     if(drawn) lift=5.5+3.5*sin(PI*r)+(skirt?2.5*Math.abs(sin(az))*bell((el-.35)/.5):0)
-    else if(cropped) lift=3.4-1.6*high
+    else if(cropped) lift=1.7-.3*high
     else lift=3+10.5*high+4*front*high+1.6*sin(az*5+phase)*high
     lift*=smooth(r,0,.13)
     lift+=(drawn?.7:.9)*sin(az*21+phase+3*r)*smooth(r,.1,.3)*(cropped&&!drawn?.3:1)
@@ -1082,8 +1091,9 @@ function clothing(style) {
   const nape=skinTone(skin).multiplyScalar(.88)
   b.skinStart=0
   b.loft(nape,[0,0,0],[
-    [.472,.103,.083],[.501,.084,.074],[.533,.068,.063],[.55,.062,.059,0,.003],
-    [.568,.059,.059,0,.004],[.582,.058,.058,0,.006],[.623,.059,.059,0,.014],[.658,.062,.061,0,.021]
+    // Above the collar this only backs the neck of the sculpted head.
+    [.472,.103,.083],[.49,.084,.068,0,-.006],[.51,.062,.05,0,-.01],[.55,.048,.043,0,-.004],
+    [.568,.046,.045,0,.004],[.582,.044,.043,0,.006],[.623,.042,.041,0,.014],[.65,.038,.037,0,.02]
   ],22)
   for(let i=0;i<b.corners.length;i++){
     const point=b.corners[i]
@@ -3264,7 +3274,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         vec3 albedo=pores.rgb/vec3(.604,.37,.25);
         float bare=pores.a;
         // Painted scalp takes the dye of the hair above it.
-        diffuseColor.rgb=mix(locks*(.55+.5*albedo.g),diffuseColor.rgb*albedo,bare);
+        diffuseColor.rgb=mix(locks*(.55+.5*albedo.g),diffuseColor.rgb*albedo*vec3(1.1,1.02,.95),bare);
         vec2 mm=headPoint.xy*1000.;
         skinCoverage=bare*smoothstep(.12,.5,albedo.g);
         vec2 nose=(mm-vec2(0.,102.))/vec2(17.,30.);
