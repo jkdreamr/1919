@@ -325,15 +325,15 @@ function rifleBolt(b){
     [0,.016,.016],[.006,.015,.015],[.012,.011,.011],[.016,.004,.004]],16,-.024,.067)
 }
 
-function cartridges(b){
+function cartridges(b,charger){
   // Equal triangle counts let a partial refill shorten the draw range.
   for(let i=0;i<6;i++){
     const y=.011*i
     turned(b,0xc18b43,[[-.028,.0056,.0056,0,0,0xf2c278],[-.026,.0056,.0056],
       [-.024,.005,.005],[.012,.005,.005],[.016,.0037,.0037]],8,y)
     b.line(0xb76036,[0,y,-.016],[0,y,-.032],.0036,.0007,8)
-    b.box(blue,0,y,.029,.014,.011,.002)
-    for(const side of [-1,1]) b.box(steel,side*.006,y,.026,.002,.011,.006)
+    charger.box(blue,0,y,.029,.014,.011,.002)
+    for(const side of [-1,1]) charger.box(steel,side*.006,y,.026,.002,.011,.006)
   }
 }
 
@@ -415,6 +415,7 @@ function magazine(b){
   // The floor plate sits flush with the base of the grip.
   b.box(black,0,0,0,.034,.006,.058)
   b.box(steel,0,.003,0,.032,.002,.057)
+  b.emptyCount=b.corners.length
   b.line(0xca9049,[0,.107,-.010],[0,.107,-.035],.006)
   b.line(0xae6140,[0,.107,-.035],[0,.107,-.045],.005,.002)
 }
@@ -429,23 +430,25 @@ function emptyCase(b,long){
 
 export function weaponParts(Batch,long,end){
   const body=new Batch(),action=new Batch(),ammo=new Batch(),spent=new Batch()
+  const charger=long?new Batch():null
   emptyCase(spent,long)
   if(long){
     rifle(body,end)
     rifleBolt(action)
-    cartridges(ammo)
+    cartridges(ammo,charger)
   }else{
     pistol(body,end)
     slide(action,end)
     magazine(ammo)
   }
-  return {body,action,ammo,spent}
+  return {body,action,ammo,spent,charger}
 }
 
 // Extract in the chamber, then follow a ballistic arc in view space.
 // The spent case must not go back down with the bolt or slide.
 export function caseFlight(spent,long,item,action){
   const port=new T.Vector3()
+  const orientation=new T.Quaternion()
   item.parent.add(spent)
   let previous=-1
   return (age,shot)=>{
@@ -459,6 +462,7 @@ export function caseFlight(spent,long,item,action){
       const z=t<0?action.position.z-(long?.119:.162):long?-.086:-.113
       item.updateMatrix()
       port.set(.006,.007,z).applyMatrix4(item.matrix)
+      orientation.copy(item.quaternion)
       if(t>=0) previous=shot
     }
     spent.position.copy(port)
@@ -471,6 +475,48 @@ export function caseFlight(spent,long,item,action){
     spent.position.y+=(1.76+.24*spin-4.905*t)*t
     spent.position.z+=(.47+.13*spin)*t
     spent.rotation.set(-14*t,(36+8*spin)*t,22*t)
+    spent.quaternion.premultiply(orientation)
+  }
+}
+
+// Bake finger movement on the fitted sculpt, including its nail plates.
+// Two GPU targets per hand keep the wrist and cuff fixed and let pressure
+// at the trigger change independently of the other fingers opening.
+function gripTargets(wrist,cup){
+  const mesh=wrist.children[0]
+  const g=mesh.geometry
+  const {position,normal}=g.attributes
+  const open=position.clone(),press=position.clone()
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+    const finger=smooth(-x,.002,cup?.054:.036)
+    const thumb=finger*smooth(y,-.007,.013)*smooth(z,cup?-.041:-.013,cup?-.016:.007)
+    const tip=finger-thumb
+    const index=tip*(cup?smooth(-z,.053,.078):smooth(y,-.022,-.007))
+    const little=tip*smooth(-y,.023,.064)
+    // Uncurl from the little finger first, extending toward the muzzle.
+    // The thumb peels off the wrist of the stock in the opposite direction.
+    open.setXYZ(i,x-.008*tip+.012*thumb,
+      y+.011*thumb-.009*little+.005*index,
+      z-.021*tip-.007*index+.012*thumb)
+    press.setXYZ(i,x+.004*tip-.003*thumb,
+      y+.004*little-.008*thumb,
+      z+.007*index+.002*tip-.006*thumb)
+  }
+  g.morphAttributes.position=[open,press]
+  g.morphAttributes.normal=[]
+  for(const target of g.morphAttributes.position){
+    g.setAttribute('position',target)
+    g.deleteAttribute('normal')
+    g.computeVertexNormals()
+    g.morphAttributes.normal.push(g.attributes.normal)
+  }
+  g.setAttribute('position',position)
+  g.setAttribute('normal',normal)
+  mesh.updateMorphTargets()
+  wrist.userData.grip=(release,pressure)=>{
+    mesh.morphTargetInfluences[0]=release
+    mesh.morphTargetInfluences[1]=pressure*(1-release)
   }
 }
 
@@ -516,9 +562,11 @@ export function fitHands(left,right,long){
     }
   }
   support.computeVertexNormals()
+  gripTargets(left,long)
+  gripTargets(right,false)
 }
 
-export function workRifle(bolt,rounds,left,right,cycle,reload,count,loadOnStroke=false){
+export function workRifle(bolt,rounds,charger,left,right,cycle,reload,count,loadOnStroke,fire){
   // Grip, unlock, hit the rear stop, feed, cam down, then release. The
   // wrist rides the knob for the entire time the metal is moving.
   const open=count===6 || loadOnStroke
@@ -547,8 +595,13 @@ export function workRifle(bolt,rounds,left,right,cycle,reload,count,loadOnStroke
   const present=smooth(reload,.35,.48)
   const loading=fetch-smooth(reload,.62,.72)
   const press=smooth(reload,.49,.61)
+  const free=4*loading*(1-loading)
+  right.userData.grip(Math.max(arc,free,.32*loading*(1-press)),
+    Math.max(fire,.38*reach,press*loading))
+  left.userData.grip(0,Math.max(.72*reach,fire))
   rounds.visible=reload>=.35 && reload<.84 && count>0
-  if(loading || rounds.visible){
+  charger.visible=reload>=.35 && reload<.95 && count>1
+  if(loading || rounds.visible || charger.visible){
     const away=1-present
     const depth=.011*count
     const lead=.5*away
@@ -561,6 +614,15 @@ export function workRifle(bolt,rounds,left,right,cycle,reload,count,loadOnStroke
     right.position.z=lerp(right.position.z,rounds.position.z+.010,loading)
     right.rotation.z+=(.49+.19*press)*loading
   }
+  // The cartridge rims slide through the guide. The empty strip stays
+  // in the bridge until the forward stroke knocks it out to the left.
+  if(charger.visible){
+    const t=Math.max(0,reload-.735)
+    charger.geometry.setDrawRange(0,charger.geometry.attributes.position.count/6*count)
+    charger.position.set(rounds.position.x-3.4*t,rounds.position.y+(.011*count+.010)*press+
+      t*(2.41-14*t),rounds.position.z+.72*t)
+    charger.rotation.set(-11*t,23*t,15*t)
+  }
   return reach
 }
 
@@ -568,19 +630,35 @@ export function workPistol(slide,mag,left,right,age,reload,empty){
   right.position.set(.02,-.050,-.112)
   right.rotation.set(-.08,.02,-.05)
   const hold=smooth(reload,.03,.19)-smooth(reload,.76,.98)
-  const withdraw=smooth(reload,.19,.36)
-  const insert=smooth(reload,.54,.73)
+  const withdraw=empty?smooth(reload,.12,.29):smooth(reload,.19,.33)
+  const insert=smooth(reload,.56,.73)
   const out=withdraw-insert
-  const away=smooth(reload,.34,.45)-smooth(reload,.45,.56)
+  const drop=empty && reload<.44
+  const away=smooth(reload,empty?.27:.32,.425)-smooth(reload,.455,.56)
   const seat=smooth(reload,.73,.77)-smooth(reload,.77,.82)
   // Keep the magazine on the axis of the well until the feed lips clear.
-  mag.position.set(-.12*away,-.153-.143*out-.24*away,-.101+.033*out+.083*away)
-  mag.rotation.z=-.26*away
-  left.position.set(lerp(-.046,mag.position.x-.023,hold),
-    lerp(-.065,mag.position.y+.020+.009*seat,hold),lerp(-.129,mag.position.z+.004,hold))
+  // Retain a partial magazine. On empty, let it fall while the support
+  // hand reaches for the replacement. Exchange only below the frame.
+  mag.geometry.setDrawRange(0,drop?mag.userData.emptyCount:Infinity)
+  mag.position.set((drop?.24:.11)*away,-.153-.143*out-.37*away,-.101+.033*out+.22*away)
+  mag.rotation.z=(drop?.82:-.26)*away
+  if(drop){
+    const fetch=smooth(reload,.03,.29)
+    left.position.set(-.046+.133*fetch,-.065-.581*fetch,-.129+.285*fetch)
+  }else{
+    left.position.set(lerp(-.046,mag.position.x-.023,hold),
+      lerp(-.065,mag.position.y+.020+.009*seat,hold),lerp(-.129,mag.position.z+.004,hold))
+  }
   left.rotation.set(-.2+.16*out,-.16+.1*hold,.23-.15*hold-.26*away)
   // A dry pistol locks back until the fresh magazine is home.
   const stroke=smooth(age,0,.033)*(1-smooth(age,.041,.087))
   const locked=empty?smooth(age,0,.033)*(1-smooth(reload,.8,.85)):0
   slide.position.z=.049*Math.max(stroke,locked)
+  const squeeze=1-smooth(age,.06,.18)
+  // Roll the firing thumb up to the catch after seating a fresh magazine.
+  const release=empty?smooth(reload,.74,.8)-smooth(reload,.8,.89):0
+  right.rotation.z+=.095*release
+  right.position.y+=.005*release
+  right.userData.grip(.16*hold+.41*release,Math.max(squeeze,seat))
+  left.userData.grip(4*hold*(1-hold),Math.max(squeeze,.68*hold,seat))
 }

@@ -586,7 +586,6 @@ export class Battle {
     // Accelerate into a slide instead of dropping the head on the first tick.
     const crouchRate=p.slide?Math.min(21,3+200*(.55-p.slide-dt*.5)):11
     p.crouch+=(Number(low)-p.crouch)*(1-Math.exp(-dt*crouchRate))
-    p.lean+=(input.right-p.lean)*(1-Math.exp(-dt*9))
     const speed=moving?3.25+(2.65+(this.sprintBonus||0))*p.sprint-1.6*p.crouch-1.1*p.aim:0
     // Blend horizontal velocity so a strafe reversal passes through a
     // weight transfer. Keep mouse aim and the direction of a vault direct.
@@ -630,10 +629,17 @@ export class Battle {
       p.speed=travel/dt
       p.slide=0
     }
+    // Bank with actual lateral travel. Braking against a wall, crossing a
+    // diagonal, and pushing off in the opposite direction carry different
+    // weight even when the same strafe key stays down.
+    const lateral=(p.x-x)*Math.cos(p.yaw)-(p.d-d)*Math.sin(p.yaw)
+    const across=travel>0 && !p.slide?lateral/Math.max(travel,dt*2.4):0
+    p.lean+=(across-p.lean)*(1-Math.exp(-dt*11))
     const stepping=travel>dt*.25&&!p.jump&&!p.slide
-    p.walk+=(Number(stepping)-p.walk)*smooth
+    const gait=stepping?Math.min(1,travel/(dt*2.65)):0
+    p.walk+=(gait-p.walk)*smooth
     if(!stepping) return
-    const fraction=travel/(1.13+.45*p.sprint-.35*p.crouch)
+    const fraction=travel/(1.13+.45*p.sprint-.35*p.crouch-.13*across*across)
     p.pace+=fraction*Math.PI
     this.steps-=fraction
     if(this.steps<=0){

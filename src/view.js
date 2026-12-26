@@ -1215,16 +1215,17 @@ export class View {
     const {p,vault}=game
     const still=this.options.still
     if(this.motion?.player!==p){
-      this.motion={player:p,clock:game.clock,slide:0,walk:p.walk,tuck:0,reload:0}
+      this.motion={player:p,clock:game.clock,slide:0,walk:p.walk,tuck:0,reload:0,
+        wall:0,breath:0,effort:0,redraw:0,turn:0,pitch:0}
     }
     const pose=this.motion
-    const dt=game.clock-pose.clock
+    const dt=Math.max(0,game.clock-pose.clock)
     pose.clock=game.clock
     // The hands catch up to changes of velocity, including a strafe reversal.
     // Filter in world space so rotating the camera alone can't kick the stock.
     const direction=game.lastDirection??p.yaw
     const vx=p.speed*Math.sin(direction),vd=p.speed*Math.cos(direction)
-    if(still || vault || p.slide || dt<0 || dt>.18 || pose.vx===undefined){
+    if(still || vault || p.slide || dt>.18 || pose.vx===undefined){
       pose.vx=vx
       pose.vd=vd
       pose.lateral=pose.surge=0
@@ -1238,6 +1239,26 @@ export class View {
       pose.lateral+=(clamp((x*c-d*s)*.24,-1,1)-pose.lateral)*settle
       pose.surge+=(clamp((x*s+d*c)*.24,-1,1)-pose.surge)*settle
     }
+    // Smooth only the weight in the hands. The player's view responds
+    // directly, even when reversing a turn or snapping to the sights.
+    const rifle=game.kind==='long'
+    const follow=1-Math.exp(-dt*(rifle?27:38))
+    pose.turn=still?0:T.MathUtils.lerp(pose.turn,p.turnLag,follow)
+    pose.pitch=still?0:T.MathUtils.lerp(pose.pitch,p.pitchLag,follow)
+    const exertion=Math.max(p.sprint*p.walk,clamp(1-p.hp/65,0,1))
+    pose.effort=T.MathUtils.lerp(pose.effort,exertion,1-Math.exp(-dt*(exertion>pose.effort?1.8:.57)))
+    pose.breath+=dt*(2.19+2.46*pose.effort)
+    // Probe along the bore at shoulder level. A corner close to the
+    // barrel draws the stock back before the camera reaches the wall.
+    let wall=0
+    if((rifle || game.kind==='short') && !vault && !still){
+      const reach=rifle?1.22:.83
+      const c=Math.cos(p.pitch)
+      const range=game.field.ray(p.x,p.d,p.y-.16,Math.sin(p.yaw)*c,Math.cos(p.yaw)*c,
+        Math.sin(p.pitch),reach)
+      wall=1-T.MathUtils.smoothstep(range,.38,reach)
+    }
+    pose.wall=still?0:T.MathUtils.lerp(pose.wall,wall,1-Math.exp(-dt*16))
     // Slide is a countdown that can end early against scenery. Bank with
     // the lowering stance and recover on the same clock as movement.
     pose.slide=still?0:T.MathUtils.lerp(pose.slide,p.slide*p.crouch,1-Math.exp(-dt*18))
@@ -1245,9 +1266,10 @@ export class View {
     pose.landing=still?0:3*p.landing*(1-p.landing)
     // A switch cancels the reload immediately. Lower the interrupted pose
     // until the weapon changes below frame, keeping the hand on the action.
-    if(still || game.swap<=.5) pose.reload=game.reloadPose
-    pose.swap=Math.sin(game.swap*Math.PI)
-    if(!still) pose.swap*=pose.swap
+    if(game.swap<.5) pose.reload=game.reloadPose
+    // Put away with the elbow, draw up and forward. The weapon changes
+    // only after it has cleared the bottom of the view.
+    pose.swap=T.MathUtils.smoothstep(Math.min(game.swap,1-game.swap),0,.47)
 
     if(vault && !still){
       // The simulation releases cover and clears the stride on takeoff.
@@ -1257,6 +1279,15 @@ export class View {
         pose.vault=vault
         pose.startWalk=pose.walk
         pose.startTuck=pose.tuck
+        // Keep the palm on the obstacle as the eye passes above it. Probe
+        // once at takeoff, a hand's breadth left of the crossing line.
+        const {from,to}=vault
+        const dir=bearing(from,to)
+        const x=(from.x+to.x)*.5-.18*Math.cos(dir)
+        const d=(from.d+to.d)*.5+.18*Math.sin(dir)
+        const top=2-game.field.ray(x,d,2,0,0,-1,2)
+        pose.grip=new T.Vector3(x,top+.055,-d)
+        pose.palm=new T.Vector3()
       }
       const phase=vault.time/vault.duration
       const rise=T.MathUtils.smoothstep(phase,0,.5)
@@ -1266,7 +1297,7 @@ export class View {
       pose.tuck=T.MathUtils.lerp(pose.startTuck,1.12-.74*p.sprint,rise)*(1-fall)
     }else{
       pose.walk=still?0:p.walk
-      pose.tuck=p.cover*(1-p.aim)+(vault?1.4*Math.sin(Math.PI*vault.time/vault.duration):0)
+      pose.tuck=Math.max(p.cover,pose.wall)*(1-p.aim)
       if(game.signalTime && game.canWhistle) pose.tuck+=Math.sin(Math.PI*game.signalTime)
       pose.vault=null
     }
@@ -1289,6 +1320,11 @@ export class View {
     else if(event==='bury' && game.complete) kind='bury'
     else if(game.lesson) kind='slate'
     else if(game.showingSlate) kind='memory'
+    const pose=this.motion
+    if(kind==='long' || kind==='short'){
+      if(pose.lastHeld!==kind && !game.swap) pose.redraw=game.clock
+    }
+    pose.lastHeld=kind
     if(kind) this.drawHands(kind,game,t)
   }
   drawHands(kind,game,t){
@@ -1406,8 +1442,9 @@ export class View {
     if(kind==='long'||kind==='short'){
       const free=this.options.still?0:(1-p.aim)*(1-pose.swap)
       const {tuck}=pose
-      model.position.set(-.095*p.turnLag*free,-.085*p.pitchLag*free-.057*tuck,.078*tuck)
-      model.rotation.set(-.19*p.pitchLag*free-.16*tuck,.24*p.turnLag*free,.1*p.turnLag*free-.12*tuck)
+      const inertia=free*(kind==='long'?1:.69)
+      model.position.set(-.11*pose.turn*inertia,-.097*pose.pitch*inertia-.057*tuck,.078*tuck)
+      model.rotation.set(-.21*pose.pitch*inertia-.16*tuck,.26*pose.turn*inertia,.17*pose.turn*inertia-.12*tuck)
       if(free && !game.vault && !p.slide){
         // Follow the same footfalls as the camera. The stock dips a beat
         // later and springs back as the legs finish absorbing a landing.
@@ -1436,13 +1473,24 @@ export class View {
       const point=actor?.userData.dressingPoint?.()
       if(point) dressing=this.camera.worldToLocal(point)
     }
+    const palm=pose.vault?this.camera.worldToLocal(pose.palm.copy(pose.grip)):null
+    if(palm){
+      // Keep the reach below the eye when looking away from the ledge.
+      palm.x=clamp(palm.x,-.36,-.11)
+      palm.y=clamp(palm.y,-.6,-.16)
+      palm.z=clamp(palm.z,-.74,-.31)
+    }
     model.userData.pose({
       time:t,action,pass,dressing,clasp:this.clasp,knock:game.knockMotion,lesson:game.lesson,kneelSide:game.kneelSide,
       unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),
       lift:game.flagLift||game.signalTime||0,walk:pose.walk,crouch:p.crouch,aim:p.aim,
       fire:p.fire,reload:pose.reload,sprint:p.sprint,swap:pose.swap,
+      drawing:game.swap<.5,effort:pose.effort,breathPhase:pose.breath,
+      redraw:pose.redraw?1-T.MathUtils.smoothstep(game.clock-pose.redraw,0,.24):0,
+      vault:game.vault?game.vault.time/game.vault.duration:0,palm,
       roundCount:6-game.ammo.long,empty:game.ammo[kind]===0,
-      cycleBolt:kind==='long' && p.shotKind==='long'?clamp((game.clock-p.shotAt-.05)/.48,0,1):0,
+      // An empty rifle is still open if the last shot was from the pistol.
+      cycleBolt:p.shotKind==='long'?clamp((game.clock-p.shotAt-.05)/.48,0,1):1,
       loadOnStroke:game.loadOnStroke && !!pose.reload,
       shotAge:p.shotKind===kind?game.clock-p.shotAt:Infinity,
       shot:game.shots,brace:p.brace,still:this.options.still,
@@ -1468,9 +1516,9 @@ export class View {
     const pose=this.firstPersonMotion(game)
     this.shake*=Math.exp(-dt*8)
     const motion=this.options.still?0:1
-    const sway=motion*(1-.87*p.aim)
-    const bob=-Math.cos(2*p.pace)*(.013+.011*p.sprint)*pose.walk*sway
-    const roll=(.007*Math.sin(p.pace)*pose.walk-.021*p.lean+.092*pose.slide)*sway
+    const sway=motion*(1-p.aim)
+    const bob=-Math.cos(2*p.pace)*(.011+.009*p.sprint)*pose.walk*sway*(1-.47*p.crouch)
+    const roll=(.006*Math.sin(p.pace)*pose.walk-.016*p.lean+.009*pose.lateral+.092*pose.slide)*sway
     const event=game.complete && game.objective?.event
     const helping=game.treating
     const tying=!!game.hold && game.objective?.event==='fence'
@@ -1529,7 +1577,10 @@ export class View {
       this.pouch.visible=this.pouchGlow.visible=!game.foundPouch
       if(event==='bury') this.bury(game)
     }
-    c.rotation.set(p.pitch+(game.kick+this.shake*Math.sin(88*t))*motion,-p.yaw,roll,'YXZ')
+    // Let the shoulder absorb most of the impact. A hit should read even
+    // at low frame rates without shaking the sights across the target.
+    const impact=this.shake*motion
+    c.rotation.set(p.pitch+game.kick*motion+.42*impact*Math.sin(38*t),-p.yaw,roll+.15*impact,'YXZ')
     if(helping && motion){
       // Look down to dress the wound and return to the player's aim before firing.
       const phase=game.aidProgress

@@ -4310,7 +4310,7 @@ export function droppedPistol(scene){
 }
 
 function propShape(long,parent,variant){
-  const {body,action,ammo,spent}=weaponParts(WeaponBatch,long,long?longEnd:shortEnd)
+  const {body,action,ammo,spent,charger}=weaponParts(WeaponBatch,long,long?longEnd:shortEnd)
   const frame=variant(), metal=variant()
   const map=finishMap()
   frame.map=metal.map=map
@@ -4319,8 +4319,10 @@ function propShape(long,parent,variant){
   const item=weaponMesh(body,parent,frame,long?'long':'short')
   const moving=weaponMesh(action,item,metal,long?'Bolt':'Slide')
   const rounds=weaponMesh(ammo,item,metal,long?'Cartridges':'Magazine')
+  if(!long) rounds.userData.emptyCount=ammo.emptyCount
   const casing=weaponMesh(spent,item,metal,'Spent case')
-  return {item,moving,rounds,casing}
+  const strip=long?weaponMesh(charger,item,metal,'Charger'):null
+  return {item,moving,rounds,casing,strip}
 }
 
 // First-person tailoring, in millimetres along the forearm. Start inside
@@ -4813,7 +4815,7 @@ export function hands(kind,flag) {
   if(['meal','papers','dispatch','fence','aid','slate','memory','flag','bury','answer','assist','cover','statement'].includes(kind)) return activityHands(kind,flag)
   const gift = kind === 'pouch', long = kind === 'long'
   const { root, material, variant } = rig(kind, true)
-  const {item,moving,rounds,casing} = gift
+  const {item,moving,rounds,casing,strip} = gift
     ? {item:pouchShape(true).mesh(root,material,kind)}
     : propShape(long,root,variant)
   item.rotation.order = 'YXZ'
@@ -4833,15 +4835,17 @@ export function hands(kind,flag) {
   root.userData.pose = ({
     time = 0, walk = 0, aim = 0, fire = 0, reload = 0, sprint = 0, swap = 0,
     pace=time*8.3, lean=0, landing=0, slide=0, cycleBolt=0, roundCount=reload ? 6 : 0,
-    shotAge=fire?(1-fire)*.2:Infinity, shot=0, brace=1, empty=false, loadOnStroke=false, still=false
+    shotAge=fire?(1-fire)*.2:Infinity, shot=0, brace=1, empty=false, loadOnStroke=false, still=false,
+    breathPhase=time*2.31, effort=0, drawing=false, redraw=0, vault=0, crouch=0, palm
   } = {}) => {
-    const bob = sin(pace-.21) * walk
-    const breath = sin(time * 2.31)
+    const motion=still?0:1
+    const bob = sin(pace-.21) * walk*motion
+    const breath = sin(breathPhase)*motion*(1+.85*effort)
     const lift = sin(PI * reload)
     const turn = sin(tau * reload) * lift
-    const ease = 1 - aim
-    const sway = ease * (.005 * sin(time * 1.47) + bob * (.012 + .011 * sprint) - .012*lean)
-    const rise = ease * (.004 * breath - cos(2*pace-.6)*walk*.009 - .038*landing)
+    const ease = gift?1-aim:1-smooth(aim,0,long?.975:.955)
+    const sway = ease * motion * (.004 * sin(.67*breathPhase) + bob * (.012 + .011 * sprint) - .012*lean)
+    const rise = ease * motion * (.004 * breath - cos(2*pace-.6)*walk*.009*(1-.42*crouch) - .038*landing)
     if(gift){
       item.position.set(.035*ease+sway-.061*lift+.039*sprint,
         -.099+.069*aim+rise-.132*sprint-.078*lift-.99*swap,-.421-.031*aim+.032*lift)
@@ -4853,7 +4857,7 @@ export function hands(kind,flag) {
       return
     }
     let cycling=0
-    if(long) cycling=workRifle(moving,rounds,left,right,cycleBolt,reload,roundCount,loadOnStroke)
+    if(long) cycling=workRifle(moving,rounds,strip,left,right,cycleBolt,reload,roundCount,loadOnStroke,fire)
     else workPistol(moving,rounds,left,right,shotAge,reload,empty)
     // The butt hits the shoulder before the muzzle climbs. The lighter
     // pistol snaps over the wrists and dips as the slide returns.
@@ -4866,24 +4870,46 @@ export function hands(kind,flag) {
     const stroke=long?(moving.position.z+.049)/.082:0
     const twist=kick*Math.sin(shot*2.4)
 
+    // Carry the stock across the chest with a loose support arm. When
+    // shouldering, sweep inward first, then seat the butt and level it.
+    const mount=4*ease*(1-ease)*motion
+    const run=sprint*ease*(1-lift)*(still?.28:1)
+    const stride=run*bob
+    const lower=Math.max(swap,redraw*motion)
+    const drawArc=motion*4*lower*(1-lower)*(drawing?1:-1)
+    const plant=motion*(smooth(vault,0,.23)-smooth(vault,.52,.96))
     // Place both iron sights just below the centre dot at full aim.
     // Cancel roll there so striding doesn't sweep the post off target.
-    const depth=long?.41+.08*aim:.218+.118*aim
+    const depth=long?.49-.08*ease:.336-.118*ease
     const clearance=.0056
     const sight=long?rifleSight:pistolSight
-    const y=(long?-.144:-.117)*ease-(sight+depth*clearance)*aim
-    item.position.set(
-      (long?.167:.136)*ease+sway-(long?.066:.087)*lift+.039*sprint+.017*work,
-      y+rise-(long?.132:.079)*sprint+(long?.029:.076)*lift-.99*swap+.008*kick-.028*work,
-      -depth+(long?.02:-.091)*lift+(long?.054:.028)*setback+.018*stroke*work
-    )
-    item.rotation.set(
-      ((long?.085:.115)+.009*breath)*ease-clearance*aim+(long?.124:.175)*kick+
-        (long?.059:.054)*lift-(long?.279:.208)*sprint-.584*swap-(.025+.024*stroke)*work,
-      (long?.185:.232)*ease+sway*.75+.37*sprint+(long?.358:-.93)*lift+.039*work+.012*twist,
-      (-.073+.03*bob)*ease+.042*kick+.021*twist+(long?.42:-.73)*lift-.201*sprint+
-        .075*turn+.45*slide*ease+(.084+.075*stroke)*work
-    )
+    const y=(long?-.144:-.117)*ease-(sight+depth*clearance)*(1-ease)
+    const {position,rotation}=item
+    position.set((long?.167:.136)*ease+sway,y+rise,-depth)
+    rotation.set(((long?.085:.115)+.009*breath)*ease-clearance*(1-ease),
+      (long?.185:.232)*ease+sway*.75,(-.073+.03*bob)*ease)
+
+    // Locomotion and shoulder transitions.
+    position.x+=.039*run-.018*mount+.049*drawArc+.054*plant
+    position.y+=.009*stride-(long?.113:.075)*run-.61*lower-.014*mount
+    position.z+=.021*mount+.015*stride-.034*drawArc
+    rotation.x+=.016*stride-(long?.25:.28)*run-.51*lower
+    rotation.y+=(long?.46:.22)*run+.12*drawArc-.19*plant
+    rotation.z+=.45*slide*ease-.26*run-.078*mount-.224*drawArc-.18*plant
+
+    // Recoil, unlocking and the roll toward the loading hand.
+    position.x+=.017*work-(long?.066:.087)*lift
+    position.y+=(long?.029:.076)*lift+.008*kick-.028*work
+    position.z+=(long?.02:-.091)*lift+(long?.054:.028)*setback+.018*stroke*work
+    rotation.x+=(long?.124:.175)*kick+(long?.059:.054)*lift-(.025+.024*stroke)*work
+    rotation.y+=(long?.358:-.93)*lift+.039*work+.012*twist
+    rotation.z+=.042*kick+.021*twist+(long?.42:-.73)*lift+.075*turn+(.084+.075*stroke)*work
+    if(plant && palm && !reload){
+      left.position.lerp(item.worldToLocal(palm),plant)
+      left.rotation.x+=.89*plant
+      left.rotation.z-=1.42*plant
+      left.userData.grip(plant,0)
+    }
     eject(shotAge,shot)
   }
   root.userData.pose()
