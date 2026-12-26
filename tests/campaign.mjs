@@ -581,6 +581,13 @@ for(const rate of [24,60,120]){
   slide.field.elevation=(x,d)=>d*.25
   slide.tick(dt,{...run,crouch:true})
   assert.ok(slide.p.slide>0 && 1.57-slide.p.y<4*dt)
+  const downhill=new Battle(new Field(),4,()=>{})
+  downhill.field.elevation=(x,d)=>-d*.25
+  downhill.field.open=x=>x<=0
+  downhill.lastDirection=.15
+  Object.assign(downhill.p,{x:0,jump:.35,speed:5})
+  downhill.tick(dt,{forward:0,right:0})
+  assert.ok(Math.abs(downhill.p.speed-5*Math.cos(.15))<1e-6)
 }
 console.log('Running jump momentum, vault safety and firing on landing passed')
 

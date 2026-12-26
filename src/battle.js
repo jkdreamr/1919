@@ -605,7 +605,8 @@ export class Battle {
       // Lose the component that hit the obstacle, including on a glancing
       // slide. Don't store up speed to launch out of a wall on the next tick.
       this.lastDirection=Math.atan2(p.x-x,p.d-d)
-      p.speed=travel/dt
+      // The next move applies the slope again to this base velocity.
+      p.speed=travel/(dt*slopeScale)
       p.slide=0
     }
     // Bank with actual lateral travel. Braking against a wall, crossing a
