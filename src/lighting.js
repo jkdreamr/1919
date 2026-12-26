@@ -9,7 +9,7 @@ import {moonlight} from './moonlight.js'
 const air=[
   {haze:[.0045,.24,10,.46],tint:[.62,.66,.64],glow:[1.05,.8,.5],beam:[1.,.75,.44],rays:.34},
   {haze:[.004,.22,12,.4],tint:[.72,.76,.8],glow:[1.,.9,.74],beam:[1.,.85,.62],rays:.17},
-  {haze:[.012,.5,6,.3],tint:[.02,.026,.036],glow:[.02,.026,.036],beam:[.4,.54,.8],rays:.6},
+  {haze:[.012,.5,6,.3],tint:[.02,.026,.036],glow:[.02,.026,.036],beam:[.37,.56,.8],rays:.6},
   {haze:[.017,.32,6,.72],tint:[.27,.27,.275],glow:[.46,.37,.3],beam:[.72,.6,.5],rays:.1},
   {haze:[.007,.17,14,.6],tint:[.5,.58,.62],glow:[1.05,.82,.52],beam:[1.,.78,.47],rays:.27},
   {haze:[.0098,.13,13,.74],tint:[.42,.455,.465],glow:[.95,.82,.64],beam:[1.,.88,.68],rays:.25},
@@ -28,7 +28,7 @@ const fullscreen=`
 // Integrate sunlight through the actual scene shadows. Reconstructing the
 // viewing ray in light space makes each step just an offset and a depth read.
 function sunbeams(renderer,camera,depthTexture){
-  const volume=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+  const volume=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
   const steps={value:24}
   const uniforms={
     sceneDepth:{value:depthTexture},
@@ -573,6 +573,10 @@ export function lighting(renderer,camera){
           float scatter=texture2D(rays,coord).r*2.;
           scatter+=texture2D(rays,coord+blur).r+texture2D(rays,coord-blur).r;
           scatter+=texture2D(rays,coord+crossOffset).r+texture2D(rays,coord-crossOffset).r;
+          // A second, wider ring hides the dither of the marching steps.
+          vec2 wideX=vec2(blur.x*2.7,0.),wideY=vec2(0.,blur.y*2.7);
+          scatter=scatter*.45+.825*(texture2D(rays,coord+wideX).r+texture2D(rays,coord-wideX).r+
+            texture2D(rays,coord+wideY).r+texture2D(rays,coord-wideY).r);
           // Preserve silhouettes in the foreground. Blend toward the
           // colour of sunlit dust as the illuminated path grows longer.
           float dust=scatter*(rayPower/6.)*smoothstep(.6,4.,z);
