@@ -4,6 +4,9 @@ import {Sound} from '../src/audio.js'
 import {Mission} from '../src/mission.js'
 import {build} from '../src/world.js'
 import {chapters} from '../src/story.js'
+import {campBeat,campActing,speechPose} from '../src/acting.js'
+import {actor} from '../src/cast.js'
+import {Vector3} from 'three'
 import recordings from '../src/voiceMap.json' with {type:'json'}
 
 // Simulate a busy renderer. The audio clock runs during the first draw
@@ -83,4 +86,54 @@ await pending
 assert.deepEqual(starts, [])
 assert.equal(sound.line, null)
 assert.equal(sound.pendingLine, null)
+
+// The next objective activates before Dong-wook tells his joke.
+const camp=new Mission(build(4),4,()=>{})
+camp.skipExchange()
+Object.assign(camp.p,{x:-.4,d:1.43})
+const {mentor,lee}=camp.tags
+const start=[mentor.x,mentor.d,lee.x,lee.d]
+camp.finish()
+for(let i=0;i<60;i++) camp.update(1/60)
+assert.equal(camp.stage,1)
+assert.equal(campActing(camp,mentor,campBeat(camp)).focus,lee)
+camp.skip()
+for(let i=0;i<110;i++) camp.update(1/60)
+const listening=campActing(camp,lee,campBeat(camp))
+assert.equal(listening.listening,true)
+assert.equal(listening.smile,1)
+assert.deepEqual([mentor.x,mentor.d,lee.x,lee.d],start)
+camp.skipExchange()
+assert.equal(campBeat(camp),undefined)
+
+// Keep the grasp on the binding and both soles planted across a slope.
+const rig=actor('lee',lee.seed)
+const field={elevation:(x,d)=>x*.21+d*.09}
+const gait={index:5,speed:0,length:0,run:0,forward:1,across:0,dx:0,dz:0,turn:0,spin:0,bank:0}
+const cuff=rig.getObjectsByProperty('name','Cuff')[1]
+const jacket=rig.getObjectByName('Jacket')
+const grasp=()=>jacket.worldToLocal(cuff.localToWorld(new Vector3(0,-.31,0)))
+for(let i=0;i<60;i++) rig.userData.pose({gait,field,time:i/60,pace:0,acting:listening})
+assert.ok(grasp().distanceTo(new Vector3(.058,.35,.163))<.02)
+for(const shoe of rig.getObjectsByProperty('name','Shoe')){
+  const sole=shoe.localToWorld(new Vector3(0,-.075,0))
+  assert.ok(Math.abs(sole.y+.015-field.elevation(sole.x,-sole.z))<.005)
+}
+camp.say(camp.chapter.steps[2].lines)
+camp.lineTime=.5
+const acting=campActing(camp,lee,campBeat(camp))
+for(let i=60;i<120;i++) rig.userData.pose({gait,field,time:i/60,pace:0,acting})
+assert.ok(grasp().z>.4)
+rig.userData.dispose()
+
+// Padding and pauses cannot advance the vowel sequence.
+const samples=new Float32Array(1000)
+samples.fill(.4,100,300)
+samples.fill(.4,700,900)
+const take={start:10,source:{buffer:{sampleRate:1000,getChannelData:()=>samples}}}
+const shape=time=>speechPose(take,'Dong-wook|우 이|',10+time)?.shape
+assert.ok(shape(.2)>0)
+assert.equal(shape(.4),shape(.6))
+assert.ok(shape(.8)<0)
+assert.equal(shape(1),undefined)
 console.log('Chapter openers, first-frame delays, restarts and speech cancellation passed')

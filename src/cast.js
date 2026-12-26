@@ -1347,6 +1347,8 @@ function clothing(style) {
   }
   const hemEnd=b.positions.length/3
   if(kit) fieldWear(b,kit.wear,'coat')
+  const strapStart=b.positions.length/3
+  let bagStart,bagEnd
   if (armed || role === 'friend') {
     const strap = kit?.strap ?? (role === 'friend' ? trim : leather)
     // Continue the strap over the shoulder and around the back to the bag.
@@ -1368,6 +1370,7 @@ function clothing(style) {
       else if(y>=.135) depth=.013
       return [x,y,-depth,width,slope]
     }),.052,wrap,true)
+    bagStart=b.positions.length/3
     b.loft(strap,[-.223,0,.006],[
       [-.095,.047,.071],[-.085,.065,.116],[-.067,.068,.124],
       [.026,.064,.124],[.061,.059,.12],[.077,.037,.094]
@@ -1387,6 +1390,7 @@ function clothing(style) {
       b.binding(leather,[[-.223,.053,.142],[-.222,.018,.153],[-.222,-.023,.148],[-.221,-.048,.131]],.032)
     }
     b.box(brass,-.222,.005,.158,.024,.019,.007)
+    bagEnd=b.positions.length/3
     if (armed) {
       b.loft(leather,[0,0,0],[[.038,.219,.16],[.044,.222,.162],[.098,.215,.159],[.104,.212,.155]],20)
       b.box(brass,0,.073,.17,.067,.046,.013)
@@ -1419,7 +1423,11 @@ function clothing(style) {
   b.drape=new Uint8Array(b.positions.length/3)
   // The collar anchors the neck as the chin lifts or drops to the stock.
   b.drape.fill(3,b.skinStart,b.skinEnd)
-  // Mark just the fabric. The belt hardware and satchel follow the torso.
+  if(bagEnd){
+    b.drape.fill(4,bagStart,bagEnd)
+    b.drape.fill(5,strapStart,bagStart)
+  }
+  // Hem and collar have separate anchors from the belt hardware.
   for(let i=b.skinEnd;i<hemEnd;i++){
     const y=b.positions[i*3+1]
     if(skirt && y<.225 && b.corners[i].pattern?.[2]===2) b.drape[i]=2
@@ -1559,14 +1567,29 @@ function trouserBend(geometry){
 const smooth = THREE.MathUtils.smoothstep
 const blend = THREE.MathUtils.lerp
 const clamp = THREE.MathUtils.clamp
-function gaitProfile({height,phase,skirt}){
-  return {height,phase,reach:(skirt?.93:1)*(.981+.062*sin(phase))}
+function gaitProfile({height,phase,skirt,role}){
+  const reach=role==='mentor'?1.04:role==='lee'?.95:skirt?.93:1
+  return {height,phase,reach:reach*(.981+.062*sin(phase))}
 }
 
 // Integrate breathing instead of changing the frequency of an absolute
 // clock. Sudden fear should shorten the next breath, not skip several.
 function bodyMotion(phase){
   return {phase,breathing:phase,effort:0,forward:0,lateral:0,drive:0,bank:0,lead:0,support:0}
+}
+
+// Damped pendulum about the top of the binding. Integrate the free
+// response analytically so a slow frame never adds energy at a stop.
+function settleBag(motion,swing,target,dt,reset){
+  const position=reset?0:motion.bag??0
+  const speed=reset?0:motion.bagSpeed??0
+  const offset=position-target
+  const decay=Math.exp(-dt*5.8)
+  const c=cos(dt*13),s=sin(dt*13)/13
+  const travel=target+decay*(offset*c+(speed+5.8*offset)*s)
+  motion.bagSpeed=decay*(speed*c-(5.8*speed+(13**2+5.8**2)*offset)*s)
+  motion.bag=travel
+  swing.set(-.22*Math.abs(travel),travel*travel,travel)
 }
 
 function advanceBody(motion,gait,time,dt,reset,stride,run,fear){
@@ -1605,6 +1628,19 @@ function stanceFloor(root,gait){
   const home=gait.index===0 || gait.index===3
   const boards=home && Math.abs(x)<4 && z<2.85 ? smooth(z,-3.73,-3.3) : 0
   return blend(-.015,.0225,boards)/root.scale.y
+}
+
+// Sample a local plane across the stance in rig space. The bridge rails
+// are discontinuities, so limit the grade a boot can follow at the edge.
+function stanceGrade(footing,root,field){
+  footing.gradeX=footing.gradeZ=0
+  if(!field?.elevation) return
+  const {x,z}=root.position
+  const right=.18*cos(root.rotation.y),forward=.18*sin(root.rotation.y)
+  const across=field.elevation(x+right,-z+forward)-field.elevation(x-right,-z-forward)
+  const along=field.elevation(x+forward,-z-right)-field.elevation(x-forward,-z+right)
+  footing.gradeX=clamp(across/.36,-.54,.54)
+  footing.gradeZ=clamp(along/.36,-.54,.54)
 }
 
 // Re-express the planted footprint in the moving rig. Limit how far a
@@ -1699,7 +1735,7 @@ function placeFoot(boot,x,z,yaw,lift,airborne,footing){
   let weight=0
   if(!moving && boot.resetStep!==null){
     const p=boot.resetStep
-    const next=Math.min(1,p+dt*(5.45+1.65*smooth(Math.abs(footing.travel.spin),1,6)))
+    const next=Math.min(1,p+dt*(footing.recovery+1.65*smooth(Math.abs(footing.travel.spin),1,6)))
     // Finish steering before the sole touches down. Chasing the turning
     // home position through the final millimetres skates on the heel.
     if(p<.86) weight=1-smooth(.86-next,0,.8)/smooth(.86-p,0,.8)
@@ -1759,7 +1795,7 @@ function ankleTarget(limb,boot,build,shift){
   const pivot=.075*pitchSin+rocker*(1-pitchCos)
   limb.dx=(boot.x-leg.position.x*build-shift)/build+pivot*sin(toeOut)
   limb.dz=boot.z-leg.position.z+pivot*cos(toeOut)
-  limb.dy=.075*pitchCos+rocker*pitchSin+boot.lift
+  limb.dy=.075*pitchCos+rocker*pitchSin+boot.lift+(boot.ground??0)
   // A small reserve prevents the knee snapping straight at full reach.
   return limb.dy-leg.position.y+Math.sqrt(Math.max(.01,.762**2-limb.dx**2-limb.dz**2))
 }
@@ -1768,6 +1804,8 @@ function ankleTarget(limb,boot,build,shift){
 // double-support phase. Only yield at the end of the available leg reach.
 function contactLimit(limb,build,shift,footing){
   const {boot}=limb
+  const {gradeX,gradeZ}=footing
+  boot.ground=clamp(gradeX*boot.x+gradeZ*boot.z,-.16,.19)
   limb.leg.position.z-=.061*limb.side*footing.heading
   const limit=(footing.moving?8:4)*footing.dt
   const previous=boot.pitch
@@ -1789,7 +1827,11 @@ function fitContact(limb,height,build,shift,footing){
     }
     ankleTarget(limb,boot,build,shift)
   }
-  limb.pitch=boot.pitch
+  const {gradeX,gradeZ}=footing
+  const follow=1-smooth(boot.lift,.01,.16)
+  const c=cos(boot.toeOut),s=sin(boot.toeOut)
+  limb.pitch=boot.pitch-follow*Math.atan(gradeX*s+gradeZ*c)
+  limb.bank=follow*Math.atan(gradeX*c-gradeZ*s)
   limb.toeOut=boot.toeOut
   let y=height+limb.leg.position.y-limb.dy
   const span=Math.hypot(limb.dx,limb.dz)
@@ -1900,7 +1942,7 @@ function stridePose(limb,hipHeight,seated,fall,staticSpread,outward=0){
   }else{
     // Cancel both the leg swing and its lateral tilt before pitching the shoe.
     ankleRotation.multiplyQuaternions(leg.quaternion,shin.quaternion).invert()
-    soleRotation.set(limb.pitch,limb.toeOut,0,'YXZ')
+    soleRotation.set(limb.pitch,limb.toeOut,limb.bank??0,'YXZ')
     foot.quaternion.setFromEuler(soleRotation).premultiply(ankleRotation)
   }
 }
@@ -2239,11 +2281,11 @@ function dressArm(torso,material,style,side,cache){
 
 // The elbows follow the two points on the animated prop. Both segments
 // have the same length, so the elbow lies in the hand's bisector plane.
-function reach(upper, lower, target, side, mix, direction, bend, rotation, flare=.64, elbowY=-1) {
+function reach(upper, lower, target, side, mix, direction, bend, rotation, flare=.64, elbowY=-1, elbowZ=elbowY>0?-.82:-.23) {
   direction.subVectors(target, upper.position)
   const distance = Math.min(.618, direction.length())
   direction.normalize()
-  bend.set(side * flare, elbowY, elbowY>0?-.82:-.23)
+  bend.set(side * flare, elbowY, elbowZ)
   bend.addScaledVector(direction, -bend.dot(direction)).normalize()
   bend.multiplyScalar(Math.sqrt(.31 ** 2 - distance ** 2 / 4))
   direction.multiplyScalar(distance / 2)
@@ -3127,6 +3169,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   // jacket. The optional artwork contributes detail within the wet edge.
   const stain={value:0}
   const hemSwing=new THREE.Vector3()
+  const bagSwing=v()
   const neckShift=v()
   const skirtFrame=new THREE.Quaternion()
   const source=new THREE.Vector2(.037+.027*cos(phase),.317+.026*sin(phase))
@@ -3137,11 +3180,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     // Keep the silhouette in the shadow pass in step with the colour pass.
     function drape(shader){
       shader.uniforms.hemSwing={value:hemSwing}
+      shader.uniforms.bagSwing={value:bagSwing}
       shader.uniforms.neckShift={value:neckShift}
       shader.uniforms.skirtFrame={value:skirtFrame}
       shader.vertexShader=`
         varying vec3 clothPoint;
         uniform vec3 hemSwing;
+        uniform vec3 bagSwing;
         uniform vec3 neckShift;
         uniform vec4 skirtFrame;
         attribute float drape;
@@ -3171,6 +3216,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           transformed=mix(position,waist+loose,smoothstep(.012,.132,-tail.y));
         }else if(drape==3.){
           transformed+=neckShift*smoothstep(.522,.654,position.y);
+        }else if(drape>=4.){
+          // Pin the shoulder and stretch the lower binding with the bag.
+          transformed+=bagSwing*(drape==4.?1.:1.-smoothstep(.066,.235,position.y));
         }
       `)
     }
@@ -3659,7 +3707,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     return { upper, lower, arm, poseSleeve, leg, shin, foot, side, pouch, boot }
   })
   let bowl, spoon, overcoat
-  const footing={armed,feet:limbs.map(limb=>limb.boot)}
+  const recovery=role==='mentor'?4.78:role==='lee'?6.39:5.45
+  const footing={armed,recovery,feet:limbs.map(limb=>limb.boot)}
   const {prop,tip,bolt,rounds}=armed?fieldRifle(torso,material,cache):{}
   if(role==='lee'){
     const wool=new Batch()
@@ -3717,7 +3766,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   root.userData.pose = ({
     time = 0, walk = 0, aim = 0, fire = 0, down = 0, wound = 0, wave = 0, impact, field, riflePitch=0,
     reload = 0, cycleBolt = 0, bandage = 0, casualty = false,
-    mouth, mood = 0, fear = 0, grief = 0, working = false, seated = 0, duck = 0,
+    mouth, speechPose, mood = 0, fear = 0, grief = 0, working = false, seated = 0, duck = 0,
     acting,lookYaw=0,lookPitch=0,eyeTarget,listening=false,speaking=false,pace,gait,eating=false,serving=false,flinch=0,copy=false,
     carryingFlag=false,knock=0,accept=0,offeredHand,cover=0,call=0,waiting=false,resting=false,alert=false,alive=true,
     escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide
@@ -3855,6 +3904,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     // Follow the audio envelope at two rates. Pick a vowel shape only at
     // a new onset, keeping sustained sounds and silent pauses stable.
     const energy=Number.isFinite(speech) ? THREE.MathUtils.clamp(speech,0,1) : 0
+    if(reset){
+      speechEnergy=jaw=energy
+      shape=vowel=speechPose?.shape??0
+      speechStress=articulationAge=0
+    }
     const onset=energy-speechEnergy
     articulationAge+=elapsed
     if(onset>.115 && articulationAge>.094){
@@ -3862,7 +3916,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       articulationAge=0
     }
     speechEnergy+=onset*(1-Math.exp(-elapsed*48))
-    jaw+=(speechEnergy-jaw)*(1-Math.exp(-elapsed*21))
+    jaw+=(speechEnergy-jaw)*(1-Math.exp(-elapsed*(speaking?21:34)))
     // Loud lines can saturate the scalar input across several syllables.
     // Restore a little variation only during those plateaus.
     const plateau=smooth(jaw,.73,.99)*smooth(articulationAge,.095,.2)
@@ -3870,11 +3924,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const attack=Math.max(0,speechEnergy-jaw)
     // Blend through a neutral vowel between a purse and a spread, even
     // if two sharp attacks arrive before the jaw has returned to rest.
-    vowel+=(shape-vowel)*(1-Math.exp(-elapsed*22))
+    vowel+=((speechPose?.shape??shape)-vowel)*(1-Math.exp(-elapsed*22))
     // Lips can seal faster than the chin recovers. Bound all speech
     // shapes by the current sound, even mid-line or during a hand gesture.
     const jawTravel=mouth==null&&!speaking ? 0 : opening
-    const voiced=Math.min(jawTravel,Math.sqrt(speechEnergy*Math.max(0,energy-.012)))
+    const voiced=Math.min(jawTravel,Math.sqrt(speechEnergy*Math.max(0,energy-.012)))*(1-(speechPose?.seal??0))
     const rounding=THREE.MathUtils.clamp(vowel+.18*syllable*plateau,0,1)*Math.min(1,voiced*1.32)
     const spread=Math.min(voiced,Math.max(0,-vowel)*voiced+.52*attack)
     // Cheeks and brows follow phrase stress more slowly than the lips.
@@ -3886,7 +3940,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const nod=.087*(smooth(responseAge,.13,.32)-smooth(responseAge,.32,.67))*(1-grief)
     const emphasis=handTalk*(.47*sin(time*4.1+phase)+jaw*.52)
     const settleWeight=Math.tanh(1.8*sin(time*(.68+.1*bias)+phase+.53*sin(.91*time+phase)))
-    const shift=.031*settleWeight*live*(1-stride)*(1-.65*aim)*(1-meal)*(1-sit)
+    const restWeight=role==='mentor'?.037*settleWeight-.014*concern:.031*settleWeight
+    const shift=restWeight*live*(1-stride)*(1-.65*aim)*(1-meal)*(1-sit)
     const free=live*(1-stride)*(1-meal)*(1-handTalk)*(1-work)*(1-fear)*(1-grief)*(1-aim)*(1-paired)
     easeRest+=(Number(resting)-easeRest)*follow
     vigilance+=(Number(alert||waiting)-vigilance)*follow
@@ -3949,6 +4004,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     footing.duck=duck
     footing.soreSide=soreSide
     footing.limp=guard
+    if(stepping) stanceGrade(footing,root,field)
     const hipHeight=gaitPose(limbs,style,cycle,stride,sprint,gait,shift+transfer,sit,fall,bendAtWaist,crouch,stance,
       stepping?footing:null)
     body.rotation.x=rise ? -.5*PI*(1-smooth(rise,.02,.56)) : -PI / 2 * fall+.12*recoil
@@ -3994,6 +4050,10 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       torso.rotation.z+=brace*.072-.048*handling+.035*absorb
     }
     hemSwing.z=sit
+    if(armed || role==='friend'){
+      const tug=.039*counterSwing-.067*check-.072*swivel-.021*shoulderTurn
+      settleBag(motion,bagSwing,tug*standing,elapsed,reset)
+    }
     if(chima){
       chima.position.set(0,.26,0).applyQuaternion(torso.quaternion)
       chima.rotation.set(.014*sin(2*cycle-.8)*stride,-.054*counterSwing,.032*step+shift*.35)
@@ -4374,13 +4434,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         if(side>0 && freeHand>.001){
           // Lift around the stock, then settle on the diagonal binding.
           // Reuse this hand after the fight, now held out palm up.
-          target.set(.058,.35-.008*clutch,.162-.009*clutch)
+          target.set(.058,.35-.008*clutch,.186-.009*clutch)
           const shake=.009*sin(time*53)+.005*sin(time*39)
           direction.set(.134+shake,.365+.011*sin(time*47),.446+shake*.59)
           target.lerp(direction,showHands)
           target.z+=.092*sin(PI*freeHand)
-          reach(upper,lower,target,side,freeHand,direction,bend,rotation,.47)
-          lower.rotateY(freeHand*(.86+showHands*(-2.24+4.3*shake)))
+          reach(upper,lower,target,side,freeHand,direction,bend,rotation,.47,-1,.55-.78*showHands)
+          lower.rotateY(freeHand*(-1.18+showHands*(2.35+4.3*shake)))
         }
       }
       if(paired){

@@ -31,3 +31,45 @@ export function campActing(game,actor,beat){
     strap:true
   }
 }
+
+// Approximate Hangul syllable centres on the voiced parts of the Korean
+// take. Keep the original RMS envelope for jaw amplitude and pauses.
+function speechTrack(text,buffer){
+  const syllables=text.match(/[가-힣]/g)
+  if(!syllables) return null
+  const vowels=syllables.map(letter=>{
+    const block=letter.charCodeAt(0)-0xac00
+    const onset=Math.floor(block/588)
+    const medial=Math.floor(block/28)%21
+    // ㅗ / ㅜ and their compounds round, ㅣ / ㅔ / ㅐ spread.
+    const round=medial>=8 && medial<=17
+    const spread=[1,3,5,7,19,20].includes(medial)
+    return {shape:round?.94:spread?-.89:0,closed:[6,7,8,17].includes(onset)}
+  })
+  const samples=buffer.getChannelData(0)
+  const frame=Math.round(buffer.sampleRate*.02)
+  const track=new Float32Array(Math.ceil(samples.length/frame)+1)
+  let voiced=0
+  for(let i=1;i<track.length;i++){
+    const end=Math.min(i*frame,samples.length)
+    let energy=0
+    for(let j=(i-1)*frame;j<end;j+=8) energy+=samples[j]**2
+    // Avoid counting long breaths or the silence between clauses.
+    voiced+=Math.min(1,Math.sqrt(8*energy/frame)*40)
+    track[i]=voiced
+  }
+  return time=>{
+    const t=Math.max(0,time*buffer.sampleRate/frame)
+    const i=Math.floor(t)
+    if(!voiced || i>=track.length-1) return
+    const fraction=(track[i]+(track[i+1]-track[i])*(t-i))/voiced
+    const index=fraction*vowels.length
+    const vowel=vowels[Math.min(Math.floor(index),vowels.length-1)]
+    return {shape:vowel.shape,seal:vowel.closed?Math.max(0,1-(index%1)*4):0}
+  }
+}
+
+export function speechPose(take,line,now){
+  if(take.track===undefined) take.track=speechTrack(line.split('|')[1],take.source.buffer)
+  return take.track?.(now-take.start)
+}

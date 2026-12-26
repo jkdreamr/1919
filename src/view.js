@@ -257,9 +257,10 @@ function turnBody(state,a,dt){
   const delta=a.yaw-state.yaw
   const error=Math.atan2(Math.sin(delta),Math.cos(delta))
   const armed=a.side || a.aim
-  const speedLimit=armed?7:5.4
-  const desired=clamp(error*(armed?7.5:7),-speedLimit,speedLimit)
-  const rate=armed?32:26
+  const timing=a.aim||a.fire?1:a.role==='mentor'?.81:a.role==='lee'?1.14:1
+  const speedLimit=(armed?7:5.4)*timing
+  const desired=clamp(error*(armed?7.5:7)*timing,-speedLimit,speedLimit)
+  const rate=(armed?32:26)*timing
   const response=1-Math.exp(-rate*dt)
   const previous=gait.spin
   gait.spin+=(desired-previous)*response
@@ -1270,6 +1271,7 @@ export class View {
         call:rally?0:state.call,waiting,resting:a.attention==='rest',alert:a.attention==='alert',
         seated,
         alive:!!a.hp,mouth:talking?game.mouth:a.chatter||0,
+        speechPose:talking?game.speechPose:null,
         eyeTarget:looking && focus===p && !a.side && !a.down ? this.camera.position : null,
         acting,lookYaw,lookPitch,listening:acting?!talking:!!partner&&!a.chatter&&(!a.ambient||partner===a.neighbor),speaking:talking||!!a.chatter,
         mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,copy:a.copy,
