@@ -65,6 +65,11 @@ for(const hz of [24,60,120]) for(const side of [-1,1]){
   assert.ok(fighter.command.arrived)
   assert.equal(fighter.target,target)
   assert.equal(game.ordered,second)
+  if(side<0){
+    target.hp=0
+    game.update(1/hz,idle)
+    assert.ok(!fighter.command && !game.flanker)
+  }
   second.hp=0
   for(let i=0;i<8*hz;i++) game.update(1/hz,idle)
   assert.ok(!fighter.command && !game.flanker && !game.ordered)

@@ -184,7 +184,7 @@ export class Battle {
     let responding=0
     for(const a of this.people){
       if(a.side!==1 || !a.hp || a.hidden || a.shelter || a===this.retreating || distance(a,p)>15) continue
-      if(a===this.flanker && a.command?.target!==chosen) continue
+      if(a===this.flanker && a.command?.target?.hp && a.command.target!==chosen) continue
       if(distance(a,chosen)>30 || !this.field.visible(a,chosen,1.55,1.3-chestDrop(chosen))) continue
       a.mind??=recruit(a)
       a.mind.ordered=chosen
@@ -682,7 +682,7 @@ export class Battle {
     if(this.flanker){
       const a=this.flanker
       const post=a.command
-      if(!post?.target || !a.hp || a.down || a.hidden || a.shelter || this.clock>=post.until){
+      if(!post?.target?.hp || post.target.hidden || !a.hp || a.down || a.hidden || a.shelter || this.clock>=post.until){
         if(post?.target) a.command=null
         this.flanker=null
       }else if(!post.arrived && distance(a,post)<1.5){
