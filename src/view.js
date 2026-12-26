@@ -4,6 +4,7 @@ import {lighting} from './lighting.js'
 import {actorLight,grounding} from './grounding.js'
 import {districtKey} from './districts.js'
 import {canSee} from './attention.js'
+import {campBeat,campActing} from './acting.js'
 import {build,alarmBell,sidearm} from './world.js'
 import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol} from './cast.js'
 import {weaponShader} from './heldWeapons.js'
@@ -1110,6 +1111,7 @@ export class View {
   }
   people(game,t,dt){
     const {p}=game
+    const beat=campBeat(game)
     this.clasp=null
     const fighting=game.fighting
     const forwardX=Math.sin(p.yaw),forwardD=Math.cos(p.yaw)
@@ -1185,6 +1187,8 @@ export class View {
       obj.position.set(state.x,ground,-state.d)
       obj.rotation.y=Math.PI-state.yaw
       const talking=a===game.speaker || (game.chanting && a.wave)
+      const acting=beat && (a===game.tags.mentor || a===game.tags.lee) && a.hp && !a.down
+        ? campActing(game,a,beat) : null
       const speaker=game.playerTalking?p:game.speaker
       const canLookAt=person=>person && person!==a && Math.cos(bearing(a,person)-state.yaw)>.14 &&
         canSee(game,a,person)
@@ -1194,11 +1198,13 @@ export class View {
       const waiting=(a===game.contact || a===game.flank) && !game.signaled && game.front.prop!=='aid'
       const gaze=a.gaze && distance(a,a.gaze)<8 && canLookAt(a.gaze)?a.gaze:null
       const addressing=range<7 && (waiting && a.attention==='signal' || talking && !a.wave) && canLookAt(p)
-      const focus=partner || (addressing?p:gaze)
+      const focus=acting ? acting.focus && distance(a,acting.focus)<7 && canSee(game,a,acting.focus) && acting.focus :
+        partner || (addressing?p:gaze)
       const looking=focus && a.hp && (!a.side||!game.fighting) && !a.seated
       const scan=a.hp&&!a.working&&!a.aim&&!a.fire&&!a.partner&&!a.alarmed?a.scan||0:0
       const delta=looking?state.yaw-bearing(a,focus):scan-state.gait.bank*2.5
-      const lookYaw=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-.72,.72)
+      const arc=acting?.focus?1.04:.72
+      const lookYaw=acting?.listening?-.99:clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-arc,arc)
       const breakfast=game.index===0 && !game.menuBackdrop &&
         (a===game.tags.mother && game.stage<2 || a===game.tags.sister && game.stage===0)
       const supper=game.complete && game.objective?.event==='rest' && (a===game.tags.lee||a===game.tags.mentor) && !a.dest
@@ -1221,12 +1227,14 @@ export class View {
         (game.index===6 && a===game.tags.bereaved && !a.seated) ||
         (a===game.tags.lee && game.stage===3 && game.index===4)
       const smiling=(game.index===0 && (a===game.tags.sister || a===game.tags.mother)) ||
-        (game.index===4 && a===game.tags.lee && game.stage!==3)
+        (game.index===4 && a===game.tags.lee && (!game.stage && !game.complete || supper))
       const ease=1-Math.exp(-dt*5)
       const fear=frightened?1:Math.max(a.duck||0,(a.side && a.mind?.pressure || 0)*.65)
       a.fear=(a.fear||0)*(1-ease)+(a.hp?fear*ease:0)
       a.grief=(a.grief||0)*(1-ease)+(grieving?ease:0)
-      const mood=(smiling&&!game.fighting?.8*(1-a.fear):0)-a.grief-.65*a.fear
+      const warmth=acting?.smile??(smiling&&!game.fighting?.8:0)
+      state.smile=T.MathUtils.lerp(state.smile??warmth,warmth,ease)
+      const mood=state.smile*(1-a.fear)-a.grief-.65*a.fear
       const sinceSignal=game.clock-a.signalAt
       const rally=a.flag && a.signalAt!=null
       const call=waiting && (a.attention==='signal'||game.signalTime>0)
@@ -1263,7 +1271,7 @@ export class View {
         seated,
         alive:!!a.hp,mouth:talking?game.mouth:a.chatter||0,
         eyeTarget:looking && focus===p && !a.side && !a.down ? this.camera.position : null,
-        lookYaw,lookPitch,listening:!!partner&&!a.chatter&&(!a.ambient||partner===a.neighbor),speaking:talking||!!a.chatter,
+        acting,lookYaw,lookPitch,listening:acting?!talking:!!partner&&!a.chatter&&(!a.ambient||partner===a.neighbor),speaking:talking||!!a.chatter,
         mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,copy:a.copy,
         carryingFlag:!!flag && game.panic===undefined && a.hp>0,
         knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,

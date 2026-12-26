@@ -3696,6 +3696,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   const slump = role === 'prisoner' ? .185 : role === 'mentor' ? .078 : .018
   let turn=0,tilt=0,jaw=0,gazeX=0,gazeY=0,previousTime=0,work=0,handTalk=0,meal=0,sit=0
   let neckYaw=0,neckPitch=0
+  let concern=0, startle=0, strap=0, clutch=0, showHands=0, shoulderTurn=0
   const eyeCenter=v(0,(young?.131:.141)*head.scale.y,.091*head.scale.z)
   let previousPace, running=0, easeRest=0, vigilance=0
   let speechEnergy=0, shape=0, vowel=0, articulationAge=0, speechStress=0
@@ -3717,7 +3718,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     time = 0, walk = 0, aim = 0, fire = 0, down = 0, wound = 0, wave = 0, impact, field, riflePitch=0,
     reload = 0, cycleBolt = 0, bandage = 0, casualty = false,
     mouth, mood = 0, fear = 0, grief = 0, working = false, seated = 0, duck = 0,
-    lookYaw=0,lookPitch=0,eyeTarget,listening=false,speaking=false,pace,gait,eating=false,serving=false,flinch=0,copy=false,
+    acting,lookYaw=0,lookPitch=0,eyeTarget,listening=false,speaking=false,pace,gait,eating=false,serving=false,flinch=0,copy=false,
     carryingFlag=false,knock=0,accept=0,offeredHand,cover=0,call=0,waiting=false,resting=false,alert=false,alive=true,
     escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide
   } = {}) => {
@@ -3799,6 +3800,18 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const soreSide=supportedWalk>.01?-partnerSide:impact?-Math.sign(impact.side || 1):bias>0?1:-1
     const wince=guard*stride*smooth(soreSide*sin(cycle-.68),-.15,.94)
     const follow=1-Math.exp(-elapsed*6)
+    const attending=role==='lee'||role==='mentor'
+    if(attending){
+      const settle=reset?1:follow
+      concern=blend(concern,Number(!!acting?.concern),settle)
+      startle=blend(startle,Number(!!acting?.listening),settle)
+      strap=blend(strap,Number(!!acting?.strap),settle)
+      clutch=blend(clutch,Number(!!acting?.clutch),settle)
+      showHands=blend(showHands,Number(!!acting?.showHands),settle)
+      // Drop the eyes to the hand before the wrist has finished rising.
+      lookPitch+=.41*showHands-.09*startle
+      lookYaw=blend(lookYaw,.24,showHands)
+    }
     work+=(Number(working&&!listening)-work)*follow
     handTalk+=(Number(!!speaking)-handTalk)*follow
     // A street speaker can switch to "listening" in every silent gap
@@ -3832,7 +3845,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const bow=hoe ? .14+.27*stroke :
       tending ? .35+.58*workCycle : reachForward ? .16*workCycle : 0
     const bendAtWaist=(injured?.14+.035*breath:work*bow)+.088*wince+.105*carry+.163*supportedWalk
-    turn+=(lookYaw-turn)*follow
+    const neckRate=acting?(role==='mentor'?3.9:6.7):6
+    turn+=(lookYaw-turn)*(1-Math.exp(-elapsed*neckRate))
+    if(attending) shoulderTurn=blend(shoulderTurn,acting?turn:0,reset?1:1-Math.exp(-elapsed*3.7))
     tilt+=(lookPitch-tilt)*follow
     // Explicit speech envelopes take precedence, including silent pauses.
     const syllable=sin(time*22+phase+1.37*sin(time*6.7))
@@ -3946,7 +3961,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const counterSwing=stride*sin(cycle-.24+.44*sprint)*(1-.72*paired)
     const lean=(.061+.013*bias)*stride+.17*sprint+.097*pain*live+.067*guard+.22*collapse
       +.17*check+.06*effort+.055*pivot
-    const twist=(.106+.098*sprint)*counterSwing*(1-.76*raise)+free*(.34*turn+.09*weight)+.16*signal
+    const twist=(.106+.098*sprint)*counterSwing*(1-.76*raise)+free*(.34*(turn-shoulderTurn)+.09*weight)+.16*signal
+      +.41*shoulderTurn*standing*(1-brace)
       +.52*swivel-.13*lateral*(1-brace)
     const roll=.031*counterSwing-.27*transfer-.24*lateral
       +soreSide*(.054*guard+.092*wince)-partnerSide*(.071*carry+.091*supportedWalk)
@@ -3955,6 +3971,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       twist+emphasis*.11+.13*recoil*sin(phase)+.19*work*workSide, roll+.012*breath+shift+.09*fall*sin(phase)+.17*flinch+.067*pain*live
     )
     torso.rotation.x+=.094*ready+.057*easeRest*free+.086*signal-.048*labored+.57*duck
+    torso.rotation.x+=.042*concern+.057*showHands-.031*startle
+    torso.rotation.z+=.049*strap-.027*clutch
     torso.rotation.x+=.56*pushUp
     torso.rotation.y-=.21*pushUp
     torso.rotation.z+=.12*pushUp
@@ -3995,6 +4013,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       -.66*roll+.024 * breath + .053 * gesture + tremor + .05*mood + .045*listen
     )
     head.rotation.x+=.24*easeRest*free-.085*ready-.12*labored
+    head.rotation.z+=.065*concern-.064*strap*(1-startle)
     if(style.incline){
       head.rotation.x-=style.incline*.76*free
       head.rotation.z-=style.cant*.64*free
@@ -4089,7 +4108,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const response=responseAge-responseDelay
     const settle=listen*live*(smooth(response,.14,.32)-.8*smooth(response,.36,.74))
     const gather=settle*(1-fear)*(1-strain)
-    const lift=1.8*speechStress+2.5*notice+.8*listen+2.8*signal
+    const lift=1.8*speechStress+2.5*notice+.8*listen+2.8*signal+1.7*startle
     const inner=Math.min(9,lift+8.4*ache+7.4*fear-4*strain-3.6*watch+3.6*smile-3.8*cheekWeld
       +settle*(2*ache+1.4*fear-.84))
     const outer=lift-3.2*ache+1.5*fear-1.4*strain-.9*watch+.36*smile-settle*(.7+1.5*ache)-.64*cheekWeld
@@ -4100,12 +4119,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const restingLid=squint-.21*fear-.07*signal-.065*notice+.096*speechStress+gather*(.135+.1*smile)-.07*smile
     const blink=blend(restingLid,1,Math.max(eyesClosing,natural))
     const lidLift=(gazeY*46+1.36*cheek+.51*gather)*(1-blink)
-    reaction.set(inner,outer,lidLift,cheek)
+    reaction.set(inner+3.4*concern,outer-1.9*concern,lidLift,cheek)
     // Breath changes cheek tension without moving the closed lip line.
-    const feeling=mood-.16*grief-.29*pain
+    const feeling=mood-.16*grief-.29*pain-.22*concern
     // Keep the sighting eye open, narrowing the other as the rifle seats.
     const sideDelay=(bias*(.12*natural+.04*gather-.024*notice)+.19*cheekWeld)*(1-blink)
-    articulation.set(sideDelay,spread,jawTravel,bias)
+    articulation.set(sideDelay,spread,jawTravel,role==='lee'?blend(bias,1,Math.max(0,mood)):bias)
     expression.set(blink,Math.max(voiced,.61*bite),feeling,rounding)
     if(impact){
       source.set(-.11*hitSide,THREE.MathUtils.clamp(impact.height-.9,.09,.49))
@@ -4117,6 +4136,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       overcoat.position.set(0,-.09-.42*(1-cover),.06+.12*(1-cover))
     }
     let onBolt=0, fetchClip=0, seatClip=0
+    // Let the trigger hand take the rifle's weight before releasing the
+    // fore-end. Combat, injury and a seated meal take both hands back.
+    const freeHand=Math.max(strap,showHands)*standing*(1-brace)*(1-paired)*(1-duck)
     if (prop) {
       prop.visible=meal<.14 && (!down || casualty)
       // Aim in the pelvis frame so the barrel doesn't follow the turned
@@ -4133,6 +4155,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       prop.rotation.set(-.31+.036*settle+.08*ready+.087*check,PI+1.23-.13*ready+.077*lag-.29*swivel,-.13+.055*lag)
       prop.quaternion.slerp(rotation,brace)
       prop.position.set(-.265-.023*lag,.286+.053*ready+.018*free*weight-.014*settle,.187+.019*lag)
+      if(freeHand){
+        prop.rotation.x-=.22*freeHand
+        prop.position.x-=.045*freeHand
+        prop.position.y-=.043*freeHand
+      }
       target.set(-.128+.036*cheekWeld-.077*loadingRound,
         .546+.024*cheekWeld-.158*loadingRound-.025*operating-.075*(1-raise),
         .077+.072*loadingRound-.03*kick)
@@ -4337,13 +4364,24 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
             rounds.position.y-=.05
           }
         }
-        let hold=live*(1-paired)*(side<0?1-handTalk*(1-raise):1)
+        let hold=live*(1-paired)*(side<0?1-handTalk*(1-raise)*(1-freeHand):1)
         if(casualty && fall) hold=1-smooth(fall,.56,side<0?1:.89)
         if(rise && side>0) hold=smooth(rise,0,.18)
         const flare=side<0?.72+brace*(.75-.53*handling):.39-.34*brace
         reach(upper,lower,target,side,hold,direction,bend,rotation,flare)
         // Roll each palm about the forearm without shifting the grasp.
         lower.rotateY(hold*(side<0?.5+1.27*brace-.63*onBolt:1.38+.45*brace))
+        if(side>0 && freeHand>.001){
+          // Lift around the stock, then settle on the diagonal binding.
+          // Reuse this hand after the fight, now held out palm up.
+          target.set(.058,.35-.008*clutch,.162-.009*clutch)
+          const shake=.009*sin(time*53)+.005*sin(time*39)
+          direction.set(.134+shake,.365+.011*sin(time*47),.446+shake*.59)
+          target.lerp(direction,showHands)
+          target.z+=.092*sin(PI*freeHand)
+          reach(upper,lower,target,side,freeHand,direction,bend,rotation,.47)
+          lower.rotateY(freeHand*(.86+showHands*(-2.24+4.3*shake)))
+        }
       }
       if(paired){
         if(side===partnerSide){
@@ -4407,6 +4445,10 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       }
       if(pouch || carryingFlag&&side>0) grip=.96
       if(prop?.visible) grip=side>0?.91:.97-.19*onBolt-.22*fetchClip-.16*seatClip-.52*handTalk*(1-raise)
+      if(freeHand){
+        const curl=blend(.63+.34*clutch,.17+.082*sin(time*38),showHands)
+        grip=blend(grip,side>0?curl:.98,freeHand)
+      }
       if(copy) grip=.39
       if(injured && side<0){
         lower.rotateY(.24*smooth(accept,0,.86))
