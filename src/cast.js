@@ -1560,7 +1560,41 @@ const smooth = THREE.MathUtils.smoothstep
 const blend = THREE.MathUtils.lerp
 const clamp = THREE.MathUtils.clamp
 function gaitProfile({height,phase,skirt}){
-  return {height,phase,reach:(skirt?.93:1)*(.983+.036*sin(phase))}
+  return {height,phase,reach:(skirt?.93:1)*(.981+.062*sin(phase))}
+}
+
+// Integrate breathing instead of changing the frequency of an absolute
+// clock. Sudden fear should shorten the next breath, not skip several.
+function bodyMotion(phase){
+  return {phase,breathing:phase,effort:0,forward:0,lateral:0,drive:0,bank:0,lead:0,support:0}
+}
+
+function advanceBody(motion,gait,time,dt,reset,stride,run,fear){
+  const {phase}=motion
+  const forward=stride*(gait?.forward??1)
+  const lateral=stride*(gait?.across??0)
+  const effort=Math.max(run,.67*fear)
+  const response=1-Math.exp(-dt*11)
+  if(reset){
+    motion.forward=forward
+    motion.lateral=lateral
+    motion.drive=motion.bank=motion.lead=motion.support=0
+    motion.effort=effort
+    motion.breathing=phase+time*(2.31+.12*cos(phase))
+  }
+  // Running leaves a longer tail on the breath than on the stance.
+  motion.effort+=(effort-motion.effort)*(1-Math.exp(-dt*(effort>motion.effort?3.1:.48)))
+  const rate=2.31+.12*cos(phase)+2.26*motion.effort+.17*sin(time*1.12+phase)
+  motion.breathing+=dt*rate
+  // Lag the change in direction separately from the distance clock.
+  // The leading shoulder checks a corner and the pack follows through.
+  motion.forward+=(forward-motion.forward)*(1-Math.exp(-dt*4.8))
+  motion.lateral+=(lateral-motion.lateral)*(1-Math.exp(-dt*4.8))
+  motion.drive+=(forward-motion.forward-motion.drive)*response
+  motion.bank+=(lateral-motion.lateral-motion.bank)*response
+  const lead=clamp(-.068*(gait?.spin??0),-.4,.4)
+  motion.lead+=(lead-motion.lead)*(1-Math.exp(-dt*18))
+  return sin(motion.breathing)
 }
 
 // Art places the outdoor plane 15 mm below the actor origin. The home
@@ -1595,28 +1629,32 @@ function plant(limb,travel,x,z,airborne,stride){
   limb.planted=airborne===0 && stride>.04
 }
 
-// Fighters keep the supporting boot fixed through braking and aiming.
+// Keep the supporting boot fixed through braking and aiming.
 // Re-express both contacts before deciding which foot can step to reset
 // the firing stance. The walk clock alone stops mid-step at a halt.
-function combatContacts(footing,build){
-  const {travel,dt,duck,fresh}=footing
+function groundContacts(footing,build){
+  const {travel,dt,duck,fresh,armed}=footing
   const {dx=0,dz=0,turn=0,spin=0}=travel
   // At a pivot the boots travel farther around the hips than the root.
   // Keep the swing going through isolated collision/spacing ticks with
   // zero displacement. Repeatedly restarting a reset lifts both boots.
   const distance=Math.hypot(dx,dz)
-  const moving=distance>dt*Math.max(.04,.22*Math.abs(spin))
+  // Pedestrians ease to their destinations. Finish the last half step
+  // even as the distance clock slows almost to a stop.
+  const moving=distance>dt*Math.max(.095,.083*Math.abs(spin),.38*(travel.speed??0))
   footing.across=moving?dx/distance:travel.across??0
   footing.forward=moving?dz/distance:travel.forward??1
   footing.pause=moving?0:(fresh?1:footing.pause+dt)
   footing.moving=footing.pause<.025
-  const lead=clamp(-spin*.07,-.5,.5)
+  // Open the foot on the inside of the turn first. The body will
+  // catch up with the new bearing during the other foot's recovery.
+  const lead=clamp(-spin*.106,-.62,.62)
   let free=true, candidate, worst=1
   for(const boot of footing.feet){
     const {side}=boot
-    const width=side*(.172+.045*duck)*build
-    const depth=side>0 ? .12 : -.12+.125*duck
-    const yaw=side>0 ? .03+.19*duck : -.425-.13*duck
+    const width=side*((armed?.165:.107)+.045*duck)*build
+    const depth=armed ? (side>0 ? .12 : -.12+.125*duck) : side*.032
+    const yaw=armed ? (side>0 ? .03+.19*duck : -.425-.13*duck) : side*.105
     if(fresh){
       boot.x=width
       boot.z=depth
@@ -1637,28 +1675,35 @@ function combatContacts(footing,build){
     boot.homeX=width*cos(lead)+depth*sin(lead)
     boot.homeZ=depth*cos(lead)-width*sin(lead)
     boot.homeYaw=yaw+lead
-    if(boot.lift>.002 && boot.resetStep===null) boot.resetStep=.35
+    if(boot.lift>.002 && boot.resetStep===null){
+      boot.resetStep=.46
+      boot.catchHeight=boot.lift
+    }
     if(boot.resetStep!==null) free=false
-    const error=Math.max(Math.hypot(boot.x-boot.homeX,boot.z-boot.homeZ)/.075,
-      Math.abs(boot.toeOut-boot.homeYaw)/.43)
+    const priority=side*lead>0 ? 1.18 : 1
+    const error=priority*Math.max(Math.hypot(boot.x-boot.homeX,boot.z-boot.homeZ)/.067,
+      Math.abs(boot.toeOut-boot.homeYaw)/.41)
     if(error>worst){
       worst=error
       candidate=boot
     }
   }
-  if(free && candidate) candidate.resetStep=0
+  if(free && candidate){
+    candidate.resetStep=0
+    candidate.catchHeight=0
+  }
 }
 
-function combatPlant(boot,x,z,yaw,lift,airborne,footing){
+function placeFoot(boot,x,z,yaw,lift,airborne,footing){
   const {moving,dt,fresh}=footing
   let weight=0
   if(!moving && boot.resetStep!==null){
     const p=boot.resetStep
-    const next=Math.min(1,p+dt*6.3)
-    // Interpolate the remaining distance so a moving target during
-    // the step still reaches zero error at touchdown.
-    weight=1-smooth(1-next,0,1)/smooth(1-p,0,1)
-    lift=.048*sin(PI*next)**2
+    const next=Math.min(1,p+dt*(5.45+1.65*smooth(Math.abs(footing.travel.spin),1,6)))
+    // Finish steering before the sole touches down. Chasing the turning
+    // home position through the final millimetres skates on the heel.
+    if(p<.86) weight=1-smooth(.86-next,0,.8)/smooth(.86-p,0,.8)
+    lift=Math.max(.053,boot.catchHeight)*sin(PI*next)**2
     x=boot.homeX
     z=boot.homeZ
     yaw=boot.homeYaw
@@ -1666,24 +1711,18 @@ function combatPlant(boot,x,z,yaw,lift,airborne,footing){
   }else if(moving){
     // Push off before translating the boot. Bound the speed at which
     // an interrupted swing can catch up to a new direction of travel.
-    const swingSpeed=Math.max(6.5,2.55*(footing.travel.speed??0))
-    const speed=blend(.22,swingSpeed,smooth(Math.max(lift,boot.lift),.001,.008))
+    const swingSpeed=Math.max(5.1,2.8*(footing.travel.speed??0))
+    const speed=swingSpeed*smooth(Math.max(lift,boot.lift),.0005,.008)
     const gap=Math.hypot(x-boot.x,z-boot.z)
     // A cut may force an early toe-off. Let that foot recover towards
     // the next strike instead of dragging the extended leg behind.
     const recovery=airborne===0?smooth(boot.lift,.004,.055):0
     weight=fresh?1:Math.min(Math.max(smooth(airborne,0,.46),recovery),dt*speed/Math.max(.001,gap))
   }else lift=0
-  // Allow crossover on lateral steps and runs. Restore firing stance
-  // more slowly on the supporting side than on the unweighted side.
-  const cross=Math.max(smooth(footing.travel.speed??0,2.25,3.12),smooth(Math.abs(footing.heading),.22,.78))
-  const inside=.047-.31*cross
-  const target=blend(boot.x,x,weight)
-  const correction=dt*blend(.96,2.8,smooth(boot.lift,0,.025))
-  boot.x=target+boot.side*clamp(inside-boot.side*target,0,correction)
+  boot.x=blend(boot.x,x,weight)
   boot.z=blend(boot.z,z,weight)
   const turn=fresh || !moving?PI:dt*11
-  boot.toeOut=clamp(boot.toeOut+clamp((yaw-boot.toeOut)*weight,-turn,turn),-1.65,1.65)
+  boot.toeOut+=clamp((yaw-boot.toeOut)*weight,-turn,turn)
   boot.lift=clamp(lift,boot.lift-2.2*dt,boot.lift+2.2*dt)
 }
 
@@ -1725,14 +1764,21 @@ function ankleTarget(limb,boot,build,shift){
   return limb.dy-leg.position.y+Math.sqrt(Math.max(.01,.762**2-limb.dx**2-limb.dz**2))
 }
 
-// Preserve the original pelvis trajectory for the head hit volume and rifle.
-// Roll up onto the toe before allowing a planted foot to yield at full reach.
-function fitContact(limb,height,build,shift,footing){
+// Use the actual footprints for the pelvis limit, including a brief
+// double-support phase. Only yield at the end of the available leg reach.
+function contactLimit(limb,build,shift,footing){
   const {boot}=limb
   limb.leg.position.z-=.061*limb.side*footing.heading
-  const limit=13*footing.dt
+  const limit=(footing.moving?8:4)*footing.dt
   const previous=boot.pitch
   boot.pitch=clamp(footing.moving?boot.roll:0,previous-limit,previous+limit)
+  return ankleTarget(limb,boot,build,shift)
+}
+
+function fitContact(limb,height,build,shift,footing){
+  const {boot}=limb
+  const previous=boot.pitch
+  const limit=8*footing.dt
   const excess=height-ankleTarget(limb,boot,build,shift)
   if(excess>0 && boot.pitch<.83 && boot.pitch>-.44){
     const forward=limb.dx*sin(boot.toeOut)+limb.dz*cos(boot.toeOut)
@@ -1750,7 +1796,7 @@ function fitContact(limb,height,build,shift,footing){
   // If a reversal takes the ground out of reach, break contact early
   // at running speed. Limit both the release rate and the free height.
   const reach=Math.sqrt(Math.max(.01,.763**2-span**2))
-  if(footing.moving && footing.travel.speed>1.65 && y>reach && boot.lift<.1){
+  if(footing.moving && y>reach && boot.lift<.1){
     const rise=Math.min(y-reach,.1-boot.lift,footing.dt*1.8)
     limb.dy+=rise
     boot.lift+=rise
@@ -1792,38 +1838,42 @@ function footPath(limb,phase,stride,run,travel,shift,style,bend,stance,footing){
   const forward=travel?.forward??1
   const across=travel?.across??0
   const support=Math.min(.595-.186*run,(.735+.082*run)/Math.max(.1,length))
-  const airborne=Math.max(0,(p-support)/(1-support))
-  const travelZ=stepDistance(p,length,support,airborne,.421-.045*run,.112-.022*run)
   const lead=cos(tau*phase)*stride
   leg.position.z=(.015+.008*run)*lead
   leg.position.y=.014*bend+.009*stride*sin(tau*phase)
-  const width=side*(blend(skirt?.009:.021,-.018-.012*run,stride)+.162*Math.abs(across)*stride+.062*stance)
   const hipX=leg.position.x*build
-  const z=travelZ*forward+side*.12*stance
-  plant(limb,travel,hipX+width*build+travelZ*across,z,airborne,stride)
-  limb.x=side*clamp(side*limb.x,.057*build,.345)
   const yaw=side*(.105-.062*stride)-(side<0?.32:.075)*stance
-  limb.toeOut=yaw+limb.turn
-  limb.pitch=stride*forward*stepRoll(p,support,airborne,run)
-  limb.lift=stride*clearance(airborne,run)
   if(footing){
     // Fast lateral travel becomes a crossover run. Turn the knees and
     // stagger the tracks fore and aft so the swinging boot clears its mate.
     const lateral=footing.lateral
     const cross=lateral*lateral
-    const contact=Math.min(support,(.812-.12*cross)/Math.max(.1,length))
+    // Guard a sore leg by transferring weight off it earlier. Swing uses
+    // the same distance clock so the good foot still locks on the road.
+    const guard=side===footing.soreSide?footing.limp:0
+    const contact=Math.min(support,(.795-.196*cross)/Math.max(.1,length))*(1-.112*guard)
     const air=Math.max(0,(p-contact)/(1-contact))
     const distance=stepDistance(p,length,contact,air,.42-.03*run,.092)
-    const lane=hipX+side*build*(.02+.062*stance-.025*stride+.098*Math.abs(lateral))
+    const lane=hipX+side*build*(.02+.062*stance-.032*stride+.026*Math.abs(lateral))
     // Aim the late swing along actual displacement. Smoothed gait
     // direction lags by most of a step on a tight corner.
     const prediction=smooth(air,.25,.78)*.7
     const x=lane+distance*blend(across,footing.across,prediction)
-    const depth=distance*blend(forward,footing.forward,prediction)+side*(.12*stance-.15*footing.heading)
-    const lift=stride*clearance(air,run)*(1-.34*cross)
+    const depth=distance*blend(forward,footing.forward,prediction)+side*(.12*stance-.163*footing.heading)
+    const lift=stride*clearance(air,run)*(1-.34*cross)*(1-.35*guard)
     limb.boot.roll=stride*(forward+lateral*footing.heading)*stepRoll(p,contact,air,run)
-    combatPlant(limb.boot,x,depth,yaw+1.04*footing.heading,lift,air,footing)
+    placeFoot(limb.boot,x,depth,yaw+1.04*footing.heading,lift,air,footing)
+    return
   }
+  const airborne=Math.max(0,(p-support)/(1-support))
+  const travelZ=stepDistance(p,length,support,airborne,.421-.045*run,.112-.022*run)
+  const width=side*(blend(skirt?.009:.021,-.018-.012*run,stride)+.162*Math.abs(across)*stride+.062*stance)
+  const z=travelZ*forward+side*.12*stance
+  plant(limb,travel,hipX+width*build+travelZ*across,z,airborne,stride)
+  limb.x=side*clamp(side*limb.x,.057*build,.345)
+  limb.toeOut=yaw+limb.turn
+  limb.pitch=stride*forward*stepRoll(p,support,airborne,run)
+  limb.lift=stride*clearance(airborne,run)
   return ankleTarget(limb,limb,build,shift)
 }
 
@@ -1855,10 +1905,29 @@ function stridePose(limb,hipHeight,seated,fall,staticSpread,outward=0){
   }
 }
 
+// Draw the heels back one at a time before pushing up from a casualty
+// pose. Transform their floor contacts into the reclining pelvis frame.
+function riseLegs(limbs,progress,body,pelvis,depth,shift,build){
+  const angle=body.rotation.x
+  for(const limb of limbs){
+    const {side,leg}=limb
+    const retract=side>0?smooth(progress,.12,.58):smooth(progress,.22,.68)
+    const pitch=-1.35*(1-retract)
+    const y=.075*cos(pitch)-.08*sin(pitch)-pelvis
+    const z=blend(.39,side*.12,retract)-depth
+    limb.dx=side*blend(.205,.165,retract)-leg.position.x-shift/build
+    limb.dy=y*cos(angle)+z*sin(angle)
+    limb.dz=z*cos(angle)-y*sin(angle)
+    limb.pitch=pitch-angle
+    limb.toeOut=blend(side*.4,side>0?.03:-.425,retract)
+    stridePose(limb,0,0,0,undefined,side*(.08+.43*sin(PI*progress)))
+  }
+}
+
 function gaitPose(limbs,style,cycle,stride,run,travel,shift,seated=0,fall=0,bend=0,crouch=0,stance=0,footing){
   // Keep the original stance for meals, kneeling and idle work. Skip
   // both footprint tracking and swing calculations for stationary crowds.
-  if(stride<.001 && !stance){
+  if(stride<.001 && !stance && !footing){
     const rest=.837-bend*.12-crouch
     for(const limb of limbs){
       const {leg,side}=limb
@@ -1880,25 +1949,44 @@ function gaitPose(limbs,style,cycle,stride,run,travel,shift,seated=0,fall=0,bend
   if(footing){
     footing.lateral=(travel.across??0)*stride
     // Backpedalling reverses the diagonal of the two tracks.
-    footing.heading=footing.lateral*clamp(1+2.7*(travel.forward??1),-1,1)
-    combatContacts(footing,style.build)
+    const heading=footing.lateral*clamp(1+2.7*(travel.forward??1),-1,1)
+    footing.heading=blend(footing.heading??0,heading,footing.fresh?1:1-Math.exp(-footing.dt*22))
+    groundContacts(footing,style.build)
   }
   let ceiling=Infinity
   for(const limb of limbs){
     const phase=gait+(limb.side<0?.5:0)
-    ceiling=Math.min(ceiling,footPath(limb,phase,stride,run,travel,shift,style,bend,stance,footing))
+    const limit=footPath(limb,phase,stride,run,travel,shift,style,bend,stance,footing)
+    if(!footing) ceiling=Math.min(ceiling,limit)
+  }
+  if(footing){
+    separateBoots(footing,style.build)
+    for(const limb of limbs){
+      ceiling=Math.min(ceiling,contactLimit(limb,style.build,shift,footing))
+    }
+    // A redirected dash can strand a trailing foot beyond the reach
+    // of either leg. Recover that foot instead of plunging the torso.
+    ceiling=Math.max(desired-.069,ceiling-.005)
   }
   const ease=Math.max(0,.019-Math.abs(desired-ceiling))
   const limited=Math.min(desired,ceiling)-ease*ease/(4*.019)
-  const height=blend(desired,limited,Math.max(stance,smooth(stride,0,.32)))
-  if(footing) separateBoots(footing,style.build)
+  let height=blend(desired,limited,Math.max(stance,smooth(stride,0,.32)))
+  if(footing){
+    // A boot passing through maximum reach should flex at the ankle
+    // before it can tug the hips down. Filter only the reach correction
+    // so running bounce and the response to cover retain their timing.
+    const sink=desired-limited
+    const follow=footing.fresh?1:1-Math.exp(-footing.dt*19)
+    footing.sink=blend(footing.sink??0,sink,follow)
+    height=desired-footing.sink
+  }
   // Open the knee planes as the feet cross or sink into cover.
   const crossed=footing?smooth(footing.feet[0].x-footing.feet[1].x,-.24,.1):0
-  const turnout=footing ? .08+.2*Math.abs(footing.lateral)+.44*footing.duck+.57*crossed : 0
-  const swivel=footing ? .84*footing.heading*(1-.38*crossed) : 0
+  const turnout=footing ? .08+.12*Math.abs(footing.lateral)+.44*footing.duck+.25*crossed : 0
+  const swivel=footing ? 1.06*footing.heading : 0
   for(const limb of limbs){
     if(footing) fitContact(limb,height,style.build,shift,footing)
-    const open=footing?smooth(-limb.side*limb.dx,0,.23)*.45:0
+    const open=footing?smooth(-limb.side*limb.dx,0,.23)*.31:0
     stridePose(limb,height,seated,fall,undefined,swivel+limb.side*(turnout+open))
   }
   return height
@@ -2151,11 +2239,11 @@ function dressArm(torso,material,style,side,cache){
 
 // The elbows follow the two points on the animated prop. Both segments
 // have the same length, so the elbow lies in the hand's bisector plane.
-function reach(upper, lower, target, side, mix, direction, bend, rotation, flare=.64) {
+function reach(upper, lower, target, side, mix, direction, bend, rotation, flare=.64, elbowY=-1) {
   direction.subVectors(target, upper.position)
   const distance = Math.min(.618, direction.length())
   direction.normalize()
-  bend.set(side * flare, -1, -.23)
+  bend.set(side * flare, elbowY, elbowY>0?-.82:-.23)
   bend.addScaledVector(direction, -bend.dot(direction)).normalize()
   bend.multiplyScalar(Math.sqrt(.31 ** 2 - distance ** 2 / 4))
   direction.multiplyScalar(distance / 2)
@@ -2276,15 +2364,19 @@ export function distantActor(role,seed,activity){
     foot.position.y=-.355
     return {side,sleeve,leg,shin,foot}
   })
-  let standingHeight
+  let standingHeight,previousTime
+  const motion=bodyMotion(phase)
   root.userData.flagHand=limbs[1].sleeve
   root.userData.pose=({time,pace,gait,walk=0,down=0,wave=0,aim=0,working=false,carryingFlag=false,lookYaw=0,call=0,speaking=false,fear=0,duck=0})=>{
     const cycle=pace??(time*7.6+phase)
     const step=sin(cycle)*walk*(1-down)
-    const breath=sin(time*2.18+phase)*(1-down)
     const idle=sin(time*1.09+phase)*(1-walk)*(1-down)
     const stride=THREE.MathUtils.clamp(walk,0,1)*(1-down)
     const run=(gait?.run??0)*stride
+    const dt=time-(previousTime??time)
+    const breath=advanceBody(motion,gait,time,clamp(dt,0,.18),
+      previousTime===undefined || dt>.18 || dt<0,stride,run,fear)*(1-down)
+    previousTime=time
     const shift=(.032-.02*run)*stride*sin(cycle-1.53)+.012*idle
     const ground=stanceFloor(root,gait)
     const seated=gait?.sit||0
@@ -2299,9 +2391,9 @@ export function distantActor(role,seed,activity){
     }
     standingHeight=stationary?hip:undefined
     const reach=Number(working)*(.5+.5*sin(time*2.2+phase))
-    chest.rotation.x=-down*PI*.5+.066*reach+.078*fear+.089*run+.57*duck
-    chest.rotation.y=(.074+.067*run)*step+.12*idle+.26*lookYaw
-    chest.rotation.z=(gait?.bank||0)*stride
+    chest.rotation.x=-down*PI*.5+.066*reach+.078*fear+.129*run+.57*duck+.14*motion.drive
+    chest.rotation.y=(.074+.067*run)*step+.12*idle+.26*lookYaw+.39*motion.lead
+    chest.rotation.z=(gait?.bank||0)*stride-.22*motion.bank
     chest.position.set(shift,down*.16+(hip-.837)*(1-down)+.007*breath,-.84*sin(chest.rotation.x)*(1-down))
     if(tool){
       tool.visible=!down
@@ -3534,11 +3626,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       for (const s of [-1,1]) gift.line(brass,[0,.159,0],[s*.044,.046,0],.004)
       pouch=gift.mesh(lower, material, 'Eun-ji’s pouch', 0,-.493,.012)
     }
-    const boot=armed?{side}:null
+    const boot={side}
     return { upper, lower, arm, poseSleeve, leg, shin, foot, side, pouch, boot }
   })
   let bowl, spoon, overcoat
-  const footing=armed?{feet:limbs.map(limb=>limb.boot)}:null
+  const footing={armed,feet:limbs.map(limb=>limb.boot)}
   const {prop,tip,bolt,rounds}=armed?fieldRifle(torso,material,cache):{}
   if(role==='lee'){
     const wool=new Batch()
@@ -3568,7 +3660,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   const target = v(), direction = v(), bend = v()
   const rotation = new THREE.Quaternion()
   const sightLine=armed?new THREE.Euler(0,0,0,'YXZ'):null
+  const motion=bodyMotion(phase)
   let mount=0
+  let helping=0,supported=0,limp=0
   let falling, wounded=false
   const slump = role === 'prisoner' ? .185 : role === 'mentor' ? .078 : .018
   let turn=0,tilt=0,jaw=0,gazeX=0,gazeY=0,previousTime=0,work=0,handTalk=0,meal=0,sit=0
@@ -3595,7 +3689,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     reload = 0, cycleBolt = 0, bandage = 0, casualty = false,
     mouth, mood = 0, fear = 0, grief = 0, working = false, seated = 0, duck = 0,
     lookYaw=0,lookPitch=0,eyeTarget,listening=false,speaking=false,pace,gait,eating=false,serving=false,flinch=0,copy=false,
-    carryingFlag=false,knock=0,accept=0,offeredHand,cover=0,call=0,waiting=false,resting=false,alert=false,alive=true
+    carryingFlag=false,knock=0,accept=0,offeredHand,cover=0,call=0,waiting=false,resting=false,alert=false,alive=true,
+    escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide
   } = {}) => {
     const fall = down * down * (3 - 2 * down)
     wrap.z=bandage
@@ -3633,11 +3728,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const recoil=sin(PI*fall)
     const collapse=sin(PI*smooth(fall,0,.83))
     const live = 1 - fall
+    const recovering=casualty && bandage && alive && !impact
+    const rise=recovering && down>0 ? 1-down : 0
+    const pushUp=smooth(rise,.06,.5)-smooth(rise,.5,1)
+    if(recovering) flinch=0
     const cycle = pace??(time * (young ? 10.7 : 7.6+.6*sin(phase)) + phase)
     const stride = THREE.MathUtils.clamp(walk,0,1)*live
     const step = sin(cycle) * stride
-    const breath = sin(time * (2.31 + fear*2.5) + phase) * live
-    const tremor = fear*.019*sin(time*24 + phase) + grief*.035*sin(time*8.5 + phase)
+    const tremor = fear*.011*sin(time*18 + phase) + grief*.023*sin(time*8.5 + phase)
     const frameTime=time-previousTime
     const elapsed=Math.max(0,Math.min(.18,frameTime))
     previousTime=time
@@ -3653,6 +3751,24 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     }
     previousPace=pace
     const sprint=(gait?running:Math.max(running,smooth(walk,1,1.4),fear*.66))*stride
+    const reset=frameTime<0 || frameTime>=.18 || gait!==motion.gait
+    motion.gait=gait
+    const breath=advanceBody(motion,gait,time,elapsed,reset,stride,sprint,fear)*live
+    // Shoulder support between two adults about half a metre apart.
+    // supportSide points at the other actor in this actor's local frame.
+    const assistEase=reset?1:1-Math.exp(-elapsed*9)
+    helping=blend(helping,clamp(escort,0,1),assistEase)
+    supported=blend(supported,clamp(carried,0,1),assistEase)
+    const partnerSide=supportSide==null ? (supported>.001?-1:1) : Math.sign(supportSide)||1
+    const carry=helping*live
+    const supportedWalk=supported*live
+    const paired=Math.max(carry,supportedWalk)
+    const injured=activity==='injured'
+    const severity=Math.max(injured?1:0,pain*.83,bandage*(casualty?.62:.36),supportedWalk)
+    limp=blend(limp,severity,reset?1:1-Math.exp(-elapsed*(severity>limp?11:3)))
+    const guard=limp*live
+    const soreSide=supportedWalk>.01?-partnerSide:impact?-Math.sign(impact.side || 1):bias>0?1:-1
+    const wince=guard*stride*smooth(soreSide*sin(cycle-.68),-.15,.94)
     const follow=1-Math.exp(-elapsed*6)
     work+=(Number(working&&!listening)-work)*follow
     handTalk+=(Number(!!speaking)-handTalk)*follow
@@ -3683,11 +3799,10 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const workPhase=time*(2+.32*sin(phase))+phase+.42*sin(time*.78)
     const workCycle=.5+.5*sin(workPhase)
     const workSide=sin(.79*time+phase)
-    const injured=activity==='injured'
     const stroke=hoe?smooth(workCycle,0,.84):0
     const bow=hoe ? .14+.27*stroke :
       tending ? .35+.58*workCycle : reachForward ? .16*workCycle : 0
-    const bendAtWaist=injured?.23+.05*breath+.11*Math.max(0,step):work*bow
+    const bendAtWaist=(injured?.14+.035*breath:work*bow)+.088*wince+.105*carry+.163*supportedWalk
     turn+=(lookYaw-turn)*follow
     tilt+=(lookPitch-tilt)*follow
     // Explicit speech envelopes take precedence, including silent pauses.
@@ -3726,8 +3841,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const notice=smooth(responseAge,0,.16)-smooth(responseAge,.18,.55)
     const nod=.087*(smooth(responseAge,.13,.32)-smooth(responseAge,.32,.67))*(1-grief)
     const emphasis=handTalk*(.47*sin(time*4.1+phase)+jaw*.52)
-    const shift=.022*sin(time*.87+phase)*live*(1-stride)*(1-aim)*(1-meal)
-    const free=live*(1-stride)*(1-meal)*(1-handTalk)*(1-work)*(1-fear)*(1-grief)*(1-aim)
+    const settleWeight=Math.tanh(1.8*sin(time*(.68+.1*bias)+phase+.53*sin(.91*time+phase)))
+    const shift=.031*settleWeight*live*(1-stride)*(1-.65*aim)*(1-meal)*(1-sit)
+    const free=live*(1-stride)*(1-meal)*(1-handTalk)*(1-work)*(1-fear)*(1-grief)*(1-aim)*(1-paired)
     easeRest+=(Number(resting)-easeRest)*follow
     vigilance+=(Number(alert||waiting)-vigilance)*follow
     const gesture = wave * live
@@ -3741,22 +3857,21 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const loadingRound=(smooth(reload,0,.23)-smooth(reload,.78,1))*live
     const operating=(smooth(cycleBolt,0,.25)-smooth(cycleBolt,.72,1))*live
     const handling=loadingRound+operating
-    const kick=armed?fire*live:0
+    const kick=armed?fire*live*(1-smooth(fire,.72,1)):0
     const absorb=4*kick*(1-kick)
     const actionPhase=reload||cycleBolt
     if(armed){
       const engaged=fire>0 || actionPhase>0 && actionPhase<1
       const requested=engaged?1:aim
       const speed=engaged?42:requested>mount?15:7
-      if(frameTime>0 && frameTime<.18){
+      if(!reset){
         // Limit the sweep of the long barrel as the fighter checks a
         // lane. If a shot arrives mid-stride, get on line immediately.
         const change=(requested-mount)*(1-Math.exp(-elapsed*speed))
-        mount+=engaged?change:THREE.MathUtils.clamp(change,-2.1*elapsed,2.45*elapsed)
-        if(engaged) mount=Math.max(.69,mount)
+        mount+=clamp(change,-2.1*elapsed,(engaged?8:2.45)*elapsed)
       }else mount=requested
     }
-    const raise = (armed?mount:aim) * live
+    const raise = (armed?mount:aim) * live*(1-paired)
     const brace=armed?smooth(raise,.08,.69)*(1-sit):0
     const cheekWeld=armed?smooth(raise,.39,.94)*(1-.95*handling)*(1-sit):0
     const contact=Math.max(Math.min(1,listen+handTalk),signal,raise)
@@ -3764,33 +3879,56 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const hitSide=impact?.side??1
     // A right-handed stance leads with the left boot. The split stays
     // planted while the knees take the load, then folds into the stride.
-    const stance=armed?live*(1-sit)*(1-smooth(stride,0,.64)):0
+    const standing=live*(1-sit)
+    const stance=armed?standing*(1-smooth(stride,0,.64))*(1-paired):0
+    const pivot=smooth(Math.abs(motion.lead),.03,.27)*(1-smooth(gait?.speed??0,.18,.86))*standing
+    const effort=motion.effort*standing
+    const check=motion.drive*standing
+    const lateral=(motion.bank+.26*motion.lateral)*standing
+    const swivel=motion.lead*standing*(1-.89*brace)
+    // During a pivot, load the foot opposite the one in recovery. While
+    // travelling, the support side changes just after heel contact.
+    const [leftBoot,rightBoot]=footing.feet
+    const balance=clamp(((leftBoot.lift??0)-(rightBoot.lift??0))*22,-1,1)
+    motion.support+=(balance*pivot-motion.support)*(1-Math.exp(-elapsed*15))
     const crouch=(impact && impact.height<.9?.23:.157)*collapse+.035*pain*live+(armed?.49:.37)*duck+.056*lowHit
-      +stance*(.017+.032*brace+.009*absorb)+.013*brace*stride
-    const transfer=(.032-.02*sprint)*stride*sin(cycle-1.53)
-    const stepping=footing && gait && alive && !fall && sit<.001
-    if(footing){
-      // Visibility changes and checkpoint replays can reuse the rig.
-      footing.fresh=footing.travel!==gait || frameTime>=.18 || frameTime<0
-      footing.travel=stepping?gait:null
-      footing.dt=elapsed
-      footing.duck=duck
-    }
+      +stance*(.023+.035*brace+.014*absorb)+.013*brace*stride
+      +.029*pivot+.04*Math.abs(check)+.04*Math.abs(lateral)
+      +.047*wince+.05*carry+.076*supportedWalk
+    const transfer=(.034+.005*bias-.019*sprint)*stride*sin(cycle-1.53)*(1-pivot)
+      +.036*motion.support*standing-.023*lateral-.023*soreSide*guard+.017*partnerSide*carry
+    const stepping=gait && alive && !fall && sit<.001
+    // Visibility changes and checkpoint replays can reuse the rig.
+    footing.fresh=footing.travel!==gait || frameTime>=.18 || frameTime<0
+    footing.travel=stepping?gait:null
+    footing.dt=elapsed
+    footing.duck=duck
+    footing.soreSide=soreSide
+    footing.limp=guard
     const hipHeight=gaitPose(limbs,style,cycle,stride,sprint,gait,shift+transfer,sit,fall,bendAtWaist,crouch,stance,
       stepping?footing:null)
-    body.rotation.x = -PI / 2 * fall+.12*recoil
-    const pelvis=hipHeight*cos(body.rotation.x)+.157*fall-.52*sit*live
+    body.rotation.x=rise ? -.5*PI*(1-smooth(rise,.02,.56)) : -PI / 2 * fall+.12*recoil
+    const pelvis=rise ? blend(.157,hipHeight,smooth(rise,.28,1)) :
+      hipHeight*cos(body.rotation.x)+.157*fall-.52*sit*live
     const ground=stanceFloor(root,gait)*(1-sit)*live
-    body.position.set(height*(transfer+shift),height*pelvis+ground,-.34*height*fall)
-    const counterSwing=stride*sin(cycle-.24+.44*sprint)
-    const lean=.053*stride+.19*sprint+.16*pain*live+.22*collapse
-    const twist=(.094+.104*sprint)*counterSwing*(1-raise)+free*(.34*turn+.09*weight)+.16*signal
-    const roll=.026*counterSwing-.19*transfer
+    const depth=rise ? -.34*(1-smooth(rise,.18,.75)) : -.34*fall
+    body.position.set(height*(transfer+shift),height*pelvis+ground,height*depth)
+    if(rise) riseLegs(limbs,rise,body,pelvis,depth,transfer+shift,build)
+    const counterSwing=stride*sin(cycle-.24+.44*sprint)*(1-.72*paired)
+    const lean=(.061+.013*bias)*stride+.17*sprint+.097*pain*live+.067*guard+.22*collapse
+      +.17*check+.06*effort+.055*pivot
+    const twist=(.106+.098*sprint)*counterSwing*(1-.76*raise)+free*(.34*turn+.09*weight)+.16*signal
+      +.52*swivel-.13*lateral*(1-brace)
+    const roll=.031*counterSwing-.27*transfer-.24*lateral
+      +soreSide*(.054*guard+.092*wince)-partnerSide*(.071*carry+.091*supportedWalk)
     torso.rotation.set(
-      slump*live+lean+.019*loading*stride+(.007+fear*.026)*breath+grief*.23+tremor+bendAtWaist+.075*emphasis-.24*flinch,
+      slump*live+lean+.019*loading*stride+(.011+effort*.026)*breath+grief*.23+tremor+bendAtWaist+.075*emphasis-.24*flinch,
       twist+emphasis*.11+.13*recoil*sin(phase)+.19*work*workSide, roll+.012*breath+shift+.09*fall*sin(phase)+.17*flinch+.067*pain*live
     )
     torso.rotation.x+=.094*ready+.057*easeRest*free+.086*signal-.048*labored+.57*duck
+    torso.rotation.x+=.56*pushUp
+    torso.rotation.y-=.21*pushUp
+    torso.rotation.z+=.12*pushUp
     // Shift the shoulders into the bend as the outside foot takes the weight.
     torso.rotation.z+=(gait?.bank||0)*stride*(.55+.55*sprint)*(1-sit)
     if(impact){
@@ -3824,7 +3962,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     }
     head.rotation.set(
       -.71*lean-.016*loading*stride+.015 * breath - .073 * gesture - (young ? .095 : 0) * live + .082 * fall + grief*.21 + tilt + nod + emphasis*.135+meal*(.22-.15*listen*(1-bite))*(1-handTalk)-bite*.17,
-      -.79*twist+sin(time * .93 + phase) * (.115-.091*contact) * live * (1 - raise) + .48 * fall + turn,
+      -.79*twist+sin(time * .93 + phase) * (.115-.091*contact) * live * (1 - raise) + .48 * fall + turn + .91*swivel,
       -.66*roll+.024 * breath + .053 * gesture + tremor + .05*mood + .045*listen
     )
     head.rotation.x+=.24*easeRest*free-.085*ready-.12*labored
@@ -3835,6 +3973,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     if(leaflet) leaflet.visible=copy
     if(copy) head.rotation.x+=.42
     if(injured) head.rotation.x-=.28*accept
+    head.rotation.x+=.122*wince+.235*supportedWalk-.047*carry+.28*recoil*Number(recovering)
+    head.rotation.y+=partnerSide*(.27*carry-.13*supportedWalk)
+    head.rotation.z+=partnerSide*(.127*carry-.19*supportedWalk)
     if(activity==='read') head.rotation.x+=.42*work
     if(reachForward){
       head.rotation.x+=work*(hoe ? .4-.16*stroke : tending ? -.18 : .21+.13*workCycle)
@@ -3865,7 +4006,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const aside=handTalk*(1-jaw)*smooth(level,.68,.98)
     const glanceX=(focus+.019*aside)*glance
     const glanceY=focus*.43*level
-    let across=.145*blend(lookYaw-turn,yawError,contact)+glanceX
+    let across=.145*blend(lookYaw-turn,yawError,contact)+glanceX+.044*swivel
     const lower=.024*meal*(1-contact)+.019*grief+.012*work+.006*listen*Math.max(0,-level)
     // The shorter actors look up to an adult even at the neck's pitch
     // limit. Leave the small fixations and glances around that target.
@@ -3913,7 +4054,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const watch=vigilance*(1-signal)
     const smile=Math.max(0,mood)*(.92+.12*breath+.18*listen)
     const ache=grief*(.83+.17*breath)
-    const strain=Math.max(pain,flinch)
+    const strain=Math.max(pain,flinch,.35*guard+.51*wince)
     // On hearing a reply, let the lower lids gather after the brow
     // flash. Alarm holds the eyes open, grief keeps the inner brow high.
     const response=responseAge-responseDelay
@@ -3926,7 +4067,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const cheek=1.3*smile+.56*ache+.38*strain+.48*speechStress+gather*(.26+.31*smile)
     const natural=eyelids(time)
     const eyesClosing=role==='lee' && down<1 ? fall*.4 : fall
-    const squint=Math.max(pain*.32+flinch*.48,grief*(.37+.13*breath),.16*smile+.13*watch,.17*cheekWeld+.42*absorb)
+    const squint=Math.max(pain*.32+flinch*.48,.29*wince+.4*supportedWalk,grief*(.37+.13*breath),.16*smile+.13*watch,.17*cheekWeld+.42*absorb)
     const restingLid=squint-.21*fear-.07*signal-.065*notice+.096*speechStress+gather*(.135+.1*smile)-.07*smile
     const blink=blend(restingLid,1,Math.max(eyesClosing,natural))
     const lidLift=(gazeY*46+1.36*cheek+.51*gather)*(1-blink)
@@ -3960,7 +4101,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       rotation.copy(torso.quaternion).invert()
       prop.quaternion.setFromEuler(sightLine).premultiply(rotation)
       rotation.copy(prop.quaternion)
-      prop.rotation.set(-.31+.036*settle+.08*ready,PI+1.23-.13*ready+.077*lag,-.13+.055*lag)
+      prop.rotation.set(-.31+.036*settle+.08*ready+.087*check,PI+1.23-.13*ready+.077*lag-.29*swivel,-.13+.055*lag)
       prop.quaternion.slerp(rotation,brace)
       prop.position.set(-.265-.023*lag,.286+.053*ready+.018*free*weight-.014*settle,.187+.019*lag)
       target.set(-.128+.036*cheekWeld-.077*loadingRound,
@@ -3968,12 +4109,27 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         .077+.072*loadingRound-.03*kick)
       prop.position.lerp(target,brace)
       prop.position.sub(target.set(0,0,buttZ).applyQuaternion(prop.quaternion))
+      if(paired){
+        // Sling the rifle along the outer edge of the pack, leaving the
+        // inside shoulder and both hands free to bear the other person.
+        rotation.setFromEuler(sightLine.set(1.35,0,-partnerSide*.08))
+        prop.quaternion.slerp(rotation,paired)
+        prop.position.lerp(target.set(-partnerSide*.217,.248,-.165),paired)
+      }
       if(casualty && fall){
         // Rest across the belt until the fighter has a hand on the stock.
         const resting=smooth(fall,.12,.74)
         rotation.setFromEuler(sightLine.set(-.14,-PI/2,-.06))
         prop.quaternion.slerp(rotation,resting)
         prop.position.lerp(target.set(-.195,.09,.186),resting)
+        if(rise){
+          // Lift the rifle over the folding knees. The support hand
+          // follows the fore-end while the trigger hand pushes off.
+          const gather=smooth(rise,.18,.4)-smooth(rise,.56,.82)
+          rotation.setFromEuler(sightLine.set(.27,-1.79,-.13))
+          prop.quaternion.slerp(rotation,gather)
+          prop.position.lerp(target.set(.04,.52,.241),gather)
+        }
       }
 
       // Unlock, draw back, run forward, lock. On the fifth shot the
@@ -4037,10 +4193,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       hemSwing.setComponent(side<0?0:1,sin(swingAngle))
       const waveSide = (role === 'sister'||activity==='merchant') && side < 0 ? 0 : gesture
       const swing = waveSide * (.28 * sin(time * 4.6 + phase + side) + 2.53)
-      const drive=sin(cycle-.23+.56*sprint)*stride*side
-      const trail=sin(cycle-.54+.56*sprint)*stride*side
-      const elbow=.24*live+.94*sprint+.1*stride+.12*drive
-      const armPitch=(.34+.28*sprint)*drive+.084*live+.09*sprint
+      const pump=stride*(1-.5*guard-.34*carry)
+      const drive=sin(cycle-.23+.56*sprint)*pump*side
+      const trail=sin(cycle-.54+.56*sprint)*pump*side
+      const elbow=(.29+.048*side*bias)*live+.88*sprint+.1*stride+.12*drive+.11*effort
+      const armPitch=(.34+.28*sprint+.03*side*bias)*drive+.084*live+.09*sprint-.17*side*swivel
       upper.rotation.set(armPitch-swing+.126*fall,side*.084*sprint,side*((skirt?.225:.15)+.23*waveSide+.45*fall))
       lower.rotation.set(armPitch+.14*(trail-drive)-elbow-1.06*swing-.041*breath+.176*fall,
         -side*(.045+.18*sprint), side*(.071+.21*waveSide+.553*fall))
@@ -4151,25 +4308,57 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
             rounds.position.y-=.05
           }
         }
-        const hold=casualty && fall ? 1-smooth(fall,.56,side<0?1:.89) : live*(side<0?1-handTalk*(1-raise):1)
+        let hold=live*(1-paired)*(side<0?1-handTalk*(1-raise):1)
+        if(casualty && fall) hold=1-smooth(fall,.56,side<0?1:.89)
+        if(rise && side>0) hold=smooth(rise,0,.18)
         const flare=side<0?.72+brace*(.75-.53*handling):.39-.34*brace
         reach(upper,lower,target,side,hold,direction,bend,rotation,flare)
         // Roll each palm about the forearm without shifting the grasp.
         lower.rotateY(hold*(side<0?.5+1.27*brace-.63*onBolt:1.38+.45*brace))
       }
+      if(paired){
+        if(side===partnerSide){
+          // One forearm drapes over the shoulders. The other braces
+          // the far hip, behind the casualty's back.
+          // Solve both contacts in upright space. A torso-space target
+          // would pull the wrist down through the escort on each limp.
+          target.set(side*.641,.98/height-pelvis,-.131).applyQuaternion(rotation.copy(torso.quaternion).invert())
+          reach(upper,lower,target,side,carry,direction,bend,rotation,.63,-.45)
+          target.set((side*.677-transfer-shift)/build,1.15/height-pelvis,.175)
+            .applyQuaternion(rotation.copy(torso.quaternion).invert())
+          reach(upper,lower,target,side,supportedWalk,direction,bend,rotation,.34,.64)
+        }else{
+          // Steady the hanging wrist, or clutch the wound with the
+          // unassisted hand. Keep this independent of the rifle IK.
+          target.set((side*.137-transfer-shift)/build,1.15/height-pelvis,.175)
+            .applyQuaternion(rotation.copy(torso.quaternion).invert())
+          reach(upper,lower,target,side,carry,direction,bend,rotation,.45)
+          target.set(side*.033,.229+.025*breath,.182)
+          reach(upper,lower,target,side,supportedWalk,direction,bend,rotation,.4)
+        }
+      }
       // The lead arm recoils first, then the forearms settle at different
       // angles instead of freezing in the previous interaction pose.
       if(fall>0){
         const delay=side*sin(phase)
-        const loose=casualty?smooth(fall,.56,1):fall
+        const loose=rise && side>0 ? 1-smooth(rise,0,.18) : casualty?smooth(fall,.56,1):fall
         upper.rotation.x=blend(upper.rotation.x,.11-.35*recoil,loose)
         upper.rotation.z=blend(upper.rotation.z,side*(.46+.17*delay),loose)
         lower.rotation.x=blend(lower.rotation.x,.085-.56*recoil,loose)
         lower.rotation.z=blend(lower.rotation.z,side*(.72+.32*delay),loose)
-        leg.rotation.z+=side*fall*(.083+.06*delay)
-        foot.rotation.y+=side*fall*(.39+.21*delay)
+        if(!rise){
+          leg.rotation.z+=side*fall*(.083+.06*delay)
+          foot.rotation.y+=side*fall*(.39+.21*delay)
+        }
       }
       if(side<0 && labored) lower.rotation.x-=.33*labored
+      if(rise && side<0){
+        // Push off on the right palm while the other arm minds the rifle.
+        const plant=smooth(rise,0,.19)-smooth(rise,.44,.7)
+        target.set(-.34,.044-pelvis,-.41-depth).applyQuaternion(rotation.copy(body.quaternion).invert())
+        target.applyQuaternion(rotation.copy(torso.quaternion).invert())
+        reach(upper,lower,target,side,plant,direction,bend,rotation)
+      }
       // Finger tension follows the stressed syllables. Rotate around the
       // forearm axis so the wrist stays at the solved reach target.
       const stress=handTalk*live*(.14*speechEnergy+.09*attack)
@@ -4195,6 +4384,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         grip+=.56*smooth(accept,.8,1)
       }
       if(activity==='read') grip=.59
+      if(paired) grip=blend(grip,side===partnerSide?.31:.64,paired)
       if(meal>.01) grip=blend(grip,side>0?.97:.47,meal)
       limb.arm.morphTargetInfluences[0]=grip
       lower.position.copy(downAxis).multiplyScalar(.31).applyQuaternion(upper.quaternion).add(upper.position)
