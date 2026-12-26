@@ -714,7 +714,9 @@ function meadow(scene,wind,index){
       float range=distance(cameraPosition.xz,instanceMatrix[3].xz);
       float reach=length(instanceMatrix[1].xyz)<.25*length(instanceMatrix[0].xyz)?11.:radius;
       transformed.y-=1.22*smoothstep(reach-5.,reach,range);
-      vColor.rgb*=.22+1.41*position.y;
+      #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
+        vColor.rgb*=.22+1.41*position.y;
+      #endif
     `)
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')

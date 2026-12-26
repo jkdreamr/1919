@@ -7,7 +7,7 @@ import {trailDistance} from './mountains.js'
 const up=new T.Vector3(0,1,0)
 const {lerp}=T.MathUtils
 // Columns and rows of the foliage atlas, from its top-left corner.
-const tile={pine:[[0,0],[1,0],[2,0],[3,0]],oak:[[0,1],[1,1],[2,1]],fern:[[3,1],[3,3]],bare:[[0,2],[1,2]],shrub:[[2,2],[3,2]],grass:[[0,3],[1,3],[2,3]]}
+const tile={pine:[[0,0],[1,0],[2,0],[3,0]],oak:[[0,1],[1,1],[2,1]],fern:[[3,1],[3,3]],bare:[[0,2],[1,2]],shrub:[[2,2],[3,2]],grass:[[0,3],[2,3],[0,3]]}
 
 class Shape{
   constructor(){Object.assign(this,{position:[],normal:[],uv:[],color:[],index:[]})}
@@ -40,7 +40,7 @@ class Shape{
     })
   }
   // A bough seen from above, hinged at its stem and drooping at the tip.
-  card([col,row],root,direction,across,width,length,normal,tint,shade,bend=.12,segments=2){
+  card([col,row],root,direction,across,width,length,normal,tint,shade,bend=.12,segments=2,base=.72){
     const n=new T.Vector3(),p=new T.Vector3(),face=new T.Vector3().crossVectors(across,direction).normalize()
     const first=this.position.length/3
     for(let j=0;j<=segments;j++) for(let i=0;i<2;i++){
@@ -48,7 +48,7 @@ class Shape{
       p.copy(root).addScaledVector(direction,t*length).addScaledVector(across,s*width)
       p.y-=bend*length*t*t
       n.copy(normal).addScaledVector(across,s*.5).addScaledVector(direction,(t-.4)*.4).addScaledVector(face,.12).normalize()
-      this.vertex(p,n,(col+.01+.98*i)/4,1-(row+.99-.98*t)/4,tint,shade*lerp(.72,1.08,t))
+      this.vertex(p,n,(col+.01+.98*i)/4,1-(row+.99-.98*t)/4,tint,shade*lerp(base,1.08,t))
       if(j<segments&&i===0) this.index.push(first+j*2,first+j*2+1,first+j*2+2,first+j*2+1,first+j*2+3,first+j*2+2)
     }
   }
@@ -144,7 +144,7 @@ export function foliageTexture(){
 
 function leafMaterial(art,map,{ground=false}={}){
   const material=new T.MeshStandardMaterial({map,roughness:.82,vertexColors:true,side:T.DoubleSide,alphaTest:.36,alphaToCoverage:art.quality>0})
-  const reach={value:[24,40,56][art.quality]}
+  const reach={value:[24,40,56,68][art.quality]}
   material.customProgramCacheKey=()=>'mountain leaves'+ground
   const place=`
     vec3 rootAt=instanceMatrix[3].xyz;
@@ -182,10 +182,19 @@ function leafMaterial(art,map,{ground=false}={}){
           diffuseColor.rgb*=leaf.rgb*1.5; diffuseColor.a=min(1.,leaf.a);
         }
       `)
-      .replace('#include <roughnessmap_fragment>','float roughnessFactor=timber?.92:mix(.86,.58,wetness);')
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=.92;')
       .replace('#include <normal_fragment_begin>',`
         #include <normal_fragment_begin>
         if(!timber) normal=normalize(vNormal);
+      `)
+      .replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        // Cards share one broad normal per bough. A full highlight would
+        // whiten the whole bough against the sun, so rain only darkens it.
+        if(!timber){
+          reflectedLight.directSpecular*=.06; reflectedLight.indirectSpecular*=.2;
+          reflectedLight.directDiffuse*=mix(1.,.8,wetness);
+        }
       `)
       .replace('#include <opaque_fragment>',`
         // Backlit needles and leaves pass some of the sun and sky.
@@ -195,6 +204,17 @@ function leafMaterial(art,map,{ground=false}={}){
         }
         #include <opaque_fragment>
       `)
+  }
+  return material
+}
+
+// Wood and leaves share a material, so its shadow must treat the two apart.
+function leafDepth(map){
+  const material=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:.36,side:T.DoubleSide})
+  material.customProgramCacheKey=()=>'mountain leaf shadow'
+  material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+      'diffuseColor.a=vMapUv.x>5.?1.:min(1.,texture2D(map,vMapUv).a*1.35);')
   }
   return material
 }
@@ -224,7 +244,7 @@ export function woods(art,plan,map){
     pine:[pine(41,false),pine(977,false)],oak:[broadleaf(17,false,'oak'),broadleaf(331,false,'bareOak')],birch:[broadleaf(83,false,'birch')]
   }
   const trees=[...plan.trees],rng=random(4021)
-  const keep=[.3,.62,1][quality]
+  const keep=[.3,.62,1,1][quality]
   for(let d=-146;d<258;d+=4.6) for(let x=-164;x<=164;x+=4.6){
     const u=x+(rng()-.5)*4,v=d+(rng()-.5)*4,chance=rng(),kind=rng(),size=rng(),yaw=rng()*6.28
     const inside=Math.abs(u)<47.5&&v>bounds.start&&v<bounds.end
@@ -237,45 +257,81 @@ export function woods(art,plan,map){
     const species=kind<.07?'birch':kind<.3-y*.003?'oak':'pine'
     trees.push({x:u,d:v,y:y-.1,species,scale:.8+.5*size,yaw,variant:Math.floor(size*977),far:Math.abs(u)>66||v>172||v<-60})
   }
-  const chunks=new Map()
-  for(const tree of trees){
-    const size=tree.far?72:24
-    const key=[tree.far?1:0,Math.floor(tree.x/size),Math.floor(tree.d/size)].join()
-    if(!chunks.has(key)) chunks.set(key,{far:!!tree.far,trees:[]})
-    chunks.get(key).trees.push(tree)
-  }
-  const patches=[]
   const shade=({variant,species})=>{
     const t=variant*.618%1
-    return species==='pine'?tint.setRGB(.78+.3*t,.86+.2*t,.78+.16*t):species==='oak'?tint.setRGB(.82+.3*t,.76+.22*t,.7+.2*t):tint.setScalar(.85+.2*t)
+    return species==='pine'?tint.setRGB(.5+.2*t,.68+.16*t,.46+.12*t):species==='oak'?tint.setRGB(.82+.3*t,.76+.22*t,.7+.2*t):tint.setScalar(.85+.2*t)
   }
-  for(const {far,trees:list} of chunks.values()){
-    const centre=list.reduce((c,t)=>c.add(new T.Vector3(t.x,0,-t.d)),new T.Vector3()).divideScalar(list.length)
-    const level=set=>{
-      const g=new T.Group()
-      for(const [species,shapes] of Object.entries(set)) shapes.forEach((shape,i)=>{
-        const items=list.filter(t=>t.species===species&&t.variant%shapes.length===i)
-        if(!items.length) return
-        const mesh=instances(shape,material,items,shade)
-        g.add(mesh)
-      })
-      group.add(g)
-      return g
+  // Each shape is one draw. Trees near the camera move from the light mesh to
+  // the full one individually, so a whole patch never changes at once.
+  const pairs=[],depth=leafDepth(map),last=new T.Vector3(Infinity,0,0)
+  for(const [species,shapes] of Object.entries(kinds)) shapes.forEach((shape,i)=>{
+    const all=trees.filter(t=>t.species===species&&t.variant%shapes.length===i)
+    const items=all.filter(t=>!t.far),far=all.filter(t=>t.far),flat=simple[species][i%simple[species].length]
+    if(far.length) group.add(instances(flat,material,far,shade))
+    if(!items.length) return
+    const make=(geometry,receive)=>{
+      const mesh=instances(geometry,material,items,shade)
+      mesh.castShadow=true
+      mesh.customDepthMaterial=depth
+      mesh.renderOrder=receive?-2:-1
+      mesh.receiveShadow=receive
+      // The set changes with the camera; the forest always surrounds it.
+      mesh.frustumCulled=false
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+      group.add(mesh)
+      return mesh
     }
-    const near=far?null:level(kinds),low=level(simple)
-    near?.traverse(m=>{if(m.isMesh) m.castShadow=m.receiveShadow=true})
-    low.traverse(m=>{if(m.isMesh) m.castShadow=!far})
-    patches.push({centre,near,low})
-  }
+    const near=make(shape,true),low=make(flat,false)
+    pairs.push({items,near,low,matrices:near.instanceMatrix.array.slice(),colours:near.instanceColor.array.slice(),close:new Uint8Array(items.length),fresh:true})
+  })
+  const range=[16,30,44,54][quality]
   return {group,update(eye){
-    const range=[20,38,58][quality]
-    for(const {centre,near,low} of patches){
-      if(!near) continue
-      const close=Math.hypot(eye.x-centre.x,eye.z-centre.z)<range
-      near.visible=close
-      low.visible=!close
+    // Nearest trees draw first, so they hide what stands behind them.
+    const resort=last.distanceToSquared(eye)>36
+    if(resort) last.copy(eye)
+    for(const pair of pairs){
+      const {items,near,low,matrices,colours,close}=pair
+      let changed=pair.fresh||resort
+      items.forEach((tree,i)=>{
+        // Two metres of slack keep a tree from flickering at the limit.
+        const is=Math.hypot(eye.x-tree.x,eye.z+tree.d)<range+(close[i]?2:0)?1:0
+        if(is!==close[i]){close[i]=is;changed=true}
+      })
+      if(!changed) continue
+      pair.fresh=false
+      let n=0,m=0
+      if(resort) pair.order=items.map((t,i)=>[(eye.x-t.x)**2+(eye.z+t.d)**2,i]).sort((a,b)=>a[0]-b[0]).map(q=>q[1])
+      for(const i of pair.order){
+        const mesh=close[i]?near:low,k=close[i]?n++:m++
+        mesh.instanceMatrix.array.set(matrices.subarray(i*16,i*16+16),k*16)
+        mesh.instanceColor.array.set(colours.subarray(i*3,i*3+3),k*3)
+      }
+      for(const [mesh,count] of [[near,n],[low,m]]){
+        mesh.count=count
+        mesh.visible=count>0
+        mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
+      }
     }
   }}
+}
+
+// The village zelkova keeps the last gold of the year.
+export function elderCrown(art,limbs,map){
+  const shape=new Shape(),rng=random(1392),leaf=new T.Color(),root=limbs.root
+  for(const {x,y,d,a,twig} of limbs.tips) for(let k=0;k<(twig?9:5);k++){
+    const angle=a+(k-4)*.62+rng()*.5,rise=.1+rng()*.9
+    const direction=new T.Vector3(Math.cos(angle),rise,Math.sin(angle)).normalize()
+    const across=new T.Vector3().crossVectors(direction,up).normalize().applyAxisAngle(direction,(rng()-.5)*2.2)
+    const at=new T.Vector3(x-root.x,y-root.y,root.d-d).addScaledVector(direction,-.5)
+    const size=2.3+rng()*1.3,normal=new T.Vector3(at.x*.16,1,at.z*.16).normalize()
+    leaf.setRGB(1.05+.25*rng(),.92+.22*rng(),.55+.2*rng())
+    shape.card(tile.oak[k%3],at,direction,across,size,size,normal,leaf,.7+.4*rng(),.16)
+  }
+  const mesh=instances(shape.build(),leafMaterial(art,map),[{...root,yaw:0,scale:1}],()=>tint.setScalar(1))
+  mesh.castShadow=mesh.receiveShadow=true
+  mesh.customDepthMaterial=leafDepth(map)
+  return mesh
 }
 
 export function undergrowth(art,plan,map){
@@ -285,13 +341,13 @@ export function undergrowth(art,plan,map){
   for(let k=0;k<3;k++){
     const a=k*Math.PI/3+.3,across=new T.Vector3(Math.cos(a),0,Math.sin(a))
     const lean=new T.Vector3(-Math.sin(a)*.16,1,Math.cos(a)*.16).normalize()
-    shape.card([0,3],new T.Vector3(0,-.04,0),lean,across,1,1,up,white,1,0,1)
+    shape.card([0,3],new T.Vector3(0,-.11,0),lean,across,1,1,up,white,1,0,1,.3)
   }
   const clump=shape.build(),uv=clump.attributes.uv
   for(let i=0;i<uv.count;i++) uv.setXY(i,i%2,Math.floor(i/2)%2)
   const material=leafMaterial(art,map,{ground:true})
   const {field}=plan,chunks=new Map()
-  const target=[9000,24000,42000][quality]
+  const target=[12000,34000,64000,76000][quality]
   for(let i=0;i<target;i++){
     const x=(rng()-.5)*2*(bounds.width+4),d=bounds.start-6+rng()*(bounds.end-bounds.start+14)
     const pick=rng(),size=rng(),yaw=rng()*6.28,hue=rng()
@@ -308,10 +364,10 @@ export function undergrowth(art,plan,map){
       if(cluster+pick*.7<.62) continue
       if(pick>.78) item={at:tile.fern[i%2],scale:.62+.5*size,wide:1.35,rust:true}
       else if(pick>.72) item={at:tile.shrub[i%2],scale:.9+.7*size}
-      else item={at:tile.grass[i%3],scale:.42+.36*size,wide:1.3}
+      else item={at:tile.grass[i%3],scale:.24+.34*size,wide:1.7}
     }else{
       if(cluster+pick*.8<.5) continue
-      item={at:tile.grass[i%3],scale:(bank?.75:.46)+.42*size*(.6+cluster),wide:1.35}
+      item={at:tile.grass[i%3],scale:(bank?.6:.26)+.46*size*(.35+cluster),wide:1.6}
     }
     const y=groundHeight(x,d)
     Object.assign(item,{x,d,y,yaw,hue,edge:Math.min(1,Math.max(.4,trailDistance(x,d)/1.6))})
@@ -324,12 +380,12 @@ export function undergrowth(art,plan,map){
   for(const items of chunks.values()){
     const geometry=clump.clone()
     geometry.setAttribute('tile',new T.InstancedBufferAttribute(Float32Array.from(items.flatMap(({at:[c,r]})=>[c,3-r])),2))
-    const mesh=instances(geometry,material,items,({hue,rust})=>rust?tint.setRGB(.95+.35*hue,.62+.2*hue,.5):tint.setRGB(.72+.32*hue,.68+.3*hue,.56+.26*hue))
+    const mesh=instances(geometry,material,items,({hue,rust})=>rust?tint.setRGB(.95+.35*hue,.62+.2*hue,.5):tint.setRGB(.5+.3*hue,.47+.25*hue,.33+.17*hue))
     mesh.receiveShadow=true
     group.add(mesh)
     patches.push(mesh)
   }
-  const reach=[24,40,56][quality]
+  const reach=[24,40,56,68][quality]
   return {group,update(eye){
     for(const mesh of patches){
       const {center,radius}=mesh.boundingSphere

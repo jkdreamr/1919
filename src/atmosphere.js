@@ -34,7 +34,7 @@ function turbulence(){
 // Persistent fires share the atmosphere's noise texture, but keep their own
 // batch so a street of burning roofs can't exhaust the transient puff pool.
 function burning(scene,options,fires,noise){
-  const sources=fires.map((fire,i)=>({...fire,seed:i*2.4+fire.d*.31}))
+  const sources=fires.map((fire,i)=>({...fire,source:fire,seed:i*2.4+fire.d*.31}))
   const smokeCount=[5,8,12],flameCount=[3,5,7]
   const capacity=fires.length*(smokeCount[2]+1+flameCount[2])
   const geometry=new T.InstancedBufferGeometry()
@@ -147,7 +147,7 @@ function burning(scene,options,fires,noise){
     material.uniforms.time.value=time
     material.uniforms.wind.value=.66+.25*sin(time*.82)
     let count=0
-    for(const f of sources) f.range=p?Math.hypot(p.x-f.x,p.d-f.d):0
+    for(const f of sources) f.range=f.source.lit===false?Infinity:p?Math.hypot(p.x-f.x,p.d-f.d):0
     sources.sort((a,b)=>b.range-a.range)
     lamp.intensity=0
     const closest=sources.at(-1)
@@ -212,7 +212,7 @@ function burning(scene,options,fires,noise){
 
 // Billboards share one depth-sorted batch. A premultiplied fragment with
 // zero output alpha adds light, so bursts can glow through their own smoke.
-export function atmosphere(scene,options,fires=[],flashMap){
+export function atmosphere(scene,options,fires=[],flashMap,elevation){
   const capacity=256
   const rng=random(806)
   const noise=turbulence()
@@ -230,12 +230,15 @@ export function atmosphere(scene,options,fires=[],flashMap){
   const centers=stream('centerAngle')
   const sizes=stream('sizePhase')
   const colors=stream('tint')
+  const floors=new T.InstancedBufferAttribute(new Float32Array(capacity),1)
+  geometry.setAttribute('floorHeight',floors.setUsage(T.DynamicDrawUsage))
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,premultipliedAlpha:true,
     uniforms:{noiseMap:{value:noise},flashMap:{value:flashMap},density:{value:0}},
     vertexShader:`
       uniform float density;
       attribute vec4 centerAngle,sizePhase,tint;
+      attribute float floorHeight;
       varying vec4 color;
       varying vec2 coord;
       varying float phase,glow,height;
@@ -244,14 +247,14 @@ export function atmosphere(scene,options,fires=[],flashMap){
         vec2 offset=position.xy*sizePhase.xy;
         vec4 view=viewMatrix*vec4(centerAngle.xyz,1.);
         view.xy+=mat2(cos(a),sin(a),-sin(a),cos(a))*offset;
-        height=dot(view.xyz,viewMatrix[1].xyz)+cameraPosition.y;
+        height=dot(view.xyz,viewMatrix[1].xyz)+cameraPosition.y-floorHeight;
         gl_Position=projectionMatrix*view;
         coord=uv-.5;
         phase=sizePhase.z;
         glow=sizePhase.w;
         color=tint;
         float fog=view.z*density;
-        color.a*=exp(-fog*fog)*smoothstep(.22,.74,-view.z);
+        color.a*=exp(-fog*fog)*smoothstep(.22,max(.74,.43*sizePhase.x),-view.z);
       }
     `,
     fragmentShader:`
@@ -331,7 +334,9 @@ export function atmosphere(scene,options,fires=[],flashMap){
         const range=Math.hypot(dx,dz)
         if(range<7 || range>=26) continue
         const fade=T.MathUtils.smoothstep(range,7,14)*(1-T.MathUtils.smoothstep(range,20,26))
-        centers.setXYZW(count,p.x+dx,b.y,dz-p.d,0)
+        const ground=elevation?.(p.x+dx,p.d-dz)??0
+        floors.setX(count,ground)
+        centers.setXYZW(count,p.x+dx,ground+b.y,dz-p.d,0)
         sizes.setXYZW(count,b.width,b.y*2.3,b.phase+windTime*.08,0)
         colors.setXYZW(count,mist.r,mist.g,mist.b,wetness*fade*(quiet?.05:.135))
         count++
@@ -356,6 +361,7 @@ export function atmosphere(scene,options,fires=[],flashMap){
       const scale=e.size*(e.glow?.91+.62*t:.35+1.45*Math.sqrt(t))
       const fade=e.glow?(1-t)**2:Math.min(1,t*14)*(1-t)**1.45
       const alpha=e.opacity*fade*(e.glow && quiet?.14:1)
+      floors.setX(count,elevation?.(e.x,-e.z)??0)
       centers.setXYZW(count,e.x,e.y,e.z,e.angle+e.spin*t*1.65)
       sizes.setXYZW(count,scale,scale*(e.glow?1:1.17),e.phase+t*.94,e.glow)
       colors.setXYZW(count,e.color.r,e.color.g,e.color.b,alpha)
@@ -366,6 +372,7 @@ export function atmosphere(scene,options,fires=[],flashMap){
     if(!count) return
     material.uniforms.density.value=scene.fog.density
     centers.needsUpdate=sizes.needsUpdate=colors.needsUpdate=true
+    if(elevation) floors.needsUpdate=true
   }
   return {puff,update,clear(){particles.length=0}}
 }

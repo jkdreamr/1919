@@ -11,6 +11,7 @@ import {bearing,chestDrop,clamp,distance,random,rifleHeight} from './field.js'
 import {countrysideLife} from './nature.js'
 import {atmosphere,flashTexture} from './atmosphere.js'
 import {deck} from './relief.js'
+import {register} from './mountains.js'
 
 function timberGate(scene,tex){
   const gate=new T.Group()
@@ -405,7 +406,7 @@ export class View {
     if(canvas.width!==width || canvas.height!==height) this.renderer.setSize(width,height,false)
     const worldWidth=Math.max(1,Math.round(innerWidth*worldRatio))
     const worldHeight=Math.max(1,Math.round(innerHeight*worldRatio))
-    this.lighting.resize(worldWidth,worldHeight,quality,adaptive)
+    this.lighting.resize(worldWidth,worldHeight,this.options.ultra?3:quality,adaptive)
     this.camera.aspect=this.viewCamera.aspect=innerWidth/innerHeight
     this.camera.updateProjectionMatrix()
     this.viewCamera.updateProjectionMatrix()
@@ -429,14 +430,20 @@ export class View {
     // building on the entire map when only local actors and lights move.
     this.scene.matrixWorldAutoUpdate=false
     this.trail=null
-    this.art=new Art(this.scene,index,this.tex,this.options.quality)
+    this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality)
     this.field=build(index,this.art,barricades)
     this.timberGate=this.field.elevation?timberGate(this.scene,this.tex):null
     this.nextPlume=this.nextBreath=0
     this.art.finish()
+    if(this.field.elevation){
+      // Keep the number of lights fixed as fire spreads up the road.
+      for(const [x,d,size,stage] of [[9,27,1.2,2],[-8,43,1.55,3],[-9,64,1.2,4],[1,86,1.6,5],[-3,86,1.2,5]]){
+        this.art.fires.push({x,d,y:this.field.elevation(x,d)+2.5,size,stage,lit:false})
+      }
+    }
     if(this.options.ultra) this.art.sun.shadow.mapSize.set(4096,4096)
     this.bell=index===4?warningBell(this.scene,this.tex):null
-    if(index===4){
+    if(index===4 || this.field.elevation){
       this.orders=new T.Mesh(new T.BoxGeometry(.24,.016,.16),new T.MeshLambertMaterial({color:0xe6d4a7}))
       const seal=new T.Mesh(new T.BoxGeometry(.038,.004,.04),new T.MeshLambertMaterial({color:0x92331d}))
       seal.position.set(.075,.009,.03)
@@ -485,7 +492,7 @@ export class View {
     this.warmBattle=false
     this.castQueue=null
     this.tex.flash??=flashTexture()
-    this.air=atmosphere(this.scene,this.options,this.art.fires,this.tex.flash)
+    this.air=atmosphere(this.scene,this.options,this.art.fires,this.tex.flash,this.field.elevation)
     this.puff=this.air.puff
     this.fxRandom=random(814+index)
     this.effects=[]
@@ -772,6 +779,10 @@ export class View {
     const {p,clock}=game
     const gate=this.timberGate
     gate.visible=!!game.cutOff
+    // Each hit knocks a brace off the panel before the last shot drops it.
+    const hits=game.breached?3:game.stage===6?game.lineHeld:0
+    gate.children.at(-1).visible=hits<1
+    gate.children.at(-2).visible=hits<2
     const fall=game.breached?clamp((clock-game.breachAt)*1.65,0,1):0
     gate.rotation.z=-Math.PI*.5*fall*fall
     gate.position.y=deck.height-.22*fall
@@ -784,7 +795,7 @@ export class View {
           const x=plume.x+side*Math.cos(angle)*plume.radius*.53
           const d=plume.d+side*Math.sin(angle)*plume.radius*.53
           const y=this.field.elevation(x,d)+.75+this.fxRandom()
-          this.puff({x,d,y},side===1?0x787366:0x595551,plume.radius*1.45,2.45,.61,.67,{opacity:.92})
+          this.puff({x,d,y},side===1?0x787366:0x595551,plume.radius*1.29,2.45,.61,.67,{opacity:.63})
         }
       }
     }
@@ -829,6 +840,7 @@ export class View {
         if(distance(p,chimney)<43) puff(chimney,0xb3ada2,1.6,4.2,.65,.79,{ambient:true,opacity:.54})
       }
       for(const f of this.art.fires){
+        if(f.lit===false) continue
         if(p && distance(p,f)>=42) continue
         this.scatter({x:f.x,d:f.d,y:f.y+f.size*.7},4,1.5,true)
       }
@@ -1103,10 +1115,11 @@ export class View {
     const forwardX=Math.sin(p.yaw),forwardD=Math.cos(p.yaw)
     const halfFov=Math.atan(Math.tan(this.camera.fov*Math.PI/360)*this.camera.aspect)
     const cone=Math.cos(halfFov+.12)
-    const detailRadius=this.options.ultra?27:[6,10,19][this.options.quality]
+    const detailRadius=this.index===1?(this.options.ultra?11:[6,8,9][this.options.quality]):
+      this.options.ultra?27:[6,10,19][this.options.quality]
     // Include the first row on the initial draw so that all the clothing
     // shadow shaders compile while the chapter card is still on screen.
-    const shadowRadius=this.options.ultra?23:this.options.quality===2?14:this.index===1?10:7
+    const shadowRadius=this.index===1?(this.options.ultra?9:6):this.options.ultra?23:this.options.quality===2?14:7
     const treating=game.treating
     const applied=treating?T.MathUtils.smoothstep(game.aidProgress,.70,.76):0
     for(const [a,entry] of this.actors){
@@ -1117,7 +1130,8 @@ export class View {
       const x=a.x-p.x,d=a.d-p.d
       const range=Math.hypot(x,d)
       const inView=range<9 || x*forwardX+d*forwardD>range*cone-3
-      const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=.59||!a.hp||a.side<0)
+      const nearClip=game.mountain && a.side===1 && !a.watch ? .88 : .59
+      const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=nearClip||!a.hp||a.side<0)
       const entry=this.actors.get(a)
       if(!visible){
         a.headOffset=null
@@ -1125,8 +1139,16 @@ export class View {
         continue
       }
       const conversing=game.exchange && (a===game.exchange.a || a===game.exchange.b)
-      const distant=!conversing && !a.side && a.role!=='enemy' && !a.small && !a.story && a!==game.speaker &&
-        range>detailRadius+(entry&&!entry.distant?2:0)
+      // Preserve the full rescue and fall poses. Both rifle rigs have a
+      // muzzle socket so distant patrols can fire along the same sightline.
+      const simplify=game.mountain ? a.hp && !a.down && !a.wound && !a.support && !a.seated :
+        !a.side && a.role!=='enemy' && !a.small && !a.story
+      const radius=game.mountain?detailRadius+6+8*p.aim:detailRadius
+      const distant=!!simplify && !conversing && a!==game.speaker &&
+        range>radius+(entry&&!entry.distant?2:0)
+      if(game.mountain && entry && !entry.alternate && entry.distant!==distant){
+        entry.alternate=this.actorParts(a,distant).obj
+      }
       if(entry?.alternate && entry.distant!==distant){
         const previous=entry.obj
         previous.visible=false
@@ -1182,10 +1204,15 @@ export class View {
       const supper=game.complete && game.objective?.event==='rest' && (a===game.tags.lee||a===game.tags.mentor) && !a.dest
       const eating=!!(breakfast||supper)
       const eyeLevel=(['sister','child'].includes(a.role)?1.13:1.54)-(eating?.5:0)
-      const targetHeight=focus===game.p?this.camera.position.y:(['sister','child'].includes(focus?.role)?1.13:1.54)-(eating?.5:0)
       const tracking=a.hp && (a.target===p || a.pursuing && a.seesPlayer || a.fire && a.shotTarget?.part)
-      const lookPitch=tracking?clamp(Math.atan2(eyeLevel-p.y,range),-.36,.46):
-        looking?clamp(Math.atan2(eyeLevel-targetHeight,distance(a,focus)),-.31,.31):0
+      let lookPitch=0
+      if(tracking){
+        lookPitch=clamp(Math.atan2(eyeLevel-p.y-this.field.rise(a,p),range),-.36,.46)
+      }else if(looking){
+        const targetHeight=focus===p?this.camera.position.y:
+          this.field.ground(focus)+(['sister','child'].includes(focus.role)?1.13:1.54)-(eating?.5:0)
+        lookPitch=clamp(Math.atan2(ground+eyeLevel-targetHeight,distance(a,focus)),-.31,.31)
+      }
       const grieving=a.activity==='mourn'||(a===game.tags.bereaved && a.seated) || (game.index===3 && a===game.tags.shop)
       const frightened=a.alarmed||(a.activity==='escape' && (!!a.dest||game.fighting&&!a.seated)) ||
         (game.index===0 && game.pursuit>0 && a.role!=='enemy' && !a.ambient && range<21) ||
@@ -1229,7 +1256,8 @@ export class View {
         reload,cycleBolt,riflePitch:state.riflePitch,duck:a.duck,bandage,
         escort:a.support===1?a.supportWeight:0,carried:a.support===-1?a.supportWeight:0,
         supportSide:a.support,
-        casualty:a===game.tags.casualty || a===game.contact && game.front.prop==='aid',
+        casualty:a===game.tags.casualty || a===game.contact && game.front.prop==='aid' ||
+          game.mountain && a===game.tags.lee && game.stage<9,
         wound:this.options.reduced?0:a.wound*(a.impact?1:1-bandage),impact:a.impact,field:game.field,wave:rally?state.call:a.wave,
         call:rally?0:state.call,waiting,resting:a.attention==='rest',alert:a.attention==='alert',
         seated,
@@ -1364,7 +1392,9 @@ export class View {
       pose.tuck=T.MathUtils.lerp(pose.startTuck,1.12-.74*p.sprint,rise)*(1-fall)
     }else{
       pose.walk=still?0:p.walk
-      pose.tuck=Math.max(p.cover,pose.wall)*(1-p.aim)
+      const atEase=!!game.mountain && game.stage<2 && !p.fire && !game.reload
+      pose.rest=T.MathUtils.lerp(pose.rest??Number(atEase),Number(atEase),1-Math.exp(-dt*9))
+      pose.tuck=Math.max(p.cover,pose.wall,pose.rest*.8)*(1-p.aim)
       if(game.signalTime && game.canWhistle) pose.tuck+=Math.sin(Math.PI*game.signalTime)
       pose.vault=null
     }
@@ -1667,7 +1697,6 @@ export class View {
     // from the memory. This same map hosts daytime combat and Front Lines.
     const evening=this.index===6 && (game.objective?.event==='remember'||!!game.sit)
     this.art.animate(t,p,dt,game.clock,evening)
-    this.field.procession?.(game,t,dt)
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
     const rain=this.art.wetness.value
@@ -1688,8 +1717,14 @@ export class View {
     }
     if(this.orders){
       const runner=game.runner
-      this.orders.visible=!!runner && !runner.hp
-      if(this.orders.visible){
+      if(game.mountain){
+        this.orders.visible=game.stage===5 && !game.rosterSaved && !game.aidBurning
+        this.orders.position.set(register.x,this.field.ground(register)+.06,-register.d)
+        this.orders.rotation.y=-.3
+        this.orders.scale.setScalar(1.45)
+        for(const fire of this.art.fires) fire.lit=fire.stage===5?game.aidBurning:game.stage>=fire.stage
+      }else this.orders.visible=!!runner && !runner.hp
+      if(this.orders.visible && !game.mountain){
         this.orders.position.set(runner.x+.25,.047,-runner.d)
         this.orders.rotation.y=runner.yaw
       }
@@ -1718,6 +1753,7 @@ export class View {
     if(this.art.sun.shadow.needsUpdate) this.renderer.shadowMap.needsUpdate=true
     this.people(game,t,dt)
     this.nature?.(game,t,dt,this.options.quality,this.warmBattle,this.actors)
+    this.field.procession?.(game,t,dt)
     if(game.mountain) this.mountainEffects(game)
     this.fx(game.slow?dt*.44:dt,p)
     // Submit scenery behind the player once during loading. Turning at the

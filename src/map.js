@@ -1,6 +1,6 @@
 import {halfSize,riverX,spacing} from './districts.js'
 import {random} from './field.js'
-import {trails,streamX,streamHalfWidth,supplies} from './mountains.js'
+import {trails,streamX,streamHalfWidth,supplies,register} from './mountains.js'
 
 export function paintValley(canvas,game){
   const ctx=canvas.getContext('2d')
@@ -46,6 +46,10 @@ export function paintValley(canvas,game){
     ctx.fillText(label,east(x),north(d)-20)
   }
   ctx.font='bold 24px Georgia'
+  if(game.stage===5 && game.fireAt && !game.rosterSaved && !game.aidBurning){
+    dot(register,11,'#ac3517')
+    ctx.fillText('Register',east(register.x),north(register.d)-42)
+  }
   if(game.stage===5) for(const [i,a] of game.sections.entries()){
     if(game.gathered[i]) continue
     ctx.fillStyle='#702514'
@@ -64,8 +68,22 @@ export function paintValley(canvas,game){
     ctx.fillText('Ammo',east(pos.x),north(pos.d)+34)
   }
   for(const a of game.evacuating) if(!a.missing) dot(a,7,a.pinned?'#992e1c':'#284b35')
+  if(game.stage===4 || game.stage===7){
+    for(const a of game.evacuating){
+      if(!a.missing || a.rallied) continue
+      dot(a,12,'#9f4217')
+      ctx.fillStyle='#fff3bf'
+      ctx.fillText('?',east(a.x),north(a.d)+8)
+    }
+  }
   dot(game.goal,14,'#a42c19')
   dot(game.goal,8,'#fff3bf')
+  if(game.leeStranded){
+    const lee=game.tags.lee
+    dot(lee,12,'#9f2417')
+    ctx.fillStyle='#542518'
+    ctx.fillText('Dong-wook',east(lee.x),north(lee.d)-18)
+  }
   ctx.translate(east(game.p.x),north(game.p.d))
   ctx.rotate(game.p.yaw)
   ctx.beginPath()

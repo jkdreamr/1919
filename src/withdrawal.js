@@ -3,7 +3,7 @@ import {courier} from './story.js'
 import {bearing,clamp,distance,point} from './field.js'
 import {spaceActors} from './spacing.js'
 import {routePastPlayer} from './attention.js'
-import {supplies as caches} from './mountains.js'
+import {supplies as caches,register} from './mountains.js'
 
 const fork=point(0,8),camp=point(0,-32),draw=point(0,115),bridge=point(30,105)
 const lanes=[point(-30,37),point(0,38),point(30,37)]
@@ -21,7 +21,7 @@ const isolated=[point(-30,104),point(20,122)]
 const sections=['west slope','east ravine']
 const actorKeys=['x','d','role','side','hp','yaw','down','wound','hidden','story','guardPoint',
   'escortSide','bandaged','seated','dest','speed','watch','sent','released','safe','missing','arrived','retiring',
-  'delay','pinned','training','flanking','support','supportWeight']
+  'delay','pinned','training','flanking','support','supportWeight','rallied']
 
 // A mountain checkpoint records positions, supplies and outcomes. Sight, aim and
 // route caches are rebuilt so a retry starts with time to get behind cover.
@@ -69,7 +69,7 @@ export class Mountains extends Chapter {
     }else{
       Object.assign(this.p,camp,{yaw:-.29})
       this.populate()
-      this.raiseSmoke(point(-8,43))
+      this.raiseSmoke(point(9,28))
       this.say(this.chapter.intro)
     }
     this.describe()
@@ -79,8 +79,8 @@ export class Mountains extends Chapter {
     const state={}
     for(const key of ['clock','started','posts','supplies','reserve','ammo','smoke','nextRaid','nextShell',
       'raidNumber','lineHeld','route','shots','hits','savedFighter','deadline','cutOff',
-      'plans','valley','breached','signal','warned','kind','runnerStarted','supportReady',
-      'progress','assaults','relay','breachAt','gathered','crossed','rearguard','resupply','columnHome']){
+      'plans','valley','breached','signal','warned','kind','runnerStarted','supportReady','rosterSaved','fireAt','aidBurning',
+      'progress','assaults','relay','breachAt','gathered','crossed','rearguard','resupply','columnHome','leeStranded']){
       if(this[key]!==undefined) state[key]=this[key]
     }
     const index=a=>this.people.indexOf(a)
@@ -158,9 +158,15 @@ export class Mountains extends Chapter {
     if(stage===5){
       this.reserve.long+=24
       this.p.hp=100
-      this.noticeFor('Four rifles missing at roll call · Take the spare cartridges back north')
+      this.noticeFor('Four rifles missing at roll call · Take the spare cartridges north')
+      // The patrol moves on the abandoned aid post while the player is
+      // counting the evacuees. The book is optional, even after a retry.
+      this.fireAt=this.clock+(this.difficulty==='story'?90:this.difficulty==='veteran'?53:70)
+      this.reinforce(register,4)
+      this.raiseSmoke(point(3,84))
     }
     if(stage===7) this.breachAt=this.clock
+    if(stage>=8) this.noticeUntil=0
     this.describe()
     this.checkpoint()
   }
@@ -185,12 +191,12 @@ export class Mountains extends Chapter {
         const lane=this.route??lanes.indexOf(this.choose(lanes))
         if(this.relay){
           goal=mark(relaySites[lane],legs[lane])
-          hint='Lead the rifles through · Keep the route clear for '+Math.ceil(18-this.lineHeld)+' s'
+          hint='Lead the rifles through · '+Math.ceil(18-this.lineHeld)+' s to open the route'
           break
         }
         goal=mark(lanes[lane],'Open a route through the '+names[lane].toLowerCase())
         hint=this.route==null?'West · Ridge     /     Road · Supplies     /     East · Shallows':
-          'Hold within 9 m · '+Math.ceil(24-this.lineHeld)+' s · H to hold here, V to send rifles ahead'
+          'Hold within 9 m · '+Math.ceil(24-this.lineHeld)+' s · V sends rifles ahead'
         break
       }
       case 3:{
@@ -207,7 +213,7 @@ export class Mountains extends Chapter {
         break
       }
       case 4:
-        goal=mark(this.straggler()||fork,'Cover the column all the way to camp')
+        goal=mark(this.straggler()||camp,'Cover the column all the way to camp')
         hint=this.convoyStatus()
         break
       case 5:{
@@ -215,6 +221,13 @@ export class Mountains extends Chapter {
         const site=this.choose(targets)
         goal=mark(site,'Reach the wounded on the '+sections[isolated.indexOf(site)])
         hint=targets.length===2?'Two on each flank · Choose either route on M':'First pair moving to the draw · Bring the others through'
+        if(!this.rosterSaved && !this.aidBurning && this.fireAt){
+          const left=Math.max(0,Math.ceil(this.fireAt-this.clock))
+          hint='Optional · Save the names at the farmhouse before it burns · '+left+' s'
+          if(!this.gathered.some(Boolean) && p.d<register.d+4 && Math.abs(p.x)<18){
+            goal=mark(register,'Recover the register or head straight to the wounded')
+          }
+        }
         if(this.runnerStarted && t.runner.hp && !this.signal){
           goal=mark(t.runner,'Stop the runner or let him signal the east bank')
           hint='Optional · The wounded are still waiting on the '+sections[isolated.indexOf(site)]
@@ -227,18 +240,33 @@ export class Mountains extends Chapter {
         break
       case 7:{
         const last=this.straggler()
-        goal=mark(last||fork,'Cover the wounded through the smoke')
+        goal=mark(last||camp,'Cover the wounded through the smoke')
         hint=this.convoyStatus()
+        if(this.leeStranded && !last?.pinned) hint='Dong-wook is down · Help him now or get the column clear first'
         break
       }
       case 8:
-        goal=mark(camp,'Get Dong-wook and Seong-ho back to camp')
-        hint='Regroup by the track · Wait for both men to reach you'
+        if(this.leeStranded){
+          goal=mark(t.lee,'Go back for Dong-wook')
+          hint='Call for cover with Z · Hold E beside him to bind the wound'
+        }else{
+          const behind=distance(t.lee,camp)>8 && distance(p,t.lee)>12
+          goal=behind?mark(t.lee,'Cover Dong-wook and Seong-ho'):
+            mark(camp,'Get Dong-wook and Seong-ho back to camp')
+          hint=behind?'They are still on the road · Stay within 12 m to help them move':'Cover their retreat down the track'
+        }
         break
       case 9:
         goal=mark(t.lee,'Stay with Dong-wook',this.complete?'goodbye':undefined)
         hint=this.complete?'':this.valley.safe+' reached camp · '+this.valley.missing+' missing'
         break
+    }
+    if(stage===2 && this.contested) hint='Patrol in the way · Drive them out or call for cover with Z'
+    if((stage===4 || stage===7) && this.evacuating.some(a=>a.missing && !a.rallied)){
+      if(!this.straggler()){
+        goal=mark(camp,'Return to camp or search for the missing')
+        hint='M shows the scattered parties · Reach camp to end the search'
+      }else if(!this.straggler().pinned) hint+=' · M to find the missing'
     }
     // Keep the farewell objective stable while F is timing this exchange.
     if(this.goal?.event!=='goodbye') this.goal=goal
@@ -270,6 +298,9 @@ export class Mountains extends Chapter {
       if(index>=0 && this.progress[index]>=1) return {title:stations[index].title,time:index?1.2:2.4,index,patient:index?null:this.tags.casualty}
     }
     if(stage===5){
+      if(this.clock<this.fireAt && !this.rosterSaved && !this.aidBurning && near(register,2.3)){
+        return {title:'Take the register of the wounded',time:1.3,register:true}
+      }
       const pair=isolated.findIndex((_,i)=>!this.gathered[i] && this.pair(i).some(a=>near(a,2.6)))
       if(pair>=0) return {title:'Send both fighters to the north draw',time:1.5,pair}
     }
@@ -277,7 +308,12 @@ export class Mountains extends Chapter {
       return {title:'Pull down the timber braces',time:3}
     if(stage===9 && !this.complete && near(this.tags.lee,2)) return {title:'Cover him with his jacket'}
     if(stage>=9) return
+    if(this.leeStranded && near(this.tags.lee,1.8)){
+      return {title:'Bind Dong-wook’s wound and help him up',time:2.4,patient:this.tags.lee}
+    }
     if(stage===4 || stage===7){
+      const lost=this.evacuating.find(a=>a.missing && !a.rallied && near(a,3))
+      if(lost) return {title:'Rally the scattered party',time:1.1,lost}
       const patient=this.evacuating.find(a=>a.wound && a.released && !a.arrived && near(a,2))
       if(patient) return {title:'Dress the wound to speed up the retreat',time:2,patient}
     }
@@ -301,10 +337,43 @@ export class Mountains extends Chapter {
   execute(action){
     this.action=null
     this.hold=0
+    if(action.lost){
+      // One call collects everyone within earshot. A second separation
+      // is final, so a stranded party can never block the withdrawal.
+      for(const [i,a] of this.evacuating.entries()){
+        if(!a.missing || a.rallied || distance(a,action.lost)>10) continue
+        Object.assign(a,{rallied:true,seated:false,missing:false,arrived:false,
+          released:true,sent:this.clock,delay:0,pinned:false,waypoint:null,dest:null})
+        // A party cut off en route still has its remaining waypoints.
+        // Those who scattered at a station never received a route.
+        if(!this.plans[i]?.length) this.release(i,1)
+      }
+      this.emit('whistle',this.p)
+      this.coverFire(5)
+      this.noticeFor('Party regrouped · Stay close on the way back')
+      this.describe()
+      this.checkpoint()
+      return
+    }
     if(action.share){
       this.reserve.long+=6
       this.resupply=this.clock+40
       this.emit('ready')
+      return
+    }
+    if(action.patient===this.tags.lee){
+      this.leeStranded=false
+      const {lee,mentor}=this.tags
+      Object.assign(lee,{side:1,bandaged:true,waypoint:null,support:-1,supportWeight:0})
+      Object.assign(mentor,{target:null,waypoint:null,support:1,supportWeight:0})
+      if(distance(lee,camp)>30 && !this.alive.some(a=>distance(lee,a)<26)){
+        this.reinforce(lee,this.signal?3:2)
+      }
+      this.coverFire(6)
+      this.emit('ready')
+      this.noticeFor('Seong-ho will take him down the track · Cover them')
+      this.describe()
+      this.checkpoint()
       return
     }
     if(action.patient && action.index==null){
@@ -321,6 +390,15 @@ export class Mountains extends Chapter {
       return
     }
     const {lookout,mentor,lee}=this.tags
+    if(action.register){
+      this.rosterSaved=true
+      this.reserve.long+=12
+      this.emit('ready')
+      this.noticeFor('Names recovered · Twelve rounds in the satchel')
+      this.describe()
+      this.checkpoint()
+      return
+    }
     switch(this.stage){
       case 0:
         this.call(2,lookout)
@@ -334,7 +412,7 @@ export class Mountains extends Chapter {
         this.posts[i]=true
         if(i===0){
           this.savedFighter=true
-          Object.assign(this.tags.casualty,{bandaged:true,down:0,wound:0,side:1,escortSide:1})
+          Object.assign(this.tags.casualty,{bandaged:true,wound:0,side:1,escortSide:1})
         }else if(i===1){
           this.reserve.long+=30
           this.p.hp=100
@@ -354,6 +432,7 @@ export class Mountains extends Chapter {
       }
       case 5:{
         const pair=action.pair
+        if(!Number.isInteger(pair) || !isolated[pair] || this.gathered[pair]) return
         this.gathered[pair]=true
         for(const [i,a] of this.pair(pair).entries()){
           a.seated=false
@@ -406,6 +485,9 @@ export class Mountains extends Chapter {
     this.field.grid.clear()
     this.emit('blast',bridge)
     this.raiseSmoke(bridge)
+    this.reserve.long+=12
+    this.reserve.short+=9
+    this.noticeFor('Roadblock open · Recovered 12 rifle and 9 pistol rounds')
     this.coverFire(7)
     this.release(9,4)
     this.advance(7)
@@ -434,12 +516,16 @@ export class Mountains extends Chapter {
         continue
       }
       const path=this.plans[i]
-      if(distance(a,path[0])<(path.length===1?3.6:2.4)){
+      // The whole camp is safe. Earlier arrivals can occupy a later
+      // party's assigned spot, especially after a second trip north.
+      const sheltered=path.length===1 && distance(a,camp)<6
+      if(sheltered || distance(a,path[0])<(path.length===1?3.6:2.4)){
         path.shift()
         a.waypoint=null
         if(!path.length){
-          a.safe=a.arrived=a.seated=true
-          a.dest=this.field.nearest(a.x,a.d-2)
+          a.safe=a.arrived=true
+          a.dest=this.field.nearest((i%5-2)*2.3,-32-Math.floor(i/5)*2.2)
+          a.speed=1.3
           continue
         }
       }
@@ -498,14 +584,14 @@ export class Mountains extends Chapter {
   reinforce(target,count){
     const {p,field}=this
     const hidden=patrolPosts.map(([x,d])=>field.nearest(x,d)).filter(a=>
-      distance(a,p)>24 && distance(a,target)<85 && (!field.visible(p,a,p.y,1.6)||distance(a,p)>76))
+      distance(a,p)>24 && distance(a,target)<85 && (!field.visible(p,a,p.y,1.6)||distance(a,p)>92))
     hidden.sort((a,b)=>distance(a,target)-distance(b,target))
     if(!hidden.length) return false
     const origin=hidden[this.raidNumber++%Math.min(hidden.length,2)]
     let sent=0
     for(let i=0;i<count;i++){
       const pos=field.nearest(origin.x+(i-1)*1.5,origin.d+2*(i%2))
-      if(distance(pos,p)<22 || distance(pos,p)<76 && field.visible(p,pos,p.y,1.6)) continue
+      if(distance(pos,p)<22 || distance(pos,p)<92 && field.visible(p,pos,p.y,1.6)) continue
       const post=field.nearest(target.x+(i-1)*2,target.d+(i%2?3:-2))
       this.spawnAt('enemy',pos.x,pos.d,-1,{guardPoint:post,yaw:bearing(pos,target),flanking:true})
       sent++
@@ -569,9 +655,53 @@ export class Mountains extends Chapter {
       if(distance(a,bridge)<42) a.guardPoint=point(38,105)
     }
   }
+  escortWounded(a,dt){
+    const {lee,mentor}=this.tags
+    const gap=distance(lee,mentor)
+    if(a===lee){
+      const speed=distance(lee,this.p)<12?2.4:1.75
+      if(distance(lee,camp)>2.5) this.walk(lee,camp,speed,dt)
+      return
+    }
+    // Follow single file on narrow tracks. When the shoulder opens up,
+    // catch up to the outside of the injured fighter and share his stride.
+    const shoulder=point(lee.x+.54*Math.cos(lee.yaw),lee.d-.54*Math.sin(lee.yaw))
+    const delta=distance(mentor,shoulder)
+    if(gap>1.5 || !this.field.open(shoulder.x,shoulder.d) || !this.field.visible(mentor,shoulder,.35,.35)){
+      this.walk(mentor,lee,3.65,dt)
+      mentor.supportWeight=lee.supportWeight=0
+      return
+    }
+    if(delta>.001){
+      const step=Math.min(1,3.65*dt/delta)
+      this.field.move(mentor,(shoulder.x-mentor.x)*step,(shoulder.d-mentor.d)*step)
+      mentor.walk=1
+    }
+    mentor.yaw=lee.yaw
+    mentor.supportWeight=lee.supportWeight=clamp(1-distance(mentor,shoulder)/.32,0,1)
+  }
   ai(a,dt){
+    // Finish pushing off the ground before taking a step or raising a rifle.
+    if(a.bandaged && a.down){
+      a.down=Math.max(0,a.down-dt*1.4)
+      return
+    }
     if(this.stage===9){
       if(a.retiring && distance(a,a.retiring)>2) this.walk(a,a.retiring,3.1,dt)
+      return
+    }
+    if(this.leeStranded && a===this.tags.lee) return
+    if(this.stage===8 && this.leeStranded && a===this.tags.mentor){
+      const lee=this.tags.lee
+      if(distance(a,lee)>3) this.walk(a,lee,3.5,dt)
+      else super.ai(a,dt)
+      return
+    }
+    if((this.stage===8 || this.stage===7 && this.rearguard && !this.leeStranded) &&
+      (a===this.tags.lee || a===this.tags.mentor)){
+      // An old hold order or a pursuer behind the column must not strand
+      // either companion at the crossing during the last withdrawal.
+      this.escortWounded(a,dt)
       return
     }
     if(a===this.tags.runner && this.runnerStarted && !this.signal){
@@ -592,18 +722,26 @@ export class Mountains extends Chapter {
     this.kind=''
     this.reload=this.swap=0
     this.valley={safe:this.evacuating.filter(a=>a.safe).length,missing:this.evacuating.filter(a=>!a.safe).length,
-      savedFighter:!!this.savedFighter,route:this.route}
+      savedFighter:!!this.savedFighter,route:this.route,rosterSaved:!!this.rosterSaved}
     for(const a of this.alive) a.retiring=draw
-    Object.assign(lee,{down:1,wound:1,side:0,escortSide:0,target:null})
+    Object.assign(lee,{down:1,wound:1,side:0,escortSide:0,target:null,support:0})
+    this.tags.mentor.support=0
     this.emit('combat',false)
     this.advance(9)
+    this.call(0,this.tags.mentor)
   }
   update(dt,input){
     if(this.done || !this.p.hp) return
     const {p,tags:t,stage}=this
-    this.tick(dt,input)
+    this.tick(dt,this.locked?{forward:0,right:0}:input)
     this.dialogue(dt)
     if(!p.hp) return
+    for(const a of this.evacuating){
+      if(a.safe && a.dest && distance(a,a.dest)<.25){
+        a.dest=null
+        a.seated=true
+      }
+    }
     if(stage<9){
       this.escort(dt)
       this.frontLine()
@@ -632,14 +770,13 @@ export class Mountains extends Chapter {
     }
     if(input.interact && !input.fire && !this.vault && this.action?.time){
       const now=this.interaction()
-      if(now?.title===this.action.title && now.patient===this.action.patient && now.pair===this.action.pair){
+      if(now?.title===this.action.title && now.patient===this.action.patient && now.pair===this.action.pair && now.lost===this.action.lost){
         this.hold+=dt
         if(this.hold>=now.time) this.execute(now)
       }else this.hold=0
     }else this.hold=0
     if(stage!==this.stage) return
     if(stage===1 && distance(p,fork)<6 && distance(t.lookout,fork)<6){
-      this.call(0,t.mentor)
       t.lookout.side=1
       t.lookout.guardPoint=fork
       this.advance(2)
@@ -653,8 +790,23 @@ export class Mountains extends Chapter {
         if(lane===0) this.coverFire(12)
         if(lane===2) this.raiseSmoke(point(29,46))
       }
-      if(this.route!=null && distance(p,(this.relay?relaySites:lanes)[this.route])<9){
-        this.lineHeld+=dt
+      const position=(this.relay?relaySites:lanes)[this.route]
+      this.contested=false
+      if(position && distance(p,position)<9){
+        // Patrols close on the crossing from both shoulders. Fire that
+        // pins a patrol buys the column room to pass without a wipeout.
+        this.contested=!this.covering && this.people.some(a=>a.side<0 && a.hp &&
+          distance(a,position)<9 && !(a.mind?.pressure>.24) && this.field.visible(a,position))
+        if(!this.contested) this.lineHeld+=dt
+        if(this.clock>=(this.nextPush??0)){
+          const patrol=this.alive.filter(a=>a!==t.runner && distance(a,position)<27)
+          if(patrol.length){
+            const leader=patrol[Math.floor(this.clock/6)%patrol.length]
+            const side=leader.x>position.x?1:-1
+            leader.guardPoint=this.field.nearest(position.x+side*5,position.d-2)
+          }
+          this.nextPush=this.clock+6
+        }
         if(!this.relay && this.lineHeld>=24){
           this.relay=true
           this.lineHeld=0
@@ -677,6 +829,7 @@ export class Mountains extends Chapter {
         const index=this.posts.indexOf(false)
         for(const a of this.evacuating.slice(index*3,index*3+3)){
           a.missing=true
+          a.seated=false
           a.dest=this.field.nearest(index?39:-39,82)
         }
         this.noticeFor('The last party scattered into the forest')
@@ -685,11 +838,17 @@ export class Mountains extends Chapter {
     }
     if(stage===4){
       const home=this.evacuating.slice(0,9).filter(a=>a.arrived||a.missing).length
-      if(home===9) this.advance(5)
+      if(home===9 && this.searchFinished()) this.advance(5)
       else if(home>=5 && !this.columnHome){
         this.columnHome=true
         this.checkpoint()
       }
+    }
+    if(this.fireAt && !this.aidBurning && stage<9 && this.clock>=this.fireAt){
+      this.aidBurning=true
+      this.emit('blast',register)
+      this.raiseSmoke(register)
+      if(!this.rosterSaved && stage===5) this.noticeFor('The register burned · Bring the wounded home')
     }
     if(stage===5 && t.runner.hp && !this.signal){
       if(!this.runnerStarted && distance(p,draw)<40){
@@ -710,21 +869,26 @@ export class Mountains extends Chapter {
       if(!this.rearguard && last.every(a=>a.arrived || a.d<49)){
         this.rearguard=true
         this.reinforce(fork,this.signal?5:3)
-        this.noticeFor('Patrol heading for the fork · Beat them there or stay with the wounded')
+        const strike=point(t.lee.x+3,t.lee.d+3)
+        this.emit('blast',strike)
+        this.raiseSmoke(strike)
+        this.leeStranded=true
+        Object.assign(t.lee,{wound:1,down:1,side:0,target:null,dest:null,command:null})
+        this.emit('impact',t.lee)
+        this.call(6,t.lee)
+        this.noticeFor('Dong-wook is hit · M marks his position · Patrol at the fork')
         this.checkpoint()
       }
     }
-    if(stage===7 && this.evacuating.slice(9).every(a=>a.arrived)){
-      this.call(6,t.lee)
+    if(stage===7 && !this.straggler() && this.searchFinished()){
       this.advance(8)
     }
-    if(stage===8 && distance(p,camp)<6){
-      for(const a of [t.lee,t.mentor]){
-        a.command=null
-        if(distance(a,p)>5) a.guardPoint=point(p.x+(a===t.lee?1:-1),p.d+2)
-      }
-      if(distance(p,t.lee)<5 && distance(p,t.mentor)<8) this.aftermath()
+    if(stage===8 && !this.leeStranded && !t.lee.down && distance(p,camp)<6){
+      if(distance(camp,t.lee)<5 && distance(camp,t.mentor)<8) this.aftermath()
     }
     if(stage===9 && this.complete && !this.queue.length) this.done=true
+  }
+  searchFinished(){
+    return distance(this.p,camp)<6 || !this.evacuating.some(a=>a.missing && !a.rallied)
   }
 }

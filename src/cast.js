@@ -2135,9 +2135,9 @@ function sleeveShape(material,style,side,cache) {
     [-.333,.064,.077*width,0,-drop],[-.313,.069,.078*width,0,-drop],
     [-.299,.068,.076*width,0,-drop],[-.284,.06,.067*width,0,-drop],
     [-.266,.065,.073*width,0,-drop*.9],[-.242,.062,.068*width,0,-drop*.8],
-    [-.215,.067,.073*width,0,-drop*.7],[-.182,.067,.076*width,0,-drop*.6,band],
+    [-.215,.067,.073*width,0,-drop*.7,band],[-.182,.067,.076*width,0,-drop*.6,band],
     [-.174,.068,.078*width,0,-drop*.55,band],[-.122,.07,.08*width,0,-drop*.4,band],
-    [-.114,.072,.081*width,0,-drop*.35],
+    [-.114,.072,.081*width,0,-drop*.35,band],
     [-.077,.071,.083,0,-.004],[-.04,.072,.086,-side*.003,-.005],
     [-.008,.071,.087,-side*.011,-.005],[.014,.064,.079,-side*.019,-.006],
     [.029,.054,.069,-side*.03,-.007],[.04,.041,.056,-side*.044,-.009],
@@ -2326,7 +2326,11 @@ function distantBody(style){
     [1.623,.098,.116],[1.669,.054,.068]
   ],9)
   for(const side of [-1,1]) body.box(0x533a32,.035*side,1.52,.124,.038,.014,.013)
-  if(hat){
+  if(guard && style.armed){
+    body.loft(coat,[0,0,0],[[1.58,.117,.134],[1.673,.127,.138]],10)
+    body.box(trim,0,1.599,.117,.21,.036,.064)
+    body.box(0x332622,0,1.575,.16,.19,.021,.085)
+  }else if(hat){
     body.loft(0xb68c53,[0,0,0],[
       [1.572,.274,.277,0,0,0x805335],[1.585,.274,.277],[1.658,.154,.16],[1.736,.04,.04]
     ],14)
@@ -2347,6 +2351,17 @@ export function distantActor(role,seed,activity){
   const poseLegs=distantLegs(root,variant(),style)
   root.scale.set(height*build,height,height)
   const chest=distantBody(style).mesh(root,material,'Silhouette')
+  let rifle
+  if(style.armed){
+    const stock=new Batch()
+    stock.box(0x603a24,0,-.03,.45,.055,.074,.96)
+    stock.box(0x302e29,0,0,.73,.039,.036,1.08)
+    rifle=stock.mesh(chest,material,'Rifle')
+    const tip=root.userData.tip=new THREE.Object3D()
+    tip.position.z=1.27
+    tip.rotation.y=PI
+    rifle.add(tip)
+  }
   const {basket,dishes,hoe}=workTools(style,seed,activity,chest,material,true)
   const tool=basket||dishes||hoe
   const direction=v(0,0,0),upright=new THREE.Quaternion()
@@ -2354,6 +2369,7 @@ export function distantActor(role,seed,activity){
     const arm=new Batch()
     arm.loft(coat,[0,0,0],[
       [-.557,.052,.054,0,0,ivory],[-.518,.059,.066],[-.288,.069,.077,0,-.03],
+      [-.204,.073,.082],[-.1,.078,.083,0,0,style.armed&&!style.guard?ivory:coat],
       [-.054,.073,.082],[.041,.05,.058,-side*.028]
     ],7)
     arm.oval(skin,0,-.591,0,.038,.072,.044,6)
@@ -2367,7 +2383,7 @@ export function distantActor(role,seed,activity){
   let standingHeight,previousTime
   const motion=bodyMotion(phase)
   root.userData.flagHand=limbs[1].sleeve
-  root.userData.pose=({time,pace,gait,walk=0,down=0,wave=0,aim=0,working=false,carryingFlag=false,lookYaw=0,call=0,speaking=false,fear=0,duck=0})=>{
+  root.userData.pose=({time,pace,gait,walk=0,down=0,wave=0,aim=0,riflePitch=0,fire=0,working=false,carryingFlag=false,lookYaw=0,call=0,speaking=false,fear=0,duck=0})=>{
     const cycle=pace??(time*7.6+phase)
     const step=sin(cycle)*walk*(1-down)
     const idle=sin(time*1.09+phase)*(1-walk)*(1-down)
@@ -2395,6 +2411,12 @@ export function distantActor(role,seed,activity){
     chest.rotation.y=(.074+.067*run)*step+.12*idle+.26*lookYaw+.39*motion.lead
     chest.rotation.z=(gait?.bank||0)*stride-.22*motion.bank
     chest.position.set(shift,down*.16+(hip-.837)*(1-down)+.007*breath,-.84*sin(chest.rotation.x)*(1-down))
+    if(rifle){
+      const raise=fire?1:aim
+      rifle.position.set(-.102,1.17+.205*raise,.04-fire*.16)
+      upright.setFromEuler(rifle.rotation.set(.46*(1-raise)-riflePitch-.17*fire,.6*(1-raise),0))
+      rifle.quaternion.copy(chest.quaternion).invert().multiply(upright)
+    }
     if(tool){
       tool.visible=!down
       const motion=time*(2+.32*sin(phase))+phase+.42*sin(time*.78)
@@ -2414,6 +2436,13 @@ export function distantActor(role,seed,activity){
       }
     }
     for(const {side,sleeve} of limbs){
+      if(rifle){
+        direction.set(0,-.056,side>0?.61:.29).applyQuaternion(rifle.quaternion)
+        direction.add(rifle.position).sub(sleeve.position)
+        sleeve.scale.y=direction.length()/.59
+        sleeve.quaternion.setFromUnitVectors(downAxis,direction.normalize())
+        continue
+      }
       if(tool?.visible){
         if(hoe) direction.set(0,side>0?.147:-.16,0)
         else direction.set(side*(basket?.222:.11),dishes?-.08:-.018,0)

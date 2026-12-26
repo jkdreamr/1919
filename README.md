@@ -42,6 +42,8 @@ Every three consecutive hits in Breakthrough earn three seconds of covering fire
 
 When the clock expires, choose **Keep playing in practice** to finish the fight without a timer. If you fall, practice lets you retry the current leg with full health. Only timed runs can set a personal best. Orange arcs show the direction of incoming hits. Thin pale arcs mark rounds passing close by.
 
+Choose **Front Lines → Iron Run** to play Breakthrough with one health bar. Sprinting through a flag still grants speed. You get no healing between encounters or at flags. Iron Run tracks best times and splits separately.
+
 Choose **Run all five** for a continuous timed challenge. Each fast stage takes two seconds off the total. Time spent on failed legs counts, including manual checkpoint restarts. The clock pauses between battles. Finish the series in one sitting to save a separate best time on this browser.
 
 - **The Broken Line** — Hold E at either flag. Take the road for immediate reinforcements or reach the farther flag for six seconds of crossfire from both sides.
@@ -50,7 +52,11 @@ Choose **Run all five** for a continuous timed challenge. Each fast stage takes 
 - **The Rear Guard** — Revive each fighter with E. Land two hits during his retreat to help him run. Get him through under covering fire to cancel the third patrol.
 - **The Mountain Relay** — Hold E as you sprint past four lookouts. An on-time handoff restores up to 18 HP. Land two hits to add 1.5 seconds to that leg, vault a crate for one second, or do both for 2.5 seconds. Either feat raises the recovery to 35 HP. Each on-time handoff made at a sprint increases your speed on the next leg. Stopping for a handoff or arriving late breaks the chain.
 
-Press C while sprinting to slide. During combat, hold right mouse and Shift together for a brief period of slow motion. Tap R while the reload indicator crosses the gold band to finish early and regain focus. The gold diamond points toward the current objective.
+Press C while sprinting to slide. In standalone battles, hold right mouse and Shift together for a brief period of slow motion. Tap R while the reload indicator crosses the gold band to finish early and regain focus. The gold diamond points toward the current objective.
+
+In a firefight, press H to hold, V to advance, Z to request covering fire or X to direct fire at the soldier under your sights. Use F to advance dialogue or hold it to skip an exchange. Pause with P or Escape. Settings includes field of view, toggle aim, mouse sensitivity and subtitle language.
+
+**Story** reduces incoming damage and gives you more time for rescues. **Resistance** is the default. **Veteran** shortens enemy reaction times, delays recovery and limits your starting rifle reserves in the valley. Covering fire recharges in 12, 21 or 32 seconds respectively.
 
 From the Manchurian camp onward, press Q to switch between rifle and pistol, even during a reload. With one round left, the ammo display shows how many rounds the other weapon has ready. A direct pistol hit to the head can stop a soldier in one shot. Two body hits do the same.
 
@@ -74,20 +80,22 @@ In Chapter II, shoot a lamp and move into its shadow to make it harder for dista
 
 In Chapter IV, intercept the runner before he calls in two patrols. Reach his papers during the fight to earn seven seconds of squad cover at the settlement. Warn the village by holding E at the bell or shooting the bronze twice within three seconds.
 
-During the Chapter V counterattack, follow the marker to stop three soldiers before they signal another patrol. You have seven seconds. If the fighter you rescued is still with you, he warns you two seconds earlier and the squad provides covering fire.
+In **Chapter V · The Mountains Remember**, press M for the valley map. Pick a route through the ridge, village or ford, then choose who to reach first. The scout brings rifles, the farmhouse supplies dressings and cartridges, and the ferrymen show you a shortcut. Look for the register before the aid post burns. The two isolated pairs can leave in either order.
+
+Shoot the timber braces three times or hold E at the roadblock. Suppress the patrols to get the column across. Question marks on the map mark missing groups. Hold E nearby to rally them or head back to camp to end the search. Bind Dong-wook’s wound and stay within 12 metres to help him keep moving. The next chapter remembers who reached shelter and whether you saved the register.
 
 At the lanterns in Chapter VI, move between the west and east courtyards. Hit a soldier from the marked side to send each family across early and refill focus. Get all three families through early to avoid the last wave.
 
 Continue restores the most recent objective on the same browser and origin. Starting another chapter replaces that checkpoint. Progress and preferences use local storage. Auto adjusts render resolution based on recent frame times. Choose Low graphics and 50% or 70% resolution on slower machines.
 
-Press M outdoors to visit districts. Choose Story Route to return to the active objective. Travel pauses during dialogue, pursuit, combat and activities such as carrying the declaration or escorting a survivor. The six outdoor maps each span 1,088 metres per side. They reuse scenery and have a short central story route surrounded by optional districts. Villagers follow scripted routines and react to nearby events.
+In other outdoor chapters, press M to visit districts. Choose Story Route to return to the active objective. Travel pauses during dialogue, pursuit, combat and activities such as carrying the declaration or escorting a survivor. Villagers follow scripted routines and react to nearby events.
 
 Korean and Japanese dialogue plays from bundled MP3s. Settings offers independent voice, effects and music levels and English or bilingual captions. Characters share a stylized rig with animated faces, portrait textures and articulated sleeves. Jun-seo’s hands use five sculpted poses for different grips. Supertonic 3 and Qwen3-TTS generated the dialogue offline. The mix also includes recorded human distress sounds. Speech volume drives mouth movement for both story dialogue and nearby conversations.
 
 ## Verification and credits
 
-Run `npm test` to simulate all 53 objectives and check checkpoint restoration, crowd spacing, patrol damage, both race outcomes, hold interactions, district travel, resident routines, adaptive resolution and the final evacuation. The scripted route took about 10 minutes of simulation time at 30 updates per second. Player pacing, exploration, dialogue and retries change the duration.
+Run `npm test` to simulate the campaign and check checkpoint restoration, crowd spacing, patrol damage, both race outcomes, hold interactions, district travel, resident routines, adaptive resolution, the valley retreat, archive links and the final evacuation.
 
 The simulation also checks all five Front Lines missions, an early rally, a missed dispatch deadline, a family crossing, vault landings and the settlement bell.
 
-See `public/credits.txt` for asset credits and licenses, and `ARCHIVE.md` for historical sources and photograph provenance. In the running game, Credits links to the same notices.
+See `public/credits.txt`, `public/mountains/credits.txt`, `ASSETS.md` and `docs/weapons.md` for asset credits and licenses. See `ARCHIVE.md` and `historical-sources.md` for historical sources and photograph provenance.

@@ -10,6 +10,18 @@ const wood=0x653e2c, endgrain=0x432418
 const {smoothstep:smooth,lerp}=T.MathUtils
 export const rifleSight=.043, pistolSight=.031
 
+// CC0 scans packed for these two props (see docs/weapons.md). Walnut keeps
+// tone, open pores and oil in RGB; steel keeps tone, hairlines and height.
+// Load with the module so both decode before a weapon is first raised.
+function scan(name){
+  if(typeof document==='undefined') return null
+  const texture=new T.TextureLoader().load('/surfaces/'+name+'.webp')
+  texture.wrapS=texture.wrapT=T.RepeatWrapping
+  texture.anisotropy=8
+  return texture
+}
+const walnutScan=scan('stock_walnut'), steelScan=scan('gun_steel')
+
 // Turn the profile along the bore. Only blend normals on the curved
 // surface, keeping the circular end caps and milled cuts sharp.
 function turned(b,color,profile,sides=16,y=0,x=0){
@@ -174,14 +186,33 @@ export function weaponMesh(batch,parent,material,name){
 }
 
 export function weaponShader(shader){
-  shader.vertexShader='attribute vec4 rimDistance; attribute vec2 finish; varying vec4 rim; varying vec2 surface;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+  shader.uniforms.walnutScan={value:walnutScan}
+  shader.uniforms.steelScan={value:steelScan}
+  shader.vertexShader='attribute vec4 rimDistance; attribute vec2 finish; varying vec4 rim; varying vec2 surface; varying vec3 place,facing;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     rim=rimDistance;
     surface=finish;
+    place=position;
+    facing=normal;
   `)
-  shader.fragmentShader='uniform float dampness; varying vec4 rim; varying vec2 surface;\n'+shader.fragmentShader
+  shader.fragmentShader=`uniform float dampness; uniform sampler2D walnutScan,steelScan;
+    varying vec4 rim; varying vec2 surface; varying vec3 place,facing;
+    // Project along the three prop axes. The grain follows the bore on
+    // every side of the stock, without stretching round its belly.
+    vec3 project(sampler2D tile,vec2 size,vec3 weight){
+      vec3 p=place;
+      vec3 t=texture2D(tile,p.xz/size).rgb*weight.y
+        +texture2D(tile,p.yz/size+vec2(.37,.11)).rgb*weight.x
+        +texture2D(tile,p.xy/size+vec2(.71,.53)).rgb*weight.z;
+      return dot(t,vec3(1.))<.004?vec3(.5,0.,.5):t;
+    }
+`+shader.fragmentShader
     .replace('#include <map_fragment>',`
       vec4 patina=texture2D(map,vMapUv);
+      vec3 weight=pow(abs(normalize(facing)),vec3(5.));
+      weight/=weight.x+weight.y+weight.z;
+      vec3 timber=project(walnutScan,vec2(.135,.31),weight);
+      vec3 plate=project(steelScan,vec2(.115),weight);
       float walnut=surface.x;
       float rubbed=surface.y;
       float exposed=smoothstep(-.65,.85,normalize(vNormal).y);
@@ -190,41 +221,128 @@ export function weaponShader(shader){
       float film=wet*(.6+.63*patina.b);
       float dist=min(min(rim.x,rim.y),min(rim.z,rim.w));
       float width=clamp(fwidth(dist),.15,1.8);
-      float lip=1.-smoothstep(.0,.56+.83*width,dist);
-      float scuff=(.43+.57*rubbed)*(.86*patina.a+lip*(.19+1.08*patina.b));
-      float pores=patina.r-.52;
+      float lip=1.-smoothstep(.0,.42+.8*width,dist);
       float brushed=patina.g-.63;
-      vec3 grain=vec3(.84,.77,.74)+pores*vec3(1.46,1.57,1.54)+rubbed*vec3(.15,.14,.09);
-      float blue=1.+1.96*brushed+.42*(patina.b-.5);
-      diffuseColor.rgb*=max(vec3(.08),mix(vec3(blue),grain,walnut))*(1.-film*mix(.1,.24,walnut));
+      // Bluing goes from the corners first, in broken patches rather than
+      // a drawn outline, and thins to grey where a hand carries the arm.
+      float chafe=lip*smoothstep(.22,.6,plate.r+.3*rubbed+.3*(patina.b-.5));
+      float scuff=clamp((.3+.7*rubbed)*(.62*plate.g+.4*patina.a)+.8*chafe,0.,1.);
+      float thin=rubbed*smoothstep(.3,.85,plate.r);
+      float pit=1.-smoothstep(.36,.7,plate.b);
+      vec3 grain=mix(vec3(.43,.36,.31),vec3(1.62,1.55,1.44),timber.r);
+      grain*=1.-timber.g*vec3(.52,.58,.62);
+      // Palm oil and grime darken the wrist, then burnish its high grain.
+      grain*=mix(vec3(1.),vec3(.86,.78,.70)+.32*timber.r,rubbed);
+      // Knocks from carts and rock: short dents where the scan's pores bunch.
+      float bruise=smoothstep(.71,.93,patina.a)*walnut;
+      grain*=1.-.3*bruise;
+      // Dry road dust lies on upward faces and washes off in rain.
+      float dust=(1.-dampness)*exposed*exposed*smoothstep(.42,.86,patina.b+.3*timber.g)*(1.-.75*rubbed);
+      vec3 blued=vec3(.8+.36*plate.r)+.55*brushed;
+      blued*=mix(vec3(1.),vec3(1.09,1.,.88),thin);
+      diffuseColor.rgb*=mix(blued,grain,walnut)*(1.-film*mix(.1,.24,walnut));
     `)
     .replace('#include <color_fragment>',`
       #include <color_fragment>
-      diffuseColor.rgb+=vec3(.21,.214,.205)*(scuff+.14*rubbed*patina.b)*(1.-walnut);
+      vec3 bare=vec3(.235,.232,.218)*(scuff+.3*thin);
+      diffuseColor.rgb+=bare*(1.-walnut);
+      // Old rust stays in the pits after the surface has been wiped down.
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.062,.034,.02),.62*pit*(1.-walnut));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.18,.125),.17*dust);
     `)
     .replace('#include <roughnessmap_fragment>',`
-      float steel=.48-.11*rubbed-.12*scuff+.11*(patina.b-.5)-.28*brushed;
-      float wood=.69-.105*rubbed-.26*pores;
-      float floorRoughness=mix(.45,.26,smoothstep(.0,.2,rubbed));
-      float roughnessFactor=clamp(mix(steel,wood,walnut)-film*.18-bead*.22,floorRoughness,.84);
+      float steel=.43-.1*rubbed+.2*(.5-plate.r)+.1*plate.g-.09*chafe-.16*brushed+.36*pit;
+      float wood=.66-.17*rubbed+.2*timber.g+.12*(.5-timber.r)-.1*(timber.b-.3);
+      float roughnessFactor=clamp(mix(steel,wood,walnut)+.16*dust-film*.18-bead*.22,.24,.88);
     `)
     .replace('#include <metalnessmap_fragment>',`
-      float metalnessFactor=(.39+.15*rubbed+.18*scuff)*(1.-walnut);
+      float metalnessFactor=clamp(.55+.12*rubbed+.24*scuff-.5*pit,0.,1.)*(1.-walnut);
     `)
     .replace('#include <normal_fragment_maps>',`
       // Roll light over the machined corners without moving a sight edge.
       vec2 slope=vec2(dFdx(dist),dFdy(dist));
       vec3 bevel=vec3(slope,0.)/max(.45,length(slope));
-      float relief=.11*walnut*pores+.33*bead;
-      vec3 slopeDetail=vec3(dFdx(relief),dFdy(relief),0.);
-      normal=normalize(normal-lip*(.22+.23*rubbed)*(bevel-dot(bevel,normal)*normal)-slopeDetail);
+      normal=normalize(normal-lip*(.22+.23*rubbed)*(bevel-dot(bevel,normal)*normal));
+      // Heights in metres: open grain, corrosion pits and beads of rain.
+      float relief=mix(-.00005*pit-.000012*plate.g,-.00009*timber.g-.00012*bruise,walnut)+.00022*bead;
+      vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
+      vec3 rx=cross(py,normal),ry=cross(normal,px);
+      float area=dot(px,rx);
+      normal=normalize(abs(area)*normal-sign(area)*(dFdx(relief)*rx+dFdy(relief)*ry));
     `)
 }
 
 function pin(b,x,y,z,r){
-  b.line(black,[x,y,z],[x+.001,y,z],r,r,10)
-  b.line(steel,[x-.0003,y,z],[x+.0003,y,z],r*.78,r*.78,10)
+  b.line(black,[x,y,z],[x+.001,y,z],r,r,18)
+  b.line(steel,[x-.0003,y,z],[x+.0003,y,z],r*.82,r*.72,18)
   b.box(oil,x-.0005,y,z,.0004,.001,r*1.4)
+}
+
+// A machined block with its four long corners broken. Same outer size as
+// the box it replaces, so nothing seated against it has to move.
+function milled(b,color,x,y,z,w,h,d,cut=.0014){
+  const u=w/2,v=h/2
+  const outline=[[u-cut,-v],[u,-v+cut],[u,v-cut],[u-cut,v],[-u+cut,v],[-u,v-cut],[-u,-v+cut],[-u+cut,-v]]
+  const at=(i,end)=>new T.Vector3(x+outline[i%8][0],y+outline[i%8][1],z+end*d/2)
+  const quad=(p,q,r,s)=>{
+    b.faces?.push(b.corners.length)
+    b.triangle(p,q,r,color)
+    b.triangle(p,r,s,color)
+  }
+  for(let i=0;i<8;i++) quad(at(i,1),at(i,-1),at(i+1,-1),at(i+1,1))
+  for(const [i,j,k,l] of [[0,1,6,7],[1,2,5,6],[2,3,4,5]]){
+    quad(at(i,1),at(j,1),at(k,1),at(l,1))
+    quad(at(l,-1),at(k,-1),at(j,-1),at(i,-1))
+  }
+}
+
+// Cut a line into the crown of a turned part. Points give millimetres
+// round the crown and forward along the bore from the centre of the mark.
+function engrave(b,points,z,radiusX,radiusY,wide=.42){
+  const seat=(across,along)=>{
+    const angle=across*.001/radiusX
+    const lift=1+.00009/radiusY
+    return new T.Vector3(radiusX*lift*Math.sin(angle),radiusY*lift*Math.cos(angle),z-along*.001)
+  }
+  for(let i=1;i<points.length;i++){
+    const [ax,ay]=points[i-1],[bx,by]=points[i]
+    const length=Math.hypot(bx-ax,by-ay)
+    const nx=-(by-ay)/length*wide/2,ny=(bx-ax)/length*wide/2
+    const p=seat(ax+nx,ay+ny),q=seat(ax-nx,ay-ny),r=seat(bx-nx,by-ny),s=seat(bx+nx,by+ny)
+    b.triangle(p,q,r,oil)
+    b.triangle(p,r,s,oil)
+  }
+}
+
+// Type 38 receiver ring: sixteen-petal crest nearest the muzzle, the two
+// gas vents, then the model mark. The crest is whole: see docs/weapons.md.
+function receiverMarks(b){
+  const x=.025,y=.022,crest=-.1885
+  for(const [inner,outer] of [[1.1,1.1],[4.2,4.75]]){
+    const ring=[]
+    for(let i=0;i<=64;i++){
+      const angle=i*Math.PI/32
+      const radius=lerp(inner,outer,Math.abs(Math.sin(8*angle)))
+      ring.push([radius*Math.sin(angle),radius*Math.cos(angle)])
+    }
+    engrave(b,ring,crest,x,y,.3)
+  }
+  for(let i=0;i<16;i++){
+    const angle=i*Math.PI/8
+    engrave(b,[[1.3*Math.sin(angle),1.3*Math.cos(angle)],[4.1*Math.sin(angle),4.1*Math.cos(angle)]],crest,x,y,.24)
+  }
+  for(const side of [-1,1]){
+    const vent=[]
+    for(let i=0;i<=10;i++) vent.push([side*4.6+.62*Math.sin(i*Math.PI/5),.62*Math.cos(i*Math.PI/5)])
+    engrave(b,vent,-.1805,x,y,1.3)
+  }
+  // 三八式, read from the firer's side.
+  for(const [z,strokes] of [
+    [-.1785,[[[-1.4,1.25],[1.4,1.25]],[[-1.1,0],[1.1,0]],[[-1.7,-1.25],[1.7,-1.25]]]],
+    [-.1739,[[[-.4,1.3],[-.7,0],[-1.6,-1.3]],[[.4,1.3],[.7,0],[1.6,-1.3]]]],
+    [-.1693,[[[-1.7,.75],[1.6,.75]],[[.4,1.5],[.6,0],[1.1,-1.2],[1.7,-1.3],[1.75,-.7]],
+      [[-1.3,-.1],[.1,-.1]],[[-.6,-.1],[-.6,-1.2]],[[-1.6,-1.35],[.2,-1.05]],[[1.05,1.6],[1.45,1.2]]]]
+  ]) for(const stroke of strokes) engrave(b,stroke,z,x,y,.38)
 }
 
 function sights(b,h,rear,front){
@@ -250,17 +368,17 @@ function rifle(b,end){
     [-.029,.019,.023,0,-.029],[.006,.024,.023,0,-.023],
     [.038,.027,.022,0,-.022],[.167,.028,.022,0,-.022],
     [.205,.027,.022,0,-.016],[.32,.024,.021,0,-.013],
-    [.431,.022,.020,0,-.012],[.559,.018,.017,0,-.008]
-  ],20)
-  turned(b,blue,[[.18,.016,.016],[.549,.013,.013],[end,.011,.011]])
+    [.431,.022,.020,0,-.012],[.553,.018,.017,0,-.008],[.559,.0165,.0155,0,-.008]
+  ],36)
+  turned(b,blue,[[.18,.016,.016],[.549,.013,.013],[end-.0015,.011,.011],[end,.0098,.0098]],28)
   turned(b,oil,[[end,.007,.007],[end+.0002,.007,.007]],12)
   turned(b,wood,[
-    [.273,.021,.016,0,.005],[.304,.024,.017,0,.005],
+    [.273,.0195,.0145,0,.005],[.2745,.021,.016,0,.005],[.304,.024,.017,0,.005],
     [.42,.022,.016,0,.004],[.535,.018,.012,0,.003]
-  ])
-  for(const [z,w,h,y] of [[.301,.027,.033,-.006],[.435,.024,.028,-.006],[.535,.020,.023,-.005]]){
-    turned(b,blue,[[z,w,h,0,y,steel],[z+.001,w+.001,h+.001,0,y],
-      [z+.015,w+.001,h+.001,0,y],[z+.016,w,h,0,y]],14)
+  ],32)
+  for(const [z,w,h,y] of [[.301,.0264,.0302,-.006],[.435,.0238,.0278,-.0059],[.535,.0197,.0219,-.0055]]){
+    turned(b,blue,[[z,w-.001,h-.001,0,y],[z+.0009,w+.0006,h+.0006,0,y],
+      [z+.0151,w+.0006,h+.0006,0,y],[z+.016,w-.001,h-.001,0,y]],36)
     pin(b,-w-.0013,y,-z-.008,.0034)
   }
   for(const s of [-1,1]){
@@ -271,7 +389,7 @@ function rifle(b,end){
   b.line(steel,[0,-.021,-.601],[0,-.021,-.609],.005)
 
   // The open channel runs under the bolt and the cartridge stack.
-  b.box(black,0,-.04,-.114,.043,.012,.109)
+  milled(b,black,0,-.04,-.114,.043,.012,.109,.002)
   b.box(oil,0,.001,-.114,.036,.005,.104)
   b.box(blue,0,-.046,-.014,.013,.004,.068)
   b.line(blue,[0,-.045,-.045],[0,-.066,-.038],.005)
@@ -279,28 +397,29 @@ function rifle(b,end){
   b.line(blue,[0,-.067,.013],[0,-.042,.02],.005)
   b.line(steel,[0,-.045,-.009],[0,-.06,-.016],.0035)
   for(const s of [-1,1]){
-    b.box(blue,s*.020,-.0005,-.111,.008,.024,.131)
+    milled(b,blue,s*.020,-.0005,-.111,.008,.024,.131,.0017)
     b.box(steel,s*.018,.012,-.11,.004,.002,.124)
     b.box(black,s*.024,.002,-.117,.002,.01,.105)
     b.box(wear,s*.023,.0117,-.114,.001,.0006,.094)
   }
-  turned(b,blue,[[.031,.021,.018],[.034,.024,.021],[.060,.024,.021],[.063,.022,.018]])
-  turned(b,blue,[[.16,.022,.019],[.163,.025,.022],[.197,.025,.022],[.202,.022,.018]])
-  b.box(black,-.025,.004,-.052,.009,.016,.042)
+  turned(b,blue,[[.031,.0225,.0195],[.0322,.024,.021],[.0615,.024,.021],[.063,.0225,.0195]],36)
+  turned(b,blue,[[.16,.0236,.0206],[.1614,.025,.022],[.1995,.025,.022],[.202,.0225,.0195],[.206,.0205,.0178]],40)
+  receiverMarks(b)
+  milled(b,black,-.025,.004,-.052,.009,.016,.042,.0022)
   b.box(steel,-.029,.008,-.048,.003,.005,.026)
   for(const z of [-.052,-.183]) pin(b,-.027,-.011,z,.0055)
 
   // Tangent sight bed, stepped slider and the graduation cuts on its leaf.
-  b.box(black,0,.018,-.24,.030,.014,.091)
-  b.box(blue,0,.026,-.24,.025,.005,.084)
+  milled(b,black,0,.018,-.24,.030,.014,.091,.002)
+  milled(b,blue,0,.026,-.24,.025,.005,.084,.001)
   b.box(oil,0,.029,-.247,.012,.002,.057)
   for(let i=0;i<9;i++){
     const w=i%2?.005:.009
     b.box(steel,-.011+w*.5,.0301,-.222-i*.006,w,.0005,.0011)
   }
-  b.box(blue,0,.029,-.26,.031,.006,.01)
+  milled(b,blue,0,.029,-.26,.031,.006,.01,.0014)
   pin(b,-.016,.026,-.26,.004)
-  turned(b,blue,[[.629,.012,.012],[.632,.015,.015],[.66,.015,.015]],12)
+  turned(b,blue,[[.629,.012,.012],[.632,.015,.015],[.66,.015,.015]],24)
   b.box(blue,0,.018,-.645,.014,.016,.027)
   sights(b,rifleSight,-.207,-.645)
 }
@@ -339,9 +458,9 @@ function cartridges(b,charger){
 
 function pistol(b,end){
   // Frame rails, dust cover, barrel bushing and recoil spring housing.
-  b.box(black,0,-.018,-.178,.039,.016,.188)
-  b.box(blue,0,-.025,-.246,.034,.011,.062)
-  turned(b,steel,[[.137,.013,.013],[.2,.013,.013],[.201,.01,.01],[end,.010,.010]])
+  milled(b,black,0,-.018,-.178,.039,.016,.188,.0016)
+  milled(b,blue,0,-.025,-.246,.034,.011,.062,.0022)
+  turned(b,steel,[[.137,.013,.013],[.2,.013,.013],[.201,.01,.01],[end,.010,.010]],24)
   turned(b,oil,[[end,.007,.007],[end+.0001,.007,.007]],12)
   turned(b,black,[[.235,.011,.011],[.311,.011,.011]],12,-.016)
   b.line(blue,[0,-.027,-.205],[0,-.062,-.20],.006,.005,10)
@@ -351,11 +470,10 @@ function pistol(b,end){
   // Sloped backstrap with two oiled wood scales and recessed screws.
   b.loft(blue,[0,0,0],[[-.151,.018,.031,0,-.101],[-.135,.018,.032,0,-.104],
     [-.074,.018,.032,0,-.119],[-.043,.018,.029,0,-.125],[-.025,.019,.048,0,-.124],
-    [-.019,.019,.054,0,-.124]],16)
+    [-.019,.019,.054,0,-.124]],28)
   for(const s of [-1,1]){
     b.loft(wood,[s*.014,0,0],[[-.145,.005,.021,0,-.103],[-.141,.007,.025,0,-.104],
-      [-.065,.007,.024,0,-.122],[-.057,.004,.017,0,-.124]],12)
-    b.line(steel,[s*.016,-.146,-.095],[s*.016,-.074,-.112],.001)
+      [-.065,.007,.024,0,-.122],[-.057,.004,.017,0,-.124]],24)
   }
   for(const [y,z] of [[-.07,-.121],[-.132,-.106]]) pin(b,-.021,y,z,.004)
   b.box(blue,-.021,-.021,-.168,.005,.008,.049)
@@ -365,15 +483,16 @@ function pistol(b,end){
   pin(b,-.019,-.03,-.103,.003)
   pin(b,-.018,-.053,-.152,.006)
   // A cocked hammer and tang below the travel of the slide.
-  b.line(black,[0,-.026,-.094],[0,-.027,-.057],.010,.007,12)
-  b.line(blue,[0,-.027,-.062],[0,-.025,-.048],.007,.007,16)
-  for(let i=0;i<10;i++){
-    const y=-.135+i*.006
-    b.box(steel,0,y,-.072-i*.0015,.012,.001,.002)
+  b.line(black,[0,-.026,-.094],[0,-.027,-.057],.010,.007,24)
+  b.line(blue,[0,-.027,-.062],[0,-.025,-.048],.007,.0055,24)
+  // Shallow cross cuts on the backstrap keep it from slipping when wet.
+  for(let i=0;i<19;i++){
+    const y=-.137+i*.0032
+    b.box(oil,0,y,-.0722-(y+.135)*.25,.0115,.0007,.0012)
   }
-  b.line(blue,[0,-.025,-.085],[0,-.019,-.057],.007,.004,12)
-  b.box(steel,0,-.018,-.051,.013,.005,.018)
-  for(let i=0;i<5;i++) b.box(black,0,-.0151,-.044-i*.003,.013,.001,.0016)
+  b.line(blue,[0,-.025,-.085],[0,-.019,-.057],.007,.004,20)
+  milled(b,blue,0,-.018,-.051,.0115,.005,.018,.0016)
+  for(let i=0;i<7;i++) b.box(oil,0,-.0154,-.0438-i*.0021,.0085,.0003,.0008)
 }
 
 function slide(b,end){

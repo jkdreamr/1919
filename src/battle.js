@@ -639,7 +639,9 @@ export class Battle {
     }
     this.sinceHit+=dt
     const recoverAfter=this.difficulty==='story'?2.5:this.difficulty==='veteran'?6:4.4
-    if(this.sinceHit>recoverAfter && !this.pursuit) p.hp=Math.min(100,p.hp+dt*12)
+    if(!this.iron && this.sinceHit>recoverAfter && !this.pursuit && this.clock>=(this.recoverAt||0)){
+      p.hp=Math.min(100,p.hp+dt*12)
+    }
     p.cooldown-=dt
     p.fire=Math.max(0,p.fire-dt*5)
     // Sample the impulse on the shot clock. A short rise, shoulder catch

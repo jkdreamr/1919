@@ -1044,6 +1044,14 @@ for(const hz of [24,60,120]){
   assert.ok(slide.p.slide>0 && slide.splits[0].rush)
   assert.equal(slide.healthRestored,13)
   assert.equal(slide.p.hp,100)
+  const iron=new Breakthrough(camp,()=>{},null,true)
+  iron.hits=3
+  Object.assign(iron.p,{x:3,d:9.16,yaw:0,sprint:1,speed:5.9,hp:61})
+  iron.sinceHit=10
+  iron.update(dt,{...run,crouch:true})
+  assert.ok(iron.splits[0].rush && iron.sprintBonus)
+  assert.equal(iron.p.hp,61)
+  assert.ok(new Breakthrough(camp,()=>{},iron).iron)
   for(const seconds of [0,3]){
     const walking=new Breakthrough(camp,()=>{})
     walking.hits=3

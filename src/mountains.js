@@ -11,6 +11,7 @@ export const places={
   draw:{x:0,d:115},crossing:{x:30,d:105}
 }
 export const supplies=[{x:-15,d:5},{x:15,d:55},{x:-15,d:95}]
+export const register={x:0,d:84}
 
 // Worn ground. The first number is the half-width of the trodden strip.
 export const trails=[

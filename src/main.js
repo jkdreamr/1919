@@ -143,11 +143,14 @@ function frontMenu(){
   const best=read('seriesBest')
   const record=best?' · Best '+formatTime(best):''
   const fastest=read('breakthroughBest')
+  const iron=read('ironBest')
   const rushRecord=fastest?' · Best '+formatTime(fastest):''
   screen('fronts','<h2>Front Lines</h2><p>Fictional battles · Manchuria, 1920</p>'+
     '<div class="series">'+btn('The Stolen Orders &nbsp; ›','raid')+'<span>Rescue the scout and intercept the runner before the camp falls.</span></div>'+
     nav(entries)+'<div class="series">'+btn('Breakthrough'+rushRecord+' &nbsp; ›','breakthrough')+
     '<span>40 seconds. Three straight hits earn covering fire. Reach a flag under cover for up to 22 HP, or sprint or slide through for up to 40 HP and speed.</span></div>'+
+    '<div class="series">'+btn('Iron Run'+(iron?' · Best '+formatTime(iron):'')+' &nbsp; ›','iron')+
+    '<span>Breakthrough with one health bar. No healing at flags or between shots. Sprint through for speed.</span></div>'+
     '<div class="series">'+btn('Run all five'+record+' &nbsp; ›','series')+
     '<span>One clock. Retries count. Each fast stage takes 2 seconds off your time.</span></div>'+
     back(),'panel battles')
@@ -180,7 +183,7 @@ function page(name){
     sound.pause(true)
     screen('map','<div class="atlas"><canvas id="region"></canvas></div>'+
       '<div class="legend"><h2>'+game.chapter.name+'</h2><p>'+game.objective.title+'</p><p>'+game.hint+'</p>'+
-      '<small>North ↑ · Green dots mark evacuees. Red means pinned down.</small>'+btn('Back · M','resume')+'</div>','map')
+      '<small>North ↑ · Green dots mark evacuees. Red means pinned down. A ? marks a missing party.</small>'+btn('Back · M','resume')+'</div>','map')
     paintValley($('region'),game)
     return
   }
@@ -216,6 +219,7 @@ function page(name){
     nav([btn('Launch raid','launchRaid'),back()]),'chapter')
   if(name==='launchRaid') return deploy(raid)
   if(name==='breakthrough') return deploy(breakthrough)
+  if(name==='iron') return deploy(breakthrough,{iron:true})
   if(name==='practice'){
     if(game.p.hp<=0) return deploy(breakthrough,{retry:game})
     game.continuePractice()
@@ -227,6 +231,7 @@ function page(name){
   if(name==='nextFront') return deploy(fronts[game.series.results.length],{series:game.series})
   if(name.startsWith('deploy')) return deploy(fronts[Number(name.slice(6))])
   if(name==='continue' && game?.front){
+    if(game.front===breakthrough) return deploy(breakthrough,{iron:game.iron})
     const {front,stage,checkpointTime,splits,series}=game
     if(series){
       series.lost+=game.runTime-checkpointTime
@@ -296,7 +301,7 @@ menu.addEventListener('input',e=>{
     sun.shadow.map?.dispose()
     sun.shadow.map=null
     sun.shadow.needsUpdate=view.renderer.shadowMap.needsUpdate=true
-    view.art.quality=options.quality
+    view.art.quality=options.ultra?3:options.quality
     view.scene.traverse(o=>{
       if(o.material) o.material.needsUpdate=true
     })
@@ -441,7 +446,7 @@ function prepareScene(next){
   }
   screen('loading','<small role="status">'+place+'</small><h2>'+title+'</h2>'+(brief?'<p>'+brief+'</p>':''),'arrival')
 }
-function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false}={}){
+function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,iron=false}={}){
   pausedFrom=null
   sound.pause(false)
   sound.stopLine()
@@ -451,7 +456,7 @@ function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false}={
   const replay=front===breakthrough && game?.front===front && !retry && !game.practice && firstDraw
   const field=replay?view.restartBreakthrough():view.load(front.index,front.barricades)
   if(front===raid) game=new Raid(field,event,stage,elapsed,splits)
-  else if(front===breakthrough) game=new Breakthrough(field,event,retry)
+  else if(front===breakthrough) game=new Breakthrough(field,event,retry,iron)
   else game=new Front(field,front,event,stage,elapsed,splits)
   game.series=series
   game.difficulty=options.difficulty
@@ -459,7 +464,7 @@ function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false}={
     game.opening=true
     saveOpening()
   }
-  const pace=front===breakthrough?read('breakthroughPace'):read('pace'+fronts.indexOf(front))
+  const pace=front===breakthrough?read(game.iron?'ironPace':'breakthroughPace'):read('pace'+fronts.indexOf(front))
   if(Array.isArray(pace) && pace.length===front.steps.length && pace.every(Number.isFinite)){
     game.bestPace=pace
   }
@@ -509,14 +514,15 @@ function seriesResults(fast){
 }
 function finishBreakthrough(){
   const won=game.splits.length===breakthrough.steps.length
-  const best=read('breakthroughBest')
+  const modeKey=game.iron?'iron':'breakthrough'
+  const best=read(modeKey+'Best')
   const record=won && !game.practice && (!best || game.runTime<best)
   if(record){
-    store('breakthroughBest',game.runTime)
+    store(modeKey+'Best',game.runTime)
     let time=0
-    store('breakthroughPace',game.splits.map(split=>time+=split.seconds))
+    store(modeKey+'Pace',game.splits.map(split=>time+=split.seconds))
   }
-  const title=won?'Breakthrough':game.p.hp<=0?'You fell':'Time ran out'
+  const title=won?(game.iron?'Iron Run':'Breakthrough'):game.p.hp<=0?'You fell':'Time ran out'
   const score=game.practice?'Practice · Unranked':formatTime(Math.min(game.runTime,breakthrough.limit))+
     (record?' · New best':best?' · Best '+formatTime(best):'')
   const practice=won?'':btn(game.p.hp<=0?'Practice from flag '+(game.stage+1):'Keep playing in practice','practice')
@@ -525,7 +531,7 @@ function finishBreakthrough(){
   screen(won?'victory':'dead','<h2>'+title+'</h2><p>'+flags+' · '+rushes+' rushed under fire</p>'+
     '<p>'+game.shots+' shots · '+game.hits+' hits · Best streak '+game.bestStreak+'</p>'+
     '<h3>'+score+'</h3>'+
-    nav([btn('Run again','breakthrough'),practice,btn('Front Lines','fronts'),btn('Main Menu','home')]))
+    nav([btn('Run again',modeKey),practice,btn('Front Lines','fronts'),btn('Main Menu','home')]))
 }
 function finishRaid(){
   const west=game.first<0
@@ -652,7 +658,8 @@ function assignment(index){
     case 6: {
       const valley=game.valley
       const report=valley?'At roll call, '+valley.safe+' of the thirteen made it back. '+(valley.savedFighter?'The scout you treated has joined the rear guard. ':''):''
-      return report+'Families are trapped along the road. Stay with Seong-ho and get them out before the soldiers reach the houses.'
+      const names=valley?.rosterSaved?'The register you carried out gives the company a name for every wounded fighter. ':''
+      return report+names+'Families are trapped along the road. Stay with Seong-ho and get them out before the soldiers reach the houses.'
     }
   }
 }
@@ -761,6 +768,7 @@ function hud(dt){
     if(!game.practice) countdown=game.timeLeft/breakthrough.limit
     hint='Flag '+(game.stage+1)+' / '+breakthrough.steps.length+'   ·   '+
       (game.practice?'Practice':game.timeLeft.toFixed(1)+' s')
+    if(game.iron) hint+=' · Iron Run'
     if(game.sprintBonus) hint+='   ·   Sprint boost'
     if(game.healthRestored && game.runTime-game.checkpointTime<1.8){
       if(!game.sprintBonus) hint+='   ·   Covered'

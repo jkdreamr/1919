@@ -301,6 +301,11 @@ export function maneuver(game,a,dt){
   if(takeCover(game,a,dt)) return false
   if(clock>=m.decideAt || (a.target && (!a.target.hp || a.target.hidden))) observe(game,a)
   const target=a.target
+  if(game.mountain && !hostile && !m.shoulder && distance(p,a)<2.4){
+    const x=a.x-p.x,d=a.d-p.d
+    const vx=Math.sin(p.yaw),vd=Math.cos(p.yaw)
+    if(x*vx+d*vd>0 && Math.abs(x*vd-d*vx)<.61) yieldLane(game,a,vx,vd)
+  }
   if(m.shoulder){
     if(clock<m.reactAt || a.fire>.62) return false
     const gap=distance(a,m.shoulder)

@@ -147,6 +147,7 @@ export class Raid extends Battle {
       const guard=this.add('enemy',pos.x,pos.d,-1)
       guard.yaw=bearing(guard,this.p)
       guard.cooldown+=.5+i*.08
+      if(this.stage===0) guard.cooldown=Math.max(guard.cooldown,4+i*.16)
       group.push(guard)
     }
     this.report=point(this.p.x,this.p.d)

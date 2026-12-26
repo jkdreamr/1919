@@ -118,15 +118,17 @@ export function terrain(art,{colour,relief}){
       varying vec4 vCover; varying vec3 spot,slopeNormal;
       vec3 soilBump; float soilRough,puddle;
       // Two unrelated scales and rotations hide the repeat of each scan.
-      vec4 layer(float id,vec2 p,float scale,out vec3 bump){
-        vec2 a=p*scale;
-        vec2 b=mat2(.809,.588,-.588,.809)*p*scale*.37+.31;
-        float blend=smoothstep(.35,.65,texture2D(weathering,p*.043+id*.17).r);
-        vec3 near=texture(groundColour,vec3(a,id)).rgb,far=texture(groundColour,vec3(b,id)).rgb;
-        vec3 na=texture(groundRelief,vec3(a,id)).xyz,nb=texture(groundRelief,vec3(b,id)).xyz;
-        nb.xy=(nb.xy-.5)*mat2(.809,.588,-.588,.809)+.5;
-        bump=mix(na,nb,blend*.6);
-        vec3 tone=mix(near,far,blend*.6);
+      // Gradients are passed in, because hidden layers are skipped by a branch.
+      vec4 layer(float id,vec2 p,float scale,float blend,vec2 dx,vec2 dy,out vec3 bump){
+        const mat2 turn=mat2(.809,.588,-.588,.809);
+        blend=smoothstep(.35,.65,blend)*.6;
+        vec3 a=vec3(p*scale,id);
+        vec3 tone=textureGrad(groundColour,a,dx*scale,dy*scale).rgb;
+        bump=textureGrad(groundRelief,a,dx*scale,dy*scale).xyz;
+        if(blend>.01){
+          vec2 b=turn*p*scale*.37+.31;
+          tone=mix(tone,textureGrad(groundColour,vec3(b,id),turn*dx*scale*.37,turn*dy*scale*.37).rgb,blend);
+        }
         return vec4(tone,dot(tone,vec3(.3,.59,.11)));
       }
     `+shader.fragmentShader
@@ -136,16 +138,24 @@ export function terrain(art,{colour,relief}){
         vec3 patches=texture2D(weathering,metres*.083).rgb;
         vec3 fine=texture2D(weathering,metres*.47).rgb-.5;
         vec3 up=normalize(slopeNormal);
-        vec3 nPath,nNeedle,nLeaf,nGrass,nStone,nMud;
-        vec4 path=layer(0.,metres,.42,nPath),needle=layer(1.,metres,.47,nNeedle);
-        vec4 leaf=layer(2.,metres,.52,nLeaf),grass=layer(3.,metres,.4,nGrass);
-        vec4 stone=layer(4.,metres,.46,nStone),mud=layer(5.,metres,.36,nMud);
+        vec2 dx=dFdx(metres),dy=dFdy(metres);
+        vec3 flat3=vec3(.5,.5,.8),nPath=flat3,nNeedle=flat3,nLeaf=flat3,nGrass,nStone=flat3,nMud=flat3;
+        vec4 path=vec4(.25),needle=vec4(0.),leaf=vec4(0.),stone=vec4(.4),mud=vec4(.22);
+        float leafy=smoothstep(.36,.63,patches.b*.6+broad.r*.46+fine.r*.24);
+        // Each test is the most that layer's mask below could reach.
+        bool onPath=vCover.x+(patches.b-.5)*.5+fine.r*.5+.2>.34;
+        bool inForest=vCover.y+(patches.r-.5)*.9+fine.g*.4+.4>.4;
+        vec4 grass=layer(3.,metres,.4,broad.b,dx,dy,nGrass);
+        if(onPath) path=layer(0.,metres,.42,broad.r,dx,dy,nPath);
+        if(inForest) needle=layer(1.,metres,.47,broad.g,dx,dy,nNeedle);
+        if(inForest&&leafy>0.) leaf=layer(2.,metres,.52,broad.b,dx,dy,nLeaf);
+        if(vCover.z+(patches.r-.5)*.4+fine.g*.5+.18>.36) stone=layer(4.,metres,.46,broad.r,dx,dy,nStone);
+        if(onPath||vCover.w+(patches.g-.5)*.72+fine.b*.42+.09>.36) mud=layer(5.,metres,.36,broad.g,dx,dy,nMud);
         // Height-weighted transitions: grit and leaves lie in the hollows of
         // whichever surface is underneath instead of fading through it.
         vec3 tone=grass.rgb*mix(vec3(.84,.86,.68),vec3(1.12,.96,.7),broad.g);
         vec3 bump=nGrass;
         float top=grass.a;
-        float leafy=smoothstep(.36,.63,patches.b*.6+broad.r*.46+fine.r*.24);
         vec3 litter=mix(needle.rgb,leaf.rgb,leafy);
         float forest=smoothstep(.4,.6,vCover.y+(patches.r-.5)*.9+fine.g*.4+(needle.a-top)*.5);
         tone=mix(tone,litter,forest); bump=mix(bump,mix(nNeedle,nLeaf,leafy),forest);
@@ -159,11 +169,12 @@ export function terrain(art,{colour,relief}){
         soilRough=bump.z;
         // Bare rock breaks through where the slope is too steep to hold soil.
         float steep=smoothstep(.77,.66,up.y+(patches.g-.5)*.22+fine.r*.08)*(1.-bed);
-        vec3 cliffX=texture2D(rock,vec2(spot.z,spot.y)*.21).rgb,cliffZ=texture2D(rock,vec2(spot.x,spot.y)*.21).rgb;
-        vec3 cliffY=texture2D(rock,metres*.21).rgb;
-        vec3 w=pow(abs(up),vec3(3.)); w/=dot(w,vec3(1.));
-        vec3 crag=(cliffX*w.x+cliffY*w.y+cliffZ*w.z)*mix(vec3(.62,.66,.7),vec3(1.05,.97,.88),patches.b);
-        tone=mix(tone,crag,steep*.86);
+        if(steep>0.){
+          vec3 qx=dFdx(spot)*.21,qy=dFdy(spot)*.21,q=spot*.21;
+          vec3 w=pow(abs(up),vec3(3.)); w/=dot(w,vec3(1.));
+          vec3 crag=textureGrad(rock,q.zy,qx.zy,qy.zy).rgb*w.x+textureGrad(rock,q.xz,qx.xz,qy.xz).rgb*w.y+textureGrad(rock,q.xy,qx.xy,qy.xy).rgb*w.z;
+          tone=mix(tone,crag*mix(vec3(.62,.66,.7),vec3(1.05,.97,.88),patches.b),steep*.86);
+        }
         soilBump=bump*2.-1.; soilBump.z=0.; soilBump.xy*=1.25*(1.-steep*.6);
         tone*=.8+.42*broad.r;
         // Standing water keeps to the flat, trodden parts of the ground.
@@ -173,7 +184,7 @@ export function terrain(art,{colour,relief}){
         float shore=smoothstep(.12,.5,vCover.z)*(1.-bed*.4);
         float damp=clamp(.34+.42*wetness+.45*shore+.2*churn,0.,1.);
         tone*=mix(1.,.6,damp*(1.-steep*.4));
-        soilRough=mix(clamp(soilRough,.55,1.),.42,damp*.62);
+        soilRough=mix(clamp(soilRough,.68,1.),.6,damp*.62);
         tone=mix(tone,tone*.42,puddle); soilRough=mix(soilRough,.06,puddle);
         diffuseColor.rgb*=tone;
       `)
@@ -189,6 +200,8 @@ export function terrain(art,{colour,relief}){
   }
   const mesh=new T.Mesh(geometry,material)
   mesh.name='Mountain ground'
+  // Drawn after everything that stands on it: most of it is then hidden.
+  mesh.renderOrder=.5
   mesh.receiveShadow=true
   return mesh
 }
@@ -234,8 +247,13 @@ export function stream(art){
         float depth=max(0.,vFlow.x);
         float fast=smoothstep(.012,.05,vFlow.y);
         float edge=1.-smoothstep(.0,.07,depth);
-        float streak=texture2D(weathering,p*vec2(1.5,.32)+vec2(0.,-ripple*.42)).g;
-        foam=smoothstep(.62,.8,streak+.2*fast+.16*edge)*(.25+.75*max(fast,edge*.7))*smoothstep(0.,.02,depth);
+        // Broken water gathers over riffles and against the stones. Two
+        // counter-drifting scales keep it from reading as painted streaks.
+        vec2 warp=vec2(h-.5,texture2D(weathering,p*.31).b-.5)*.5;
+        float broken=texture2D(weathering,(p+warp)*vec2(1.3,.8)+vec2(0.,-ripple*.3)).g*.55
+          +texture2D(weathering,(p-warp)*vec2(3.1,2.2)+vec2(.02*ripple,-ripple*.55)).r*.45;
+        float riffle=smoothstep(.55,.78,texture2D(weathering,p*vec2(.09,.05)+.3).r)*(1.-smoothstep(.1,.42,depth));
+        foam=smoothstep(.56,.82,broken+.22*fast+.1*edge)*clamp(fast+.38*riffle+.3*edge,0.,1.)*smoothstep(0.,.02,depth);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.72,.72),foam);
         diffuseColor.a=clamp(smoothstep(0.,.035,depth)*(.34+1.7*depth)+foam*.6,0.,.88);
       `)
@@ -258,7 +276,7 @@ export function stream(art){
 // Streaks fall in a box that wraps around the camera, so no particle state is
 // kept on the CPU. Drops stop at the player's local ground.
 export function rain(art,quality){
-  const count=[500,1600,2800][quality]
+  const count=[500,1600,2800,3600][quality]
   const geometry=new T.InstancedBufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,.5,1,0,-.5,1,0],3))
   geometry.setIndex([0,1,2,0,2,3])
@@ -294,7 +312,8 @@ export function rain(art,quality){
 // Soft banks of mist over the stream and in the saddles.
 export function mist(art,quality){
   const banks=[]
-  for(let d=-30;d<150;d+=[26,15,11][quality]) banks.push([streamX(d)+Math.sin(d)*3,waterHeight(d)+1.1,d,17,3.4,.24])
+  const spacing=[26,15,11,11][quality]
+  for(let d=-30;d<150;d+=spacing) banks.push([streamX(d)+Math.sin(d)*3,waterHeight(d)+1.1,d,17,3.4,.24])
   for(const [x,d,w,h,a] of [[0,142,34,8,.4],[-10,150,40,12,.4],[24,146,36,10,.42],[62,60,50,17,.3],[66,112,50,18,.34],[-64,20,48,17,.3],[-66,96,54,18,.32],[0,122,26,4.4,.2],[-6,20,24,2.6,.13],[4,54,22,2.4,.12],[-20,-34,34,6,.2],[18,-30,30,5,.2]])
     banks.push([x,landscapeHeight(x,d)+h*.34,d,w,h,a])
   const geometry=new T.InstancedBufferGeometry()

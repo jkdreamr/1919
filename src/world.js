@@ -5,6 +5,7 @@ import {supplyCases,tentSupplies,kettleRig,hearth,passBridge} from './camp.js'
 import {mountains} from './mountains.js'
 import {mountainArt} from './mountainArt.js'
 import {multitude} from './multitude.js'
+import {familyYard,declarations} from './keepsakes.js'
 import {countryside,halfSize,coveredRoof,marketStand,doorstep} from './districts.js'
 
 export const alarmBell=point(-4.8,57)
@@ -52,7 +53,7 @@ export function build(index, art, barricades=false) {
     field.block(alarmBell.x,alarmBell.d,.52,.52,2.3,false,'metal')
   }
   const rand=random(home?382:888+index)
-  const trunks=[]
+  const trunks=[], sheets=[]
   const debris=random(716)
   const box=(...args)=>art?.shape('box',...args)
   const timber=(...args)=>art?.shape('timber',...args)
@@ -425,6 +426,23 @@ export function build(index, art, barricades=false) {
     }
     jar(facade+side*.364,d-2,.92)
     jar(facade+side*.658,d-1.5,.67)
+    if(burnt && household!==2){
+      // What hung or stood by this family's door is still in its place.
+      const ash=0x2a2320
+      if(household===0) for(let row=0;row<6;row++){
+        const z=d+.86+row*.19,h=.2+.09*(row*5%4)
+        pole(facade,2.74-h/2,z,.012,h,.012,ash)
+        if(row%2) art.shape('fruit',facade,2.7-h,z,.09,.08,.09,0x3b221a)
+      }else if(household===1) for(let j=0;j<3;j++){
+        const x=facade+side*.564,z=d+.81+j*.66
+        if(j===1){jar(x,z,.94);continue}
+        art.shape('bowl',x,0,z,.5,.22,.5,0x4d3529)
+        for(let k=0;k<9;k++) rock(x+.36*Math.cos(k*2.4),.03,z+.3*Math.sin(k*2.4),.17,.04,.13,k%3?0x563a2c:0x7d5a45,k)
+      }else{
+        timber(facade,1.35,d+1.3,.074,.064,1.95,ash,0,.62)
+        art.shape('linen',facade,1.05,d+.92,.3,.5,.018,0x3d4348,Math.PI/2)
+      }
+    }
     if(!burnt&&household===0){
       // Strings of persimmons curing under the eaves.
       for(let row=0;row<6;row++){
@@ -559,6 +577,8 @@ export function build(index, art, barricades=false) {
         // The back of the house looks out on the next alley.
         panel(x-side*(w*.5+.067),d+k*l*.224,true,1.772,false,0xbda584)
       }
+      // On the pier between the first two bays, at reading height.
+      if(street && !trade && Math.abs(x)<11) sheets.push([face+side*.081,1.52,d+l*.159+.42,side*Math.PI/2])
       timber(face,2.49,d,.177,.121,l,accent)
       timber(face,2.614,d,.14,.117,l,beam)
       timber(face+side*.19,.287,d,.589,.16,l*.913,beam)
@@ -737,6 +757,7 @@ export function build(index, art, barricades=false) {
     }
   }
   if(home) house(0,.35,8,6.4,false,true)
+  if(home && art) familyYard(art,burnt)
   if(home||street){
     if(!burnt && home){
       for(const s of [-1,1]){
@@ -928,6 +949,7 @@ export function build(index, art, barricades=false) {
       }
     }
   }
+  if(street && art) declarations(art,sheets)
   // Drawn only once the view passes it the mission each frame.
   if(street && art?.scene) field.procession=multitude(field,art,trunks)
   return field

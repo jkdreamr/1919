@@ -143,6 +143,7 @@ export function fireRifle(game,a,calibration){
     if(!field.visible(pass,actor,pass.y,h)) continue
     if(actor===p && miss<.78 && clock>=(game.nextCrack||0)){
       game.nextCrack=clock+.23
+      if(hostile && game.mountain && game.difficulty!=='story') game.recoverAt=clock+2.5
       game.emit('nearMiss',pass,a)
     }
     suppress(game,actor,.56*(1-miss/1.2))

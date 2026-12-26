@@ -262,10 +262,14 @@ export class Front extends Battle {
     const underFire=this.coverNeeded && this.alive.some(enemy=>enemy.target===a || enemy.target===this.p)
     routePastPlayer(this,a,this.retreat)
     this.walk(a,this.retreat,underFire?1.15:3.7,dt)
-    if(!reachedPoint(this,a,this.retreat,.8)) return
+  }
+  finishRetreat(){
+    // Check after separation. A stride into an occupied shelter can be
+    // pushed back out by the player or another member of the squad.
+    if(!reachedPoint(this,this.contact,this.retreat,.8)) return
     const covered=!this.coverNeeded
     this.retreat=null
-    a.waypoint=null
+    this.contact.waypoint=null
     if(!this.pending || !covered) return
     this.extracted=true
     // Keep the second patrol in play even for a very fast rescue.
@@ -300,6 +304,7 @@ export class Front extends Battle {
     }
     spaceActors(this)
     if(!this.p.hp || !this.signaled) return
+    if(this.retreat) this.finishRetreat()
     for(const person of this.family){
       if(!person.dest) continue
       // A player defending the doorway can occupy the intended path.
@@ -344,8 +349,9 @@ export class Front extends Battle {
 // A single continuous fight. Runners can leave a wave behind, but the
 // surviving enemies stay in pursuit and the clock never resets at a flag.
 export class Breakthrough extends Front {
-  constructor(field,emit,retry){
+  constructor(field,emit,retry,iron=false){
     super(field,breakthrough,emit,retry?.stage,retry?.runTime,retry?.splits)
+    this.iron=retry?.iron??iron
     this.practice=!!retry
     this.streak=0
     this.bestStreak=retry?.bestStreak||0
@@ -411,7 +417,7 @@ export class Breakthrough extends Front {
     // Measure actual travel so pushing into cover never earns the boost.
     const movingFast=this.p.slide>0 || (input.run && this.p.sprint>.8)
     const rush=this.fighting && movingFast && Math.hypot(this.p.x-x,this.p.d-d)>dt*4.6
-    const recovery=rush?40:this.covering?22:0
+    const recovery=this.iron?0:rush?40:this.covering?22:0
     this.splits.push({seconds:this.runTime-this.checkpointTime,rush})
     this.contact.signalAt=this.clock
     this.contact.dest=this.field.nearest(this.contact.x*.5,this.contact.d-5)

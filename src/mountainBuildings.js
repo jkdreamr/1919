@@ -322,7 +322,13 @@ export function buildings(art,plan){
     const a=k*1.05+.3,mid=o(Math.cos(a)*1.9,4.5+k%2*.8,Math.sin(a)*1.9),tip=o(Math.cos(a+.2)*3.7,7+k%3*.7,Math.sin(a+.2)*3.7)
     limb(o(.1,2.3,0),mid,.36,.21);limb(mid,tip,.21,.09)
     const root=o(Math.cos(a)*1.5,-.25,Math.sin(a)*1.5);limb(o(Math.cos(a)*.6,.5,Math.sin(a)*.6),root,.3,.1)
-    elder.push({x:x+mid.x,y:ey+mid.y,d:d-mid.z,a},{x:x+tip.x,y:ey+tip.y,d:d-tip.z,a:a+.7})
+    elder.push({x:x+mid.x,y:ey+mid.y,d:d-mid.z,a})
+    for(let j=0;j<4;j++){
+      const turn=a+(j-1.5)*.75,from=mid.clone().lerp(tip,.35+j*.2)
+      const end=from.clone().add(o(Math.cos(turn)*(1.5+j%2*.6),1+.45*j,Math.sin(turn)*(1.5+j%2*.6)))
+      limb(from,end,.1,.025)
+      elder.push({x:x+end.x,y:ey+end.y,d:d-end.z,a:turn,twig:true})
+    }
   }
   kit.round('rope',.05,1.3,0,.84,.09,0xbfa673,{taper:1,sides:20})
   for(let k=0;k<9;k++) kit.box('paper',Math.cos(k*.7)*.86,1.13,Math.sin(k*.7)*.86,.09,.3,.01,0xd9d2c0,-k*.7+1.57)
@@ -345,9 +351,9 @@ export function buildings(art,plan){
   }
   const t=art.tex,cloth=surface(t.linen,0xffffff,{side:T.DoubleSide}),straw=surface(t.straw,0xffffff,{side:T.DoubleSide,roughness:1})
   const materials={timber:surface(t.timber,0xffffff),plaster:surface(t.plaster,0xffffff,{roughness:1}),stone:surface(t.foundation,0xd8d2ca,{roughness:.95}),
-    straw,rope:straw,cloth,bark:surface(t.bark,0xb5aba2),paper:surface(t.linen,0xffffff),
+    straw,rope:straw,cloth,bark:surface(t.bark,new T.Color(1.35,1.4,1.3)),paper:surface(t.linen,0xffffff),
     jar:surface(t.grain,0xffffff,{roughness:.24}),dried:surface(t.grain,0xffffff,{roughness:.5})}
   const group=new T.Group()
   group.add(...kit.meshes(materials))
-  return {group,stones,elder}
+  return {group,stones,elder:{root:{x,y:ey,d},tips:elder}}
 }
