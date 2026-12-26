@@ -2,6 +2,7 @@ import {Field,random,point} from './field.js'
 import {graniteSolid} from './coverGranite.js'
 import {cellFront,gateHardware} from './cellBlock.js'
 import {supplyCases,tentSupplies,kettleRig,hearth,passBridge} from './camp.js'
+import {multitude} from './multitude.js'
 import {countryside,halfSize,coveredRoof,marketStand,doorstep} from './districts.js'
 
 export const alarmBell=point(-4.8,57)
@@ -44,6 +45,7 @@ export function build(index, art, barricades=false) {
     field.block(alarmBell.x,alarmBell.d,.52,.52,2.3,false,'metal')
   }
   const rand=random(home?382:888+index)
+  const trunks=[]
   const debris=random(716)
   const box=(...args)=>art?.shape('box',...args)
   const timber=(...args)=>art?.shape('timber',...args)
@@ -578,6 +580,7 @@ export function build(index, art, barricades=false) {
     // Keep the route seed in step with the eight original crown offsets.
     if(!pine) for(let i=0;i<16;i++) rand()
     art?.tree(x,d,s,pine,earlyBloom)
+    trunks.push({x,d})
     shadow(x,d,3.6*s,3.6*s)
   }
   function campTent(x,d,kind,canvas,flap){
@@ -789,6 +792,7 @@ export function build(index, art, barricades=false) {
       pole(-4.3,2.82,d,.18,5.7,.18,beam)
       timber(-4.3,5.3,d,1.8,.12,.15,wood)
       if(i<6) art?.wire(-4.8,5.44,d)
+      trunks.push({x:-4.3,d})
     }
     for(const x of [-2.55,2.55]){
       pole(x,2.122,62,.384,3.62,.384,0x98442f)
@@ -917,5 +921,7 @@ export function build(index, art, barricades=false) {
       }
     }
   }
+  // Drawn only once the view passes it the mission each frame.
+  if(street && art?.scene) field.procession=multitude(field,art,trunks)
   return field
 }
