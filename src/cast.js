@@ -3967,7 +3967,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         // Limit the sweep of the long barrel as the fighter checks a
         // lane. If a shot arrives mid-stride, get on line immediately.
         const change=(requested-mount)*(1-Math.exp(-elapsed*speed))
-        mount+=clamp(change,-2.1*elapsed,(engaged?8:2.45)*elapsed)
+        mount+=clamp(change,-(2.1+showHands)*elapsed,(engaged?8:2.45)*elapsed)
       }else mount=requested
     }
     const raise = (armed?mount:aim) * live*(1-paired)
@@ -4424,7 +4424,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
             rounds.position.y-=.05
           }
         }
-        let hold=live*(1-paired)*(side<0?1-handTalk*(1-raise)*(1-freeHand):1)
+        let hold=live*(1-paired)*(side<0?1-handTalk*(1-raise)*(1-Math.max(strap,showHands)):1)
         if(casualty && fall) hold=1-smooth(fall,.56,side<0?1:.89)
         if(rise && side>0) hold=smooth(rise,0,.18)
         const flare=side<0?.72+brace*(.75-.53*handling):.39-.34*brace

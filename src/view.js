@@ -1247,10 +1247,23 @@ export class View {
         a.target?.duck?Math.atan2(-chestDrop(a.target),distance(a,a.target)):0
       state.riflePitch=T.MathUtils.lerp(state.riflePitch??pitch,pitch,1-Math.exp(-dt*(a.fire?45:15)))
       const sinceShot=game.clock-(a.shotAt??-10)
-      const handling=a.hp && a.side && a.mind && sinceShot>.15
-      const reload=handling && a.mind.reloadUntil>a.shotAt
-        ? clamp((sinceShot-.15)/(a.mind.reloadUntil-a.shotAt-.15),0,1) : 0
-      const cycleBolt=handling && !reload?clamp((sinceShot-.15)/(.67*a.mind.tempo),0,1):0
+      // Once the road clears, settle the rifle before showing the hand.
+      // Finish a movement already underway without starting a fresh clip
+      // or replaying the action if the player skips this line.
+      if(acting && beat==='hands' && a.shotAt!=null && state.lastShot!==a.shotAt){
+        state.lastShot=a.shotAt
+        state.lowerAt=game.clock
+      }
+      const lowering=state.lastShot!=null && state.lastShot===a.shotAt
+      const handling=a.hp && a.side && a.mind && sinceShot>.15 &&
+        (!lowering || state.lowerAt-a.shotAt>.15)
+      const loading=handling && a.mind.reloadUntil>a.shotAt
+      let action=0
+      if(handling){
+        const duration=loading?a.mind.reloadUntil-a.shotAt-.15:.67*a.mind.tempo
+        action=clamp((sinceShot-.15)/duration,0,1)
+        if(lowering) action=T.MathUtils.lerp(action,1,T.MathUtils.smoothstep(game.clock-state.lowerAt,0,.2))
+      }
       const assist=a===game.tags.elder && game.refuge ? game.clock-game.offeredAt : 0
       const accept=assist>0 && assist<1.7 ? Math.sin(Math.PI*assist/1.7) : 0
       // Meet halfway between the two rigs. Keep the reach in front of
@@ -1262,12 +1275,13 @@ export class View {
       }
       const bandage=a.bandaged?1:a===treating?applied:0
       obj.userData.pose({time:t,walk:state.walk,pace:state.pace,gait:state.gait,aim:state.aim,fire:a.fire,down:a.down,
-        reload,cycleBolt,riflePitch:state.riflePitch,duck:a.duck,bandage,
+        reload:loading?action:0,cycleBolt:loading?0:action,
+        riflePitch:state.riflePitch,duck:a.duck,bandage,
         escort:a.support===1?a.supportWeight:0,carried:a.support===-1?a.supportWeight:0,
         supportSide:a.support,
         casualty:a===game.tags.casualty || a===game.contact && game.front.prop==='aid' ||
           game.mountain && a===game.tags.lee && game.stage<9,
-        wound:this.options.reduced?0:a.wound*(a.impact?1:1-bandage),impact:a.impact,field:game.field,wave:rally?state.call:a.wave,
+        wound:this.options.reduced?0:(a.wound??0)*(a.impact?1:1-bandage),impact:a.impact,field:game.field,wave:rally?state.call:a.wave,
         call:rally?0:state.call,waiting,resting:a.attention==='rest',alert:a.attention==='alert',
         seated,
         alive:!!a.hp,mouth:talking?game.mouth:a.chatter||0,

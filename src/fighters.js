@@ -155,16 +155,6 @@ function regroup(game,a,dt,center){
   const {clock,field,p}=game
   const m=a.mind
   const hostile=a.side<0
-  // Keep the circle at the fire instead of picking a random new post
-  // mid-sentence. Following a departing player and combat take priority.
-  if((a.role==='mentor'||a.role==='lee') && distance(a,center)<5 && campBeat(game)){
-    m.step=null
-    const other=a.role==='mentor'?game.tags.lee:game.tags.mentor
-    const facing=bearing(a,p)
-    const delta=bearing(a,other)-facing
-    a.yaw=facing+.32*Math.atan2(Math.sin(delta),Math.cos(delta))
-    return
-  }
   if(distance(a,center)>3.8){
     game.walk(a,center,hostile?2.2:3.7,dt)
     m.step=null
@@ -350,6 +340,19 @@ export function maneuver(game,a,dt){
     }
   }
   if(!target){
+    // The last contact leaves a search point for several seconds. Once
+    // the road is clear, turn back to the listener for the exchange.
+    if(!post && (a.role==='mentor'||a.role==='lee') && campBeat(game)){
+      m.step=null
+      if(distance(a,p)>=5) regroup(game,a,dt,p)
+      else{
+        const other=a.role==='mentor'?game.tags.lee:game.tags.mentor
+        const facing=bearing(a,p)
+        const delta=bearing(a,other)-facing
+        a.yaw=facing+.32*Math.atan2(Math.sin(delta),Math.cos(delta))
+      }
+      return false
+    }
     if(clock<m.retreatUntil) return false
     const search=clock<m.seenUntil?m.search:clock<m.alertUntil?m.sound:null
     if(search && distance(a,search)>.5) game.walk(a,search,2.3,dt)
