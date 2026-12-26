@@ -11,9 +11,9 @@ export const grades=[
   {exposure:1.25,contrast:1.06,saturation:.84,foliage:0,shadow:[.86,.98,1.2],light:[1.03,1.,.94],floor:[.0025,.0035,.006]},
   {exposure:1.2,contrast:1.12,saturation:.6,foliage:.6,shadow:[.95,.99,1.07],light:[1.01,1.,.97],floor:[.005,.0052,.006]},
   {exposure:1.08,contrast:1.12,saturation:.88,foliage:.44,shadow:[.92,1.,1.09],light:[1.03,1.,.94],floor:[.0025,.0035,.0045]},
-  {exposure:1.14,contrast:1.2,saturation:.78,foliage:.62,shadow:[.93,1.,1.06],light:[1.02,1.,.95],floor:[.003,.0038,.0045]},
-  {exposure:1.16,contrast:1.07,saturation:.78,foliage:.5,shadow:[.91,.98,1.13],light:[1.03,1.,.94],floor:[.003,.0036,.006]},
-  {exposure:1.2,contrast:1.05,saturation:.86,foliage:.5,shadow:[.88,.97,1.18],light:[1.05,1.,.9],floor:[.003,.0036,.007]}
+  {exposure:1.14,contrast:1.2,saturation:.78,foliage:.62,shadow:[.96,1.,1.03],light:[1.05,1.,.93],floor:[.003,.0038,.0045]},
+  {exposure:1.16,contrast:1.07,saturation:.78,foliage:.5,shadow:[.95,1.,1.07],light:[1.03,1.,.94],floor:[.003,.0036,.006]},
+  {exposure:1.2,contrast:1.05,saturation:.86,foliage:.5,shadow:[.91,.99,1.12],light:[1.05,1.,.9],floor:[.003,.0036,.007]}
 ]
 
 const vec=v=>`vec3(${v.map(n=>n.toFixed(4)).join(',')})`
@@ -31,9 +31,13 @@ export const gradeShader=`
     // olive of wet grass and pine, leaving cloth, skin and fire alone.
     float leaf=max(0.,color.g-max(color.r,color.b));
     color+=vec3(.55,-.36,-.06)*leaf*level.w;
+    // Dry stems glare yellow for the same reason. Wood and skin have more
+    // red than green, so they pass through.
+    float straw=max(0.,min(color.r,color.g)-color.b-2.2*max(0.,color.r-color.g*1.12));
+    color-=vec3(.34,.36,-.1)*straw*level.w;
     float light=dot(color,vec3(.2126,.7152,.0722));
     // Flame and ember stay saturated however grey the chapter becomes.
-    float ember=smoothstep(.18,.8,color.r-color.b)*smoothstep(1.5,3.2,color.r/(color.b+.05));
+    float ember=smoothstep(.8,1.06,color.r-color.b);
     color=max(vec3(0.),mix(vec3(light),color,mix(level.z,1.04,ember)));
     color*=mix(gradeShadow[chapter],gradeLight[chapter],smoothstep(.015,.4,light));
     // Contrast pivots on middle grey, then a soft shoulder. Part of the

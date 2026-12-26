@@ -9,11 +9,11 @@ import {moonlight} from './moonlight.js'
 const air=[
   {haze:[.0045,.24,10,.46],tint:[.62,.66,.64],glow:[1.05,.8,.5],beam:[1.,.75,.44],rays:.34},
   {haze:[.004,.22,12,.4],tint:[.72,.76,.8],glow:[1.,.9,.74],beam:[1.,.85,.62],rays:.17},
-  {haze:[.012,.5,6,.3],tint:[.02,.026,.036],glow:[.02,.026,.036],beam:[.3,.5,.86],rays:.62},
+  {haze:[.012,.5,6,.3],tint:[.02,.026,.036],glow:[.02,.026,.036],beam:[.4,.54,.8],rays:.6},
   {haze:[.017,.32,6,.72],tint:[.27,.27,.275],glow:[.46,.37,.3],beam:[.72,.6,.5],rays:.1},
   {haze:[.007,.17,14,.6],tint:[.5,.58,.62],glow:[1.05,.82,.52],beam:[1.,.78,.47],rays:.27},
-  {haze:[.0105,.13,12,.74],tint:[.4,.47,.51],glow:[.86,.79,.67],beam:[.94,.86,.7],rays:.3},
-  {haze:[.012,.23,8,.66],tint:[.19,.2,.235],glow:[.42,.34,.31],beam:[.6,.5,.44],rays:.07},
+  {haze:[.0098,.13,13,.74],tint:[.42,.455,.465],glow:[.95,.82,.64],beam:[1.,.88,.68],rays:.25},
+  {haze:[.012,.23,8,.66],tint:[.19,.197,.212],glow:[.42,.34,.31],beam:[.6,.5,.44],rays:.07},
   {haze:[.012,.2,8,.6],tint:[.075,.085,.12],glow:[.3,.16,.095],beam:[.5,.28,.18],rays:.05}
 ]
 
@@ -37,6 +37,7 @@ function sunbeams(renderer,camera,depthTexture){
     lens:{value:camera.projectionMatrixInverse},
     sun:{value:new T.Vector3()},
     eyeToWorld:{value:camera.matrixWorld},
+    clock:{value:0},
     clip:{value:new T.Vector2(camera.near,camera.far)}
   }
   const reconstruct=`
@@ -86,6 +87,7 @@ function sunbeams(renderer,camera,depthTexture){
   const cells=pass(`
       ${reconstruct}
       uniform mat4 eyeToWorld;
+      uniform float clock;
       ${moonlight}
       void main(){
         vec3 ray=viewRay();
@@ -98,7 +100,7 @@ function sunbeams(renderer,camera,depthTexture){
           float t=(float(i)+noise)/float(STEPS);
           vec3 p=eye+direction*reach*t*t;
           // Dust hangs in the lower half of the beam and thins under the roof.
-          lit+=moonShaft(p,.02)*(1.1-.2*p.y)*exp(-reach*t*t*.045)*2.*t*reach;
+          lit+=moonShaft(p,.0)*(1.1-.2*p.y)*(.55+.45*sin(p.x*2.3+p.y*3.1+clock*.21)*sin(p.z*1.9-p.y*2.2-clock*.16)+.35)*exp(-reach*t*t*.045)*2.*t*reach;
         }
         float phase=.62+.38*pow(max(0.,dot(direction,moonDirection(eye+direction*3.))),3.);
         gl_FragColor=vec4(min(1.,lit*phase*.34/float(STEPS)),0.,0.,1.);
@@ -125,7 +127,8 @@ function sunbeams(renderer,camera,depthTexture){
       }
       volume.setSize(Math.ceil(width/scale),Math.ceil(height/scale))
     },
-    render(light,indoors){
+    render(light,indoors,clock){
+      uniforms.clock.value=clock
       renderer.setRenderTarget(volume)
       if(indoors){
         cells.render(renderer)
@@ -444,7 +447,7 @@ export function lighting(renderer,camera){
         float facing=max(0.,dot(normal,moonDirection(point)));
         float light=dot(color,vec3(.2126,.7152,.0722));
         vec3 albedo=mix(vec3(light),color,.45)/(light+.055)*(.03+.95*light);
-        return color+albedo*vec3(.62,.83,1.12)*lit*facing*3.4;
+        return color+albedo*vec3(.62,.83,1.12)*lit*facing*6.;
       }
       // Trace only on puddles. Misses and offscreen rays retain the sky
       // already shaded by the ground material.
@@ -536,14 +539,14 @@ export function lighting(renderer,camera){
           shade+=shelter(z,dir,r)+shelter(z,dir,1.65);
           #endif
           vec2 stepUV=dir*pixel;
-          nearColor+=texture2D(image,coord+stepUV).rgb+texture2D(image,coord-stepUV).rgb;
+          nearColor+=finite(texture2D(image,coord+stepUV).rgb,40.)+finite(texture2D(image,coord-stepUV).rgb,40.);
           vec2 spread=stepUV*(5.+float(i)*2.);
-          bright+=max(vec3(0.),texture2D(image,coord+spread).rgb-.58);
-          bright+=max(vec3(0.),texture2D(image,coord-spread).rgb-.58);
+          bright+=max(vec3(0.),finite(texture2D(image,coord+spread).rgb,40.)-.58);
+          bright+=max(vec3(0.),finite(texture2D(image,coord-spread).rgb,40.)-.58);
           dir=rotate*dir;
         }
         vec4 surface=texture2D(image,coord);
-        vec3 color=finite(surface.rgb,40.);
+        vec3 color=any(isnan(surface.rgb))?nearColor*.125:finite(surface.rgb,40.);
         vec3 detail=color-nearColor*.125;
         #if CONTACT_SHADING
         // Keep fine fabric and wood detail without etching bright outlines.
@@ -574,7 +577,7 @@ export function lighting(renderer,camera){
           // colour of sunlit dust as the illuminated path grows longer.
           float dust=scatter*(rayPower/6.)*smoothstep(.6,4.,z);
           if(chapter==2) color+=beamTint*dust;
-          else color=mix(color,beamTint*(.55+.45*sunPower),min(.8,dust));
+          else color=mix(color,beamTint*(.55+.45*sunPower),min(.6,dust));
         }
         // Open up a little in the dark and close down in the light, by less
         // than half a stop, so each chapter keeps its own key.
@@ -632,7 +635,8 @@ export function lighting(renderer,camera){
       if(contact) ambient.setSize(Math.ceil(width/2),Math.ceil(height/2))
       target.setSize(width,height)
       rays.resize(width,height,quality)
-      uniforms.blur.value.set(2.5/width,2.5/height)
+      const spread=[3.6,3.6,3.1,2.1][quality]
+      uniforms.blur.value.set(spread/width,spread/height)
       uniforms.pixel.value.set(1/width,1/height)
     },
     render(scene,index,sun){
@@ -649,7 +653,7 @@ export function lighting(renderer,camera){
       uniforms.sunPower.value=sunlight
       uniforms.sunWorld.value.subVectors(sun.position,sun.target.position).normalize()
       if(index!==2 && !sun.shadow.map) uniforms.rayPower.value=0
-      if(uniforms.rayPower.value) rays.render(sun,index===2)
+      if(uniforms.rayPower.value) rays.render(sun,index===2,clock)
       const settle=last===index?1-Math.exp(-Math.max(0,Math.min(.1,clock-lastClock))*1.7):1
       last=index
       lastClock=clock

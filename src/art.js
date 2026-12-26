@@ -7,11 +7,13 @@ import {passCliffs,rainfall,rainCover,rainSurface} from './nature.js'
 import {spacing} from './districts.js'
 import {prisonFloor,prisonFinishes} from './prison.js'
 import {campFinishes} from './camp.js'
+import {ashfall} from './ashfall.js'
+import {dampMasonry,shaftCards,sharedFloorLight} from './moonlight.js'
 import {skyProbes} from './skyProbes.js'
 
 export const looks=[
   // zenith, horizon, mist, ground, sun, sky light, sun strength, density
-  ['#588199','#ffebbd',0xe6caae,0xc5aa84,0xffd9a5,0xc0dbfa,5.65,.014],
+  ['#588199','#ffebbd',0xe6caae,0xc5aa84,0xffd9a5,0xc0dbfa,5,.014],
   ['#667989','#f3ddbf',0xcbbfb4,0xa99071,0xffdaaf,0xd4e1f2,2.54,.021],
   ['#101219','#343439',0x362f31,0x756858,0x9fc5ed,0x839fb5,.54,.045],
   ['#393944','#b7a397',0x968980,0x574e48,0xffb06c,0xacafbf,1.05,.039],
@@ -1381,7 +1383,7 @@ export class Art {
     const track=index>=4&&!scorched?textures.mud:textures.path
     const earth=new T.MeshPhongMaterial({
       map:scorched?textures.ash:index>=4?textures.forest:textures.gravel,
-      color:scorched?[,,,0x9b948c,,,0x837d78][index]:ground,specular:0x6a6a6a,shininess:26
+      color:scorched?[,,,0x9b948c,,,0x68645f][index]:ground,specular:0x6a6a6a,shininess:26
     })
     earth.defines={TERRAIN_CHAPTER:index}
     earth.normalMap=earth.map.userData.relief
@@ -1532,7 +1534,7 @@ export class Art {
         if(screenReflections) gl_FragColor.a=1.-pool*(.28+.54*reflection)*(1.-.67*ring);
       `)
     }
-    const floor=new T.Mesh(floorShape,index===2?prisonFloor(textures):earth)
+    const floor=new T.Mesh(floorShape,index===2?sharedFloorLight(prisonFloor(textures),this.painted={value:quality?0:1}):earth)
     floor.rotation.x=-Math.PI/2
     floor.position.set(0,-.015,index===2?-17:-35)
     if(index===2) floor.userData.localTexture=true
@@ -1546,7 +1548,7 @@ export class Art {
     // The clear-sky chapters have a cooler, more directional sky fill.
     // Keep warm reflected earth light on downward facing surfaces.
     const clear=index===0||index===1||index===4
-    scene.add(new T.HemisphereLight(ambient,index===2?0x4b3832:0x795c49,[.2,.26,.95,.32,.3,.3,.4][index]))
+    scene.add(new T.HemisphereLight(ambient,index===2?0x4b3832:0x795c49,[.2,.26,.95,.44,.3,.3,.42][index]))
     const fill=new T.DirectionalLight(index===2?0xbdd1ec:0xe0edff,index===0?.34:index===2?.27:.39)
     if(clear) fill.position.set(6,4,2)
     else fill.position.set(3,3,5)
@@ -1936,7 +1938,7 @@ export class Art {
     const awningCloth=canopyFabric(this.tex.linen)
     const shade=new T.MeshBasicMaterial({map:this.tex.glow,transparent:true,color:0x18110b,opacity:.67,depthWrite:false})
     const chips=new T.MeshLambertMaterial({vertexColors:true})
-    const bed=new T.MeshLambertMaterial({map:this.tex.forest})
+    const bed=new T.MeshLambertMaterial(charred?{map:this.tex.ash,color:0x6f6a65}:{map:this.tex.forest})
     bed.onBeforeCompile=shader=>{
       shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
         #include <uv_vertex>
@@ -2398,6 +2400,8 @@ export class Art {
     const sheltered=new Set([paper,pane,paint,fruit,rice,broth,kimchi,porcelain,brass,fish,quilt,bowl,slate,herb,scroll,woven])
     if(this.index===2){
       prisonFinishes(geometries,surfaces,this.tex,canvas)
+      surfaces.cellWall=dampMasonry(surfaces.cellWall)
+      this.shafts=shaftCards(this.scene)
       sheltered.add(surfaces.cellIron)
       sheltered.add(surfaces.cellGlass)
       sheltered.add(surfaces.cellNumber)
@@ -2487,6 +2491,10 @@ export class Art {
     points.setAttribute('position',new T.BufferAttribute(coords,3))
     this.dust=new T.Points(points,new T.PointsMaterial({size:this.index===6?.075:.044,map:this.tex.glow,transparent:true,opacity:.83,depthWrite:false,color:this.index>=5?0xc6d8e8:0xffeda6}))
     this.scene.add(this.dust)
+    if(charred){
+      this.dust.visible=false
+      this.ash=ashfall(this.scene,this.rng,this.index===3?.05:.1)
+    }
   }
   get skyReady(){
     return !this.sky || !!this.sky.material.map.image
@@ -2527,6 +2535,14 @@ export class Art {
       this.sun.target.position.z=-p.d-5
       this.sun.position.copy(this.sun.target.position).add(this.sunDirection)
       this.sun.shadow.needsUpdate=true
+    }
+    if(this.shafts){
+      this.shafts.visible=!this.quality
+      this.painted.value=this.quality?0:1
+    }
+    if(this.ash){
+      this.ash(t,p,this.quality,this.wetness.value)
+      return
     }
     this.dust.position.set(p.x,4,-p.d)
     const pos=this.dust.geometry.attributes.position

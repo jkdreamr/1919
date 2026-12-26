@@ -7,7 +7,7 @@ All missions, the family, the commander and the roadside killing are fictional. 
 
 Surface textures
 
-Poly Haven supplied nine CC0 materials. The game uses local WebP derivatives of the diffuse textures and OpenGL normal maps.
+Poly Haven supplied twelve CC0 materials. The game uses local WebP derivatives of the diffuse textures and OpenGL normal maps.
 https://polyhaven.com/license
 https://polyhaven.com/a/dirt_floor
 https://polyhaven.com/a/brown_mud_dry
@@ -18,6 +18,10 @@ https://polyhaven.com/a/clay_plaster
 https://polyhaven.com/a/rough_linen
 https://polyhaven.com/a/rock_face_03
 https://polyhaven.com/a/sparse_grass
+https://polyhaven.com/a/marble_cliff_03 (public/surfaces/crag*.webp)
+https://polyhaven.com/a/burned_ground_01 (public/surfaces/ash_ground*.webp)
+https://polyhaven.com/a/brown_mud_03 (public/surfaces/wet_mud*.webp)
+The last three were flattened, tone matched and packed with roughness by tools/visual/surfaces.mjs.
 
 Sky panoramas
 
