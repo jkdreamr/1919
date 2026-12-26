@@ -7,7 +7,7 @@ import {trailDistance} from './mountains.js'
 const up=new T.Vector3(0,1,0)
 const {lerp}=T.MathUtils
 // Columns and rows of the foliage atlas, from its top-left corner.
-const tile={pine:[[0,0],[1,0],[2,0],[3,0]],oak:[[0,1],[1,1],[2,1]],fern:[[3,1],[3,3]],bare:[[0,2],[1,2]],shrub:[[2,2],[3,2]],grass:[[0,3],[1,3],[2,3]]}
+const tile={pine:[[0,0],[1,0],[2,0],[3,0]],oak:[[0,1],[1,1],[2,1]],fern:[[3,1],[3,3]],bare:[[0,2],[1,2]],shrub:[[2,2],[3,2]],grass:[[0,3],[2,3],[0,3]]}
 
 class Shape{
   constructor(){Object.assign(this,{position:[],normal:[],uv:[],color:[],index:[]})}
@@ -40,7 +40,7 @@ class Shape{
     })
   }
   // A bough seen from above, hinged at its stem and drooping at the tip.
-  card([col,row],root,direction,across,width,length,normal,tint,shade,bend=.12,segments=2){
+  card([col,row],root,direction,across,width,length,normal,tint,shade,bend=.12,segments=2,base=.72){
     const n=new T.Vector3(),p=new T.Vector3(),face=new T.Vector3().crossVectors(across,direction).normalize()
     const first=this.position.length/3
     for(let j=0;j<=segments;j++) for(let i=0;i<2;i++){
@@ -48,7 +48,7 @@ class Shape{
       p.copy(root).addScaledVector(direction,t*length).addScaledVector(across,s*width)
       p.y-=bend*length*t*t
       n.copy(normal).addScaledVector(across,s*.5).addScaledVector(direction,(t-.4)*.4).addScaledVector(face,.12).normalize()
-      this.vertex(p,n,(col+.01+.98*i)/4,1-(row+.99-.98*t)/4,tint,shade*lerp(.72,1.08,t))
+      this.vertex(p,n,(col+.01+.98*i)/4,1-(row+.99-.98*t)/4,tint,shade*lerp(base,1.08,t))
       if(j<segments&&i===0) this.index.push(first+j*2,first+j*2+1,first+j*2+2,first+j*2+1,first+j*2+3,first+j*2+2)
     }
   }
@@ -182,10 +182,19 @@ function leafMaterial(art,map,{ground=false}={}){
           diffuseColor.rgb*=leaf.rgb*1.5; diffuseColor.a=min(1.,leaf.a);
         }
       `)
-      .replace('#include <roughnessmap_fragment>','float roughnessFactor=timber?.92:mix(.86,.58,wetness);')
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=.92;')
       .replace('#include <normal_fragment_begin>',`
         #include <normal_fragment_begin>
         if(!timber) normal=normalize(vNormal);
+      `)
+      .replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        // Cards share one broad normal per bough. A full highlight would
+        // whiten the whole bough against the sun, so rain only darkens it.
+        if(!timber){
+          reflectedLight.directSpecular*=.06; reflectedLight.indirectSpecular*=.2;
+          reflectedLight.directDiffuse*=mix(1.,.8,wetness);
+        }
       `)
       .replace('#include <opaque_fragment>',`
         // Backlit needles and leaves pass some of the sun and sky.
@@ -247,7 +256,7 @@ export function woods(art,plan,map){
   const patches=[]
   const shade=({variant,species})=>{
     const t=variant*.618%1
-    return species==='pine'?tint.setRGB(.78+.3*t,.86+.2*t,.78+.16*t):species==='oak'?tint.setRGB(.82+.3*t,.76+.22*t,.7+.2*t):tint.setScalar(.85+.2*t)
+    return species==='pine'?tint.setRGB(.5+.2*t,.68+.16*t,.46+.12*t):species==='oak'?tint.setRGB(.82+.3*t,.76+.22*t,.7+.2*t):tint.setScalar(.85+.2*t)
   }
   for(const {far,trees:list} of chunks.values()){
     const centre=list.reduce((c,t)=>c.add(new T.Vector3(t.x,0,-t.d)),new T.Vector3()).divideScalar(list.length)
@@ -278,6 +287,23 @@ export function woods(art,plan,map){
   }}
 }
 
+// The village zelkova keeps the last gold of the year.
+export function elderCrown(art,limbs,map){
+  const shape=new Shape(),rng=random(1392),leaf=new T.Color(),root=limbs.root
+  for(const {x,y,d,a,twig} of limbs.tips) for(let k=0;k<(twig?9:5);k++){
+    const angle=a+(k-4)*.62+rng()*.5,rise=.1+rng()*.9
+    const direction=new T.Vector3(Math.cos(angle),rise,Math.sin(angle)).normalize()
+    const across=new T.Vector3().crossVectors(direction,up).normalize().applyAxisAngle(direction,(rng()-.5)*2.2)
+    const at=new T.Vector3(x-root.x,y-root.y,root.d-d).addScaledVector(direction,-.5)
+    const size=2.3+rng()*1.3,normal=new T.Vector3(at.x*.16,1,at.z*.16).normalize()
+    leaf.setRGB(1.05+.25*rng(),.92+.22*rng(),.55+.2*rng())
+    shape.card(tile.oak[k%3],at,direction,across,size,size,normal,leaf,.7+.4*rng(),.16)
+  }
+  const mesh=instances(shape.build(),leafMaterial(art,map),[{...root,yaw:0,scale:1}],()=>tint.setScalar(1))
+  mesh.castShadow=mesh.receiveShadow=true
+  return mesh
+}
+
 export function undergrowth(art,plan,map){
   const quality=art.quality,rng=random(661)
   const shape=new Shape(),white=new T.Color(0xffffff)
@@ -285,13 +311,13 @@ export function undergrowth(art,plan,map){
   for(let k=0;k<3;k++){
     const a=k*Math.PI/3+.3,across=new T.Vector3(Math.cos(a),0,Math.sin(a))
     const lean=new T.Vector3(-Math.sin(a)*.16,1,Math.cos(a)*.16).normalize()
-    shape.card([0,3],new T.Vector3(0,-.04,0),lean,across,1,1,up,white,1,0,1)
+    shape.card([0,3],new T.Vector3(0,-.11,0),lean,across,1,1,up,white,1,0,1,.3)
   }
   const clump=shape.build(),uv=clump.attributes.uv
   for(let i=0;i<uv.count;i++) uv.setXY(i,i%2,Math.floor(i/2)%2)
   const material=leafMaterial(art,map,{ground:true})
   const {field}=plan,chunks=new Map()
-  const target=[9000,24000,42000][quality]
+  const target=[12000,34000,64000][quality]
   for(let i=0;i<target;i++){
     const x=(rng()-.5)*2*(bounds.width+4),d=bounds.start-6+rng()*(bounds.end-bounds.start+14)
     const pick=rng(),size=rng(),yaw=rng()*6.28,hue=rng()
@@ -308,10 +334,10 @@ export function undergrowth(art,plan,map){
       if(cluster+pick*.7<.62) continue
       if(pick>.78) item={at:tile.fern[i%2],scale:.62+.5*size,wide:1.35,rust:true}
       else if(pick>.72) item={at:tile.shrub[i%2],scale:.9+.7*size}
-      else item={at:tile.grass[i%3],scale:.42+.36*size,wide:1.3}
+      else item={at:tile.grass[i%3],scale:.24+.34*size,wide:1.7}
     }else{
       if(cluster+pick*.8<.5) continue
-      item={at:tile.grass[i%3],scale:(bank?.75:.46)+.42*size*(.6+cluster),wide:1.35}
+      item={at:tile.grass[i%3],scale:(bank?.6:.26)+.46*size*(.35+cluster),wide:1.6}
     }
     const y=groundHeight(x,d)
     Object.assign(item,{x,d,y,yaw,hue,edge:Math.min(1,Math.max(.4,trailDistance(x,d)/1.6))})
@@ -324,7 +350,7 @@ export function undergrowth(art,plan,map){
   for(const items of chunks.values()){
     const geometry=clump.clone()
     geometry.setAttribute('tile',new T.InstancedBufferAttribute(Float32Array.from(items.flatMap(({at:[c,r]})=>[c,3-r])),2))
-    const mesh=instances(geometry,material,items,({hue,rust})=>rust?tint.setRGB(.95+.35*hue,.62+.2*hue,.5):tint.setRGB(.72+.32*hue,.68+.3*hue,.56+.26*hue))
+    const mesh=instances(geometry,material,items,({hue,rust})=>rust?tint.setRGB(.95+.35*hue,.62+.2*hue,.5):tint.setRGB(.5+.3*hue,.47+.25*hue,.33+.17*hue))
     mesh.receiveShadow=true
     group.add(mesh)
     patches.push(mesh)

@@ -173,7 +173,7 @@ export function terrain(art,{colour,relief}){
         float shore=smoothstep(.12,.5,vCover.z)*(1.-bed*.4);
         float damp=clamp(.34+.42*wetness+.45*shore+.2*churn,0.,1.);
         tone*=mix(1.,.6,damp*(1.-steep*.4));
-        soilRough=mix(clamp(soilRough,.55,1.),.42,damp*.62);
+        soilRough=mix(clamp(soilRough,.68,1.),.6,damp*.62);
         tone=mix(tone,tone*.42,puddle); soilRough=mix(soilRough,.06,puddle);
         diffuseColor.rgb*=tone;
       `)
@@ -234,8 +234,13 @@ export function stream(art){
         float depth=max(0.,vFlow.x);
         float fast=smoothstep(.012,.05,vFlow.y);
         float edge=1.-smoothstep(.0,.07,depth);
-        float streak=texture2D(weathering,p*vec2(1.5,.32)+vec2(0.,-ripple*.42)).g;
-        foam=smoothstep(.62,.8,streak+.2*fast+.16*edge)*(.25+.75*max(fast,edge*.7))*smoothstep(0.,.02,depth);
+        // Broken water gathers over riffles and against the stones. Two
+        // counter-drifting scales keep it from reading as painted streaks.
+        vec2 warp=vec2(h-.5,texture2D(weathering,p*.31).b-.5)*.5;
+        float broken=texture2D(weathering,(p+warp)*vec2(1.3,.8)+vec2(0.,-ripple*.3)).g*.55
+          +texture2D(weathering,(p-warp)*vec2(3.1,2.2)+vec2(.02*ripple,-ripple*.55)).r*.45;
+        float riffle=smoothstep(.55,.78,texture2D(weathering,p*vec2(.09,.05)+.3).r)*(1.-smoothstep(.1,.42,depth));
+        foam=smoothstep(.56,.82,broken+.22*fast+.1*edge)*clamp(fast+.38*riffle+.3*edge,0.,1.)*smoothstep(0.,.02,depth);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.72,.72),foam);
         diffuseColor.a=clamp(smoothstep(0.,.035,depth)*(.34+1.7*depth)+foam*.6,0.,.88);
       `)
