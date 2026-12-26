@@ -10,8 +10,8 @@ let save
 function event(name,value){
   if(name==='save') save=JSON.parse(JSON.stringify(value))
 }
-function resume(checkpoint){
-  return new Mountains(build(5,null,'mountains'),event,checkpoint,[],'father','resistance')
+function resume(checkpoint,difficulty='resistance'){
+  return new Mountains(build(5,null,'mountains'),event,checkpoint,[],'father',difficulty)
 }
 let game=resume()
 function reach(pos){
@@ -80,7 +80,9 @@ game.update(1/30,idle)
 reach(point(0,84))
 assert.ok(game.aidBurning && !game.action?.register)
 game=resume(beforeRegister)
+let beforeLastPair
 for(const index of [1,0]){
+  if(index===0) beforeLastPair=save
   reach(game.sections[index])
   use()
   game=resume(save)
@@ -94,6 +96,9 @@ use()
 game=resume(save)
 assert.ok(game.rosterSaved && game.stage===6)
 const blocked=save
+// With a full battlefield, the bridge orders redirect existing soldiers.
+assert.equal(game.people.length,beforeLastPair.roster.length)
+assert.equal(game.alive.filter(a=>a.section==='bank').length,4)
 assert.equal(game.field.open(30,105),false)
 reach(point(25,105))
 for(let n=0;n<3;n++){
@@ -160,4 +165,60 @@ game.update(1/30,idle)
 assert.ok(game.done)
 const next=new Mission(build(6),6,event,{stage:0,valley:game.valley})
 assert.deepEqual(next.saved.valley,game.valley)
+
+// Test each route from the same quiet valley. Let the runner through on
+// the direct route and stop him before the flank run.
+for(const [difficulty,size,window] of [['story',3,26],['resistance',4,21],['veteran',5,16]]){
+  for(const flank of [false,true]){
+    const start=structuredClone(beforeLastPair)
+    start.state.signal=false
+    start.state.nextRaid=start.state.clock+90
+    for(const a of start.roster) if(a.side<0) a.hp=0
+    if(!flank) start.roster[start.tags.runner].hp=100
+    game=resume(start,difficulty)
+    reach(game.sections[0])
+    use()
+    game=resume(save,difficulty)
+    assert.equal(game.stage,6)
+    const bank=game.alive.filter(a=>a.section==='bank')
+    assert.equal(bank.length,flank?size-1:size)
+    assert.ok(bank.every(a=>a.guardPoint.x>30 && !game.field.visible(game.p,a,game.p.y,1.7)))
+    reach(point(28.5,105))
+    use()
+    game=resume(save,difficulty)
+    assert.equal(game.counterattack,'pincer')
+    assert.equal(game.alive.filter(a=>a.section==='draw').length,size)
+    assert.equal(game.reserveAt,game.breachAt+window+(flank?8:0))
+    assert.match(game.hint,/log wall/)
+    const beforeReserve=game.people.length
+    if(flank){
+      reach(point(36,99))
+      assert.ok(!game.action?.ambush)
+      reach(point(36,96))
+      assert.ok(game.action?.ambush)
+      use()
+      game=resume(save,difficulty)
+      assert.equal(game.counterattack,'flanked')
+      assert.ok(game.alive.filter(a=>a.section==='bank').every(a=>a.retiring))
+    }
+    game.clock=game.reserveAt
+    game.update(1/30,idle)
+    assert.equal(game.alive.filter(a=>a.section==='mill').length,flank?0:size)
+    assert.ok(game.alive.length<=game.patrolLimit)
+    assert.equal(game.people.length,beforeReserve+(flank?0:size))
+    game.checkpoint()
+    game=resume(save,difficulty)
+    game.nextRaid=0
+    game.update(1/30,idle)
+    assert.equal(game.people.length,save.roster.length)
+    // The first pair has already turned west. Crossing depends on the
+    // remaining route, even if the party never shares one bounding box.
+    for(let i=9;i<13;i++) game.plans[i].splice(0,i<11?5:3)
+    game.update(1/30,idle)
+    game=resume(save,difficulty)
+    assert.ok(game.crossed)
+    assert.ok(game.alive.filter(a=>a.section==='draw').every(a=>a.retiring))
+    assert.ok(game.alive.filter(a=>a.section==='mill').every(a=>!a.retiring))
+  }
+}
 console.log('Mountain withdrawal, retries, both breaches, roll call and carryover passed')

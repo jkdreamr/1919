@@ -19,9 +19,29 @@ const defences=[point(-28,86),point(7.4,92),point(40,87)]
 const legs=['Secure the ridge descent','Clear the lane beside the old tree','Push past the high bank']
 const isolated=[point(-30,104),point(20,122)]
 const sections=['west slope','east ravine']
+// The south face of the log breastwork overlooks the mill road.
+const lookoutPost=point(36,96)
+const bridgeOrders={
+  bank:{
+    trail:[[44,137],[46,139],[42,135],[42,131],[38,125],[46,119],[24,149]],
+    posts:[[40,106],[36,99],[41,101],[38,110],[34,96]]
+  },
+  draw:{
+    trail:[[2,131],[-8,125],[-6,129],[2,135],[-8,129],[4,141],[-15,122]],
+    posts:[[17,109],[13,102],[20,100],[13,113],[9,106]]
+  },
+  mill:{
+    trail:[[45,70],[43,62],[45,62],[43,60],[45,60],[43,48],[27,42]],
+    posts:[[39,89],[28,81],[35,77],[40,84],[23,75]]
+  },
+  fork:{
+    trail:[[-38,22],[39,16],[-43,-6],[43,-8],[-36,20],[37,16],[-40,-6]],
+    posts:[[-5,13],[7,14],[9,8],[-3,8],[13,13]]
+  }
+}
 const actorKeys=['x','d','role','side','hp','yaw','down','wound','hidden','story','guardPoint',
   'escortSide','bandaged','seated','dest','speed','watch','sent','released','safe','missing','arrived','retiring',
-  'delay','pinned','training','flanking','support','supportWeight','rallied']
+  'delay','pinned','training','flanking','support','supportWeight','rallied','section']
 
 // A mountain checkpoint records positions, supplies and outcomes. Sight, aim and
 // route caches are rebuilt so a retry starts with time to get behind cover.
@@ -80,7 +100,8 @@ export class Mountains extends Chapter {
     for(const key of ['clock','started','posts','supplies','reserve','ammo','smoke','nextRaid','nextShell',
       'raidNumber','lineHeld','route','shots','hits','savedFighter','deadline','cutOff',
       'plans','valley','breached','signal','warned','kind','runnerStarted','supportReady','rosterSaved','fireAt','aidBurning',
-      'progress','assaults','relay','breachAt','gathered','crossed','rearguard','resupply','columnHome','leeStranded']){
+      'progress','assaults','relay','breachAt','gathered','crossed','rearguard','resupply','columnHome','leeStranded',
+      'counterattack','reserveAt']){
       if(this[key]!==undefined) state[key]=this[key]
     }
     const index=a=>this.people.indexOf(a)
@@ -165,7 +186,17 @@ export class Mountains extends Chapter {
       this.reinforce(register,4)
       this.raiseSmoke(point(3,84))
     }
-    if(stage===7) this.breachAt=this.clock
+    if(stage===6){
+      this.counterattack='bank'
+      this.deploySection('bank',this.signal?this.sectionSize:this.sectionSize-1)
+      this.noticeUntil=0
+    }
+    if(stage===7){
+      this.breachAt=this.clock
+      this.counterattack='pincer'
+      this.reserveAt=this.clock+(this.difficulty==='story'?26:this.difficulty==='veteran'?16:21)+(this.signal?0:8)
+      this.deploySection('draw',this.sectionSize)
+    }
     if(stage>=8) this.noticeUntil=0
     this.describe()
     this.checkpoint()
@@ -234,14 +265,28 @@ export class Mountains extends Chapter {
         }
         break
       }
-      case 6:
+      case 6:{
+        const hits=3-this.lineHeld
         goal=mark(bridge,'Break the roadblock at the timber crossing')
-        hint='Shoot the timber braces · '+(3-this.lineHeld)+' hits left · Or pull them down by hand'
+        hint=(this.signal?'East bank alerted':'Runner stopped')+' · Shoot the braces ('+hits+' '+(hits===1?'hit':'hits')+') or hold E'
         break
+      }
       case 7:{
         const last=this.straggler()
         goal=mark(last||camp,'Cover the wounded through the smoke')
         hint=this.convoyStatus()
+        if(last && !last.pinned && !this.crossed){
+          if(this.counterattack==='pincer'){
+            goal=mark(lookoutPost,'Flank the east bank or guard the wounded')
+            hint='Rear patrol closing · Hold E behind the log wall to stop reserves · '+Math.max(0,Math.ceil(this.reserveAt-this.clock))+' s'
+          }else{
+            goal=mark(last,'Guard the wounded across the bridge')
+            hint=this.counterattack==='mill'?'Reserves advancing from the mill · Z for cover':'Stay within 8 m or call for cover with Z'
+          }
+        }
+        if(this.crossed && this.counterattack==='mill' && last && !last.pinned && last.d>68){
+          goal=mark(last,'Guard the wounded through the ford')
+        }
         if(this.leeStranded && !last?.pinned) hint='Dong-wook is down · Help him now or get the column clear first'
         break
       }
@@ -306,6 +351,8 @@ export class Mountains extends Chapter {
     }
     if(stage===6 && Math.abs(p.x-bridge.x)<2.6 && Math.abs(p.d-bridge.d)<2.32)
       return {title:'Pull down the timber braces',time:3}
+    if(stage===7 && this.counterattack==='pincer' && this.clock<this.reserveAt && p.d<97.6 && distance(p,lookoutPost)<2.5)
+      return {title:'Signal an ambush on the mill road',time:1.6,ambush:true}
     if(stage===9 && !this.complete && near(this.tags.lee,2)) return {title:'Cover him with his jacket'}
     if(stage>=9) return
     if(this.leeStranded && near(this.tags.lee,1.8)){
@@ -390,6 +437,18 @@ export class Mountains extends Chapter {
       return
     }
     const {lookout,mentor,lee}=this.tags
+    if(action.ambush){
+      this.counterattack='flanked'
+      this.withdrawSection('bank')
+      this.emit('whistle',this.p)
+      this.emit('blast',defences[2])
+      this.raiseSmoke(defences[2])
+      this.coverFire(10)
+      this.noticeFor('Mill road blocked · East bank falling back · Guard the wounded')
+      this.describe()
+      this.checkpoint()
+      return
+    }
     if(action.register){
       this.rosterSaved=true
       this.reserve.long+=12
@@ -487,7 +546,7 @@ export class Mountains extends Chapter {
     this.raiseSmoke(bridge)
     this.reserve.long+=12
     this.reserve.short+=9
-    this.noticeFor('Roadblock open · Recovered 12 rifle and 9 pistol rounds')
+    this.noticeUntil=0
     this.coverFire(7)
     this.release(9,4)
     this.advance(7)
@@ -530,7 +589,8 @@ export class Mountains extends Chapter {
         }
       }
       const helper=distance(this.p,a)<8
-      const exposed=this.people.some(b=>b.hp && b.side<0 && distance(b,a)<13 && this.field.visible(b,a))
+      const exposed=this.people.some(b=>b.hp && b.side<0 && distance(b,a)<13 &&
+        !(this.stage===7 && (b.retiring || b.mind?.pressure>.25)) && this.field.visible(b,a))
       a.pinned=exposed && !helper && !(this.covering && distance(this.p,a)<36)
       if(a.pinned){
         a.dest=null
@@ -579,10 +639,58 @@ export class Mountains extends Chapter {
       return Math.hypot(s.x-a.x-t*dx,s.d-a.d-t*dd)<s.radius
     })
   }
+  get patrolLimit(){
+    return this.difficulty==='veteran'?18:this.difficulty==='story'?12:15
+  }
+  get sectionSize(){
+    return this.difficulty==='veteran'?5:this.difficulty==='story'?3:4
+  }
+  // Each section moves once, on a mission event. Fill posts from screened
+  // trails or redirect soldiers already on the field when at the AI limit.
+  deploySection(section,count){
+    const {field,p}=this
+    const {trail,posts}=bridgeOrders[section]
+    const alive=this.alive
+    let slots=this.patrolLimit-alive.length
+    const reserves=alive.filter(a=>!a.section || section==='fork')
+    let origin
+    for(const [x,d] of posts.slice(0,count)){
+      const post=field.nearest(x,d)
+      const start=slots>0 && trail.find(([u,v])=>{
+        const pos=point(u,v)
+        return field.open(u,v,.39) && distance(pos,p)>24 && !field.visible(p,pos,p.y,1.7) &&
+          !this.people.some(a=>a.hp && distance(a,pos)<1.5)
+      })
+      let soldier
+      if(start){
+        soldier=this.spawnAt('enemy',...start,-1)
+        soldier.yaw=bearing(soldier,post)
+        slots--
+      }else{
+        reserves.sort((a,b)=>distance(a,post)-distance(b,post))
+        soldier=reserves.shift()
+        if(!soldier) break
+      }
+      Object.assign(soldier,{section,guardPoint:post,waypoint:null,retiring:null})
+      origin??=soldier
+    }
+    if(origin) this.emit('patrol',origin)
+  }
+  withdrawSection(section){
+    const {trail}=bridgeOrders[section]
+    let i=0
+    for(const a of this.alive){
+      if(a.section!==section) continue
+      a.guardPoint=a.retiring=this.field.nearest(...trail[i++])
+      a.waypoint=a.target=null
+    }
+  }
   // Send a section from the nearest screened trail. Its orders refer to a
   // position, so breaking contact doesn't tell the patrol where Jun-seo went.
   reinforce(target,count){
     const {p,field}=this
+    if(this.stage>=6) count=Math.min(count,this.patrolLimit-this.alive.length)
+    if(count<=0) return false
     const hidden=patrolPosts.map(([x,d])=>field.nearest(x,d)).filter(a=>
       distance(a,p)>24 && distance(a,target)<85 && (!field.visible(p,a,p.y,1.6)||distance(a,p)>92))
     hidden.sort((a,b)=>distance(a,target)-distance(b,target))
@@ -607,16 +715,16 @@ export class Mountains extends Chapter {
       this.raiseSmoke(pos)
       this.nextShell=clock+18+Math.random()*14
     }
-    if(clock<this.nextRaid || this.stage<2 || this.stage>=8) return
+    // From the roadblock on, the column's progress drives all reinforcements.
+    if(clock<this.nextRaid || this.stage<2 || this.stage>=6) return
     const convoy=this.evacuating.find(a=>a.released&&!a.arrived)
     const target=convoy && this.raidNumber%2?convoy:p
-    const limit=this.difficulty==='veteran'?18:this.difficulty==='story'?12:15
-    const count=this.difficulty==='veteran'?4:this.difficulty==='story'?2:3
+    const count=this.sectionSize-1
     const reserve=this.alive.filter(a=>a.flanking && distance(a,target)>50 && !a.target)
     for(const a of reserve.slice(0,count)){
       a.guardPoint=point(target.x,target.d)
     }
-    const slots=limit-this.alive.length
+    const slots=this.patrolLimit-this.alive.length
     const sent=slots>0 && this.reinforce(target,Math.min(count,slots))
     this.nextRaid=clock+(sent?18+Math.random()*7:7)
   }
@@ -688,6 +796,11 @@ export class Mountains extends Chapter {
     }
     if(this.stage===9){
       if(a.retiring && distance(a,a.retiring)>2) this.walk(a,a.retiring,3.1,dt)
+      return
+    }
+    if(a.retiring){
+      if(distance(a,a.retiring)<2) a.retiring=null
+      else if(a.stun<=0) this.walk(a,a.retiring,3.5,dt)
       return
     }
     if(this.leeStranded && a===this.tags.lee) return
@@ -860,15 +973,26 @@ export class Mountains extends Chapter {
     }
     if(stage===7){
       const last=this.evacuating.slice(9)
-      if(!this.crossed && last.every(a=>a.arrived || a.x>36 && a.d<104)){
+      if(this.counterattack==='pincer' && this.clock>=this.reserveAt){
+        this.counterattack='mill'
+        this.deploySection('mill',this.sectionSize)
+        this.noticeFor('Reserves coming up the mill road · Watch the ford')
+      }
+      // Count the completed east abutment waypoint. The leader can already
+      // be west of the stream again when the last stretcher crosses.
+      if(!this.crossed && last.every((a,i)=>a.arrived || this.plans[9+i][0].d<100)){
         this.crossed=true
+        this.withdrawSection('draw')
+        if(this.counterattack!=='flanked') this.withdrawSection('bank')
         this.reserve.long+=12
         this.noticeFor('Across the bridge · Cover the retreat along the stream')
         this.checkpoint()
       }
       if(!this.rearguard && last.every(a=>a.arrived || a.d<49)){
         this.rearguard=true
-        this.reinforce(fork,this.signal?5:3)
+        this.withdrawSection('mill')
+        this.counterattack='clear'
+        this.deploySection('fork',this.signal?this.sectionSize:this.sectionSize-1)
         const strike=point(t.lee.x+3,t.lee.d+3)
         this.emit('blast',strike)
         this.raiseSmoke(strike)
