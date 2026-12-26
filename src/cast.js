@@ -105,12 +105,17 @@ class Batch {
           // ends to the joint and keep the cuff rings parallel.
           const edge=Math.min(y-profile[0][0],profile.at(-1)[0]-y)
           const weight=THREE.MathUtils.smoothstep(edge,0,.065)
-          const tension=tailoring==='coat' ? .45 : tailoring==='arm' ? .61 : .76
+          const limb=tailoring!=='coat'
+          const tension=limb ? .7 : .45
           const pull=sin(3*angle+14*y)+.43*cos(7*angle-13*y)
-          const crease=cos(81*y+1.8*pull+angle)
-          const drape=sin(6*angle+9*y+1.2*sin(3*angle-8*y))
+          // Folds radiate from the bend of the joint. The cloth between
+          // the joints hangs in long shallow planes.
+          const joint=tailoring==='arm' ? -.3 : -.43
+          const bent=limb ? .22+.78*Math.exp(-(((y-joint)/.085)**2)) : 1
+          const crease=cos((limb?58:81)*y+1.5*pull+(limb?2.3*sin(angle-.5):angle))
+          const drape=sin((limb?4:6)*angle+(limb?5:9)*y+1.2*sin(3*angle-8*y))
           lift=weight*tension*(.011*pull+.009*sin(angle*2))
-          fold=1+weight*tension*(.048*pull+.039*drape-.116*Math.max(0,crease)**3)
+          fold=1+weight*tension*((limb?.026:.048)*pull+.043*drape-.12*bent*Math.max(0,crease)**3)
         }
         const corner=transform(v(x+width*fold*sin(angle),y+lift,z+depth*fold*cos(angle)))
         if(tailoring==='collar'||rings){
@@ -1042,6 +1047,35 @@ function fieldWear(batch,wear,area){
   }
 }
 
+// Shape the jacket over a body: sloping shoulders, a chest over a narrower
+// waist, a hollow back, and the weight that comes with age. The field is
+// smooth so that belts, straps and pockets move with the cloth under them.
+function physique(p,{role,young,skirt,phase,guard,grey}){
+  const bell=u=>Math.exp(-u*u)
+  const {x,y,z}=p
+  const stout=sin(phase*7.3)
+  const elder=role==='mentor'||role==='general'||grey?1:0
+  const grown=young?.35:1
+  const width=Math.abs(x)
+  p.y-=.026*grown*smooth(width,.07,.21)*smooth(y,.37,.49)
+  if(y>.53) return
+  const below=1-smooth(y,.29,.43)
+  const waist=bell((y-.155)/.115)
+  const cinch=(skirt?.03:guard?.085:.055)*grown-.035*stout-.045*elder
+  p.x*=1-cinch*waist+.022*stout*below
+  const near=smooth(z,-.25,-.17)
+  if(z<0){
+    const spine=bell(x/.13)
+    p.z+=near*grown*(.027*waist*(.5+.5*spine)-(.011+.012*elder)*bell((y-.375)/.085)*bell((width-.07)/.09)
+      +.006*bell(x/.025)*bell((y-.35)/.15))
+  }else{
+    const chest=bell((y-.355)/.075)*bell((width-.075)/.075)
+    p.z+=grown*((skirt?.009:.013)*chest-(.012-.02*elder-.013*stout)*waist*bell(x/.17))
+    // The upper ribs fall back towards the collarbones.
+    p.z-=.012*grown*smooth(y,.4,.48)*(1-smooth(y,.48,.53))
+  }
+}
+
 function clothing(style) {
   const { role, skirt, guard, coat, skin, trim, armed, kit } = style
   const b = new Batch()
@@ -1195,9 +1229,12 @@ function clothing(style) {
   // Tailor the entire jacket, including its sewn-on details, while
   // leaving the reach solver and handheld props in metre units.
   const breadth=style.young?.81:skirt?.825:.877
+  const point=v()
   for(let i=0;i<b.positions.length;i+=3){
-    b.positions[i]*=breadth
-    b.positions[i+2]*=.91
+    physique(point.fromArray(b.positions,i),style)
+    b.positions[i]=point.x*breadth
+    b.positions[i+1]=point.y
+    b.positions[i+2]=point.z*.91
   }
   return b
 }
@@ -1253,13 +1290,13 @@ function legShape({ bottom, guard, armed, skirt, puttees },material) {
   else {
     const ease=guard||armed?0:.009
     thigh.loft(bottom,[0,0,0],[
-      [-.529,.058,.067],[-.507,.068,.074],[-.492,.081+ease,.086,0,.006],
-      [-.475,.075+ease,.08,0,.009],[-.453,.079+ease,.086,0,.011],
-      [-.431,.079+ease,.088,0,.009],[-.41,.08+ease,.087,0,.014],
-      [-.385,.079+ease,.084,0,.015],[-.362,.076+ease,.085,0,.013],
-      [-.337,.084+ease,.096,0,.009],[-.302,.083+ease,.092,0,.003],
-      [-.262,.089+ease,.102],[-.205,.093+ease,.107],[-.171,.09+ease,.11],
-      [-.124,.086,.107],[-.084,.082,.098],[-.04,.08,.092],[.036,.078,.089]
+      [-.529,.058,.067],[-.507,.069,.075,0,-.003],[-.49,.08+ease,.086,0,-.001],
+      [-.468,.082+ease*1.4,.09,0,.003],[-.445,.08+ease*1.5,.09,0,.008],
+      [-.422,.078+ease*1.4,.088,0,.012],[-.4,.078+ease*1.2,.088,0,.013],
+      [-.375,.079+ease,.09,0,.011],[-.345,.081+ease,.092,0,.008],
+      [-.305,.084+ease,.096,0,.005],[-.26,.088+ease,.102,0,.003],
+      [-.205,.092+ease,.107],[-.165,.092+ease,.11,0,-.003],
+      [-.124,.088,.109,0,-.005],[-.084,.083,.1,0,-.004],[-.04,.08,.092],[.036,.078,.089]
     ],16,null,0,'leg')
     if(puttees){
       const edge=new THREE.Color(puttees).multiplyScalar(.56)
@@ -1278,20 +1315,39 @@ function legShape({ bottom, guard, armed, skirt, puttees },material) {
       }
       fieldWear(thigh,.72,'knee')
     }else b.loft(guard?leather:armed?0x594c40:ivory,[0,0,0],[
-      [-.771,.037,.044],[-.739,.041,.049],[-.716,.047,.059,0,-.003],
-      [-.651,.055,.065,0,-.009],[-.586,.069,.074,0,-.011],
-      [-.545,.072,.077,0,-.006],[-.523,.072,.079,0,.002],
+      [-.771,.037,.044],[-.739,.039,.047],[-.71,.043,.053,0,-.004],
+      [-.66,.052,.063,0,-.012],[-.61,.063,.073,0,-.018],[-.57,.068,.077,0,-.017],
+      [-.545,.069,.077,0,-.009],[-.523,.072,.079,0,.002],
       [-.516,.076,.082,0,.005],[-.503,.075,.082,0,.005]
     ],12)
   }
   for(let i=1;i<b.positions.length;i+=3) b.positions[i]+=.41
   const foot=new Batch()
-  foot.loft(armed||skirt?ink:0x51392c,[0,0,.046],[
+  if(armed||guard) foot.loft(ink,[0,0,.046],[
     [-.075,.058,.126,0,0,0x2a2221],[-.061,.061,.128],
     [-.056,.059,.126],[-.037,.058,.122],[-.02,.056,.104,0,-.014],
     [.004,.053,.076,0,-.034],[.026,.051,.065,0,-.047],[.038,.052,.064,0,-.048,0x342a28],
     [.044,.052,.064,0,-.048],[.047,.048,.058,0,-.048]
-  ],16)
+  ],18)
+  else{
+    // Low rubber or straw shoes over padded cotton socks.
+    const shoe=skirt?0x2c2a30:0x8f7146
+    foot.loft(shoe,[0,0,.046],[
+      [-.075,.055,.124,0,0,skirt?0x1c1a1d:0x5f4a2f],[-.066,.06,.129],
+      [-.052,.06,.128],[-.036,.057,.123],[-.03,.053,.118]
+    ],18)
+    foot.loft(ivory,[0,0,.046],[
+      [-.05,.053,.116],[-.028,.051,.108,0,-.004],[-.012,.049,.09,0,-.019],
+      [.008,.046,.069,0,-.038],[.03,.043,.056,0,-.047],[.05,.043,.052,0,-.048]
+    ],16)
+  }
+  // A narrow heel, a broad ball and a toe that drops towards the ground.
+  for(let i=0;i<foot.positions.length;i+=3){
+    const along=(foot.positions[i+2]-.046)/.128
+    foot.positions[i]*=.97+.13*Math.exp(-(((along-.38)/.34)**2))-.1*smooth(-along,.2,1)
+    const toe=smooth(along,.25,1)
+    foot.positions[i+1]=-.075+(foot.positions[i+1]+.075)*(1-.36*toe)
+  }
   if(puttees) fieldWear(foot,.69,'boot')
   const leg=skirt?null:thigh.geometry(material,'Leg')
   if(leg) trouserBend(leg)
@@ -1893,16 +1949,16 @@ function sleeveShape(material,style,side,cache) {
   const drop=loose?.027:.006
   const band=armed&&!guard?ivory:coat
   sleeve.loft(coat,[0,0,0],[
-    [-.555,.047,.05],[-.528,.052,.056],[-.517,.057,.059,0,-.004],
-    [-.507,.062,.066*width,0,-drop*.4,striped?brass:coat],
-    [-.482,.063,.072*width,0,-drop*.6,striped?carmine:coat],
-    [-.455,.061,.074*width,0,-drop*.7,striped?trim:coat],
-    [-.429,.066,.076*width,0,-drop*.8],[-.401,.065,.075*width,0,-drop],
-    [-.378,.064,.074*width,0,-drop],[-.349,.069,.078*width,0,-drop],
-    [-.333,.064,.077*width,0,-drop],[-.313,.069,.078*width,0,-drop],
-    [-.299,.068,.076*width,0,-drop],[-.284,.06,.067*width,0,-drop],
-    [-.266,.065,.073*width,0,-drop*.9],[-.242,.062,.068*width,0,-drop*.8],
-    [-.215,.067,.073*width,0,-drop*.7],[-.182,.067,.076*width,0,-drop*.6,band],
+    [-.555,.046,.049],[-.528,.05,.054],[-.517,.054,.057,0,-.004],
+    [-.507,.058,.062*width,0,-drop*.4,striped?brass:coat],
+    [-.482,.06,.068*width,0,-drop*.7,striped?carmine:coat],
+    [-.455,.061,.071*width,0,-drop*.9,striped?trim:coat],
+    [-.42,.063,.074*width,0,-drop*1.05],[-.385,.064,.076*width,0,-drop*1.15],
+    [-.355,.065,.077*width,0,-drop*1.15],[-.332,.066,.078*width,0,-drop*1.1],
+    [-.314,.064,.076*width,0,-drop],[-.298,.066,.077*width,0,-drop],
+    [-.282,.063,.073*width,0,-drop],[-.262,.065,.074*width,0,-drop*.9],
+    [-.235,.065,.074*width,0,-drop*.8],[-.208,.066,.076*width,0,-drop*.7],
+    [-.182,.067,.077*width,0,-drop*.6,band],
     [-.174,.068,.078*width,0,-drop*.55,band],[-.122,.07,.08*width,0,-drop*.4,band],
     [-.114,.072,.081*width,0,-drop*.35],
     [-.077,.071,.083,0,-.004],[-.04,.072,.086,-side*.003,-.005],
@@ -1927,6 +1983,9 @@ function sleeveShape(material,style,side,cache) {
     return {rest:open.geometry(material,'Sleeve'),grip:closed.geometry(material,'Cuff')}
   })
   if(style.kit) fieldWear(sleeve,style.kit.wear,'sleeve')
+  // Follow the slope of the shoulder.
+  for(let i=1;i<sleeve.positions.length;i+=3)
+    sleeve.positions[i]-=.017*smooth(sleeve.positions[i],-.05,.05)
   const fabric=sleeve.geometry(material,'Sleeve')
   const firstFinger=fabric.attributes.position.count
   const geometry=mergeGeometries([fabric,hand.rest])
