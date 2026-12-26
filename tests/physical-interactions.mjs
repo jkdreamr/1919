@@ -43,12 +43,21 @@ for(const hz of [24,60,120]){
   diversion.p.yaw=bearing(diversion.p,cloth)
   assert.equal(diversion.lookout.id,'cloth')
   const gap=distance(post,cloth)
+  const gate={x:post.x,d:post.d}
   diversion.distractPost()
   assert.ok(!diversion.lookout)
   for(let i=0;i<4*hz;i++) diversion.update(1/hz,crouch)
   assert.ok(distance(post,cloth)<gap-2)
-  for(let i=0;i<3*hz;i++) diversion.update(1/hz,crouch)
+  diversion.pursuit=1
+  diversion.lastSighting={x:cloth.x,d:cloth.d}
+  diversion.update(1/hz,crouch)
+  assert.ok(post.pursuing)
   assert.ok(!post.diversion)
+  assert.deepEqual(post.post,gate)
+  Object.assign(diversion.p,{x:0,d:12})
+  for(let i=0;i<10*hz && post.post;i++) diversion.update(1/hz,crouch)
+  assert.ok(!post.post)
+  assert.ok(distance(post,gate)<.5)
 }
 const merchant=at(0,6,2.1,47)
 const seller=merchant.tags.cloth

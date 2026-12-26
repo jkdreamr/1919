@@ -48,7 +48,7 @@ export function patrol(game,dt){
     const report=game.lastSighting
     const following=game.pursuit>0 && report && distance(guard,report)<29
     if(following && !guard.pursuing){
-      guard.post={x:guard.x,d:guard.d}
+      guard.post??={x:guard.x,d:guard.d}
       guard.waypoint=null
     }
     guard.pursuing=following
