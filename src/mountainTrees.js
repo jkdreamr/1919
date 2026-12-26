@@ -208,6 +208,17 @@ function leafMaterial(art,map,{ground=false}={}){
   return material
 }
 
+// Wood and leaves share a material, so its shadow must treat the two apart.
+function leafDepth(map){
+  const material=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:.36,side:T.DoubleSide})
+  material.customProgramCacheKey=()=>'mountain leaf shadow'
+  material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+      'diffuseColor.a=vMapUv.x>5.?1.:min(1.,texture2D(map,vMapUv).a*1.35);')
+  }
+  return material
+}
+
 const dummy=new T.Object3D(),tint=new T.Color()
 function instances(geometry,material,items,shade){
   const mesh=new T.InstancedMesh(geometry,material,items.length)
@@ -246,43 +257,61 @@ export function woods(art,plan,map){
     const species=kind<.07?'birch':kind<.3-y*.003?'oak':'pine'
     trees.push({x:u,d:v,y:y-.1,species,scale:.8+.5*size,yaw,variant:Math.floor(size*977),far:Math.abs(u)>66||v>172||v<-60})
   }
-  const chunks=new Map()
-  for(const tree of trees){
-    const size=tree.far?72:24
-    const key=[tree.far?1:0,Math.floor(tree.x/size),Math.floor(tree.d/size)].join()
-    if(!chunks.has(key)) chunks.set(key,{far:!!tree.far,trees:[]})
-    chunks.get(key).trees.push(tree)
-  }
-  const patches=[]
   const shade=({variant,species})=>{
     const t=variant*.618%1
     return species==='pine'?tint.setRGB(.5+.2*t,.68+.16*t,.46+.12*t):species==='oak'?tint.setRGB(.82+.3*t,.76+.22*t,.7+.2*t):tint.setScalar(.85+.2*t)
   }
-  for(const {far,trees:list} of chunks.values()){
-    const centre=list.reduce((c,t)=>c.add(new T.Vector3(t.x,0,-t.d)),new T.Vector3()).divideScalar(list.length)
-    const level=set=>{
-      const g=new T.Group()
-      for(const [species,shapes] of Object.entries(set)) shapes.forEach((shape,i)=>{
-        const items=list.filter(t=>t.species===species&&t.variant%shapes.length===i)
-        if(!items.length) return
-        const mesh=instances(shape,material,items,shade)
-        g.add(mesh)
-      })
-      group.add(g)
-      return g
+  // Each shape is one draw. Trees near the camera move from the light mesh to
+  // the full one individually, so a whole patch never changes at once.
+  const pairs=[],depth=leafDepth(map),last=new T.Vector3(Infinity,0,0)
+  for(const [species,shapes] of Object.entries(kinds)) shapes.forEach((shape,i)=>{
+    const all=trees.filter(t=>t.species===species&&t.variant%shapes.length===i)
+    const items=all.filter(t=>!t.far),far=all.filter(t=>t.far),flat=simple[species][i%simple[species].length]
+    if(far.length) group.add(instances(flat,material,far,shade))
+    if(!items.length) return
+    const make=(geometry,receive)=>{
+      const mesh=instances(geometry,material,items,shade)
+      mesh.castShadow=true
+      mesh.customDepthMaterial=depth
+      mesh.renderOrder=receive?-2:-1
+      mesh.receiveShadow=receive
+      // The set changes with the camera; the forest always surrounds it.
+      mesh.frustumCulled=false
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+      group.add(mesh)
+      return mesh
     }
-    const near=far?null:level(kinds),low=level(simple)
-    near?.traverse(m=>{if(m.isMesh) m.castShadow=m.receiveShadow=true})
-    low.traverse(m=>{if(m.isMesh) m.castShadow=!far})
-    patches.push({centre,near,low})
-  }
+    const near=make(shape,true),low=make(flat,false)
+    pairs.push({items,near,low,matrices:near.instanceMatrix.array.slice(),colours:near.instanceColor.array.slice(),close:new Uint8Array(items.length),fresh:true})
+  })
+  const range=[16,30,44][quality]
   return {group,update(eye){
-    const range=[20,38,58][quality]
-    for(const {centre,near,low} of patches){
-      if(!near) continue
-      const close=Math.hypot(eye.x-centre.x,eye.z-centre.z)<range
-      near.visible=close
-      low.visible=!close
+    // Nearest trees draw first, so they hide what stands behind them.
+    const resort=last.distanceToSquared(eye)>36
+    if(resort) last.copy(eye)
+    for(const pair of pairs){
+      const {items,near,low,matrices,colours,close}=pair
+      let changed=pair.fresh||resort
+      items.forEach((tree,i)=>{
+        // Two metres of slack keep a tree from flickering at the limit.
+        const is=Math.hypot(eye.x-tree.x,eye.z+tree.d)<range+(close[i]?2:0)?1:0
+        if(is!==close[i]){close[i]=is;changed=true}
+      })
+      if(!changed) continue
+      pair.fresh=false
+      let n=0,m=0
+      if(resort) pair.order=items.map((t,i)=>[(eye.x-t.x)**2+(eye.z+t.d)**2,i]).sort((a,b)=>a[0]-b[0]).map(q=>q[1])
+      for(const i of pair.order){
+        const mesh=close[i]?near:low,k=close[i]?n++:m++
+        mesh.instanceMatrix.array.set(matrices.subarray(i*16,i*16+16),k*16)
+        mesh.instanceColor.array.set(colours.subarray(i*3,i*3+3),k*3)
+      }
+      for(const [mesh,count] of [[near,n],[low,m]]){
+        mesh.count=count
+        mesh.visible=count>0
+        mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
+      }
     }
   }}
 }
@@ -301,6 +330,7 @@ export function elderCrown(art,limbs,map){
   }
   const mesh=instances(shape.build(),leafMaterial(art,map),[{...root,yaw:0,scale:1}],()=>tint.setScalar(1))
   mesh.castShadow=mesh.receiveShadow=true
+  mesh.customDepthMaterial=leafDepth(map)
   return mesh
 }
 

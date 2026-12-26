@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {random} from './field.js'
 import {groundHeight,streamX,streamHalfWidth,waterHeight} from './relief.js'
 import {groundTextures,landscapeHeight,mist,rain,stream,terrain} from './mountainGround.js'
@@ -88,6 +88,19 @@ function batch(geometry,material,items){
   return mesh
 }
 
+// Split a large set along the valley so the camera and the sun can both skip
+// the parts they cannot see.
+function spread(geometry,material,items,size=44){
+  const cells=new Map(),group=new T.Group()
+  for(const item of items){
+    const key=Math.floor(item.d/size)
+    if(!cells.has(key)) cells.set(key,[])
+    cells.get(key).push(item)
+  }
+  for(const list of cells.values()) group.add(batch(geometry,material,list))
+  return group
+}
+
 // Scans carry their own colour. A world-space fracture map keeps the largest
 // bluffs sharp at arm's length and joins neighbouring pieces together.
 function rockMaterial(art,scan,strength=1){
@@ -162,8 +175,8 @@ function rocks(art,plan,parts,group){
   for(const [name,items] of lists){
     const {geometry,map,normalMap}=parts[name]
     const material=/rock/.test(name)?rockMaterial(art,map?parts[name]:null)
-      :new T.MeshStandardMaterial({map:map??art.tex.bark,normalMap:map?normalMap:art.tex.bark.userData.relief,roughness:.9,color:map?0xc9c0b6:0xffffff})
-    group.add(batch(geometry,material,items))
+      :new T.MeshStandardMaterial({map:map??art.tex.bark,normalMap:map?normalMap:art.tex.bark.userData.relief,roughness:.9,color:map?0xc9c0b6:0x5c4a3d})
+    group.add(spread(geometry,material,items))
   }
 }
 
@@ -180,6 +193,8 @@ export function mountainArt(art,plan){
   art.grass={positions:[],colors:[],indices:[]}
   scene.fog.color.setHex(0x8f9ca3)
   scene.fog.density=.0088
+  // Deep woods need more sky light for figures to read against the shade.
+  scene.traverse(light=>{if(light.isHemisphereLight) light.intensity*=1.4})
   // Pines on the ridge stand twenty metres above the ford. The usual shadow
   // volume would cut through their crowns.
   if(art.quality){
@@ -196,13 +211,16 @@ export function mountainArt(art,plan){
   const {group:village,stones,elder}=buildings(art,plan)
   const forest=woods(art,plan,leaves),plants=undergrowth(art,plan,leaves)
   root.add(terrain(art,textures),stream(art),village,forest.group,plants.group,elderCrown(art,elder,leaves),mist(art,art.quality),rain(art,art.quality))
-  const pebble=new T.IcosahedronGeometry(.5,1),p=pebble.attributes.position
+  const facets=new T.DodecahedronGeometry(.5)
+  facets.deleteAttribute('normal')
+  facets.deleteAttribute('uv')
+  const pebble=mergeVertices(facets,1e-3),p=pebble.attributes.position
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=1+.14*Math.sin(x*9+y*7)+.1*Math.sin(z*11-y*5)
     p.setXYZ(i,x*k,Math.sign(y)*Math.min(.42,Math.abs(y*k)),z*k)
   }
   pebble.computeVertexNormals()
-  root.add(batch(pebble,rockMaterial(art,null),stones))
+  root.add(spread(pebble,rockMaterial(art,null),stones))
   scene.add(root)
   let rough=new T.Group()
   rocks(art,plan,roughShapes(),rough)
