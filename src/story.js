@@ -260,10 +260,11 @@ export const chapters=[
         'Mother|제발 혼자 두지 마세요.|Please don’t leave her alone.'
       ],'road'),
       go('Bring the survivors to shelter',-1.65,10,[
+        'Survivor|아직 못 나온 사람들이 있어요.|There are still people inside.',
         'Survivor|사흘째 애들이 아무것도 못 먹었어요.|The children haven’t eaten for three days.',
         'Seong-ho|저기 불빛 보이시죠? 저쪽으로 가세요.|See the light down there? Go towards it.'
       ],'defend'),
-      roadDefense('Protect the families on the road',28,[6,7,6],['Survivor|아직 못 나온 사람들이 있어요.|There are still people inside.']),
+      roadDefense('Protect the families on the road',28,[6,7,6],[]),
       go('Search the ruined houses',-4.62,19,['Jun-seo|거기 누구 없어요?|Anyone there?']),
       fight('Keep the road open',39,[7,8],['Seong-ho|저 집에 몇 명 남았다. 내가 가겠네.|There are a few left in that house. I’ll go.'],'depart'),
       go('Help the injured man through the smoke',1.6,44.1,['Jun-seo|제 손 잡으세요.|Take my hand.'],'rescue'),

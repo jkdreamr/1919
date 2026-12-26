@@ -54,6 +54,7 @@ function playthrough({merchants,route,mode,resume}){
         if(!memory && speaker!=='Jun-seo' && speaker!=='Crowd') assert.ok(actor,line)
         if(actor){
           assert.ok(!actor.hidden,line+' came from someone out of the scene')
+          if(speaker==='Survivor') assert.ok(distance(p,actor)<14,line+' started out of earshot')
           // The printer and the wounded fighter speak from the ground.
           assert.ok(actor.hp || ['Printer','Fighter'].includes(speaker),line+' came from a dead character')
         }
