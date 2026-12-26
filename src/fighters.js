@@ -1,4 +1,6 @@
 import weights from './fighterWeights.json' with {type:'json'}
+import strideWeights from './strideWeights.json' with {type:'json'}
+import {strideCost} from './stride.js'
 import {bearing,chestDrop,clamp,distance,duckDrop,point,random,rifleHeight} from './field.js'
 import {observe} from './contacts.js'
 import {leadTime} from './npcFire.js'
@@ -47,6 +49,23 @@ function crowding(game,a,pos){
   }
   if(a.side>0) space=Math.min(space,distance(pos,game.p))
   return 1-space/2.8
+}
+
+// Keep a snapshot for this decision. Only nearby bodies in view can
+// influence a stride. A teammate's facing is visible, their orders aren't.
+function neighbors(game,a){
+  const nearby=[]
+  function consider(other){
+    if(other===a || !other.hp || other.hidden || other.side===-a.side || distance(a,other)>5) return
+    if(!game.field.visible(a,other,1.55,1.3-duckDrop(other))) return
+    const watching=other.side && (other===game.p || other.aim>.25)
+    const look=watching?point(other.x+8*Math.sin(other.yaw),other.d+8*Math.cos(other.yaw)):null
+    nearby.push({other,look})
+  }
+  if(a.side>0) consider(game.p)
+  game.people.forEach(consider)
+  game.locals?.forEach(consider)
+  return nearby
 }
 
 // Check the segment, so a companion behind the shooter or beyond the
@@ -174,6 +193,8 @@ function chooseStep(game,a,b){
   const ready=clamp(1-a.cooldown/2,0,1)
   const height=b===p?p.y-.17:1.3-chestDrop(b)
   const watchSights=a.side>0 && (p.aim>.25 || clock-p.shotAt<1.4)
+  const nearby=neighbors(game,a)
+  const policy=a.side>0?strideWeights.ally:strideWeights.enemy
   let best=-Infinity
   m.step=null
   for(const turn of turns){
@@ -187,6 +208,13 @@ function chooseStep(game,a,b){
       crowding(game,a,pos),m.bold,m.pressure,ready,Number(a.side>0),1
     ])
     if(lane && firingCover(field,pos,b,height)) value+=1.1+1.6*m.pressure+.4*(1-m.bold)
+    // The worst crossing matters even when the landing is clear. Bound
+    // its influence so a crowd cannot drown out retreat or post orders.
+    let risk=0
+    for(const {other,look} of nearby){
+      risk=Math.max(risk,strideCost(policy,a,pos,other,m.lastSeen,look))
+    }
+    value-=Math.min(4,risk)
     if(retreat){
       value-=4*Math.cos(turn)
       if(!lane) value+=3
