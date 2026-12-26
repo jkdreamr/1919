@@ -1,5 +1,6 @@
 import {attention,onDuty} from './attention.js'
 import {maneuver,recruit,yieldLane} from './fighters.js'
+import {fireRifle} from './npcFire.js'
 import {bearing,chestDrop,clamp,distance,duckDrop,point,rifleHeight} from './field.js'
 
 const props = {
@@ -437,73 +438,16 @@ export class Battle {
       !a.hidden && this.field.exposedPlayer(a,this.p))
   }
   ai(a,dt) {
-    const p=this.p, hostile=a.side<0
-    if(a.stun>0 || !maneuver(this,a,dt)) return
-    const b=a.target
-    const dist=distance(a,b)
-    if(a.cooldown>0) return
-    const target=b===p?this.field.exposedPlayer(a,p,rifleHeight):{x:b.x,d:b.d,y:1.23-chestDrop(b)}
-    if(!target || b!==p && !this.field.visible(a,target,rifleHeight,target.y)) return
-    a.shotTarget=target
-    a.fire=1
-    a.shotAt=this.clock
-    a.cooldown=hostile?1.35+Math.random()*1.4:1.2+Math.random()
-    const m=a.mind
-    if(!hostile && this.covering) a.cooldown=.78*m.tempo+.32
-    if(--m.rounds===0){
-      m.rounds=5
-      m.reloadUntil=this.clock+1.9*m.tempo
-      a.cooldown=Math.max(a.cooldown,m.reloadUntil-this.clock+.7)
+    if(a.stun>0 || a.hidden || !maneuver(this,a,dt) || a.cooldown>0) return
+    // Keep mission light and pursuit modifiers as sight calibration.
+    let calibration=1
+    if(a.target===this.p){
+      const range=distance(a,this.p)
+      const baseline=Battle.prototype.playerHitChance.call(this,range)
+      const adjusted=this.playerHitChance(range,a)
+      calibration=adjusted>=1?Infinity:Math.sqrt(adjusted/baseline)
     }
-    // Decide whether to get down when the recoil settles.
-    m.stepAt=this.clock+.13
-    const steadiness=hostile && this.covering?1-.5*m.pressure:1
-    const partial=b===p && target.part!=='chest'
-    const chance=b===p?this.playerHitChance(dist,a)*steadiness*(partial?.48:1):.57
-    const hit=Math.random()<chance
-    const event=hostile?'enemy':'ally'
-    if(!hit){
-      // Miss the whole silhouette, even when aiming at a shoulder. Measure
-      // the offset from the body on a perpendicular to the line of sight.
-      const spread=Math.random()*2-1
-      const miss=Math.sign(spread||1)*(.34+1.16*Math.abs(spread))
-      const yaw=bearing(a,b)
-      const pass={x:b.x+miss*Math.cos(yaw),d:b.d-miss*Math.sin(yaw),y:target.y}
-      if(partial) pass.y+=Math.random()*.65-.4
-      const vx=pass.x-a.x,vd=pass.d-a.d,vy=pass.y-rifleHeight
-      const limit=1+12/Math.max(1,dist)
-      const floor=vy<0?-rifleHeight/vy:Infinity
-      const impact={surface:this.index===2?'stone':'soil'}
-      const t=this.field.ray(a.x,a.d,rifleHeight,vx,vd,vy,Math.min(floor,limit),0,impact)
-      const stop={x:a.x+t*vx,d:a.d+t*vd,y:rifleHeight+t*vy}
-      this.emit(event,a,t<1?stop:pass)
-      this.warnBystanders(a,stop)
-      if(t<limit) this.emit('impact',stop,impact)
-      if(t<1) return
-      if(b===p && Math.abs(miss)<.78 && this.clock>=(this.nextCrack||0)){
-        this.nextCrack=this.clock+.23
-        this.emit('nearMiss',pass,a)
-      }
-      if(Math.abs(miss)>=.92) return
-    }else{
-      this.emit(event,a,target)
-      this.warnBystanders(a,target)
-    }
-    if(b.mind){
-      b.mind.pressure=Math.min(1,b.mind.pressure+.49)
-      b.mind.stepAt=this.clock
-    }
-    if(hit){
-      if(b===p) this.damage(p,this.index===2?10:11,a)
-      else if(b.story) {
-        b.stun=.45
-        if(b.mind){
-          b.mind.pressure=1
-          b.mind.stepAt=this.clock
-        }
-        this.emit('impact',target)
-      } else this.damage(b,hostile?21:32,target,a)
-    }
+    fireRifle(this,a,calibration)
   }
   vaultStep(dt,crouch){
     const {p,vault}=this

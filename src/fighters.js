@@ -1,5 +1,13 @@
 import weights from './fighterWeights.json' with {type:'json'}
 import {bearing,chestDrop,clamp,distance,point,random,rifleHeight} from './field.js'
+import {trackContact} from './npcFire.js'
+
+const training={
+  story:{spread:1.36,lead:.34,cycle:1.16,reaction:1.4},
+  resistance:{spread:1,lead:.65,cycle:1,reaction:1},
+  veteran:{spread:.78,lead:.95,cycle:.91,reaction:.78},
+  ally:{spread:.81,lead:.81,cycle:1,reaction:.9}
+}
 
 // A shared movement model with private memory, preferences and timing per actor.
 export function recruit(a){
@@ -56,7 +64,8 @@ function firingCover(field,pos,threat,height){
   const dx=threat.x-pos.x,dd=threat.d-pos.d
   const range=Math.hypot(dx,dd)
   if(range<4) return false
-  const depth=field.ray(pos.x,pos.d,.67,dx/range,dd/range,(height-.67)/range,3.6)
+  const rise=(field.elevation?.(threat.x,threat.d)??0)-(field.elevation?.(pos.x,pos.d)??0)
+  const depth=field.ray(pos.x,pos.d,.67,dx/range,dd/range,(height+rise-.67)/range,3.6)
   if(depth<=.92 || depth>=3.6) return false
   return depth>1.6 || field.ray(pos.x,pos.d,.94,dx/range,dd/range,0,1.6)===1.6
 }
@@ -155,11 +164,12 @@ function observe(game,a){
     a.waypoint=null
     if(target){
       const turn=1-Math.cos(bearing(a,target)-a.yaw)
-      a.cooldown=Math.max(a.cooldown,(.24+.23*turn)*m.tempo)
+      a.cooldown=Math.max(a.cooldown,(.44+.24*turn+.012*distance(a,target))*m.tempo*m.skill.reaction)
     }
   }
   a.target=target
   if(target){
+    trackContact(game,a,target)
     m.lastSeen=point(target.x,target.d)
     m.seenUntil=clock+2.1+1.6*m.bold
     if(target===p) game.report=m.lastSeen
@@ -263,6 +273,7 @@ function takeCover(game,a,dt){
 export function maneuver(game,a,dt){
   const {p,clock}=game
   const m=a.mind??=recruit(a)
+  m.skill=a.side>0?training.ally:training[game.difficulty]??training.resistance
   m.pressure=Math.max(0,m.pressure-dt*.51)
   if(takeCover(game,a,dt)) return false
   if(clock>=m.decideAt || (a.target && !a.target.hp)) observe(game,a)
