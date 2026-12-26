@@ -8,16 +8,16 @@ import {random,distance} from './field.js'
 const front=41, rear=-11.5
 const alleys=[-4.5,7.5,16.5,25.5,34.5]
 const backLane=11.3
-const reach=.56
+const across=new T.Vector3(1,0,0), sideways=new T.Vector3(0,0,1)
 
 // Long white coats, horsehair hats and bare heads, as in the photographs of
 // the crowd outside Deoksu Palace. Women walk among the men.
 const wardrobes=[
-  {role:'man',seed:204,coat:0xe9e2cf,gat:true},{role:'woman',seed:311},
-  {role:'man',seed:417,coat:0xded8c6},{role:'man',seed:523},
-  {role:'woman',seed:632},{role:'man',seed:745,coat:0xf1ead8,gat:true},
+  {role:'man',seed:204,coat:0xc9c2b0,gat:true},{role:'woman',seed:311},
+  {role:'man',seed:417,coat:0xbfb9a7},{role:'man',seed:523},
+  {role:'woman',seed:632},{role:'man',seed:745,coat:0xd2cbb8,gat:true},
   {role:'man',seed:851},{role:'woman',seed:967},
-  {role:'man',seed:1073,coat:0xd3cdbd},{role:'man',seed:1181,coat:0x37393f},
+  {role:'man',seed:1073,coat:0xb3ad9e},{role:'man',seed:1181,coat:0x37393f},
   {role:'woman',seed:1290},{role:'man',seed:1399}
 ]
 
@@ -156,10 +156,10 @@ export class Multitude {
         // Each call starts at the head of the march and travels back along it.
         const lag=(front-a.d)*.05+.4*a.trait
         const swell=Math.sin(clock*.98-(front-a.d)*.19+a.trait*1.5)
-        wave=swell>.2?.62+.38*a.bold:a.flag?.3+.2*a.trait:0
+        wave=swell>.2?.9+.1*a.bold:a.flag?.3+.2*a.trait:0
         if(game.chanting){
           const beat=(game.lineTime||0)-lag*.6
-          wave=beat<0?wave:Math.sin(beat*3.1-.4)>-.45?1:.42
+          wave=beat<0?wave:Math.sin(beat*3.1-.4)>-.45?1:a.flag?.42:.8
         }
         if(cheering && clock>game.cheerUntil-2.5+distance(p,a)*.055) wave=1
         if(ordered) wave=a.flag?.22:0
@@ -176,7 +176,7 @@ export class Multitude {
       const speed=moved/dt
       a.walk+=(Math.min(1.5,speed/1.35)-a.walk)*(1-Math.exp(-dt*9))
       a.cycle+=moved*(speed>2?3.7:4.7)
-      a.wave=approach(a.wave,wave,dt*(wave>a.wave?3.1:2))
+      a.wave=approach(a.wave,wave,dt*(wave>a.wave?3.1:this.panicked?6:2))
       a.duck=approach(a.duck,duck,dt*3.6)
       a.lean=approach(a.lean,lean,dt*3)
       const turn=(a.heading??a.facing)-a.yaw
@@ -189,22 +189,29 @@ export class Multitude {
 // follow distantActor so a marcher keeps its pose across the LOD boundary.
 const joints=`
   attribute vec2 limb;
-  attribute vec4 motion;
+  attribute vec4 gesture;
   attribute vec2 bearing;
   vec3 turnX(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(p.x,c*p.y-s*p.z,s*p.y+c*p.z);}
   vec3 turnZ(vec3 p,float a){float c=cos(a),s=sin(a);return vec3(c*p.x-s*p.y,s*p.x+c*p.y,p.z);}
   vec3 articulate(vec3 p,float w){
-    float side=limb.y,walk=motion.y,duck=motion.w;
-    float swing=sin(motion.x)*min(walk,1.2);
-    float hip=.837-.37*duck+.022*walk*cos(motion.x*2.);
+    float side=limb.y,walk=gesture.y,duck=gesture.w;
+    float swing=sin(gesture.x)*min(walk,1.2);
+    float hip=.837-.37*duck+.022*walk*cos(gesture.x*2.);
     if(limb.x<1.5){
-      float bend=w>.5?smoothstep(.74,1.06,position.y):1.;
+      float bend=limb.x>=0.&&w>.5?smoothstep(.74,1.06,position.y):1.;
       if(limb.x>.5){
         bend=1.;
-        float raised=motion.z*(bearing.x>.5&&side<0.?.55:1.);
-        float a=sin(motion.x-.22)*walk*side*.42-.19-raised*2.42-duck*1.15;
-        float splay=side*(.075+.16*raised);
-        if(bearing.x>.5&&side>0.){a=-1.43-motion.z*.94;splay=.26;}
+        float raised=gesture.z*(bearing.x>.5&&side<0.?.06:1.);
+        float a=sin(gesture.x-.22)*walk*side*.42-.19-raised*2.72-duck*1.15;
+        // Both arms swing out and up for "Manse!", never straight ahead.
+        float splay=side*(.075+.2*raised+.5*sin(3.1416*raised));
+        float elbow=-.22-.24*raised-.7*duck-.5*min(walk,1.)*bearing.y;
+        // A bearer keeps the pole close to the chest and lifts it to call.
+        if(bearing.x>.5&&side>0.){a=-.36-gesture.z*1.95;splay=.12;elbow=-1.8+gesture.z*1.4;}
+        float fold=smoothstep(.2,.33,-position.y);
+        p.y+=w*.28*fold;
+        p=turnX(p,elbow*fold);
+        p.y-=w*.28*fold;
         p=turnX(turnZ(p,splay),a)+w*vec3(side*.181,1.28,0.);
       }else if(w>.5&&p.y<.84){
         // Cloth below the sash follows the stride and folds in a crouch.
@@ -218,7 +225,7 @@ const joints=`
       p.y+=w*(p.y>-.001||limb.x>.5?hip+.003:.84);
       return p;
     }
-    float phase=motion.x+(side<0.?3.1416:0.);
+    float phase=gesture.x+(side<0.?3.1416:0.);
     float thigh=-.52*sin(phase)*min(walk,1.35)-.95*duck;
     float knee=min(walk,1.3)*(.12+.78*max(0.,cos(phase)))+1.55*duck;
     if(limb.x>3.5) p=turnX(p,-(thigh+knee)*.72)+w*vec3(0.,-.355,0.);
@@ -261,6 +268,18 @@ class Figure {
     g.setIndex(this.index)
     return g
   }
+  // Clear the simple head from a chest that will carry the sculpted one.
+  behead(garment){
+    const worn=this.positions.length/3-garment.positions.length/3
+    const kept=[]
+    for(let i=0;i<this.index.length;i+=3){
+      const face=this.index.slice(i,i+3)
+      const high=face.every(v=>v<worn && !this.limbs[v*2] && this.positions[v*3+1]>1.385)
+      if(!high) kept.push(...face)
+    }
+    this.index=kept
+    return this
+  }
   // Weld nearby vertices of each joint into one. The outline and dyes stay.
   reduce(cell){
     const cells=new Map(),map=[],coarse=new Figure()
@@ -302,8 +321,20 @@ function overcoat({coat,gat}){
   if(!coat) return figure
   const cloth=new T.Color(coat),ribbon=new T.Color(coat).multiplyScalar(.7)
   const skirt=[[.352,.3],[.334,.52],[.283,.78],[.232,1.02],[.228,1.2],[.222,1.3]].map(p=>new T.Vector2(...p))
-  const shell=new T.LatheGeometry(skirt,16)
+  const shell=new T.LatheGeometry(skirt,36)
   shell.scale(1,1,.8)
+  // Soft gathers hang from the chest tie and open toward the hem.
+  const folds=new Float32Array(shell.attributes.position.count*3)
+  for(let i=0;i<folds.length/3;i++){
+    const p=shell.attributes.position,y=p.getY(i),angle=Math.atan2(p.getX(i),p.getZ(i))
+    const loose=1-Math.min(1,Math.max(0,(y-.3)/.86))
+    const gather=Math.sin(angle*9+1.3*Math.sin(angle*2))
+    p.setX(i,p.getX(i)*(1+.055*loose*gather))
+    p.setZ(i,p.getZ(i)*(1+.055*loose*gather))
+    folds.fill(.86+.14*gather*loose-.12*loose*loose,i*3,i*3+3)
+  }
+  shell.setAttribute('color',new T.BufferAttribute(folds,3))
+  shell.computeVertexNormals()
   figure.add(shell,0,0,cloth)
   // The front overlaps to the wearer's right, tied high on the chest.
   figure.add(new T.BoxGeometry(.016,.72,.012),0,0,ribbon,new T.Matrix4().makeRotationX(-.09).setPosition(-.055,.72,.246))
@@ -373,6 +404,36 @@ function pennants(map,capacity){
   return {flags,poles,flutter,time}
 }
 
+// The character rig's own street-distance head, headwear and portrait,
+// carried on the instanced chest. Its shader keeps the resting expression.
+function headBatch(rig,count){
+  const {head}=rig.obj.userData
+  const camera=new T.PerspectiveCamera()
+  camera.position.set(0,0,60)
+  camera.updateMatrixWorld()
+  rig.obj.updateMatrixWorld(true)
+  head.onBeforeRender(null,null,camera)
+  const {drawRange,index,attributes}=head.geometry
+  const geometry=new T.BufferGeometry()
+  for(const [name,data] of Object.entries(attributes)) geometry.setAttribute(name,data.clone())
+  geometry.setIndex([...index.array.slice(drawRange.start,drawRange.start+drawRange.count)])
+  const limb=new Float32Array(attributes.position.count*2)
+  for(let i=0;i<limb.length;i+=2) limb[i]=-1
+  geometry.setAttribute('limb',new T.BufferAttribute(limb,2))
+  const seat={value:new T.Vector3().setFromMatrixPosition(head.matrixWorld).divide(rig.obj.scale)}
+  const skin=head.material.clone(),paint=head.material.onBeforeCompile
+  skin.onBeforeCompile=(shader,renderer)=>{
+    paint.call(head.material,shader,renderer)
+    shader.uniforms.seat=seat
+    shader.vertexShader='uniform vec3 seat;\n'+joints+shader.vertexShader
+      .replace('#include <beginnormal_vertex>','vec3 objectNormal=articulate(normal,0.);')
+      .replace('#include <project_vertex>','transformed=articulate(transformed+seat,1.);\n#include <project_vertex>')
+  }
+  const key=head.material.customProgramCacheKey()
+  skin.customProgramCacheKey=()=>key+'multitude'
+  return {geometry,skin}
+}
+
 export function multitude(field,art,trunks){
   const {scene,tex,quality}=art
   const crowd=new Multitude(field,trunks,[.42,.72,1][quality])
@@ -390,10 +451,10 @@ export function multitude(field,art,trunks){
   const depth=animate(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}))
   const lots=wardrobes.map(()=>0)
   for(const a of crowd.people) lots[a.kind]++
-  const batch=(geometry,count,near)=>{
-    const mesh=new T.InstancedMesh(geometry,cloth,count)
+  const batch=(geometry,count,near,surface=cloth)=>{
+    const mesh=new T.InstancedMesh(geometry,surface,count)
     mesh.setColorAt(0,new T.Color())
-    for(const [name,size] of [['motion',4],['bearing',2]]){
+    for(const [name,size] of [['gesture',4],['bearing',2]]){
       geometry.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(count*size),size).setUsage(T.DynamicDrawUsage))
     }
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -407,10 +468,6 @@ export function multitude(field,art,trunks){
     return mesh
   }
   const garments=wardrobes.map(overcoat)
-  const kinds=wardrobes.map((style,i)=>{
-    const {figure,scale}=bake(style,garments[i])
-    return {scale,near:batch(figure.geometry(),lots[i],true),far:batch(figure.reduce(.11).geometry(),lots[i],false)}
-  })
   // The nearest wearer of each outfit gets the full character rig.
   const stand={index:1,speed:0,length:0,run:0,forward:1,across:0,dx:0,dz:0,turn:0,spin:0,bank:0,sit:0}
   const rigs=quality?wardrobes.map((style,i)=>{
@@ -425,6 +482,17 @@ export function multitude(field,art,trunks){
     group.add(obj)
     return {obj,gait:{...stand}}
   }):[]
+  const kinds=wardrobes.map((style,i)=>{
+    const {figure,scale}=bake(style,garments[i])
+    const far=batch(figure.reduce(.11).geometry(),lots[i],false)
+    const mid=batch(figure.geometry(),lots[i],true)
+    if(rigs.length) mid.castShadow=false
+    if(!rigs.length) return {scale,far,mid,near:mid}
+    const {geometry,skin}=headBatch(rigs[i],lots[i])
+    const face=batch(geometry,lots[i],true,skin)
+    face.castShadow=false
+    return {scale,far,mid,face,near:batch(figure.behead(garments[i]).geometry(),lots[i],true)}
+  })
   const {flags,poles,flutter,time}=pennants(tex.flag,capacity)
   const shades=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
     map:tex.glow,color:0,transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1
@@ -433,7 +501,7 @@ export function multitude(field,art,trunks){
   shades.instanceMatrix.setUsage(T.DynamicDrawUsage)
   group.add(flags,poles,shades)
 
-  const rigRange=[0,7,8.5][quality],nearRange=[9,17,23][quality]
+  const rigRange=[0,7,8.5][quality],faceRange=[0,10,14][quality],nearRange=[9,17,23][quality]
   const body=new T.Object3D(),prop=new T.Object3D(),tint=new T.Color(),hand=new T.Vector3()
   let counts={}
   const raise=(x,y,z,yaw,pitch,roll,width,phase,gust,pole=true)=>{
@@ -457,7 +525,10 @@ export function multitude(field,art,trunks){
     crowd.step(game,dt)
     time.value=t
     const {p}=game,sin=Math.sin(p.yaw),cos=Math.cos(p.yaw)
-    for(const {near,far} of kinds) near.count=far.count=0
+    for(const {near,mid,far,face} of kinds){
+      near.count=mid.count=far.count=0
+      if(face) face.count=0
+    }
     flags.count=poles.count=shades.count=0
     const nearest=wardrobes.map(()=>null)
     const seen=[]
@@ -469,12 +540,13 @@ export function multitude(field,art,trunks){
       a.range=range-(rigs[a.kind]?.wearer===a?.8:0)
       if(range<rigRange && a.range<(nearest[a.kind]?.range??Infinity)) nearest[a.kind]=a
     }
+    const close=new Set(nearest.filter(Boolean).sort((a,b)=>a.range-b.range).slice(0,quality===2?7:4))
     rigs.forEach((rig,i)=>{
-      rig.wearer=nearest[i]
-      rig.obj.visible=!!nearest[i]
+      rig.wearer=close.has(nearest[i])?nearest[i]:null
+      rig.obj.visible=!!rig.wearer
     })
     for(const a of seen){
-      const {scale,near,far}=kinds[a.kind]
+      const {scale,near,mid,far}=kinds[a.kind]
       const rig=rigs[a.kind]?.wearer===a?rigs[a.kind]:null
       const z=-a.d,yaw=Math.PI-a.yaw
       shades.setMatrixAt(shades.count,body.matrix.makeRotationX(-Math.PI/2).scale(hand.set(1.05,1.05,1)).setPosition(a.x,.02,z))
@@ -497,15 +569,28 @@ export function multitude(field,art,trunks){
         obj.updateMatrixWorld(true)
         if(a.flag) obj.userData.flagHand.localToWorld(hand.set(0,-.31,0))
       }else{
-        const mesh=a.range<nearRange?near:far,i=mesh.count++
+        const mesh=a.range<faceRange?near:a.range<nearRange?mid:far,i=mesh.count++
         mesh.setMatrixAt(i,body.matrix)
         mesh.setColorAt(i,tint.setScalar(a.shade))
-        const {motion,bearing}=mesh.geometry.attributes
-        motion.setXYZW(i,a.cycle,a.walk,a.wave,a.duck)
+        const {gesture,bearing}=mesh.geometry.attributes
+        gesture.setXYZW(i,a.cycle,a.walk,a.wave,a.duck)
         bearing.setXY(i,Number(a.flag),a.lean)
+        const {face}=kinds[a.kind]
+        if(face && mesh===near){
+          face.count=mesh.count
+          face.setMatrixAt(i,body.matrix)
+          face.setColorAt(i,tint)
+          face.geometry.attributes.gesture.setXYZW(i,a.cycle,a.walk,a.wave,a.duck)
+          face.geometry.attributes.bearing.setXY(i,Number(a.flag),a.lean)
+        }
         if(a.flag){
-          const angle=-1.43-a.wave*.94,length=reach*Math.cos(.26)
-          hand.set(.181+reach*Math.sin(.26),1.28-length*Math.cos(angle)-.37*a.duck,-length*Math.sin(angle)+.3*a.duck).applyMatrix4(body.matrix)
+          const upper=-.36-a.wave*1.95,elbow=-1.8+a.wave*1.4
+          hand.set(0,-.28-.28*Math.cos(elbow),-.28*Math.sin(elbow))
+            .applyAxisAngle(sideways,.12).applyAxisAngle(across,upper)
+          hand.x+=.181
+          hand.y+=1.28-.37*a.duck
+          hand.z+=.3*a.duck
+          hand.applyMatrix4(body.matrix)
         }
       }
       if(a.flag){
@@ -518,14 +603,14 @@ export function multitude(field,art,trunks){
       const fall=Math.min(1,Math.max(0,(crowd.clock-f.at)/.62)),k=fall*fall
       raise(f.x,1.35*(1-k)+.035,-f.d,f.yaw,-Math.PI/2*k,.3*k,f.cloth,f.phase,.8*(1-k)+.1)
     }
-    counts={rigs:0,near:0,far:0,flags:flags.count,fallen:crowd.dropped.length,people:capacity}
+    counts={rigs:0,near:0,mid:0,far:0,flags:flags.count,fallen:crowd.dropped.length,people:capacity}
     for(const rig of rigs) counts.rigs+=Number(rig.obj.visible)
-    for(const {near,far} of kinds) for(const mesh of [near,far]){
-      counts[mesh===near?'near':'far']+=mesh.count
+    for(const {near,mid,far,face} of kinds) for(const mesh of face?[near,mid,far,face]:[mid,far]){
+      if(mesh!==face) counts[mesh===mid?'mid':mesh===far?'far':'near']+=mesh.count
       mesh.visible=mesh.count>0
       if(!mesh.count) continue
       mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
-      mesh.geometry.attributes.motion.needsUpdate=mesh.geometry.attributes.bearing.needsUpdate=true
+      mesh.geometry.attributes.gesture.needsUpdate=mesh.geometry.attributes.bearing.needsUpdate=true
     }
     for(const mesh of [flags,poles,shades]) mesh.instanceMatrix.needsUpdate=true
     flutter.needsUpdate=true
