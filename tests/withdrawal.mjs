@@ -80,7 +80,7 @@ game.clock=game.fireAt
 game.update(1/30,idle)
 reach(point(0,84))
 assert.ok(game.aidBurning && !game.action?.register)
-game=resume(withRegister)
+game=resume(beforeRegister)
 for(const index of [1,0]){
   reach(game.sections[index])
   use()
@@ -89,6 +89,11 @@ for(const index of [1,0]){
   assert.ok(game.pair(index).every(a=>!a.seated))
 }
 assert.equal(game.stage,6)
+reach(point(0,84))
+assert.ok(game.action?.register)
+use()
+game=resume(save)
+assert.ok(game.rosterSaved && game.stage===6)
 const blocked=save
 assert.equal(game.field.open(30,105),false)
 reach(point(25,105))

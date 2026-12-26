@@ -297,10 +297,10 @@ export class Mountains extends Chapter {
       const index=this.stations.findIndex((a,i)=>!this.posts[i] && near(a,i?2.4:1.65))
       if(index>=0 && this.progress[index]>=1) return {title:stations[index].title,time:index?1.2:2.4,index,patient:index?null:this.tags.casualty}
     }
+    if(stage>=5 && stage<9 && this.clock<this.fireAt && !this.rosterSaved && !this.aidBurning && near(register,2.3)){
+      return {title:'Take the register of the wounded',time:1.3,register:true}
+    }
     if(stage===5){
-      if(this.clock<this.fireAt && !this.rosterSaved && !this.aidBurning && near(register,2.3)){
-        return {title:'Take the register of the wounded',time:1.3,register:true}
-      }
       const pair=isolated.findIndex((_,i)=>!this.gathered[i] && this.pair(i).some(a=>near(a,2.6)))
       if(pair>=0) return {title:'Send both fighters to the north draw',time:1.5,pair}
     }
