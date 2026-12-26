@@ -32,7 +32,9 @@ export const gradeShader=`
     float leaf=max(0.,color.g-max(color.r,color.b));
     color+=vec3(.55,-.36,-.06)*leaf*level.w;
     float light=dot(color,vec3(.2126,.7152,.0722));
-    color=max(vec3(0.),mix(vec3(light),color,level.z));
+    // Flame and ember stay saturated however grey the chapter becomes.
+    float ember=smoothstep(.18,.8,color.r-color.b)*smoothstep(1.5,3.2,color.r/(color.b+.05));
+    color=max(vec3(0.),mix(vec3(light),color,mix(level.z,1.04,ember)));
     color*=mix(gradeShadow[chapter],gradeLight[chapter],smoothstep(.015,.4,light));
     // Contrast pivots on middle grey, then a soft shoulder. Part of the
     // shoulder works on the peak channel so flames keep their colour.

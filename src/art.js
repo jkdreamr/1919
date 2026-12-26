@@ -1174,7 +1174,7 @@ export function textureSet(){
     // Start with the procedural surface while the local scan decodes.
     const map=new T.Texture(grain.image)
     map.wrapS=map.wrapT=T.RepeatWrapping
-    map.anisotropy=4
+    map.anisotropy=['wet_mud','ash_ground','crag','dirt_floor','rock_face_03'].includes(name)?8:4
     map.colorSpace=T.SRGBColorSpace
     map.needsUpdate=true
     const relief=loader.load('/surfaces/'+name+'_normal.webp')
@@ -1220,7 +1220,7 @@ export function textureSet(){
     giwa:surface('giwa'),straw:surface('rice_straw'),paint:dancheong(),
     paper:paperWindow(),pine:branches(true),leaves:branches(false),
     twigs:branches(false,true),weathering:weathering(),linen:surface('rough_linen'),cliff:surface('rock_face_03'),grass:surface('sparse_grass'),
-    path:surface('dirt_floor'),gravel:surface('brown_mud_dry'),forest:surface('mud_forest'),
+    path:surface('dirt_floor'),mud:surface('wet_mud'),ash:surface('ash_ground'),crag:surface('crag'),gravel:surface('brown_mud_dry'),forest:surface('mud_forest'),
     timber:surface('rough_wood'),bark:surface('pine_bark'),plaster:surface('clay_plaster')}
   // Linear masks: chipped earth over laths, smoke and tears, checked charcoal.
   const firewear=loader.load('/surfaces/firewear.webp')
@@ -1375,7 +1375,14 @@ export class Art {
     const floorShape=index===2?new T.PlaneGeometry(13,44):new T.PlaneGeometry(1200,1200,32,32)
     const uv=floorShape.attributes.uv
     for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*285,uv.getY(i)*285)
-    const earth=new T.MeshLambertMaterial({map:index>=4?textures.forest:textures.gravel,color:ground})
+    // Burnt soil after the raids, trodden mud in the mountains. Both scans
+    // carry roughness in alpha, which drives the wet and dusty highlights.
+    const scorched=index===3||index===6
+    const track=index>=4&&!scorched?textures.mud:textures.path
+    const earth=new T.MeshPhongMaterial({
+      map:scorched?textures.ash:index>=4?textures.forest:textures.gravel,
+      color:scorched?[,,,0x9b948c,,,0x837d78][index]:ground,specular:0x6a6a6a,shininess:26
+    })
     earth.defines={TERRAIN_CHAPTER:index}
     earth.normalMap=earth.map.userData.relief
     earth.normalScale.setScalar(1.48)
@@ -1385,13 +1392,16 @@ export class Art {
     if(index>=3) scene.userData.rainCover=rainCover()
     earth.onBeforeCompile=shader=>{
       shader.uniforms.weathering={value:textures.weathering}
-      shader.uniforms.track={value:textures.path}
-      shader.uniforms.rutNormal={value:textures.path.userData.relief}
+      shader.uniforms.track={value:track}
+      shader.uniforms.rutNormal={value:track.userData.relief}
       shader.uniforms.grassMat={value:textures.grass}
       shader.uniforms.grassNormal={value:textures.grass.userData.relief}
       shader.uniforms.scatter={value:textures.scatter}
-      shader.fragmentShader='uniform sampler2D rutNormal,grassMat,grassNormal,weathering,scatter;\n'+shader.fragmentShader
-      shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+      shader.uniforms.wetness=this.wetness
+      shader.fragmentShader='uniform float wetness;\nuniform sampler2D rutNormal,grassMat,grassNormal,weathering,scatter;\n'+shader.fragmentShader
+      shader.fragmentShader=shader.fragmentShader.replace('#include <specularmap_fragment>',`
+        float specularStrength=gloss;
+      `).replace('#include <normal_fragment_maps>',`
         vec3 soilN=texture2D(normalMap,soilUV).xyz;
         vec3 trackN=texture2D(rutNormal,pathUV).xyz;
         vec3 mapN=mix(soilN,trackN,worn)*2.-1.;
@@ -1408,8 +1418,9 @@ export class Art {
         vec2 warp=(broad.gb-.5)*.095;
         vec2 soilUV=vMapUv+warp;
         vec2 pathUV=vMapUv*1.33-warp;
-        vec3 soil=texture2D(map,soilUV).rgb;
-        vec3 packed=texture2D(track,pathUV).rgb;
+        vec4 soilScan=texture2D(map,soilUV);
+        vec4 trackScan=texture2D(track,pathUV);
+        vec3 soil=soilScan.rgb,packed=trackScan.rgb;
 
         // District centres are at (i, j + .5) in grid units. The story
         // district has a single north-south lane. Taper its side roads.
@@ -1469,6 +1480,14 @@ export class Art {
         #endif
         diffuseColor.rgb=mix(diffuseColor.rgb,litter.rgb,litter.a*min(1.,cover));
         #endif
+        float polish=1.-(mix(soilScan.a,trackScan.a,worn)-.4)/.6;
+        #if TERRAIN_CHAPTER == 3 || TERRAIN_CHAPTER == 6
+          // Pale ash lies in drifts away from the feet. Rain and traffic
+          // grind it into the char, leaving black tracks through grey ground.
+          float settled=smoothstep(.36,.68,broad.r+.62*grit.g+.3*verge-.55*rut);
+          diffuseColor.rgb*=mix(vec3(.42,.4,.39),vec3(1.34,1.33,1.31),settled*(1.-.55*worn));
+        #endif
+        float gloss=(.02+.2*polish+.05*rut)*(1.-.8*turf)*(1.+3.2*wetness);
       `)
       if(index<3) return
       shader.uniforms.wetness=this.wetness
@@ -1477,7 +1496,7 @@ export class Art {
       shader.uniforms.screenReflections=this.screenReflections
       Object.assign(shader.uniforms,scene.userData.rainCover.uniforms)
       shader.fragmentShader=rainSurface+`
-        uniform float wetness,ripple;
+        uniform float ripple;
         uniform bool evening,screenReflections;
       `+shader.fragmentShader
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -2013,8 +2032,8 @@ export class Art {
     }
     const quilt=ware(this.tex.quilt,9,0x1b1511)
     // Project each face in metres, with the grain running along the long axis.
-    const timber=new T.MeshLambertMaterial({map:this.tex.timber})
-    const plaster=new T.MeshLambertMaterial({map:this.tex.plaster})
+    const timber=new T.MeshPhongMaterial({map:this.tex.timber,specular:0x6a6a6a,shininess:24})
+    const plaster=new T.MeshPhongMaterial({map:this.tex.plaster,specular:0x6a6a6a,shininess:9})
     if(this.index<2 || charred) plaster.defines={STREET_PLASTER:1}
     timber.onBeforeCompile=plaster.onBeforeCompile=shader=>{
       shader.uniforms.weathering={value:this.tex.weathering}
@@ -2091,6 +2110,14 @@ export class Art {
             diffuseColor.rgb*=mix(carbon,vec3(1.),clay.z);
           #endif
         `:''}
+      `)
+      // Hand-rubbed grain keeps a dull sheen. Rain adds a film over it.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <specularmap_fragment>',`
+        #ifdef WOOD_GRAIN
+          float specularStrength=(.1+.42*grain*grain+.5*chip)*(1.-.6*base)${this.index<3?'':'*(1.+1.6*wetness)'};
+        #else
+          float specularStrength=.12*mottling;
+        #endif
       `)
       if(this.index<3) return
       shader.uniforms.wetness=this.wetness
@@ -2180,18 +2207,20 @@ export class Art {
       const values=new Float32Array(stone.attributes.position.count).fill(1.44)
       stone.setAttribute('exposure',new T.BufferAttribute(values,1))
     }
-    const granite=new T.MeshLambertMaterial({map:this.tex.cliff})
+    const granite=new T.MeshPhongMaterial({map:this.tex.cliff,specular:0x6a6a6a,shininess:19})
     if(this.index>=4){
       // Linear data. Green carries cavity shading, red and blue the two
       // slopes of the same fracture field. Reuse it across mountain scenes.
       const cut=this.tex.fracture??=new T.TextureLoader().load('/surfaces/fracture.webp')
       cut.wrapS=cut.wrapT=T.RepeatWrapping
-      granite.defines={MOUNTAIN:1}
+      granite.defines={MOUNTAIN:1,DETAIL:this.quality>=2?1:0}
     }
     granite.onBeforeCompile=shader=>{
       shader.uniforms.weathering={value:this.tex.weathering}
       shader.uniforms.lichen={value:this.tex.grass}
       shader.uniforms.fracture={value:this.tex.fracture}
+      shader.uniforms.crag={value:this.tex.crag}
+      shader.uniforms.cragNormal={value:this.tex.crag.userData.relief}
       shader.uniforms.wetness=this.wetness
       shader.vertexShader=`
         varying vec3 cliffPoint;
@@ -2207,7 +2236,7 @@ export class Art {
         openSky=exposure;
       `)
       shader.fragmentShader=`
-        uniform sampler2D weathering,lichen,fracture;
+        uniform sampler2D weathering,lichen,fracture,crag,cragNormal;
         uniform float wetness;
         varying vec3 cliffPoint;
         varying float openSky;
@@ -2230,7 +2259,21 @@ export class Art {
         vec2 faceUV=p.xy;
         vec3 stone=texture2D(map,sideUV).rgb*weight.x
           +texture2D(map,topUV).rgb*weight.y+texture2D(map,faceUV).rgb*weight.z;
+        float gloss=.05+.12*wetness;
         #ifdef MOUNTAIN
+        // A photographed cliff supplies the courses, ledges and open joints at
+        // six metres a tile. The local rock remains as the close detail.
+        vec2 sideCrag=sideUV*.37+vec2(.13,.4),faceCrag=faceUV*.37;
+        vec4 bluff=(texture2D(crag,sideCrag)*weight.x+texture2D(crag,faceCrag)*weight.z)/max(.001,weight.x+weight.z);
+        float sheer=1.-smoothstep(.3,.8,weight.y);
+        stone*=mix(vec3(1.),bluff.rgb*3.3,sheer*.86);
+        #if DETAIL
+          float close=1.-smoothstep(3.,11.,length(vViewPosition));
+          if(close>0.){
+            vec3 grain=texture2D(map,sideUV*4.7).rgb*weight.x+texture2D(map,topUV*4.7).rgb*weight.y+texture2D(map,faceUV*4.7).rgb*weight.z;
+            stone*=mix(vec3(1.),.45+grain*1.9,close*.8);
+          }
+        #endif
         // Coarser joints cross the grain of the local rock. Darken damp
         // channels and let moss collect on shelves and in protected cuts.
         vec3 sideCut=texture2D(fracture,sideUV*.35).rgb;
@@ -2247,6 +2290,10 @@ export class Art {
         vec3 patina=mix(rock,cover*vec3(1.34,1.59,1.44),moss*.79);
         float shelter=.26+.98*cavity;
         diffuseColor.rgb=patina*shelter*openSky*(.93-.49*foot);
+        // Water runs down the open faces and leaves the moss matt.
+        float seepage=smoothstep(.5,.8,texture2D(weathering,stainUV*vec2(.9,.12)).g+.2*stain.r);
+        diffuseColor.rgb*=1.-.4*seepage*wetness*sheer;
+        gloss=(.05+.2*(1.-(bluff.a-.4)/.6)+wetness*(.17+.5*seepage))*(1.-.85*moss)*cavity;
         #else
         float band=sin(14.*(p.y+.25*p.x-.18*p.z)+5.*stain.r+fleck);
         float seam=smoothstep(.83,1.,band)*smoothstep(.25,.69,stain.g);
@@ -2258,11 +2305,13 @@ export class Art {
         vec3 patina=mix(rock,cover*vec3(1.47,1.63,1.26),moss*.83);
         diffuseColor.rgb=sqrt(diffuseColor.rgb)*patina*(.86-.53*foot);
         #endif
-      `).replace('#include <normal_fragment_maps>',`
+      `).replace('#include <specularmap_fragment>','float specularStrength=gloss;').replace('#include <normal_fragment_maps>',`
         vec2 nx=texture2D(normalMap,sideUV).xy*2.-1.;
         vec2 ny=texture2D(normalMap,topUV).xy*2.-1.;
         vec2 nz=texture2D(normalMap,faceUV).xy*2.-1.;
         #ifdef MOUNTAIN
+          nx+=1.15*sheer*(texture2D(cragNormal,sideCrag).xy*2.-1.);
+          nz+=1.15*sheer*(texture2D(cragNormal,faceCrag).xy*2.-1.);
           nx+=.82*(sideCut.rb-.5);
           ny+=.82*(topCut.rb-.5);
           nz+=.82*(faceCut.rb-.5);
