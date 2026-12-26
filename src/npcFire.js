@@ -45,7 +45,7 @@ function aim(game,a,sight,range,calibration){
   const shake=1+settling*.42+traverse*.08+m.pressure*(game.covering && a.side<0?1.65:1.05)
   // Angular error grows with range. Two independent triangular errors
   // form a continuous group around the sight, including on partial cover.
-  const deviation=(.36+.059*range)*shake*skill.spread/calibration
+  const deviation=(.36+.059*range)*shake*skill.spread*m.nerve*(b===game.p?1:.77)/calibration
   const side=lateral+deviation*(m.roll()-m.roll())
   const rise=clamp(lagY,-.7,.7)+deviation*.57*(m.roll()-m.roll())
   return {x:center.x+dx*side,d:center.d+dd*side,y:center.y+rise}

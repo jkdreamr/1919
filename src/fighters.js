@@ -1,18 +1,22 @@
 import weights from './fighterWeights.json' with {type:'json'}
 import {bearing,chestDrop,clamp,distance,point,random,rifleHeight} from './field.js'
-import {trackContact} from './npcFire.js'
+import {observe} from './contacts.js'
 
 const training={
-  story:{spread:1.36,lead:.34,cycle:1.16,reaction:1.4},
-  resistance:{spread:1,lead:.65,cycle:1,reaction:1},
-  veteran:{spread:.78,lead:.95,cycle:.91,reaction:.78},
-  ally:{spread:.81,lead:.81,cycle:1,reaction:.9}
+  story:{spread:1.36,lead:.34,cycle:1.16,reaction:1.4,voice:6,flank:.35},
+  resistance:{spread:1,lead:.65,cycle:1,reaction:1,voice:10,flank:.65},
+  veteran:{spread:.78,lead:.95,cycle:.91,reaction:.78,voice:13,flank:.9},
+  ally:{spread:.81,lead:.81,cycle:1,reaction:.9,voice:11,flank:.72}
 }
 
 // A shared movement model with private memory, preferences and timing per actor.
 export function recruit(a){
   const roll=random(Math.imul(1931+a.seed,2654435761))
+  const officer=a.role==='general' || a.role==='officer' || a.side<0 && a.seed%9===0
+  const rank=a.training??(officer?'officer':a.seed%4===0?'recruit':'regular')
+  const nerve=rank==='officer'?.84:rank==='recruit'?1.25:1
   return {
+    rank,nerve,heardAt:-Infinity,alertUntil:0,lossUntil:0,retreatUntil:0,retreatAt:0,flinchAt:0,
     roll,bold:roll(),favor:roll()<.5?-1:1,tempo:.76+.48*roll(),
     decideAt:0,stepAt:0,turnAt:0,pressure:0,seenUntil:0,rounds:5,reloadUntil:0,
     peripheral:.08+.28*roll(),blockedUntil:0
@@ -35,7 +39,7 @@ function score(inputs){
 function crowding(game,a,pos){
   let space=2.8
   for(const mate of game.people){
-    if(mate===a || !mate.hp || mate.side!==a.side) continue
+    if(mate===a || !mate.hp || mate.hidden || mate.side!==a.side) continue
     space=Math.min(space,distance(pos,mate))
     if(mate.mind?.step) space=Math.min(space,distance(pos,mate.mind.step))
   }
@@ -92,13 +96,22 @@ function chooseStep(game,a,b){
   }
   const range=distance(a,b)
   const heading=bearing(a,b)
+  const retreat=clock<m.retreatUntil
+  const wing=m.wing
+  // Split a pair across the target's sight line. A less experienced
+  // soldier often stays with his file instead of taking the open flank.
+  const split=wing?.target===b && range>5 && m.rank!=='officer' && m.bold<m.skill.flank
+  if(split){
+    const offset=(a.x-wing.x)*Math.cos(heading)-(a.d-wing.d)*Math.sin(heading)
+    m.favor=Math.sign(offset)||m.favor
+  }
   const ready=clamp(1-a.cooldown/2,0,1)
   const height=b===p?p.y-.17:1.3-chestDrop(b)
   const watchSights=a.side>0 && (p.aim>.25 || clock-p.shotAt<1.4)
   let best=-Infinity
   m.step=null
   for(const turn of turns){
-    const stride=1.2+m.roll()
+    const stride=m.post && !retreat?.8+.45*m.roll():1.2+m.roll()
     const pos=point(a.x+stride*Math.sin(heading+turn),a.d+stride*Math.cos(heading+turn))
     if(!field.open(pos.x,pos.d,.36)||!field.visible(a,pos,.22,.22,.34)) continue
     const lane=b===p?field.exposedPlayer(pos,p,rifleHeight):field.visible(pos,b,rifleHeight,height)
@@ -107,7 +120,16 @@ function chooseStep(game,a,b){
       Number(!!lane),Number(!field.visible(pos,b,.68,height)),
       crowding(game,a,pos),m.bold,m.pressure,ready,Number(a.side>0),1
     ])
-    if(lane && firingCover(field,pos,b,height)) value+=.45+.8*m.pressure+.4*(1-m.bold)
+    if(lane && firingCover(field,pos,b,height)) value+=1.1+1.6*m.pressure+.4*(1-m.bold)
+    if(retreat){
+      value-=4*Math.cos(turn)
+      if(!lane) value+=3
+      if(wing) value+=.5*(distance(a,wing)-distance(pos,wing))
+    }else if(split){
+      value+=2.2*Math.sin(turn)*m.favor+Math.cos(turn)
+    }else if(m.rank==='officer' && range<13) value-=Math.cos(turn)
+    if(m.post) value-=Math.max(0,distance(m.post,pos)-1.3)*2
+    if(distance(pos,b)<1.6) value-=5
     if(watchSights && crossesSights(p,a,pos)) value-=4
     if(m.blockedUntil>clock && occupied(game,a,pos,b)) value-=2
     if(m.blockedUntil>clock && !lane) value-=2
@@ -118,63 +140,6 @@ function chooseStep(game,a,b){
   }
   m.stepAt=clock+(.85+.53*m.roll())*m.tempo
   a.waypoint=null
-}
-
-function observe(game,a){
-  const {clock,field,p}=game
-  const m=a.mind
-  let best=Infinity
-  let target=null
-  function consider(b){
-    if(!b.hp || b.hidden || b.side!==-a.side) return
-    const range=distance(a,b)
-    if(range>36) return
-    // Footsteps, gunfire and a previously tracked opponent can draw a
-    // fighter's attention outside their ordinary field of view.
-    const noise=b===p?b.speed*(1-b.crouch*.87):b.walk*2
-    const facing=Math.cos(bearing(a,b)-a.yaw)
-    const ordered=game.ordered===b && m.ordered===b
-    if(!ordered && b!==a.target && facing<m.peripheral && range>1.7+noise && !(clock-b.shotAt<.68)) return
-    if(b===p?!field.exposedPlayer(a,p):!field.visible(a,b,1.55,1.3-chestDrop(b))) return
-    // Stick with a contact unless a nearer threat or a shot draws attention.
-    // The two escorts listen for fire around the runner, while the rest
-    // of the squad can finish the fight on the previous stretch of road.
-    const threat=a.escortSide?distance(b,p)*.62+(b.target===p?-3:0):0
-    const priority=range+threat-(b===a.target?2.1:0)-b.fire*3-(b===p?1+m.bold:0)+m.roll()*1.6-(ordered?65:0)
-    if(priority<best){
-      best=priority
-      target=b
-    }
-  }
-  for(const other of game.people) consider(other)
-  if(a.side<0) consider(p)
-  if(target!==a.target){
-    if(!target && a.side<0 && m.lastSeen){
-      // Keep searching where contact was lost. Pick a shoulder of the
-      // obstacle independently, without tracking a hidden player's turn.
-      const yaw=bearing(a,m.lastSeen)
-      const stride=m.favor*(1.3+1.7*m.bold)
-      const flank=point(m.lastSeen.x+stride*Math.cos(yaw),m.lastSeen.d-stride*Math.sin(yaw))
-      m.search=field.open(flank.x,flank.d,.4)?flank:m.lastSeen
-      a.waypoint=null
-    }
-    m.step=null
-    m.blockedUntil=0
-    m.stepAt=clock
-    a.waypoint=null
-    if(target){
-      const turn=1-Math.cos(bearing(a,target)-a.yaw)
-      a.cooldown=Math.max(a.cooldown,(.44+.24*turn+.012*distance(a,target))*m.tempo*m.skill.reaction)
-    }
-  }
-  a.target=target
-  if(target){
-    trackContact(game,a,target)
-    m.lastSeen=point(target.x,target.d)
-    m.seenUntil=clock+2.1+1.6*m.bold
-    if(target===p) game.report=m.lastSeen
-  }
-  m.decideAt=clock+(.19+.14*m.roll())*m.tempo
 }
 
 // Between contacts, check different points around the player. Keep clear of
@@ -270,15 +235,63 @@ function takeCover(game,a,dt){
   return true
 }
 
+function react(game,a){
+  const {clock}=game
+  const m=a.mind
+  if(m.pressure<.44 || clock<m.flinchAt) return
+  m.flinchAt=clock+2.5
+  m.stepAt=clock
+  const shaken=m.pressure*m.nerve*m.skill.reaction
+  a.cooldown=Math.max(a.cooldown,.23+.68*shaken)
+  if(clock>=m.retreatAt && (clock<m.lossUntil || a.hp<48 || shaken>.86)){
+    m.retreatUntil=clock+.87+.53*m.nerve
+    m.retreatAt=clock+6
+    a.cooldown=Math.max(a.cooldown,1.18)
+  }
+}
+
+// Keep the assignment through loss of contact and while reloading.
+// A move order temporarily overrides escort and sentry duties.
+function holdPost(game,a,dt){
+  const {clock}=game
+  const {mind:m,target}=a
+  const gap=distance(a,m.post)
+  if(gap>.48 && clock>=m.blockedUntil && (!target || (m.pressure<.42 && distance(a,target)>5))){
+    if(a.fire<.62) game.walk(a,m.post,3.6,dt)
+    m.watch=a.yaw
+    return true
+  }
+  if(target) return false
+  const lookout=clock<m.alertUntil?m.sound:clock<m.seenUntil?m.lastSeen:null
+  const yaw=lookout?bearing(a,lookout):m.watch+1.2*Math.sin(clock*.63+a.seed)
+  const turn=yaw-a.yaw
+  a.yaw+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-dt*2.4,dt*2.4)
+  a.aim=lookout?.65:.15
+  return true
+}
+
 export function maneuver(game,a,dt){
   const {p,clock}=game
   const m=a.mind??=recruit(a)
   m.skill=a.side>0?training.ally:training[game.difficulty]??training.resistance
-  m.pressure=Math.max(0,m.pressure-dt*.51)
-  if(takeCover(game,a,dt)) return false
-  if(clock>=m.decideAt || (a.target && !a.target.hp)) observe(game,a)
-  const target=a.target
   const hostile=a.side<0
+  const command=!hostile && !a.shelter && a.command?.until>clock
+  const post=command?a.command:a.guardPoint
+  if(post!==m.post){
+    m.post=post
+    m.watch=a.yaw
+    m.step=null
+    m.stepAt=clock
+    a.waypoint=null
+  }
+  // Keep the original deployment objective. Later gunshots update the
+  // global report even when this fighter is too far away to hear them.
+  if(hostile && !m.rally) m.rally=game.report||point(a.x,a.d)
+  m.pressure=Math.max(0,m.pressure-dt*.51)
+  react(game,a)
+  if(takeCover(game,a,dt)) return false
+  if(clock>=m.decideAt || (a.target && (!a.target.hp || a.target.hidden))) observe(game,a)
+  const target=a.target
   if(m.shoulder){
     if(clock<m.reactAt || a.fire>.62) return false
     const gap=distance(a,m.shoulder)
@@ -293,7 +306,8 @@ export function maneuver(game,a,dt){
     }
     m.shoulder=null
   }
-  if(a.escortSide){
+  if(post && holdPost(game,a,dt)) return false
+  if(!post && a.escortSide){
     const gap=distance(a,p)
     if(gap>6.4 || m.catchingUp && gap>3.7){
       const flank=point(p.x+a.escortSide*1.55,p.d-1)
@@ -311,16 +325,19 @@ export function maneuver(game,a,dt){
     }
   }
   if(!target){
-    const search=hostile && m.search?m.search:m.lastSeen
-    if(clock<m.seenUntil && distance(a,search)>.5){
-      game.walk(a,search,2.3,dt)
-    }else regroup(game,a,dt,hostile?game.report||a:p)
+    if(clock<m.retreatUntil) return false
+    const search=clock<m.seenUntil?m.search:clock<m.alertUntil?m.sound:null
+    if(search && distance(a,search)>.5) game.walk(a,search,2.3,dt)
+    else if(m.support && distance(a,m.support)>2.3) game.walk(a,m.support,3,dt)
+    else regroup(game,a,dt,hostile?m.rally:p)
     return false
   }
   const range=distance(a,target)
   const behind=!hostile && distance(a,p)>10
-  if(behind || range>(hostile?16:24)){
-    game.walk(a,behind?p:target,hostile?2.2:3.5,dt)
+  const reach=hostile?(m.rank==='officer'?22:16):24
+  const retreat=clock<m.retreatUntil
+  if(!post && !retreat && (behind || range>reach)){
+    game.walk(a,behind?p:m.lastSeen,hostile?2.2:3.5,dt)
     m.step=null
     m.stepAt=clock
     return false
@@ -330,23 +347,25 @@ export function maneuver(game,a,dt){
     m.blockedUntil=clock+.48*m.tempo
     m.stepAt=clock
   }
-  if(clock>=m.stepAt) chooseStep(game,a,target)
   const shifting=clock<m.blockedUntil
+  if(post && !shifting && !retreat) m.step=null
+  else if(clock>=m.stepAt) chooseStep(game,a,target)
   const facing=a.yaw
   // Ease out of recoil, then shorten the last step before shouldering
   // the rifle. A fighter clearing a blocked lane keeps moving.
-  if(m.step && a.fire<.62 && (shifting || a.cooldown>.38)){
+  if(m.step && a.fire<.62 && (shifting || retreat || a.cooldown>.38)){
     const recovery=clamp((.62-a.fire)/.62,0,1)
-    const braking=shifting?1:clamp((a.cooldown-.38)/.2,0,1)
+    const braking=shifting || retreat?1:clamp((a.cooldown-.38)/.2,0,1)
     const approach=clamp((distance(a,m.step)-.16)/.23,0,1)
     const speed=(1.32+.61*m.bold+.49*m.pressure)*m.tempo
     game.walk(a,m.step,speed*Math.min(recovery,braking,approach),dt)
   }
-  const turn=bearing(a,target)-facing
+  const turn=bearing(a,m.lastSeen)-facing
   const angle=Math.atan2(Math.sin(turn),Math.cos(turn))
   const limit=dt*6.4/m.tempo
   a.yaw=facing+clamp(angle,-limit,limit)
   const aligned=Math.abs(angle)<.14
-  a.aim=clock<m.reloadUntil?.2:(a.walk||!aligned?.64:1)
-  return aligned && !shifting
+  const raise=clamp((clock-m.track.since)/m.raiseTime,0,1)
+  a.aim=clock<m.reloadUntil?.2:Math.min(a.walk||!aligned?.64:1,.24+.76*raise)
+  return aligned && !shifting && !retreat
 }
