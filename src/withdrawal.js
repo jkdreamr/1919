@@ -240,7 +240,8 @@ export class Mountains extends Chapter {
         hint=this.complete?'':this.valley.safe+' reached camp · '+this.valley.missing+' missing'
         break
     }
-    this.goal=goal
+    // Keep the farewell objective stable while F is timing this exchange.
+    if(this.goal?.event!=='goodbye') this.goal=goal
     this.hint=this.noticeUntil>this.clock?this.notice:hint
     if(!this.hold) this.action=this.interaction()
   }
@@ -381,6 +382,7 @@ export class Mountains extends Chapter {
         break
       case 9:
         this.complete=this.locked=true
+        this.describe()
         this.say(this.chapter.steps[8].lines)
         lee.watch=true
         break
