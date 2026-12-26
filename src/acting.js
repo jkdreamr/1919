@@ -4,6 +4,7 @@ export function campBeat(game){
   if(game.index!==4 || game.chapter?.steps[0]?.event!=='join' || game.fighting) return
   const line=game.queue[0]
   const [join,,road]=game.chapter.steps
+  if(game.chapter.intro.includes(line)) return 'interview'
   if(line===join.lines[0]) return 'introduction'
   if(line===join.lines[1]) return 'joke'
   if(line===join.lines[2]) return 'patrol'

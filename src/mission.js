@@ -561,6 +561,9 @@ export class Mission extends Chapter {
     this.queue.shift()
     this.lineTime=0
     this.voiceWait=0
+    // The scout can reach the fire before the player finishes listening.
+    if(this.index===4 && this.queue[0]===this.chapter.steps[0].lines[2] &&
+      distance(this.tags.scout,this.chapter.steps[1])<5) this.queue.shift()
     if(this.index===3 && this.queue[0]===this.chapter.steps[1].lines[4]) this.emit('sobs',this.tags.shop)
     if(this.index===2 && this.queue[0]===this.chapter.steps[2].lines.at(-3)) this.emit('breath')
     if(!this.complete) return
@@ -875,7 +878,9 @@ export class Mission extends Chapter {
     }
     if(!this.queue.length) return step.lines
     const current=this.queue[0]
-    if(step.event==='alarm') this.queue.splice(1)
+    // If Jun-seo runs ahead, the returning scout interrupts the camp
+    // introductions before Seong-ho can say the patrol is missing.
+    if(step.event==='alarm' || step.event==='scouted') this.queue.splice(1)
     if(this.index===2 && this.stage<3){
       const question=this.chapter.steps[1].lines.at(-2)
       this.queue.splice(current===this.chapter.intro[0]||current===question?2:1)

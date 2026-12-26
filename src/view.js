@@ -1418,7 +1418,8 @@ export class View {
       pose.tuck=T.MathUtils.lerp(pose.startTuck,1.12-.74*p.sprint,rise)*(1-fall)
     }else{
       pose.walk=still?0:p.walk
-      const atEase=!!game.mountain && game.stage<2 && !p.fire && !game.reload
+      const inCamp=game.chapter?.steps[0]?.event==='join'
+      const atEase=(game.mountain || inCamp) && game.stage<2 && !p.fire && !game.reload
       pose.rest=T.MathUtils.lerp(pose.rest??Number(atEase),Number(atEase),1-Math.exp(-dt*9))
       pose.tuck=Math.max(p.cover,pose.wall,pose.rest*.8)*(1-p.aim)
       if(game.signalTime && game.canWhistle) pose.tuck+=Math.sin(Math.PI*game.signalTime)

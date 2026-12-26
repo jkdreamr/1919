@@ -87,6 +87,25 @@ assert.deepEqual(starts, [])
 assert.equal(sound.line, null)
 assert.equal(sound.pendingLine, null)
 
+// A player who reports immediately should still see both men during the interview.
+const early=new Mission(build(4),4,()=>{})
+Object.assign(early.p,{x:0,d:1.34})
+early.interact()
+for(let i=0;i<4*60;i++) early.update(1/60)
+assert.equal(early.stage,1)
+for(const actor of [early.tags.mentor,early.tags.lee]) assert.ok(actor.d>early.p.d+1)
+early.finish()
+assert.equal(early.queue.length,2)
+assert.equal(early.queue[1],early.chapter.steps[1].lines[0])
+
+const listener=new Mission(build(4),4,()=>{})
+Object.assign(listener.p,{x:0,d:1.34})
+listener.interact()
+for(let i=0;i<15*60;i++){
+  listener.update(1/60)
+  assert.notEqual(listener.queue[0],listener.chapter.steps[0].lines[2])
+}
+
 // The next objective activates before Dong-wook tells his joke.
 const camp=new Mission(build(4),4,()=>{})
 camp.skipExchange()
