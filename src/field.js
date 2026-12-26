@@ -213,7 +213,15 @@ export class Field {
     let p=nearby.find(tile=>next.has(key(tile.x,tile.d)))||a
     for(let i=0;i<6;i++){
       const q=next.get(key(p.x,p.d))
-      if(!q || !this.visible(a,q,.2,.2,.339)) break
+      if(!q) break
+      if(!this.visible(a,q,.2,.2,.339)){
+        // When a corner cuts off the very first step, two equally short
+        // routes may join behind it. Pick the one heading toward the goal.
+        if(i===0) for(const tile of nearby){
+          if(next.get(key(tile.x,tile.d))===q && distance(tile,b)<distance(p,b)) p=tile
+        }
+        break
+      }
       p=q
     }
     return p

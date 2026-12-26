@@ -4,6 +4,12 @@ import {bearing,distance,Field,random} from '../src/field.js'
 import {alarmBell,build} from '../src/world.js'
 
 const field=build(4,null,true)
+// The runner can fall against the southeast crates. Turn into the open
+// street instead of returning to the same corner every other stride.
+const corner={x:52.22,d:33.27}
+let turn
+for(let i=0;i<4;i++) turn=field.route(corner,{x:0,d:32})
+assert.ok(turn.d<=32 && field.visible(corner,turn,.2,.2,.339))
 const idle={forward:0,right:0,aim:false,run:false,crouch:false}
 const opening=new Raid(field,()=>{})
 opening.trigger()
@@ -24,6 +30,10 @@ for(const hz of [24,60,120]){
   assert.equal(squad.ordered,target)
   squad.update(1/hz,idle)
   assert.ok(squad.covering)
+  assert.deepEqual(squad.defenders.map(a=>a.guardPoint.d),[31,31,3,3])
+  squad.p.d=12
+  squad.update(1/hz,idle)
+  assert.deepEqual(squad.defenders.map(a=>a.guardPoint.d),[31,31,28,28])
   for(let i=0;i<=hz*4;i++) squad.update(1/hz,idle)
   assert.ok(shots>0)
   assert.ok(!squad.ordered)
@@ -81,10 +91,13 @@ for(const side of [-1,1]) for(const hz of [24,60,120]){
     assert.equal(restart.intercepted,game.intercepted)
     assert.equal(restart.contact.bandaged,game.contact.bandaged)
     assert.equal(restart.stopped,game.stopped)
+    assert.deepEqual(restart.defenders.map(a=>a.hp),game.defenders.map(a=>a.hp))
     assert.ok(distance(restart.p,game.p)<.5)
     assert.ok(restart.alive.every(enemy=>distance(restart.p,enemy)>13))
     game=restart
   }
+  game.damage(game.defenders[0],100)
+  game.damage(game.defenders[2],21)
   approach(game,{x:0,d:32})
   game.update(dt,idle)
   assert.ok(game.choosingSide)

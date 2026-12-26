@@ -11,6 +11,8 @@ const gate=point(65,49)
 const tents=point(3,4)
 const bellApproach=point(-4.2,56.15)
 const west=point(-12,32),east=point(12,32)
+const posts=[point(-8,31),point(8,31),point(-5,28),point(6,28)]
+const reserves=[point(-4,6),point(4,6),point(-4,3),point(4,3)]
 
 // The cross street runs through three districts. Both assignments matter:
 // the scout knows the signal and the dispatch names the approaching column.
@@ -65,6 +67,18 @@ export class Raid extends Battle {
       Object.assign(fighter,{story:true,shelter,clear:stage===6,yaw:0})
       return fighter
     })
+    // The two pairs hold the crossing on both return trips. Keep losses
+    // and positions on retry, including a team still running up the road.
+    const saved=this.splits.at(-1)?.defenders
+    this.defenders=posts.map((post,i)=>{
+      const pos=saved?.[i] || (stage?post:reserves[i])
+      const fighter=this.add('ally',pos.x,pos.d,1)
+      fighter.hp=pos.hp??100
+      if(!fighter.hp) fighter.down=1
+      fighter.yaw=pos.yaw??0
+      fighter.guardPoint=stage?post:reserves[i]
+      return fighter
+    })
     this.start()
     this.p.yaw=this.choosingSide?0:bearing(this.p,this.marker)
     spaceActors(this)
@@ -111,7 +125,7 @@ export class Raid extends Battle {
   get hint(){
     if(this.noticeUntil>this.clock) return this.notice
     if(this.stage===0 && !this.openingCover && this.fighting){
-      return this.hits?'One more hit for covering fire':'Land two hits or mark a soldier with X for squad fire'
+      return this.hits?'One more hit to launch the advance':'Mark a soldier with X or land two hits to start the advance'
     }
     if(this.choosingSide) return 'West · Rescue a rifleman first    /    East · Catch the smaller escort'
     if(this.stage===2 && this.fighting) return 'Aim at a soldier · B to flank · X for squad fire'
@@ -164,7 +178,14 @@ export class Raid extends Battle {
     this.crossed=false
     this.noticeUntil=0
     switch(this.stage){
-      case 0: this.patrol(point(0,19),0,1,6); break
+      case 0:
+        this.patrol(point(0,19),0,1,6)
+        for(const side of [-1,1]){
+          for(const a of this.patrol(point(side*9,32),side,0,2)){
+            a.guardPoint=point(a.x,a.d)
+          }
+        }
+        break
       case 2:
         this.patrol(point(this.first*25,32),-this.first,0,6)
         this.coverFire(4)
@@ -194,6 +215,7 @@ export class Raid extends Battle {
   advanceStage(){
     const split={position:point(this.p.x,this.p.d),seconds:this.runTime-this.checkpointTime,
       shots:this.shots,hits:this.hits,title:this.objectiveTitle}
+    split.defenders=this.defenders.map(({x,d,hp,yaw})=>({x,d,hp,yaw}))
     if(this.stage===5) split.stopped=this.stopped
     if(this.onAssignment){
       split.side=this.side
@@ -282,10 +304,17 @@ export class Raid extends Battle {
     if(this.contact.side) this.contact.down=Math.max(0,this.contact.down-1.4*dt)
     if(this.onAssignment) return this.assignment(dt,input)
     if(this.stage===0 || this.stage===2){
-      if(!this.stage && !this.openingCover && (this.hits>=2 || this.ordered)){
-        this.openingCover=true
-        this.coverFire(5)
-        this.tell('Squad covering you · Sprint to the crossroads')
+      if(!this.stage){
+        if(!this.openingCover && (this.hits>=2 || this.ordered || !this.fighting)){
+          this.openingCover=true
+          this.coverFire(5)
+          this.tell('Rifles advancing · Push up the road')
+        }
+        // One fighter on each shoulder covers the first pair until
+        // Jun-seo breaks past the tents, even on a sprint without firing.
+        for(const [i,fighter] of this.defenders.entries()){
+          if(this.p.d>11 || (this.openingCover && i<2)) fighter.guardPoint=posts[i]
+        }
       }
       if(distance(this.p,junction)<4) this.advanceStage()
     }else if(this.stage===4){
