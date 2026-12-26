@@ -104,7 +104,7 @@ for(const [index,c] of chapters.entries()){
     if(!seen.has(m.stage)){
       seen.add(m.stage)
       const restored=new Mission(field,index,()=>{},save)
-      assert.equal(restored.objective,step)
+      assert.deepEqual(restored.objective,step)
       assert.equal(restored.kind,m.kind)
       if(step.waves){
         const unprotected=new Mission(field,index,()=>{},save)
@@ -273,6 +273,8 @@ const march=new Mission(build(1),1,()=>{},null,[...retry.invited])
 assert.ok(march.tags.cloth.flag&&march.tags.rice.flag)
 assert.equal(crowd.tags.cloth,undefined)
 march.skip()
+// Let Min-jae walk into the procession before placing Jun-seo beside him.
+for(let frame=0;frame<240;frame++) march.update(1/60,idle)
 Object.assign(march.p,{x:0,d:11})
 march.interact()
 for(let frame=0;frame<70;frame++) march.update(1/60,{...idle,fire:true})
@@ -381,7 +383,7 @@ for(const hz of [24,60,120]){
   for(const savedFighter of [true,false]){
     for(const stopSignal of [true,false]){
       const calls=[]
-      const battle=new Mission(pass,5,(event,a)=>{if(event==='call') calls.push(a)},
+      const battle=new Mission(pass,5,(event,a)=>{if(event==='signal') calls.push(a)},
         {stage:7,pose:[-.2,32,Math.PI,0],savedFighter})
       for(const enemy of battle.alive) enemy.hp=0
       for(let frame=0;frame<3*hz && battle.round===1;frame++) battle.update(1/hz)
@@ -943,7 +945,8 @@ for(const [index,stage,pose,ids] of [
   [1,1,[0,18,0,0],['friend']],
   [2,0,[0,0,0,0],['cell0','cell1','cell2','cell3','cell4','cell5','cell6']],
   [3,0,[0,39,Math.PI,0],['shop']],
-  [4,0,[0,0,0,0],['mentor','lee','scout']],
+  [4,0,[0,0,0,0],['mentor','lee']],
+  [4,1,[0,2,0,0],['scout']],
   [6,7,[1,45,0,0],['survivor']]
 ]){
   const scene=new Mission(build(index),index,()=>{},{stage,pose})

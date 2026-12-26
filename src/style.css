@@ -26,6 +26,7 @@ main:empty{display:none}
 main article{min-width:0;margin:auto 0;animation:reveal .6s ease-out}
 .arrival{justify-content:center;background:radial-gradient(ellipse at 50% 100%,#273543bd,#080e15f5 80%),url(/grain.png)}
 .arrival article{text-align:center;animation:none}
+.arrival p{max-width:49ch;margin:1.1em auto 0;font-size:clamp(17px,2.4vh,26px);line-height:1.45;text-wrap:balance}
 .arrival small{text-transform:uppercase;letter-spacing:.28em;color:var(--gold)}
 .arrival h2{font:500 clamp(32px,6vh,72px)/1.15 var(--serif);margin-top:.3em}
 @keyframes reveal{from{opacity:0;transform:translateY(6px)}}

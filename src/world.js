@@ -1,6 +1,7 @@
 import {Field,random,point} from './field.js'
 import {graniteSolid} from './coverGranite.js'
 import {cellFront,gateHardware} from './cellBlock.js'
+import {supplyCases,tentSupplies,kettleRig,hearth,passBridge} from './camp.js'
 import {countryside,halfSize,coveredRoof,marketStand,doorstep} from './districts.js'
 
 export const alarmBell=point(-4.8,57)
@@ -34,7 +35,7 @@ function corridorShot(x,d,y,vx,vd,vy,limit,impact){
 }
 
 // The collision map and the static art share this single plan.
-export function build(index, art) {
+export function build(index, art, barricades=false) {
   const prison=index===2, home=index===0||index===3, street=index===1
   const burnt=index===3||index===6, forest=index===4||index===5
   const field=prison?new Field(3.8,36):new Field(halfSize,32+halfSize,32-halfSize)
@@ -63,6 +64,8 @@ export function build(index, art) {
   function crate(x,d,n=1){
     field.block(x,d,1.6,1.1,n*.9,n===1,'wood')
     shadow(x,d,2.9,2.3)
+    if(!art) return
+    if(forest) return supplyCases(art,x,d,n)
     for(let i=0;i<n;i++){
       const y=.45+i*.9
       for(let row=-2;row<=2;row++){
@@ -577,19 +580,19 @@ export function build(index, art) {
     art?.tree(x,d,s,pine,earlyBloom)
     shadow(x,d,3.6*s,3.6*s)
   }
-  function campTent(x,d){
+  function campTent(x,d,kind,canvas,flap){
     field.block(x,d,4.2,4.6,2.3,false,'canvas')
     shadow(x,d,6,6)
     for(const side of [-1,1]){
-      art?.shape('tent',x+side*1.079,1.174,d,4.779,3.204,2,0xd8be89,side*Math.PI/2,-.743)
+      art?.shape('campCanvas',x+side*1.079,1.174,d,4.779,3.204,2,canvas,side*Math.PI/2,-.743)
       for(const offset of [-2.26,0,2.26]){
         timber(x+side*1.08,1.139,d+offset,3.212,.064,.083,wood,0,0,-side*.827)
         pole(x+side*2.195,.137,d+offset,.081,.31,.081,wood,0,0,-side*.156)
         for(let k=0;k<3;k++) pole(x+side*2.197,.164+k*.027,d+offset,.103,.024,.103,0xd6b070)
       }
-      art?.shape('tentEnd',x,1.16,d+side*2.294,4.216,2.321,.58,side===1?0x9e865a:0xb29561)
+      art?.shape('tentEnd',x,1.16,d+side*2.294,4.216,2.321,.58,canvas)
       if(side<0){
-        art?.shape('tentEnd',x,.891,d-2.317,1.777,1.78,.22,0x231d19)
+        art?.shape('tentEnd',x,.891,d-2.317,1.777,1.78,.22,flap)
         for(const sign of [-1,1]){
           pole(x+sign*.448,.896,d-2.347,.103,2.027,.082,0xc9b17f,0,0,.464*sign)
           for(let j=-1;j<=1;j++) pole(x+sign*(.448-j*.296),.896+j*.592,d-2.347,.132,.071,.13,beam,0,0,.464*sign)
@@ -598,13 +601,7 @@ export function build(index, art) {
       pole(x,1.18,d+side*2.39,.092,2.52,.092,beam)
     }
     timber(x,2.34,d,.13,.12,5.15,wood)
-    for(let j=0;j<2;j++){
-      art?.shape('quilt',x-1.812,.104+j*.166,d-2.642,.572,.194,.498,0x807454,j*.215)
-    }
-    art?.shape('basket',x+1.774,0,d-2.634,.447,.382,.448,0xbc9962)
-    art?.shape('rice',x+1.774,.372,d-2.634,.391,.104,.389,0xcfb493)
-    jar(x-1.24,d-2.82,.84)
-    for(let i=0;i<5;i++) pole(x+.8+i*.14,.12,d-2.87,.17,1,.17,wood,0,1.57)
+    if(art) tentSupplies(art,x,d,kind,jar)
   }
   function mountainPass(){
     const rng=random(218)
@@ -637,14 +634,7 @@ export function build(index, art) {
       }
     }
     // A timber crossing above the pass is visible on the way back down.
-    for(const side of [-1,1]){
-      timber(0,6.15,17+side*.84,23,.36,.28,beam)
-      timber(side*7.5,4.16,17,6,.41,.52,wood,0,0,-side*.74)
-      timber(side*9.36,3.1,17,.48,6.2,.54,beam)
-      for(let i=-10;i<=10;i+=2) timber(i,6.9,17+side*.89,.12,1.32,.12,beam)
-      timber(0,7.49,17+side*.89,22,.12,.13,wood)
-    }
-    for(let i=-32;i<=32;i++) timber(i*.34,6.39,17,.326,.14,2.28,i%3?wood:beam)
+    if(art) passBridge(art)
 
     // A pair of lamps under the eaves marks the exit through the mist.
     const gate=74
@@ -842,13 +832,23 @@ export function build(index, art) {
       }
     }
     if(index===4){
-      campTent(-7,5)
-      campTent(7.4,7)
-      campTent(8.6,13)
+      // Stagger the breastworks on the two cross streets. Leave the centre
+      // lane open to the courier, with vaultable cases at either shoulder.
+      if(barricades){
+        for(const side of [-1,1]){
+          for(const [x,d] of [[17,30],[27,34],[39,30],[51,34],[61,30]]){
+            crate(side*x,d)
+            crate(side*x,d+Math.sign(d-32)*1.1,2)
+          }
+        }
+      }
+      campTent(-7,5,'kitchen',0xd6bb8b,0x72593f)
+      campTent(7.4,7,'bedding',0x708089,0x444955)
+      campTent(8.6,13,'stores',0xa69f74,0xb99664)
       for(const d of [3,38]){
         for(const side of [-1,1]) pole(-2+side*.72,.65,d,.075,1.63,.075,wood,0,0,side*.22)
         timber(-2,1.31,d,2.12,.08,.09,beam)
-        pole(-2,1.08,d,.026,.45,.026,0x292425)
+        if(art) kettleRig(art,-2,d)
         art?.shape('bowl',-2,.637,d,.691,.361,.691,0x372e27)
         pole(-2,1,d,.71,.055,.71,0x514946)
         art?.shape('broth',-2,1.029,d,.621,.01,.621,0xdaaa72)
@@ -871,7 +871,11 @@ export function build(index, art) {
       for(let i=0;i<5;i++){
         timber(-2+.08*Math.sin(i*3),.05+i*.022,d,.089,.086,.86,0x39261c,i*1.3)
       }
-      for(let i=0;i<9;i++) rock(-2+Math.sin(i*.7)*.68,.1,d+Math.cos(i*.7)*.68,.34,.3,.32,0x4c443c)
+      if(forest){
+        if(art) hearth(art,-2,d)
+      }else{
+        for(let i=0;i<9;i++) rock(-2+Math.sin(i*.7)*.68,.1,d+Math.cos(i*.7)*.68,.34,.3,.32,0x4c443c)
+      }
     }
     if(index===6){
       for(const [x,d] of [[-8,6],[9,13],[8,27],[-10,35],[-9,53],[9,63]]){

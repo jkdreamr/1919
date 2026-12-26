@@ -1558,6 +1558,7 @@ function trouserBend(geometry){
 // foot follows half a cycle later. Distances here are in rig space.
 const smooth = THREE.MathUtils.smoothstep
 const blend = THREE.MathUtils.lerp
+const clamp = THREE.MathUtils.clamp
 function gaitProfile({height,phase,skirt}){
   return {height,phase,reach:(skirt?.93:1)*(.983+.036*sin(phase))}
 }
@@ -1594,9 +1595,196 @@ function plant(limb,travel,x,z,airborne,stride){
   limb.planted=airborne===0 && stride>.04
 }
 
+// Fighters keep the supporting boot fixed through braking and aiming.
+// Re-express both contacts before deciding which foot can step to reset
+// the firing stance. The walk clock alone stops mid-step at a halt.
+function combatContacts(footing,build){
+  const {travel,dt,duck,fresh}=footing
+  const {dx=0,dz=0,turn=0,spin=0}=travel
+  // At a pivot the boots travel farther around the hips than the root.
+  // Keep the swing going through isolated collision/spacing ticks with
+  // zero displacement. Repeatedly restarting a reset lifts both boots.
+  const distance=Math.hypot(dx,dz)
+  const moving=distance>dt*Math.max(.04,.22*Math.abs(spin))
+  footing.across=moving?dx/distance:travel.across??0
+  footing.forward=moving?dz/distance:travel.forward??1
+  footing.pause=moving?0:(fresh?1:footing.pause+dt)
+  footing.moving=footing.pause<.025
+  const lead=clamp(-spin*.07,-.5,.5)
+  let free=true, candidate, worst=1
+  for(const boot of footing.feet){
+    const {side}=boot
+    const width=side*(.172+.045*duck)*build
+    const depth=side>0 ? .12 : -.12+.125*duck
+    const yaw=side>0 ? .03+.19*duck : -.425-.13*duck
+    if(fresh){
+      boot.x=width
+      boot.z=depth
+      boot.toeOut=yaw
+      boot.lift=boot.pitch=0
+      boot.resetStep=null
+    }else if(dt){
+      const x=boot.x,z=boot.z
+      boot.x=x*cos(turn)+z*sin(turn)-dx
+      boot.z=z*cos(turn)-x*sin(turn)-dz
+      boot.toeOut+=turn
+    }
+    if(footing.moving){
+      boot.resetStep=null
+      continue
+    }
+    // Land just ahead of a fast pivot so the knee can follow through.
+    boot.homeX=width*cos(lead)+depth*sin(lead)
+    boot.homeZ=depth*cos(lead)-width*sin(lead)
+    boot.homeYaw=yaw+lead
+    if(boot.lift>.002 && boot.resetStep===null) boot.resetStep=.35
+    if(boot.resetStep!==null) free=false
+    const error=Math.max(Math.hypot(boot.x-boot.homeX,boot.z-boot.homeZ)/.075,
+      Math.abs(boot.toeOut-boot.homeYaw)/.43)
+    if(error>worst){
+      worst=error
+      candidate=boot
+    }
+  }
+  if(free && candidate) candidate.resetStep=0
+}
+
+function combatPlant(boot,x,z,yaw,lift,airborne,footing){
+  const {moving,dt,fresh}=footing
+  let weight=0
+  if(!moving && boot.resetStep!==null){
+    const p=boot.resetStep
+    const next=Math.min(1,p+dt*6.3)
+    // Interpolate the remaining distance so a moving target during
+    // the step still reaches zero error at touchdown.
+    weight=1-smooth(1-next,0,1)/smooth(1-p,0,1)
+    lift=.048*sin(PI*next)**2
+    x=boot.homeX
+    z=boot.homeZ
+    yaw=boot.homeYaw
+    boot.resetStep=next===1?null:next
+  }else if(moving){
+    // Push off before translating the boot. Bound the speed at which
+    // an interrupted swing can catch up to a new direction of travel.
+    const swingSpeed=Math.max(6.5,2.55*(footing.travel.speed??0))
+    const speed=blend(.22,swingSpeed,smooth(Math.max(lift,boot.lift),.001,.008))
+    const gap=Math.hypot(x-boot.x,z-boot.z)
+    // A cut may force an early toe-off. Let that foot recover towards
+    // the next strike instead of dragging the extended leg behind.
+    const recovery=airborne===0?smooth(boot.lift,.004,.055):0
+    weight=fresh?1:Math.min(Math.max(smooth(airborne,0,.46),recovery),dt*speed/Math.max(.001,gap))
+  }else lift=0
+  // Allow crossover on lateral steps and runs. Restore firing stance
+  // more slowly on the supporting side than on the unweighted side.
+  const cross=Math.max(smooth(footing.travel.speed??0,2.25,3.12),smooth(Math.abs(footing.heading),.22,.78))
+  const inside=.047-.31*cross
+  const target=blend(boot.x,x,weight)
+  const correction=dt*blend(.96,2.8,smooth(boot.lift,0,.025))
+  boot.x=target+boot.side*clamp(inside-boot.side*target,0,correction)
+  boot.z=blend(boot.z,z,weight)
+  const turn=fresh || !moving?PI:dt*11
+  boot.toeOut=clamp(boot.toeOut+clamp((yaw-boot.toeOut)*weight,-turn,turn),-1.65,1.65)
+  boot.lift=clamp(lift,boot.lift-2.2*dt,boot.lift+2.2*dt)
+}
+
+// Resolve a close pass at the sole midpoints. Move the lighter foot
+// around the supporting one, sharing the correction during double support.
+function separateBoots(footing,build){
+  const [a,b]=footing.feet
+  const dx=b.x-a.x+.046*build*(sin(b.toeOut)-sin(a.toeOut))
+  const dz=b.z-a.z+.046*(cos(b.toeOut)-cos(a.toeOut))
+  const span=Math.hypot(dx,dz)
+  if(span<.16){
+    const share=(a.lift+.0001)/(a.lift+b.lift+.0002)
+    const push=Math.min(.16-span,footing.dt*5)/Math.max(.001,span)
+    a.x-=push*dx*share
+    a.z-=push*dz*share
+    b.x+=push*dx*(1-share)
+    b.z+=push*dz*(1-share)
+  }
+}
+
+// Toe clearance dips as the feet pass, then rises before heel contact.
+function clearance(airborne,run){
+  const lift=sin(PI*airborne)**2
+  return lift*(.198-.145*lift+.041*cos(PI*airborne)+(.33-.178*lift)*run)
+}
+
 // Roll about the end of the sole touching the ground. The ankle travels
 // around that point in both Y and Z, including during heel strike.
-function footPath(limb,phase,stride,run,travel,shift,style,bend,stance){
+function ankleTarget(limb,boot,build,shift){
+  const {leg}=limb
+  const {pitch,toeOut}=boot
+  const rocker=pitch>0?.172:-.08
+  const pitchSin=sin(pitch),pitchCos=cos(pitch)
+  const pivot=.075*pitchSin+rocker*(1-pitchCos)
+  limb.dx=(boot.x-leg.position.x*build-shift)/build+pivot*sin(toeOut)
+  limb.dz=boot.z-leg.position.z+pivot*cos(toeOut)
+  limb.dy=.075*pitchCos+rocker*pitchSin+boot.lift
+  // A small reserve prevents the knee snapping straight at full reach.
+  return limb.dy-leg.position.y+Math.sqrt(Math.max(.01,.762**2-limb.dx**2-limb.dz**2))
+}
+
+// Preserve the original pelvis trajectory for the head hit volume and rifle.
+// Roll up onto the toe before allowing a planted foot to yield at full reach.
+function fitContact(limb,height,build,shift,footing){
+  const {boot}=limb
+  limb.leg.position.z-=.061*limb.side*footing.heading
+  const limit=13*footing.dt
+  const previous=boot.pitch
+  boot.pitch=clamp(footing.moving?boot.roll:0,previous-limit,previous+limit)
+  const excess=height-ankleTarget(limb,boot,build,shift)
+  if(excess>0 && boot.pitch<.83 && boot.pitch>-.44){
+    const forward=limb.dx*sin(boot.toeOut)+limb.dz*cos(boot.toeOut)
+    if(boot.pitch<0 && forward>.025){
+      boot.pitch=Math.max(-.44,previous-limit,boot.pitch-excess/.085)
+    }else{
+      boot.pitch=Math.min(.83,previous+limit,boot.pitch+excess/.16)
+    }
+    ankleTarget(limb,boot,build,shift)
+  }
+  limb.pitch=boot.pitch
+  limb.toeOut=boot.toeOut
+  let y=height+limb.leg.position.y-limb.dy
+  const span=Math.hypot(limb.dx,limb.dz)
+  // If a reversal takes the ground out of reach, break contact early
+  // at running speed. Limit both the release rate and the free height.
+  const reach=Math.sqrt(Math.max(.01,.763**2-span**2))
+  if(footing.moving && footing.travel.speed>1.65 && y>reach && boot.lift<.1){
+    const rise=Math.min(y-reach,.1-boot.lift,footing.dt*1.8)
+    limb.dy+=rise
+    boot.lift+=rise
+    y-=rise
+  }
+  const radius=Math.sqrt(Math.max(.001,.763**2-y**2))
+  if(span>radius){
+    const scale=radius/span
+    boot.x+=limb.dx*(scale-1)*build
+    boot.z+=limb.dz*(scale-1)
+    limb.dx*=scale
+    limb.dz*=scale
+  }
+}
+
+function stepRoll(p,support,airborne,run){
+  const push=smooth(p,support*(.65-.16*run),support)
+  const recovery=smooth(airborne,.12,.8)
+  const heel=1-smooth(p,0,.09)
+  return ((.61+.26*run)*push*(1-recovery)
+    +(.14+.2*run)*sin(PI*airborne)*(1-recovery)-(.235-.096*run)*(heel+recovery))
+}
+
+function stepDistance(p,length,support,airborne,strike,limit){
+  // Flat stance travels back exactly one metre per metre of root motion.
+  // Swing matches that velocity at both ends, then brings the heel through.
+  const swing=THREE.MathUtils.smootherstep(airborne,0,1)
+  // Keep the terminal swing within reach on long running strides.
+  const drift=length*(1-support)*(airborne-swing)
+  const follow=drift/Math.sqrt(1+(drift/limit)**2)
+  return length*(support*(strike+swing)-Math.min(p,support))-follow
+}
+
+function footPath(limb,phase,stride,run,travel,shift,style,bend,stance,footing){
   const {side,leg}=limb
   const {build,skirt}=style
   const p=phase-Math.floor(phase)
@@ -1605,45 +1793,48 @@ function footPath(limb,phase,stride,run,travel,shift,style,bend,stance){
   const across=travel?.across??0
   const support=Math.min(.595-.186*run,(.735+.082*run)/Math.max(.1,length))
   const airborne=Math.max(0,(p-support)/(1-support))
-  const push=smooth(p,support*(.65-.16*run),support)
-  const recovery=smooth(airborne,.12,.8)
-  const heel=1-smooth(p,0,.09)
-  const angle=stride*forward*((.61+.26*run)*push*(1-recovery)
-    +(.14+.2*run)*sin(PI*airborne)*(1-recovery)-(.235-.096*run)*(heel+recovery))
-  const rocker=angle>0?.172:-.08
-  const pitchSin=sin(angle),pitchCos=cos(angle)
-  const pivot=.075*pitchSin+rocker*(1-pitchCos)
-  // Toe clearance dips as the feet pass, then rises before heel contact.
-  const lift=sin(PI*airborne)**2
-  const clearance=lift*(.198-.145*lift+.041*cos(PI*airborne)+(.33-.178*lift)*run)
-  // Flat stance travels back exactly one metre per metre of root motion.
-  // Swing matches that velocity at both ends, then brings the heel through.
-  const swing=THREE.MathUtils.smootherstep(airborne,0,1)
-  // Keep the terminal swing within reach on long running strides.
-  const drift=length*(1-support)*(airborne-swing)
-  const follow=drift/Math.sqrt(1+(drift/(.112-.022*run))**2)
-  const travelZ=length*(support*(.421-.045*run+swing)-Math.min(p,support))-follow
+  const travelZ=stepDistance(p,length,support,airborne,.421-.045*run,.112-.022*run)
   const lead=cos(tau*phase)*stride
   leg.position.z=(.015+.008*run)*lead
   leg.position.y=.014*bend+.009*stride*sin(tau*phase)
   const width=side*(blend(skirt?.009:.021,-.018-.012*run,stride)+.162*Math.abs(across)*stride+.062*stance)
   const hipX=leg.position.x*build
-  plant(limb,travel,hipX+width*build+travelZ*across,travelZ*forward+side*.12*stance,airborne,stride)
-  const toeOut=side*(.105-.062*stride)+limb.turn-(side<0?.32:.075)*stance
-  limb.x=side*THREE.MathUtils.clamp(side*limb.x,.057*build,.345)
-  limb.dx=(limb.x-hipX-shift)/build+pivot*sin(toeOut)
-  limb.dz=limb.z-leg.position.z+pivot*cos(toeOut)
-  limb.dy=.075*pitchCos+rocker*pitchSin+stride*clearance
-  limb.pitch=angle
-  limb.toeOut=toeOut
-  // A small reserve prevents the knee snapping straight at full reach.
-  return limb.dy-leg.position.y+Math.sqrt(Math.max(.01,.762**2-limb.dx**2-limb.dz**2))
+  const z=travelZ*forward+side*.12*stance
+  plant(limb,travel,hipX+width*build+travelZ*across,z,airborne,stride)
+  limb.x=side*clamp(side*limb.x,.057*build,.345)
+  const yaw=side*(.105-.062*stride)-(side<0?.32:.075)*stance
+  limb.toeOut=yaw+limb.turn
+  limb.pitch=stride*forward*stepRoll(p,support,airborne,run)
+  limb.lift=stride*clearance(airborne,run)
+  if(footing){
+    // Fast lateral travel becomes a crossover run. Turn the knees and
+    // stagger the tracks fore and aft so the swinging boot clears its mate.
+    const lateral=footing.lateral
+    const cross=lateral*lateral
+    const contact=Math.min(support,(.812-.12*cross)/Math.max(.1,length))
+    const air=Math.max(0,(p-contact)/(1-contact))
+    const distance=stepDistance(p,length,contact,air,.42-.03*run,.092)
+    const lane=hipX+side*build*(.02+.062*stance-.025*stride+.098*Math.abs(lateral))
+    // Aim the late swing along actual displacement. Smoothed gait
+    // direction lags by most of a step on a tight corner.
+    const prediction=smooth(air,.25,.78)*.7
+    const x=lane+distance*blend(across,footing.across,prediction)
+    const depth=distance*blend(forward,footing.forward,prediction)+side*(.12*stance-.15*footing.heading)
+    const lift=stride*clearance(air,run)*(1-.34*cross)
+    limb.boot.roll=stride*(forward+lateral*footing.heading)*stepRoll(p,contact,air,run)
+    combatPlant(limb.boot,x,depth,yaw+1.04*footing.heading,lift,air,footing)
+  }
+  return ankleTarget(limb,limb,build,shift)
 }
 
 const ankleRotation=new THREE.Quaternion()
 const soleRotation=new THREE.Euler()
-function stridePose(limb,hipHeight,seated,fall,staticSpread){
-  const {leg,shin,foot,side,dx,dz}=limb
+function stridePose(limb,hipHeight,seated,fall,staticSpread,outward=0){
+  const {leg,shin,foot,side}=limb
+  // Solve in the knee plane, then rotate it back about the hip.
+  const c=cos(outward),s=sin(outward)
+  const dx=limb.dx*c-limb.dz*s
+  const dz=limb.dz*c+limb.dx*s
   const y=hipHeight+leg.position.y-limb.dy
   const vertical=Math.hypot(y,dx)
   const thigh=.41, calf=.355
@@ -1652,7 +1843,7 @@ function stridePose(limb,hipHeight,seated,fall,staticSpread){
   const knee=Math.acos((distance**2-thigh**2-calf**2)/(2*thigh*calf))
   const pitch=-Math.atan2(dz,vertical)-hipAngle
   const spread=(staticSpread??Math.atan2(dx,y))+side*(.123*fall+.52*seated)
-  leg.rotation.set(blend(pitch,side*.028,fall)-1.09*seated,0,spread,'ZXY')
+  leg.rotation.set(blend(pitch,side*.028,fall)-1.09*seated,outward,spread,outward?'YZX':'ZXY')
   shin.rotation.x=knee*(1-fall)+2.22*seated
   if(staticSpread!==undefined || seated>.001 || fall>0){
     foot.rotation.set(limb.pitch-pitch-knee+.39*seated+.16*fall,limb.toeOut,-spread*(1-seated)*(1-fall))
@@ -1664,7 +1855,7 @@ function stridePose(limb,hipHeight,seated,fall,staticSpread){
   }
 }
 
-function gaitPose(limbs,style,cycle,stride,run,travel,shift,seated=0,fall=0,bend=0,crouch=0,stance=0){
+function gaitPose(limbs,style,cycle,stride,run,travel,shift,seated=0,fall=0,bend=0,crouch=0,stance=0,footing){
   // Keep the original stance for meals, kneeling and idle work. Skip
   // both footprint tracking and swing calculations for stationary crowds.
   if(stride<.001 && !stance){
@@ -1686,15 +1877,30 @@ function gaitPose(limbs,style,cycle,stride,run,travel,shift,seated=0,fall=0,bend
   const walkHeight=.811-.019*cos(2*(cycle-PI/2-.18))
   const runHeight=.777-.041*cos(2*(cycle-PI/2-.93))
   const desired=blend(.837,blend(walkHeight,runHeight,run),stride)-bend*.12-crouch
+  if(footing){
+    footing.lateral=(travel.across??0)*stride
+    // Backpedalling reverses the diagonal of the two tracks.
+    footing.heading=footing.lateral*clamp(1+2.7*(travel.forward??1),-1,1)
+    combatContacts(footing,style.build)
+  }
   let ceiling=Infinity
   for(const limb of limbs){
     const phase=gait+(limb.side<0?.5:0)
-    ceiling=Math.min(ceiling,footPath(limb,phase,stride,run,travel,shift,style,bend,stance))
+    ceiling=Math.min(ceiling,footPath(limb,phase,stride,run,travel,shift,style,bend,stance,footing))
   }
   const ease=Math.max(0,.019-Math.abs(desired-ceiling))
   const limited=Math.min(desired,ceiling)-ease*ease/(4*.019)
   const height=blend(desired,limited,Math.max(stance,smooth(stride,0,.32)))
-  for(const limb of limbs) stridePose(limb,height,seated,fall)
+  if(footing) separateBoots(footing,style.build)
+  // Open the knee planes as the feet cross or sink into cover.
+  const crossed=footing?smooth(footing.feet[0].x-footing.feet[1].x,-.24,.1):0
+  const turnout=footing ? .08+.2*Math.abs(footing.lateral)+.44*footing.duck+.57*crossed : 0
+  const swivel=footing ? .84*footing.heading*(1-.38*crossed) : 0
+  for(const limb of limbs){
+    if(footing) fitContact(limb,height,style.build,shift,footing)
+    const open=footing?smooth(-limb.side*limb.dx,0,.23)*.45:0
+    stridePose(limb,height,seated,fall,undefined,swivel+limb.side*(turnout+open))
+  }
   return height
 }
 
@@ -2549,7 +2755,8 @@ function combatFall({root,body,torso,head,limbs,prop,rounds,style,impact,gait,fi
     const rocker=limb.pitch>0?.172:-.08
     const pivot=.075*sin(limb.pitch)+rocker*(1-cos(limb.pitch))
     return {
-      limb, toe, pitch:limb.pitch, lift:limb.dy-.075*cos(limb.pitch)-rocker*sin(limb.pitch),
+      limb, toe, kneeYaw:leg.rotation.y, pitch:limb.pitch,
+      lift:limb.dy-.075*cos(limb.pitch)-rocker*sin(limb.pitch),
       x:start.x+leg.position.x+limb.dx-pivot*sin(toe),
       z:start.z+leg.position.z+limb.dz-pivot*cos(toe),
       socket:leg.position.clone(), shoulder:upper.quaternion.clone(), cuff:lower.quaternion.clone(),
@@ -2649,7 +2856,8 @@ function combatFall({root,body,torso,head,limbs,prop,rounds,style,impact,gait,fi
       }
       // Turn the knee plane towards the boot as the thigh approaches
       // horizontal. This keeps the two-bone gait solver well conditioned.
-      const outward=Math.atan2(dx,Math.max(.24,dz))*smooth(dz,.12,.5)*smooth(down,0,.44)
+      const direction=Math.atan2(dx,Math.max(.24,dz))*smooth(dz,.12,.5)
+      const outward=blend(joint.kneeYaw,direction,smooth(down,0,.44))
       limb.dx=dx*cos(outward)-dz*sin(outward)
       limb.dz=dz*cos(outward)+dx*sin(outward)
       limb.pitch=pitch
@@ -3326,9 +3534,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       for (const s of [-1,1]) gift.line(brass,[0,.159,0],[s*.044,.046,0],.004)
       pouch=gift.mesh(lower, material, 'Eun-ji’s pouch', 0,-.493,.012)
     }
-    return { upper, lower, arm, poseSleeve, leg, shin, foot, side, pouch }
+    const boot=armed?{side}:null
+    return { upper, lower, arm, poseSleeve, leg, shin, foot, side, pouch, boot }
   })
   let bowl, spoon, overcoat
+  const footing=armed?{feet:limbs.map(limb=>limb.boot)}:null
   const {prop,tip,bolt,rounds}=armed?fieldRifle(torso,material,cache):{}
   if(role==='lee'){
     const wool=new Batch()
@@ -3401,6 +3611,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       // Scripted casualties and the reverse animation when helping a
       // fighter up have no impact direction and use the original pose.
       if(armed && !alive){
+        footing.travel=null
         falling??=combatFall({root,body,torso,head,limbs,prop,rounds,style,impact,gait,field,
           hemSwing,neckShift,expression})
         falling(down)
@@ -3557,7 +3768,16 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const crouch=(impact && impact.height<.9?.23:.157)*collapse+.035*pain*live+(armed?.49:.37)*duck+.056*lowHit
       +stance*(.017+.032*brace+.009*absorb)+.013*brace*stride
     const transfer=(.032-.02*sprint)*stride*sin(cycle-1.53)
-    const hipHeight=gaitPose(limbs,style,cycle,stride,sprint,gait,shift+transfer,sit,fall,bendAtWaist,crouch,stance)
+    const stepping=footing && gait && alive && !fall && sit<.001
+    if(footing){
+      // Visibility changes and checkpoint replays can reuse the rig.
+      footing.fresh=footing.travel!==gait || frameTime>=.18 || frameTime<0
+      footing.travel=stepping?gait:null
+      footing.dt=elapsed
+      footing.duck=duck
+    }
+    const hipHeight=gaitPose(limbs,style,cycle,stride,sprint,gait,shift+transfer,sit,fall,bendAtWaist,crouch,stance,
+      stepping?footing:null)
     body.rotation.x = -PI / 2 * fall+.12*recoil
     const pelvis=hipHeight*cos(body.rotation.x)+.157*fall-.52*sit*live
     const ground=stanceFloor(root,gait)*(1-sit)*live

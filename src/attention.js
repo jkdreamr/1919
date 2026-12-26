@@ -25,6 +25,7 @@ function eyes(a){
 // cross the bars of their own cell, but not the solid partitions between cells.
 export function canSee(game,a,b){
   if(!b || b.hidden || !b.hp) return false
+  if(b.cellD!=null && a.cellD==null) return canSee(game,b,a)
   let from=a
   if(a.cellD!=null){
     if(b.cellD!=null || a.x===b.x) return false
@@ -34,6 +35,15 @@ export function canSee(game,a,b){
     from={x,d}
   }
   return game.field.visible(from,b,eyes(a),eyes(b))
+}
+
+// Use the actor's current post, including a moving merchant's hands.
+// A clear view over a counter need not mean a clear path for the paper.
+export function withinReach(game,person,range=1.9){
+  const {p,field}=game
+  return !p.jump && !p.slide && distance(p,person)<range &&
+    Math.cos(bearing(p,person)-p.yaw)>.1 && canSee(game,p,person) &&
+    field.visible(p,person,p.y-.35,1.05)
 }
 
 // Decisions are infrequent. Recheck the chosen glance after movement so
@@ -128,10 +138,11 @@ function consider(a,people,game,path){
   const fatigue=clamp((clock-a.lastBreak)/18,0,1)
   const recent=clamp(1-(clock-a.lookedAt)/3,0,1)
   const exchange=game.exchange
-  const speaker=game.speaker || (exchange?.answered?exchange.b:exchange?.a)
+  const speaking=game.playerTalking?p:game.speaker
+  const speaker=speaking || (exchange?.answered?exchange.b:exchange?.a)
   // A passing conversation is less salient than a story line. Workers
   // with occupied hands are less likely to turn away from their task.
-  const earshot=game.speaker?1:.38+.56*a.curiosity
+  const earshot=speaking?1:.38+.56*a.curiosity
   const voice=speaker!==a?earshot*nearby(speaker,8):0
   const waiting=(a===game.contact || a===game.flank) && !game.signaled && game.front.prop!=='aid'
   const canCall=waiting && range<19 && !(clock<a.callAgain) && facing(p)>.14 && canSee(game,a,p)

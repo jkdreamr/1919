@@ -175,7 +175,7 @@ export const chapters=[
         'Shopkeeper|둘 다 못 나왔어.|Neither of them came out.',
         'Shopkeeper|그 애가 내 이름을 써 줬어. 여기 봐.|She did teach me my name. Here.',
         'Shopkeeper|한 번 쓰고 나니 손이 잊질 않아.|I wrote it once. My hand remembers.'
-      ]),
+      ],'report'),
       approach('Follow the broken fence home',-2.6,16,['Jun-seo|어제 묶은 것 같은데.|Feels like we tied it yesterday.']),
       go('Look at the unfinished meal',-.72,.98,[],'meal'),
       go('Pick up the red pouch',1.8,2.25,[],'pouch'),
@@ -189,14 +189,14 @@ export const chapters=[
     intro:['Seong-ho|한준서. 스무 살. 농사 말고 또 뭘 할 줄 아나?|Han Jun-seo. Twenty. What do you do besides farming?',
       'Jun-seo|밥은 할 줄 압니다.|I can cook rice.','Dong-wook|합격이네.|You’re in.'],
     steps:[
-      go('Report to Seong-ho at the fire',-1.27,3,[
+      go('Report to Choi Seong-ho at the fire',-1.27,3,[
         'Seong-ho|저 웃는 녀석이 이동욱이다. 늘 저래.|The grinning one is Lee Dong-wook. He’s always like that.',
         'Dong-wook|안 웃으면 이가 부딪히거든.|If I stop smiling my teeth start chattering.',
         'Seong-ho|우리 정찰대가 아직 안 왔다. 같이 가자.|Our patrol hasn’t come back. Come with us.'
       ],'join'),
       approach('Meet the returning scout',1,9,[
         'Scout|마을에 군인들이 들어왔어요.|Soldiers have entered the village.'
-      ]),
+      ],'scouted'),
       fight('Hold the camp road',22,[5,6,7],['Dong-wook|내 손 좀 봐. 아직 떨려.|Look at my hands. Still shaking.']),
       go('Meet Seong-ho at the farmhouse',-4.4,19,[
         'Seong-ho|여기 살던 선생이 자네 얘길 하더군. 감옥에서 봤다고.|The schoolmaster who lived here knew you. From prison.',
@@ -265,7 +265,7 @@ export const chapters=[
       ],'defend'),
       roadDefense('Protect the families on the road',28,[6,7,6],['Survivor|아직 못 나온 사람들이 있어요.|There are still people inside.']),
       go('Search the ruined houses',-4.62,19,['Jun-seo|거기 누구 없어요?|Anyone there?']),
-      fight('Keep the road open',39,[7,8],['Seong-ho|저 집에 몇 명 남았다. 내가 가겠네.|There are a few left in that house. I’ll go.']),
+      fight('Keep the road open',39,[7,8],['Seong-ho|저 집에 몇 명 남았다. 내가 가겠네.|There are a few left in that house. I’ll go.'],'depart'),
       go('Help the injured man through the smoke',1.6,44.1,['Jun-seo|제 손 잡으세요.|Take my hand.'],'rescue'),
       roadDefense('Hold until the last family escapes',71,[6,7,7,7],['Jun-seo|최 선생님!|Mr Choi!'],'sacrifice'),
       go('Look for Seong-ho',4.56,49,[

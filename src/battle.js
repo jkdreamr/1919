@@ -1,5 +1,5 @@
 import {attention,onDuty} from './attention.js'
-import {maneuver,yieldLane} from './fighters.js'
+import {maneuver,recruit,yieldLane} from './fighters.js'
 import {bearing,chestDrop,clamp,distance,duckDrop,point,rifleHeight} from './field.js'
 
 const props = {
@@ -40,7 +40,7 @@ export class Battle {
     this.index=index
     this.emit=emit
     this.people=[]
-    this.p={...person('player',0,0,1),yaw:0,pitch:0,y:1.55,vy:0,jump:0,sprint:0,crouch:0,
+    this.p={...person('player',0,0,1),cooldown:0,yaw:0,pitch:0,y:1.57,vy:0,jump:0,sprint:0,crouch:0,
       pace:0,speed:0,lean:0,slide:0,landing:0,cover:0,turnLag:0,pitchLag:0}
     this.clock=0
     this.steps=0
@@ -85,6 +85,44 @@ export class Battle {
   }
   get aidProgress(){return this.signalTime || this.helpTime || (this.hold?this.hold/this.holdDuration:0)}
   get covering(){return this.clock<this.coverUntil && this.fighting}
+  directFire(){
+    if(this.index<4 || !this.fighting || this.handsBusy || this.clock<this.orderUntil) return
+    const {p}=this
+    let chosen, best=.105
+    for(const enemy of this.alive){
+      const range=distance(p,enemy)
+      const height=1.35-chestDrop(enemy)
+      if(enemy.hidden || range>36 || !this.field.visible(p,enemy,p.y,height)) continue
+      const angle=bearing(p,enemy)-p.yaw
+      const vertical=Math.atan2(height-p.y,range)-p.pitch
+      const error=Math.hypot(Math.atan2(Math.sin(angle),Math.cos(angle)),vertical*.6)
+      if(error<best){
+        best=error
+        chosen=enemy
+      }
+    }
+    this.orderUntil=this.clock+.8
+    this.orderStatus='Aim at a visible soldier'
+    if(!chosen) return
+    let responding=0
+    for(const a of this.people){
+      if(a.side!==1 || !a.hp || a.hidden || a.shelter || a===this.retreating || distance(a,p)>15) continue
+      if(distance(a,chosen)>30 || !this.field.visible(a,chosen,1.55,1.3-chestDrop(chosen))) continue
+      a.mind??=recruit(a)
+      a.mind.ordered=chosen
+      a.mind.decideAt=this.clock+.12*a.mind.tempo
+      responding++
+    }
+    if(!responding){
+      this.orderStatus='Squad has no clear view'
+      return
+    }
+    this.ordered=chosen
+    this.orderUntil=this.clock+4
+    this.orderStatus=responding===1?'One rifle on target':responding+' rifles on target'
+    this.emit('whistle')
+    this.report=point(p.x,p.d)
+  }
   coverFire(seconds){
     const squad=this.people.filter(a=>a.side===1 && a.hp)
     if(!squad.length) return false
@@ -171,7 +209,8 @@ export class Battle {
       const offset=(rank+.5)/size*2-1
       const x=offset*span+(Math.random()-.5)*1.8
       const direction=rear?-forward:forward
-      const line=rear?this.p.d+13*direction:entry
+      // Leave room for the first stride before the patrol becomes visible.
+      const line=rear?this.p.d+13.4*direction:entry
       const d=line+direction*(Math.random()*5+i%2*2)
       const pos=positions?.[i] || (reinforcements?this.reinforcement(x,d,direction):this.field.nearest(x,d))
       const a=this.add('enemy',pos.x,pos.d,-1)
@@ -535,7 +574,7 @@ export class Battle {
     if(this.locked) p.speed=p.slide=0
     p.slide=Math.max(0,p.slide-dt)
     const low=!!(input.crouch||p.slide||helping)
-    const running=input.run&&!input.aim&&!low&&moving>0
+    const running=!!input.run&&!input.aim&&!low&&moving>0
     const smooth=1-Math.exp(-dt*14)
     p.sprint+=(Number(running)-p.sprint)*smooth
     // Accelerate into a slide instead of dropping the head on the first tick.
@@ -599,6 +638,13 @@ export class Battle {
   tick(dt,input){
     const p=this.p
     this.clock+=dt
+    if(this.ordered && (!this.ordered.hp || this.clock>=this.orderUntil)){
+      if(!this.ordered.hp){
+        this.orderStatus='Target down'
+        this.orderUntil=this.clock+.65
+      }
+      this.ordered=null
+    }
     this.sinceHit+=dt
     if(this.sinceHit>4.4 && !this.pursuit) p.hp=Math.min(100,p.hp+dt*12)
     p.cooldown-=dt
@@ -613,7 +659,7 @@ export class Battle {
     const settle=Math.exp(-dt*(this.kind==='long'?13:18))
     p.turnLag=clamp(p.turnLag*settle+Math.atan2(Math.sin(turn),Math.cos(turn)),-.16,.16)
     p.pitchLag=clamp(p.pitchLag*settle+tilt,-.12,.12)
-    p.aim+=(Number(input.aim&&!this.reload&&!this.swap&&!this.handsBusy&&!!props[this.kind])-p.aim)*smooth
+    p.aim+=(Number(!!input.aim&&!this.reload&&!this.swap&&!this.handsBusy&&!!props[this.kind])-p.aim)*smooth
     this.movePlayer(dt,input)
     // Resume the interrupted motion when the hands return to the weapon.
     if(this.swap && !this.handsBusy){

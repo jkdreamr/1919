@@ -6,6 +6,7 @@ import {paintSlate,strokes} from './lesson.js'
 import {passCliffs,rainfall,rainCover,rainSurface} from './nature.js'
 import {spacing} from './districts.js'
 import {prisonFloor,prisonFinishes} from './prison.js'
+import {campFinishes} from './camp.js'
 
 export const looks=[
   // zenith, horizon, mist, ground, sun, sky light, sun strength, density
@@ -2330,6 +2331,7 @@ export class Art {
       blossom,oldBlossom:blossom,oldPine:pine,oldPineBark:bark,
       shade,furrow:bed,gravel:chips,water,linen:fabric,leaves,pine,bowl,bark,pineBark:bark,oldBark:bark,oldLeaves:leaves,timber,plaster,granite,cobble:granite
     }
+    if(this.index===4) campFinishes(geometries,surfaces,this.tex)
     // Thin details already sit on a casting roof, façade or piece of furniture.
     const sheltered=new Set([paper,pane,paint,fruit,rice,broth,kimchi,porcelain,brass,fish,quilt,bowl,slate,herb,scroll,woven])
     if(this.index===2){
@@ -2372,7 +2374,8 @@ export class Art {
         const mesh=batch(geometries[name],surfaces[name]||mat,items,!['shade','water','gravel','furrow','litter','stalk','pan','lid'].includes(name),group)
         if(name==='cellNumber') mesh.userData.localTexture=true
         if(name==='timber') this.timber.push({mesh,x,d,radius:detail?9:20})
-        this.scene.userData.rainCover?.add(name==='coverGranite'?'granite':name,mesh,x,d)
+        const shelter=name==='campCanvas'?'tent':name==='coverGranite'?'granite':name
+        this.scene.userData.rainCover?.add(shelter,mesh,x,d)
         if(distant[name]) lod.push({mesh,near:trees[name],far:distant[name]})
       }
       if(cliffs){

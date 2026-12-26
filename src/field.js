@@ -75,7 +75,8 @@ export class Field {
       }
     }
     if(impact && this.overheadShot) max=this.overheadShot(x,d,y,vx,vd,vy,max,impact)
-    if(impact?.surface==='wood') impact.direction={x:vx,d:vd,y:vy}
+    // Keep the incident direction for debris from both player and NPC shots.
+    if(impact) impact.direction={x:vx,d:vd,y:vy}
     return max
   }
   trace(blocks,x,d,y,ix,id,iy,max,pad,impact,vx,vd,vy){

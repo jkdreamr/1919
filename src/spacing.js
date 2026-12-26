@@ -27,6 +27,8 @@ function separate(field,a,b){
   const limit=radius(a)+radius(b)
   const squared=dx*dx+dd*dd
   if(squared>=limit*limit) return false
+  // People on opposite sides of a thin fence cannot push one another.
+  if(!field.visible(a,b,.25,.25)) return false
   const length=Math.sqrt(squared)
   const nx=length?dx/length:1,nd=length?dd/length:0
   const overlap=limit-length+.001

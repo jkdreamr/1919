@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Art,textureSet} from './art.js'
 import {lighting} from './lighting.js'
+import {actorLight,grounding} from './grounding.js'
 import {districtKey} from './districts.js'
 import {canSee} from './attention.js'
 import {build,alarmBell,sidearm} from './world.js'
@@ -11,12 +12,12 @@ import {countrysideLife} from './nature.js'
 import {atmosphere,flashTexture} from './atmosphere.js'
 
 const impacts={
-  glass:{chips:[0xd5f5ff,0x89b7cf],dust:0xe3edef,sparks:4,count:17,force:1.9},
-  canvas:{chips:[0xcfb180,0x937d56],dust:0xd0bb97,sparks:0,count:5,force:1.35},
-  wood:{chips:[0xc99757,0x805233],dust:0xd7b277,sparks:0,count:14,force:2.9},
-  stone:{chips:[0x88817b,0x5a544d],dust:0xc5beb1,sparks:3,count:13,force:2.7},
-  soil:{chips:[0x60412c,0x826447],dust:0xad8d69,sparks:0,count:10,force:1.9},
-  metal:{chips:[0x686057,0x554d48],dust:0x85786a,sparks:11,count:14,force:4}
+  glass:{chips:[0xe1f7ff,0x95b5c2],dust:0xdde5e6,sparks:0,count:16,force:2.5,width:.018,stretch:2.4},
+  canvas:{chips:[0xf1dfb9,0x725238],dust:0xddc69d,sparks:0,count:6,force:1.5,width:.007,stretch:4.6},
+  wood:{chips:[0xe6b575,0x996039],dust:0xd7b277,sparks:0,count:14,force:3.1,width:.011,stretch:5},
+  stone:{chips:[0xbdb8ae,0x514f4a],dust:0xc5beb1,sparks:2,count:12,force:2.9,width:.018,stretch:1.4},
+  soil:{chips:[0x493224,0x826447],dust:0xad8d69,sparks:0,count:12,force:2.3,width:.022,stretch:1.3},
+  metal:{chips:[0x968a7e,0x554d48],dust:0x85786a,sparks:10,count:13,force:4.7,width:.012,stretch:1.9}
 }
 
 // Two short strokes on the ground, aligned with the path out of each bend.
@@ -385,7 +386,7 @@ export class View {
     this.camera.updateProjectionMatrix()
     this.viewCamera.updateProjectionMatrix()
   }
-  load(index){
+  load(index,barricades=false){
     if(this.art){
       this.scene.environment?.dispose()
       this.hud.environment=null
@@ -405,7 +406,7 @@ export class View {
     this.scene.matrixWorldAutoUpdate=false
     this.trail=null
     this.art=new Art(this.scene,index,this.tex,this.options.quality)
-    this.field=build(index,this.art)
+    this.field=build(index,this.art,barricades)
     this.art.finish()
     this.bell=index===4?warningBell(this.scene,this.tex):null
     if(index===4){
@@ -447,6 +448,7 @@ export class View {
     this.scene.environmentIntensity=this.hud.environmentIntensity=index===0?.36:.48
     this.bounce.intensity=index===2?.86:1.21
     this.actors=new Map()
+    this.ground=grounding(this.scene,this.index)
     // A Breakthrough restart keeps the same roster with new actor objects.
     this.preparedModels=new Map()
     this.shadersQueued=false
@@ -455,7 +457,8 @@ export class View {
     this.volleys=[]
     this.warmBattle=false
     this.castQueue=null
-    this.air=atmosphere(this.scene,this.options,this.art.fires)
+    this.tex.flash??=flashTexture()
+    this.air=atmosphere(this.scene,this.options,this.art.fires,this.tex.flash)
     this.puff=this.air.puff
     this.fxRandom=random(814+index)
     this.effects=[]
@@ -562,7 +565,39 @@ export class View {
     this.nextScar=(this.nextScar+1)%capacity
     this.scars.instanceMatrix.needsUpdate=true
   }
-  scatter(at,count,force,flame=false,surface){
+  impact(point,surface,direction){
+    if(surface==='wood' && direction) this.scarWood(point,direction)
+    const at={x:point.x,d:point.d,y:Math.max(.045,point.y??.12)}
+    const {count,force,dust,sparks}=impacts[surface]
+    // Scenery ejects towards the shooter. A low grazing strike throws
+    // loose earth up and along the path of the round instead.
+    const ground=surface==='soil'||at.y<.06
+    const jet=new T.Vector3(0,1,0)
+    if(direction){
+      jet.set(-direction.x,-direction.y,direction.d).normalize()
+      if(ground) jet.set(-jet.x*.52,1,-jet.z*.52).normalize()
+    }
+    this.scatter(at,count,force,false,surface,jet)
+    const puff=this.puff
+    const opacity=this.options.still?.32:.68
+    if(sparks) puff(at,0xffbb65,surface==='metal'?.32:.16,.077,0,0,{glow:true,opacity:.82})
+    if(surface==='soil'){
+      // A narrow, dark spout breaks through a lower skirt of fine dust.
+      puff(at,0x63452b,.26,.43,.2,1.1,{opacity,jet,speed:7.6})
+      puff(at,dust,.41,.65,.31,1.5,{opacity,jet,speed:3.2})
+      puff(at,dust,.61,.85,.23,3.4,{opacity:opacity*.67})
+    }else if(surface==='stone'||surface==='wood'){
+      const scale=surface==='wood'?.81:1
+      puff(at,dust,.39*scale,.56,.37,1.7,{opacity,jet,speed:1.4})
+      puff(at,dust,.25*scale,.36,1.49,3.9,{opacity,jet,speed:3.3})
+      puff(at,dust,.18*scale,.3,-.32,3,{opacity,jet,speed:2})
+    }else if(surface==='canvas'){
+      puff(at,dust,.28,.35,.62,2.2,{opacity,jet,speed:2.1})
+    }else{
+      puff(at,dust,.22,.24,.18,1.8,{opacity:opacity*.73,jet,speed:1.7})
+    }
+  }
+  scatter(at,count,force,flame=false,surface,jet){
     const rng=this.fxRandom
     const material=impacts[surface]
     if(this.options.quality===0) count=Math.ceil(count*.58)
@@ -573,10 +608,26 @@ export class View {
       const glow=material?i<material.sparks:flame||i%5===0
       const chip=material?material.chips[i%2]:(i%2?0x6e5545:0x9c8057)
       const color=new T.Color(glow?(i%2?0xff8b2a:0xffdf8b):chip)
+      let dx=Math.sin(angle)*speed,dz=Math.cos(angle)*speed
+      let vy,life,size
+      if(material){
+        const impulse=force*(.31+rng()*.76)
+        dx+=jet.x*impulse
+        dz+=jet.z*impulse
+        // Some flat chips skip high, while slivers of broken lamp fall.
+        vy=jet.y*impulse+force*(rng()-.32)
+        if(surface==='glass') vy-=1.25
+        else if(i%3===0) vy+=force*.8
+        life=glow?.16+rng()*.14:.26+rng()*.39
+        size=(glow?.009:material.width)*(.57+rng()*.76)
+      }else{
+        vy=force*(.45+rng())
+        life=flame?.71+rng()*.98:.28+rng()*.63
+        size=force*(.0018+rng()*.0045)*(glow?.69:1)
+      }
       this.fragments.push({
-        x:at.x,y:at.y??.22,z:-at.d,dx:Math.sin(angle)*speed,dz:Math.cos(angle)*speed,
-        vy:surface==='glass'?-rng():force*(.45+rng()),age:0,life:flame?.71+rng()*.98:.28+rng()*.63,flame,glow,angle,color,
-        splinter:surface==='wood',size:force*(.0018+rng()*.0045)*(glow?.69:1)
+        x:at.x,y:at.y??.22,z:-at.d,dx,dz,vy,age:0,life,flame,glow,angle,color,
+        size,stretch:material?.stretch??1.65,glass:surface==='glass'
       })
     }
   }
@@ -595,16 +646,21 @@ export class View {
       if(f.glow){
         const stretch=Math.hypot(f.dx,f.dz,f.vy)
         pose.scale.set(size,size*(1+stretch*.97),size)
-        pose.rotation.set(0,f.angle,Math.atan2(-Math.hypot(f.dx,f.dz),f.vy),'YXZ')
+        // Align the long axis with travel, including the ejection impulse.
+        pose.rotation.set(0,Math.atan2(-f.dz,f.dx),Math.atan2(-Math.hypot(f.dx,f.dz),f.vy),'YXZ')
         f.color.g*=Math.exp(-dt*2.5)
         f.color.b*=Math.exp(-dt*6)
       }else{
-        pose.scale.set(size,size*(f.splinter?4.5:1.65),size)
+        pose.scale.set(size,size*f.stretch,f.glass?size*.2:size)
         pose.rotation.set(f.age*6,f.angle,f.angle+f.age*9)
       }
       pose.updateMatrix()
       this.shards.setMatrixAt(count,pose.matrix)
-      this.shards.setColorAt(count,f.color)
+      // A tumbling sliver briefly catches the sky along its flat face.
+      if(f.glass){
+        const glint=Math.cos(f.angle+f.age*17)**8
+        this.shards.setColorAt(count,this.markColor.copy(f.color).multiplyScalar(.37+1.6*glint))
+      }else this.shards.setColorAt(count,f.color)
       this.fragments[count++]=f
     }
     this.fragments.length=this.shards.count=count
@@ -622,10 +678,12 @@ export class View {
     const rng=this.fxRandom
     if(name==='fall') this.stain(a,a.impact?1.18:1,undefined,a.impact?a:null)
     if(name==='hurt') this.shake=.11
-    if(name==='hit'){
-      const at={x:a.x,d:a.d,y:a.y??1.16}
-      puff(at,0xc3baa8,.62,.38,.31,1.3,{opacity:.49})
-      puff(at,0x877d6c,.43,.29,.59,1.6,{opacity:.58})
+    // Scripted allies can also receive an impact at their jacket without
+    // a scenery material. Keep the cloth response at the contact height.
+    if(name==='hit'||name==='impact'&&!b){
+      const at={x:a.x,d:a.d,y:a.impact?.height??a.y??1.16}
+      puff(at,0xc3baa8,.33,.31,.31,1.3,{opacity:.42})
+      puff(at,0x877d6c,.21,.19,.59,1.6,{opacity:.54})
     }
     if(name==='blood'&&!this.options.reduced){
       const yaw=b?.yaw
@@ -659,21 +717,10 @@ export class View {
         puff(at,i%3?0x4e443d:0x73655c,2.4+1.6*rng(),2.4+rng()*1.7,.44+2.1*rng(),5)
       }
     }
-    if(name==='impact'){
-      const at={x:a.x,d:a.d,y:Math.max(.045,a.y??.12)}
-      const surface=b?.surface||'soil'
-      if(surface==='wood' && b.direction) this.scarWood(a,b.direction)
-      const {count,force,dust,sparks}=impacts[surface]
-      this.scatter(at,count,force,false,surface)
-      if(sparks) puff(at,0xffb14d,.53,.115,.4,.2,{glow:true,opacity:.65})
-      const scale=surface==='soil'?1:surface==='metal'||surface==='canvas'?.32:.6
-      for(let i=0;i<5;i++){
-        puff(at,dust,scale*(.33+rng()*.42),scale*(.42+.53*rng()),.62+rng()*1.42,4.2)
-      }
-    }
+    if(name==='impact' && b) this.impact(a,b.surface||'soil',b.direction)
     if(name==='enemy'||name==='ally'){
       // Wait for the firing pose before locating the muzzle.
-      this.volleys.push({shooter:a,end:b})
+      this.volleys.push(a)
     }
     if(name==='shot'||name==='pistol'){
       this.flashAngle=rng()*Math.PI*2
@@ -683,28 +730,32 @@ export class View {
         d:a.d+1.2*Math.cos(a.yaw)-offset*Math.sin(a.yaw),
         y:a.y+1.2*Math.sin(a.pitch)-.09
       }
-      puff(at,0xd8c9b4,.59,.72,.37,.54,{opacity:this.options.still?.12:.37})
-      puff(at,0xbcbfc0,.32,.43,.52,.87,{opacity:.23})
+      const jet=new T.Vector3(Math.sin(a.yaw)*Math.cos(a.pitch),Math.sin(a.pitch),-Math.cos(a.yaw)*Math.cos(a.pitch))
+      const scale=name==='shot'?1:.73
+      const opacity=this.options.still?.08:.24-.1*a.aim
+      puff(at,0xcac6ba,.36*scale,.54,.47,.61,{opacity,jet,speed:2.8})
+      puff(at,0xb6b9ba,.21*scale,.32,.39,.95,{opacity,jet,speed:6.4})
     }
   }
   fx(dt,p){
     this.burstLight.intensity*=this.options.still?0:Math.exp(-dt*9)
     this.updateFragments(dt)
     const puff=this.puff
-    for(const {shooter,end} of this.volleys){
+    for(const shooter of this.volleys){
       const rifle=this.actors.get(shooter)?.obj
       const tip=rifle?.visible && rifle.userData.tip
       if(!tip) continue
       const point=tip.getWorldPosition(new T.Vector3())
       const start={x:point.x,y:point.y,d:-point.z}
-      puff(start,0xff8e29,1.1,.11,0,0,{glow:true,opacity:1.32})
-      puff(start,0xffdf9c,.48,.075,0,0,{glow:true})
-      puff(start,0xc1b6a6,.88,1.12,.49,.86,{opacity:.67})
-      if(end) for(let j=0;j<6;j++){
-        const t=.1+j*.06
-        const at={x:start.x+(end.x-start.x)*t,y:start.y+(end.y-start.y)*t,d:start.d+(end.d-start.d)*t}
-        puff(at,0xffdf93,.14,.12,0,0,{glow:true,opacity:.79})
-      }
+      // Follow the posed bore even during recoil. Gas vents a short distance
+      // forward, then the same wind as the rest of the scene takes over.
+      const jet=new T.Vector3(0,0,-1).transformDirection(tip.matrixWorld)
+      const scale=.82+.34*this.fxRandom()
+      puff(start,0xfff2d6,.42*scale,.083,0,0,{flash:true,opacity:1.55})
+      puff(start,0xffb45a,.24*scale,.074,0,0,{flash:true,jet,speed:14,opacity:1.24})
+      const opacity=this.options.still?.18:.46
+      puff(start,0xc9c6bb,.44*scale,.82,.33,.81,{opacity,jet,speed:1.7})
+      puff(start,0xb3b3af,.35,.54,.52,1.35,{opacity,jet,speed:5.6})
     }
     this.volleys.length=0
     const rain=this.art.wetness.value
@@ -785,6 +836,7 @@ export class View {
     const obj=distant?distantActor(a.role,a.seed,a.activity):
       actor(a.role,a.seed,a.activity,this.tex.linen,this.tex.stain,this.dampness,this.preparing?this.castBuffers:null)
     if(a.small) obj.scale.multiplyScalar(.73)
+    actorLight(obj,this.options,this.index)
     this.scene.add(obj)
     return obj
   }
@@ -797,9 +849,8 @@ export class View {
     if(reserved) reserve.delete(reserved.userData.seed)
     const prepared=!distant && this.preparedModels.get(a.seed)
     const obj=reserved || prepared || this.makeModel(a,distant)
-    const shade=new T.Mesh(new T.PlaneGeometry(1.42,1.2),new T.MeshBasicMaterial({color:0x140f0c,map:this.tex.glow,transparent:true,depthWrite:false,opacity:.74}))
-    shade.rotation.x=-Math.PI/2
-    this.scene.add(shade)
+    // Ground contact is batched. This carries each body's resting place.
+    const shade=new T.Object3D()
     let flag
     if(a.flag){
       flag=new T.Group()
@@ -847,7 +898,7 @@ export class View {
   }
   prepareCast(game){
     this.preparing=true
-    const ready=game.crowd?.length?this.prepareMarch(game):this.prepareBattle(game)
+    const ready=game.index===0 || game.crowd?.length?this.prepareStreet(game):this.prepareBattle(game)
     if(!ready && !this.shadersQueued && this.art.skyReady){
       this.shadersQueued=true
       this.compileWorld()
@@ -895,7 +946,7 @@ export class View {
       this.warmBattle=!!game.front || game.index>=4 || game.index===2
       this.firstReserve=game.people.length+7
       for(const [i,step] of game.chapter.steps.slice(game.stage).entries()){
-        if(game.front && i){
+        if(game.front && i && !game.front.barricades){
           // Evacuees need their escape activity when constructed.
           if(game.family.length) this.castQueue.push(null,null)
           else this.castQueue.push(game.contact.role)
@@ -931,7 +982,7 @@ export class View {
     }
     return true
   }
-  prepareMarch(game){
+  prepareStreet(game){
     // Each row crosses the detail boundary together. Make both versions
     // during the chapter card, in short batches so Pause remains responsive.
     const until=performance.now()+28
@@ -946,13 +997,17 @@ export class View {
       }
       if(performance.now()>=until) return false
     }
-    // The officials along the march are outside the local simulation
-    // radius at the start. Build their close-ups before they enter it.
+    // The market and procession share the street. Prepare residents who
+    // will enter close-up range on the route, even beyond the current view.
     const street=game.field.districts?.get(districtKey(0,0))
     for(const a of street?.residents||[]){
       if(this.preparedModels.has(a.seed)) continue
       this.prepareModel(a)
       if(performance.now()>=until) return false
+    }
+    if(game.index===0){
+      this.warmBattle=true
+      return true
     }
     // Submit one offscreen sample of each effect in the first world pass.
     // This uses the actual scene lights, render target and colour space.
@@ -967,7 +1022,7 @@ export class View {
     }
     return true
   }
-  removeActor(a,{obj,shade}){
+  removeActor(a,{obj}){
     // Prepared residents can cross the detail and simulation boundaries
     // repeatedly. Their geometry belongs to the scene, like the marchers'.
     if(obj===this.preparedModels.get(a.seed)) obj.visible=false
@@ -975,8 +1030,6 @@ export class View {
       this.scene.remove(obj)
       dispose(obj)
     }
-    this.scene.remove(shade)
-    dispose(shade)
     this.actors.delete(a)
   }
   people(game,t,dt){
@@ -1156,6 +1209,7 @@ export class View {
         state.settled=a.down===1
       }
     }
+    this.ground.update(this.actors,this.art.sun,this.options.quality,dt)
   }
   firstPersonMotion(game){
     const {p,vault}=game
@@ -1166,6 +1220,24 @@ export class View {
     const pose=this.motion
     const dt=game.clock-pose.clock
     pose.clock=game.clock
+    // The hands catch up to changes of velocity, including a strafe reversal.
+    // Filter in world space so rotating the camera alone can't kick the stock.
+    const direction=game.lastDirection??p.yaw
+    const vx=p.speed*Math.sin(direction),vd=p.speed*Math.cos(direction)
+    if(still || vault || p.slide || dt<0 || dt>.18 || pose.vx===undefined){
+      pose.vx=vx
+      pose.vd=vd
+      pose.lateral=pose.surge=0
+    }else if(dt){
+      const follow=1-Math.exp(-dt*10)
+      pose.vx+=(vx-pose.vx)*follow
+      pose.vd+=(vd-pose.vd)*follow
+      const x=pose.vx-vx,d=pose.vd-vd
+      const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+      const settle=1-Math.exp(-dt*24)
+      pose.lateral+=(clamp((x*c-d*s)*.24,-1,1)-pose.lateral)*settle
+      pose.surge+=(clamp((x*s+d*c)*.24,-1,1)-pose.surge)*settle
+    }
     // Slide is a countdown that can end early against scenery. Bank with
     // the lowering stance and recover on the same clock as movement.
     pose.slide=still?0:T.MathUtils.lerp(pose.slide,p.slide*p.crouch,1-Math.exp(-dt*18))
@@ -1323,7 +1395,6 @@ export class View {
       this.models[kind]=m
       this.hud.add(m)
       if(m.userData.tip){
-        this.tex.flash??=flashTexture()
         const light=new T.Sprite(new T.SpriteMaterial({map:this.tex.flash,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
         m.userData.tip.add(light)
         m.userData.flash=light
@@ -1337,6 +1408,18 @@ export class View {
       const {tuck}=pose
       model.position.set(-.095*p.turnLag*free,-.085*p.pitchLag*free-.057*tuck,.078*tuck)
       model.rotation.set(-.19*p.pitchLag*free-.16*tuck,.24*p.turnLag*free,.1*p.turnLag*free-.12*tuck)
+      if(free && !game.vault && !p.slide){
+        // Follow the same footfalls as the camera. The stock dips a beat
+        // later and springs back as the legs finish absorbing a landing.
+        const weight=free*(1-p.cover)*(1-pose.reload)
+        const run=pose.walk*p.sprint
+        const drive=run*Math.sin(2*p.pace-.62)
+        const impact=pose.landing*(2*p.landing-.55)
+        model.position.x+=weight*.018*pose.lateral
+        model.position.z+=weight*(.012*drive-.022*pose.surge)
+        model.rotation.x+=weight*(.027*pose.surge-.022*drive-.054*impact)
+        model.rotation.z+=weight*(.055*pose.lateral+.025*run*Math.sin(p.pace-.48))
+      }
     }
     if(kind==='answer') model.position.y=game.bonus?.bell?-.055*game.knockMotion:0
     let action=game.interactionTime||0
@@ -1364,11 +1447,14 @@ export class View {
     })
     if(model.userData.flash){
       const flash=model.userData.flash
-      const pulse=Math.max(0,p.fire*2-1)
+      const pulse=Math.max(0,(p.fire-.68)/.32)
       flash.visible=pulse>0 || this.warmBattle
       flash.material.rotation=this.flashAngle??0
-      flash.material.opacity=pulse*pulse*(this.options.still?.14:1)
-      flash.scale.setScalar(.49+.13*(1-pulse))
+      flash.material.opacity=pulse*(.4+.6*pulse)*(this.options.still?.14:.86)
+      // The pistol muzzle is much closer to the eye. Compensate for that
+      // and for the narrower field of view through the iron sights.
+      const size=kind==='short'?.14-.014*p.aim:.244-.059*p.aim
+      flash.scale.setScalar(size*(1.16-.16*pulse))
     }
     if(this.key.castShadow) this.renderer.shadowMap.needsUpdate=true
     this.renderer.clearDepth()
@@ -1466,7 +1552,7 @@ export class View {
     if(!this.warmBattle) this.trail?.(game)
     this.bell?.(game,c)
     if(this.sidearm){
-      this.sidearm.visible=!game.kind && game.statementAt==null
+      this.sidearm.visible=!game.kind && !game.tags?.guard?.hp && game.statementAt==null
       this.packet.visible=game.statementAt==null
       for(const {d,light,bulb,halo,pool} of this.art.lamps){
         const lit=!game.brokenLamps?.has(d)
@@ -1484,7 +1570,6 @@ export class View {
       }
     }
     this.scene.userData.reducedMotion=this.options.still
-    this.nature?.(game,t,dt,this.options.quality,this.warmBattle)
     if(this.options.quality>0 && t-this.lastShadow>=1/(this.options.quality===2?24:12)){
       this.lastShadow=t
       this.art.sun.shadow.needsUpdate=true
@@ -1501,11 +1586,13 @@ export class View {
     }
     // Draw underneath the first world frame so the flag and hands compile
     // during loading without appearing before the player collects them.
+    if(this.warmBattle && this.index===0 && !game.carrying) this.drawHands('papers',game,t)
     if(!menu && game.crowd?.length && game.stage===0 && !this.models.flag){
       this.drawHands('flag',game,t)
     }
     if(this.art.sun.shadow.needsUpdate) this.renderer.shadowMap.needsUpdate=true
     this.people(game,t,dt)
+    this.nature?.(game,t,dt,this.options.quality,this.warmBattle,this.actors)
     this.fx(game.slow?dt*.44:dt,p)
     // Submit scenery behind the player once during loading. Turning at the
     // first flag would otherwise compile the camp kitchen and its shadows.

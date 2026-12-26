@@ -52,6 +52,17 @@ export function patrol(game,dt){
       guard.waypoint=null
     }
     guard.pursuing=following
+    // A merchant can draw the sentry away, but a sighting takes priority.
+    if(guard.diversion){
+      const lure=guard.diversion
+      if(following || guard.seesPlayer || safe || game.clock>=lure.until) guard.diversion=null
+      else{
+        const angle=bearing(guard,lure)-guard.yaw
+        guard.yaw+=clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-dt*3.6,dt*3.6)
+        if(distance(guard,lure)>2 && Math.cos(angle)>.7) game.walk(guard,lure,2.6,dt)
+        continue
+      }
+    }
     if(!following && guard!==witness){
       guard.aim=0
       if(guard.post){

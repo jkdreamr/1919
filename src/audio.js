@@ -902,6 +902,18 @@ function effect(mix, name, time, pan, gain, listener, openBolt) {
     case 'beckon':
       take(voice, 'cloth', 0.28, 1.15)
       break
+    case 'patrol':
+      for(let i=0;i<5;i++){
+        take(voice,'step',.6,i%2?.93:.82,i*.23)
+        voice.noise(680,1.3,.12,.2,.008,.035+i*.23)
+      }
+      break
+    case 'signal':
+      for(const delay of [0,.26]){
+        voice.tone(2400*pitch,.17,.16,.01,2340*pitch,delay,'sine',31)
+        voice.noise(2800,2,.17,.09,.01,delay)
+      }
+      break
     case 'whistle':
       // Sustain the falling note past the initial volley.
       voice.noise(1860, 2.1, 0.43, 0.15, 0.051)
@@ -1456,7 +1468,7 @@ export class Sound {
     }
     // Reserve room for player feedback, even under a dense volley.
     const background = name === 'enemy' || name === 'ally' || name.startsWith('impact')
-    if (name !== 'whistle' && this.mix.sources.size > (background ? 90 : 155)) return
+    if (name !== 'whistle' && name !== 'signal' && this.mix.sources.size > (background ? 90 : 155)) return
     effect(this.mix, name, this.ctx.currentTime, pan, Math.min(gain, 3), this, openBolt)
   }
 

@@ -368,7 +368,7 @@ export class Breakthrough extends Front {
     this.streak=this.hits>hits?this.streak+1:0
     this.bestStreak=Math.max(this.bestStreak,this.streak)
     if(this.streak && this.streak%3===0 && this.coverFire(3)){
-      this.emit('call')
+      this.emit('whistle')
     }
   }
   get marker(){

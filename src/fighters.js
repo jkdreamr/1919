@@ -2,7 +2,7 @@ import weights from './fighterWeights.json' with {type:'json'}
 import {bearing,chestDrop,clamp,distance,point,random,rifleHeight} from './field.js'
 
 // A shared movement model with private memory, preferences and timing per actor.
-function recruit(a){
+export function recruit(a){
   const roll=random(Math.imul(1931+a.seed,2654435761))
   return {
     roll,bold:roll(),favor:roll()<.5?-1:1,tempo:.76+.48*roll(),
@@ -124,13 +124,14 @@ function observe(game,a){
     // fighter's attention outside their ordinary field of view.
     const noise=b===p?b.speed*(1-b.crouch*.87):b.walk*2
     const facing=Math.cos(bearing(a,b)-a.yaw)
-    if(b!==a.target && facing<m.peripheral && range>1.7+noise && !(clock-b.shotAt<.68)) return
+    const ordered=game.ordered===b && m.ordered===b
+    if(!ordered && b!==a.target && facing<m.peripheral && range>1.7+noise && !(clock-b.shotAt<.68)) return
     if(b===p?!field.exposedPlayer(a,p):!field.visible(a,b,1.55,1.3-chestDrop(b))) return
     // Stick with a contact unless a nearer threat or a shot draws attention.
     // The two escorts listen for fire around the runner, while the rest
     // of the squad can finish the fight on the previous stretch of road.
     const threat=a.escortSide?distance(b,p)*.62+(b.target===p?-3:0):0
-    const priority=range+threat-(b===a.target?2.1:0)-b.fire*3-(b===p?1+m.bold:0)+m.roll()*1.6
+    const priority=range+threat-(b===a.target?2.1:0)-b.fire*3-(b===p?1+m.bold:0)+m.roll()*1.6-(ordered?65:0)
     if(priority<best){
       best=priority
       target=b
@@ -139,6 +140,15 @@ function observe(game,a){
   for(const other of game.people) consider(other)
   if(a.side<0) consider(p)
   if(target!==a.target){
+    if(!target && a.side<0 && m.lastSeen){
+      // Keep searching where contact was lost. Pick a shoulder of the
+      // obstacle independently, without tracking a hidden player's turn.
+      const yaw=bearing(a,m.lastSeen)
+      const stride=m.favor*(1.3+1.7*m.bold)
+      const flank=point(m.lastSeen.x+stride*Math.cos(yaw),m.lastSeen.d-stride*Math.sin(yaw))
+      m.search=field.open(flank.x,flank.d,.4)?flank:m.lastSeen
+      a.waypoint=null
+    }
     m.step=null
     m.blockedUntil=0
     m.stepAt=clock
@@ -290,8 +300,9 @@ export function maneuver(game,a,dt){
     }
   }
   if(!target){
-    if(clock<m.seenUntil && distance(a,m.lastSeen)>.5){
-      game.walk(a,m.lastSeen,2.3,dt)
+    const search=hostile && m.search?m.search:m.lastSeen
+    if(clock<m.seenUntil && distance(a,search)>.5){
+      game.walk(a,search,2.3,dt)
     }else regroup(game,a,dt,hostile?game.report||a:p)
     return false
   }

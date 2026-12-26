@@ -28,6 +28,12 @@ Open the URL printed by Vite. For development run `npm run dev`. To use the preb
 
 Use a desktop mouse and keyboard with WebGL 2 and hardware acceleration enabled. Choose New Game to begin. Clicking the game captures the mouse. Arrow keys also turn the camera. Press E at a nearby objective, F to advance dialogue and P or Escape to pause. The Controls menu lists the full bindings.
 
+**New Game** opens under fire in Manchuria in 1920. Mark a soldier with X or land two hits to earn five seconds of covering fire. Break through to the crossroads and choose which road to take. Continue resumes at your last raid checkpoint. Returning to camp takes you back to the market in February 1919.
+
+Choose **Start in 1919** to meet Min-jae at the market or play the family opening first. Crouch to conceal the declaration. After handing a copy to a seller, face them and press X to draw the sentry toward their stall. He will still react if he sees the papers.
+
+Choose **The Stolen Orders** for a standalone raid. Go west first to rescue a scout or east to intercept a smaller escort. Finish both assignments, ring the bell twice, stop the signal patrol and get the scout and orders back to the tents. Each route has a separate best time. In combat with your squad, aim at a soldier and press X to direct nearby rifles with a clear view.
+
 Choose **Front Lines · Battles** for five standalone fictional missions in Manchuria. Your campaign checkpoint stays available under Continue. Each battle has three or four checkpoints and a personal best time. Restart Checkpoint retries the current leg with its starting time.
 
 **Breakthrough** is a 40-second run through five flags. Land the required hits (3, 3, 4, 4, 5) or clear the opposition to unlock each flag, then run close to its bearer. Sprint through or start a slide with C just before the flag while enemies are still alive to gain up to 40 health, full focus and extra speed for the next leg. Surviving enemies keep chasing you. Restart Run takes you back to the start. The fastest finish and split times are saved separately.
