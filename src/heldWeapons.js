@@ -228,11 +228,16 @@ export function weaponShader(shader){
       float chafe=lip*smoothstep(.22,.6,plate.r+.3*rubbed+.3*(patina.b-.5));
       float scuff=clamp((.3+.7*rubbed)*(.62*plate.g+.4*patina.a)+.8*chafe,0.,1.);
       float thin=rubbed*smoothstep(.3,.85,plate.r);
-      float pit=1.-smoothstep(.42,.78,plate.b);
+      float pit=1.-smoothstep(.36,.7,plate.b);
       vec3 grain=mix(vec3(.43,.36,.31),vec3(1.62,1.55,1.44),timber.r);
       grain*=1.-timber.g*vec3(.52,.58,.62);
       // Palm oil and grime darken the wrist, then burnish its high grain.
       grain*=mix(vec3(1.),vec3(.86,.78,.70)+.32*timber.r,rubbed);
+      // Knocks from carts and rock: short dents where the scan's pores bunch.
+      float bruise=smoothstep(.71,.93,patina.a)*walnut;
+      grain*=1.-.3*bruise;
+      // Dry road dust lies on upward faces and washes off in rain.
+      float dust=(1.-dampness)*exposed*exposed*smoothstep(.42,.86,patina.b+.3*timber.g)*(1.-.75*rubbed);
       vec3 blued=vec3(.8+.36*plate.r)+.55*brushed;
       blued*=mix(vec3(1.),vec3(1.09,1.,.88),thin);
       diffuseColor.rgb*=mix(blued,grain,walnut)*(1.-film*mix(.1,.24,walnut));
@@ -243,11 +248,12 @@ export function weaponShader(shader){
       diffuseColor.rgb+=bare*(1.-walnut);
       // Old rust stays in the pits after the surface has been wiped down.
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.062,.034,.02),.62*pit*(1.-walnut));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.18,.125),.17*dust);
     `)
     .replace('#include <roughnessmap_fragment>',`
       float steel=.43-.1*rubbed+.2*(.5-plate.r)+.1*plate.g-.09*chafe-.16*brushed+.36*pit;
       float wood=.66-.17*rubbed+.2*timber.g+.12*(.5-timber.r)-.1*(timber.b-.3);
-      float roughnessFactor=clamp(mix(steel,wood,walnut)-film*.18-bead*.22,.24,.88);
+      float roughnessFactor=clamp(mix(steel,wood,walnut)+.16*dust-film*.18-bead*.22,.24,.88);
     `)
     .replace('#include <metalnessmap_fragment>',`
       float metalnessFactor=clamp(.55+.12*rubbed+.24*scuff-.5*pit,0.,1.)*(1.-walnut);
@@ -258,7 +264,7 @@ export function weaponShader(shader){
       vec3 bevel=vec3(slope,0.)/max(.45,length(slope));
       normal=normalize(normal-lip*(.22+.23*rubbed)*(bevel-dot(bevel,normal)*normal));
       // Heights in metres: open grain, corrosion pits and beads of rain.
-      float relief=mix(-.00005*pit-.000012*plate.g,-.00009*timber.g,walnut)+.00022*bead;
+      float relief=mix(-.00005*pit-.000012*plate.g,-.00009*timber.g-.00012*bruise,walnut)+.00022*bead;
       vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
       vec3 rx=cross(py,normal),ry=cross(normal,px);
       float area=dot(px,rx);
@@ -292,7 +298,7 @@ function milled(b,color,x,y,z,w,h,d,cut=.0014){
 
 // Cut a line into the crown of a turned part. Points give millimetres
 // round the crown and forward along the bore from the centre of the mark.
-function engrave(b,points,z,radiusX,radiusY,wide=.42,color=oil){
+function engrave(b,points,z,radiusX,radiusY,wide=.42){
   const seat=(across,along)=>{
     const angle=across*.001/radiusX
     const lift=1+.00009/radiusY
@@ -303,13 +309,13 @@ function engrave(b,points,z,radiusX,radiusY,wide=.42,color=oil){
     const length=Math.hypot(bx-ax,by-ay)
     const nx=-(by-ay)/length*wide/2,ny=(bx-ax)/length*wide/2
     const p=seat(ax+nx,ay+ny),q=seat(ax-nx,ay-ny),r=seat(bx-nx,by-ny),s=seat(bx+nx,by+ny)
-    b.triangle(p,q,r,color)
-    b.triangle(p,r,s,color)
+    b.triangle(p,q,r,oil)
+    b.triangle(p,r,s,oil)
   }
 }
 
 // Type 38 receiver ring: sixteen-petal crest nearest the muzzle, the two
-// gas vents, then the model mark. File strokes cancel the crest.
+// gas vents, then the model mark. The crest is whole: see docs/weapons.md.
 function receiverMarks(b){
   const x=.025,y=.022,crest=-.1885
   for(const [inner,outer] of [[1.1,1.1],[4.2,4.75]]){
@@ -324,11 +330,6 @@ function receiverMarks(b){
   for(let i=0;i<16;i++){
     const angle=i*Math.PI/8
     engrave(b,[[1.3*Math.sin(angle),1.3*Math.cos(angle)],[4.1*Math.sin(angle),4.1*Math.cos(angle)]],crest,x,y,.24)
-  }
-  for(let i=0;i<11;i++){
-    const along=-3.8+.74*i+.3*Math.sin(i*5.1)
-    const start=-2.7+.8*Math.sin(i*2.3),end=2.4+Math.sin(i*3.7)
-    engrave(b,[[start,along-.5],[end,along+.45]],crest,x,y,.24,wear)
   }
   for(const side of [-1,1]){
     const vent=[]
@@ -375,7 +376,7 @@ function rifle(b,end){
     [.273,.0195,.0145,0,.005],[.2745,.021,.016,0,.005],[.304,.024,.017,0,.005],
     [.42,.022,.016,0,.004],[.535,.018,.012,0,.003]
   ],32)
-  for(const [z,w,h,y] of [[.301,.0258,.0288,-.0062],[.435,.0232,.0266,-.0059],[.535,.0194,.0213,-.0056]]){
+  for(const [z,w,h,y] of [[.301,.0264,.0302,-.006],[.435,.0238,.0278,-.0059],[.535,.0197,.0219,-.0055]]){
     turned(b,blue,[[z,w-.001,h-.001,0,y],[z+.0009,w+.0006,h+.0006,0,y],
       [z+.0151,w+.0006,h+.0006,0,y],[z+.016,w-.001,h-.001,0,y]],36)
     pin(b,-w-.0013,y,-z-.008,.0034)

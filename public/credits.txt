@@ -19,6 +19,12 @@ https://polyhaven.com/a/rough_linen
 https://polyhaven.com/a/rock_face_03
 https://polyhaven.com/a/sparse_grass
 
+Weapon surfaces
+
+Two CC0 materials repacked as WebP data tiles for the held rifle and pistol.
+https://polyhaven.com/a/american_walnut_veneer (Jenelle van Heerden, Poly Haven)
+https://ambientcg.com/view?id=Metal004 (ambientCG)
+
 Sky panoramas
 
 Poly Haven CC0 HDR skies, remapped and graded with layered mountain horizons for the game.
