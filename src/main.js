@@ -247,7 +247,7 @@ function page(name){
     '<p>Starting the campaign replaces your checkpoint.</p>'+nav([btn('Start the raid','opening'),back()]),'chapter')
   if(name==='new'||name==='opening') return deploy(raid,{opening:true})
   if(name==='origins') return screen('campaign','<h3>Korea · February 1919</h3><h2>Carry the declaration</h2>'+
-    '<p>You’re Han Jun-seo, a farmer’s son. Tomorrow your village will march for Korean independence. Tonight the colonial police are watching the gate.</p>'+
+    '<p>You’re Han Jun-seo, a farmer’s son. Tomorrow your village will march for Korean independence. The colonial police are already watching the gate.</p>'+
     '<p>Your sister Eun-ji wants chalk for her red pouch. She dreams of teaching. You’re going to the market for Min-jae’s copies of the declaration. Pass them to the cloth and rice sellers so they can distract the sentry and join the march.</p>'+
     (checkpoint?'<p>Starting a new game replaces your checkpoint.</p>':'')+
     nav([btn('Join Min-jae at the market','market'),btn('Begin at home with your family','level0'),back()]),'chapter')
@@ -443,7 +443,11 @@ function prepareScene(){
   }else if(game.afterRaid){
     place='Korea · February 1919'
     title='Before the rifle'
-    brief='The warning bell got your company out. A year earlier, you and your sister Eun-ji went to the market for chalk. Your friend Min-jae had copies of Korea’s declaration of independence.'
+    brief='The orders you stole saved your company. A year earlier, you carried a different paper. Your sister Eun-ji wanted chalk. Your friend Min-jae had copies of Korea’s declaration of independence.'
+  }else if(!game.front){
+    place=game.chapter.date
+    // The interlude has already introduced the next chapter.
+    if(mode!=='interlude') brief=game.stage?game.objective.title:game.chapter.stakes
   }
   screen('loading','<small role="status">'+place+'</small><h2>'+title+'</h2>'+(brief?'<p>'+brief+'</p>':''),'arrival')
 }
@@ -655,14 +659,14 @@ function assignment(index){
       return turnout+' Stay with Min-jae. Raise your flag near the marked marchers to turn them back before the police fire.'
     }
     case 2: return 'The police seized you at the march. A guard left your cell unlatched when he ran toward the smoke. Find Min-jae before the guards return.'
-    case 3: return 'You escaped with a packet bearing Min-jae’s name. The road home is lined with burned houses. Find your family.'
-    case 4: return 'After his release, the schoolmaster sent word from Manchuria. Korean independence fighters there protect villages like yours. You’ve crossed the border with Min-jae’s packet to join Choi Seong-ho’s company.'
-    case 5: return 'In spring, a scout and a stolen dispatch helped your company escape a Japanese column. Now the wounded need a way through the pass. Keep it open and watch the road behind you as you fall back.'
+    case 3: return 'You escaped with a packet bearing Min-jae’s name. Min-jae never left. Now soldiers are burning villages that joined the marches. Find your family.'
+    case 4: return 'No one is left at home, and the police still want you. You’ve crossed the border with Eun-ji’s pouch and Min-jae’s unopened packet. Join Choi Seong-ho’s company and protect Korean villages like yours.'
+    case 5: return 'In spring, stolen orders helped your company escape a Japanese column. Now its wounded are cut off across the valley. Open a way through and bring them back to camp.'
     case 6: {
       const valley=game.valley
       const report=valley?'At roll call, '+valley.safe+' of the thirteen made it back. '+(valley.savedFighter?'The scout you treated has joined the rear guard. ':''):''
       const names=valley?.rosterSaved?'The register you carried out gives the company a name for every wounded fighter. ':''
-      return report+names+'Families are trapped along the road. Stay with Seong-ho and get them out before the soldiers reach the houses.'
+      return 'Dong-wook died in the mountains. '+report+names+'Japanese troops hunting the independence army are burning Korean villages. Stay with Seong-ho and get the families out.'
     }
   }
 }
