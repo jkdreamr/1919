@@ -47,6 +47,7 @@ export const merchantNews={
 export const chapters=[
   {
     name:'When the World Was Still Ours',part:'Prologue',date:'Early 1919  ·  Korea',
+    stakes:'Tomorrow your village marches for independence. Today Eun-ji needs chalk, and Min-jae is waiting at the market.',
     context:'Japan annexed Korea in 1910. The colonial government placed restrictions on assembly, speech and the press.',
     start:[.53,-1.84,-.27,-.16],
     intro:['Sun-hee|준서야, 어서 와서 밥 먹어.|Jun-seo, come eat!'],
@@ -87,7 +88,7 @@ export const chapters=[
         'Min-jae|나도 혼자 가긴 무서워.|I’m scared to go alone, too.',
         'Min-jae|필요하면 내 이름 대. 박민재. 석 자면 돼.|If they ask who brought you, give them my name. Park Min-jae. Three syllables.'
       ],'papers'),
-      go('Carry the declaration through the gate',0,61,[
+      go('Get the declaration past the police at the gate',0,61,[
         'Eun-ji|오빠, 내일 꼭 깨워 줘. 나도 갈래.|Wake me tomorrow, please. I want to go too.',
         'Jun-seo|알았어, 한 선생님.|Yes, Teacher Han.'
       ],'gate')
@@ -95,16 +96,17 @@ export const chapters=[
   },
   {
     name:'만세',part:'Chapter I',date:'March 1919  ·  Korea',
+    stakes:'Your village has come to call for independence. Stay close to Min-jae.',
     context:'On March 1, declarations of independence and demonstrations began a movement that spread across Korea. Colonial police and troops violently suppressed gatherings.',
     start:[0,2,0,0],
     intro:['Min-jae|내 소매 잡아. 사람 많다.|Hold my sleeve. Look how many came.'],
     steps:[
-      go('Find Min-jae in the procession',-.86,12,[
+      go('Keep up with Min-jae in the procession',-.86,12,[
         'Min-jae|어머니한테는 시장에 간다고 했어. 넌 뭐라고 했어?|I told Mother I was going to market. What did you say?',
         'Jun-seo|나도 장에 간다고 했지.|Same as you. To market.',
         'Crowd|대한 독립 만세!|Long live Korean independence!'
       ],'chant'),
-      go('Join the gathering',0,24,[
+      go('Stand with the marchers',0,24,[
         'Crowd|대한 독립 만세! 만세!|Long live Korean independence! Manse!',
         'Officer|解散しろ！ 道を空けろ！|Disperse! Clear the road!',
         'Min-jae|준서야, 엎드려!|Jun-seo, get down!'
@@ -113,11 +115,11 @@ export const chapters=[
         'Printer|내 딸이 저쪽에… 파란 저고리…|My daughter went that way. Blue jacket…',
         'Jun-seo|여기 누르고 계세요. 제가 찾아볼게요.|Keep your hand here. I’ll look for her.'
       ],'aid'),
-      go('Find the woman in blue at the red awning',2.02,38,[
+      go('Find the printer’s daughter in blue',2.02,38,[
         'Woman|아버지는요? 같이 왔는데…|Where’s my father? We came together.',
         'Jun-seo|다치셨어요. 저 앞에 제 친구가 있어요. 같이 도움을 청해요.|He’s hurt. My friend’s up ahead. Let’s get him to help.'
       ],'escort'),
-      go('Lead her to Min-jae beyond the crowd',-.52,51,[
+      go('Lead the printer’s daughter to Min-jae',-.52,51,[
         'Min-jae|준서야! 이쪽이야!|Jun-seo! Over here!',
         'Officer|動くな！|Don’t move!',
         'Jun-seo|민재야!|Min-jae!'
@@ -126,15 +128,16 @@ export const chapters=[
   },
   {
     name:'The Prison',part:'Chapter II',date:'Spring 1919  ·  A colonial detention house',
+    stakes:'Min-jae is somewhere down this corridor. Find him before the guards return.',
     context:'Independence activists were imprisoned and tortured in institutions including Seodaemun Prison. This detention house and escape are fictional.',
     start:[0,0,-.16,.02],
     intro:['Prisoner|오늘이 며칠인지 아시오?|Do you know what day it is?','Jun-seo|아뇨. 밤인 줄 알았어요.|No. I thought it was night.'],
     steps:[
-      go('Listen through the bars',-2.3,5,[
+      go('Listen to the printer through the bars',-2.3,5,[
         'Printer|활자를 골랐어요. 인쇄소에서. 그게 내 일이니까.|I set the type. At the print shop. It was my job.',
         'Printer|누가 시켰느냐고 자꾸 물어요. 손을 이렇게 만들어 놓고.|They keep asking who put me up to it. Look what they did to my hands.'
       ]),
-      go('Speak with the schoolmaster',2.32,10,[
+      go('Ask the schoolmaster about Min-jae',2.32,10,[
         'Schoolmaster|고문이 끝나면 돌아와서 이름을 외워요.|When they bring us back from torture, we recite our names.',
         'Schoolmaster|옆방에 있던 두 사람은 어제 처형됐어요.|The two men next door were executed yesterday.',
         'Jun-seo|혹시 박민재라는 이름도 들으셨어요?|Did you hear the name Park Min-jae?',
@@ -149,12 +152,12 @@ export const chapters=[
         'Min-jae|내가 시켰다고 해. 약속해.|Tell them I made you come. Promise me.',
         'Jun-seo|내가 간 거야. 내가.|I went. That was my choice.'
       ],'answer'),
-      go('Investigate the noise',1.3,19,[
+      go('Find a way to open Min-jae’s cell',1.3,19,[
         'Guard|火事だ！ 応援を呼べ！|Fire! Get help!',
         'Min-jae|문이 안 열려. 그냥 가!|The door’s jammed. Go!'
       ],'alarm'),
       go('Take the fallen guard’s sidearm',sidearm.x,sidearm.d,['Jun-seo|열쇠가 없어…|There’s no key…'],'arm'),
-      fight('Survive the corridor',30,[2,2],['Jun-seo|민재야? 대답 좀 해 봐.|Min-jae? Say something.']),
+      fight('Fight your way out of the prison',30,[2,2],['Jun-seo|민재야? 대답 좀 해 봐.|Min-jae? Say something.']),
       go('Take the packet at the exit',0,35.75,[
         'Jun-seo|박민재… 왜 네 이름이 여기 있어?|Park Min-jae… What’s your name doing here?',
         'Jun-seo|집에 가야 해. 식구들이 기다려.|I have to get home. They’re waiting for me.'
@@ -163,10 +166,11 @@ export const chapters=[
   },
   {
     name:'Ashes',part:'Chapter III',date:'Spring 1919  ·  Home',
+    stakes:'Soldiers are burning villages that joined the marches. Find your family.',
     context:'In April 1919 Japanese troops killed residents at Jeam-ri and burned buildings. Jun-seo’s village is fictional.',
     start:[0,61,Math.PI,-.04],intro:[],
     steps:[
-      go('Return to the market',-2,42,['Jun-seo|아주머니? 저 준서예요.|Auntie? It’s Jun-seo.']),
+      go('Look for anyone left at the market',-2,42,['Jun-seo|아주머니? 저 준서예요.|Auntie? It’s Jun-seo.']),
       go('Ask the shopkeeper about your family',2.02,36,[
         'Jun-seo|아버지는요? 어머니랑 은지는요?|Where’s Father? And Mother and Eun-ji?',
         'Shopkeeper|네 아버진 다른 분들하고 끌려가셨어.|They took your father with the others.',
@@ -178,12 +182,13 @@ export const chapters=[
       ],'report'),
       approach('Follow the broken fence home',-2.6,16,['Jun-seo|어제 묶은 것 같은데.|Feels like we tied it yesterday.']),
       go('Look at the unfinished meal',-.72,.98,[],'meal'),
-      go('Pick up the red pouch',1.8,2.25,[],'pouch'),
-      go('Bury their belongings by the field',2.75,22,[],'bury')
+      go('Pick up Eun-ji’s red pouch',1.8,2.25,[],'pouch'),
+      go('Bury Mother’s and Eun-ji’s things by the field',2.75,22,[],'bury')
     ]
   },
   {
     name:'독립군',part:'Chapter IV',date:'Late 1919  ·  Manchuria',
+    stakes:'No one is waiting at home. Choi Seong-ho’s company protects Korean villages like yours.',
     context:'Korean communities across the border supported independence armies in Manchuria. Fighters trained and organized there under difficult conditions.',
     start:[.7,0,-.22,0],
     intro:['Seong-ho|한준서. 스무 살. 농사 말고 또 뭘 할 줄 아나?|Han Jun-seo. Twenty. What do you do besides farming?',
@@ -194,11 +199,11 @@ export const chapters=[
         'Dong-wook|안 웃으면 이가 부딪히거든.|If I stop smiling my teeth start chattering.',
         'Seong-ho|우리 정찰대가 아직 안 왔다. 같이 가자.|Our patrol hasn’t come back. Come with us.'
       ],'join'),
-      approach('Meet the returning scout',1,9,[
+      approach('Look for the missing patrol',1,9,[
         'Scout|마을에 군인들이 들어왔어요.|Soldiers have entered the village.'
       ],'scouted'),
-      fight('Hold the camp road',22,[5,6,7],['Dong-wook|내 손 좀 봐. 아직 떨려.|Look at my hands. Still shaking.']),
-      go('Meet Seong-ho at the farmhouse',-4.4,19,[
+      fight('Stop the soldiers on the camp road',22,[5,6,7],['Dong-wook|내 손 좀 봐. 아직 떨려.|Look at my hands. Still shaking.']),
+      go('Ask Seong-ho what he found at the farmhouse',-4.4,19,[
         'Seong-ho|여기 살던 선생이 자네 얘길 하더군. 감옥에서 봤다고.|The schoolmaster who lived here knew you. From prison.',
         'Jun-seo|민재도 봤답니까?|Did he see Min-jae?',
         'Seong-ho|그래. 자네가 가져온 그 봉투, 아직도 안 열어 봤나?|He did. That packet you brought with you… still haven’t opened it?',
@@ -217,12 +222,13 @@ export const chapters=[
         'Seong-ho|어디로 보낼까?|Where shall I send him?'
       ],'rest'),
       approach('Follow the ridge to the settlement',1.76,48,['Dong-wook|길 끝에 또 있어!|More at the end of the road!']),
-      fight('Protect the settlement',62,[6,7,7],['Seong-ho|마을 사람들부터 찾아.|Find the villagers first.'],'warning'),
+      fight('Protect the families in the settlement',62,[6,7,7],['Seong-ho|마을 사람들부터 찾아.|Find the villagers first.'],'warning'),
       go('Return to the company',0,71,['Dong-wook|내일 아침은 네 차례야.|Your turn to make breakfast tomorrow.'])
     ]
   },
   {
     name:'The Mountains Remember',part:'Chapter V',date:'1920  ·  Manchuria',
+    stakes:'Your company’s wounded are cut off across the valley. Bring them back to camp.',
     context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. The following encounters are fictional composites.',
     start:[0,1,0,0],intro:['Dong-wook|올해 첫비 맞던 날 생각나?|Remember the first rain this year?','Jun-seo|네 신발이 떠내려갔지.|Your shoes floated away.'],
     steps:[
@@ -246,6 +252,7 @@ export const chapters=[
   },
   {
     name:'The Forgotten',part:'Final chapter',date:'Late 1920  ·  Gando',
+    stakes:'Japanese troops hunting the independence army are burning Korean villages. Get the families out.',
     context:'During the Gando massacre Japanese forces killed Korean civilians and destroyed homes and schools in Manchuria.',
     start:[0,0,0,0],
     intro:['Survivor|여기가 우리 집이었어요.|This was our house.'],
@@ -265,15 +272,15 @@ export const chapters=[
         'Seong-ho|저기 불빛 보이시죠? 저쪽으로 가세요.|See the light down there? Go towards it.'
       ],'defend'),
       roadDefense('Protect the families on the road',28,[6,7,6],[]),
-      go('Search the ruined houses',-4.62,19,['Jun-seo|거기 누구 없어요?|Anyone there?']),
-      fight('Keep the road open',39,[7,8],['Seong-ho|저 집에 몇 명 남았다. 내가 가겠네.|There are a few left in that house. I’ll go.'],'depart'),
+      go('Find the people still in the ruins',-4.62,19,['Jun-seo|거기 누구 없어요?|Anyone there?']),
+      fight('Keep the soldiers away from the houses',39,[7,8],['Seong-ho|저 집에 몇 명 남았다. 내가 가겠네.|There are a few left in that house. I’ll go.'],'depart'),
       go('Help the injured man through the smoke',1.6,44.1,['Jun-seo|제 손 잡으세요.|Take my hand.'],'rescue'),
       roadDefense('Hold until the last family escapes',71,[6,7,7,7],['Jun-seo|최 선생님!|Mr Choi!'],'sacrifice'),
       go('Look for Seong-ho',4.56,49,[
         'Survivor|날 업고 나오셨어요. 그러곤 다시 들어가셨어요.|He carried me out. Then he went back in.',
         'Survivor|지붕이 무너졌어요.|The roof came down.'
       ],'aftermath'),
-      go('Sit beside the fire',-1,70,[
+      go('Sit with the child by the fire',-1,70,[
         'Child|아저씨, 우리나라도 언젠가 독립해요?|Mister, will Korea ever be free?',
         'Jun-seo|언제일진 나도 몰라.|I don’t know when.',
         'Jun-seo|내 동생이 선생님이 되고 싶어 했어.|My little sister wanted to be a teacher.',
