@@ -2,6 +2,7 @@ import '@fontsource/cormorant-garamond/latin-500.css'
 import '@fontsource/noto-serif-kr/400.css'
 import './style.css'
 import {View} from './view.js'
+import {speechPose} from './acting.js'
 import {Vector3} from 'three'
 import {Mission,fencePost} from './mission.js'
 import {Mountains} from './withdrawal.js'
@@ -621,6 +622,8 @@ function subtitle(line){
   const visible=!!line && !!options.subtitles
   const changed=game.lastLine!==line
   game.mouth=changed?0:sound.articulation()
+  game.speechPose=!changed && sound.line && game.speaker && line
+    ? speechPose(sound.line,line,sound.ctx.currentTime) : null
   if(!game.exchange && (sound.nearby||sound.pendingNeighbor)) sound.stopNeighbor()
   if(sound.nearby){
     const {actor}=sound.nearby

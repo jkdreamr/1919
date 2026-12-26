@@ -4,6 +4,7 @@ import {lighting} from './lighting.js'
 import {actorLight,grounding} from './grounding.js'
 import {districtKey} from './districts.js'
 import {canSee} from './attention.js'
+import {campBeat,campActing} from './acting.js'
 import {build,alarmBell,sidearm} from './world.js'
 import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol} from './cast.js'
 import {weaponShader} from './heldWeapons.js'
@@ -261,9 +262,10 @@ function turnBody(state,a,dt){
   const error=Math.atan2(Math.sin(delta),Math.cos(delta))
   const armed=a.side || a.aim
   const receiving=a.activity==='merchant' && a.gaze?.role==='player'
-  const speedLimit=receiving?8:armed?7:5.4
-  const desired=clamp(error*(receiving?12:armed?7.5:7),-speedLimit,speedLimit)
-  const rate=armed?32:26
+  const timing=a.aim||a.fire?1:a.role==='mentor'?.81:a.role==='lee'?1.14:1
+  const speedLimit=(receiving?8:armed?7:5.4)*timing
+  const desired=clamp(error*(receiving?12:armed?7.5:7)*timing,-speedLimit,speedLimit)
+  const rate=(armed?32:26)*timing
   const response=1-Math.exp(-rate*dt)
   const previous=gait.spin
   gait.spin+=(desired-previous)*response
@@ -349,6 +351,8 @@ export class View {
     this.models={}
     this.injuryLevel={value:0}
     this.dampness={value:0}
+    // Months since the farm. Jun-seo's cuffs and knuckles carry them.
+    this.hardship={value:0}
     this.dynamicScale=1
     this.sampleTime=0
     this.frames=0
@@ -1115,6 +1119,7 @@ export class View {
   }
   people(game,t,dt){
     const {p}=game
+    const beat=campBeat(game)
     this.clasp=null
     const fighting=game.fighting
     const forwardX=Math.sin(p.yaw),forwardD=Math.cos(p.yaw)
@@ -1191,6 +1196,8 @@ export class View {
       obj.position.set(state.x,ground,-state.d)
       obj.rotation.y=Math.PI-state.yaw
       const talking=a===game.speaker || (game.chanting && a.wave)
+      const acting=beat && (a===game.tags.mentor || a===game.tags.lee) && a.hp && !a.down
+        ? campActing(game,a,beat) : null
       const speaker=game.playerTalking?p:game.speaker
       const canLookAt=person=>person && person!==a && Math.cos(bearing(a,person)-state.yaw)>.14 &&
         canSee(game,a,person)
@@ -1200,11 +1207,13 @@ export class View {
       const waiting=(a===game.contact || a===game.flank) && !game.signaled && game.front.prop!=='aid'
       const gaze=a.gaze && distance(a,a.gaze)<8 && canLookAt(a.gaze)?a.gaze:null
       const addressing=range<7 && (waiting && a.attention==='signal' || talking && !a.wave) && canLookAt(p)
-      const focus=partner || (addressing?p:gaze)
+      const focus=acting ? acting.focus && distance(a,acting.focus)<7 && canSee(game,a,acting.focus) && acting.focus :
+        partner || (addressing?p:gaze)
       const looking=focus && a.hp && (!a.side||!game.fighting) && !a.seated
       const scan=a.hp&&!a.working&&!a.aim&&!a.fire&&!a.partner&&!a.alarmed?a.scan||0:0
       const delta=looking?state.yaw-bearing(a,focus):scan-state.gait.bank*2.5
-      const lookYaw=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-.72,.72)
+      const arc=acting?.focus?1.04:.72
+      const lookYaw=acting?.listening?-.99:clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-arc,arc)
       const breakfast=game.index===0 && !game.menuBackdrop &&
         (a===game.tags.mother && game.stage<2 || a===game.tags.sister && game.stage===0)
       const supper=game.complete && game.objective?.event==='rest' && (a===game.tags.lee||a===game.tags.mentor) && !a.dest
@@ -1227,12 +1236,14 @@ export class View {
         (game.index===6 && a===game.tags.bereaved && !a.seated) ||
         (a===game.tags.lee && game.stage===3 && game.index===4)
       const smiling=(game.index===0 && (a===game.tags.sister || a===game.tags.mother)) ||
-        (game.index===4 && a===game.tags.lee && game.stage!==3)
+        (game.index===4 && a===game.tags.lee && (!game.stage && !game.complete || supper))
       const ease=1-Math.exp(-dt*5)
       const fear=frightened?1:Math.max(a.duck||0,(a.side && a.mind?.pressure || 0)*.65)
       a.fear=(a.fear||0)*(1-ease)+(a.hp?fear*ease:0)
       a.grief=(a.grief||0)*(1-ease)+(grieving?ease:0)
-      const mood=(smiling&&!game.fighting?.8*(1-a.fear):0)-a.grief-.65*a.fear
+      const warmth=acting?.smile??(smiling&&!game.fighting?.8:0)
+      state.smile=T.MathUtils.lerp(state.smile??warmth,warmth,ease)
+      const mood=state.smile*(1-a.fear)-a.grief-.65*a.fear
       const sinceSignal=game.clock-a.signalAt
       const rally=a.flag && a.signalAt!=null
       const call=waiting && (a.attention==='signal'||game.signalTime>0)
@@ -1275,8 +1286,9 @@ export class View {
         call:rally?0:state.call,waiting,resting:a.attention==='rest',alert:a.attention==='alert',
         seated,
         alive:!!a.hp,mouth:talking?game.mouth:a.chatter||0,
+        speechPose:talking?game.speechPose:null,
         eyeTarget:looking && focus===p && !a.side && !a.down ? this.camera.position : null,
-        lookYaw,lookPitch,listening:!!partner&&!a.chatter&&(!a.ambient||partner===a.neighbor),speaking:talking||!!a.chatter,
+        acting,lookYaw,lookPitch,listening:acting?!talking:!!partner&&!a.chatter&&(!a.ambient||partner===a.neighbor),speaking:talking||!!a.chatter,
         mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,copy,
         holdingPaper:a===game.tags.friend || a.copy,copyDepth:clamp(range-.64,.22,.51),
         carryingFlag:!!flag && game.panic===undefined && a.hp>0,
@@ -1443,6 +1455,7 @@ export class View {
   drawHands(kind,game,t){
     const {p}=game
     const pose=this.motion
+    this.hardship.value=this.index
     this.injuryLevel.value=this.options.reduced?0:clamp((100-p.hp)/55,0,1)
     if(!this.models[kind]){
       const m=hands(kind,this.tex.flag)
@@ -1471,6 +1484,7 @@ export class View {
         material.onBeforeCompile=shader=>{
           shader.uniforms.injuryLevel=this.injuryLevel
           shader.uniforms.dampness=this.dampness
+          shader.uniforms.hardship=this.hardship
           shader.uniforms.splatter={value:this.tex.stain}
           shader.uniforms.fiber={value:this.tex.grain}
           shader.uniforms.skinDetail={value:this.tex.skin}
@@ -1479,7 +1493,7 @@ export class View {
           shader.uniforms.wood={value:this.tex.timber}
           shader.vertexShader='attribute float surfaceType; varying float surfaceId; varying vec3 local;\n'+shader.vertexShader.replace('#include <begin_vertex>',
             '#include <begin_vertex>\nlocal=position; surfaceId=surfaceType;')
-          shader.fragmentShader='varying float surfaceId; varying vec3 local; uniform sampler2D fiber,wood,splatter,linen,weave,skinDetail; uniform float injuryLevel,dampness;\n'+shader.fragmentShader
+          shader.fragmentShader='varying float surfaceId; varying vec3 local; uniform sampler2D fiber,wood,splatter,linen,weave,skinDetail; uniform float injuryLevel,dampness,hardship;\n'+shader.fragmentShader
           shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
             #include <color_fragment>
             vec2 plane=vec2(local.x+local.y*.73,local.z+local.y*.45);
@@ -1505,7 +1519,19 @@ export class View {
                 diffuseColor.rgb*=vec3(1.22,1.24,1.27)+detail.b*vec3(1.04,1.54,1.78)*(1.-.76*nail);
                 diffuseColor.rgb+=pad*vec3(.041,.009,.006)+rim*vec3(.09,.032,.014);
                 diffuseColor.rgb*=1.-.12*damp;
+                // Wind-dried skin, then soot and earth worked into the folds.
+                float toil=smoothstep(.5,5.,hardship);
+                float grime=smoothstep(.47,.8,texture2D(linen,palm*1.7+.31).r+.35*(.5-detail.b));
+                diffuseColor.rgb*=1.-toil*(.07+.34*grime)*vec3(.82,1.,1.1)*(1.-.4*damp);
               }else{
+                // Undyed homespun until he leaves for Manchuria.
+                float woven=1.-step(3.5,hardship);
+                float coat=smoothstep(.002,.016,diffuseColor.b-diffuseColor.r);
+                float value=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+                vec3 homespun=vec3(5.9,4.95,3.62)*value*(1.-.11*hardship);
+                diffuseColor.rgb=mix(diffuseColor.rgb,homespun,woven*coat);
+                float soil=smoothstep(.5,.78,texture2D(linen,plane*.63+.17).r+.2*(fleck.r-.5));
+                diffuseColor.rgb*=1.-min(.42,.075*hardship)*soil*vec3(.8,1.,1.15);
                 vec3 thread=texture2D(linen,plane*2.7).rgb;
                 diffuseColor.rgb*=.12+1.17*thread+.22*fleck;
                 diffuseColor.rgb*=1.-damp*(.54-.21*fleck.r);

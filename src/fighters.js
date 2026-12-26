@@ -2,6 +2,7 @@ import weights from './fighterWeights.json' with {type:'json'}
 import {bearing,chestDrop,clamp,distance,point,random,rifleHeight} from './field.js'
 import {observe} from './contacts.js'
 import {leadTime} from './npcFire.js'
+import {campBeat} from './acting.js'
 
 const training={
   story:{spread:1.36,lead:.34,cycle:1.16,reaction:1.4,voice:6,flank:.35},
@@ -154,6 +155,16 @@ function regroup(game,a,dt,center){
   const {clock,field,p}=game
   const m=a.mind
   const hostile=a.side<0
+  // Keep the circle at the fire instead of picking a random new post
+  // mid-sentence. Following a departing player and combat take priority.
+  if((a.role==='mentor'||a.role==='lee') && distance(a,center)<5 && campBeat(game)){
+    m.step=null
+    const other=a.role==='mentor'?game.tags.lee:game.tags.mentor
+    const facing=bearing(a,p)
+    const delta=bearing(a,other)-facing
+    a.yaw=facing+.32*Math.atan2(Math.sin(delta),Math.cos(delta))
+    return
+  }
   if(distance(a,center)>3.8){
     game.walk(a,center,hostile?2.2:3.7,dt)
     m.step=null
