@@ -914,6 +914,7 @@ function hud(dt){
     hint=game.invited.size===2?'Both merchants came to march with you':'The '+(game.invited.has('cloth')?'cloth':'rice')+' seller came to march with you'
   }
   hint=showBearers()||hint
+  if(!waiting && !game.pursuit && !(game.resultUntil>game.clock) && game.company?.hint) hint=game.company.hint
   if(game.lesson){
     task=game.lesson.finale?'Teach Mi-na to write her name':'Write Mi-ja’s name with Eun-ji'
     const key=game.lesson.next
@@ -992,7 +993,7 @@ function hud(dt){
   hudText('heading',game.mountain && game.stage===9?'':heading)
   const actions={meal:game.index===0?'Eat breakfast':'Look at the bowls',walk:'Race Eun-ji',
     fence:'Tie the fence',aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
-    gate:'Leave the village',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
+    gate:'Leave the village',arrest:'Go to Min-jae',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
   const prompt=actions[step.event]||step.title
   let action=game.near&&!waiting&&!step.approach?(game.holdDuration?'Hold E':'E')+'  ·  '+prompt:''
   if(game.canShare) action='E  ·  Share your rice with Mother'
@@ -1001,6 +1002,8 @@ function hud(dt){
     if(game.unfoldAt==null) action='E  ·  Open the packet'
     else if(game.clock-game.unfoldAt>=.8) action='E  ·  Rejoin the fight'
   }
+  const contact=game.company?.offer
+  if(!action && contact) action=(contact.hold?'Hold E':'E')+'  ·  '+contact.label
   $('advance').hidden=!!game.front || game.fighting || !!game.lesson || !!game.choosing ||
     !(game.queue.length || game.complete && game.wait>0)
   const recipient=game.recipient
@@ -1036,7 +1039,7 @@ function hud(dt){
       actionNode.replaceChildren(badge,' '+instruction)
     }else actionNode.textContent=action
   }
-  const progress=game.signalTime||game.helpTime||(game.hold?game.hold/game.holdDuration:0)
+  const progress=game.signalTime||game.helpTime||game.company?.progress||(game.hold?game.hold/game.holdDuration:0)
   $('progress').hidden=!progress
   if(progress) $('progress').style.transform='translateX(-50%) scaleX('+progress+')'
   const armed=['long','short'].includes(game.kind)

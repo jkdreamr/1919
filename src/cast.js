@@ -3870,6 +3870,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   if(armed) root.userData.tip=tip
   if(activity==='injured') root.userData.receivingHand=limbs[0].lower
   root.userData.flagHand=limbs[1].lower
+  root.userData.palm=(side,y,out)=>limbs[side<0?0:1].lower.localToWorld(out.set(0,y,0))
   const target = v(), direction = v(), bend = v()
   const rotation = new THREE.Quaternion()
   const sightLine=armed?new THREE.Euler(0,0,0,'YXZ'):null
@@ -3904,7 +3905,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     mouth, speechPose, mood = 0, fear = 0, grief = 0, working = false, seated = 0, duck = 0,
     acting,lookYaw=0,lookPitch=0,eyeTarget,listening=false,speaking=false,pace,gait,eating=false,serving=false,flinch=0,copy=false,
     holdingPaper=true,copyDepth=.51,
-    carryingFlag=false,knock=0,accept=0,offeredHand,cover=0,call=0,waiting=false,resting=false,alert=false,alive=true,
+    carryingFlag=false,knock=0,accept=0,offeredHand,touching=null,cover=0,call=0,waiting=false,resting=false,alert=false,alive=true,
     escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide
   } = {}) => {
     const fall = down * down * (3 - 2 * down)
@@ -4658,6 +4659,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       if(activity==='read') grip=.59
       if(paired) grip=blend(grip,side===partnerSide?.31:.64,paired)
       if(meal>.01) grip=blend(grip,side>0?.97:.47,meal)
+      if(touching?.side===side){
+        torso.worldToLocal(target.copy(touching.target))
+        reach(upper,lower,target,side,touching.weight,direction,bend,rotation)
+        grip=blend(grip,.55,touching.weight)
+      }
       limb.arm.morphTargetInfluences[0]=grip
       lower.position.copy(downAxis).multiplyScalar(.31).applyQuaternion(upper.quaternion).add(upper.position)
       limb.poseSleeve()
@@ -5101,7 +5107,7 @@ function dressWound(root,material,left,right){
 
 function activityHands(kind,flag){
   const {root,material}=rig(kind,true)
-  const open=kind==='bury'||kind==='cover'
+  const open=kind==='bury'||kind==='cover'||kind==='company'
   const paper=['papers','statement','dispatch'].includes(kind)
   const leftPose=kind==='meal'?'cup':paper||kind==='fence'?'pinch':open?'open':'grip'
   const left=handShape(root,material,-1,leftPose)
@@ -5154,6 +5160,28 @@ function activityHands(kind,flag){
       }
       right.rotation.set(.1+.13*contact,-.72*reach-.36*contact,-.44*reach-.07*contact)
       right.userData.flex(.39*(1-reach)+.84*smooth(action,.58,1.11)*reach)
+    }
+  }else if(kind==='company'){
+    const wrist=v()
+    root.userData.pose=({time,companion,zoom=1,walk=0})=>{
+      const side=companion?.side??1
+      let weight=smooth(companion?.weight??0,0,1)
+      left.visible=!!companion && side<0
+      right.visible=!!companion && side>0
+      const hand=side<0?left:right
+      hand.position.set(side*.36,-.52,-.32)
+      if(companion){
+        // Track the other person's actual wrist. Near the edge of the view
+        // keep the forearm coming from Jun-seo's own shoulder.
+        wrist.copy(companion.palm)
+        wrist.x=THREE.MathUtils.clamp(wrist.x*zoom-side*.012,-.5,.5)
+        wrist.y=THREE.MathUtils.clamp(wrist.y*zoom-.02+.004*walk*sin(time*9),-.5,-.02)
+        wrist.z=THREE.MathUtils.clamp(wrist.z+.05,-.78,-.34)
+        weight*=1-smooth(companion.palm.length(),.95,1.2)
+        hand.position.lerp(wrist,weight)
+      }
+      hand.rotation.set(.12,-side*(.34+.2*weight),-side*(.2+.38*weight))
+      hand.userData.flex(.2+.62*smooth(weight,.55,1))
     }
   }else if(kind==='answer'){
     left.visible=false
@@ -5286,7 +5314,7 @@ function activityHands(kind,flag){
 }
 
 export function hands(kind,flag) {
-  if(['meal','papers','dispatch','fence','aid','slate','memory','flag','bury','answer','assist','cover','statement'].includes(kind)) return activityHands(kind,flag)
+  if(['meal','papers','dispatch','fence','aid','slate','memory','flag','bury','answer','assist','company','cover','statement'].includes(kind)) return activityHands(kind,flag)
   const gift = kind === 'pouch', long = kind === 'long'
   const { root, material, variant } = rig(kind, true)
   const {item,moving,rounds,casing,strip} = gift

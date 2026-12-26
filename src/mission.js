@@ -1,4 +1,5 @@
 import {Battle} from './battle.js'
+import {Company} from './company.js'
 import {neighborhood,storyRoutines} from './residents.js'
 import {canSee,reachedPoint,routePastPlayer,withinReach} from './attention.js'
 import {patrol} from './patrol.js'
@@ -188,6 +189,7 @@ export class Mission extends Chapter {
         if(Array.isArray(checkpoint?.guided) && checkpoint.guided.includes(i)) this.shelterMarcher(i,true)
       }
     }
+    if(index<2) this.company=new Company(this,checkpoint?.helped)
     this.routines=storyRoutines(this)
     this.locals=neighborhood(this,.2)
     for(const step of this.chapter.steps.slice(0,this.stage)) this.event(step.event,true)
@@ -342,6 +344,7 @@ export class Mission extends Chapter {
     if(this.orders) save.orders=true
     if(this.brokenLamps?.size) save.brokenLamps=[...this.brokenLamps]
     if(this.bearers) save.guided=signalRows.filter(i=>this.crowd[i].shelter)
+    if(this.company?.helped.size) save.helped=[...this.company.helped]
     if(this.race){
       const {x,d}=this.tags.sister
       save.race={x,d,elapsed:this.clock-this.raceStart}
@@ -385,6 +388,7 @@ export class Mission extends Chapter {
   travel(key){
     const region=this.field.districts?.get(key)
     if(!region||this.travelBlocked) return
+    this.company?.leave()
     const destination=key?region:this.objective
     const home=!key && destination.d<4 && [0,3].includes(this.index)
     const shops=region.kind==='market'||region.name==='Potters’ Row'
@@ -849,6 +853,7 @@ export class Mission extends Chapter {
       this.emit('save',{...this.saved,pose:this.gateStart})
       return
     }
+    if(this.company?.press()) return
     if(!this.near||!this.canInteract||this.holdDuration) return
     if(this.objective.event==='rescue'){
       this.say(this.objective.lines)
@@ -1029,6 +1034,7 @@ export class Mission extends Chapter {
         move(t.friend,-.52,51,4)
         // The line sweeps into the crowd, leaving the road behind it open.
         for(const [i,[x,d]] of [[-2,31],[-1,31],[-2.7,36],[-1.6,40],[2.8,44.5]].entries()) move(t['guard'+i],x,d)
+        this.company.scatter(restore)
         play('enemy',t.guard0)
         play('panic',t.printer)
         if(!restore){
@@ -1051,6 +1057,7 @@ export class Mission extends Chapter {
         this.escorting=false
         move(t.guard4,this.p.x+.55,this.p.d+.8,3)
         move(t.guard3,t.friend.x-.8,t.friend.d+.5,3.6)
+        this.company.arrest(restore)
         play('hurt')
         break
       case 'knock': play('cry',t.cell4); break
@@ -1467,6 +1474,7 @@ export class Mission extends Chapter {
       }
     }
     if(this.bonus) this.advanceBonus(dt,input)
+    if(this.company && !this.locked) input=this.company.steer(input)
     super.tick(dt,this.locked?idle:input)
     if(this.roadHold!=null && this.round>=2) this.holdRoad(dt)
     if(this.rearPatrol) this.updateRearPatrol()
@@ -1580,6 +1588,8 @@ export class Mission extends Chapter {
         t.friend.dest=null
       }
       if(this.race){
+        // She eases up if he falls behind and digs in when he passes her.
+        t.sister.speed=clamp(3.65+.55*(this.p.d-t.sister.d),3.15,5.1)
         const playerAtFence=distance(this.p,this.chapter.steps[2])<2.75
         if(playerAtFence || distance(t.sister,fenceFinish)<.65){
           this.race=false
@@ -1684,6 +1694,7 @@ export class Mission extends Chapter {
         if(n===8) this.emit('cry',this.tags.printer)
       }
     }
+    this.company?.update(dt,input)
     this.dialogue(dt)
     this.wait=Math.max(0,this.wait-dt)
     if(!this.complete&&this.objective.waves&&!this.fighting) this.finish()

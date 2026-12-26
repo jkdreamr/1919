@@ -4,6 +4,7 @@ import {lighting} from './lighting.js'
 import {actorLight,grounding} from './grounding.js'
 import {districtKey} from './districts.js'
 import {canSee} from './attention.js'
+import {chest} from './company.js'
 import {campBeat,campActing} from './acting.js'
 import {build,alarmBell,sidearm} from './world.js'
 import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol} from './cast.js'
@@ -1121,6 +1122,8 @@ export class View {
     const {p}=game
     const beat=campBeat(game)
     this.clasp=null
+    this.companion=null
+    const touch=game.company?.touch
     const fighting=game.fighting
     const forwardX=Math.sin(p.yaw),forwardD=Math.cos(p.yaw)
     const halfFov=Math.atan(Math.tan(this.camera.fov*Math.PI/360)*this.camera.aspect)
@@ -1247,7 +1250,7 @@ export class View {
       const sinceSignal=game.clock-a.signalAt
       const rally=a.flag && a.signalAt!=null
       const call=waiting && (a.attention==='signal'||game.signalTime>0)
-      const gesture=call || sinceSignal<.85 || rally && Math.sin(t*1.8+a.seed)>.38
+      const gesture=call || sinceSignal<.85 || game.company?.beckon?.person===a || rally && Math.sin(t*1.8+a.seed)>.38
       state.call=(state.call||0)*(1-ease)+Number(!!gesture)*ease
       state.aim=T.MathUtils.lerp(state.aim??a.aim??0,a.aim??0,1-Math.exp(-dt*(a.fire?28:11)))
       const sight=tracking && (a.fire && a.shotTarget || game.field.exposedPlayer(a,p,rifleHeight))
@@ -1268,6 +1271,7 @@ export class View {
         offer=state.offer??=new T.Vector3()
         this.camera.localToWorld(offer.set(.008,-.17,-clamp(range*.46,.32,.63)))
       }
+      const contact=touch?.person===a ? this.touchPoint(game,state,a,touch,ground) : null
       const bandage=a.bandaged?1:a===treating?applied:0
       let copy=0
       if(a===game.tags.friend && game.objective?.event==='papers' && game.complete){
@@ -1293,9 +1297,13 @@ export class View {
         holdingPaper:a===game.tags.friend || a.copy,copyDepth:clamp(range-.64,.22,.51),
         carryingFlag:!!flag && game.panic===undefined && a.hp>0,
         knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,
-        accept,offeredHand:offer,
+        accept,offeredHand:offer,touching:contact,
         cover:a===game.tags.lee && game.coveredAt!=null?T.MathUtils.smoothstep(game.clock-game.coveredAt,.28,1.32):0,
         serving:a===game.tags.mother && !game.sharedRice,flinch:clamp((a.stun||0)/.26,0,1)})
+      if(contact && obj.userData.palm){
+        const palm=obj.userData.palm(contact.side,touch.side<0 && game.panic===undefined?-.2:-.29,new T.Vector3())
+        this.companion={side:touch.side,weight:touch.weight,palm:this.camera.worldToLocal(palm)}
+      }
       if(offer && obj.userData.receivingHand){
         obj.userData.receivingHand.localToWorld(offer.set(0,-.31,0))
         this.clasp=this.camera.worldToLocal(offer)
@@ -1452,6 +1460,29 @@ export class View {
     }
     pose.lastHeld=kind
     if(kind) this.drawHands(kind,game,t)
+    if(this.companion) this.drawHands('company',game,t)
+  }
+  // Meet between the two bodies. Lead with the arm nearest to the player
+  // and keep using it until that arm would have to cross the chest.
+  touchPoint(game,state,a,touch,ground){
+    const {p}=game
+    const gap=distance(a,p),turn=bearing(a,p)-state.yaw
+    const across=-Math.sin(turn)
+    if(!state.contact || Math.abs(across)>.35) state.contactSide=across<0?-1:1
+    const contact=state.contact??={target:new T.Vector3()}
+    contact.side=state.contactSide
+    contact.weight=T.MathUtils.smoothstep(touch.weight,0,1)
+    const along=gap?Math.min(.72,gap*.56)/gap:0
+    const small=['sister','child'].includes(a.role)
+    if(a.down>.3){
+      // Reach for her hand above her own shoulder, wherever she fell.
+      const body=chest(a),near=Math.min(1,.4/(distance(body,p)||1))
+      contact.target.set(body.x+(p.x-body.x)*near,ground+.42+.7*(1-a.down),-(body.d+(p.d-body.d)*near))
+      return contact
+    }
+    const height=small?1.14:1.22
+    contact.target.set(p.x+(a.x-p.x)*along,ground+height+(p.jump||0),-(p.d+(a.d-p.d)*along))
+    return contact
   }
   drawHands(kind,game,t){
     const {p}=game
@@ -1633,7 +1664,8 @@ export class View {
     }
     model.userData.pose({
       knot,received:game.receivedAt==null?null:game.clock-game.receivedAt,
-      time:t,action,pass,dressing,clasp:this.clasp,knock:game.knockMotion,lesson:game.lesson,kneelSide:game.kneelSide,
+      time:t,action,pass,dressing,companion:this.companion,
+      zoom:Math.tan(this.viewCamera.fov*Math.PI/360)/Math.tan(this.camera.fov*Math.PI/360),clasp:this.clasp,knock:game.knockMotion,lesson:game.lesson,kneelSide:game.kneelSide,
       breakfast:game.atBreakfast,sharing:game.atBreakfast && game.shareAt!=null?game.clock-game.shareAt:0,
       unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),
       lift:game.flagLift||game.signalTime||0,walk:pose.walk,crouch:p.crouch,aim:p.aim,
@@ -1676,6 +1708,14 @@ export class View {
     const helping=game.treating
     const tying=!!game.hold && game.objective?.event==='fence'
     this.binding?.(game)
+    const lifting=game.company?.lift?.person
+    if(lifting && motion){
+      const body=chest(lifting)
+      const angle=bearing(p,body)-p.yaw
+      const ease=1-Math.exp(-dt*7)
+      p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
+      p.pitch+=(Math.atan2(.62-c.position.y+this.field.ground(p),Math.max(.45,distance(p,body)))+.1-p.pitch)*ease
+    }
     const ringing=game.bonus?.bell && game.helpTime
     if((tying && game.hold<.75 || ringing) && motion){
       const post=ringing?alarmBell:fencePost
@@ -1692,7 +1732,7 @@ export class View {
       p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
       p.pitch+=((offering?-.24:-.12)-p.pitch)*ease
     }
-    const low=event==='meal'||event==='bury'||event==='pouch'||event==='rest'||event==='goodbye'
+    const low=event==='meal'||event==='bury'||event==='pouch'||event==='rest'||event==='goodbye'||!!lifting
     this.kneel+=(Number(low)-this.kneel)*(1-Math.exp(-dt*3))
     c.position.set(p.x,p.y+bob-.068*pose.landing*sway-.52*this.kneel*motion*(1-p.crouch),-p.d)
     if(event==='road'){
@@ -1802,6 +1842,7 @@ export class View {
     // Draw underneath the first world frame so the flag and hands compile
     // during loading without appearing before the player collects them.
     if(this.warmBattle && this.index===0 && !game.carrying) this.drawHands('papers',game,t)
+    if(!menu && game.company && !this.models.company) this.drawHands('company',game,t)
     if(!menu && game.crowd?.length && game.stage===0 && !this.models.flag){
       this.drawHands('flag',game,t)
     }

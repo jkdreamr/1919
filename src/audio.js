@@ -857,6 +857,9 @@ function effect(mix, name, time, pan, gain, listener, openBolt) {
       voice.tone(2690 * pitch, 1.1, 0.012, 0.042, 2630 * pitch)
       take(voice, 'cloth', 0.19, 1.24 * pitch)
       break
+    case 'grasp':
+      take(voice, 'cloth', 0.27, 1.12 * pitch)
+      break
     case 'soil':
       // Ashes uses this cue for burial. Elsewhere it follows a half-second slide.
       if (listener?.index === 3) earth(voice, true)
