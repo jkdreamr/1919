@@ -116,7 +116,8 @@ export class Raid extends Battle {
     if(this.onAssignment){
       if(this.side<0) return 'Get close and face him · Your squad can cover the rescue'
       if(!this.runner) return 'Watch the field road · The runner will turn north'
-      if(!this.runner.hp) return 'Move close to the packet'
+      if(!this.runner.hp) return this.covering?'Squad covering · Move to the fallen runner':
+        this.clock>=this.supportReady || !this.supportReady?'Z for covering fire · Reach the fallen runner':'Pick up the packet · Watch the road behind you'
       return this.alarm?'The post was warned · Reinforcements incoming':'Stop him before he reaches the north post'
     }
     if(this.stage===5 && !this.resolved) return 'Stop the marked soldiers · '+this.callers.filter(a=>a.hp).length+' left · '+(this.signalAt-this.clock).toFixed(1)+' s'
@@ -160,8 +161,11 @@ export class Raid extends Battle {
     this.crossed=false
     this.noticeUntil=0
     switch(this.stage){
-      case 0: this.patrol(point(0,19),0,1,8); break
-      case 2: this.patrol(point(this.first*25,32),-this.first,0,8); break
+      case 0: this.patrol(point(0,19),0,1,6); break
+      case 2:
+        this.patrol(point(this.first*25,32),-this.first,0,6)
+        this.coverFire(4)
+        break
       case 3: this.choose(-this.first); break
       case 4: this.patrol(point(-this.first*28,32),this.first,0,7); break
       case 5: {

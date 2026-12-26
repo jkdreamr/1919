@@ -20,6 +20,7 @@ export function grounding(scene,index){
     return data
   }
   const place=attribute('place'),soles=attribute('soles'),body=attribute('body')
+  const terrain=attribute('terrain')
   const uniforms={
     sunMap:{value:null},sunMatrix:{value:new T.Matrix4()},masked:{value:0},
     away:{value:new T.Vector2(0,1)},slope:{value:1},share:{value:0},
@@ -31,7 +32,7 @@ export function grounding(scene,index){
     blending:T.CustomBlending,blendSrc:T.ZeroFactor,blendDst:T.OneMinusSrcAlphaFactor,
     blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneFactor,
     vertexShader:`
-      attribute vec4 place,soles,body;
+      attribute vec4 place,soles,body,terrain;
       uniform vec2 away;
       uniform float slope;
       uniform mat4 sunMatrix;
@@ -45,7 +46,7 @@ export function grounding(scene,index){
         float s=mix(-margin,max(margin,reach),position.x);
         float c=mix(-margin,margin,position.y);
         offset=away*s+vec2(-away.y,away.x)*c;
-        vec4 world=vec4(place.x+offset.x,.03,place.y+offset.y,1.);
+        vec4 world=vec4(place.x+offset.x,.03+terrain.x+dot(offset,terrain.yz),place.y+offset.y,1.);
         sunPoint=(sunMatrix*world).xyz;
         vec4 eye=viewMatrix*world;
         range=length(eye.xyz);
@@ -120,7 +121,7 @@ export function grounding(scene,index){
         soles.array[i*4+k*2]=sole.x-x
         soles.array[i*4+k*2+1]=sole.z-z
         // A raised foot has no contact. Its partner carries the weight.
-        const lift=Math.min(1,Math.max(0,sole.y-.07)*5)
+        const lift=Math.min(1,Math.max(0,sole.y-obj.position.y-.07)*5)
         if(lift) for(const axis of [0,1]) soles.array[i*4+k*2+axis]*=1-lift*.35
       }
       return
@@ -130,7 +131,7 @@ export function grounding(scene,index){
   }
 
   return {
-    update(actors,sun,quality,dt){
+    update(actors,sun,quality,dt,elevation){
       heading.subVectors(sun.position,sun.target.position)
       const across=Math.hypot(heading.x,heading.z)
       const slope=Math.max(.24,heading.y/across)
@@ -155,12 +156,14 @@ export function grounding(scene,index){
         const {x,z}=shade.position
         const height=1.72*obj.scale.y*(1-.3*(a.duck||0))
         place.setXYZW(count,x,z,index===2?0:state.cover,height)
+        if(elevation) terrain.setXYZW(count,elevation(x,-z),
+          elevation(x+.5,-z)-elevation(x-.5,-z),elevation(x,-z-.5)-elevation(x,-z+.5),0)
         body.setXYZW(count,shade.rotation.z,0,0,down)
         feet(obj,x,z,count++)
       }
       geometry.instanceCount=count
       mesh.visible=count>0
-      for(const data of [place,soles,body]){
+      for(const data of [place,soles,body,terrain]){
         data.clearUpdateRanges()
         data.addUpdateRange(0,count*4)
         data.needsUpdate=true

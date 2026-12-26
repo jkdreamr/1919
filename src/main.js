@@ -4,6 +4,7 @@ import './style.css'
 import {View} from './view.js'
 import {Vector3} from 'three'
 import {Mission} from './mission.js'
+import {Mountains} from './withdrawal.js'
 import {canSee} from './attention.js'
 import {Raid,raid} from './raid.js'
 import {Front,fronts,fastBonus,seriesTime,Breakthrough,breakthrough} from './front.js'
@@ -12,7 +13,8 @@ import {chapters,promise} from './story.js'
 import {historyEntries} from './history.js'
 import {distance,bearing,clamp} from './field.js'
 import {Sound} from './audio.js'
-import {paintMap,destinations} from './map.js'
+import {paintMap,paintValley,destinations} from './map.js'
+import {streamX} from './relief.js'
 import {districtAt,riverX} from './districts.js'
 import {rainfall} from './nature.js'
 import recordings from './voiceMap.json' with {type:'json'}
@@ -29,7 +31,7 @@ function store(key,data){
   catch{persistent=false}
 }
 const savedOptions=read('settings')
-const options={...defaults,...savedOptions}
+const options={...defaults,difficulty:'resistance',fov:65,guide:true,toggleAim:false,ultra:false,...savedOptions}
 const sound=new Sound()
 let checkpoint=read('save')
 if(checkpoint?.opening){
@@ -57,6 +59,7 @@ let nextPage=null,press=false,aim=false
 let advancing
 const keys=new Set()
 function settings(){
+  if(game) game.difficulty=options.difficulty
   sound.volume(options.master,options.music,options.effects,options.dialogue)
   document.body.classList.toggle('still',options.still)
   store('settings',options)
@@ -89,7 +92,8 @@ const nav=items=>'<nav>'+items.join('')+'</nav>'
 const controls=[
   ['Move','W A S D'],['Look','Mouse or arrow keys'],['Interact','E'],['Tie fence, give aid or knock','Hold E'],['Advance line / skip exchange','Tap / hold F'],
   ['Write with chalk','S / D or hold E'],['Pass a copy to a merchant','E'],['Raise the Taegeukgi','Hold left mouse'],['Sprint','Hold Shift'],['Crouch','Hold C'],['Jump or vault a fence or crate','Space'],['Fire','Left mouse'],
-  ['Slide','C while sprinting'],['Aim','Hold right mouse'],['Slow time in combat','Aim + Shift'],['Reload','R'],['Quick reload','Tap R in the gold band'],
+  ['Slide','C while sprinting'],['Aim','Right mouse'],['Front Lines slow time','Aim + Shift'],['Reload','R'],['Front Lines quick reload','Tap R in the gold band'],
+  ['Call squad to hold here','H'],['Send squad ahead','V'],['Request covering fire','Z'],
   ['Peek over low cover','Hold C + right mouse'],['Signal a recruited merchant','Face the seller + X'],['Direct squad fire','Aim at a soldier + X'],
   ['Start the next wave early','G in story / F in Front Lines'],['Send the courier','1 or 2 at supper'],['Switch','Q or 1 / 2'],['District map','M'],['Pause','Esc or P']
 ]
@@ -161,9 +165,25 @@ function pauseMenu(){
 }
 function capture(){
   if(document.pointerLockElement||!canvas.requestPointerLock) return
-  try{canvas.requestPointerLock()?.catch(()=>{})}catch{ /* Keyboard look remains available. */ }
+  const fallback=()=>{
+    try{canvas.requestPointerLock()?.catch(()=>{})}catch{ /* Keyboard look remains available. */ }
+  }
+  try{
+    canvas.requestPointerLock({unadjustedMovement:true})?.catch(error=>{
+      if(error.name==='NotSupportedError') fallback()
+    })
+  }catch{fallback()}
 }
 function page(name){
+  if(name==='map' && mode==='play' && game.mountain && !game.locked){
+    pausedFrom={mode,elapsed}
+    sound.pause(true)
+    screen('map','<div class="atlas"><canvas id="region"></canvas></div>'+
+      '<div class="legend"><h2>'+game.chapter.name+'</h2><p>'+game.objective.title+'</p><p>'+game.hint+'</p>'+
+      '<small>North ↑ · Green dots mark evacuees. Red means pinned down.</small>'+btn('Back · M','resume')+'</div>','map')
+    paintValley($('region'),game)
+    return
+  }
   if(name==='map' && mode==='play' && game.field.districts && !game.locked && !game.front){
     pausedFrom={mode,elapsed}
     sound.pause(true)
@@ -242,13 +262,15 @@ function page(name){
   if(name==='settings'){
     const row=(title,key,control)=>'<label class="row">'+title+control.replace('FIELD','data-setting="'+key+'"')+'</label>'
     const range=(title,key,min,max)=>row(title,key,'<span><output>'+settingValue(key)+'</output><input FIELD type="range" min="'+min+'" max="'+max+'" step=".05" value="'+options[key]+'"></span>')
-    const select=(title,key,values)=>row(title,key,'<select FIELD>'+values.map(([id,label])=>'<option value="'+id+'" '+(id===options[key]?'selected':'')+'>'+label+'</option>').join('')+'</select>')
+    const select=(title,key,values)=>row(title,key,'<select FIELD>'+values.map(([id,label])=>'<option value="'+id+'" '+(id===(key==='quality' && options.ultra?3:options[key])?'selected':'')+'>'+label+'</option>').join('')+'</select>')
     const check=(title,key)=>row(title,key,'<input FIELD type="checkbox" '+(options[key]?'checked':'')+'>')
     screen(name,'<h2>Settings</h2><div class="preferences"><section><h3>Input &amp; display</h3>'+range('Mouse sensitivity','sensitivity',.2,3)+
-      select('Graphics','quality',[[0,'Low'],[1,'Medium'],[2,'High']])+select('Resolution','scale',[[0,'Auto'],[.5,'50%'],[.7,'70%'],[.85,'85%'],[1,'100%']])+
+      select('Difficulty','difficulty',[['story','Story'],['resistance','Resistance'],['veteran','Veteran']])+
+      select('Vertical FOV','fov',[55,60,65,70,75,80,85].map(value=>[value,value+'°']))+
+      select('Graphics','quality',[[0,'Low'],[1,'Medium'],[2,'High'],[3,'Ultra']])+select('Resolution','scale',[[0,'Auto'],[.5,'50%'],[.7,'70%'],[.85,'85%'],[1,'100%']])+
       '</section><section><h3>Audio</h3>'+range('Master volume','master',0,1)+range('Music','music',0,1)+range('Effects','effects',0,1)+
       range('Voices','dialogue',0,1)+
-      '</section><section><h3>Accessibility</h3>'+select('Subtitles','subtitles',[[2,'Bilingual'],[1,'English'],[0,'Off']])+check('Reduced motion','still')+check('Reduced violence','reduced')+'</section></div>'+back(),'panel settings')
+      '</section><section><h3>Accessibility</h3>'+select('Subtitles','subtitles',[[2,'Bilingual'],[1,'English'],[0,'Off']])+check('Objective marker','guide')+check('Toggle aim','toggleAim')+check('Reduced motion','still')+check('Reduced violence','reduced')+'</section></div>'+back(),'panel settings')
   }
   if(name==='next'&&nextPage) nextPage()
 }
@@ -258,14 +280,18 @@ function settingValue(key){
 menu.addEventListener('input',e=>{
   const key=e.target.dataset.setting
   if(!key) return
-  options[key]=e.target.type==='checkbox'?e.target.checked:Number(e.target.value)
+  if(key==='quality'){
+    options.ultra=e.target.value==='3'
+    options.quality=Math.min(2,Number(e.target.value))
+  }else if(key==='difficulty') options.difficulty=e.target.value
+  else options[key]=e.target.type==='checkbox'?e.target.checked:Number(e.target.value)
   settings()
   if(key==='scale'||key==='quality') view.resize()
   if(e.target.type==='range') e.target.previousElementSibling.textContent=settingValue(key)
   if(key==='quality' && view.art){
     const sun=view.art.sun
     sun.castShadow=options.quality>0
-    const size=options.quality===2?2048:1536
+    const size=options.ultra?4096:options.quality===2?2048:1536
     sun.shadow.mapSize.set(size,size)
     sun.shadow.map?.dispose()
     sun.shadow.map=null
@@ -428,6 +454,7 @@ function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false}={
   else if(front===breakthrough) game=new Breakthrough(field,event,retry)
   else game=new Front(field,front,event,stage,elapsed,splits)
   game.series=series
+  game.difficulty=options.difficulty
   if(opening){
     game.opening=true
     saveOpening()
@@ -553,9 +580,18 @@ function start(index,save,invited,destination,afterRaid=false){
   if(!save?.stage){
     for(const line of chapters[index].intro) sound.cacheLine(recordings[line.split('|')[1]]?.[0])
   }
-  const field=view.load(index)
-  game=new Mission(field,index,event,save,invited,destination)
+  // In-progress saves made on the old pass retain their original geography.
+  const mountain=index===5 && (!save || save.mountain)
+  const field=view.load(index,mountain?'mountains':false)
+  if(field.scenery?.ready){
+    field.scenery.loading=true
+    const finish=()=>{field.scenery.loading=false}
+    field.scenery.ready.then(finish,finish)
+  }
+  game=mountain?new Mountains(field,event,save,invited,destination,options.difficulty):
+    new Mission(field,index,event,save,invited,destination)
   game.afterRaid=afterRaid
+  game.difficulty=options.difficulty
   sound.house(game.inHouse)
   hit=0
   prepareScene(!save && index===0?'intro':'play')
@@ -613,7 +649,11 @@ function assignment(index){
     case 3: return 'You escaped with a packet bearing Min-jae’s name. The road home is lined with burned houses. Find your family.'
     case 4: return 'After his release, the schoolmaster sent word from Manchuria. Korean independence fighters there protect villages like yours. You’ve crossed the border with Min-jae’s packet to join Choi Seong-ho’s company.'
     case 5: return 'In spring, a scout and a stolen dispatch helped your company escape a Japanese column. Now the wounded need a way through the pass. Keep it open and watch the road behind you as you fall back.'
-    case 6: return 'Families are trapped along the road. Stay with Seong-ho and get them out before the soldiers reach the houses.'
+    case 6: {
+      const valley=game.valley
+      const report=valley?'At roll call, '+valley.safe+' of the thirteen made it back. '+(valley.savedFighter?'The scout you treated has joined the rear guard. ':''):''
+      return report+'Families are trapped along the road. Stay with Seong-ho and get them out before the soldiers reach the houses.'
+    }
   }
 }
 function interlude(index){
@@ -621,11 +661,11 @@ function interlude(index){
   sound.stopLine()
   const c=chapters[index]
   sound.combat(false)
-  const references=[[],[1,2],[3],[4],[5],[6,7],[8]]
+  const references=[[],[1,2,11],[3],[4,12],[5,13],[6,7,10],[8,15]]
   const reading=references[index].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
   screen('interlude','<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+assignment(index)+'</p><p>'+c.context+'</p>'+
     btn('Continue','next')+'<div class="reading">'+reading+'</div>','chapter')
-  nextPage=()=>start(index,null,[...game.invited],game.destination)
+  nextPage=()=>start(index,index===6 && game.valley?{index,stage:0,valley:game.valley}:null,[...game.invited],game.destination)
 }
 function memorial(i){
   sound.scene(8)
@@ -670,7 +710,7 @@ function showBearers(){
     const marker=guides.children[i]||guides.appendChild(document.createElement('div'))
     if(bearer.shelter) guided++
     if(!game.marching && (!bearer.hp || !game.field.visible(game.p,bearer,game.p.y,1.4))) continue
-    const pos=markerPosition.set(bearer.x,2.02,-bearer.d).project(view.camera)
+    const pos=markerPosition.set(bearer.x,game.field.ground(bearer)+2.02,-bearer.d).project(view.camera)
     marker.hidden=!!bearer.shelter || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95
     if(marker.hidden) continue
     marker.style.left=(50+pos.x*50)+'%'
@@ -808,7 +848,7 @@ function hud(dt){
       if(game.orders && game.covering) hint='Orders captured · '+hint
     }
   }
-  if(!game.front && game.pushUntil>game.clock) hint='Wave '+game.round+' · Focus restored'
+  if(!game.front && game.pushUntil>game.clock) hint='Wave '+game.round+(game.covering?' · Squad covering':' · Reinforcements arriving')
   if(game.pursuersAt!=null && game.clock-game.pursuersAt<2.5 && game.fighting) hint='Guards approaching from the cells'
   if(patrol){
     const left=game.signalAt-game.clock
@@ -850,12 +890,23 @@ function hud(dt){
     hint=key?(key==='D'?'D  →':'S  ↓')+'   ·   Trace the gold stroke   ·   Hold E for help':
       (game.lesson.finale?'미나  ·  Mi-na':'미자  ·  Mi-ja')
   }
+  if(game.mountain){
+    task=game.complete?'':step.title
+    hint=game.hint
+  }
   hudText('task',task)
   hudText('race',hint)
   $('race').hidden=!hint
   $('race').classList.toggle('timed',countdown!==null)
   if(countdown!==null) $('race').style.setProperty('--left',countdown)
-  $('mapHint').hidden=waiting||!game.field.districts||game.travelBlocked
+  $('mapHint').hidden=game.mountain?game.stage>=9:waiting||!game.field.districts||game.travelBlocked
+  if(game.mountain){
+    hudText('mapHint','M  Valley map')
+    sound.rain=rainfall(5,game.clock)
+    const delta=streamX(p.d)-p.x
+    sound.river=Math.max(0,1-Math.abs(delta)/16)
+    sound.riverPan=Math.sign(delta)*Math.cos(p.yaw)
+  }
   const district=districtAt(game.field,p)
   sound.house(game.inHouse)
   if(district){
@@ -866,7 +917,7 @@ function hud(dt){
     sound.river=Math.max(0,1-Math.abs(p.x-riverX)/20)
     sound.riverPan=Math.sign(riverX-p.x)*Math.cos(p.yaw)
   }
-  $('mark').hidden=!target||waiting||game.near||!!game.closeToBonus
+  $('mark').hidden=!options.guide||!target||waiting||game.near||!!game.closeToBonus||!!game.complete
   let heading=game.respite?'Next wave in '+Math.ceil(game.respite)+' s':''
   if(target&&!waiting){
     const delta=bearing(p,target)-p.yaw
@@ -906,12 +957,13 @@ function hud(dt){
     heading+='   ·   '+left+(left===1?' more hit':' straight hits')+' for cover'
   }
   if(game.orderUntil>game.clock) heading+='   ·   '+game.orderStatus
-  hudText('heading',heading)
+  hudText('heading',game.mountain && game.stage===9?'':heading)
   const actions={meal:game.index===0?'Eat breakfast':'Look at the bowls',walk:'Race Eun-ji',
     fence:'Tie the fence',aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
     gate:'Leave the village',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
   const prompt=actions[step.event]||step.title
   let action=game.near&&!waiting&&!step.approach?(game.holdDuration?'Hold E':'E')+'  ·  '+prompt:''
+  if(game.mountain && game.action) action=(game.action.time?'Hold E':'E')+'  ·  '+game.action.title
   if(game.readingPacket){
     if(game.unfoldAt==null) action='E  ·  Open the packet'
     else if(game.clock-game.unfoldAt>=.8) action='E  ·  Rejoin the fight'
@@ -936,7 +988,7 @@ function hud(dt){
     const remaining=game.alive.length
     const status=remaining===0?'Wave clear':remaining===1?'1 enemy left':remaining+' enemies left'
     if(game.front) action=status+'  ·  F to start next wave and refill focus'
-    else action=status+'  ·  G for next wave + '+(game.index===2?'focus':'covering fire')
+    else action=status+'  ·  G for next wave'+(game.index===2?'':' + covering fire')
   }
   if(!action && !waiting && !game.reload && !p.jump && !p.slide && p.crouch<.1 && game.vaultLanding(p.yaw)) action='Space  ·  Vault'
   if(game.choosing) action='Send the courier\n[1]  Find Father        [2]  Tell Min-jae’s mother'
@@ -956,12 +1008,12 @@ function hud(dt){
   if(progress) $('progress').style.transform='translateX(-50%) scaleX('+progress+')'
   const armed=['long','short'].includes(game.kind)
   $('reticle').hidden=!armed||!!progress
-  $('timing').hidden=!armed||!game.reload||game.handsBusy||!!action
+  $('timing').hidden=!game.arcade||!armed||!game.reload||game.handsBusy||!!action
   if(game.reload){
     $('timing').style.setProperty('--cursor',game.reload*100+'%')
     $('timing').classList.toggle('spent',!!game.quickAttempt)
   }
-  $('focus').hidden=!armed||!game.fighting
+  $('focus').hidden=!game.arcade||!armed||!game.fighting
   if(!$('focus').hidden){
     $('focus').classList.toggle('slow',game.slow)
     $('focus').style.setProperty('--energy',game.focus)
@@ -972,7 +1024,8 @@ function hud(dt){
   showIncoming()
   $('reticle').classList.toggle('hit',hit>0)
   hit-=dt
-  hudText('ammo',armed?(game.reload?'Reloading':game.ammo[game.kind]+' / '+(game.kind==='long'?6:9)):'')
+  const remaining=game.reserve?.[game.kind]??(game.kind==='long'?6:9)
+  hudText('ammo',armed?(game.reload?'Reloading':game.ammo[game.kind]+' / '+remaining):'')
   const backup=game.kind==='long'?'short':'long'
   const canDraw=armed && game.index>=4 && game.fighting && !game.handsBusy && !game.swap &&
     game.ammo[game.kind]<=1 && game.ammo[backup]>0
@@ -1054,7 +1107,7 @@ document.addEventListener('keydown',e=>{
     if(e.code==='KeyD'||e.code==='ArrowRight') game.trace('D')
   }
   if(e.code==='KeyE' && !game.front) game.interact()
-  if(e.code==='KeyG' && !game.front) game.push()
+  if(e.code==='KeyG' && !game.front) game.push?.()
   if(e.code==='KeyF'){
     if(game.front) game.push?.()
     else if(game.queue.length || game.complete && game.wait>0){
@@ -1064,6 +1117,8 @@ document.addEventListener('keydown',e=>{
   }
   if(e.code==='KeyQ'||e.code==='Digit1'&&game.kind==='short'||e.code==='Digit2'&&game.kind==='long') game.switch()
   if(e.code==='KeyR') game.reloadKey()
+  if(e.code==='KeyV'||e.code==='KeyH') game.rally(e.code==='KeyH')
+  if(e.code==='KeyZ') game.requestCover()
   if(e.code==='KeyX'){
     if(game.carrying) game.distractPost()
     else game.directFire()
@@ -1084,11 +1139,11 @@ canvas.onmousedown=e=>{
     press=true
     game.trigger()
   }
-  if(e.button===2) aim=true
+  if(e.button===2) aim=options.toggleAim?!aim:true
 }
 window.addEventListener('mouseup',e=>{
   if(e.button===0) press=false
-  if(e.button===2) aim=false
+  if(e.button===2 && !options.toggleAim) aim=false
 })
 document.addEventListener('mousemove',e=>{
   if(mode!=='play'||document.pointerLockElement!==canvas&&!e.buttons) return
@@ -1124,7 +1179,7 @@ function frame(now){
     if(!firstDraw){
       // Allow a paint and a short window for the sky. A late or missing
       // panorama can use the scene's ambient light until it arrives.
-      const waiting=!view.art.skyReady && elapsed<.5
+      const waiting=(!view.art.skyReady && elapsed<.5) || (game.field.scenery?.loading && elapsed<12)
       const ready=elapsed>0 && view.prepareCast(game)
       if(ready && !waiting){
         view.drawOpening(game,time)

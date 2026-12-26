@@ -24,7 +24,8 @@ function shift(field,a,nx,nd,amount){
 
 function separate(field,a,b){
   const dx=b.x-a.x,dd=b.d-a.d
-  const limit=radius(a)+radius(b)
+  const paired=a.support && a.support===-b.support
+  const limit=paired ? .52 : radius(a)+radius(b)
   const squared=dx*dx+dd*dd
   if(squared>=limit*limit) return false
   // People on opposite sides of a thin fence cannot push one another.

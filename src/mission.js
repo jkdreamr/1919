@@ -127,7 +127,7 @@ function stepProcession(game,dt){
     field.move(a,dx*step,dd*step)
   }
 }
-export class Mission extends Battle {
+export class Chapter extends Battle {
   constructor(field,index,emit,checkpoint,invited=[],destination){
     super(field,index,emit)
     const known=checkpoint?.invited??invited
@@ -156,6 +156,27 @@ export class Mission extends Battle {
     this.families=[]
     this.earlyCrossings=0
     this.helpTime=0
+    this.valley=checkpoint?.valley
+  }
+  say(lines=[]){
+    if(!this.queue.length) this.lineTime=0
+    this.queue.push(...lines)
+  }
+  dialogue(dt){
+    if(!this.queue.length) return
+    if(this.loadingVoice && this.voiceWait<1.5) this.voiceWait+=dt
+    else this.lineTime+=dt
+    const [,original,line]=this.queue[0].split('|')
+    const length=recordings[original]?.[1]||0
+    const pause=original.endsWith('…')?.48:original.endsWith('?')?.06:.12
+    const duration=length?Math.max(length+pause,.36+line.length*.038):2.55
+    const playing=this.playingLine===this.queue[0]
+    if(this.lineTime>duration && (!playing || this.lineTime>duration+5)) this.skip()
+  }
+}
+export class Mission extends Chapter {
+  constructor(field,index,emit,checkpoint,invited,destination){
+    super(field,index,emit,checkpoint,invited,destination)
     this.savedFighter=!!checkpoint?.savedFighter
     this.warned=!!checkpoint?.warned
     this.orders=!!checkpoint?.orders
@@ -304,6 +325,7 @@ export class Mission extends Battle {
     const position=this.vault?.to||this.p
     const save={index:this.index,stage:this.stage,pose:[position.x,position.d,this.p.yaw,this.p.pitch],invited:[...this.invited]}
     if(this.destination) save.destination=this.destination
+    if(this.valley) save.valley=this.valley
     if(this.savedFighter) save.savedFighter=true
     if(this.leeAt) save.leeAt=this.leeAt
     if(this.warned) save.warned=true
@@ -491,10 +513,6 @@ export class Mission extends Battle {
       }
     }
   }
-  say(lines=[]){
-    if(!this.queue.length) this.lineTime=0
-    this.queue.push(...lines)
-  }
   trace(key){
     if(this.lesson?.trace(key)) this.emit('chalk')
   }
@@ -596,6 +614,12 @@ export class Mission extends Battle {
     this.emit('save',this.saved)
     if(this.objective.waves){
       this.emit('combat',true)
+      if(this.index===6 && this.valley?.savedFighter && !this.tags.ridgeScout){
+        const spot=this.field.nearest(this.p.x-2,this.p.d-3)
+        this.tags.ridgeScout=Object.assign(this.add('ally',spot.x,spot.d,1),{
+          bandaged:true,escortSide:1,yaw:this.p.yaw
+        })
+      }
       this.begin(this.objective)
       if(this.index===4 && this.stage===2) this.roadHold=0
       if(this.objective.event==='blast') this.bonus={x:-2,d:38,aid:false}
@@ -1607,19 +1631,7 @@ export class Mission extends Battle {
         if(n===8) this.emit('cry',this.tags.printer)
       }
     }
-    if(this.queue.length){
-      if(this.loadingVoice && this.voiceWait<1.5) this.voiceWait+=dt
-      else this.lineTime+=dt
-      const [,original,line]=this.queue[0].split('|')
-      const length=recordings[original]?.[1]||0
-      const pause=original.endsWith('…')?.48:original.endsWith('?')?.06:.12
-      const duration=length?Math.max(length+pause,.36+line.length*.038):2.55
-      // The browser can take several seconds to restart its audio device.
-      // Keep the current subtitle until the take ends, with a fallback for
-      // a stalled device. Manual skips always advance immediately.
-      const playing=this.playingLine===this.queue[0]
-      if(this.lineTime>duration && (!playing || this.lineTime>duration+5)) this.skip()
-    }
+    this.dialogue(dt)
     this.wait=Math.max(0,this.wait-dt)
     if(!this.complete&&this.objective.waves&&!this.fighting) this.finish()
     if(this.complete && !this.wait && !this.lesson && !this.choosing){

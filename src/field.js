@@ -36,9 +36,21 @@ export class Field {
   open(x,d,r=.34) {
     const nearby=r>1?this.blocks:this.sectors.get(Math.floor(d/16)*128+Math.floor(x/16))
     return Math.abs(x)<=this.width-r && d>=this.start+r && d<this.end-r &&
-      !nearby?.some(b=>x>b.left-r && x<b.right+r && d>b.start-r && d<b.end+r)
+      !nearby?.some(b=>!b.destroyed && x>b.left-r && x<b.right+r && d>b.start-r && d<b.end+r)
+  }
+  ground(p){
+    return this.elevation?this.elevation(p.x,p.d):0
+  }
+  rise(a,b){
+    return this.elevation?this.ground(b)-this.ground(a):0
   }
   move(p,dx,dd) {
+    if(this.elevation){
+      const slope=(this.elevation(p.x+dx,p.d+dd)-this.ground(p))/(Math.hypot(dx,dd)||1)
+      const stride=clamp(1-slope*.72,.55,1.05)
+      dx*=stride
+      dd*=stride
+    }
     if(this.open(p.x+dx,p.d)) p.x+=dx
     if(this.open(p.x,p.d+dd)) p.d+=dd
   }
@@ -57,6 +69,7 @@ export class Field {
       const nearby=this.sectors.get(Math.floor(d/16)*128+Math.floor(x/16))
       if(!nearby) return null
       for(const block of nearby){
+        if(block.destroyed) continue
         if(x<=block.left-.38||x>=block.right+.38||d<=block.start-.38||d>=block.end+.38) continue
         if(!block.vaultable) return null
         crossed=true
@@ -66,6 +79,24 @@ export class Field {
   }
   // First intersection of a ray with collidable scenery.
   ray(x,d,y,vx,vd,vy,max=100,pad=0,impact) {
+    if(this.elevation && !pad){
+      y+=this.elevation(x,d)
+      const increment=1/Math.max(.001,Math.hypot(vx,vd))
+      for(let t=Math.min(increment,max);t>0;t=Math.min(t+increment,max)){
+        if(y+vy*t<this.elevation(x+vx*t,d+vd*t)){
+          let lo=Math.max(0,t-increment),hi=t
+          for(let i=0;i<6;i++){
+            const mid=(lo+hi)/2
+            if(y+vy*mid<this.elevation(x+vx*mid,d+vd*mid)) hi=mid
+            else lo=mid
+          }
+          max=hi
+          if(impact) impact.surface='soil'
+          break
+        }
+        if(t>=max) break
+      }
+    }
     const ix=1/(vx || 1e-8), id=1/(vd || 1e-8), iy=1/(vy || 1e-8)
     const endX=x+vx*max,endD=d+vd*max
     for(let i=Math.floor(Math.min(x,endX)/16);i<=Math.floor(Math.max(x,endX)/16);i++){
@@ -81,21 +112,28 @@ export class Field {
   }
   trace(blocks,x,d,y,ix,id,iy,max,pad,impact,vx,vd,vy){
     for(const b of blocks) {
+      if(b.destroyed) continue
       const a=(b.left-pad-x)*ix,c=(b.right+pad-x)*ix
       const u=(b.start-pad-d)*id,v=(b.end+pad-d)*id
-      const enter=Math.max(0,Math.min(a,c),Math.min(u,v),Math.min(-y*iy,(b.h-y)*iy))
-      if(enter<max && enter<=Math.min(Math.max(a,c),Math.max(u,v),Math.max(-y*iy,(b.h-y)*iy))){
+      const base=this.elevation&&!pad ? b.base??=this.elevation((b.left+b.right)/2,(b.start+b.end)/2) : 0
+      const local=y-base
+      const enter=Math.max(0,Math.min(a,c),Math.min(u,v),Math.min(-local*iy,(b.h-local)*iy))
+      if(enter<max && enter<=Math.min(Math.max(a,c),Math.max(u,v),Math.max(-local*iy,(b.h-local)*iy))){
         // Padded paths are movement queries and keep the full footprint.
-        const hit=!pad && b.intersect ? b.intersect(x,d,y,vx,vd,vy,max) : enter
+        const hit=!pad && b.intersect ? b.intersect(x,d,local,vx,vd,vy,max) : enter
         if(hit>=max) continue
         max=hit
-        if(impact) impact.surface=b.surface
+        if(impact){
+          impact.surface=b.surface
+          impact.block=b
+        }
       }
     }
     return max
   }
   visible(a,b,from=1.4,to=1.3,pad=0) {
-    return this.ray(a.x,a.d,from,b.x-a.x,b.d-a.d,to-from,1,pad)===1
+    if(!pad && this.obscured?.(a,b)) return false
+    return this.ray(a.x,a.d,from,b.x-a.x,b.d-a.d,to-from+(pad?0:this.rise(a,b)),1,pad)===1
   }
   // Return an actual clear point on the player. A guard's eyes can see
   // over a rim before the lower line from the rifle clears it.
@@ -139,7 +177,7 @@ export class Field {
     const key=(x,d)=>d*2048+x
     const goal=key(dest.x,dest.d)
     if(!this.grid.has(goal)){
-      if(this.grid.size>=14) this.grid.clear()
+      if(this.grid.size>=(this.elevation?64:14)) this.grid.delete(this.grid.keys().next().value)
       this.grid.set(goal,{next:new Map([[goal,dest]]),queue:[dest],cursor:0})
     }
     // Grow only the part of the reverse search needed by nearby walkers.
