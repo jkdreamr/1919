@@ -7,6 +7,7 @@ import {passCliffs,rainfall,rainCover,rainSurface} from './nature.js'
 import {spacing} from './districts.js'
 import {prisonFloor,prisonFinishes} from './prison.js'
 import {campFinishes} from './camp.js'
+import {skyProbes} from './skyProbes.js'
 
 export const looks=[
   // zenith, horizon, mist, ground, sun, sky light, sun strength, density
@@ -484,7 +485,7 @@ function crown(profile,quality){
     // when the stem itself grows horizontally out from a pine bough.
     const cos=Math.cos(tilt),sin=Math.sin(tilt)
     const across=Math.cos(roll),lift=Math.sin(roll)
-    const rows=quality && h>(quality===2?1:1.41)?2:1
+    const rows=quality && h>(quality>=2?1:1.41)?2:1
     for(let row=0;row<=rows;row++) for(let side=-1;side<=1;side++){
       const t=row/rows
       const span=w*side*(.28+.15*t)
@@ -538,7 +539,7 @@ function crown(profile,quality){
     trunk.splice(2,0,trunk[1].clone().lerp(trunk[2],.33).add(new T.Vector3(.018,0,.047)))
     radius.splice(2,0,pine?.183:.211)
   }
-  limb(trunk,radius,[6,10,14][quality])
+  limb(trunk,radius,[6,10,14,18][quality])
   for(let i=0;i<5;i++){
     const a=i*1.26+rng()*.49
     const tip=new T.Vector3(Math.sin(a),0,Math.cos(a)).multiplyScalar(.64+rng()*.51)
@@ -548,7 +549,7 @@ function crown(profile,quality){
     const knee=mid.clone().lerp(tip,.51)
     knee.x+=Math.cos(a)*.094
     knee.z-=Math.sin(a)*.094
-    if(quality) limb([trunk[1],mid,knee,tip],[.154,.103,.05,.018],quality===2?6:4)
+    if(quality) limb([trunk[1],mid,knee,tip],[.154,.103,.05,.018],quality>=2?6:4)
     else limb([trunk[1],mid,tip],[.14,.09,.016],3)
   }
   const shoots=[]
@@ -570,7 +571,7 @@ function crown(profile,quality){
     joint.y-=.12
     const collar=foot.clone().lerp(elbow,.3)
     collar.y+=pine?-.043:.082
-    if(quality) limb([foot,collar,elbow,joint,end],pine?[.077,.054,.033,.019,.008]:[.104,.069,.049,.025,.009],quality===2?5:4)
+    if(quality) limb([foot,collar,elbow,joint,end],pine?[.077,.054,.033,.019,.008]:[.104,.069,.049,.025,.009],quality>=2?5:4)
     else limb([foot,elbow,end],pine?[.063,.033,.008]:[.09,.046,.01],3)
     const reach=(pine?1.38-.52*t*t:1.49)*(.85+.34*rng())
     const light=.71+.44*t
@@ -1229,7 +1230,7 @@ export function textureSet(){
 }
 // Raised planting beds taper back into soil at the sides and ends.
 function furrow(quality){
-  const g=new T.PlaneGeometry(1,1,4,quality===2?10:5).rotateX(-Math.PI/2)
+  const g=new T.PlaneGeometry(1,1,4,quality>=2?10:5).rotateX(-Math.PI/2)
   const pos=g.attributes.position
   const rng=random(823)
   for(let i=0;i<pos.count;i++){
@@ -1526,7 +1527,7 @@ export class Art {
     // The clear-sky chapters have a cooler, more directional sky fill.
     // Keep warm reflected earth light on downward facing surfaces.
     const clear=index===0||index===1||index===4
-    scene.add(new T.HemisphereLight(ambient,index===2?0x4b3832:0x795c49,index===0?.95:index===2?1.12:1.29))
+    scene.add(new T.HemisphereLight(ambient,index===2?0x4b3832:0x795c49,[.2,.26,.95,.32,.3,.3,.4][index]))
     const fill=new T.DirectionalLight(index===2?0xbdd1ec:0xe0edff,index===0?.34:index===2?.27:.39)
     if(clear) fill.position.set(6,4,2)
     else fill.position.set(3,3,5)
@@ -1539,7 +1540,7 @@ export class Art {
     light.position.copy(light.target.position).add(this.sunDirection)
     scene.add(light,light.target)
     light.castShadow=quality!==0
-    const size=quality===2?2048:1536
+    const size=[1536,1536,2048,4096][quality]
     light.shadow.mapSize.set(size,size)
     Object.assign(light.shadow.camera,{left:-28,right:28,top:25,bottom:-25,near:.5,far:92})
     light.shadow.normalBias=.011
@@ -1551,6 +1552,18 @@ export class Art {
       scene.add(bounce)
     }
     this.quality=quality
+    // Directional skylight measured from the panorama. Shaded walls pick up
+    // the bright side of the sky instead of one flat fill.
+    if(skyProbes[index]){
+      const probe=new T.LightProbe(undefined,[.4,.52,0,.62,.58,.72,.56][index])
+      probe.sh.fromArray(skyProbes[index])
+      scene.add(probe)
+    }
+    // Low and the first-person hands read the chapter grade from here.
+    scene.userData.air={clock:0,evening:false,sunlight:1}
+    scene.onBeforeRender=renderer=>{
+      renderer.toneMappingExposure=(index===6&&this.evening.value?7:index)+.5
+    }
   }
   road(){
     const rand=this.rng
@@ -1677,7 +1690,7 @@ export class Art {
     }
     if(type==='granite' && w>8 && y===0){
       const cluster=random(Math.round(21*x+193*d))
-      for(let i=0;i<[15,27,47][this.quality];i++){
+      for(let i=0;i<[15,27,47,60][this.quality];i++){
         const size=.065+cluster()**3*.63
         const u=x-Math.sign(x)*(4+cluster()*2.78)
         const v=d+cluster()*10-5
@@ -1687,7 +1700,7 @@ export class Art {
     if(type==='coverGranite'){
       // Scatter loose chips just outside the irregular foot of the slab.
       const chips=random(Math.round(482*x+337*d))
-      for(let i=0;i<[9,19,26][this.quality];i++){
+      for(let i=0;i<[9,19,26,34][this.quality];i++){
         const angle=chips()*Math.PI*2
         const dx=Math.cos(angle),dd=Math.sin(angle)
         const radius=.459+chips()**2*.23
@@ -2146,7 +2159,7 @@ export class Art {
     geometries.timber=geometries.plaster=geometries.box
     // The stone is projected in world space. Weld the UV seams before
     // deforming the rock so the ridge normals continue across facets.
-    const rockShape=new T.IcosahedronGeometry(.5,this.quality===2?4:3)
+    const rockShape=new T.IcosahedronGeometry(.5,this.quality>=2?4:3)
     rockShape.deleteAttribute('uv')
     rockShape.deleteAttribute('normal')
     const outcrop=mergeVertices(rockShape)
@@ -2379,7 +2392,7 @@ export class Art {
         if(distant[name]) lod.push({mesh,near:trees[name],far:distant[name]})
       }
       if(cliffs){
-        const wall=new T.Mesh(passCliffs(cliffs,this.quality),granite)
+        const wall=new T.Mesh(passCliffs(cliffs,Math.min(2,this.quality)),granite)
         wall.castShadow=wall.receiveShadow=true
         group.add(wall)
         if(vines){
@@ -2419,7 +2432,7 @@ export class Art {
       const indoors=this.index===3 && Math.abs(fire.x)<4 && Math.abs(fire.d)<4
       fire.y=fire.size===1.45 && !indoors?2.92:.025
     }
-    const count=this.quality===0?260:850
+    const count=[260,850,850,1100][this.quality]
     const points=new T.BufferGeometry()
     const coords=Float32Array.from({length:count*3},(_,j)=>(this.rng()-.5)*(j%3===1?15:39))
     points.setAttribute('position',new T.BufferAttribute(coords,3))
@@ -2438,19 +2451,22 @@ export class Art {
     this.ripple.value=t
     this.screenReflections.value=this.quality>0
     this.wetness.value=rainfall(this.index,clock)
-    this.sun.intensity=looks[this.index][6]*(1-.28*this.wetness.value)
-    const range=[57,94,120][this.quality]
-    const near=[18,31,45][this.quality]
+    // Breaks in the cloud cross the pass slowly enough to read as weather.
+    const sunlight=this.index===5?.86+.3*Math.sin(clock*.11+.6)+.12*Math.sin(clock*.047):1
+    this.sun.intensity=looks[this.index][6]*(1-.28*this.wetness.value)*sunlight
+    Object.assign(this.scene.userData.air,{clock:t,evening,sunlight:sunlight*(1-.3*this.wetness.value)})
+    const range=[57,94,120,150][this.quality]
+    const near=[18,31,45,58][this.quality]
     for(const plate of this.signs){
       plate.visible=Math.hypot(p.x-plate.position.x,p.d+plate.position.z)<near+11
     }
     if(this.blades) this.blades.visible=Math.abs(p.x)<40 && p.d>-45 && p.d<120 && (this.quality>0||p.d>2)
-    const trimRange=[16,22,28][this.quality]
+    const trimRange=[16,22,28,36][this.quality]
     for(const {x,d,detail,trim,group,lod} of this.tiles){
       const dist=(x-p.x)**2+(d-p.d)**2
       group.visible=dist<(trim?trimRange:detail?near:range)**2
       if(group.visible && lod.length){
-        const close=dist<(this.quality===2?46:39)**2
+        const close=dist<([39,39,46,62][this.quality])**2
         for(const item of lod) item.mesh.geometry=close?item.near:item.far
       }
     }
