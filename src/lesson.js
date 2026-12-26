@@ -1,0 +1,77 @@
+// Directions follow the chalk tip across the slate. The strokes spell 미자.
+export const strokes=[
+  ['S',78,77,78,190],
+  ['D',78,77,182,77,182,190],
+  ['D',78,190,182,190],
+  ['S',248,48,248,232],
+  ['D',338,74,462,74,445,120,410,164,341,203],
+  ['S',420,149,473,196],
+  ['S',527,48,527,232],
+  ['D',527,132,583,132]
+]
+
+const mina=[...strokes.slice(0,4),
+  ['S',340,74,340,190,463,190],
+  ...strokes.slice(6)]
+
+export class Lesson {
+  constructor(finale=false){
+    this.finale=finale
+    this.paths=finale?mina:strokes
+    this.count=0
+    this.age=0
+    this.last=-1
+    this.auto=0
+  }
+  get next(){ return this.paths[this.count]?.[0] }
+  get finished(){ return !this.next && this.age-this.last>.92 }
+  trace(key){
+    if(!this.next||key!==this.next) return false
+    this.last=this.age
+    this.count++
+    return true
+  }
+  update(dt,assist){
+    this.age+=dt
+    this.auto=assist?this.auto+dt:0
+    if(this.auto<.43) return false
+    this.auto=0
+    return this.trace(this.next)
+  }
+}
+
+export function paintSlate(ctx,count,remember,paths=strokes){
+  ctx.fillStyle=remember?'#29211d':'#253532'
+  ctx.fillRect(0,0,640,280)
+  ctx.lineCap=ctx.lineJoin='round'
+  paths.forEach(([,x,y,...points],index)=>{
+    ctx.lineWidth=10
+    ctx.strokeStyle=index<count?'#f1e8ca':index===count?'#e4ae58':'#ffffff39'
+    ctx.beginPath()
+    ctx.moveTo(x,y)
+    for(let i=0;i<points.length;i+=2) ctx.lineTo(points[i],points[i+1])
+    ctx.stroke()
+    if(index===count){
+      ctx.fillStyle='#fff3cd'
+      ctx.beginPath()
+      ctx.arc(x,y,8,0,Math.PI*2)
+      ctx.fill()
+    }
+  })
+  for(let j=1;j<8800;j++){
+    ctx.fillStyle=j%3?'#1516134c':'#fffadf18'
+    ctx.fillRect((j*43.377)%640,(j*j*.1563)%280,1+j%4,1)
+  }
+  if(remember){
+    ctx.strokeStyle='#15110f'
+    ctx.lineWidth=4
+    ctx.beginPath()
+    ctx.moveTo(184,0)
+    ctx.lineTo(268,62)
+    ctx.lineTo(254,86)
+    ctx.lineTo(323,166)
+    ctx.lineTo(314,232)
+    ctx.lineTo(347,280)
+    ctx.stroke()
+  }
+}

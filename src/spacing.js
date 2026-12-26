@@ -1,0 +1,82 @@
+import {checkGaze} from './attention.js'
+
+// Live actors share the same ground plane. Resolve contacts after both
+// authored paths and free movement, keeping the scenery collision checks.
+function radius(a){
+  if(a.role==='player') return .46
+  if(a.role==='child'||a.role==='sister') return .29
+  return .385
+}
+
+function yieldWeight(a){
+  // A passerby must go around a stationary reader or rescuer. If pinned
+  // against scenery, the second push in separate still clears the contact.
+  if(a.role==='player') return a.speed>.05?.45:0
+  if(a.ambient||!a.story||a.side===1||a.activity==='escape') return 1
+  return a.walk?.7:0
+}
+
+function shift(field,a,nx,nd,amount){
+  const startX=a.x,startD=a.d
+  field.move(a,nx*amount,nd*amount)
+  return (a.x-startX)*nx+(a.d-startD)*nd
+}
+
+function separate(field,a,b){
+  const dx=b.x-a.x,dd=b.d-a.d
+  const limit=radius(a)+radius(b)
+  const squared=dx*dx+dd*dd
+  if(squared>=limit*limit) return false
+  const length=Math.sqrt(squared)
+  const nx=length?dx/length:1,nd=length?dd/length:0
+  const overlap=limit-length+.001
+  const weightA=yieldWeight(a),weightB=yieldWeight(b)
+  const amount=overlap*weightA/(weightA+weightB||1)
+  let remaining=overlap
+  if(amount>0) remaining-=shift(field,a,-nx,-nd,amount)
+  if(remaining>.0001){
+    remaining-=shift(field,b,nx,nd,remaining)
+    if(remaining>.0001) field.move(a,-nx*remaining,-nd*remaining)
+  }
+  return true
+}
+
+// A collision may have cancelled an entire stride. Keep a motion estimate
+// across the tiny remainder step at the end of a rendered frame.
+function finishStride(a,clock){
+  const dt=clock-a.strideAt
+  if(dt>1e-6 && dt<.3 && a.walk){
+    const speed=Math.hypot(a.x-a.strideX,a.d-a.strideD)/dt
+    a.walk=speed<.05?0:Math.min(a.walk,speed)
+  }else if(dt>=0 && dt<=1e-6){
+    a.walk=a.lastStride
+    return
+  }
+  a.strideAt=clock
+  a.strideX=a.x
+  a.strideD=a.d
+  a.lastStride=a.walk
+}
+
+export function spaceActors(game){
+  const actors=[game.p]
+  for(const a of [...game.people,...game.locals]){
+    if(a.hp&&!a.hidden) actors.push(a)
+  }
+  for(let pass=0;pass<5;pass++){
+    let touching=false
+    for(let i=0;i<actors.length;i++){
+      const a=actors[i]
+      for(let j=i+1;j<actors.length;j++){
+        const b=actors[j]
+        if(Math.abs(a.x-b.x)>1||Math.abs(a.d-b.d)>1) continue
+        if(separate(game.field,a,b)) touching=true
+      }
+    }
+    if(!touching) break
+  }
+  for(const a of actors){
+    if(a.gaze) checkGaze(game,a)
+    if(!a.side && !a.march && !a.seated) finishStride(a,game.clock)
+  }
+}

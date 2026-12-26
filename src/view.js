@@ -1,0 +1,1548 @@
+import * as T from 'three'
+import {Art,textureSet} from './art.js'
+import {lighting} from './lighting.js'
+import {districtKey} from './districts.js'
+import {canSee} from './attention.js'
+import {build,alarmBell,sidearm} from './world.js'
+import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol} from './cast.js'
+import {weaponShader} from './heldWeapons.js'
+import {bearing,chestDrop,clamp,distance,random,rifleHeight} from './field.js'
+import {countrysideLife} from './nature.js'
+import {atmosphere,flashTexture} from './atmosphere.js'
+
+const impacts={
+  glass:{chips:[0xd5f5ff,0x89b7cf],dust:0xe3edef,sparks:4,count:17,force:1.9},
+  canvas:{chips:[0xcfb180,0x937d56],dust:0xd0bb97,sparks:0,count:5,force:1.35},
+  wood:{chips:[0xc99757,0x805233],dust:0xd7b277,sparks:0,count:14,force:2.9},
+  stone:{chips:[0x88817b,0x5a544d],dust:0xc5beb1,sparks:3,count:13,force:2.7},
+  soil:{chips:[0x60412c,0x826447],dust:0xad8d69,sparks:0,count:10,force:1.9},
+  metal:{chips:[0x686057,0x554d48],dust:0x85786a,sparks:11,count:14,force:4}
+}
+
+// Two short strokes on the ground, aligned with the path out of each bend.
+function relayTrail(scene,steps){
+  const shape=new T.Shape()
+  shape.moveTo(-.48,-.25)
+  shape.lineTo(0,.19)
+  shape.lineTo(.48,-.25)
+  shape.lineTo(.48,-.44)
+  shape.lineTo(0,0)
+  shape.lineTo(-.48,-.44)
+  const geometry=new T.ShapeGeometry(shape)
+  geometry.rotateX(-Math.PI/2)
+  const marks=steps.map(step=>(step.trail||[]).map(([x,d],i)=>{
+    const [nextX,nextD]=step.trail[i+1]||[step.x,step.d]
+    const group=new T.Group()
+    group.position.set(x,.054,-d)
+    group.rotation.y=-Math.atan2(nextX-x,nextD-d)
+    const paint=new T.MeshBasicMaterial({color:0xffda89,transparent:true,depthWrite:false})
+    for(const z of [0,.53]){
+      const stroke=new T.Mesh(geometry,paint)
+      stroke.position.z=z
+      group.add(stroke)
+    }
+    scene.add(group)
+    return {group,paint,x,d}
+  }))
+  return game=>{
+    for(const [stage,leg] of marks.entries()){
+      for(const mark of leg){
+        const gap=distance(game.p,mark)
+        mark.group.visible=stage===game.stage && gap<14 && gap>1 && mark.d>game.p.d
+        if(mark.group.visible) mark.paint.opacity=.67*clamp((14-gap)/4,0,1)*clamp((gap-1)/2,0,1)
+      }
+    }
+  }
+}
+
+function warningBell(scene,tex){
+  const frame=new T.Group()
+  frame.position.set(alarmBell.x,0,-alarmBell.d)
+  frame.rotation.y=.68
+  scene.add(frame)
+  const wood=new T.MeshLambertMaterial({map:tex.timber,color:0x795442})
+  const metal=new T.MeshPhongMaterial({color:0x856438,specular:0x877258,shininess:19})
+  const rim=new T.MeshPhongMaterial({color:0xb48242,specular:0xfad192})
+  function part(parent,geometry,material,x,y,z){
+    const mesh=new T.Mesh(geometry,material)
+    mesh.castShadow=mesh.receiveShadow=true
+    mesh.position.set(x,y,z)
+    parent.add(mesh)
+    return mesh
+  }
+  for(const side of [-1,1]){
+    part(frame,new T.BoxGeometry(.16,2.48,.17),wood,side*.65,1.24,0)
+    part(frame,new T.BoxGeometry(.13,.72,.14),wood,side*.45,2.09,0).rotation.z=side*.77
+  }
+  part(frame,new T.BoxGeometry(1.82,.18,.22),wood,0,2.43,0)
+  const bell=new T.Group()
+  bell.position.y=2.34
+  frame.add(bell)
+  part(bell,new T.TorusGeometry(.09,.026,6,18),rim,0,-.062,0)
+  const profile=[[0,-.11],[.18,-.13],[.226,-.2],[.25,-.4],[.286,-.64],[.36,-.7],
+    [.36,-.74],[.315,-.74],[.237,-.65],[.19,-.25],[0,-.17]]
+  part(bell,new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),32),metal,0,0,0)
+  for(const [y,r] of [[-.27,.235],[-.32,.24],[-.6,.284],[-.718,.36]]){
+    part(bell,new T.TorusGeometry(r,.014,6,32),rim,0,y,0).rotation.x=Math.PI/2
+  }
+  const cord=part(bell,new T.CylinderGeometry(.011,.011,1,8),wood,0,-1.09,0)
+  const ring=part(bell,new T.TorusGeometry(.048,.009,8,24),wood,0,-1.55,0)
+  const anchor=new T.Vector3(0,-.69,0)
+  const up=new T.Vector3(0,1,0)
+  const end=new T.Vector3(),direction=new T.Vector3()
+  return (game,camera)=>{
+    const age=game.clock-game.bellAt
+    bell.rotation.x=game.bellAt==null?0:.48*Math.sin(13*age)*Math.exp(-2*age)
+    end.set(0,-1.55,0)
+    if(game.bonus?.bell && game.helpTime){
+      const lift=T.MathUtils.smoothstep(game.helpTime,0,.25)*(1-T.MathUtils.smoothstep(game.helpTime,.83,1))
+      const grip=new T.Vector3(.141,-.073-.044*game.knockMotion,-.48)
+      end.lerp(bell.worldToLocal(camera.localToWorld(grip)),lift)
+    }
+    ring.position.copy(end)
+    direction.subVectors(end,anchor)
+    cord.scale.y=direction.length()-.05
+    direction.normalize()
+    cord.quaternion.setFromUnitVectors(up,direction)
+    cord.position.copy(anchor).addScaledVector(direction,cord.scale.y*.5)
+  }
+}
+
+function dispose(root){
+  const materials=new Set(),geometries=new Set()
+  root.traverse(o=>{
+    if(o.isInstancedMesh) o.dispose()
+    if(o.shadow) o.shadow.dispose()
+    if(o.userData.localTexture) o.material.map.dispose()
+    if(o.geometry&&!o.isSprite) geometries.add(o.geometry)
+    if(o.material) for(const m of [o.material].flat()) materials.add(m)
+    if(o.customDepthMaterial) materials.add(o.customDepthMaterial)
+  })
+  for(const g of geometries) g.dispose()
+  for(const m of materials) m.dispose()
+}
+
+function fenceBinding(scene){
+  const cord=new T.MeshLambertMaterial({color:0xd2aa6b})
+  const binding=new T.Group()
+  const loop=new T.TorusGeometry(.091,.013,6,20)
+  for(let i=0;i<6;i++){
+    const wrap=new T.Mesh(loop,cord)
+    wrap.position.y=i*.022
+    wrap.rotation.x=Math.PI/2+.06*Math.sin(i)
+    binding.add(wrap)
+  }
+  binding.position.set(-3.3,.748,-15.5)
+  scene.add(binding)
+  return game=>{
+    const tying=game.objective?.event==='fence'
+    const progress=tying&&!game.complete?game.hold/game.holdDuration:1
+    binding.visible=tying||game.stage>2||game.menuBackdrop
+    binding.children.forEach((wrap,i)=>wrap.visible=progress*6>i)
+  }
+}
+
+function burial(scene,tex){
+  const group=new T.Group()
+  const bowls=familyBowls()
+  const soil=new T.MeshLambertMaterial({map:tex.forest,color:0xae8872})
+  const mound=new T.Mesh(new T.IcosahedronGeometry(1,4),soil)
+  const clumps=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),soil,144)
+  const lump=new T.Object3D()
+  const rand=random(1919)
+  for(let i=0;i<clumps.count;i++){
+    const angle=i*2.4
+    const radius=Math.sqrt(rand())
+    const size=.009+rand()*.04
+    lump.position.set(.54*radius*Math.cos(angle),.25*Math.sqrt(1-radius*radius),.44*radius*Math.sin(angle))
+    lump.scale.set(size,size*.73,size*1.16)
+    lump.rotation.set(rand()*3,rand()*3,rand()*3)
+    lump.updateMatrix()
+    clumps.setMatrixAt(i,lump.matrix)
+    clumps.setColorAt(i,new T.Color().setScalar(.61+rand()*.67))
+  }
+  const earth=new T.Group()
+  earth.add(mound,clumps)
+  earth.position.y=-.015
+  mound.scale.set(.54,.25,.44)
+  group.add(bowls,earth)
+  group.visible=false
+  scene.add(group)
+  return game=>{
+    if(!group.visible){
+      group.position.set(game.objective.x,.012,-game.objective.d)
+      group.rotation.y=-bearing(game.p,game.objective)
+      group.visible=true
+    }
+    const t=game.interactionTime
+    const first=T.MathUtils.smoothstep(t,1.38,2.08)
+    const second=T.MathUtils.smoothstep(t,3.1,3.8)
+    const fill=first*.42+second*.58
+    earth.visible=fill>0
+    earth.scale.set(.61+.39*fill,fill,.82+.18*fill)
+    bowls.position.y=-.115*fill
+    bowls.visible=fill<1
+  }
+}
+
+// The dome contains only the upper hemisphere. Give polished surfaces
+// a dark ground return below the horizon and a filtered sky above it.
+function reflectionMap(art){
+  const canvas=document.createElement('canvas')
+  canvas.width=512
+  canvas.height=256
+  const ctx=canvas.getContext('2d')
+  const image=art.sky?.material.map.image
+  if(image) ctx.drawImage(image,0,0,512,128)
+  else if(art.sky){
+    // Keep the same reflection shader while the panorama downloads.
+    const sky=ctx.createLinearGradient(0,0,0,128)
+    sky.addColorStop(0,art.scene.background.getStyle())
+    sky.addColorStop(1,art.scene.fog.color.getStyle())
+    ctx.fillStyle=sky
+    ctx.fillRect(0,0,512,128)
+  }
+  else{
+    ctx.fillStyle='#29232a'
+    ctx.fillRect(0,0,512,128)
+    const lamp=ctx.createRadialGradient(132,86,1,132,86,39)
+    lamp.addColorStop(0,'#ffe6bb')
+    lamp.addColorStop(1,'#29232a')
+    ctx.fillStyle=lamp
+    ctx.fillRect(0,0,512,128)
+  }
+  const lower=ctx.createLinearGradient(0,128,0,256)
+  lower.addColorStop(0,art.sky?'#635948':'#3a2c24')
+  lower.addColorStop(1,art.sky?'#28241e':'#161317')
+  ctx.fillStyle=lower
+  ctx.fillRect(0,128,512,128)
+  const texture=new T.CanvasTexture(canvas)
+  texture.colorSpace=T.SRGBColorSpace
+  texture.mapping=T.EquirectangularReflectionMapping
+  texture.userData.waitingForSky=!!art.sky&&!image
+  return texture
+}
+
+// Slowly transfer weight into a change of heading. Aiming needs a faster
+// response than an idle glance. Never rotate the long way around ±pi.
+function turnBody(state,a,dt){
+  const gait=state.gait
+  const delta=a.yaw-state.yaw
+  const error=Math.atan2(Math.sin(delta),Math.cos(delta))
+  const armed=a.side || a.aim
+  const speedLimit=armed?7:5.4
+  const desired=clamp(error*(armed?7.5:7),-speedLimit,speedLimit)
+  const rate=armed?32:26
+  const response=1-Math.exp(-rate*dt)
+  const previous=gait.spin
+  gait.spin+=(desired-previous)*response
+  const change=desired*dt+(previous-desired)*response/rate
+  const turn=change*error>0 && Math.abs(change)>Math.abs(error)?error:change
+  if(turn===error) gait.spin=0
+  state.yaw+=turn
+  gait.turn=turn
+  gait.bank+=(clamp(gait.spin*.023,-.13,.13)-gait.bank)*(1-Math.exp(-dt*9))
+}
+
+// Use the visible displacement for the planted feet, including the final
+// half-step when a pedestrian slows down. Fighters stay on their hitboxes.
+function advanceStride(state,a,dt){
+  const gait=state.gait
+  const gap=distance(a,state)
+  if(!dt) return
+  if(gap>Math.max(.7,dt*9)){
+    state.x=a.x
+    state.d=a.d
+    state.yaw=a.yaw
+    gait.spin=gait.bank=gait.turn=gait.dx=gait.dz=0
+    return
+  }
+  turnBody(state,a,dt)
+  const catchUp=a.side || !a.hp?1:Math.max(1-Math.exp(-dt*19),1-.14/Math.max(gap,.14))
+  const travel=gap*catchUp
+  const dx=(a.x-state.x)*catchUp,dd=(a.d-state.d)*catchUp
+  state.x+=dx
+  state.d+=dd
+  const profile=state.obj.userData.strideProfile
+  const size=profile.height*(state.distant?1:state.obj.scale.y)
+  const moving=travel>.04*dt && a.hp && !a.seated
+  const speed=moving?Math.min(8,travel/(dt*Math.sqrt(size))):0
+  const pivot=a.hp && !a.seated?T.MathUtils.smoothstep(Math.abs(gait.spin),1.4,5):0
+  const stride=Math.max(.42*pivot,Math.min(1,speed*1.24))
+  const ease=1-Math.exp(-dt*12)
+  state.walk+=(stride-state.walk)*ease
+  gait.dx=gait.dz=0
+  if(!stride && gait.speed<.0001 && state.walk<.001) return
+  gait.speed+=(speed-gait.speed)*ease
+  gait.run=T.MathUtils.smoothstep(gait.speed,1.55,2.32)
+  const cadence=T.MathUtils.lerp(.64+.29*gait.speed,1.33+.064*gait.speed,gait.run)
+  const x=Math.sin(state.yaw),d=Math.cos(state.yaw)
+  const forward=moving?(dx*x+dd*d)/travel:1
+  const across=moving?(dd*x-dx*d)/travel:0
+  gait.dx=travel*across/size
+  gait.dz=travel*forward/size
+  gait.forward+=(forward-gait.forward)*ease
+  gait.across+=(across-gait.across)*ease
+  // Side steps are shorter so the trailing foot can pass under the body.
+  const sideCadence=cadence*(1+.74*gait.across**2)/profile.reach
+  // Limit sustained cadence to four steps a second even for a lateral dash.
+  gait.length=Math.min(3.48,gait.speed/Math.min(sideCadence,2*Math.sqrt(size)))
+  const cycles=Math.max(pivot*dt*1.38,travel/(Math.max(.42,gait.length)*size))
+  state.pace+=2*Math.PI*Math.min(cycles,dt*2)
+}
+
+export class View {
+  constructor(canvas,settings){
+    this.options=settings
+    this.renderer=new T.WebGLRenderer({canvas,antialias:settings.quality>0,powerPreference:'high-performance'})
+    const r=this.renderer
+    r.autoClear=false
+    r.shadowMap.enabled=true
+    r.shadowMap.type=T.PCFShadowMap
+    r.shadowMap.autoUpdate=false
+    this.tex=textureSet()
+    this.camera=new T.PerspectiveCamera(65,1,.035,220)
+    this.lighting=lighting(r,this.camera)
+    this.viewCamera=new T.PerspectiveCamera(65,1,.01,8)
+    this.hud=new T.Scene()
+    this.bounce=new T.HemisphereLight(0xe3e9ef,0x71523e,1.28)
+    this.hud.add(this.bounce)
+    this.key=new T.DirectionalLight(0xffe8cb,2.45)
+    this.key.position.set(-2,3,-2)
+    this.hud.add(this.key)
+    this.key.shadow.mapSize.set(512,512)
+    Object.assign(this.key.shadow.camera,{left:-.72,right:.72,bottom:-.72,top:.72,near:.1,far:5})
+    this.key.shadow.normalBias=.0013
+    this.key.shadow.bias=-.00025
+    this.key.shadow.radius=1.5
+    this.models={}
+    this.injuryLevel={value:0}
+    this.dampness={value:0}
+    this.dynamicScale=1
+    this.sampleTime=0
+    this.frames=0
+    this.fastTime=0
+    this.resize()
+    // Remove the old renderer's disposal listeners while the context is
+    // lost. The scene and source data stay available for the next upload.
+    canvas.addEventListener('webglcontextlost',()=>{
+      this.lighting.release()
+      if(this.scene){
+        this.scene.environment?.dispose()
+        this.art.sky?.material.map.dispose()
+        dispose(this.scene)
+      }
+      dispose(this.hud)
+      for(const texture of Object.values(this.tex)){
+        if(!texture?.isTexture) continue
+        texture.userData.relief?.dispose()
+        texture.dispose()
+      }
+    })
+    canvas.addEventListener('webglcontextrestored',()=>{
+      this.lastShadow=-Infinity
+      this.renderer.shadowMap.needsUpdate=true
+      this.resize()
+    })
+  }
+  adaptResolution(dt,inProcession=false){
+    if(this.options.scale!==0 || dt<=0) return
+    // Ignore isolated stalls. Recover detail more slowly than we shed it.
+    this.frames++
+    this.sampleTime+=Math.min(.1,dt)
+    if(this.sampleTime<2) return
+    const fps=this.frames/this.sampleTime
+    this.fastTime=fps>57?this.fastTime+this.sampleTime:0
+    this.frames=0
+    this.sampleTime=0
+    // The crowd is largely limited by animation and draw calls. Rebuilding
+    // the render targets mid-march costs several frames for little gain.
+    if(inProcession && fps>=24) return
+    let next=this.dynamicScale
+    if(fps<41) next=Math.max(.55,next-.15)
+    if(this.fastTime>=12) next=Math.min(1,next+.15)
+    if(next===this.dynamicScale) return
+    this.fastTime=0
+    this.dynamicScale=next
+    this.resize()
+  }
+  resize(){
+    const {scale,quality}=this.options
+    const ratio=Math.min(devicePixelRatio,quality===2?1.5:1)
+    const worldRatio=ratio*(scale||this.dynamicScale)
+    // Keep the hands sharp and avoid reallocating the browser's drawing
+    // buffer on each Auto step. Low renders directly to the canvas.
+    const adaptive=quality>0 && !scale
+    const outputRatio=adaptive?ratio:worldRatio
+    const width=Math.max(1,Math.round(innerWidth*outputRatio))
+    const height=Math.max(1,Math.round(innerHeight*outputRatio))
+    const canvas=this.renderer.domElement
+    if(canvas.width!==width || canvas.height!==height) this.renderer.setSize(width,height,false)
+    const worldWidth=Math.max(1,Math.round(innerWidth*worldRatio))
+    const worldHeight=Math.max(1,Math.round(innerHeight*worldRatio))
+    this.lighting.resize(worldWidth,worldHeight,quality,adaptive)
+    this.camera.aspect=this.viewCamera.aspect=innerWidth/innerHeight
+    this.camera.updateProjectionMatrix()
+    this.viewCamera.updateProjectionMatrix()
+  }
+  load(index){
+    if(this.art){
+      this.scene.environment?.dispose()
+      this.hud.environment=null
+      this.art.sky?.material.map.dispose()
+      dispose(this.scene)
+    }
+    // Retry with the same CPU geometry but fresh materials and animation
+    // state. Release unmatched parts after the opening and on map changes.
+    this.castBuffers={parts:new Map(),previous:index===this.index?this.castBuffers?.parts:null}
+    this.index=index
+    this.preparing=false
+    this.marchPrepared=false
+    this.dampness.value=0
+    this.scene=new T.Scene()
+    // Map tiles use world-space instance matrices. Avoid walking every
+    // building on the entire map when only local actors and lights move.
+    this.scene.matrixWorldAutoUpdate=false
+    this.trail=null
+    this.art=new Art(this.scene,index,this.tex,this.options.quality)
+    this.field=build(index,this.art)
+    this.art.finish()
+    this.bell=index===4?warningBell(this.scene,this.tex):null
+    if(index===4){
+      this.orders=new T.Mesh(new T.BoxGeometry(.24,.016,.16),new T.MeshLambertMaterial({color:0xe6d4a7}))
+      const seal=new T.Mesh(new T.BoxGeometry(.038,.004,.04),new T.MeshLambertMaterial({color:0x92331d}))
+      seal.position.set(.075,.009,.03)
+      this.orders.add(seal)
+      this.orders.visible=false
+      this.scene.add(this.orders)
+    }else this.orders=null
+    this.binding=index===0?fenceBinding(this.scene):null
+    if(index===2){
+      this.sidearm=droppedPistol(this.scene)
+      this.sidearm.position.set(sidearm.x,.026,-sidearm.d)
+      this.packet=new T.Mesh(new T.BoxGeometry(.24,.17,.017),new T.MeshLambertMaterial({color:0xe2ca9a}))
+      const band=new T.Mesh(new T.BoxGeometry(.034,.175,.02),new T.MeshLambertMaterial({color:0x952e19}))
+      this.packet.add(band)
+      this.packet.position.set(0,1.34,-35.75)
+      this.packet.rotation.z=.06
+      this.scene.add(this.packet)
+    }else this.sidearm=this.packet=null
+    this.pouch=this.pouchGlow=this.bury=null
+    if(index===3){
+      this.pouch=keepsake()
+      this.pouch.position.set(1.8,.11,-2.25)
+      this.pouch.rotation.set(-1.14,.16,-.41)
+      this.pouch.scale.setScalar(1.34)
+      this.scene.add(this.pouch)
+      this.pouchGlow=this.art.glow(1.8,.16,2.25,.79,0xffb171,.38)
+      this.bury=burial(this.scene,this.tex)
+    }
+    this.kneel=0
+    this.lastShadow=-Infinity
+    this.nature=this.field.districts?countrysideLife(this.scene,index,this.art.wind,this.tex):null
+    this.renderer.shadowMap.needsUpdate=true
+    this.art.sun.shadow.autoUpdate=false
+    this.art.sun.shadow.needsUpdate=true
+    this.scene.environmentRotation.y=Math.PI/2+(this.art.sky?.rotation.y??.12)
+    this.scene.environmentIntensity=this.hud.environmentIntensity=index===0?.36:.48
+    this.bounce.intensity=index===2?.86:1.21
+    this.actors=new Map()
+    // A Breakthrough restart keeps the same roster with new actor objects.
+    this.preparedModels=new Map()
+    this.shadersQueued=false
+    this.replayCast=new Map()
+    this.reserves=new Map()
+    this.volleys=[]
+    this.warmBattle=false
+    this.castQueue=null
+    this.air=atmosphere(this.scene,this.options,this.art.fires)
+    this.puff=this.air.puff
+    this.fxRandom=random(814+index)
+    this.effects=[]
+    this.fragments=[]
+    this.shards=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial(),220)
+    this.shards.count=0
+    this.shards.setColorAt(0,new T.Color())
+    this.shards.frustumCulled=false
+    this.scene.add(this.shards)
+    this.scars=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshLambertMaterial({
+      map:this.tex.splinter,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
+    }),96)
+    this.scars.count=this.nextScar=0
+    this.scars.frustumCulled=false
+    this.scene.add(this.scars)
+    this.fragmentPose=new T.Object3D()
+    this.burstLight=new T.PointLight(0xffa15a,0,12)
+    this.scene.add(this.burstLight)
+    this.marks=[]
+    // Batch ground marks and airborne droplets separately so a volley costs
+    // two draw calls even when every particle slot is occupied.
+    const stainMaterial={map:this.tex.stain,transparent:true,depthWrite:false}
+    const ground=new T.MeshPhongMaterial({...stainMaterial,specular:0x693537,shininess:21,opacity:.96})
+    this.pools=new T.InstancedMesh(new T.PlaneGeometry(2.84,2.12),ground,80)
+    this.markColor=new T.Color()
+    this.pools.setColorAt(0,this.markColor)
+    const spray=new T.PlaneGeometry()
+    const capacity=215
+    this.tint=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
+    spray.setAttribute('color',this.tint.setUsage(T.DynamicDrawUsage))
+    this.drops=new T.InstancedMesh(spray,new T.MeshBasicMaterial({...stainMaterial,vertexColors:true}),capacity)
+    this.dropColors=[new T.Color(0x6d0406),new T.Color(0xb8120b)]
+    for(const mesh of [this.pools,this.drops]){
+      mesh.count=0
+      mesh.frustumCulled=false
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      this.scene.add(mesh)
+    }
+    this.shake=0
+    this.smokeTime=0
+    return this.field
+  }
+  restartBreakthrough(){
+    // A full run always assigns the same roles and flags in spawn order.
+    // Keep just the rendered parts. The next run creates new actors and gait.
+    for(const [a,{obj,shade,flag}] of this.actors){
+      obj.visible=shade.visible=false
+      if(!a.hp) obj.userData.pose()
+      shade.scale.setScalar(1)
+      shade.rotation.z=0
+      this.replayCast.set(a.seed,{obj,shade,flag})
+    }
+    this.actors.clear()
+    this.volleys.length=this.effects.length=this.fragments.length=this.marks.length=0
+    this.shards.count=this.pools.count=this.drops.count=0
+    this.scars.count=this.nextScar=0
+    this.air.clear()
+    this.burstLight.intensity=this.shake=this.smokeTime=0
+    this.lastShadow=-Infinity
+    this.field.grid.clear()
+    for(const area of this.field.districts.values()) delete area.animals
+    return this.field
+  }
+  stain(a,scale=1,yaw,fallen){
+    if(this.options.reduced) return
+    if(this.marks.length===this.pools.instanceMatrix.count) this.marks.shift()
+    const angle=yaw==null?this.fxRandom()*Math.PI*2:Math.PI/2-yaw
+    this.marks.push({x:a.x,d:a.d,angle,width:yaw==null?1:.45,age:0,scale,fallen})
+  }
+  scarWood(at,direction){
+    // The collision box encloses the whole crate. Find the actual plank,
+    // including its recessed face or diagonal brace, along the shot.
+    const ray=new T.Vector3(direction.x,direction.y,-direction.d).normalize()
+    const start=new T.Vector3(at.x,at.y,-at.d).addScaledVector(ray,-.18)
+    const cast=new T.Raycaster(start,ray,0,.43)
+    const hits=[]
+    for(const {mesh,x,d,radius} of this.art.timber){
+      if(!mesh.parent.visible || Math.abs(x-at.x)>radius || Math.abs(d-at.d)>radius) continue
+      mesh.raycast(cast,hits)
+    }
+    const hit=hits.sort((a,b)=>a.distance-b.distance)[0]
+    if(!hit) return
+    const board=new T.Matrix4()
+    hit.object.getMatrixAt(hit.instanceId,board)
+    const normal=hit.face.normal.clone().transformDirection(board)
+    const grain=new T.Vector3().setFromMatrixColumn(board,hit.face.normal.x?2:0).normalize()
+    const across=new T.Vector3().crossVectors(normal,grain)
+    const pose=new T.Matrix4().makeBasis(grain,across,normal)
+    // Shrink at the end of a board so the mark cannot hang in the air.
+    const local=hit.point.clone().applyMatrix4(board.clone().invert())
+    const scale=new T.Vector3().setFromMatrixScale(board)
+    let size=.058+.037*this.fxRandom()
+    for(const axis of ['x','y','z']){
+      if(hit.face.normal[axis]) continue
+      size=Math.min(size,(1-2*Math.abs(local[axis]))*scale[axis])
+    }
+    if(size<.009) return
+    const flip=this.fxRandom()<.5?-1:1
+    pose.scale(new T.Vector3(flip*size,flip*size*(.5+.34*this.fxRandom()),1))
+    pose.setPosition(hit.point.addScaledVector(normal,.001))
+    this.scars.setMatrixAt(this.nextScar,pose)
+    const capacity=this.scars.instanceMatrix.count
+    this.scars.count=Math.min(capacity,this.scars.count+1)
+    this.nextScar=(this.nextScar+1)%capacity
+    this.scars.instanceMatrix.needsUpdate=true
+  }
+  scatter(at,count,force,flame=false,surface){
+    const rng=this.fxRandom
+    const material=impacts[surface]
+    if(this.options.quality===0) count=Math.ceil(count*.58)
+    if(this.options.still) count=Math.ceil(count*.25)
+    for(let i=0;i<count && this.fragments.length<this.shards.instanceMatrix.count;i++){
+      const angle=rng()*Math.PI*2
+      const speed=force*(.25+rng())*(flame?.27:1)
+      const glow=material?i<material.sparks:flame||i%5===0
+      const chip=material?material.chips[i%2]:(i%2?0x6e5545:0x9c8057)
+      const color=new T.Color(glow?(i%2?0xff8b2a:0xffdf8b):chip)
+      this.fragments.push({
+        x:at.x,y:at.y??.22,z:-at.d,dx:Math.sin(angle)*speed,dz:Math.cos(angle)*speed,
+        vy:surface==='glass'?-rng():force*(.45+rng()),age:0,life:flame?.71+rng()*.98:.28+rng()*.63,flame,glow,angle,color,
+        splinter:surface==='wood',size:force*(.0018+rng()*.0045)*(glow?.69:1)
+      })
+    }
+  }
+  updateFragments(dt){
+    const pose=this.fragmentPose
+    let count=0
+    for(const f of this.fragments){
+      f.age+=dt
+      f.vy-=dt*(f.flame?.5:11)
+      f.y+=f.vy*dt
+      if(f.age>=f.life||f.y<0) continue
+      f.x+=dt*(f.dx+(f.flame?.41+.21*Math.sin(7*f.age+f.angle):0))
+      f.z+=dt*f.dz
+      const size=f.size*(1-(f.age/f.life)**2)
+      pose.position.set(f.x,f.y,f.z)
+      if(f.glow){
+        const stretch=Math.hypot(f.dx,f.dz,f.vy)
+        pose.scale.set(size,size*(1+stretch*.97),size)
+        pose.rotation.set(0,f.angle,Math.atan2(-Math.hypot(f.dx,f.dz),f.vy),'YXZ')
+        f.color.g*=Math.exp(-dt*2.5)
+        f.color.b*=Math.exp(-dt*6)
+      }else{
+        pose.scale.set(size,size*(f.splinter?4.5:1.65),size)
+        pose.rotation.set(f.age*6,f.angle,f.angle+f.age*9)
+      }
+      pose.updateMatrix()
+      this.shards.setMatrixAt(count,pose.matrix)
+      this.shards.setColorAt(count,f.color)
+      this.fragments[count++]=f
+    }
+    this.fragments.length=this.shards.count=count
+    if(count){
+      this.shards.instanceMatrix.needsUpdate=true
+      this.shards.instanceColor.needsUpdate=true
+    }
+  }
+  effect(name,a,b){
+    if(name==='nightfall'){
+      this.marks=this.marks.filter(mark=>mark.d<=61)
+      return
+    }
+    const puff=this.puff
+    const rng=this.fxRandom
+    if(name==='fall') this.stain(a,a.impact?1.18:1,undefined,a.impact?a:null)
+    if(name==='hurt') this.shake=.11
+    if(name==='hit'){
+      const at={x:a.x,d:a.d,y:a.y??1.16}
+      puff(at,0xc3baa8,.62,.38,.31,1.3,{opacity:.49})
+      puff(at,0x877d6c,.43,.29,.59,1.6,{opacity:.58})
+    }
+    if(name==='blood'&&!this.options.reduced){
+      const yaw=b?.yaw
+      if(yaw==null) this.stain(a,.55)
+      else this.stain({x:a.x+.47*Math.sin(yaw),d:a.d+.47*Math.cos(yaw)},.67,yaw)
+      const count=this.options.quality===0?18:32
+      for(let j=0;j<count && this.effects.length<this.tint.count;j++){
+        const color=this.dropColors[j%3?0:1]
+        const rotation=rng()*6
+        const mist=j<4
+        // Most droplets follow the shot. A shorter spray comes back off the cloth.
+        const angle=yaw==null?rng()*Math.PI*2:yaw+(rng()-.5)*1.6
+        const speed=(j%4===0?-.46:1)*(.7+rng()*3.7)
+        const size=mist?.38+rng()*.48:.035+rng()*.14
+        this.effects.push({x:a.x,d:a.d,y:a.y??1.16,color,rotation,size,life:mist?.26:.95,age:0,rise:rng()*3.4-.74,
+          dx:Math.sin(angle)*speed,dz:-Math.cos(angle)*speed,mist,angle})
+      }
+    }
+    if(name==='blast'){
+      this.shake=.095
+      this.burstLight.position.set(a.x,1.4,-a.d)
+      this.burstLight.intensity=this.options.still?0:95
+      this.scatter(a,64,5)
+      const base={x:a.x,d:a.d,y:a.y??.46}
+      puff(base,0xff8820,7,.38,1.3,0,{glow:true,opacity:1.5})
+      for(let i=0;i<(this.options.quality?18:9);i++){
+        const angle=i*2.4
+        const radius=.4+rng()*1.1
+        const at={x:a.x+Math.sin(angle)*radius,d:a.d+Math.cos(angle)*radius,y:base.y+rng()*.71}
+        if(i%3===0) puff(at,0xfa5c0f,3.1,.32+rng()*.35,1.8,2,{glow:true})
+        puff(at,i%3?0x4e443d:0x73655c,2.4+1.6*rng(),2.4+rng()*1.7,.44+2.1*rng(),5)
+      }
+    }
+    if(name==='impact'){
+      const at={x:a.x,d:a.d,y:Math.max(.045,a.y??.12)}
+      const surface=b?.surface||'soil'
+      if(surface==='wood' && b.direction) this.scarWood(a,b.direction)
+      const {count,force,dust,sparks}=impacts[surface]
+      this.scatter(at,count,force,false,surface)
+      if(sparks) puff(at,0xffb14d,.53,.115,.4,.2,{glow:true,opacity:.65})
+      const scale=surface==='soil'?1:surface==='metal'||surface==='canvas'?.32:.6
+      for(let i=0;i<5;i++){
+        puff(at,dust,scale*(.33+rng()*.42),scale*(.42+.53*rng()),.62+rng()*1.42,4.2)
+      }
+    }
+    if(name==='enemy'||name==='ally'){
+      // Wait for the firing pose before locating the muzzle.
+      this.volleys.push({shooter:a,end:b})
+    }
+    if(name==='shot'||name==='pistol'){
+      this.flashAngle=rng()*Math.PI*2
+      const offset=.21*(1-a.aim)
+      const at={
+        x:a.x+1.2*Math.sin(a.yaw)+offset*Math.cos(a.yaw),
+        d:a.d+1.2*Math.cos(a.yaw)-offset*Math.sin(a.yaw),
+        y:a.y+1.2*Math.sin(a.pitch)-.09
+      }
+      puff(at,0xd8c9b4,.59,.72,.37,.54,{opacity:this.options.still?.12:.37})
+      puff(at,0xbcbfc0,.32,.43,.52,.87,{opacity:.23})
+    }
+  }
+  fx(dt,p){
+    this.burstLight.intensity*=this.options.still?0:Math.exp(-dt*9)
+    this.updateFragments(dt)
+    const puff=this.puff
+    for(const {shooter,end} of this.volleys){
+      const rifle=this.actors.get(shooter)?.obj
+      const tip=rifle?.visible && rifle.userData.tip
+      if(!tip) continue
+      const point=tip.getWorldPosition(new T.Vector3())
+      const start={x:point.x,y:point.y,d:-point.z}
+      puff(start,0xff8e29,1.1,.11,0,0,{glow:true,opacity:1.32})
+      puff(start,0xffdf9c,.48,.075,0,0,{glow:true})
+      puff(start,0xc1b6a6,.88,1.12,.49,.86,{opacity:.67})
+      if(end) for(let j=0;j<6;j++){
+        const t=.1+j*.06
+        const at={x:start.x+(end.x-start.x)*t,y:start.y+(end.y-start.y)*t,d:start.d+(end.d-start.d)*t}
+        puff(at,0xffdf93,.14,.12,0,0,{glow:true,opacity:.79})
+      }
+    }
+    this.volleys.length=0
+    const rain=this.art.wetness.value
+    this.art.dust.material.opacity=.83*(1-.87*rain)
+    this.smokeTime-=dt
+    if(this.smokeTime<=0){
+      this.smokeTime=this.options.quality===0?.58:.29
+      for(const s of this.art.steam) puff(s,0xffefd5,.31,1.56,.35,.16,{ambient:true,opacity:.48})
+      if(p) for(const chimney of this.art.chimneys){
+        if(distance(p,chimney)<43) puff(chimney,0xb3ada2,1.6,4.2,.65,.79,{ambient:true,opacity:.54})
+      }
+      for(const f of this.art.fires){
+        if(p && distance(p,f)>=42) continue
+        this.scatter({x:f.x,d:f.d,y:f.y+f.size*.7},4,1.5,true)
+      }
+    }
+    this.air.update(dt,p,rain,this.art.evening.value)
+    const pose=this.fragmentPose
+    let count=0
+    for(const e of this.effects){
+      if(this.options.reduced) break
+      e.age+=dt
+      e.rise-=dt*10
+      if(e.y<.02 && e.size>.134) this.stain(e,e.size*1.14,e.angle)
+      if(e.age>=e.life || e.y<.02) continue
+      e.x+=e.dx*dt
+      e.d-=e.dz*dt
+      e.y+=e.rise*dt
+      const t=e.age/e.life
+      const size=e.size*(.65+t)
+      const lateral=e.dx*Math.cos(p.yaw)+e.dz*Math.sin(p.yaw)
+      pose.position.set(e.x,e.y,-e.d)
+      pose.scale.set(e.mist?size:size*.46,size,1)
+      pose.quaternion.copy(this.camera.quaternion)
+      pose.rotateZ(e.mist?e.rotation:-Math.atan2(lateral,e.rise))
+      pose.updateMatrix()
+      this.drops.setMatrixAt(count,pose.matrix)
+      this.tint.setXYZW(count,e.color.r,e.color.g,e.color.b,1-t*t)
+      this.effects[count++]=e
+    }
+    this.effects.length=this.drops.count=count
+    if(count){
+      this.drops.instanceMatrix.needsUpdate=true
+      this.tint.needsUpdate=true
+    }
+    count=0
+    for(const mark of this.marks){
+      // Use the final jacket position, including any turn away from cover.
+      // Off-camera casualties may get their first pose several seconds later.
+      if(mark.fallen){
+        const entry=this.actors.get(mark.fallen)
+        if(mark.fallen.down<1 || !entry?.obj.visible) continue
+        const wound=entry.obj.userData.woundPoint?.()
+        if(wound){
+          mark.x=wound.x
+          mark.d=-wound.z
+        }
+        mark.fallen=null
+      }
+      mark.age+=dt
+      if(this.options.reduced || distance(p,mark)>45) continue
+      const spread=1-Math.exp(-mark.age*1.2)
+      const scale=mark.scale*(.24+.76*spread)
+      pose.position.set(mark.x,.036,-mark.d)
+      pose.rotation.set(-Math.PI/2,0,mark.angle)
+      pose.scale.set(scale,scale*mark.width,1)
+      pose.updateMatrix()
+      this.pools.setMatrixAt(count,pose.matrix)
+      this.pools.setColorAt(count++,this.markColor.setRGB(.076+.15*(1-spread),.002,.002))
+    }
+    this.pools.count=count
+    if(count){
+      this.pools.instanceMatrix.needsUpdate=true
+      this.pools.instanceColor.needsUpdate=true
+    }
+  }
+  makeModel(a,distant){
+    const obj=distant?distantActor(a.role,a.seed,a.activity):
+      actor(a.role,a.seed,a.activity,this.tex.linen,this.tex.stain,this.dampness,this.preparing?this.castBuffers:null)
+    if(a.small) obj.scale.multiplyScalar(.73)
+    this.scene.add(obj)
+    return obj
+  }
+  actorParts(a,distant){
+    const reinforcement=a.seed>=this.firstReserve && !a.ambient && !a.activity && !distant
+    const reserve=reinforcement?this.reserves.get(a.role):null
+    // A fast delivery can cancel an entire wave and shift the remaining
+    // spawn numbers. Reuse a model of the same role in that case.
+    const reserved=reserve?.get(a.seed) || reserve?.values().next().value
+    if(reserved) reserve.delete(reserved.userData.seed)
+    const prepared=!distant && this.preparedModels.get(a.seed)
+    const obj=reserved || prepared || this.makeModel(a,distant)
+    const shade=new T.Mesh(new T.PlaneGeometry(1.42,1.2),new T.MeshBasicMaterial({color:0x140f0c,map:this.tex.glow,transparent:true,depthWrite:false,opacity:.74}))
+    shade.rotation.x=-Math.PI/2
+    this.scene.add(shade)
+    let flag
+    if(a.flag){
+      flag=new T.Group()
+      const stick=new T.Mesh(new T.CylinderGeometry(.012,.013,1.22,6),new T.MeshLambertMaterial({color:0x916542}))
+      stick.position.y=.34
+      const cloth=flagCloth(this.tex.flag,.79)
+      cloth.position.set(.395,.67,0)
+      flag.add(stick,cloth)
+      obj.userData.flagHand.parent.add(flag)
+    }
+    return {obj,shade,flag}
+  }
+  addActor(a,distant){
+    a.seed??=this.actors.size+7
+    const {obj,shade,flag}=this.replayCast.get(a.seed) || this.actorParts(a,distant)
+    const gait={index:this.index,speed:0,length:0,run:0,forward:1,across:0,dx:0,dz:0,turn:0,spin:0,bank:0}
+    const entry={obj,shade,flag,distant,x:a.x,d:a.d,yaw:a.yaw,pace:obj.userData.strideProfile.phase,walk:a.walk||0,gait}
+    this.actors.set(a,entry)
+    if((!a.hp||a.wound)&&!a.marked){
+      this.stain(a)
+      a.marked=true
+    }
+    return entry
+  }
+  drawOpening(game,time){
+    this.preparing=false
+    this.castBuffers.previous=null
+    if(this.warmBattle){
+      // Three uploads each model's buffers on first draw. Include the
+      // reserves and the route markings here so an entire wave doesn't
+      // need its first upload on the handoff frame.
+      if(game.front?.steps.some(step=>step.trail)) this.trail=relayTrail(this.scene,game.front.steps)
+      const reserves=[...this.reserves.values()].flatMap(group=>[...group.values()])
+      for(const obj of reserves) obj.visible=true
+      try{
+        this.render(game,time,0)
+      }finally{
+        for(const obj of reserves) obj.visible=false
+      }
+      // Draw the normal shadow casters after the wider scenery pass,
+      // before the first timed frame or the first word of dialogue.
+      this.lastShadow=-Infinity
+    }
+    this.render(game,time,0)
+  }
+  prepareCast(game){
+    this.preparing=true
+    const ready=game.crowd?.length?this.prepareMarch(game):this.prepareBattle(game)
+    if(!ready && !this.shadersQueued && this.art.skyReady){
+      this.shadersQueued=true
+      this.compileWorld()
+    }
+    return ready
+  }
+  compileWorld(){
+    // Queue the world shaders while the CPU builds the rest of the cast.
+    // Match the linear offscreen pass used by lighting at medium/high.
+    const renderer=this.renderer
+    const target=this.options.quality?new T.WebGLRenderTarget(1,1):null
+    if(target){
+      this.scene.environment=this.hud.environment=reflectionMap(this.art)
+      renderer.setRenderTarget(target)
+    }
+    // Districts repeat the same material across thousands of tiles.
+    // Pass a read-only list of representatives without reparenting them.
+    const sample=new T.Group(), seen=new Set()
+    this.scene.traverse(node=>{
+      if(!node.material || seen.has(node.material)) return
+      seen.add(node.material)
+      if(node.material.isMeshStandardMaterial) sample.children.unshift(node)
+      else sample.children.push(node)
+    })
+    try{
+      renderer.compile(sample,this.camera,this.scene)
+    }finally{
+      if(target){
+        renderer.setRenderTarget(null)
+        target.dispose()
+      }
+    }
+  }
+  prepareModel(a){
+    // Defer flags, gait and wound effects until the actor becomes visible.
+    const obj=this.makeModel(a,false)
+    obj.visible=false
+    this.preparedModels.set(a.seed,obj)
+  }
+  prepareBattle(game){
+    if(!this.castQueue){
+      // Build the remaining waves under the loading card. Keep the actual
+      // fighters, their tactics and spawn points on the simulation clock.
+      this.castQueue=[]
+      this.warmBattle=!!game.front || game.index>=4 || game.index===2
+      this.firstReserve=game.people.length+7
+      for(const [i,step] of game.chapter.steps.slice(game.stage).entries()){
+        if(game.front && i){
+          // Evacuees need their escape activity when constructed.
+          if(game.family.length) this.castQueue.push(null,null)
+          else this.castQueue.push(game.contact.role)
+          if(step.flank) this.castQueue.push('man')
+        }
+        const waves=i?step.waves:game.wave
+        for(const size of waves||[]){
+          for(let n=0;n<size;n++) this.castQueue.push('enemy')
+        }
+        if(game.front?.action && game.front.prop==='flag') this.castQueue.push('ally','ally')
+      }
+    }
+    const until=performance.now()+28
+    // Spread the opening squad across loading frames too. The evacuee
+    // without a story tag still follows the normal distance selection.
+    if(game.front){
+      for(const a of game.people){
+        if((!a.side && !a.story) || this.preparedModels.has(a.seed) || this.replayCast.has(a.seed)) continue
+        this.prepareModel(a)
+        if(performance.now()>=until) return false
+      }
+    }
+    while(this.castQueue.length){
+      const seed=this.firstReserve+this.castQueue.length-1
+      const role=this.castQueue.pop()
+      if(!role) continue
+      const obj=this.makeModel({role,seed},false)
+      obj.visible=false
+      obj.userData.seed=seed
+      if(!this.reserves.has(role)) this.reserves.set(role,new Map())
+      this.reserves.get(role).set(seed,obj)
+      if(performance.now()>=until) return false
+    }
+    return true
+  }
+  prepareMarch(game){
+    // Each row crosses the detail boundary together. Make both versions
+    // during the chapter card, in short batches so Pause remains responsive.
+    const until=performance.now()+28
+    for(const a of game.people){
+      if(this.actors.has(a)) continue
+      const marcher=game.crowd.includes(a)
+      const entry=this.addActor(a,marcher)
+      entry.obj.visible=entry.shade.visible=false
+      if(marcher){
+        entry.alternate=this.makeModel(a,false)
+        entry.alternate.visible=false
+      }
+      if(performance.now()>=until) return false
+    }
+    // The officials along the march are outside the local simulation
+    // radius at the start. Build their close-ups before they enter it.
+    const street=game.field.districts?.get(districtKey(0,0))
+    for(const a of street?.residents||[]){
+      if(this.preparedModels.has(a.seed)) continue
+      this.prepareModel(a)
+      if(performance.now()>=until) return false
+    }
+    // Submit one offscreen sample of each effect in the first world pass.
+    // This uses the actual scene lights, render target and colour space.
+    if(!this.marchPrepared){
+      this.marchPrepared=true
+      // The market first comes into view a few seconds into the march.
+      for(const map of [this.tex.slate,this.tex.fish,this.tex.fish.userData.relief]){
+        if(map.image) this.renderer.initTexture(map)
+      }
+      this.puff(game.p,0xffffff,1,1,0,0,{opacity:0})
+      // Empty instanced batches already compile during the first world draw.
+    }
+    return true
+  }
+  removeActor(a,{obj,shade}){
+    // Prepared residents can cross the detail and simulation boundaries
+    // repeatedly. Their geometry belongs to the scene, like the marchers'.
+    if(obj===this.preparedModels.get(a.seed)) obj.visible=false
+    else{
+      this.scene.remove(obj)
+      dispose(obj)
+    }
+    this.scene.remove(shade)
+    dispose(shade)
+    this.actors.delete(a)
+  }
+  people(game,t,dt){
+    const {p}=game
+    this.clasp=null
+    const fighting=game.fighting
+    const forwardX=Math.sin(p.yaw),forwardD=Math.cos(p.yaw)
+    const halfFov=Math.atan(Math.tan(this.camera.fov*Math.PI/360)*this.camera.aspect)
+    const cone=Math.cos(halfFov+.12)
+    const detailRadius=[6,10,19][this.options.quality]
+    // Include the first row on the initial draw so that all the clothing
+    // shadow shaders compile while the chapter card is still on screen.
+    const shadowRadius=this.options.quality===2?14:this.index===1?10:7
+    const treating=game.treating
+    const applied=treating?T.MathUtils.smoothstep(game.aidProgress,.70,.76):0
+    for(const [a,entry] of this.actors){
+      if(!a.ambient||game.locals.includes(a)) continue
+      this.removeActor(a,entry)
+    }
+    for(const a of [...game.people,...game.locals]){
+      const x=a.x-p.x,d=a.d-p.d
+      const range=Math.hypot(x,d)
+      const inView=range<9 || x*forwardX+d*forwardD>range*cone-3
+      const visible=inView && range<45&&!a.hidden&&(range>=.59||!a.hp||a.side<0)
+      const entry=this.actors.get(a)
+      if(!visible){
+        a.headOffset=null
+        if(entry) entry.obj.visible=entry.shade.visible=false
+        continue
+      }
+      const conversing=game.exchange && (a===game.exchange.a || a===game.exchange.b)
+      const distant=!conversing && !a.side && a.role!=='enemy' && !a.small && !a.story && a!==game.speaker &&
+        range>detailRadius+(entry&&!entry.distant?2:0)
+      if(entry?.alternate && entry.distant!==distant){
+        const previous=entry.obj
+        previous.visible=false
+        entry.obj=entry.alternate
+        entry.alternate=previous
+        entry.distant=distant
+        entry.cast=undefined
+        if(entry.flag) entry.obj.userData.flagHand.parent.add(entry.flag)
+      }else if(entry && entry.distant!==distant){
+        this.removeActor(a,entry)
+      }
+      const state=this.actors.get(a)||this.addActor(a,distant)
+      if(entry && entry!==state){
+        state.gait=entry.gait
+        state.pace=entry.pace
+        state.walk=entry.walk
+        state.yaw=entry.yaw
+        state.x=entry.x
+        state.d=entry.d
+      }
+      const {obj,shade,flag}=state
+      obj.visible=shade.visible=true
+      const cast=this.options.quality>0 && (range<shadowRadius || this.warmBattle)
+      if(state.cast!==cast){
+        obj.traverse(node=>{node.castShadow=cast})
+        state.cast=cast
+      }
+      const kneeling=a===game.tags.bereaved && a.seated
+      const seated=kneeling?T.MathUtils.smoothstep(game.roadTime,.42,1.24):Number(!!a.seated)
+      state.gait.sit??=seated
+      state.gait.sit+=(seated-state.gait.sit)*(1-Math.exp(-dt*6))
+      advanceStride(state,a,dt)
+      obj.position.set(state.x,0,-state.d)
+      obj.rotation.y=Math.PI-state.yaw
+      const talking=a===game.speaker || (game.chanting && a.wave)
+      const speaker=game.playerTalking?p:game.speaker
+      const canLookAt=person=>person && person!==a && Math.cos(bearing(a,person)-state.yaw)>.14 &&
+        canSee(game,a,person)
+      const listening=!a.ambient && !talking && !a.side && speaker &&
+        distance(a,speaker)<4.8 && canLookAt(speaker)
+      const partner=canLookAt(a.partner)?a.partner:listening?speaker:null
+      const waiting=(a===game.contact || a===game.flank) && !game.signaled && game.front.prop!=='aid'
+      const gaze=a.gaze && distance(a,a.gaze)<8 && canLookAt(a.gaze)?a.gaze:null
+      const addressing=range<7 && (waiting && a.attention==='signal' || talking && !a.wave) && canLookAt(p)
+      const focus=partner || (addressing?p:gaze)
+      const looking=focus && a.hp && (!a.side||!game.fighting) && !a.seated
+      const scan=a.hp&&!a.working&&!a.aim&&!a.fire&&!a.partner&&!a.alarmed?a.scan||0:0
+      const delta=looking?state.yaw-bearing(a,focus):scan-state.gait.bank*2.5
+      const lookYaw=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-.72,.72)
+      const breakfast=game.index===0 && !game.menuBackdrop &&
+        (a===game.tags.mother && game.stage<2 || a===game.tags.sister && game.stage===0)
+      const supper=game.complete && game.objective?.event==='rest' && (a===game.tags.lee||a===game.tags.mentor) && !a.dest
+      const eating=!!(breakfast||supper)
+      const eyeLevel=(['sister','child'].includes(a.role)?1.13:1.54)-(eating?.5:0)
+      const targetHeight=focus===game.p?this.camera.position.y:(['sister','child'].includes(focus?.role)?1.13:1.54)-(eating?.5:0)
+      const tracking=a.hp && (a.target===p || a.pursuing && a.seesPlayer || a.fire && a.shotTarget?.part)
+      const lookPitch=tracking?clamp(Math.atan2(eyeLevel-p.y,range),-.36,.46):
+        looking?clamp(Math.atan2(eyeLevel-targetHeight,distance(a,focus)),-.31,.31):0
+      const grieving=a.activity==='mourn'||(a===game.tags.bereaved && a.seated) || (game.index===3 && a===game.tags.shop)
+      const frightened=a.alarmed||(a.activity==='escape' && (!!a.dest||game.fighting&&!a.seated)) ||
+        (game.index===0 && game.pursuit>0 && a.role!=='enemy' && !a.ambient && range<21) ||
+        (game.index===2 && a===game.tags.cell3) ||
+        (game.index===1 && game.panic!==undefined && !a.side && a.role!=='enemy') ||
+        (game.index===6 && a===game.tags.bereaved && !a.seated) ||
+        (a===game.tags.lee && game.stage===3 && game.index===4)
+      const smiling=(game.index===0 && (a===game.tags.sister || a===game.tags.mother)) ||
+        (game.index===4 && a===game.tags.lee && game.stage!==3)
+      const ease=1-Math.exp(-dt*5)
+      const fear=frightened?1:Math.max(a.duck||0,(a.side && a.mind?.pressure || 0)*.65)
+      a.fear=(a.fear||0)*(1-ease)+(a.hp?fear*ease:0)
+      a.grief=(a.grief||0)*(1-ease)+(grieving?ease:0)
+      const mood=(smiling&&!game.fighting?.8*(1-a.fear):0)-a.grief-.65*a.fear
+      const sinceSignal=game.clock-a.signalAt
+      const rally=a.flag && a.signalAt!=null
+      const call=waiting && (a.attention==='signal'||game.signalTime>0)
+      const gesture=call || sinceSignal<.85 || rally && Math.sin(t*1.8+a.seed)>.38
+      state.call=(state.call||0)*(1-ease)+Number(!!gesture)*ease
+      state.aim=T.MathUtils.lerp(state.aim??a.aim??0,a.aim??0,1-Math.exp(-dt*(a.fire?28:11)))
+      const sight=tracking && (a.fire && a.shotTarget || game.field.exposedPlayer(a,p,rifleHeight))
+      const pitch=tracking?clamp(Math.atan2((sight?.y??p.y)-rifleHeight,range),-.55,.46):
+        a.target?.duck?Math.atan2(-chestDrop(a.target),distance(a,a.target)):0
+      state.riflePitch=T.MathUtils.lerp(state.riflePitch??pitch,pitch,1-Math.exp(-dt*(a.fire?45:15)))
+      const sinceShot=game.clock-(a.shotAt??-10)
+      const handling=a.hp && a.side && a.mind && sinceShot>.15
+      const reload=handling && a.mind.reloadUntil>a.shotAt
+        ? clamp((sinceShot-.15)/(a.mind.reloadUntil-a.shotAt-.15),0,1) : 0
+      const cycleBolt=handling && !reload?clamp((sinceShot-.15)/(.67*a.mind.tempo),0,1):0
+      const assist=a===game.tags.elder && game.refuge ? game.clock-game.offeredAt : 0
+      const accept=assist>0 && assist<1.7 ? Math.sin(Math.PI*assist/1.7) : 0
+      // Meet halfway between the two rigs. Keep the reach in front of
+      // the injured man even if the player looks away during the offer.
+      let offer
+      if(accept>0){
+        offer=state.offer??=new T.Vector3()
+        this.camera.localToWorld(offer.set(.008,-.17,-clamp(range*.46,.32,.63)))
+      }
+      const bandage=a.bandaged?1:a===treating?applied:0
+      obj.userData.pose({time:t,walk:state.walk,pace:state.pace,gait:state.gait,aim:state.aim,fire:a.fire,down:a.down,
+        reload,cycleBolt,riflePitch:state.riflePitch,duck:a.duck,bandage,
+        casualty:a===game.tags.casualty || a===game.contact && game.front.prop==='aid',
+        wound:this.options.reduced?0:a.wound*(a.impact?1:1-bandage),impact:a.impact,field:game.field,wave:rally?state.call:a.wave,
+        call:rally?0:state.call,waiting,resting:a.attention==='rest',alert:a.attention==='alert',
+        seated,
+        alive:!!a.hp,mouth:talking?game.mouth:a.chatter||0,
+        eyeTarget:looking && focus===p && !a.side && !a.down ? this.camera.position : null,
+        lookYaw,lookPitch,listening:!!partner&&!a.chatter&&(!a.ambient||partner===a.neighbor),speaking:talking||!!a.chatter,
+        mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,copy:a.copy,
+        carryingFlag:!!flag && game.panic===undefined && a.hp>0,
+        knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,
+        accept,offeredHand:offer,
+        cover:a===game.tags.lee && game.coveredAt!=null?T.MathUtils.smoothstep(game.clock-game.coveredAt,.28,1.32):0,
+        serving:a===game.tags.mother && !game.sharedRice,flinch:clamp((a.stun||0)/.26,0,1)})
+      if(offer && obj.userData.receivingHand){
+        obj.userData.receivingHand.localToWorld(offer.set(0,-.31,0))
+        this.clasp=this.camera.worldToLocal(offer)
+      }
+      if(a.hp && obj.userData.head && (a.side || fighting)){
+        // Keep the last visible pose relative to the fighter so the next
+        // simulation steps can move the hit volume with him.
+        const center=state.headCenter??=new T.Vector3()
+        obj.userData.head.localToWorld(center.set(0,.132,.012))
+        const offset=a.headOffset??={}
+        offset.x=center.x-state.x
+        offset.d=-center.z-state.d
+        offset.y=center.y
+      }else a.headOffset=null
+      if(flag){
+        // Anchor to the palm but let the pole tilt independently of the wrist.
+        const hand=obj.userData.flagHand
+        flag.position.set(0,distant?-.56:-.31,0).applyQuaternion(hand.quaternion).add(hand.position)
+        flag.rotation.z=.06+Math.sin(t*3+a.seed)*.15
+        flag.visible=a.hp>0 && game.panic===undefined
+        if(flag.visible) flag.children[1].userData.flutter(t+a.seed*.21,state.walk)
+      }
+      if(state.settled) continue
+      shade.position.set(state.x,.04,-state.d)
+      if(!a.hp && a.impact && obj.userData.woundPoint){
+        const wound=obj.userData.woundPoint()
+        const weight=T.MathUtils.smoothstep(a.down,.26,.95)
+        shade.position.x+=(wound.x-state.x)*.76*weight
+        shade.position.z+=(wound.z+state.d)*.76*weight
+        shade.rotation.z=Math.atan2(state.d+wound.z,state.x-wound.x)
+        shade.scale.set(1+weight*.99,1-weight*.14,1)
+        state.settled=a.down===1
+      }
+    }
+  }
+  firstPersonMotion(game){
+    const {p,vault}=game
+    const still=this.options.still
+    if(this.motion?.player!==p){
+      this.motion={player:p,clock:game.clock,slide:0,walk:p.walk,tuck:0,reload:0}
+    }
+    const pose=this.motion
+    const dt=game.clock-pose.clock
+    pose.clock=game.clock
+    // Slide is a countdown that can end early against scenery. Bank with
+    // the lowering stance and recover on the same clock as movement.
+    pose.slide=still?0:T.MathUtils.lerp(pose.slide,p.slide*p.crouch,1-Math.exp(-dt*18))
+    // Landing jumps to one on contact. Compress after impact, then settle.
+    pose.landing=still?0:3*p.landing*(1-p.landing)
+    // A switch cancels the reload immediately. Lower the interrupted pose
+    // until the weapon changes below frame, keeping the hand on the action.
+    if(still || game.swap<=.5) pose.reload=game.reloadPose
+    pose.swap=Math.sin(game.swap*Math.PI)
+    if(!still) pose.swap*=pose.swap
+
+    if(vault && !still){
+      // The simulation releases cover and clears the stride on takeoff.
+      // Carry their last visible values into the arc instead of standing
+      // up and shouldering the weapon for a single frame.
+      if(pose.vault!==vault){
+        pose.vault=vault
+        pose.startWalk=pose.walk
+        pose.startTuck=pose.tuck
+      }
+      const phase=vault.time/vault.duration
+      const rise=T.MathUtils.smoothstep(phase,0,.5)
+      const fall=T.MathUtils.smoothstep(phase,.5,1)
+      pose.walk=pose.startWalk*(1-rise)
+      // Sprint already carries the muzzle low.
+      pose.tuck=T.MathUtils.lerp(pose.startTuck,1.12-.74*p.sprint,rise)*(1-fall)
+    }else{
+      pose.walk=still?0:p.walk
+      pose.tuck=p.cover*(1-p.aim)+(vault?1.4*Math.sin(Math.PI*vault.time/vault.duration):0)
+      if(game.signalTime && game.canWhistle) pose.tuck+=Math.sin(Math.PI*game.signalTime)
+      pose.vault=null
+    }
+    return pose
+  }
+  held(game,t){
+    const {p}=game
+    const event=game.objective?.event
+    const meal=game.complete && (event==='rest'||game.index===0&&event==='meal')
+    let kind=game.kind
+    if(game.signalTime && !game.canWhistle) kind=game.front.prop
+    else if(game.helpTime) kind=game.bonus?.bell?'answer':'aid'
+    else if(meal) kind='meal'
+    else if(game.statementAt!=null) kind='statement'
+    else if(event==='goodbye' && game.clock-game.coveredAt<1.7) kind='cover'
+    else if(game.refuge && game.clock-game.offeredAt<1.7) kind='assist'
+    else if(game.hold) kind=event
+    else if(game.carrying) kind='papers'
+    else if(game.marching) kind='flag'
+    else if(event==='bury' && game.complete) kind='bury'
+    else if(game.lesson) kind='slate'
+    else if(game.showingSlate) kind='memory'
+    if(kind) this.drawHands(kind,game,t)
+  }
+  drawHands(kind,game,t){
+    const {p}=game
+    const pose=this.motion
+    this.injuryLevel.value=this.options.reduced?0:clamp((100-p.hp)/55,0,1)
+    if(!this.models[kind]){
+      const m=hands(kind,this.tex.flag)
+      m.traverse(node=>{
+        const material=node.material
+        if(material?.userData.porcelain){
+          material.map=this.tex.porcelain
+          material.normalMap=this.tex.porcelain.userData.relief
+        }
+        if(!material?.userData.firstPerson) return
+        node.receiveShadow=node.castShadow=true
+        if(material.userData.weapon){
+          material.onBeforeCompile=shader=>{
+            shader.uniforms.dampness=this.dampness
+            weaponShader(shader)
+          }
+          return
+        }
+        const skin=node.userData.skin
+        const sleeve=node.name==='Left hand'||node.name==='Right hand'||node.name==='Bandage'
+        const surface=new Float32Array(node.geometry.attributes.position.count)
+        surface.fill(skin?1:sleeve?2:0)
+        if(skin) surface.fill(1.25,node.geometry.userData.nailStart)
+        node.geometry.setAttribute('surfaceType',new T.BufferAttribute(surface,1))
+        material.roughness=.71
+        material.onBeforeCompile=shader=>{
+          shader.uniforms.injuryLevel=this.injuryLevel
+          shader.uniforms.dampness=this.dampness
+          shader.uniforms.splatter={value:this.tex.stain}
+          shader.uniforms.fiber={value:this.tex.grain}
+          shader.uniforms.skinDetail={value:this.tex.skin}
+          shader.uniforms.linen={value:this.tex.linen}
+          shader.uniforms.weave={value:this.tex.linen.userData.relief}
+          shader.uniforms.wood={value:this.tex.timber}
+          shader.vertexShader='attribute float surfaceType; varying float surfaceId; varying vec3 local;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+            '#include <begin_vertex>\nlocal=position; surfaceId=surfaceType;')
+          shader.fragmentShader='varying float surfaceId; varying vec3 local; uniform sampler2D fiber,wood,splatter,linen,weave,skinDetail; uniform float injuryLevel,dampness;\n'+shader.fragmentShader
+          shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+            #include <color_fragment>
+            vec2 plane=vec2(local.x+local.y*.73,local.z+local.y*.45);
+            vec3 fleck=texture2D(fiber,plane*9.).rgb;
+            float damp=0.;
+            float nail=step(1.12,surfaceId);
+            vec2 slope=vec2(0.);
+            vec3 grain=texture2D(wood,plane*vec2(4.,.82)).rgb;
+            float lacquer=1.-smoothstep(.025,.06,distance(diffuseColor.rgb,vec3(.117,.047,.025)));
+            if(surfaceId>.5){
+              // The exposed side of the sleeve absorbs more than the underside.
+              float up=dot(normalize(vNormal),viewMatrix[1].xyz);
+              damp=dampness*(.52+.48*smoothstep(-.1,.7,up));
+              if(surfaceId<1.5){
+                // Two oblique projections keep the creases continuous
+                // where the palm turns under the fingers.
+                vec2 palm=local.xy+local.z*vec2(.66,-.53);
+                vec3 detail=texture2D(skinDetail,palm*9.7).rgb*.71
+                           +texture2D(skinDetail,plane*11.2).rgb*.29-.5;
+                slope=detail.rg*(.58-.49*nail);
+                float rim=pow(saturate(1.-abs(dot(normalize(vViewPosition),normalize(vNormal)))),3.);
+                float pad=1.-smoothstep(-.047,-.006,local.x);
+                diffuseColor.rgb*=vec3(1.22,1.24,1.27)+detail.b*vec3(1.04,1.54,1.78)*(1.-.76*nail);
+                diffuseColor.rgb+=pad*vec3(.041,.009,.006)+rim*vec3(.09,.032,.014);
+                diffuseColor.rgb*=1.-.12*damp;
+              }else{
+                vec3 thread=texture2D(linen,plane*2.7).rgb;
+                diffuseColor.rgb*=.12+1.17*thread+.22*fleck;
+                diffuseColor.rgb*=1.-damp*(.54-.21*fleck.r);
+              }
+              if(injuryLevel>0.){
+                vec2 uvStain=surfaceId<1.5 ? .51+plane*5.3 : vec2(abs(local.x)*3.,(local.z+local.y*.3)*3.8);
+                float mask=texture2D(splatter,uvStain).a;
+                float wet=smoothstep(.04,.6,mask*injuryLevel);
+                diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.155,.007,.004)*(.47+fleck),wet*.92);
+              }
+            }else{
+              float steel=1.-smoothstep(.01,.06,diffuseColor.r-diffuseColor.b);
+              float edge=pow(1.-abs(dot(normalize(vViewPosition),normalize(vNormal))),3.);
+              diffuseColor.rgb*=mix(.64+.43*fleck,.16+1.36*grain,lacquer);
+              diffuseColor.rgb+=edge*(.018+.065*steel)*fleck;
+            }
+          `).replace('#include <normal_fragment_maps>',`
+            #include <normal_fragment_maps>
+            if(surfaceId>1.5){
+              vec2 fiberNormal=texture2D(weave,plane*2.7).rg*2.-1.;
+              normal=normalize(normal+vec3(fiberNormal*.54,0.));
+            }else if(surfaceId>.5){
+              normal=normalize(normal+vec3(slope,0.));
+            }
+          `).replace('#include <roughnessmap_fragment>',`
+            #include <roughnessmap_fragment>
+            if(surfaceId<.5){
+              roughnessFactor=mix(.32+.13*fleck.r,.55+.16*grain.r,lacquer);
+            }else if(surfaceId<1.5){
+              roughnessFactor=mix(.68-.11*fleck.r,.34,nail);
+            }
+            roughnessFactor=mix(roughnessFactor,surfaceId>1.5?.56:.33,damp);
+          `)
+        }
+      })
+      this.models[kind]=m
+      this.hud.add(m)
+      if(m.userData.tip){
+        this.tex.flash??=flashTexture()
+        const light=new T.Sprite(new T.SpriteMaterial({map:this.tex.flash,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+        m.userData.tip.add(light)
+        m.userData.flash=light
+      }
+    }
+    for(const [id,m] of Object.entries(this.models)) m.visible=id===kind
+    const model=this.models[kind]
+    if(kind==='pouch') model.position.set(game.sit?.116:0,game.sit?-.059:0,0)
+    if(kind==='long'||kind==='short'){
+      const free=this.options.still?0:(1-p.aim)*(1-pose.swap)
+      const {tuck}=pose
+      model.position.set(-.095*p.turnLag*free,-.085*p.pitchLag*free-.057*tuck,.078*tuck)
+      model.rotation.set(-.19*p.pitchLag*free-.16*tuck,.24*p.turnLag*free,.1*p.turnLag*free-.12*tuck)
+    }
+    if(kind==='answer') model.position.y=game.bonus?.bell?-.055*game.knockMotion:0
+    let action=game.interactionTime||0
+    if(game.hold) action=game.hold/game.holdDuration
+    if(game.helpTime) action=game.helpTime
+    if(kind==='aid' && game.signalTime) action=game.signalTime
+    if(kind==='assist') action=game.signalTime?game.signalTime*1.7:game.clock-game.offeredAt
+    if(kind==='cover') action=game.clock-game.coveredAt
+    if(kind==='statement') action=game.clock-game.statementAt
+    const pass=game.signalTime|| (game.handoff?Math.min(1,game.clock-game.handoff.at):0)
+    let dressing
+    if(kind==='aid' && game.treating){
+      const actor=this.actors.get(game.treating)?.obj
+      const point=actor?.userData.dressingPoint?.()
+      if(point) dressing=this.camera.worldToLocal(point)
+    }
+    model.userData.pose({
+      time:t,action,pass,dressing,clasp:this.clasp,knock:game.knockMotion,lesson:game.lesson,kneelSide:game.kneelSide,
+      unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),
+      lift:game.flagLift||game.signalTime||0,walk:pose.walk,crouch:p.crouch,aim:p.aim,
+      fire:p.fire,reload:pose.reload,sprint:p.sprint,swap:pose.swap,
+      roundCount:6-game.ammo.long,
+      cycleBolt:kind==='long' && p.shotAt!=null?clamp((game.clock-p.shotAt-.08)/.45,0,1):0,
+      pace:p.pace,lean:this.options.still?0:p.lean,slide:pose.slide,landing:pose.landing
+    })
+    if(model.userData.flash){
+      const flash=model.userData.flash
+      const pulse=Math.max(0,p.fire*2-1)
+      flash.visible=pulse>0 || this.warmBattle
+      flash.material.rotation=this.flashAngle??0
+      flash.material.opacity=pulse*pulse*(this.options.still?.14:1)
+      flash.scale.setScalar(.49+.13*(1-pulse))
+    }
+    if(this.key.castShadow) this.renderer.shadowMap.needsUpdate=true
+    this.renderer.clearDepth()
+    this.renderer.render(this.hud,this.viewCamera)
+  }
+  render(game,t,dt,menu=false){
+    const {p}=game,c=this.camera
+    const pose=this.firstPersonMotion(game)
+    this.shake*=Math.exp(-dt*8)
+    const motion=this.options.still?0:1
+    const sway=motion*(1-.87*p.aim)
+    const bob=-Math.cos(2*p.pace)*(.013+.011*p.sprint)*pose.walk*sway
+    const roll=(.007*Math.sin(p.pace)*pose.walk-.021*p.lean+.092*pose.slide)*sway
+    const event=game.complete && game.objective?.event
+    const helping=game.treating
+    const tying=!!game.hold && game.objective?.event==='fence'
+    this.binding?.(game)
+    const ringing=game.bonus?.bell && game.helpTime
+    if((tying||ringing) && motion){
+      const post=ringing?alarmBell:{x:-3.3,d:15.5}
+      const angle=bearing(p,post)-p.yaw
+      const ease=1-Math.exp(-dt*6)
+      p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
+      p.pitch+=((ringing?-.04:Math.atan2(.97-p.y,distance(p,post)))-p.pitch)*ease
+    }
+    const answering=!!game.hold && game.objective?.event==='answer'
+    const offering=game.refuge && game.clock-game.offeredAt<.65
+    if((answering||offering) && motion){
+      const angle=(offering?bearing(p,game.tags.elder):-Math.PI/2)-p.yaw
+      const ease=1-Math.exp(-dt*9)
+      p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
+      p.pitch+=((offering?-.24:-.12)-p.pitch)*ease
+    }
+    const low=event==='meal'||event==='bury'||event==='pouch'||event==='rest'||event==='goodbye'
+    this.kneel+=(Number(low)-this.kneel)*(1-Math.exp(-dt*3))
+    c.position.set(p.x,p.y+bob-.068*pose.landing*sway-.52*this.kneel*motion*(1-p.crouch),-p.d)
+    if(event==='road'){
+      const lower=motion*T.MathUtils.smoothstep(game.roadTime??0,.18,1.64)
+      c.position.y-=lower*.59
+      c.position.z-=lower*.28
+      p.yaw=-.035+.18*lower
+      p.pitch=-.32+.12*lower
+    }
+    if(event==='goodbye' && motion){
+      const focus={x:game.tags.lee.x,d:game.tags.lee.d+.79}
+      const angle=bearing(p,focus)-p.yaw
+      const ease=1-Math.exp(-dt*5)
+      p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
+      p.pitch+=(Math.atan2(.34-c.position.y,distance(p,focus))-p.pitch)*ease
+    }
+    if(motion && (this.index===0 && event==='meal'||event==='rest'&&game.wait>0)){
+      const focus=event==='rest'?{x:-2,d:39.2}:{x:-.64,d:1.6}
+      const angle=bearing(p,focus)-p.yaw
+      const ease=1-Math.exp(-dt*5)
+      p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
+      p.pitch+=(-.17-p.pitch)*ease
+    }
+    if(this.index===3){
+      if(low&&motion){
+        const target=game.objective
+        const dx=bearing(p,target)-p.yaw
+        const reach=distance(p,target)
+        const y=event==='meal'?.51:.12
+        const pitch=event==='pouch'&&game.foundPouch?-.17:Math.atan2(y-c.position.y,Math.max(.2,reach))
+        const weight=1-Math.exp(-dt*4.5)
+        if(reach>.15) p.yaw+=Math.atan2(Math.sin(dx),Math.cos(dx))*weight
+        p.pitch+=(pitch-p.pitch)*weight
+      }
+      this.pouch.visible=this.pouchGlow.visible=!game.foundPouch
+      if(event==='bury') this.bury(game)
+    }
+    c.rotation.set(p.pitch+(game.kick+this.shake*Math.sin(88*t))*motion,-p.yaw,roll,'YXZ')
+    if(helping && motion){
+      // Look down to dress the wound and return to the player's aim before firing.
+      const phase=game.aidProgress
+      const weight=T.MathUtils.smoothstep(phase,0,.38)*(1-T.MathUtils.smoothstep(phase,.76,1))
+      const turn=bearing(p,helping)-p.yaw
+      c.rotation.y-=Math.atan2(Math.sin(turn),Math.cos(turn))*weight
+      const pitch=Math.atan2(.34-c.position.y,distance(p,helping))+.145
+      c.rotation.x=T.MathUtils.lerp(c.rotation.x,pitch,weight)
+    }
+    c.fov=this.viewCamera.fov=65-22*p.aim+motion*4*p.sprint
+    c.updateProjectionMatrix()
+    this.viewCamera.updateProjectionMatrix()
+    // The cut to dusk also applies to a restored checkpoint and the return
+    // from the memory. This same map hosts daytime combat and Front Lines.
+    const evening=this.index===6 && (game.objective?.event==='remember'||!!game.sit)
+    this.art.animate(t,p,dt,game.clock,evening)
+    // Cloth dries more slowly than the road. Use game time so a pause or
+    // browser stall does not change the appearance on the first frame back.
+    const rain=this.art.wetness.value
+    if(!game.clock || game.clock<=dt) this.dampness.value=rain
+    const absorb=rain>this.dampness.value?1.6:.06
+    this.dampness.value+=(rain-this.dampness.value)*(1-Math.exp(-absorb*dt))
+    if(!this.warmBattle) this.trail?.(game)
+    this.bell?.(game,c)
+    if(this.sidearm){
+      this.sidearm.visible=!game.kind && game.statementAt==null
+      this.packet.visible=game.statementAt==null
+      for(const {d,light,bulb,halo,pool} of this.art.lamps){
+        const lit=!game.brokenLamps?.has(d)
+        // Keep the light count stable to avoid recompiling every material.
+        light.intensity=lit?7:0
+        bulb.visible=halo.visible=pool.visible=lit
+      }
+    }
+    if(this.orders){
+      const runner=game.runner
+      this.orders.visible=!!runner && !runner.hp
+      if(this.orders.visible){
+        this.orders.position.set(runner.x+.25,.047,-runner.d)
+        this.orders.rotation.y=runner.yaw
+      }
+    }
+    this.scene.userData.reducedMotion=this.options.still
+    this.nature?.(game,t,dt,this.options.quality,this.warmBattle)
+    if(this.options.quality>0 && t-this.lastShadow>=1/(this.options.quality===2?24:12)){
+      this.lastShadow=t
+      this.art.sun.shadow.needsUpdate=true
+    }
+    this.key.castShadow=this.options.quality>0
+    if(!this.options.quality && this.scene.environment){
+      this.scene.environment.dispose()
+      this.hud.environment=this.scene.environment=null
+    }
+    const environment=this.scene.environment
+    if(this.options.quality && (!environment || (environment.userData.waitingForSky && this.art.skyReady))){
+      environment?.dispose()
+      this.scene.environment=this.hud.environment=reflectionMap(this.art)
+    }
+    // Draw underneath the first world frame so the flag and hands compile
+    // during loading without appearing before the player collects them.
+    if(!menu && game.crowd?.length && game.stage===0 && !this.models.flag){
+      this.drawHands('flag',game,t)
+    }
+    if(this.art.sun.shadow.needsUpdate) this.renderer.shadowMap.needsUpdate=true
+    this.people(game,t,dt)
+    this.fx(game.slow?dt*.44:dt,p)
+    // Submit scenery behind the player once during loading. Turning at the
+    // first flag would otherwise compile the camp kitchen and its shadows.
+    const uncull=[]
+    if(this.warmBattle){
+      this.scene.traverseVisible(node=>{
+        if(!node.isMesh || !node.frustumCulled) return
+        node.frustumCulled=false
+        uncull.push(node)
+      })
+      // Zero-size instances still submit the shaders for the first hit.
+      this.fragmentPose.scale.setScalar(0)
+      this.fragmentPose.updateMatrix()
+      for(const mesh of [this.drops,this.pools,this.scars]){
+        if(mesh.count) continue
+        mesh.setMatrixAt(0,this.fragmentPose.matrix)
+        mesh.instanceMatrix.needsUpdate=true
+        mesh.count=1
+      }
+    }
+    for(const child of this.scene.children){
+      if(child.visible && child.matrixWorldAutoUpdate) child.updateMatrixWorld()
+    }
+    if(this.options.quality) this.lighting.render(this.scene,this.index,this.art.sun)
+    else{
+      this.renderer.clear()
+      this.renderer.render(this.scene,c)
+    }
+    for(const node of uncull) node.frustumCulled=true
+    if(this.warmBattle) this.scars.count=0
+    this.key.position.copy(this.art.sun.position).sub(this.art.sun.target.position)
+    this.key.color.copy(this.art.sun.color)
+    this.key.position.setLength(2.4).applyQuaternion(c.quaternion.clone().invert())
+    this.hud.environmentRotation.set(-c.rotation.x,this.scene.environmentRotation.y-c.rotation.y,-c.rotation.z,'XYZ')
+    this.key.intensity=this.art.sun.intensity*(this.index===0 && p.d<4?.54:.82)
+    if(this.warmBattle && game.index>=4) this.drawHands('short',game,t)
+    if(!menu) this.held(game,t)
+    this.warmBattle=false
+  }
+}

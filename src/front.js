@@ -1,0 +1,435 @@
+import {Battle} from './battle.js'
+import {canSee,reachedPoint,routePastPlayer} from './attention.js'
+import {bearing,distance} from './field.js'
+import {spaceActors} from './spacing.js'
+
+// Each objective has its own rally point and a separate encounter line.
+// A retry starts at the preceding rally point, independent of the story save.
+export const fronts=[
+  {
+    index:4,name:'The Broken Line',start:[0,1],action:'Raise the flag',prop:'flag',
+    brief:'Choose a flag at each crossing. Hold E at the road flag for reinforcements or reach the farther flank flag to pin the enemy between two groups.',
+    finish:'The three companies have regrouped.',
+    steps:[
+      {title:'Rally the tent camp',x:4,d:13,flank:{x:-5,d:17},line:19,waves:[7,6]},
+      {title:'Reach the cookfire',x:-3.6,d:38,flank:{x:5,d:42},line:43,waves:[8,7]},
+      {title:'Raise the last flag',x:3.7,d:63,flank:{x:-5,d:66},line:70,waves:[8,8]}
+    ]
+  },{
+    index:5,name:'The Night Dispatch',start:[0,72],action:'Pass the dispatch',prop:'dispatch',
+    brief:'Hold E beside each runner within 14 seconds. An early delivery stops the next wave and gives your squad five seconds to cover the escape.',
+    finish:'All three runners got through with the orders.',
+    steps:[
+      {title:'Find the ridge runner',x:-4,d:55,line:51,waves:[8,6]},
+      {title:'Deliver the valley orders',x:4,d:32,line:26,waves:[9,7]},
+      {title:'Reach the lower pass',x:-3,d:10,line:6,waves:[10,8]}
+    ]
+  },{
+    index:6,name:'The Lantern Road',start:[0,0],action:'Call the family out',prop:'assist',
+    brief:'Thin the patrol first. Hold E beside the family or face them across the road and hold E to whistle. The whistle draws two guards and signals four seconds of squad fire. Reach shelter together to stop the next wave.',
+    finish:'All six villagers made it to shelter.',
+    steps:[
+      {title:'Find the gatehouse family',x:3.4,d:14,line:21,waves:[7,7],shelter:{x:-5.5,d:1.85},alley:22.5},
+      {title:'Search the west courtyard',x:-4.5,d:34,line:42,waves:[8,7],shelter:{x:5.6,d:22.85},alley:51.5},
+      {title:'Clear the road to the lanterns',x:4,d:59,line:67,waves:[9,8],shelter:{x:-6.5,d:48.55},alley:71.5}
+    ]
+  },{
+    index:4,name:'The Rear Guard',start:[0,72],action:'Help the fighter up',prop:'aid',
+    brief:'Hold E to revive each wounded fighter. Two hits during his retreat let him run for cover. Get him clear before the third wave to lose the pursuit.',
+    finish:'The rear guard has reached the tents.',
+    steps:[
+      {title:'Find the scout by the ridge',x:-3,d:57,line:47,waves:[5,5,6]},
+      {title:'Reach the wounded courier',x:3.6,d:34,line:24,waves:[6,6,7]},
+      {title:'Bring the last fighter home',x:-3,d:12,line:4,waves:[6,7,8]}
+    ]
+  },{
+    index:5,name:'The Mountain Relay',start:[2.9,1],action:'Pass the signal',prop:'dispatch',relay:true,
+    brief:'Sprint past each lookout holding E. On-time handoffs give speed and up to 18 HP. Land two hits (+1.5 s) or vault (+1 s) to raise that to 35 HP.',
+    finish:'The signal reached the upper pass.',
+    steps:[
+      {title:'Warn the bridge lookout',x:3,d:13,line:17,waves:[4],par:4,trail:[[3,6.3]]},
+      {title:'Cross to the west ledge',x:-4.1,d:32,line:36,waves:[5],par:5,trail:[[.1,22],[-2,28.5]]},
+      {title:'Reach the east outcrop',x:3.2,d:52,line:56,waves:[5],par:5,trail:[[.42,40.3],[1.23,48.7]]},
+      {title:'Signal the upper pass',x:0,d:72,line:75,waves:[6],par:5,trail:[[-.28,60.1],[0,66]]}
+    ]
+  }
+]
+
+export const fastBonus=2
+
+export const breakthrough={
+  index:4,name:'Breakthrough',start:[0,1],prop:'flag',limit:40,
+  steps:[
+    {x:3,d:12,line:16,waves:[6],hits:3},
+    {x:-3.7,d:26,line:31,waves:[7],hits:3,trail:[[1.3,14.8],[-4,21],[-4,24.9]]},
+    {x:3.8,d:39,line:45,waves:[8],hits:4},
+    {x:-3.5,d:54,line:60,waves:[8],hits:4,trail:[[0,40.1],[0,45],[-.6,50.8]]},
+    {x:3.2,d:66,line:72,waves:[9],hits:5}
+  ]
+}
+
+// Failed legs count once, separately from the successful checkpoint splits.
+export function seriesTime(series){
+  return series.results.reduce((sum,battle)=>sum+battle.time-fastBonus*battle.fast,series.lost)
+}
+
+export class Front extends Battle {
+  constructor(field,front,emit,stage=0,elapsed=0,splits=[]){
+    super(field,front.index,emit)
+    this.front=this.chapter=front
+    this.stage=stage
+    this.runTime=elapsed
+    this.splits=splits.slice(0,stage)
+    this.tags={}
+    this.locals=[]
+    this.queue=[]
+    this.canInteract=true
+    this.travelBlocked=true
+    const previous=front.steps[stage-1]
+    const last=this.splits.at(-1)?.flanked?previous.flank:previous
+    const [x,d]=last?[last.x,last.d]:front.start
+    Object.assign(this.p,field.nearest(x,d),{cooldown:0})
+    this.p.yaw=bearing(this.p,this.objective)
+    for(const offset of [-3,-1.5,1.5,3]){
+      const pos=field.nearest(this.p.x+offset,this.p.d)
+      const ally=this.add('ally',pos.x,pos.d,1)
+      ally.yaw=this.p.yaw
+      ally.story=Math.abs(offset)<2
+      // Keep a close pair on the run while the outer two hold the road.
+      if((front===breakthrough || this.objective.shelter) && ally.story) ally.escortSide=Math.sign(offset)
+    }
+    this.startStage()
+  }
+  get objective(){return this.front.steps[this.stage]}
+  get rallyPoint(){
+    if(this.flank && distance(this.p,this.flank)<distance(this.p,this.contact)) return this.flank
+    return this.contact
+  }
+  get near(){
+    const target=this.rallyPoint
+    if(this.front.prop==='aid') return !this.signaled && this.canAid(target)
+    return !this.vault && !this.signaled && distance(this.p,target)<2.8 &&
+      this.field.visible(this.p,target,this.p.y,target.down?.45:1.1)
+  }
+  get marker(){return this.signaled?this.target:this.rallyPoint}
+  get canWhistle(){
+    if(!this.objective.shelter || this.signaled || this.vault || !this.pending) return false
+    const {p,contact}=this
+    return Math.sign(this.objective.shelter.x)*p.x>1.5 && distance(p,contact)<16 &&
+      Math.cos(p.yaw-bearing(p,contact))>.91 && canSee(this,p,contact)
+  }
+  get relayHits(){return this.hits-this.openingHits}
+  get relayHealth(){return this.vaultBonus || this.relayHits>=2?35:18}
+  get handoffWindow(){return this.objective.par+Number(this.vaultBonus)+(this.relayHits>=2?1.5:0)}
+  get timeLeft(){return this.handoffWindow-(this.runTime-this.checkpointTime)}
+  get chain(){return this.splits.at(-1)?.chain||0}
+  get canPush(){
+    return this.signaled && !this.retreat && this.pending>0 && this.index===4 && !this.vault &&
+      this.p.hp>0 && (this.respite>0 || this.alive.length<=2)
+  }
+  push(){
+    if(!this.canPush) return
+    this.spawn()
+    this.earlyWaves++
+    this.focus=1
+    this.pushUntil=this.clock+1.4
+    this.emit('ready')
+  }
+  get escapePoint(){return this.pending && this.shelter}
+  get atShelter(){
+    return this.shelter && !this.vault && distance(this.p,this.shelter)<2.6 &&
+      this.field.visible(this.p,this.shelter,this.p.y,1.1)
+  }
+  startStage(){
+    // A checkpoint starts with the same momentum earned on the previous leg.
+    this.sprintBonus=this.chain*.48
+    this.earlyWaves=0
+    this.pushUntil=0
+    this.signaled=false
+    this.signalTime=0
+    this.family=[]
+    this.shelter=null
+    this.whistled=false
+    this.retreat=null
+    this.extracted=false
+    this.flanked=false
+    if(this.front!==breakthrough) this.coverUntil=0
+    this.checkpointTime=this.runTime
+    this.deadline=this.index===5&&!this.front.relay?this.clock+14:null
+    this.vaultBonus=false
+    const {x,d,line,waves}=this.objective
+    const spot=this.field.nearest(x,d)
+    const aid=this.front.prop==='aid'
+    this.contact=this.add(aid?'ally':this.index===6?'woman':'man',spot.x,spot.d)
+    Object.assign(this.contact,{yaw:bearing(spot,this.p),story:true,flag:this.front.prop==='flag'})
+    if(this.objective.flank){
+      const {x,d}=this.objective.flank
+      this.flank=this.add('man',x,d)
+      Object.assign(this.flank,{yaw:bearing(this.flank,this.p),story:true,flag:true})
+    }
+    if(aid) Object.assign(this.contact,{down:1,wound:1,yaw:this.p.yaw+Math.PI})
+    if(this.index===6){
+      const second=this.field.nearest(spot.x,spot.d+1.2)
+      this.family=[this.contact,this.add('man',second.x,second.d)]
+      for(const person of this.family) person.activity='escape'
+      this.family[1].neighbor=this.contact
+    }
+    this.begin({d:line,waves},this.front.relay || this.front===breakthrough)
+    spaceActors(this)
+  }
+  signal(whistle=false){
+    if(this.flank){
+      this.flanked=this.rallyPoint===this.flank
+      const other=this.flanked?this.contact:this.flank
+      if(this.flanked) this.contact=this.flank
+      other.dest=this.field.nearest(other.x,other.d-6)
+      other.speed=3.2
+      this.flank=null
+    }
+    this.signaled=true
+    this.signalTime=0
+    if(whistle) this.emit('whistle')
+    else this.emit(this.objective.shelter?'beckon':'bell',this.contact)
+    const {x,d}=this.contact
+    this.contact.signalAt=this.clock
+    this.contact.gaze=null
+    this.contact.attention='work'
+    if(this.front.relay){
+      this.healthRestored=0
+      this.contact.dest=this.field.nearest(x+(x>0?-1:1)*2.8,d-3)
+      this.contact.speed=3.5
+      if(this.timeLeft>=0){
+        this.healthRestored=Math.min(100-this.p.hp,this.relayHealth)
+        this.p.hp+=this.healthRestored
+        this.emit('ready')
+      }
+    }else if(this.front.prop==='aid'){
+      Object.assign(this.contact,{side:1,hp:85,wound:0,stun:.74,bandaged:true})
+      this.retreat=this.field.nearest(-Math.sign(x)*4,d+7)
+      this.rescueHits=this.hits
+      this.focus=1
+    }else if(this.index===4){
+      for(const offset of [-1,1]){
+        const pos=this.flanked && offset<0?this.objective:this.field.nearest(x+offset,d-2)
+        this.add('ally',pos.x,pos.d,1)
+      }
+      if(this.flanked) this.coverFire(6)
+    }else if(this.index===5){
+      this.contact.copy=true
+      this.contact.dest=this.field.nearest(0,d-7)
+      this.contact.speed=4.5
+      if(this.pending && this.clock<this.deadline){
+        this.shortenEncounter()
+        this.coverFire(5)
+      }
+    }else{
+      this.shelter=this.objective.shelter
+      const side=Math.sign(this.shelter.x)
+      if(whistle){
+        this.whistled=true
+        this.coverFire(4)
+        this.report={x:this.p.x,d:this.p.d}
+        // The pair breaks away from the next wave to investigate the sound.
+        this.wave[0]-=2
+        for(const lane of [9,10.6]){
+          const entry=this.reinforcement(lane*side,Math.max(this.objective.alley,this.p.d+12),1)
+          const guard=this.add('enemy',entry.x,entry.d,-1)
+          guard.yaw=bearing(guard,this.p)
+          guard.cooldown+=1
+        }
+      }
+      // Keep the entrance clear for the player. The quicker runner takes
+      // the deeper place, leaving room for the other to tuck in beside them.
+      this.family.forEach((person,i)=>{
+        person.neighbor=null
+        person.dest=this.field.nearest(this.shelter.x+side*(2.85+i),this.shelter.d)
+        person.speed=3.75+i*.49
+      })
+    }
+  }
+  fire(){
+    const before=this.hits
+    super.fire()
+    if(this.front.relay && this.hits>before && this.relayHits===2) this.emit('ready')
+  }
+  get coverNeeded(){
+    return this.retreat?Math.max(0,2-(this.hits-this.rescueHits)):0
+  }
+  ai(a,dt){
+    if(!this.retreat || a!==this.contact) return super.ai(a,dt)
+    if(a.stun>0) return
+    // He limps under fire. A clear lane or covering shots let him run.
+    const underFire=this.coverNeeded && this.alive.some(enemy=>enemy.target===a || enemy.target===this.p)
+    routePastPlayer(this,a,this.retreat)
+    this.walk(a,this.retreat,underFire?1.15:3.7,dt)
+    if(!reachedPoint(this,a,this.retreat,.8)) return
+    const covered=!this.coverNeeded
+    this.retreat=null
+    a.waypoint=null
+    if(!this.pending || !covered) return
+    this.extracted=true
+    // Keep the second patrol in play even for a very fast rescue.
+    this.wave.pop()
+    this.rounds--
+    this.pending--
+    if(!this.pending) this.respite=0
+    this.emit('ready')
+  }
+  update(dt,input){
+    if(this.done || this.p.hp<=0) return
+    if(this.deadline && this.pending){
+      // A fast delivery can avert the reinforcements even with enemies left.
+      if(this.clock>=this.deadline) this.spawn()
+      else this.respite=this.deadline-this.clock+dt
+    }
+    if(input.interact && !input.fire && (this.near || this.canWhistle)){
+      if(this.front.relay && !this.signalTime) this.handoffStart=this.p.d
+      const whistle=this.canWhistle
+      const duration=whistle?.55:this.front.relay?.32:1
+      this.signalTime+=dt/duration
+      if(this.signalTime>=1) this.signal(whistle)
+    }else this.signalTime=0
+    const vaulting=!!this.vault
+    this.tick(dt,input)
+    if(this.front.relay && vaulting && !this.vault && !this.vaultBonus){
+      this.vaultBonus=true
+      this.emit('ready')
+    }
+    if(this.front.prop==='aid' && this.signaled && this.contact.hp){
+      this.contact.down=Math.max(0,this.contact.down-dt*1.4)
+    }
+    spaceActors(this)
+    if(!this.p.hp || !this.signaled) return
+    for(const person of this.family){
+      if(!person.dest) continue
+      // A player defending the doorway can occupy the intended path.
+      // Let a villager settle beside them once safely behind the wall.
+      const beside=distance(this.p,person)<1.08 &&
+        Math.abs(person.x)>Math.abs(this.shelter.x)+.76 &&
+        Math.abs(person.d-this.shelter.d)<1.2
+      if(beside || reachedPoint(this,person,person.dest,.48)){
+        person.dest=null
+        person.seated=true
+        person.walk=0
+        person.gaze=null
+        const relative=this.family.find(other=>other!==person)
+        person.yaw=bearing(person,relative.dest||relative)
+      }
+    }
+    if(this.family.some(a=>a.dest)) return
+    if(this.escapePoint && this.atShelter) this.shortenEncounter()
+    if(this.retreat || this.fighting && !this.front.relay) return
+    const seconds=this.runTime-this.checkpointTime
+    const early=this.front.relay?this.timeLeft>=0:this.earlyWaves>0 || this.rounds===1 || this.extracted || this.flanked
+    const split={seconds,early}
+    if(this.flanked) split.flanked=true
+    if(this.extracted) split.extracted=true
+    // Count ground actually covered during the exchange. Holding sprint
+    // against a crate, or standing beside a lookout, is a normal handoff.
+    if(this.front.relay && early && input.run && this.p.sprint>.8 && this.p.d-this.handoffStart>1){
+      split.chain=this.chain+1
+    }
+    this.splits.push(split)
+    this.splitUntil=this.clock+2.25
+    if(this.stage===this.front.steps.length-1){
+      this.done=true
+      this.emit('combat',false)
+      return
+    }
+    this.stage++
+    this.startStage()
+  }
+}
+
+// A single continuous fight. Runners can leave a wave behind, but the
+// surviving enemies stay in pursuit and the clock never resets at a flag.
+export class Breakthrough extends Front {
+  constructor(field,emit,retry){
+    super(field,breakthrough,emit,retry?.stage,retry?.runTime,retry?.splits)
+    this.practice=!!retry
+    this.streak=0
+    this.bestStreak=retry?.bestStreak||0
+    if(retry){
+      this.shots=retry.shots
+      this.openingHits=this.hits=retry.hits
+    }
+  }
+  continuePractice(){
+    if(!this.done || this.timeLeft || !this.p.hp || this.splits.length===this.front.steps.length) return
+    this.practice=true
+    this.done=false
+    this.emit('combat',true)
+  }
+  get timeLeft(){return Math.max(0,this.front.limit-this.runTime)}
+  fire(){
+    const {shots,hits}=this
+    super.fire()
+    if(this.shots===shots) return
+    this.streak=this.hits>hits?this.streak+1:0
+    this.bestStreak=Math.max(this.bestStreak,this.streak)
+    if(this.streak && this.streak%3===0 && this.coverFire(3)){
+      this.emit('call')
+    }
+  }
+  get marker(){
+    const {trail}=this.objective
+    if(!trail || this.field.visible(this.p,this.contact,.2,.2,.339)) return this.contact
+    // When a sprint overshoots a bend at a crate or boulder, point
+    // sideways along the obstacle instead of back down the road.
+    for(let i=trail.length-1;i>=0;i--){
+      const [x,d]=trail[i]
+      if(d<this.p.d-1.2) break
+      const bend={x,d:Math.max(d,this.p.d)}
+      if(this.field.visible(this.p,bend,.2,.2,.339)) return bend
+    }
+    return this.contact
+  }
+  get hitsNeeded(){
+    const landed=this.hits-this.openingHits
+    return this.fighting?Math.max(0,this.objective.hits-landed):0
+  }
+  playerHitChance(range,shooter){
+    // Running past a position forces pursuers to turn and shoot up the road.
+    const trailing=shooter.d<this.p.d-1.5
+    const steady=trailing?.68:1
+    return super.playerHitChance(range)*Math.min(.74,4.2/range)*.81*steady
+  }
+  update(dt,input){
+    if(this.done || this.p.hp<=0) return
+    if(!this.practice && !this.timeLeft){
+      this.done=true
+      this.emit('combat',false)
+      return
+    }
+    const locked=this.hitsNeeded>0
+    const {x,d}=this.p
+    this.tick(dt,input)
+    spaceActors(this)
+    if(locked && !this.hitsNeeded && !this.near) this.emit('ready')
+    if(this.p.hp<=0 || !this.near || this.hitsNeeded) return
+    // A running slide can carry the last few metres across the flag.
+    // Measure actual travel so pushing into cover never earns the boost.
+    const movingFast=this.p.slide>0 || (input.run && this.p.sprint>.8)
+    const rush=this.fighting && movingFast && Math.hypot(this.p.x-x,this.p.d-d)>dt*4.6
+    const recovery=rush?40:this.covering?22:0
+    this.splits.push({seconds:this.runTime-this.checkpointTime,rush})
+    this.contact.signalAt=this.clock
+    this.contact.dest=this.field.nearest(this.contact.x*.5,this.contact.d-5)
+    this.contact.speed=3.6
+    this.emit('bell',this.contact)
+    if(this.splits.length===this.front.steps.length){
+      this.done=true
+      this.emit('combat',false)
+      return
+    }
+    this.stage++
+    this.startStage()
+    this.healthRestored=Math.min(100-this.p.hp,recovery)
+    this.p.hp+=this.healthRestored
+    if(rush){
+      this.focus=1
+      this.sprintBonus=1.4
+      this.emit('ready')
+    }
+  }
+}

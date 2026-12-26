@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121411">
+  <link rel="preload" as="image" href="/dawn.webp">
+  <title>1919 — The Forgotten · 잊혀진 사람들</title>
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <canvas id="film" aria-label="1919 game world"></canvas>
+  <div id="grain"></div>
+  <div id="shade"></div>
+  <div id="injury"><canvas id="drops" width="1440" height="900"></canvas></div>
+  <section id="hud" hidden>
+    <div id="objective"><div id="task"></div><div id="heading"></div></div>
+    <div id="danger" hidden><span></span><div></div></div>
+    <div id="race" hidden></div>
+    <div id="mapHint">M &nbsp; Map</div>
+    <div id="mark"></div>
+    <div id="guides" hidden></div>
+    <div id="reticle"></div>
+    <div id="bearing" hidden></div>
+    <div id="focus" hidden><span></span><div></div></div>
+    <div id="timing" hidden><span>R</span></div>
+    <div id="action"></div>
+    <div id="advance" hidden>F · Next line &nbsp; Hold F · Skip exchange</div>
+    <div id="progress" hidden></div>
+    <div id="ammo"></div>
+    <div id="backup"></div>
+    <div id="life"><div></div></div>
+    <div id="fallback" hidden>Click to capture mouse · Arrow keys to look</div>
+  </section>
+  <div id="black"></div>
+  <section id="dialogue" hidden>
+    <div id="speaker"></div>
+    <div id="spoken" lang="ko"></div>
+    <div id="caption"></div>
+  </section>
+  <main id="menu"></main>
+  <div id="load">1919</div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,303 @@
+1919 — THE FORGOTTEN
+잊혀진 사람들
+
+Original game created for DreamR with Devin and AI assistance.
+The score, procedural textures, rigged cast, sets and fictional script were created for this game.
+All missions, the family, the commander and the roadside killing are fictional. No dialogue is presented as a historical quotation.
+
+Surface textures
+
+Poly Haven supplied nine CC0 materials. The game uses local WebP derivatives of the diffuse textures and OpenGL normal maps.
+https://polyhaven.com/license
+https://polyhaven.com/a/dirt_floor
+https://polyhaven.com/a/brown_mud_dry
+https://polyhaven.com/a/mud_forest
+https://polyhaven.com/a/rough_wood
+https://polyhaven.com/a/pine_bark
+https://polyhaven.com/a/clay_plaster
+https://polyhaven.com/a/rough_linen
+https://polyhaven.com/a/rock_face_03
+https://polyhaven.com/a/sparse_grass
+
+Sky panoramas
+
+Poly Haven CC0 HDR skies, remapped and graded with layered mountain horizons for the game.
+https://polyhaven.com/a/qwantani_sunrise_puresky
+https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky
+https://polyhaven.com/a/wasteland_clouds_puresky
+https://polyhaven.com/a/qwantani_morning_puresky
+https://polyhaven.com/a/kloofendal_overcast_puresky
+https://polyhaven.com/a/qwantani_dusk_1_puresky
+
+Voice recordings
+
+Original Korean and Japanese script voiced with Supertonic 3 and Qwen3-TTS preset voices.
+Generated offline, with edited timing, pitch, dynamics and ensemble mixes.
+https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
+https://huggingface.co/Supertone/supertonic-3
+Model license (OpenRAIL-M) https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE
+
+Sobs: Crying female low tone Voice Over, @JeanMyna_VA
+https://opengameart.org/content/crying-female-low-tone-voice-over-vocal-sound-for-character
+Creative Commons Attribution 3.0
+https://creativecommons.org/licenses/by/3.0/
+
+Cry and call: human male scream multi, JohnsonBrandEditing, files 4 and 6.
+https://freesound.org/people/JohnsonBrandEditing/sounds/173944/
+Compiled by congusbongus
+https://opengameart.org/content/aargh-male-screams
+
+Panic: WomanScream, Archeos, file 4.
+https://freesound.org/people/Archeos/sounds/261419/
+Compiled by congusbongus
+https://opengameart.org/content/female-screams
+
+The latter three original recordings are released under CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+Both compilations are credited under Creative Commons Attribution 3.0.
+https://creativecommons.org/licenses/by/3.0/
+Audio edits for this game include low-pass filtering, echo, loudness normalization and MP3 conversion.
+
+# Historical archive
+
+The entries in `src/history.js` are original English summaries. Each entry links to its sources. The Academy of Korean Studies publishes the *Encyclopedia of Korean Culture*, cited for events, names and dates. The links also include historical documents from Columbia University, research on Jangam and exhibits from the National Museum of Korean History. The campaign characters, conversations and missions are fictional.
+
+## Photographs and rights
+
+Both photographs are public domain. Their photographer is unidentified. The pamphlet credits a foreign eyewitness on its third scanned page. Columbia University Libraries digitized the copy used here and catalogs it as *The Korean independence movement*, [1919?], publisher unidentified, item `ldpd_7705012_000`, ARK `ark:/13960/t9q25vk9p`. Its rights statement reads “Digital version available with no restrictions. Unrestricted online access.” [Columbia copy](https://archive.org/details/ldpd_7705012_000) · [Catalog metadata](https://archive.org/metadata/ldpd_7705012_000)
+
+The Bureau d’information coréen also published these photographs in *L’indépendance de la Corée et la paix* (1919). The corresponding Wikimedia Commons records mark both photographs **PD-old-70-expired** and **Public Domain Mark 1.0**. They document expiration in the country of origin and publication before 1931 in the United States. The public domain mark records copyright status. Reuse requires no license fee or attribution. [Bibliothèque nationale de France](https://gallica.bnf.fr/ark:/12148/bpt6k96806061) · [Public Domain Mark 1.0](https://creativecommons.org/publicdomain/mark/1.0/)
+
+Both local JPEGs come from the [Columbia scan PDF](https://archive.org/download/ldpd_7705012_000/ldpd_7705012_000.pdf). Each image was cropped to the photograph, converted to grayscale, lightly filtered to reduce print dots, adjusted for contrast and resized to 1,440 pixels wide. Page numbers below count the cover as page one.
+
+### public/archive/seoul-march-1919.jpg
+
+A crowd raises its hands in Seoul, March 1919. Columbia University Libraries.
+
+Unidentified photographer, *The Korean independence movement*, scan 6. The French publication identifies the scene as a peaceful demonstration in Seoul in March. [Scanned page](https://archive.org/details/ldpd_7705012_000/page/n5/mode/1up) · [Matching photograph and rights record](https://commons.wikimedia.org/wiki/File:L%E2%80%99Ind%C3%A9pendance_de_la_Cor%C3%A9e_et_la_Paix-02.jpg)
+
+### public/archive/tapgol-gate-1919.jpg
+
+Japanese soldiers guard the gate of Tapgol Park, Seoul, 1919. Columbia University Libraries.
+
+Unidentified photographer, *The Korean independence movement*, scan 7. The French caption identifies the location as the entrance to Pagoda Park, also known as Tapgol Park. [Scanned page](https://archive.org/details/ldpd_7705012_000/page/n6/mode/1up) · [Matching photograph and rights record](https://commons.wikimedia.org/wiki/File:L%E2%80%99Ind%C3%A9pendance_de_la_Cor%C3%A9e_et_la_Paix-04.jpg)
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+Google Inc.
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Environmental field recordings — mixed, trimmed and mastered under CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+mikeask, [Steps in wood floor](https://opengameart.org/content/steps-in-wood-floor)
+TinyWorlds, [Different steps on wood, stone, leaves, gravel and mud](https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud)
+Fantozzi, submitted by qubodup, [Fantozzi's Footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone)
+Kenney, [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects)
+OwlishMedia, [202 More Sound Effects](https://opengameart.org/content/202-more-sound-effects)
+Brandon Morris, submitted by HaelDB, [Dog barking mono](https://opengameart.org/content/dog-barking-mono)
+isaiah658, [Ambient Bird Sounds](https://opengameart.org/content/ambient-bird-sounds)
+Ylmir, [Rain (loopable)](https://opengameart.org/content/rain-loopable)
+RandomMind, [Sea and river wave sounds](https://opengameart.org/content/sea-and-river-wave-sounds)
+PagDev, [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop)

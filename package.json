@@ -1,0 +1,20 @@
+{
+  "name": "1919-the-forgotten",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node tests/campaign.mjs && node tests/districts.mjs && node tests/dialogue.mjs && node tests/interactions.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "0.180.0",
+    "@fontsource/noto-serif-kr": "5.2.5",
+    "@fontsource/cormorant-garamond": "5.2.6"
+  },
+  "devDependencies": {
+    "vite": "7.3.8"
+  }
+}
