@@ -400,6 +400,8 @@ for(const hz of [24,60,120]){
     for(let i=0;i<=hz;i++) rescue.update(1/hz,{...idle,interact:true})
     const target=rescue.retreat
     assert.ok(target && scout.bandaged && !rescue.treating)
+    assert.equal(rescue.retreating,scout)
+    assert.ok(!rescue.squad.includes(scout))
     rescue.respite=1
     assert.equal(rescue.canPush,false)
     rescue.push()
@@ -410,6 +412,7 @@ for(const hz of [24,60,120]){
     rescue.p.d=scout.d+fraction*(target.d-scout.d)
     for(let i=0;i<12*hz && rescue.retreat;i++) rescue.update(1/hz,idle)
     assert.ok(rescue.extracted && distance(scout,target)<1)
+    assert.ok(rescue.squad.includes(scout))
     assert.equal(rescue.pending,1)
     rescue.respite=1
     assert.ok(rescue.canPush)
