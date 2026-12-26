@@ -113,6 +113,10 @@ export function observe(game,a){
   if(a.side<0) consider(p)
   if(target!==a.target){
     if(!target) loseContact(game,a)
+    if(a.side<0){
+      m.boundAt=-Infinity
+      m.pinUntil=0
+    }
     m.step=null
     m.blockedUntil=0
     m.stepAt=clock

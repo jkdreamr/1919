@@ -1,5 +1,5 @@
 import weights from './fighterWeights.json' with {type:'json'}
-import {bearing,chestDrop,clamp,distance,point,random,rifleHeight} from './field.js'
+import {bearing,chestDrop,clamp,distance,duckDrop,point,random,rifleHeight} from './field.js'
 import {observe} from './contacts.js'
 import {leadTime} from './npcFire.js'
 import {campBeat} from './acting.js'
@@ -93,10 +93,69 @@ function crossesSights(p,a,pos){
   return Math.abs(to)<.62 && Math.abs(to)<=Math.abs(from)
 }
 
+const boundTime=1.65
+
+// A nearby rifle's shot is the cue to move. Both fighters must have
+// acquired the same contact themselves, with a clear view of each other.
+function tryBound(game,a){
+  const {clock,field,p}=game
+  const {mind:m,target}=a
+  const wing=m.wing
+  if(!wing || wing.target!==target || wing.shotAt==null || wing.guardPoint || wing.stun>0) return
+  const age=clock-wing.shotAt
+  if(age<.12 || age>.5 || wing.shotAt<wing.mind.track.since || clock-a.shotAt<.9) return
+  for(const mind of [m,wing.mind]){
+    if(mind.pressure>.32 || clock<mind.retreatUntil || clock<mind.blockedUntil ||
+        clock<mind.reloadUntil || clock<mind.pairAgainAt) return
+  }
+  if(distance(a,wing)>m.skill.voice || !field.visible(a,wing,1.55,1.55-duckDrop(wing))) return
+
+  // Take the outside shoulder. Only consider two reachable strides,
+  // reserving space for other fighters and favouring real firing cover.
+  const heading=bearing(a,target)
+  const offset=(a.x-wing.x)*Math.cos(heading)-(a.d-wing.d)*Math.sin(heading)
+  const side=Math.sign(offset)||m.favor
+  const height=target===p?p.y-.17:1.3-chestDrop(target)
+  let flank,best=-Infinity
+  for(const turn of [Math.PI/2,.84]){
+    const yaw=heading+side*turn
+    const pos=point(a.x+2.15*Math.sin(yaw),a.d+2.15*Math.cos(yaw))
+    if(!field.open(pos.x,pos.d,.36) || !field.visible(a,pos,.22,.22,.34)) continue
+    const crowd=crowding(game,a,pos)
+    if(crowd>.5 || occupied(game,a,pos,target)) continue
+    const lane=target===p?field.exposedPlayer(pos,p,rifleHeight):field.visible(pos,target,rifleHeight,height)
+    if(!lane) continue
+    const value=Number(firingCover(field,pos,target,height))-crowd
+    if(value>best){
+      best=value
+      flank=pos
+    }
+  }
+  if(!flank) return
+
+  // Delay only the mover's shot. Leave time to plant and shoulder the
+  // rifle, then stagger the pair if their next shots would coincide.
+  a.cooldown=Math.max(a.cooldown,boundTime)
+  if(Math.abs(a.cooldown-wing.cooldown)<.4) a.cooldown=wing.cooldown+.4
+  m.step=flank
+  a.waypoint=null
+  m.boundAt=clock
+  m.stepAt=clock+a.cooldown
+  wing.mind.step=null
+  wing.waypoint=null
+  wing.mind.pinUntil=clock+1.3
+  m.pairAgainAt=wing.mind.pairAgainAt=clock+4.8
+}
+
 const turns=[0,.84,-.84,Math.PI/2,-Math.PI/2,2.5,-2.5,Math.PI]
 function chooseStep(game,a,b){
   const {field,clock,p}=game
   const m=a.mind
+  // The pinning rifle can still duck, clear a blocked lane or retreat.
+  if(clock<m.pinUntil && clock>=m.blockedUntil && clock>=m.retreatUntil && m.pressure<=.32){
+    m.stepAt=m.pinUntil
+    return
+  }
   if(clock>=m.turnAt){
     m.favor=-m.favor
     m.turnAt=clock+2.4+3*m.roll()
@@ -310,7 +369,8 @@ export function maneuver(game,a,dt){
   m.pressure=Math.max(0,m.pressure-dt*.51)
   react(game,a)
   if(takeCover(game,a,dt)) return false
-  if(clock>=m.decideAt || (a.target && (!a.target.hp || a.target.hidden))) observe(game,a)
+  const looking=clock>=m.decideAt || (a.target && (!a.target.hp || a.target.hidden))
+  if(looking) observe(game,a)
   const target=a.target
   if(game.mountain && !hostile && !m.shoulder && distance(p,a)<2.4){
     const x=a.x-p.x,d=a.d-p.d
@@ -373,6 +433,7 @@ export function maneuver(game,a,dt){
     m.stepAt=clock
   }
   const shifting=clock<m.blockedUntil
+  if(looking && hostile && game.index>=4 && !post && range>7 && range<=16) tryBound(game,a)
   if(command && !shifting && !retreat) m.step=null
   else if(clock>=m.stepAt) chooseStep(game,a,target)
   const facing=a.yaw
@@ -393,5 +454,9 @@ export function maneuver(game,a,dt){
   const aligned=Math.abs(angle)<.14
   const raise=clamp((clock-m.track.since)/m.raiseTime,0,1)
   a.aim=clock<m.reloadUntil?.2:Math.min(a.walk||!aligned?.64:1,.24+.76*raise)
+  if(hostile && clock<m.boundAt+boundTime){
+    const settle=clamp((clock-m.boundAt-boundTime+.5)/.4,0,1)
+    a.aim=Math.min(a.aim,.2+.8*settle)
+  }
   return aligned && !shifting && !retreat
 }
