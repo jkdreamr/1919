@@ -95,11 +95,13 @@ export class Battle {
     this.emit('whistle')
     this.report=point(this.p.x,this.p.d)
   }
+  get squad(){
+    return this.people.filter(a=>a.side===1 && a.hp && !a.hidden && !a.shelter &&
+      !a.down && a!==this.retreating && distance(this.p,a)<24 && !a.guardPoint)
+  }
   rally(hold){
     if(this.index<4 || this.handsBusy) return
-    const {p,clock}=this
-    const fighters=this.people.filter(a=>a.side===1 && a.hp && !a.hidden && !a.shelter &&
-      !a.down && a!==this.retreating && distance(p,a)<24 && !a.guardPoint)
+    const {p,clock,squad:fighters}=this
     if(!fighters.length) return
     // A short push toward the sight line, or a defensive line on this shoulder.
     const reach=hold?0:Math.min(12,this.field.ray(p.x,p.d,p.y,Math.sin(p.yaw),Math.cos(p.yaw),0,13)-1)
@@ -114,8 +116,7 @@ export class Battle {
     this.orderUntil=clock+1.2
     this.emit('whistle')
   }
-  directFire(){
-    if(this.index<4 || !this.fighting || this.handsBusy || this.clock<this.orderUntil) return
+  sightedEnemy(){
     const {p}=this
     let chosen, best=.105
     for(const enemy of this.alive){
@@ -130,6 +131,52 @@ export class Battle {
         chosen=enemy
       }
     }
+    return chosen
+  }
+  flankTarget(){
+    if(this.index<4 || !this.fighting || this.handsBusy || this.flanker) return
+    const target=this.sightedEnemy()
+    this.orderUntil=this.clock+1
+    this.orderStatus='Aim at a visible soldier'
+    if(!target) return
+    // Send one rifle around the near shoulder. Keep the others with the
+    // player. They can still receive a fire order during the manoeuvre.
+    const {p,field,clock}=this
+    const angle=bearing(p,target)
+    const ahead=clamp(distance(p,target)-6,0,11)
+    const fighters=this.squad.filter(a=>!a.support && !a.dest && distance(a,p)<15)
+    if(!fighters.length){
+      this.orderStatus='No free rifle nearby'
+      return
+    }
+    this.orderStatus='No clear flank'
+    let best
+    for(const side of [-1,1]){
+      for(const width of [9,6]){
+        const spot=point(p.x+Math.sin(angle)*ahead+Math.cos(angle)*side*width,
+          p.d+Math.cos(angle)*ahead-Math.sin(angle)*side*width)
+        if(!field.open(spot.x,spot.d,.48) || !field.visible(spot,target,1.5,1.25-chestDrop(target))) continue
+        if(this.alive.some(a=>distance(a,spot)<4)) continue
+        for(const fighter of fighters){
+          const cost=distance(fighter,spot)+(field.visible(fighter,spot,.35,.35,.34)?0:5)-width
+          if(!best || cost<best.cost) best={fighter,spot,side,cost}
+        }
+      }
+    }
+    if(!best) return
+    const {fighter,spot,side}=best
+    fighter.command={...spot,until:clock+12,target}
+    fighter.waypoint=null
+    this.flanker=fighter
+    this.orderStatus=side<0?'Flanking left · Cover him':'Flanking right · Cover him'
+    this.orderUntil=clock+2
+    this.emit('whistle')
+    this.report=point(p.x,p.d)
+  }
+  directFire(){
+    if(this.index<4 || !this.fighting || this.handsBusy || this.ordered) return
+    const {p}=this
+    const chosen=this.sightedEnemy()
     this.orderUntil=this.clock+.8
     this.orderStatus='Aim at a visible soldier'
     if(!chosen) return
@@ -147,7 +194,7 @@ export class Battle {
       return
     }
     this.ordered=chosen
-    this.orderUntil=this.clock+4
+    this.orderUntil=this.fireUntil=this.clock+4
     this.orderStatus=responding===1?'One rifle on target':responding+' rifles on target'
     this.emit('whistle')
     this.report=point(p.x,p.d)
@@ -630,7 +677,19 @@ export class Battle {
   tick(dt,input){
     const p=this.p
     this.clock+=dt
-    if(this.ordered && (!this.ordered.hp || this.clock>=this.orderUntil)){
+    if(this.flanker){
+      const a=this.flanker
+      const post=a.command
+      if(!post?.target || !a.hp || a.down || a.hidden || a.shelter || this.clock>=post.until){
+        if(post?.target) a.command=null
+        this.flanker=null
+      }else if(!post.arrived && distance(a,post)<1.5){
+        post.arrived=true
+        this.orderStatus='Rifle in position · Push now'
+        this.orderUntil=this.clock+1.6
+      }
+    }
+    if(this.ordered && (!this.ordered.hp || this.clock>=this.fireUntil)){
       if(!this.ordered.hp){
         this.orderStatus='Target down'
         this.orderUntil=this.clock+.65

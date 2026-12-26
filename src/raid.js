@@ -16,6 +16,7 @@ const west=point(-12,32),east=point(12,32)
 // the scout knows the signal and the dispatch names the approaching column.
 export const raid={
   index:4,name:'The Stolen Orders',prop:'aid',barricades:true,
+  roads:[west,east],
   steps:[
     {title:'Break through to the crossroads',waves:[8]},
     {title:'Choose your first target',waves:[7,6,4]},
@@ -65,7 +66,7 @@ export class Raid extends Battle {
       return fighter
     })
     this.start()
-    this.p.yaw=bearing(this.p,this.marker)
+    this.p.yaw=this.choosingSide?0:bearing(this.p,this.marker)
     spaceActors(this)
   }
   get objective(){return raid.steps[this.stage]}
@@ -113,6 +114,7 @@ export class Raid extends Battle {
       return this.hits?'One more hit for covering fire':'Land two hits or mark a soldier with X for squad fire'
     }
     if(this.choosingSide) return 'West · Rescue a rifleman first    /    East · Catch the smaller escort'
+    if(this.stage===2 && this.fighting) return 'Aim at a soldier · B to flank · X for squad fire'
     if(this.onAssignment){
       if(this.side<0) return 'Get close and face him · Your squad can cover the rescue'
       if(!this.runner) return 'Watch the field road · The runner will turn north'

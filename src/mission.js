@@ -350,10 +350,10 @@ export class Mission extends Chapter {
   }
   get papersVisible(){
     // Giving a copy lifts it out of the fold of Jun-seo's coat.
-    return this.carrying && (this.p.crouch<.6 || this.handoff && this.clock-this.handoff.at<.56)
+    return this.carrying && !!this.handoff && this.clock-this.handoff.at<.56
   }
   get recipient(){
-    if(!this.carrying || !this.canInteract || this.near) return
+    if(!this.carrying || !this.canInteract || this.near || this.handoff) return
     return merchants.find(({id})=>{
       const person=this.tags[id]
       return !this.invited.has(id) && withinReach(this,person)
@@ -979,7 +979,11 @@ export class Mission extends Chapter {
         break
       case 'papers':
         this.carrying=true
-        if(!restore) play('paper',t.friend)
+        if(!restore){
+          this.receivedAt=this.clock
+          this.pickupSpot=point(this.p.x,this.p.d)
+          play('paper',t.friend)
+        }
         move(t.guard,1.2,43,2.8)
         break
       case 'gate':
@@ -1528,7 +1532,7 @@ export class Mission extends Chapter {
           canSee(this,person,this.p) && Math.cos(bearing(person,this.p)-person.yaw)>0
         person.wave=wave?.72:Math.max(0,person.wave-dt*1.7)
       }
-      if(this.handoff && this.clock-this.handoff.at>.32){
+      if(this.handoff && this.clock-this.handoff.at>=.56){
         this.handoff.person.copy=true
         if(this.clock-this.handoff.at>1) this.handoff=null
       }
@@ -1554,8 +1558,18 @@ export class Mission extends Chapter {
       // other shoulder free for Eun-ji, then stop at the end of the lane.
       if(this.carrying){
         const friend=t.friend
-        friend.dest=followSpot(this,friend,-1.15,-.95)
-        friend.speed=clamp(distance(friend,friend.dest)*2,2.4,6)
+        if(this.pickupSpot && distance(this.p,this.pickupSpot)<4 && this.p.d>=this.pickupSpot.d-.45){
+          // Head up the street first so he doesn't cut across the player
+          // to reach his usual position just behind the left shoulder.
+          if(input.forward || input.right){
+            friend.dest=point(-2.15,46)
+            friend.speed=3.6
+          }else friend.dest=null
+        }else{
+          this.pickupSpot=null
+          friend.dest=followSpot(this,friend,-1.15,-.95)
+          friend.speed=clamp(distance(friend,friend.dest)*2,2.4,6)
+        }
       }else if(this.objective.event==='gate' && this.complete && !t.friend.routineCenter){
         t.friend.routineCenter=point(t.friend.x,t.friend.d)
         t.friend.dest=null

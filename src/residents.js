@@ -5,7 +5,7 @@ import {attention,canSee,reachedPoint} from './attention.js'
 function turn(a,yaw,dt){
   const delta=yaw-a.yaw
   const angle=Math.atan2(Math.sin(delta),Math.cos(delta))
-  const limit=(a.role==='child'?8:5)*dt
+  const limit=(a.role==='child'||a.activity==='merchant'?8:5)*dt
   a.yaw+=clamp(angle,-limit,limit)
 }
 
@@ -57,7 +57,9 @@ export function storyRoutines(game){
         }
         return
       }
-      const greeting=game.handoff?.person===a || speaking || a===t.shop && game.lesson ||
+      const offering=a===t.friend && (game.pickupSpot || game.objective?.event==='papers' && game.complete)
+      const expecting=a.activity==='merchant' && game.carrying && !a.copy && range<3.8
+      const greeting=offering || expecting || game.handoff?.person===a || speaking || a===t.shop && game.lesson ||
         a===t.daughter && game.panic!==undefined
       if(game.speaker===a) a.listeningUntil=game.clock+4
       if(greeting && !showing && !answering && range<4.8 && canSee(game,a,game.p)){
@@ -102,8 +104,9 @@ export function storyRoutines(game){
         if(game.clock>=deadline) nextPost()
         return
       }
-      turn(a,heading,dt)
-      if(Math.cos(a.yaw-heading)<.45) return
+      const approaching=a===t.friend && game.objective?.event==='papers' && range<3 && canSee(game,a,game.p)
+      turn(a,approaching?bearing(a,game.p):heading,dt)
+      if(!approaching && Math.cos(a.yaw-heading)<.45) return
       // The entire cell is blocked to players. Prisoners have a separate
       // strip between their bedding and the bars, clear of the water bowl.
       const oldX=a.x,oldD=a.d

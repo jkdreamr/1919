@@ -8,6 +8,8 @@ export function patrol(game,dt){
   const office=districtAt(field,p)
   const restricted=office?.kind==='office' && p.d>office.d-6 && distance(p,office)<13
   const papers=game.papersVisible
+  const village=index===0
+  game.watched=false
   const march=game.panic!==undefined
   const safe=game.complete && ['gate','arrest'].includes(game.objective.event)
   const police=[...game.people,...game.locals].filter(a=>a.role==='enemy'||a.role==='soldier')
@@ -16,9 +18,15 @@ export function patrol(game,dt){
     guard.seesPlayer=false
     const range=distance(p,guard)
     if(safe||!guard.hp||guard.hidden||range>26) continue
-    const hostile=march||papers||restricted||game.pursuit>0
-    if(!hostile && range>1.45) continue
+    // A folded packet inside a coat is private. Only an exchange within
+    // sight can draw the market patrol to the stall.
+    const watching=village && game.carrying && range<10
+    if(!watching && !restricted && !march) continue
     if(Math.cos(bearing(guard,p)-guard.yaw)<.22 || !field.exposedPlayer(guard,p)) continue
+    if(watching){
+      game.watched=true
+      if(!papers && !restricted) continue
+    }
     guard.seesPlayer=true
     if(range>nearest) continue
     nearest=range
@@ -26,12 +34,15 @@ export function patrol(game,dt){
   }
   const alerted=game.pursuit>0
   if(witness){
-    const rate=march ? 1.5 : (papers||restricted) ? .75 : .46
+    const rate=papers ? (p.crouch>.6?.8:2.1) : march ? 1.5 : .75
     game.suspicion=clamp(game.suspicion+dt*rate,0,1)
     if(game.suspicion===1){
       if(!alerted){
-        game.emit('panic',witness)
-        game.nextVolley=game.clock+.62
+        if(!march) game.emit('whistle',witness)
+        else{
+          game.emit('panic',witness)
+          game.nextVolley=game.clock+.62
+        }
       }
       game.pursuit=4
       // Share the last sighting. Never pass the live player object to
@@ -99,9 +110,9 @@ export function patrol(game,dt){
       }
     }
     guard.yaw=bearing(guard,p)
-    guard.aim=game.suspicion
+    guard.aim=march?game.suspicion:0
   }
-  if(!witness||!game.pursuit||game.clock<game.nextVolley) return
+  if(!march||!witness||!game.pursuit||game.clock<game.nextVolley) return
   // The closest guard can see over a shoulder or a crate while his
   // muzzle is blocked. Another witness may have a clear angle.
   const ready=police.filter(guard=>guard.seesPlayer)

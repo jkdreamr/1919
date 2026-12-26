@@ -3015,6 +3015,25 @@ function combatFall({root,body,torso,head,limbs,prop,rounds,style,impact,gait,fi
   }
 }
 
+function printDeclaration(sheet){
+  if(typeof document==='undefined') return
+  const page=document.createElement('canvas')
+  page.width=512
+  page.height=768
+  const ctx=page.getContext('2d')
+  ctx.fillStyle='#352d26'
+  const columns=['獨立宣言書','吾等은玆에我朝鮮의獨立國임과','朝鮮人의自主民임을宣言하노라','此로써世界萬邦에告하야人類','平等의大義를克明하며此로써','子孫萬代에誥하야民族自存의','正權을永有케하노라']
+  columns.forEach((column,i)=>{
+    ctx.font=(i?34:53)+'px serif'
+    Array.from(column).forEach((letter,j)=>ctx.fillText(letter,429-i*65,74+j*(i?43:67)))
+  })
+  const print=new THREE.Mesh(new THREE.PlaneGeometry(.142,.208),
+    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(page),transparent:true}))
+  print.position.z=.0055
+  print.userData.localTexture=true
+  sheet.add(print)
+}
+
 export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={value:0}, cache) {
   const style = wardrobe(role, seed)
   if(activity==='commander') style.armed=true
@@ -3268,12 +3287,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     chima=attach(body,lowerGarment,'Skirt',fabric,0,.26,0)
   }
   let leaflet
-  if(activity==='merchant'){
+  if(activity==='merchant'||role==='friend'){
     const paper=new Batch()
-    paper.box(0xf7e3b7,0,0,0,.15,.20,.007)
-    for(let i=0;i<6;i++) paper.box(0x554439,.055-i*.022,.005,.004,.006,.14,.001)
+    paper.box(0xf7e3b7,0,0,0,.146,.214,.007)
     leaflet=paper.mesh(torso,material,'Declaration',0,.25,.34)
-    leaflet.rotation.x=-.44
+    printDeclaration(leaflet)
+    leaflet.rotation.x=-.32
   }
   const {basket,dishes,hoe}=workTools(style,seed,activity,torso,material)
   const load=basket||dishes
@@ -3727,6 +3746,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     reload = 0, cycleBolt = 0, bandage = 0, casualty = false,
     mouth, mood = 0, fear = 0, grief = 0, working = false, seated = 0, duck = 0,
     lookYaw=0,lookPitch=0,eyeTarget,listening=false,speaking=false,pace,gait,eating=false,serving=false,flinch=0,copy=false,
+    holdingPaper=true,copyDepth=.51,
     carryingFlag=false,knock=0,accept=0,offeredHand,cover=0,call=0,waiting=false,resting=false,alert=false,alive=true,
     escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide
   } = {}) => {
@@ -4009,8 +4029,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       head.rotation.x-=style.incline*.76*free
       head.rotation.z-=style.cant*.64*free
     }
-    if(leaflet) leaflet.visible=copy
-    if(copy) head.rotation.x+=.42
+    if(leaflet){
+      leaflet.visible=!!copy && !!holdingPaper
+      leaflet.position.set(0,.13+.28*copy,.18+(copyDepth-.18)*copy)
+    }
+    if(copy) head.rotation.x+=.32*copy
     if(injured) head.rotation.x-=.28*accept
     head.rotation.x+=.122*wince+.235*supportedWalk-.047*carry+.28*recoil*Number(recovering)
     head.rotation.y+=partnerSide*(.27*carry-.13*supportedWalk)
@@ -4273,8 +4296,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         target.set(.34+.072*sin(time*3+phase),.36+.52*gesture,.4-.15*gesture)
         reach(upper,lower,target,side,1,direction,bend,rotation)
       }else if(copy){
-        target.set(side*.085,.216,.345)
-        reach(upper,lower,target,side,1,direction,bend,rotation)
+        target.set(side*.085,leaflet.position.y-.03,leaflet.position.z)
+        reach(upper,lower,target,side,smooth(copy,0,.78),direction,bend,rotation)
       }else if(hoe?.visible){
         target.set(0,side>0 ? .147 : -.16-.035*work*stroke,0).applyQuaternion(hoe.quaternion).add(hoe.position)
         reach(upper,lower,target,side,1,direction,bend,rotation)
@@ -4963,28 +4986,17 @@ function activityHands(kind,flag){
     paper.box(0xf2e4c4,0,0,0,.146,.214,.007)
     paper.box(0xdfcda9,0,0,.004,.143,.003,.002)
     const sheet=paper.mesh(left,material,'Folded declaration',.092,.03,-.025)
-    const page=document.createElement('canvas')
-    page.width=512
-    page.height=768
-    const ctx=page.getContext('2d')
-    ctx.fillStyle='#352d26'
-    const columns=['獨立宣言書','吾等은玆에我朝鮮의獨立國임과','朝鮮人의自主民임을宣言하노라','此로써世界萬邦에告하야人類','平等의大義를克明하며此로써','子孫萬代에誥하야民族自存의','正權을永有케하노라']
-    columns.forEach((column,i)=>{
-      ctx.font=(i?34:53)+'px serif'
-      Array.from(column).forEach((letter,j)=>ctx.fillText(letter,429-i*65,74+j*(i?43:67)))
-    })
-    const print=new THREE.Mesh(new THREE.PlaneGeometry(.142,.208),
-      new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(page),transparent:true}))
-    print.position.z=.0055
-    sheet.add(print)
+    printDeclaration(sheet)
     right.visible=false
-    root.userData.pose=({time,walk,pace=time*9,crouch,pass})=>{
+    root.userData.pose=({time,walk,pace=time*9,received,pass})=>{
       const sway=walk*sin(pace)
-      const give=sin(PI*pass)
-      left.position.set(-.29+sway*.027+.19*give,-.181+sway*.02-.34*crouch+(.34*crouch+.08)*give,-.43+.035*sway-.2*give)
-      sheet.visible=pass<.33||pass>.85
-      left.userData.flex(smooth(pass,.31,.47)*(1-smooth(pass,.73,.88)))
-      left.rotation.set(-.37,.36,-.23+.09*sway)
+      const take=received==null?0:1-smooth(received,.22,.81)
+      const give=smooth(pass,0,.56)*(1-smooth(pass,.6,.98))
+      const reach=Math.max(take,give)
+      left.position.set(-.18+sway*.016+.075*give,-.58+sway*.015+.45*reach-.076*give,-.3-.26*reach-.1*give)
+      sheet.visible=pass<.56 && reach>0
+      left.userData.flex(smooth(pass,.54,.67)*(1-smooth(pass,.81,.98)))
+      left.rotation.set(-.37,.36,-.23+.09*sway-.64*(1-reach))
     }
   }else if(kind==='slate'||kind==='memory'){
     const remember=kind==='memory'

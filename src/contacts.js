@@ -84,7 +84,7 @@ export function observe(game,a){
     if(!b.hp || b.hidden || b.side!==-a.side) return
     const range=distance(a,b)
     if(range>38) return
-    const ordered=game.ordered===b && m.ordered===b
+    const ordered=game.ordered===b && m.ordered===b || a.command?.target===b && a.command.until>clock
     const following=b===a.target || ordered
     const heard=!following && audible(game,a,b,range)
     const alerted=heard || clock<m.alertUntil && distance(b,m.sound)<4

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {Raid} from '../src/raid.js'
-import {bearing,distance,random} from '../src/field.js'
+import {bearing,distance,Field,random} from '../src/field.js'
 import {alarmBell,build} from '../src/world.js'
 
 const field=build(4,null,true)
@@ -28,6 +28,37 @@ for(const hz of [24,60,120]){
   assert.ok(shots>0)
   assert.ok(!squad.ordered)
 }
+// Only one shoulder has room. The other rifle should stay with the player,
+// and a fire order must not be cancelled by the flanker arriving.
+for(const hz of [24,60,120]) for(const side of [-1,1]){
+  Math.random=random(hz)
+  const lane=new Field(14)
+  lane.block(-side*7.5,11,4,2)
+  const game=new Raid(field,()=>{})
+  game.field=lane
+  const target=game.alive[0]
+  game.people=[...game.squad,target]
+  Object.assign(target,{x:0,d:21,stun:30,hp:1000})
+  game.flankTarget()
+  const fighter=game.flanker
+  assert.equal(Math.sign(fighter.command.x),side)
+  assert.equal(fighter.command.target,target)
+  assert.equal(game.squad.filter(a=>a.command).length,1)
+  for(let i=0;i<2*hz;i++) game.update(1/hz,idle)
+  game.directFire()
+  for(let i=0;i<3*hz;i++) game.update(1/hz,idle)
+  assert.ok(fighter.command.arrived)
+  assert.equal(game.ordered,target)
+  for(let i=0;i<8*hz;i++) game.update(1/hz,idle)
+  assert.ok(!fighter.command && !game.flanker && !game.ordered)
+  Object.assign(target,{x:0,d:21,hp:100})
+  lane.block(side*7.5,11,4,2)
+  game.flankTarget()
+  assert.equal(game.orderStatus,'No clear flank')
+  game.people=[target]
+  game.flankTarget()
+  assert.equal(game.orderStatus,'No free rifle nearby')
+}
 function approach(game,spot){
   Object.assign(game.p,spot)
   game.p.yaw=bearing(game.p,game.marker)
@@ -39,6 +70,7 @@ for(const side of [-1,1]) for(const hz of [24,60,120]){
   function checkpoint(){
     const {stage,checkpointTime,splits}=game
     const restart=new Raid(field,()=>{},stage,checkpointTime,splits)
+    assert.ok(!restart.flanker && restart.squad.every(a=>!a.command))
     assert.equal(restart.intercepted,game.intercepted)
     assert.equal(restart.contact.bandaged,game.contact.bandaged)
     assert.equal(restart.stopped,game.stopped)

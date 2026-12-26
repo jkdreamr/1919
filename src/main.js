@@ -95,6 +95,7 @@ const controls=[
   ['Slide','C while sprinting'],['Aim','Right mouse'],['Front Lines slow time','Aim + Shift'],['Reload','R'],['Front Lines quick reload','Tap R in the gold band'],
   ['Call squad to hold here','H'],['Send squad ahead','V'],['Request covering fire','Z'],
   ['Peek over low cover','Hold C + right mouse'],['Signal a recruited merchant','Face the seller + X'],['Direct squad fire','Aim at a soldier + X'],
+  ['Send a rifleman to flank','Aim at a soldier + B'],
   ['Start the next wave early','G in story / F in Front Lines'],['Send the courier','1 or 2 at supper'],['Switch','Q or 1 / 2'],['District map','M'],['Pause','Esc or P']
 ]
 function home(){
@@ -704,6 +705,24 @@ function hudText(id,value){
   if(node.textContent!==value) node.textContent=value
 }
 const markerPosition=new Vector3()
+function showRoads(){
+  const roads=$('roads')
+  roads.hidden=!options.guide || !game.choosingSide
+  if(roads.hidden) return
+  const width=Math.tan(view.camera.fov*Math.PI/360)*view.camera.aspect
+  let previous
+  for(const [i,road] of raid.roads.entries()){
+    const label=roads.children[i]
+    const delta=bearing(game.p,road)-game.p.yaw
+    const angle=Math.atan2(Math.sin(delta),Math.cos(delta))
+    const offset=Math.abs(angle)>Math.atan(width)?.5*Math.sign(angle):.5*Math.tan(angle)/width
+    const x=clamp(offset,-.39,.39)
+    label.className=offset<-.39?'left':offset>.39?'right':''
+    label.style.left=(50+x*100)+'%'
+    label.style.top=Math.abs(previous-x)<.23?'41%':'32%'
+    previous=x
+  }
+}
 function showBearers(){
   const guides=$('guides')
   const patrol=game.front===raid && game.stage===5 && !game.resolved ? game.callers : game.rearPatrol
@@ -750,12 +769,12 @@ function hud(dt){
   const warning=game.suspicion>0 || game.pursuit>0
   $('danger').hidden=!warning
   if(warning){
+    const shooting=game.panic!==undefined && game.spotted
     $('danger').firstChild.textContent=game.pursuit>0?
-      (game.spotted?'Under fire · Run!':'Police searching'):'Police watching'
+      (shooting?'Under fire · Run!':'Police searching'):'Police watching'
     const amount=game.pursuit>0?game.pursuit/4:game.suspicion
     $('danger').lastChild.style.transform='scaleX('+amount+')'
   }
-  const hidePapers=game.carrying&&!game.pursuit
   let hint=game.resultUntil>game.clock?game.raceResult:''
   let countdown=null
   if(game.front===raid){
@@ -872,22 +891,21 @@ function hud(dt){
   }
   if(game.race) hint='Hold Shift to run · '+(game.clock-game.raceStart).toFixed(1)+' s'
   if(game.index===0 && game.stage===5 && !game.complete){
-    hint=game.near?'Police are watching · Hold C to hide the copies as you take them':
+    hint=game.near?'Min-jae has the copies for tomorrow’s march':
       'Tomorrow we march for independence · Take the copies from Min-jae'
   }else if(game.index===0 && step.event==='papers' && game.complete){
-    hint='Hold C to hide the declaration from the police'
-  }
-  if(hidePapers){
-    hint=game.papersVisible?'Hold C to conceal the declaration':'Declaration hidden'
-    if(game.handoff && game.papersVisible) hint='Passing a copy'
+    hint='Taking the declaration'
   }
   if(game.carrying && !waiting){
     let optional=game.invited.size===2?'Both copies delivered · Reach the gate':'Merchants in gold  '+game.invited.size+'/2'
     if(game.deliveryStart!=null) optional+='   ·   '+formatTime(game.clock-game.deliveryStart)
-    hint=(hidePapers?hint+'   ·   ':'')+optional
+    hint=(game.clock-game.receivedAt<.8?'Hiding the copies':'Copies tucked away')+'   ·   '+optional
     const lure=game.tags.post.diversion
-    if(lure) hint='Sentry distracted · '+(lure.until-game.clock).toFixed(1)+' s · Stay low and slip past'
-    else if(game.handoff && !game.pursuit) hint='Face the seller after the handoff · X to distract the sentry'
+    if(game.pursuit) hint='Police checking the stall · Move on to the gate'
+    else if(game.papersVisible) hint='Passing a copy'
+    else if(game.handoff) hint='Copy delivered · The seller will join the march'
+    else if(game.recipient && game.watched) hint=p.crouch>.6?'Keep the exchange low':'In sight · Hold C for a discreet handoff'
+    else if(lure) hint='Sentry distracted · '+(lure.until-game.clock).toFixed(1)+' s · Slip past'
   }
   if(game.index===1 && game.stage===0 && !waiting && game.invited.size && p.d<8){
     hint=game.invited.size===2?'Both merchants came to march with you':'The '+(game.invited.has('cloth')?'cloth':'rice')+' seller came to march with you'
@@ -926,7 +944,8 @@ function hud(dt){
     sound.river=Math.max(0,1-Math.abs(p.x-riverX)/20)
     sound.riverPan=Math.sign(riverX-p.x)*Math.cos(p.yaw)
   }
-  $('mark').hidden=!options.guide||!target||waiting||game.near||!!game.closeToBonus||!!game.complete
+  showRoads()
+  $('mark').hidden=!options.guide||!target||waiting||game.near||!!game.closeToBonus||!!game.complete||!!game.choosingSide
   let heading=game.respite?'Next wave in '+Math.ceil(game.respite)+' s':''
   if(target&&!waiting){
     const delta=bearing(p,target)-p.yaw
@@ -940,7 +959,8 @@ function hud(dt){
     marker.style.left=(50+at*100)+'%'
     marker.style.top=(edge?48:step.waves?20:29)+'%'
     if(game.front===raid){
-      heading=(game.stage+1)+' / '+raid.steps.length+'   ·   '+Math.round(distance(p,target))+' m'
+      heading=(game.stage+1)+' / '+raid.steps.length
+      if(!game.choosingSide) heading+='   ·   '+Math.round(distance(p,target))+' m'
       if(game.stage===5 && game.resolved) heading+=game.fighting?' to patrol':' to crossroads'
     }else if(!step.waves||game.front?.relay||game.front===breakthrough||game.front&&!game.fighting){
       const goal=game.front===breakthrough?game.contact:target
@@ -1128,6 +1148,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyR') game.reloadKey()
   if(e.code==='KeyV'||e.code==='KeyH') game.rally(e.code==='KeyH')
   if(e.code==='KeyZ') game.requestCover()
+  if(e.code==='KeyB') game.flankTarget()
   if(e.code==='KeyX'){
     if(game.carrying) game.distractPost()
     else game.directFire()

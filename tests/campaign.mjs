@@ -142,16 +142,21 @@ for(const [index,c] of chapters.entries()){
   assert.equal(seen.size,c.steps.length)
 }
 
-// Stop in the open instead of following the scripted escape.
-for(const [index,stage,x,d] of [[0,6,-1.8,42],[1,2,0,24]]){
+// Standing in the open is safe in the market, dangerous after the crackdown.
+for(const [index,stage,x,d] of [[0,6,-1.8,42],[1,1,0,24],[1,2,0,24]]){
   let injuries=0
   const game=new Mission(build(index),index,name=>{
     if(name==='hurt') injuries++
   },{stage,pose:[x,d,0,0]})
   for(let i=0;i<720 && game.p.hp;i++) game.update(1/60)
-  assert.ok(injuries>=4)
-  assert.equal(game.p.hp,0)
-  assert.ok(game.travelBlocked)
+  if(index===1 && stage===2){
+    assert.ok(injuries>=4)
+    assert.equal(game.p.hp,0)
+    assert.ok(game.travelBlocked)
+  }else{
+    assert.equal(injuries,0)
+    assert.equal(game.p.hp,100)
+  }
 }
 
 const crowd=new Mission(build(1),1,()=>{})
@@ -187,8 +192,12 @@ assert.ok(delivery.carrying)
 for(let i=0;i<240;i++) delivery.update(1/60,{...idle,crouch:true})
 assert.equal(delivery.suspicion,0)
 assert.equal(delivery.p.hp,100)
-for(let i=0;i<150;i++) delivery.update(1/60,idle)
-assert.ok(delivery.pursuit>0 && delivery.p.hp<100)
+for(let i=0;i<600;i++) delivery.update(1/60,idle)
+assert.equal(delivery.pursuit,0)
+assert.equal(delivery.suspicion,0)
+assert.equal(delivery.p.hp,100)
+delivery.pursuit=3
+delivery.p.hp=78
 const health=delivery.p.hp
 delivery.sinceHit=5
 delivery.update(1/60,idle)
@@ -924,7 +933,8 @@ for(const rate of [24,60,120]){
       assert.ok(market.field.open(guard.x,guard.d))
     }
     assert.ok(guard.d<47,'Officer stuck behind stall')
-    assert.equal(!!market.pursuit,!crouch)
+    assert.equal(market.pursuit,0)
+    assert.equal(market.p.hp,100)
   }
   const awning=new Mission(build(0),0,()=>{},{stage:4,pose:[2.32,33,0,0]})
   const sister=awning.tags.sister

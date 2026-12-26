@@ -30,7 +30,7 @@ Use a desktop mouse and keyboard with WebGL 2 and hardware acceleration enabled.
 
 **New Game** opens under fire in Manchuria in 1920. Mark a soldier with X or land two hits to earn five seconds of covering fire. Break through to the crossroads and choose which road to take. Continue resumes at your last raid checkpoint. Returning to camp takes you back to the market in February 1919.
 
-Choose **Start in 1919** to meet Min-jae at the market or play the family opening first. Crouch to conceal the declaration. After handing a copy to a seller, face them and press X to draw the sentry toward their stall. He will still react if he sees the papers.
+Choose **Start in 1919** to meet Min-jae at the market or play the family opening first. Jun-seo tucks the copies inside his coat. After handing a copy to a seller, face them and press X to draw the sentry toward their stall.
 
 Choose **The Stolen Orders** for a standalone raid. Go west first to rescue a scout or east to intercept a smaller escort. Finish both assignments, ring the bell twice, stop the signal patrol and get the scout and orders back to the tents. Each route has a separate best time. In combat with your squad, aim at a soldier and press X to direct nearby rifles with a clear view.
 
@@ -54,7 +54,9 @@ Choose **Run all five** for a continuous timed challenge. Each fast stage takes 
 
 Press C while sprinting to slide. In standalone battles, hold right mouse and Shift together for a brief period of slow motion. Tap R while the reload indicator crosses the gold band to finish early and regain focus. The gold diamond points toward the current objective.
 
-In a firefight, press H to hold, V to advance, Z to request covering fire or X to direct fire at the soldier under your sights. Use F to advance dialogue or hold it to skip an exchange. Pause with P or Escape. Settings includes field of view, toggle aim, mouse sensitivity and subtitle language.
+In a firefight, press H to hold, V to advance, Z to request covering fire or X to direct fire at the soldier under your sights. Aim at a soldier and press **B** to send one nearby fighter left or right for a clear shot. Cover him on the move. He resumes escort duty after 12 seconds. H or V replaces the flank order.
+
+Use F to advance dialogue or hold it to skip an exchange. Pause with P or Escape. Settings includes field of view, toggle aim, mouse sensitivity and subtitle language.
 
 **Story** reduces incoming damage and gives you more time for rescues. **Resistance** is the default. **Veteran** shortens enemy reaction times, delays recovery and limits your starting rifle reserves in the valley. Covering fire recharges in 12, 21 or 32 seconds respectively.
 
@@ -70,7 +72,7 @@ In campaign battles, press G when prompted to bring in the next wave early and r
 
 Hold C close to a low crate to duck and hold right mouse to peek. Watch for **Exposed** when an enemy can still see you. Moving closer to the planks and away from the ends can hide your head and shoulders. A soldier approaching the crate can see farther over it. Keep holding fire during a vault to shoot when you land.
 
-Hold C to conceal the declaration. The two merchants in gold can each take a copy with E. The people you reach will join the procession. Hold the left mouse button during the march to raise the Taegeukgi. If police spot you, the danger indicator shows suspicion and pursuit. You can lose health and die before reaching the first battle.
+Press E to pass a copy to each merchant in gold. If police can see you, hold C during the exchange to keep it low. An obvious handoff draws police to the stall and prevents the sellers from distracting the sentry until the search ends. The people you reach join the procession. Hold the left mouse button during the march to raise the Taegeukgi. When the crackdown starts, watch the danger indicator and get out of the line of fire.
 
 At supper with the resistance, press 1 or 2 to send a courier. Your choice changes what you learn in the mountains and what Jun-seo says by the fire. In the mountain battles, look for the campfire crossing and a wounded fighter. Completing either optional objective cancels the remaining waves in that encounter.
 

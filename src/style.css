@@ -374,6 +374,14 @@ select:hover{border-color:var(--gold)}
 #mark:not(.left,.right):before{content:'';position:absolute;inset:3px;background:currentColor}
 #mark.left,#mark.right{width:15px;height:15px;border-width:3px 3px 0 0;background:transparent;box-shadow:2px -2px 2px #160e057a}
 #mark.left{transform:translate(-50%,-50%) rotate(-135deg)}
+#roads span{
+  position:absolute;transform:translate(-50%,-50%);white-space:nowrap;
+  color:#ffe3a5;background:rgb(28 19 12 / .78);padding:.36em .65em;
+  border-bottom:1px solid #d9ae65;font-size:clamp(13px,1.7vh,18px)
+}
+#roads .left:before{content:'‹  '}
+#roads .right:after{content:'  ›'}
+#roads span:not(.left,.right):before{content:'◇  '}
 #guides div{position:absolute;width:13px;height:13px;border:solid #ffe296;border-width:0 3px 3px 0;transform:translate(-50%,-100%) rotate(45deg);filter:drop-shadow(0 2px 2px #281901)}
 #action{
   position:relative;isolation:isolate;

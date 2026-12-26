@@ -260,8 +260,9 @@ function turnBody(state,a,dt){
   const delta=a.yaw-state.yaw
   const error=Math.atan2(Math.sin(delta),Math.cos(delta))
   const armed=a.side || a.aim
-  const speedLimit=armed?7:5.4
-  const desired=clamp(error*(armed?7.5:7),-speedLimit,speedLimit)
+  const receiving=a.activity==='merchant' && a.gaze?.role==='player'
+  const speedLimit=receiving?8:armed?7:5.4
+  const desired=clamp(error*(receiving?12:armed?7.5:7),-speedLimit,speedLimit)
   const rate=armed?32:26
   const response=1-Math.exp(-rate*dt)
   const previous=gait.spin
@@ -1257,6 +1258,13 @@ export class View {
         this.camera.localToWorld(offer.set(.008,-.17,-clamp(range*.46,.32,.63)))
       }
       const bandage=a.bandaged?1:a===treating?applied:0
+      let copy=0
+      if(a===game.tags.friend && game.objective?.event==='papers' && game.complete){
+        copy=T.MathUtils.smoothstep(game.interactionTime,0,.45)
+      }else if(game.handoff?.person===a){
+        const elapsed=game.clock-game.handoff.at
+        copy=T.MathUtils.smoothstep(elapsed,.19,.53)*(1-T.MathUtils.smoothstep(elapsed,.65,1))
+      }
       obj.userData.pose({time:t,walk:state.walk,pace:state.pace,gait:state.gait,aim:state.aim,fire:a.fire,down:a.down,
         reload,cycleBolt,riflePitch:state.riflePitch,duck:a.duck,bandage,
         escort:a.support===1?a.supportWeight:0,carried:a.support===-1?a.supportWeight:0,
@@ -1269,7 +1277,8 @@ export class View {
         alive:!!a.hp,mouth:talking?game.mouth:a.chatter||0,
         eyeTarget:looking && focus===p && !a.side && !a.down ? this.camera.position : null,
         lookYaw,lookPitch,listening:!!partner&&!a.chatter&&(!a.ambient||partner===a.neighbor),speaking:talking||!!a.chatter,
-        mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,copy:a.copy,
+        mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,copy,
+        holdingPaper:a===game.tags.friend || a.copy,copyDepth:clamp(range-.64,.22,.51),
         carryingFlag:!!flag && game.panic===undefined && a.hp>0,
         knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,
         accept,offeredHand:offer,
@@ -1596,7 +1605,7 @@ export class View {
       knot.y=clamp(knot.y,-.48,.38)
     }
     model.userData.pose({
-      knot,
+      knot,received:game.receivedAt==null?null:game.clock-game.receivedAt,
       time:t,action,pass,dressing,clasp:this.clasp,knock:game.knockMotion,lesson:game.lesson,kneelSide:game.kneelSide,
       breakfast:game.atBreakfast,sharing:game.atBreakfast && game.shareAt!=null?game.clock-game.shareAt:0,
       unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),
