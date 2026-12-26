@@ -4,7 +4,7 @@ import {strokes,paintSlate} from './lesson.js'
 import {statement} from './statement.js'
 import {random} from './field.js'
 import {addHand,crowdHand} from './handMesh.js'
-import {bootDetails,coatRings,coatRoll,finish,greyWhiskers,looseHair,satchel,softCap,tailored} from './tailoring.js'
+import {bootDetails,coatRings,coatRoll,finish,greyWhiskers,layCoat,looseHair,satchel,softCap,tailored} from './tailoring.js'
 
 const { sin, cos, PI } = Math
 const tau = PI * 2
@@ -2317,7 +2317,8 @@ function distantLegs(root,material,style){
   const shoe=new THREE.Matrix4().makeScale(.114,.08,.252).setPosition(0,-.035,.046)
   const limbMatrix=new THREE.Matrix4(),box=new THREE.Matrix4()
   const color=new THREE.Color()
-  const colorsByPart=[style.bottom,style.role==='man'?ivory:style.puttees??style.bottom,style.puttees?0x3d2f27:ink]
+  const worn=color=>new THREE.Color(color).multiplyScalar(style.puttees?.6:1)
+  const colorsByPart=[worn(style.bottom),style.role==='man'?ivory:worn(style.puttees??style.bottom),style.puttees?0x3d2f27:ink]
   for(let i=0;i<6;i++) mesh.setColorAt(i,color.set(colorsByPart[i%3]))
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   mesh.boundingSphere=new THREE.Sphere(v(0,-.37,0),1.1)
@@ -2345,10 +2346,19 @@ function distantLegs(root,material,style){
   }
 }
 
+// The close cloth is darkened by its weave and baked folds. Match that
+// average on the plain distant panels so the swap keeps each man's tone.
+function distantDyes({coat,tunic,kit,role}){
+  const companion=role==='mentor'||role==='lee'
+  const tone=new THREE.Color(coat).multiplyScalar(tunic||kit?.7:1)
+  return {coat:tone,band:companion?tone:0xb5ab95}
+}
+
 // Keep the same silhouette and dyes as the close rig. The face, headwear
 // and fastenings all belong to the chest batch at street distance.
 function distantBody(style){
-  const {role,coat,bottom,skin,hair,skirt,guard,hat,trim}=style
+  const {coat}=distantDyes(style)
+  const {role,bottom,skin,hair,skirt,guard,hat,trim}=style
   const body=new Batch()
   body.loft(coat,[0,0,0],[
     [skirt?1.04:.705,.245,.174],[skirt?1.1:.945,.195,.143],
@@ -2375,10 +2385,10 @@ function distantBody(style){
   ],9)
   for(const side of [-1,1]) body.box(0x533a32,.035*side,1.52,.124,.038,.014,.013)
   if(style.cap && !style.wrap){
-    const crown=style.capDye,work=style.cap==='work'
+    const crown=new THREE.Color(style.capDye).multiplyScalar(.8),work=style.cap==='work'
     body.loft(crown,[0,.004,.004],work?[[1.578,.1,.125],[1.594,.103,.127],[1.606,.123,.15],[1.632,.124,.149,.006],[1.655,.09,.108,.008],[1.662,.03,.036,.008]]:
       [[1.584,.1,.125],[1.603,.103,.127],[1.622,.111,.138],[1.641,.09,.113],[1.648,.03,.04]],12)
-    body.oval(work?new THREE.Color(crown).multiplyScalar(.7):0x2a221e,0,1.592,.137,.08,.007,.045,8)
+    body.oval(work?crown.clone().multiplyScalar(.7):0x2a221e,0,1.592,.137,.08,.007,.045,8)
   }
   if(style.tunic){
     body.loft(0x4c3222,[0,0,0],style.role==='mentor'?[[.9,.21,.15],[.901,.21,.15]]:[[.921,.206,.152],[.962,.204,.151]],10)
@@ -2406,7 +2416,8 @@ function distantBody(style){
 export function distantActor(role,seed,activity){
   const {root,material,variant}=rig(role)
   const style=wardrobe(role,seed)
-  const {height,build,coat,skin,phase}=style
+  const {height,build,skin,phase}=style
+  const {coat,band}=distantDyes(style)
   root.userData.strideProfile=gaitProfile(style)
   const poseLegs=distantLegs(root,variant(),style)
   root.scale.set(height*build,height,height)
@@ -2428,8 +2439,8 @@ export function distantActor(role,seed,activity){
   const limbs=[-1,1].map(side=>{
     const arm=new Batch()
     arm.loft(coat,[0,0,0],[
-      [-.557,.052,.054,0,0,ivory],[-.518,.059,.066],[-.288,.069,.077,0,-.03],
-      [-.204,.073,.082],[-.1,.078,.083,0,0,style.armed&&!style.guard?ivory:coat],
+      [-.557,.052,.054,0,0,style.tunic?coat:ivory],[-.518,.059,.066],[-.288,.069,.077,0,-.03],
+      [-.204,.073,.082],[-.1,.078,.083,0,0,style.armed&&!style.guard?band:coat],
       [-.054,.073,.082],[.041,.05,.058,-side*.028]
     ],7)
     arm.oval(skin,0,-.591,0,.038,.072,.044,6)
@@ -3766,17 +3777,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   if(role==='lee'){
     const wool=new Batch()
     const navy=0x2d3340
-    wool.finish=finish.wool
-    wool.loft(navy,[0,0,0],[
-      [-.54,.31,.13,0,.038,0x252933],[-.505,.31,.14,0,.038],
-      [-.36,.29,.15],[-.24,.29,.18],[-.12,.31,.17],[-.04,.32,.21],
-      [.12,.33,.21],[.25,.35,.18],[.32,.35,.2],[.44,.33,.19,0,0,0x535757],
-      [.48,.3,.19],[.49,.28,.17]
-    ],28,null,.074)
-    for(const side of [-1,1]){
-      wool.line(navy,[side*.29,.38,.07],[side*.32,-.16,.036],.095,.073,12)
-      wool.line(0x555d63,[side*.18,.47,.15],[.03,.22,.18],.027,.023,10)
-    }
+    layCoat(wool,navy)
     overcoat=wool.mesh(torso,material,'Overcoat')
     // He carries the same coat lashed behind his belt until it is needed.
     const bundle=new Batch()
@@ -4221,8 +4222,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     if(overcoat){
       overcoat.visible=cover>0
       rolledCoat.visible=!overcoat.visible && fall<.2
-      overcoat.scale.set(1,cover,.78)
-      overcoat.position.set(0,-.09-.42*(1-cover),.06+.12*(1-cover))
+      overcoat.scale.set(1,cover,1)
+      overcoat.position.set(0,-.03-.42*(1-cover),.012+.06*(1-cover))
     }
     let onBolt=0, fetchClip=0, seatClip=0
     if (prop) {

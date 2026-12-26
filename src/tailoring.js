@@ -247,6 +247,43 @@ export function coatRoll(batch,color){
   })
 }
 
+// The coat laid over Dong-wook. It sags between the ribs and knees, slides
+// down both flanks and gathers unevenly where it meets the ground.
+export function layCoat(batch,color){
+  const columns=36,rows=26
+  const surface=(x,y)=>{
+    const u=Math.min(1,Math.abs(x)/.33)
+    const chest=.215-.035*smooth(-y,-.2,.45)
+    const ridge=.018*bell((Math.abs(x)-.1)/.06)*smooth(-y,.05,.4)
+    const fold=.011*sin(17*x+7*y+2*sin(5*y))+.008*sin(31*x-9*y)*u+.007*sin(13*y+6*x)
+    return chest*Math.sqrt(Math.max(0,1-u**2.6))-.13*u**4+ridge+fold*(.45+.8*u)
+  }
+  use(batch,'wool',()=>{
+    const grid=Array.from({length:rows+1},(_,j)=>Array.from({length:columns+1},(_,i)=>{
+      const t=j/rows,u=i/columns*2-1
+      const x=u*(.33+.035*t+.012*sin(9*t+4*u))
+      const y=.45-1.03*t-.03*u*u*(1-t)+.014*sin(8*u)*t
+      const edge=i===0||i===columns||j===0||j===rows
+      const p=v(x,y,surface(x*.96,y)-(edge?.022:0))
+      const drop=surface(x*.96,y)-.5*(surface(x*.96+.03,y)+surface(x*.96-.03,y))
+      p.shade=Math.max(.5,Math.min(1.12,.95+17*drop))*(1-.25*Math.abs(u)**5)
+      return p
+    }))
+    sheet(batch,grid.reverse(),Array(rows).fill(color))
+    // Front opening, turned lapels and a flattened collar.
+    batch.binding(dye(color,.42),[.3,.2,.1,0,-.1,-.2,-.3,-.4,-.5,-.565].map((y,i)=>[.022+.006*sin(i*2),y,.004]),.009,surface)
+    for(const side of [-1,1]){
+      batch.binding(dye(color,1.32),[[side*.12,.425,.012],[side*.105,.36,.016,.075],[side*.075,.29,.015,.07],[side*.032,.2,.008,.02]],.07,surface)
+      batch.binding(dye(color,1.18),[[side*.03,.432,.018],[side*.08,.43,.02],[side*.145,.405,.014]],.055,surface)
+    }
+    for(const y of [.16,.04,-.08]) button(batch,.055,y,surface(.055,y)+.008,0x4b3c2c,.011)
+    // One empty sleeve lies across the chest, the other down the side.
+    batch.binding(dye(color,1.06),[[-.235,.335,.018,.12],[-.215,.24,.028,.125],[-.16,.15,.03,.12],[-.085,.075,.028,.112],[-.005,.015,.024,.105],[.045,-.02,.016,.1]],.11,surface)
+    batch.binding(dye(color,.5),[[.038,-.014,.021],[.05,-.024,.012]],.1,surface)
+    batch.binding(dye(color,1.04),[[.232,.33,.016,.115],[.25,.2,.024,.12],[.255,.06,.024,.115],[.25,-.09,.022,.108],[.243,-.19,.014,.1]],.11,surface)
+  })
+}
+
 // Soft caps are sculpted in head millimetres with the rest of the hair and
 // skin. The wool shares UV island 8, the peak island 9.
 export function softCap({grid,point,style,section}){
