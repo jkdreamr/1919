@@ -344,6 +344,8 @@ export class View {
     this.models={}
     this.injuryLevel={value:0}
     this.dampness={value:0}
+    // Months since the farm. Jun-seo's cuffs and knuckles carry them.
+    this.hardship={value:0}
     this.dynamicScale=1
     this.sampleTime=0
     this.frames=0
@@ -1428,6 +1430,7 @@ export class View {
   drawHands(kind,game,t){
     const {p}=game
     const pose=this.motion
+    this.hardship.value=this.index
     this.injuryLevel.value=this.options.reduced?0:clamp((100-p.hp)/55,0,1)
     if(!this.models[kind]){
       const m=hands(kind,this.tex.flag)
@@ -1456,6 +1459,7 @@ export class View {
         material.onBeforeCompile=shader=>{
           shader.uniforms.injuryLevel=this.injuryLevel
           shader.uniforms.dampness=this.dampness
+          shader.uniforms.hardship=this.hardship
           shader.uniforms.splatter={value:this.tex.stain}
           shader.uniforms.fiber={value:this.tex.grain}
           shader.uniforms.skinDetail={value:this.tex.skin}
@@ -1464,7 +1468,7 @@ export class View {
           shader.uniforms.wood={value:this.tex.timber}
           shader.vertexShader='attribute float surfaceType; varying float surfaceId; varying vec3 local;\n'+shader.vertexShader.replace('#include <begin_vertex>',
             '#include <begin_vertex>\nlocal=position; surfaceId=surfaceType;')
-          shader.fragmentShader='varying float surfaceId; varying vec3 local; uniform sampler2D fiber,wood,splatter,linen,weave,skinDetail; uniform float injuryLevel,dampness;\n'+shader.fragmentShader
+          shader.fragmentShader='varying float surfaceId; varying vec3 local; uniform sampler2D fiber,wood,splatter,linen,weave,skinDetail; uniform float injuryLevel,dampness,hardship;\n'+shader.fragmentShader
           shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
             #include <color_fragment>
             vec2 plane=vec2(local.x+local.y*.73,local.z+local.y*.45);
@@ -1490,7 +1494,19 @@ export class View {
                 diffuseColor.rgb*=vec3(1.22,1.24,1.27)+detail.b*vec3(1.04,1.54,1.78)*(1.-.76*nail);
                 diffuseColor.rgb+=pad*vec3(.041,.009,.006)+rim*vec3(.09,.032,.014);
                 diffuseColor.rgb*=1.-.12*damp;
+                // Wind-dried skin, then soot and earth worked into the folds.
+                float toil=smoothstep(.5,5.,hardship);
+                float grime=smoothstep(.47,.8,texture2D(linen,palm*1.7+.31).r+.35*(.5-detail.b));
+                diffuseColor.rgb*=1.-toil*(.07+.34*grime)*vec3(.82,1.,1.1)*(1.-.4*damp);
               }else{
+                // Undyed homespun until he leaves for Manchuria.
+                float woven=1.-step(3.5,hardship);
+                float coat=smoothstep(.002,.016,diffuseColor.b-diffuseColor.r);
+                float value=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+                vec3 homespun=vec3(5.9,4.95,3.62)*value*(1.-.11*hardship);
+                diffuseColor.rgb=mix(diffuseColor.rgb,homespun,woven*coat);
+                float soil=smoothstep(.5,.78,texture2D(linen,plane*.63+.17).r+.2*(fleck.r-.5));
+                diffuseColor.rgb*=1.-min(.42,.075*hardship)*soil*vec3(.8,1.,1.15);
                 vec3 thread=texture2D(linen,plane*2.7).rgb;
                 diffuseColor.rgb*=.12+1.17*thread+.22*fleck;
                 diffuseColor.rgb*=1.-damp*(.54-.21*fleck.r);

@@ -41,7 +41,6 @@ function collar(batch,color,rows,{gap,spread=0,drop=.03,lean=0}){
       y-drop*front+.006*(1-front)+.002*sin(a*3+1),
       (depth+roll)*cos(a)+lean*front*outer)
     p.shade=shade*(.94+.06*cos(a*7+j))
-    p.pattern=[a/PI-1,.03*j,2]
     return p
   }))
   sheet(batch,points,rows.map(([,,,shade=1])=>dye(color,mix(1,shade,.35))))
@@ -142,8 +141,7 @@ function mentorJacket(batch,style,surface){
       pocket(batch,coat,side*.105,.372,.094,.088,surface,side+2)
       pocket(batch,coat,side*.122,.082,.118,.128,surface,side+4)
       // The yoke seam runs over the shoulder blade and the armhole.
-      batch.binding(dye(coat,.62),[[side*.045,.462,.003],[side*.09,.449,.003],[side*.14,.437,.003],[side*.182,.43,.003]],.005,surface)
-      batch.binding(dye(coat,.6),[[side*.05,.43,-.003],[side*.11,.425,-.003],[side*.17,.42,-.003]],.006,surface,true)
+      batch.binding(dye(coat,.76),[[side*.045,.462,.003],[side*.09,.449,.003],[side*.14,.437,.003],[side*.182,.43,.003]],.005,surface)
     }
     patch(batch,dye(coat,1.24),.148,.262,.056,.062,surface,1)
     mend(batch,Array.from({length:7},(_,i)=>[-.075-.011*i,.452-.007*i,.35]),surface)
@@ -153,7 +151,7 @@ function mentorJacket(batch,style,surface){
   collar(batch,0xcdbd9b,[[.098,.09,.518,.8],[.096,.089,.53,1],[.086,.08,.566,1.05],
     [.082,.076,.571,1.1],[.08,.074,.56,.7],[.084,.077,.516,.5]],{gap:.27,spread:.012,drop:.052,lean:.018})
   // The undershirt closes the throat behind both collars.
-  batch.binding(0xb7a684,[[0,.49,.112],[0,.47,.124],[0,.452,.13]],.07)
+  collar(batch,0xb0a07f,[[.12,.108,.482],[.1,.092,.51],[.088,.08,.53,.8]],{gap:.004,drop:.05})
 }
 
 // Dong-wook's cotton tunic is lighter, belted and worn untucked.
@@ -162,7 +160,7 @@ function leeTunic(batch,style,surface){
   buttons(batch,coat,.004,[.452,.392,.332,.272,.212,.152],surface,0x4c4038)
   pocket(batch,coat,-.1,.36,.083,.08,surface,5,false)
   for(const side of [-1,1]){
-    batch.binding(dye(coat,.6),[[side*.05,.466,.003],[side*.1,.455,.003],[side*.15,.442,.003],[side*.185,.43,.003]],.005,surface)
+    batch.binding(dye(coat,.76),[[side*.05,.466,.003],[side*.1,.455,.003],[side*.15,.442,.003],[side*.185,.43,.003]],.005,surface)
     batch.binding(dye(coat,.55),[[side*.155,.02,.003],[side*.158,-.05,.004],[side*.16,-.122,.005]],.006,surface)
   }
   mend(batch,Array.from({length:6},(_,i)=>[.118+.003*i,.215-.011*i,1.4]),surface,0xc7b48b)
@@ -170,7 +168,7 @@ function leeTunic(batch,style,surface){
     [.09,.082,.545,.6],[.096,.086,.5,.45]],{gap:.24,spread:.005,drop:.036,lean:.006})
   collar(batch,0xd6c9aa,[[.093,.085,.52,.8],[.09,.083,.54,1],[.084,.078,.563,1.05],
     [.08,.075,.565,1.1],[.079,.073,.55,.7]],{gap:.3,spread:.006,drop:.03,lean:.006})
-  batch.binding(0xc7b996,[[0,.5,.1],[0,.482,.112],[0,.466,.122]],.05)
+  collar(batch,0xc0b08f,[[.116,.104,.488],[.098,.09,.515],[.087,.08,.535,.8]],{gap:.004,drop:.042})
   belt(batch,.214,.157,.082,surface)
 }
 
@@ -245,7 +243,7 @@ export function coatRoll(batch,color){
     ],16,axis,.05)
   })
   use(batch,'leather',()=>{
-    for(const side of [-1,1]) batch.loft(0x5a3b27,[side*.1,.262,-.192],[[-.009,.05,.052],[-.007,.054,.056],[.007,.054,.056],[.009,.05,.052]],14,axis)
+    for(const side of [-1,1]) batch.loft(0x5a3b27,[side*.1,.262,-.192],[[-.009,.046,.048],[-.007,.0515,.0535],[.007,.0515,.0535],[.009,.046,.048]],14,axis)
   })
 }
 
@@ -276,20 +274,20 @@ export function softCap({grid,point,style,section}){
     const at=base(a)
     const [radius,rise,shade]=rows[j]
     const crown=smooth(j,4,7)
-    const seam=Math.abs(cos(4*a+.2))**18*crown*(1-smooth(j,last-2,last))
+    const seam=Math.abs(cos(4*a+.2))**10*crown*(1-smooth(j,last-2,last))
     const fold=crown*(1-smooth(j,last-3,last))*(work?1:.4)
-    const drape=sin(3*a+phase)+.6*sin(7*a-phase*2)
-    const spread=radius+fold*(.018*drape)-.034*seam+.05*fold*Math.max(0,-cos(a))*lean
-    let y=at.y-(1-.62*crown)*0+rise-crown*.52*(at.y-181)+fold*2.6*drape-1.6*seam
+    const drape=sin(3*a+phase)+.7*sin(5*a-phase*2+j*.35)+.45*sin(11*a+j*.6)
+    const spread=radius+fold*(.021*drape)-.009*seam+.05*fold*Math.max(0,-cos(a))*lean
+    let y=at.y-(1-.62*crown)*0+rise-crown*.52*(at.y-181)+fold*3.4*drape-1.1*seam
     // The crown slumps toward the low side of the cant and over the peak.
     y+=crown*lean*(-7*cos(a)*Math.min(1,radius)-9*cant*7*sin(a)*Math.min(1,radius))
     const x=at.x*spread+crown*lean*(9*Math.sign(cant||1)*(.4+Math.abs(cant)*4))
     y+=cant*x*.5
-    const tone=wool.clone().multiplyScalar(shade*(1-.34*seam)*(1+.06*drape*fold))
+    const tone=wool.clone().multiplyScalar(shade*(1-.42*seam**3)*(1+.06*drape*fold))
     point(x,y,at.z*spread+crown*3*lean,tone,null,[8+t,j/last])
   })
   // A stitched cloth peak, thick at the rim and bowed over the brow.
-  const reach=work?45:41
+  const reach=work?63:47
   const hard=!work
   const cloth=hard?new THREE.Color(0x2a221e):wool.clone().multiplyScalar(.96)
   grid(24,9,(t,r,i,j)=>{
@@ -301,7 +299,7 @@ export function softCap({grid,point,style,section}){
     const length=reach*Math.max(.02,1-u*u*u*u)**.55*(1-.18*u*u)
     const x=at.x*1.045+u*out*length*.23
     const z=at.z*1.045+out*length*(1-.13*u*u)
-    const y=at.y+4-out*(11+4*u*u)-7*out*u*u-(under?3.4:0)+(j===5?-1.6:0)+cant*x*.5
+    const y=at.y+4-out*(work?17:12+4*u*u)-7*out*u*u-(under?3.4:0)+(j===5?-1.6:0)+cant*x*.5
     const edge=j===5||j===4
     const tone=(under?shadow:cloth).clone().multiplyScalar(edge&&!hard?1.2:1-.18*(1-out)*Number(!under))
     point(x,y,z,tone,null,[hard?9.5:9+t*.3,out])
@@ -339,7 +337,7 @@ export function looseHair({grid,point,style,section,locks}){
     // Brushed back over the ears, longer at the collar.
     for(const side of [-1,1]) for(let k=0;k<26;k++){
       const t=k/25
-      lock(side*(1.13+.75*t),184-12*t+5*n(k),mix(37,60,t)+17*n(k+3),6+3*n(k+7),side*(.17+.2*n(k+5)),2.2+2.5*n(k+1),k+side)
+      lock(side*(1.02+.86*t),184-12*t+5*n(k),mix(37,60,t)+17*n(k+3),6+3*n(k+7),side*(.17+.2*n(k+5)),2.2+2.5*n(k+1),k+side)
     }
     for(let k=0;k<30;k++) lock(PI+(k/29-.5)*2.5,162+6*n(k),62+24*n(k+4),8,.09*sin(k*3),3+3*n(k),k+60)
     return
@@ -366,7 +364,7 @@ export function looseHair({grid,point,style,section,locks}){
 export function greyWhiskers({grid,point,feature}){
   const hair=(x0,y0,dx,dy,length,seed,upper)=>{
     const edge=feature(Math.asin(x0/98),y0,upper)
-    const tint=new THREE.Color(0x4a4039).lerp(new THREE.Color(0xb1a99d),.15+.75*sin(seed*7.7)**2)
+    const tint=new THREE.Color(0x4a4039).lerp(new THREE.Color(0xb9b1a5),.38+.6*sin(seed*7.7)**2)
     grid(1,3,(t,r)=>{
       const w=(t-.5)*1.5*(1-r*.85)
       point(edge.x+dx*length*r+w*dy,edge.y+dy*length*r+w*Math.abs(dx),edge.z+.5+2.6*sin(PI*(.2+.6*r)),

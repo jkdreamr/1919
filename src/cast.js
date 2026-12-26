@@ -340,18 +340,18 @@ function rig(name, firstPerson = false) {
 // Keep a small stock of cuts for the scene's shared jacket and sleeve
 // buffers. The face, headcloth and set of the cap vary independently.
 const fieldCoats = [
-  {coat:0x857b52, strap:0x492f25, bag:0x79573a, pack:true, wear:.48},
-  {coat:0x726c48, strap:0x382723, bag:0x59432e, wear:.26},
-  {coat:0x807548, strap:0x5e3f2b, bag:0x897451, pack:true, roll:0x938870, wear:.85},
-  {coat:0x988b65, strap:0x99805b, bag:0x67513d, wear:1},
-  {coat:0x706744, strap:0x412924, bag:0x846945, pack:true, wear:.63}
+  {coat:0x8a7650, strap:0x492f25, bag:0x79573a, pack:true, wear:.48},
+  {coat:0x78694a, strap:0x382723, bag:0x59432e, wear:.26},
+  {coat:0x86724a, strap:0x5e3f2b, bag:0x897451, pack:true, roll:0x938870, wear:.85},
+  {coat:0x9a8762, strap:0x99805b, bag:0x67513d, wear:1},
+  {coat:0x756545, strap:0x412924, bag:0x846945, pack:true, wear:.63}
 ]
 const resistanceCoats = [
-  {coat:0x536568, scarf:0x839e9c, strap:0x614331, bag:0x89735a, wear:.62},
-  {coat:0x747363, scarf:0x455e70, strap:0x49372d, bag:0x5f4d3e, roll:0xb3a584, wear:.81},
-  {coat:0x43505b, scarf:0x64848d, strap:0x876345, bag:0x89765c, pack:true, wear:.36},
-  {coat:0x8c806a, scarf:0x506a79, strap:0x543323, bag:0x725431, wear:1},
-  {coat:0x5c6053, scarf:0x95aba9, strap:0x675642, bag:0x626252, roll:0x79644d, wear:.59}
+  {coat:0x5f6059, scarf:0x839e9c, strap:0x614331, bag:0x89735a, wear:.62},
+  {coat:0x77705d, scarf:0x455e70, strap:0x49372d, bag:0x5f4d3e, roll:0xb3a584, wear:.81},
+  {coat:0x4e4f4f, scarf:0x64848d, strap:0x876345, bag:0x89765c, pack:true, wear:.36},
+  {coat:0x8c7d64, scarf:0x506a79, strap:0x543323, bag:0x725431, wear:1},
+  {coat:0x645f4e, scarf:0x95aba9, strap:0x675642, bag:0x626252, roll:0x79644d, wear:.59}
 ]
 
 function wardrobe(role, seed) {
@@ -387,7 +387,7 @@ function wardrobe(role, seed) {
     sister: [0xf7d48d, 0x995161, 0x2a6468],
     friend: [0xdedcc9, 0x3b4958, 0x2a4e5c],
     mentor: [0x6f5139, 0x3f3a37, 0x997244],
-    lee: [0x626b73, 0x4b4644, 0xb47a43],
+    lee: [0x605f5e, 0x4b4541, 0xb47a43],
     ally: [kit?.coat, rankIndex%2 ? 0x544d43 : 0x41454a, kit?.scarf],
     enemy: [kit?.coat, rankIndex%2 ? 0x756a51 : 0x605b40, 0x952c27],
     general: [0x494a3d, 0x373932, 0xa83426],
@@ -420,8 +420,8 @@ function wardrobe(role, seed) {
   if(role==='mentor' || role==='lee'){
     const senior=role==='mentor'
     Object.assign(style,{cap:'work',tunic:true,wear:senior?.7:.48,puttees:senior?0x86694a:0x8f7a5b,
-      capDye:senior?0x5c4433:0x67686a,cant:senior?-.05:.13,portrait:senior?13:12,grey:senior})
-    if(senior) Object.assign(style,{jaw:1.02,nose:1.1,brow:1.04,lips:.0245})
+      capDye:senior?0x5c4433:0x5e5a57,cant:senior?-.05:.13,portrait:senior?13:12,grey:senior})
+    if(senior) Object.assign(style,{jaw:1.02,nose:1.1,brow:1.04,lips:.0245,stubble:.17})
     else Object.assign(style,{hair:0x1c181a,jaw:.93,nose:.98,lips:.0262,eyeGap:.0378})
   }
   if(fighter){
@@ -429,7 +429,7 @@ function wardrobe(role, seed) {
     // crossed farm jacket and neckcloth they left home in.
     style.tunic = rankIndex!==1 && rankIndex!==3
     style.cap = 'field'
-    style.capDye = new THREE.Color(kit.coat).lerp(new THREE.Color(0x3c434b),.42).getHex()
+    style.capDye = new THREE.Color(kit.coat).lerp(new THREE.Color(0x45433f),.45).getHex()
     style.puttees = [0x9b8d73,0xa99b82,0x8a7a60,0xb3a78f,0x7a6a52][rankIndex]
     style.portrait = [10,14,9,15,11,10,14][serial%7]
     style.wrap = serial%4===0
@@ -640,7 +640,7 @@ function headShape(style) {
       -1.7*spot(21,96,3.9,7)-3.5*spot(11.1,90.4+.16*u,4.4,2.65)
       +6.5*cheek-8.4*orbit+4.6*spot(34,155,28,10)+1.95*spot(38,128,21,6)
       +7.8*spot(0,67,32,21)+1.5*spot(5,79,3.3,7)-2.5*spot(0,43,19,7)
-      +4.7*spot(0,25,27,13)-fold*(young?.25:mature?2.1:1.25)
+      +(skirt||young?4.7:9.2)*spot(0,25,25,14)-fold*(young?.25:role==='mentor'?3.1:mature?2.1:1.25)
       +(7*fullness-2.1)*spot(63,78,26,26)-2.3*spot(29,59,7.4,8)
   }
   // Reuse the four weights across disjoint regions: jaw / -corneal row,
@@ -2201,6 +2201,12 @@ function sleeveShape(material,style,side,cache) {
   })
   sleeve.finish=finish.cotton
   if(companion) sleeve.loft(0xcbbd9f,[0,-.31,0],[[-.268,.037,.041],[-.267,.043,.046],[-.25,.045,.048]],12)
+  if(role==='lee'||style.skirt||style.young) for(let i=0;i<sleeve.positions.length;i+=3){
+    // Narrower shoulders under his close tunic, and for women and children.
+    const slim=1-(style.young?.2:style.skirt?.14:.1)*smooth(-sleeve.positions[i+1],-.02,.06)
+    sleeve.positions[i]*=slim
+    sleeve.positions[i+2]*=slim
+  }
   if(style.kit||style.wear) fieldWear(sleeve,style.kit?.wear??style.wear,'sleeve')
   const fabric=sleeve.geometry(material,'Sleeve')
   const firstFinger=fabric.attributes.position.count
@@ -2243,7 +2249,7 @@ function dressArm(torso,material,style,side,cache){
   lower.name='Cuff'
   torso.add(upper,lower)
   const striped=role==='sister'
-  const key=['arm',side,coat,skin,guard||striped?trim:0,guard,armed,striped,style.tunic,role==='mentor'].join()
+  const key=['arm',side,coat,skin,guard||striped?trim:0,guard,armed,striped,style.tunic,role==='mentor',style.young,style.skirt].join()
   const geometry=pattern(cache,key,()=>sleeveShape(material,style,side,cache))
   const arm=attach(torso,material,'Sleeve',geometry)
   arm.position.copy(upper.position)
@@ -3145,7 +3151,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           if(cut>.5 && cut<1.5 && clothReady){
             vec3 cloth=texture2D(panels,panel.xy*.5,-.24).rgb;
             foldNormal=(cloth.rg-.5)*1.64;
-            diffuseColor.rgb*=clamp(.96+1.59*(cloth.b-.662),.37,1.18);
+            // Trouser creases are broader and shallower than a pressed sleeve.
+            float depth=panel.x>1.&&panel.y<1.?.82:1.59;
+            diffuseColor.rgb*=clamp(.96+depth*(cloth.b-.662),.37,1.18);
           }else if(cut>1.5 && hard<.5){
             float u=abs(panel.x);
             float hem=1.-smoothstep(.015,.12,abs(u-.83));
@@ -3498,7 +3506,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           vec2 fine=vec2(headPoint.x+.6*headPoint.z,headPoint.y*1.1-.8*headPoint.z);
           float fuzz=texture2D(weave,fine*7.1).g;
           float nap=texture2D(weave,fine*1.7+.3).r;
-          diffuseColor.rgb*=1.+cloth*(.95*(fuzz-.66)+.7*(nap-.66));
+          diffuseColor.rgb*=1.+cloth*(1.5*(fuzz-.66)+1.15*(nap-.66));
         }
         float across=portraitUV.x<8.6?portraitUV.y:.5;
         float line=1.-smoothstep(.006,.012,abs(across-.235));
