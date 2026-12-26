@@ -233,6 +233,10 @@ export class Battle {
   refill(){
     if(!props[this.kind]||this.reload||this.swap||this.handsBusy||this.ammo[this.kind]===props[this.kind].capacity) return
     this.reload=.001
+    // If R arrives during extraction, finish that stroke and load directly
+    // into the open action instead of closing and reopening the bolt.
+    this.loadOnStroke=this.kind==='long' && this.p.shotKind==='long' &&
+      this.clock-this.p.shotAt<.31
     this.quickStart=0
     this.quickAttempt=false
     this.emit('reload')
@@ -361,9 +365,11 @@ export class Battle {
     p.cooldown=spec.delay
     p.fire=1
     p.shotAt=this.clock
+    p.shotKind=this.kind
     this.shots++
     const brace=1-.29*p.aim-.16*p.crouch-.21*p.cover*p.aim
-    this.kick=(this.kind==='long'?.064:.036)*brace
+    p.brace=brace
+    this.kick=0
     this.warnBystanders(p,end)
     this.report=point(p.x,p.d)
     for(const a of this.alive){
@@ -649,7 +655,14 @@ export class Battle {
     if(this.sinceHit>4.4 && !this.pursuit) p.hp=Math.min(100,p.hp+dt*12)
     p.cooldown-=dt
     p.fire=Math.max(0,p.fire-dt*5)
-    this.kick*=Math.exp(-dt*10)
+    // Sample the impulse on the shot clock. A short rise, shoulder catch
+    // and damped return leave the mouse angles and the next shot exact.
+    if(p.shotAt!=null){
+      const rifle=p.shotKind==='long'
+      const age=(this.clock-p.shotAt)/(rifle?.34:.21)
+      this.kick=age>=1?0:p.brace*(rifle?.052:.029)*
+        (1-Math.exp(-age*27))*(1-age)**3*Math.cos(age*3.9)
+    }
     const smooth=1-Math.exp(-dt*14)
     // Let the stock trail a fast turn, then settle back onto the sight line.
     const turn=p.yaw-(this.lastYaw??p.yaw)

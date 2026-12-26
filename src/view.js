@@ -1441,8 +1441,11 @@ export class View {
       unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),
       lift:game.flagLift||game.signalTime||0,walk:pose.walk,crouch:p.crouch,aim:p.aim,
       fire:p.fire,reload:pose.reload,sprint:p.sprint,swap:pose.swap,
-      roundCount:6-game.ammo.long,
-      cycleBolt:kind==='long' && p.shotAt!=null?clamp((game.clock-p.shotAt-.08)/.45,0,1):0,
+      roundCount:6-game.ammo.long,empty:game.ammo[kind]===0,
+      cycleBolt:kind==='long' && p.shotKind==='long'?clamp((game.clock-p.shotAt-.05)/.48,0,1):0,
+      loadOnStroke:game.loadOnStroke && !!pose.reload,
+      shotAge:p.shotKind===kind?game.clock-p.shotAt:Infinity,
+      shot:game.shots,brace:p.brace,still:this.options.still,
       pace:p.pace,lean:this.options.still?0:p.lean,slide:pose.slide,landing:pose.landing
     })
     if(model.userData.flash){

@@ -4287,7 +4287,7 @@ const longEnd = .694, shortEnd = .328
 
 import {
   weaponParts, weaponMesh, finishMap, rifleSight, pistolSight,
-  fitHands, workRifle, workPistol, ejectCase
+  fitHands, workRifle, workPistol, caseFlight
 } from './heldWeapons.js'
 
 class WeaponBatch extends Batch {
@@ -4828,17 +4828,18 @@ export function hands(kind,flag) {
     right.position.set(.069,-.05,.024)
     right.rotation.set(-.13,.071,-.284)
   }else fitHands(left,right,long)
+  const eject=gift?null:caseFlight(casing,long,item,moving)
 
   root.userData.pose = ({
     time = 0, walk = 0, aim = 0, fire = 0, reload = 0, sprint = 0, swap = 0,
-    pace=time*8.3, lean=0, landing=0, slide=0, cycleBolt=0, roundCount=reload ? 6 : 0
+    pace=time*8.3, lean=0, landing=0, slide=0, cycleBolt=0, roundCount=reload ? 6 : 0,
+    shotAge=fire?(1-fire)*.2:Infinity, shot=0, brace=1, empty=false, loadOnStroke=false, still=false
   } = {}) => {
     const bob = sin(pace-.21) * walk
     const breath = sin(time * 2.31)
     const lift = sin(PI * reload)
     const turn = sin(tau * reload) * lift
     const ease = 1 - aim
-    const kick = gift ? 0 : fire
     const sway = ease * (.005 * sin(time * 1.47) + bob * (.012 + .011 * sprint) - .012*lean)
     const rise = ease * (.004 * breath - cos(2*pace-.6)*walk*.009 - .038*landing)
     if(gift){
@@ -4851,9 +4852,19 @@ export function hands(kind,flag) {
       left.rotation.set(-.137+.25*lift,-.113+.248*turn,.284-.36*lift)
       return
     }
-    if(long) workRifle(moving,rounds,left,right,cycleBolt,reload,roundCount)
-    else workPistol(moving,rounds,left,right,kick,reload)
-    ejectCase(casing,long,moving,cycleBolt,kick)
+    let cycling=0
+    if(long) cycling=workRifle(moving,rounds,left,right,cycleBolt,reload,roundCount,loadOnStroke)
+    else workPistol(moving,rounds,left,right,shotAge,reload,empty)
+    // The butt hits the shoulder before the muzzle climbs. The lighter
+    // pistol snaps over the wrists and dips as the slide returns.
+    const force=(still?.18:1)*brace
+    const setback=force*smooth(shotAge,0,.021)*(1-smooth(shotAge,.021,long?.146:.091))
+    const flip=smooth(shotAge,0,long?.051:.043)*(1-smooth(shotAge,.051,long?.191:.136))
+    const catchUp=smooth(shotAge,.081,.15)*(1-smooth(shotAge,.15,long?.278:.213))
+    const kick=force*(flip-.103*catchUp)
+    const work=cycling*(1-lift)*(still?.22:1)
+    const stroke=long?(moving.position.z+.049)/.082:0
+    const twist=kick*Math.sin(shot*2.4)
 
     // Place both iron sights just below the centre dot at full aim.
     // Cancel roll there so striding doesn't sweep the post off target.
@@ -4862,16 +4873,18 @@ export function hands(kind,flag) {
     const sight=long?rifleSight:pistolSight
     const y=(long?-.144:-.117)*ease-(sight+depth*clearance)*aim
     item.position.set(
-      (long?.167:.136)*ease+sway-(long?.066:.087)*lift+.039*sprint,
-      y+rise-(long?.132:.079)*sprint+(long?.029:.052)*lift-.99*swap+.016*kick,
-      -depth+(long?.02:-.058)*lift+.049*kick
+      (long?.167:.136)*ease+sway-(long?.066:.087)*lift+.039*sprint+.017*work,
+      y+rise-(long?.132:.079)*sprint+(long?.029:.076)*lift-.99*swap+.008*kick-.028*work,
+      -depth+(long?.02:-.091)*lift+(long?.054:.028)*setback+.018*stroke*work
     )
     item.rotation.set(
-      ((long?.085:.115)+.009*breath)*ease-clearance*aim+(long?.108:.124)*kick+
-        (long?.059:.054)*lift-(long?.279:.208)*sprint-.584*swap,
-      (long?.185:.232)*ease+sway*.75+.37*sprint+(long?.358:-.89)*lift,
-      (-.073+.03*bob)*ease+.044*kick+(long?.42:-.58)*lift-.201*sprint+.075*turn+.45*slide*ease
+      ((long?.085:.115)+.009*breath)*ease-clearance*aim+(long?.124:.175)*kick+
+        (long?.059:.054)*lift-(long?.279:.208)*sprint-.584*swap-(.025+.024*stroke)*work,
+      (long?.185:.232)*ease+sway*.75+.37*sprint+(long?.358:-.93)*lift+.039*work+.012*twist,
+      (-.073+.03*bob)*ease+.042*kick+.021*twist+(long?.42:-.73)*lift-.201*sprint+
+        .075*turn+.45*slide*ease+(.084+.075*stroke)*work
     )
+    eject(shotAge,shot)
   }
   root.userData.pose()
   return root

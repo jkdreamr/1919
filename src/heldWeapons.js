@@ -442,17 +442,36 @@ export function weaponParts(Batch,long,end){
   return {body,action,ammo,spent}
 }
 
-// Run off the existing firing clocks. The case follows the opening action
-// until released, then spins out to the right, clear of the sight line.
-export function ejectCase(spent,long,action,cycle,fire){
-  const phase=long ? (cycle-.43)/.55 : (.82-fire)/.82
-  spent.visible=long ? cycle>.23 && phase<1 : fire>0 && fire<.9
-  if(!spent.visible) return
-  const t=Math.max(0,phase)
-  const chamber=action.position.z-(long ? .119 : .162)
-  const release=long ? -.087 : -.113
-  spent.position.set(.82*t,.007+.65*t-.39*t*t,(phase<0?chamber:release)+.15*t)
-  spent.rotation.set(-2.2*t,11*t,4*t)
+// Extract in the chamber, then follow a ballistic arc in view space.
+// The spent case must not go back down with the bolt or slide.
+export function caseFlight(spent,long,item,action){
+  const port=new T.Vector3()
+  item.parent.add(spent)
+  let previous=-1
+  return (age,shot)=>{
+    const t=age-(long?.28:.033)
+    spent.visible=t>(long?-.078:-.024) && t<(long?.34:.2)
+    if(!spent.visible){
+      previous=-1
+      return
+    }
+    if(previous!==shot || t<=0){
+      const z=t<0?action.position.z-(long?.119:.162):long?-.086:-.113
+      item.updateMatrix()
+      port.set(.006,.007,z).applyMatrix4(item.matrix)
+      if(t>=0) previous=shot
+    }
+    spent.position.copy(port)
+    if(t<0){
+      spent.quaternion.copy(item.quaternion)
+      return
+    }
+    const spin=Math.sin(shot*2.4)
+    spent.position.x+=(long?1.93:2.32)*t
+    spent.position.y+=(1.76+.24*spin-4.905*t)*t
+    spent.position.z+=(.47+.13*spin)*t
+    spent.rotation.set(-14*t,(36+8*spin)*t,22*t)
+  }
 }
 
 // Fit only the two weapon-specific clones. The skin shader reads local
@@ -499,54 +518,69 @@ export function fitHands(left,right,long){
   support.computeVertexNormals()
 }
 
-export function workRifle(bolt,rounds,left,right,cycle,reload,count){
-  // Leave the action open from the last shot through the automatic refill.
-  // A manual refill can also start while the bolt is still travelling.
-  const empty=count===6
-  const lift=smooth(cycle,0,.19)-(empty ? 0 : smooth(cycle,.79,1))
-  const travel=smooth(cycle,.23,.45)-(empty ? 0 : smooth(cycle,.58,.81))
-  const reach=Math.max(lift,smooth(reload,0,.19))-smooth(reload,.79,1)
-  const pull=Math.max(travel,smooth(reload,.1,.25))-smooth(reload,.68,.84)
-  const angle=.65*reach
-  bolt.position.set(0,0,-.049+.082*pull)
+export function workRifle(bolt,rounds,left,right,cycle,reload,count,loadOnStroke=false){
+  // Grip, unlock, hit the rear stop, feed, cam down, then release. The
+  // wrist rides the knob for the entire time the metal is moving.
+  const open=count===6 || loadOnStroke
+  const stroke=open?Math.min(.5,cycle):cycle
+  const grip=smooth(stroke,0,.14)-smooth(stroke,.87,1)
+  const lift=smooth(stroke,.14,.30)-smooth(stroke,.73,.87)
+  const pull=smooth(stroke,.30,.48)-smooth(stroke,.55,.73)
+  const reach=Math.max(grip,smooth(reload,0,.08))*(1-smooth(reload,.91,1))
+  const unlock=Math.max(lift,smooth(reload,.08,.15))*(1-smooth(reload,.84,.91))
+  const travel=Math.max(pull,smooth(reload,.15,.24))*(1-smooth(reload,.72,.84))
+  const angle=1.04*unlock
+  bolt.position.set(0,0,-.049+.082*travel)
   bolt.rotation.z=angle
-  // Rotate the contact point round the bolt axis with the handle.
   const x=.067*Math.cos(angle)+.024*Math.sin(angle)
   const y=.067*Math.sin(angle)-.024*Math.cos(angle)
   const arc=4*reach*(1-reach)
-  right.position.set(lerp(.021,x+.025,reach)+.032*arc,lerp(-.037,y+.012,reach),
-    lerp(.036,bolt.position.z+.023,reach))
-  right.rotation.set(-.265+.225*reach,.07,-.10+.21*reach)
+  right.position.set(lerp(.021,x+.025,reach)+.027*arc,
+    lerp(-.037,y+.012,reach)+.016*arc,lerp(.036,bolt.position.z+.023,reach))
+  right.rotation.set(-.265+.225*reach,.07-.08*travel,-.10+.14*reach+.18*unlock)
   left.position.set(-.042,-.036,-.349)
   left.rotation.set(-.06,-.09,.69)
 
-  const loading=smooth(reload,.23,.34)-smooth(reload,.59,.70)
-  // Keep the top cartridge in the open receiver until the bolt covers it.
-  rounds.visible=reload>=.34 && reload<.84 && count>0
-  if(!loading&&!rounds.visible) return
-  const approach=1-smooth(reload,.34,.46)
-  const press=smooth(reload,.46,.59)
-  const depth=.011*count
-  rounds.geometry.setDrawRange(0,rounds.geometry.attributes.position.count/6*count)
-  rounds.position.set(.47*approach,.022+.13*approach-(depth+.010)*press,-.114+.173*approach)
-  right.position.x=lerp(right.position.x,rounds.position.x+.050-.004*press,loading)
-  right.position.y=lerp(right.position.y,rounds.position.y+depth+.011+.008*press,loading)
-  right.position.z=lerp(right.position.z,rounds.position.z+.010,loading)
-  right.rotation.z+=(.49+.19*press)*loading
+  // Retrieve at the chest, lift the column over the receiver, seat with
+  // the thumb and clear the chamber before the forward stroke.
+  const fetch=smooth(reload,.24,.35)
+  const present=smooth(reload,.35,.48)
+  const loading=fetch-smooth(reload,.62,.72)
+  const press=smooth(reload,.49,.61)
+  rounds.visible=reload>=.35 && reload<.84 && count>0
+  if(loading || rounds.visible){
+    const away=1-present
+    const depth=.011*count
+    const lead=.5*away
+    const arc=.13*Math.sin(Math.PI*present)
+    rounds.geometry.setDrawRange(0,rounds.geometry.attributes.position.count/6*count)
+    rounds.position.set(lead,.022+arc-.29*away*away-(depth+.010)*press,-.114+.27*away)
+    const carry=.05-.004*press
+    right.position.x=lerp(right.position.x,lead+carry,loading)
+    right.position.y=lerp(right.position.y,rounds.position.y+depth+.011+.008*press,loading)
+    right.position.z=lerp(right.position.z,rounds.position.z+.010,loading)
+    right.rotation.z+=(.49+.19*press)*loading
+  }
+  return reach
 }
 
-export function workPistol(slide,mag,left,right,fire,reload){
+export function workPistol(slide,mag,left,right,age,reload,empty){
   right.position.set(.02,-.050,-.112)
   right.rotation.set(-.08,.02,-.05)
-  // Withdraw, exchange below frame, and seat. The hand travels along
-  // the grip with the magazine through both halves of the stroke.
-  const hold=smooth(reload,.03,.22)-smooth(reload,.74,.98)
-  const out=smooth(reload,.21,.42)-smooth(reload,.48,.72)
-  const away=smooth(out,.51,1)
-  mag.position.set(-.077*away,-.153-.25*out-.096*away,-.101+.058*out+.086*away)
+  const hold=smooth(reload,.03,.19)-smooth(reload,.76,.98)
+  const withdraw=smooth(reload,.19,.36)
+  const insert=smooth(reload,.54,.73)
+  const out=withdraw-insert
+  const away=smooth(reload,.34,.45)-smooth(reload,.45,.56)
+  const seat=smooth(reload,.73,.77)-smooth(reload,.77,.82)
+  // Keep the magazine on the axis of the well until the feed lips clear.
+  mag.position.set(-.12*away,-.153-.143*out-.24*away,-.101+.033*out+.083*away)
+  mag.rotation.z=-.26*away
   left.position.set(lerp(-.046,mag.position.x-.023,hold),
-    lerp(-.065,mag.position.y+.020,hold),lerp(-.129,mag.position.z+.004,hold))
-  left.rotation.set(-.2,-.16+.1*hold,.23-.15*hold)
-  const stroke=smooth(fire,.44,.83)*(1-smooth(fire,.9,1))
-  slide.position.z=.049*stroke
+    lerp(-.065,mag.position.y+.020+.009*seat,hold),lerp(-.129,mag.position.z+.004,hold))
+  left.rotation.set(-.2+.16*out,-.16+.1*hold,.23-.15*hold-.26*away)
+  // A dry pistol locks back until the fresh magazine is home.
+  const stroke=smooth(age,0,.033)*(1-smooth(age,.041,.087))
+  const locked=empty?smooth(age,0,.033)*(1-smooth(reload,.8,.85)):0
+  slide.position.z=.049*Math.max(stroke,locked)
 }
