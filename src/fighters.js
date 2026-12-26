@@ -257,6 +257,23 @@ function react(game,a){
   }
 }
 
+// A remembered shot can otherwise hold the rifle up after the road
+// clears. A squad order still determines where the conversation happens.
+function attendExchange(game,a,dt){
+  if((a.role!=='mentor' && a.role!=='lee') || !campBeat(game)) return false
+  const {p}=game
+  a.mind.step=null
+  if(!a.mind.post && distance(a,p)>=5){
+    regroup(game,a,dt,p)
+    return true
+  }
+  const other=a.role==='mentor'?game.tags.lee:game.tags.mentor
+  const facing=bearing(a,p)
+  const delta=bearing(a,other)-facing
+  a.yaw=facing+.32*Math.atan2(Math.sin(delta),Math.cos(delta))
+  return true
+}
+
 // Keep the assignment through loss of contact and while reloading.
 // A move order temporarily overrides escort and sentry duties.
 function holdPost(game,a,dt){
@@ -272,6 +289,7 @@ function holdPost(game,a,dt){
     return true
   }
   if(target) return false
+  if(attendExchange(game,a,dt)) return true
   const lookout=clock<m.alertUntil?m.sound:clock<m.seenUntil?m.lastSeen:null
   const yaw=lookout?bearing(a,lookout):m.watch+1.2*Math.sin(clock*.63+a.seed)
   const turn=yaw-a.yaw
@@ -340,19 +358,7 @@ export function maneuver(game,a,dt){
     }
   }
   if(!target){
-    // The last contact leaves a search point for several seconds. Once
-    // the road is clear, turn back to the listener for the exchange.
-    if(!post && (a.role==='mentor'||a.role==='lee') && campBeat(game)){
-      m.step=null
-      if(distance(a,p)>=5) regroup(game,a,dt,p)
-      else{
-        const other=a.role==='mentor'?game.tags.lee:game.tags.mentor
-        const facing=bearing(a,p)
-        const delta=bearing(a,other)-facing
-        a.yaw=facing+.32*Math.atan2(Math.sin(delta),Math.cos(delta))
-      }
-      return false
-    }
+    if(attendExchange(game,a,dt)) return false
     if(clock<m.retreatUntil) return false
     const search=clock<m.seenUntil?m.search:clock<m.alertUntil?m.sound:null
     if(search && distance(a,search)>.5) game.walk(a,search,2.3,dt)

@@ -125,7 +125,12 @@ camp.say(camp.chapter.steps[2].lines)
 Object.assign(lee.mind,{search:{x:0,d:12},seenUntil:camp.clock+3})
 for(let i=0;i<30;i++) camp.update(1/60)
 assert.deepEqual([lee.x,lee.d],start.slice(2))
-camp.lineTime=.5
+const post=lee.command={x:lee.x,d:lee.d,until:camp.clock+15}
+lee.mind.lastSeen=lee.mind.search
+camp.update(1/60)
+assert.equal(lee.mind.post,post)
+assert.equal(lee.aim,0)
+assert.deepEqual([lee.x,lee.d],start.slice(2))
 const acting=campActing(camp,lee,campBeat(camp))
 for(let i=60;i<120;i++) rig.userData.pose({gait,field,time:i/60,pace:0,acting})
 assert.ok(grasp().z>.4)
