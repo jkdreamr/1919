@@ -140,6 +140,8 @@ export function mountainArt(art,plan){
   const root=new T.Group()
   root.name='Mountain battlefield'
   const textures=groundTextures(),leaves=foliageTexture()
+  // These maps belong to one valley. The GLB scans are shared across retries.
+  root.userData.localMaps=[textures.colour,textures.relief,leaves]
   const {group:village,stones,elder}=buildings(art,plan)
   const forest=woods(art,plan,leaves),plants=undergrowth(art,plan,leaves)
   root.add(terrain(art,textures),stream(art),village,forest.group,plants.group,mist(art,art.quality),rain(art,art.quality))
@@ -155,7 +157,7 @@ export function mountainArt(art,plan){
   scene.add(root)
   const ready=Promise.all([textures.ready,loadMountains().then(parts=>{
     // A chapter change during the download drops the scene.
-    if(!root.parent) return
+    if(!root.parent || root.userData.disposed) return
     rocks(art,plan,parts,scan)
     scan.updateMatrixWorld(true)
     art.sun.shadow.needsUpdate=true

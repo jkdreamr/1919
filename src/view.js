@@ -135,6 +135,10 @@ function dispose(root){
     if(o.isInstancedMesh) o.dispose()
     if(o.shadow) o.shadow.dispose()
     if(o.userData.localTexture) o.material.map.dispose()
+    if(o.userData.localMaps){
+      for(const map of o.userData.localMaps) map.dispose()
+      o.userData.disposed=true
+    }
     if(o.geometry&&!o.isSprite) geometries.add(o.geometry)
     if(o.material) for(const m of [o.material].flat()) materials.add(m)
     if(o.customDepthMaterial) materials.add(o.customDepthMaterial)
