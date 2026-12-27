@@ -1,0 +1,159 @@
+// What reaches Jun-seo's ears: direction, distance and which sound. The Web
+// Audio half is replaced by a list of what it was asked to do.
+import assert from 'node:assert/strict'
+import {existsSync,readdirSync,statSync} from 'node:fs'
+import {Hearing,level,place} from '../src/hearing.js'
+import {barks,barkLine,voiceOf} from '../src/barks.js'
+import {ahead,takeOf} from '../src/takes.js'
+import {Field} from '../src/field.js'
+
+const heard=[]
+const sound={play:(name,pan,gain,openBolt,metres,flight,where)=>heard.push({name,pan,gain,metres,flight:flight||0,...where}),
+  loop:(name,key,pan,gain)=>heard.push({loop:name,pan,gain}),shout:(id,actor,pan,gain,where)=>heard.push({shout:id,actor,pan,gain,...where}),
+  warm:ids=>heard.push({warm:ids.length}),track(){}}
+const listen=fn=>{heard.length=0;fn();return [...heard]}
+const person=(x,d,more)=>({x,d,hp:100,side:-1,seed:1,mind:{},down:0,...more})
+const world=(more={})=>({p:{x:0,d:0,y:1.65,yaw:0,pitch:0,hp:100,effort:0,breath:0},clock:10,index:4,people:[],queue:[],tags:{},
+  ammo:{long:5},kind:'long',field:new Field(200,200,-200),...more})
+
+{ // Left is left, whichever way he faces, and behind is behind.
+  const p={x:3,d:-4,yaw:.7}
+  for(let i=0;i<24;i++){
+    const angle=i*Math.PI/12
+    const at=place(p,{x:p.x+20*Math.sin(p.yaw+angle),d:p.d+20*Math.cos(p.yaw+angle)})
+    assert.ok(Math.abs(at.pan-Math.sin(angle))<1e-9 && Math.abs(at.front-Math.cos(angle))<1e-9)
+    assert.ok(Math.abs(at.metres-20)<1e-9)
+  }
+  assert.deepEqual(place(p,p),{pan:0,front:1,metres:0})
+}
+{ // Further is never louder. A whistle carries where a footstep doesn't.
+  for(const kind of ['gun','blast','thing','impact','boot','whistle','call']){
+    let last=1
+    for(let m=0;m<200;m+=2){
+      const now=level(kind,m)
+      assert.ok(now<=last && now>=0,kind+' at '+m)
+      last=now
+    }
+  }
+  assert.ok(level('whistle',60)>4*level('boot',30))
+  assert.ok(level('gun',10)/level('gun',80)>6,'a rifle across the field is not next to you')
+}
+{ // Walls take the edge off. Open ground doesn't.
+  const open=world(),shut=world()
+  shut.field.block(0,9.5,6,1,4)
+  const shooter=person(0,20)
+  const hearing=new Hearing(sound)
+  const [clear]=listen(()=>hearing.event(open,'enemy',shooter,{x:50,d:20}))
+  const [dull]=listen(()=>hearing.event(shut,'enemy',shooter,{x:50,d:20}))
+  assert.ok(!clear.behind && dull.behind)
+}
+{ // A round that goes by cracks where it passes, long before the report.
+  const hearing=new Hearing(sound),game=world(),shooter=person(0,120)
+  const calls=listen(()=>hearing.event(game,'enemy',shooter,{x:4.2,d:-60}))
+  const crack=calls.find(c=>c.name==='crack'),report=calls.find(c=>c.name==='enemy')
+  assert.ok(crack && report)
+  assert.ok(crack.pan>.8,'it passed on the right')
+  const gap=report.flight+report.metres/343-crack.flight-crack.metres/343
+  assert.ok(gap>.14 && gap<.24,'the thump follows '+gap)
+  game.clock+=1
+  assert.ok(!listen(()=>hearing.event(game,'enemy',shooter,{x:40,d:-60})).some(c=>c.name==='crack'))
+}
+{ // Every kind of thing in objects.js has a sound of its own.
+  const hearing=new Hearing(sound),game=world()
+  const said=(kind,change,surface='wood')=>listen(()=>hearing.event(game,'object',
+    {kind,x:5,d:5,blocks:[{surface,left:4,right:6,start:5,end:5.2}]},change)).map(c=>c.name)
+  assert.deepEqual(said('cart',{from:'whole',to:'broken'}),['wheel'])
+  assert.deepEqual(said('gate',{from:'barred',to:'open'}),['bar','creak'])
+  assert.deepEqual(said('gate',{from:'closed',to:'open'}),['creak'])
+  assert.deepEqual(said('gate',{from:'open',to:'closed'}),['slam'])
+  assert.deepEqual(said('fence',{from:'whole',to:'whole',part:0}),['slat'])
+  assert.deepEqual(said('jar',{from:'whole',to:'broken'},'pottery'),['jar'])
+  assert.deepEqual(said('lantern',{from:'whole',to:'broken'},'glass'),['lamp'])
+  assert.deepEqual(said('barricade',{from:'whole',to:'broken'}),['collapse'])
+  assert.deepEqual(said('trough',{from:'whole',to:'broken'},'stone'),['rubble'])
+}
+{ // Boots come from people who move, one step a stride, six pairs at most.
+  const hearing=new Hearing(sound),people=Array.from({length:14},(_,i)=>person(4+i,3,{seed:i}))
+  const game=world({people}),dt=1/60
+  const steps=[]
+  for(let i=0;i<240;i++){
+    game.clock+=dt
+    for(const a of people) a.x+=3.4*dt
+    steps.push(listen(()=>hearing.follow(game,dt)).filter(c=>c.walker))
+  }
+  const count=steps.flat().length
+  assert.ok(steps.every(s=>s.length<=6))
+  assert.ok(count>40 && count<14*4*3.4/.7,'steps '+count)
+  const still=[]
+  for(let i=0;i<180;i++){
+    game.clock+=dt
+    const now=listen(()=>hearing.follow(game,dt)).filter(c=>c.walker)
+    // The other foot still has to come down beside the first.
+    if(i>60) still.push(...now)
+  }
+  assert.equal(still.length,0,'nobody walks on the spot')
+}
+{ // Dragging lasts as long as the body moves.
+  const hearing=new Hearing(sound),body=person(0,2,{hp:20}),carrier=person(0,1,{side:1,dragging:body})
+  const game=world({people:[carrier,body]})
+  let on=0
+  for(let i=0;i<60;i++){
+    body.d+=.8/60;game.clock+=1/60
+    if(listen(()=>hearing.follow(game,1/60)).some(c=>c.loop==='drag')) on++
+  }
+  assert.ok(on>50)
+  for(let i=0;i<90;i++) hearing.follow(game,1/60)
+  assert.ok(!listen(()=>hearing.follow(game,1/60)).some(c=>c.loop==='drag'))
+}
+{ // Breath is only heard when he works for it, in time with the sway.
+  const breaths=effort=>{
+    const hearing=new Hearing(sound),game=world()
+    let n=0
+    for(let i=0;i<600;i++){
+      game.p.effort=effort
+      game.p.breath+=(2.19+2.46*effort)/60
+      n+=listen(()=>hearing.follow(game,1/60)).filter(c=>c.name==='inhale'||c.name==='exhale').length
+    }
+    return n
+  }
+  assert.equal(breaths(.1),0)
+  assert.ok(breaths(.9)>=12 && breaths(.9)<=17)
+}
+{ // The valley answers a fight and then holds its breath.
+  const hearing=new Hearing(sound),game=world(),shooter=person(10,30)
+  for(let i=0;i<600;i++){
+    game.clock+=1/60
+    if(i%20===0) hearing.event(game,'enemy',shooter,{x:60,d:20})
+    hearing.follow(game,1/60)
+  }
+  assert.ok(sound.heat>.6 && !sound.hush,'heat '+sound.heat)
+  for(let i=0;i<240;i++){game.clock+=1/60;hearing.follow(game,1/60)}
+  assert.ok(sound.hush>.9)
+  for(let i=0;i<900;i++){game.clock+=1/60;hearing.follow(game,1/60)}
+  assert.ok(!sound.hush && sound.heat<.05)
+}
+{ // One voice per person, every call recorded, and nobody shares a take.
+  const owners=new Map()
+  for(const [who,kinds] of Object.entries(barks)) for(const line of Object.values(kinds).flat()){
+    const [name,original,english]=line.split('|')
+    assert.ok(name===who && original && english,line)
+    const id=takeOf(line)?.[0]
+    assert.ok(id!==undefined && existsSync('public/voices/'+id+'.mp3'),'no recording: '+line)
+    assert.ok(!owners.has(id) || owners.get(id)===who,line)
+    owners.set(id,who)
+  }
+  for(const kind of ['contact','cover','reload','down','lost']) for(const who in barks) assert.ok(barks[who][kind],who+' '+kind)
+  const a=person(0,0,{seed:7}),b=person(0,0,{side:1,role:'lee'})
+  assert.equal(voiceOf(a),voiceOf(a))
+  assert.equal(voiceOf(b),'Dong-wook')
+  assert.notEqual(barkLine(a,'contact'),barkLine(a,'contact'),'the wording changes')
+  assert.equal(barkLine(b,'push'),undefined)
+}
+{ // Only the next few lines are fetched, and each is small.
+  const line='Dong-wook|저기 있다!|x'
+  assert.ok(ahead({queue:Array(40).fill(line),objective:{lines:Array(30).fill(line)}}).length<=5)
+  assert.deepEqual(ahead({queue:[]}),[])
+  const folder='public/voices/'
+  assert.ok(Math.max(...readdirSync(folder).map(f=>statSync(folder+f).size))<260e3)
+}
+console.log('Direction, distance, passing rounds, objects, boots, breath and calls pass')

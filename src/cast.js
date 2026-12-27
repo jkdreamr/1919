@@ -6,6 +6,7 @@ import {random} from './field.js'
 import {heads,sculpt,scalp,SKIN,EYE,LASH,WATER} from './heads.js'
 import {addHand,crowdHand} from './handMesh.js'
 import {Coat,beats,gripStrength,tugStrength} from './coat.js'
+import {isWork,workHands} from './workHands.js'
 import {acts,direct} from './acts.js'
 import {holdOf,propMesh} from './props.js'
 import {bootDetails,coatRings,coatRoll,finish,greyWhiskers,looseHair,satchel,softCap,tailored} from './tailoring.js'
@@ -468,6 +469,12 @@ function wardrobe(role, seed) {
   // together. The sculpted atlas uses a different UV layout.
   style.sculpted=!!heads && !style.cap
   return style
+}
+
+// Forty years on, or simply forty years older: white at the temples, a little
+// shorter, a little bent.
+function aged(style){
+  return Object.assign(style,{grey:true,hair:0x9d968e,height:style.height*.955,incline:(style.incline||0)+.15,cant:style.cant||0})
 }
 
 // The sixteen original portraits share landmarks in a 232 x 292 mm UV frame.
@@ -2862,6 +2869,7 @@ function distantBody(style){
 export function distantActor(role,seed,activity){
   const {root,material,variant}=rig(role)
   const style=wardrobe(role,seed)
+  if(activity==='elder') aged(style)
   const {height,build,skin,phase}=style
   const {coat,band}=distantDyes(style)
   root.userData.strideProfile=gaitProfile(style)
@@ -3556,12 +3564,13 @@ function printDeclaration(sheet){
 
 export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={value:0}, cache) {
   const style = wardrobe(role, seed)
+  if(activity==='elder') aged(style)
   if(activity==='commander') style.armed=true
   if(activity==='daughter') style.coat=0x446c9b
   // Ok-bun has been up to the elbows in the printing since spring.
   if(activity==='printer') Object.assign(style,{coat:0x3d5f86,bottom:0x3c3f49,trim:0x2c2f38,ink:new THREE.Color(style.skin).lerp(new THREE.Color(0x15171f),.72).getHex()})
   // The grandmother of the soy jar. Older than the war and most of the hills.
-  if(activity==='elder') Object.assign(style,{coat:0xd3c8ae,bottom:0x6d6459,trim:0x6b5a4a,hair:0xb9b2a6,skin:0xc99a78,height:.885,grey:true,portrait:7})
+  if(activity==='gran') Object.assign(aged(style),{coat:0xd3c8ae,bottom:0x6d6459,trim:0x6b5a4a,hair:0xb9b2a6,skin:0xc99a78,height:.885,grey:true,portrait:7})
   if(activity==='injured') style.hat=false
   if(activity==='merchant') style.coat=0xdda436
   const { young, skirt, phase, armed, height, build } = style
@@ -6274,7 +6283,9 @@ function heldProp(kind){
   return root
 }
 
+export {Batch,handShape,riceBowl,rig}
 export function hands(kind,flag) {
+  if(isWork(kind)) return workHands(kind)
   if(kind.startsWith('hold:')) return heldProp(kind.slice(5))
   if(['meal','papers','dispatch','fence','aid','slate','memory','flag','bury','answer','assist','company','cover','statement'].includes(kind)) return activityHands(kind,flag)
   const gift = kind === 'pouch', long = kind === 'long'

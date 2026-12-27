@@ -3,6 +3,7 @@
 // footage at true game speed. Bots act through DOM key and mouse events only.
 import {createRequire} from 'node:module'
 import {spawn} from 'node:child_process'
+import {renameSync} from 'node:fs'
 
 function playwright(){
   for(const base of [import.meta.url,'/opt/node22/lib/node_modules/']){
@@ -138,6 +139,9 @@ export async function open({url='http://localhost:5173/',width=960,height=540,fp
   return session
 }
 
+const run=(...args)=>new Promise((resolve,reject)=>spawn('ffmpeg',['-y','-loglevel','error',...args],{stdio:'inherit'})
+  .on('close',code=>code?reject(Error('ffmpeg '+code)):resolve()))
+
 // Pipe screenshots of a run straight into an H.264 file.
 export function recorder(path,fps=30){
   const ffmpeg=spawn('ffmpeg',['-y','-loglevel','error','-f','image2pipe','-framerate',String(fps),'-c:v','mjpeg','-i','-',
@@ -148,6 +152,13 @@ export function recorder(path,fps=30){
       const image=await page.screenshot({type:'jpeg',quality:88,timeout:60000})
       if(!ffmpeg.stdin.write(image)) await new Promise(resolve=>ffmpeg.stdin.once('drain',resolve))
     },
-    async end(){ffmpeg.stdin.end();await finished}
+    // Give end() a WAV from tools/sound/record.mjs to put sound under it.
+    async end(sound){
+      ffmpeg.stdin.end()
+      await finished
+      if(!sound) return
+      await run('-i',path,'-i',String(sound),'-c:v','copy','-c:a','aac','-b:a','160k','-shortest',path+'.mp4')
+      renameSync(path+'.mp4',path)
+    }
   }
 }
