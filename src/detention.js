@@ -475,7 +475,7 @@ const interpret={
       ops=>{
         if(game.queue.length>1) return false
         ops.aim(sheet,'Statement','Write your own name','Hold E')
-        if(!ops.offer('name',sheet,'Write your name',{time:5.4,height:.8,front:.2,hands:'write'})){
+        if(!ops.offer('name',sheet,'Write your name',{time:5.4,height:1.05,front:.2,hands:'write'})){
           if(ops.active) brush(ops,dt)
           return false
         }
@@ -539,7 +539,7 @@ function rest(ops,dt){
   const {facts,game}=ops
   if(game.queue.length>1) return false
   ops.aim(sheet,'Statement','Three more lines','')
-  if(!facts.dead && ops.offer('dead',sheet,'Write your grandfather’s name',{time:4.2,height:.8,front:.93,hands:'write'})){
+  if(!facts.dead && ops.offer('dead',sheet,'Write your grandfather’s name',{time:4.2,height:1.05,front:.93,hands:'write'})){
     facts.dead=1
     ops.talk([K('…그 어른은 좀 멀리 계시지 않냐.','…Doesn’t he live rather far away?'),J('산소에.','In the graveyard.')])
     ops.save()
