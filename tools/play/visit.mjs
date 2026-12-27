@@ -64,7 +64,8 @@ export class Visit extends Pilot {
     if(calm.length) plan.run=false
     const {action}=game
     if(action && action.id!=='wait' && !(this.acted.get(action.id)>=(action.time?9:2)) && !game.complete){
-      if(danger && action.time>.8 && !this.bold) return plan
+      const watched=hot.some(a=>distance(a,p)<40 && game.field.visible(a,p,1.5,p.y-.3))
+      if(watched && action.time>.8 && !this.bold) return plan
       if(action.time){
         plan.interact=true
         plan.go=null

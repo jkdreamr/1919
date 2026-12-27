@@ -168,7 +168,7 @@ export const chapters=[
       ],'door'),
       live('Find a way out to the yard','cells'),
       live('Get over to the other side of the wall','yard'),
-      approach('Reach the trees',6,85,['Jun-seo|집에 가야 해. 식구들이 기다려.|I have to get home. They’re waiting for me.'],'over')
+      live('Reach the trees','over')
     ]
   },
   {
@@ -297,6 +297,17 @@ export const chapters=[
     ]
   }
 ]
+
+// What Jun-seo did for people that a later chapter may speak of. Missions add
+// the id to game.deeds, and main.js hands them on with the save.
+export const deeds={
+  prisonerFreed:'The old prisoner got out',
+  printerFreed:'The printer got out',
+  teacherFreed:'The schoolmaster got out and went north',
+  studentFreed:'The student got out',
+  boatmanFreed:'The boatman got out',
+  porterFreed:'The porter got out'
+}
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)
 

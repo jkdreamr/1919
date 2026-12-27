@@ -14,6 +14,7 @@ export const lines={
   yard:'Dong-wook|마당 안에 한 놈 있어. 조심해.|There’s one inside the yard. Careful.',
   gate:'Man-su|문이 열렸다! 덕재야, 간다!|The gate’s open! Hold on, Deok-jae!',
   going:'Dong-wook|다들 너만 본다! 내가 데려올게, 계속 쏴!|They’re all looking at you! I’ll get him. Keep shooting!',
+  fetched:'Rifleman|이거요! 전령이 차고 있던 겁니다!|Here! The runner had this on him!',
   now:'Dong-wook|놈들이 물러난다! 지금이야, 덕재 데려오자!|They’re pulling back! Now, let’s get Deok-jae in!',
   shoulder:'Man-su|저쪽 팔 잡아. 하나, 둘, 들어!|Take that arm. One, two, lift!',
   safe:'Man-su|됐다. 덕재야, 됐어. 숨 쉬어.|We made it. We made it, Deok-jae. Breathe.',

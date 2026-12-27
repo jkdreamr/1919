@@ -11,12 +11,12 @@ const J=(ko,en)=>'Jun-seo|'+ko+'|'+en
 
 // Who is behind which door, and what they can still do.
 const inmates={
-  cell0:{door:'cellE0',speed:2.3,line:'Prisoner|봄이오? 밖은 봄이오?|Is it spring? Is it spring out there?'},
-  cell1:{door:'cellW1',speed:2.1,line:'Printer|손은 이래도 다리는 멀쩡해요. 갑시다.|My hands are ruined. My legs still work. Let’s go.'},
-  cell2:{door:'cellE2',speed:2.9,line:'Schoolmaster|저들 말은 내가 할 줄 아오. 쓸 데가 있을 거요.|I speak their language. It may be some use.'},
-  cell4:{door:'cellE4',speed:2.2,line:'Student|진짜 열렸어요? 진짜예요?|Is it really open? Really?'},
-  cell5:{door:'cellW5',speed:2.7,line:'Boatman|앞장서게. 난 발소리 안 내.|Lead on. I don’t make a sound.'},
-  cell6:{door:'cellE6',speed:2.6,line:'Porter|빗장은 나한테 맡겨. 쌀가마보다 가벼워.|Leave the bar to me. It’s lighter than a sack of rice.'}
+  cell0:{deed:'prisonerFreed',door:'cellE0',speed:2.3,line:'Prisoner|봄이오? 밖은 봄이오?|Is it spring? Is it spring out there?'},
+  cell1:{deed:'printerFreed',door:'cellW1',speed:2.1,line:'Printer|손은 이래도 다리는 멀쩡해요. 갑시다.|My hands are ruined. My legs still work. Let’s go.'},
+  cell2:{deed:'teacherFreed',door:'cellE2',speed:2.9,line:'Schoolmaster|저들 말은 내가 할 줄 아오. 쓸 데가 있을 거요.|I speak their language. It may be some use.'},
+  cell4:{deed:'studentFreed',door:'cellE4',speed:2.2,line:'Student|진짜 열렸어요? 진짜예요?|Is it really open? Really?'},
+  cell5:{deed:'boatmanFreed',door:'cellW5',speed:2.7,line:'Boatman|앞장서게. 난 발소리 안 내.|Lead on. I don’t make a sound.'},
+  cell6:{deed:'porterFreed',door:'cellE6',speed:2.6,line:'Porter|빗장은 나한테 맡겨. 쌀가마보다 가벼워.|Leave the bar to me. It’s lighter than a sack of rice.'}
 }
 const rounds={
   // Down the block and back, looking into the cells.
@@ -27,6 +27,7 @@ const rounds={
   keys:[{x:-3,d:43.2,wait:6.5,yaw:-2.3},{x:-5.7,d:41.2,wait:3,yaw:-1.57},{x:-2.2,d:40.4,wait:4,yaw:0}]
 }
 const outside=a=>a.d>72.7 || a.x>16.5
+const trees=point(6,85)
 
 // How much light falls on someone, 0 to 1. A lantern carried close finds
 // anyone in front of it, including people inside the cells.
@@ -47,6 +48,36 @@ function light(ops,p,a){
     value=Math.max(value,1-Math.max(0,distance(lamp,p)-1.7)/4.4)
   }
   return clamp(value,0,1)
+}
+
+// A bucket crew comes in from the pump road. The gate has to open for them.
+const crew=[['crew1',-.8,86,1.2],['crew2',.8,87.4,.2]]
+function buckets(ops,dt){
+  const {facts,p}=ops,time=ops.elapsed('crew',dt)
+  if(!facts.crew){
+    if(time<16 || facts.alarm || outside(p) || ops.passable('gate')) return
+    facts.crew=1
+    for(const [name,x,d,wait] of crew) ops.cast(name,'enemy',x,d,{side:-1,unit:'crew',calm:true,lantern:name==='crew1',yaw:Math.PI,pace:2.5,leg:0,
+      round:[{x:x*.6,d:74.2,wait:1.6},{x:x*.8,d:69.6,wait},{x:x<0?-1.3:1.3,d:55.6,wait:7,yaw:Math.PI},{x:-3.6+x*.4,d:47,wait:.4},{x:-3.2,d:42.6+x,wait:60,yaw:Math.PI}]})
+    ops.talk([G('開けろ！ 水を運んで来た！','Open up! We’ve brought the buckets!')])
+    return
+  }
+  const men=crew.map(([name])=>ops.who(name)).filter(a=>a?.hp>0)
+  if(facts.crew===1 && men.some(a=>a.d<75.4)){
+    facts.crew=2
+    ops.set('gate','open',men[0])
+    ops.game.emit('door',point(0,72))
+    ops.chat('gap',J('문이 열렸다. 지금이면…','The gate’s open. If we’re quick…'))
+  }
+  // The man at the gate shuts it behind them, unless somebody gives him
+  // something else to look at.
+  const gateman=ops.who('gateman')
+  if(facts.crew===2 && gateman?.hp && gateman.calm && distance(gateman,point(0,72))<5 && ops.elapsed('open',dt)>13 &&
+    ![p,...ops.people].some(a=>a.hp && !a.hidden && Math.abs(a.x)<1.9 && Math.abs(a.d-72)<1.6)){
+    facts.crew=3
+    ops.set('gate','barred',gateman)
+    ops.game.emit('door',point(0,72))
+  }
 }
 
 function free(ops,id){
@@ -184,8 +215,8 @@ const cells={
         ops.game.emit('wood',his)
         ops.talk([
           J('민재야. 열쇠 가져왔어. 민재야…','Min-jae. I’ve got the keys. Min-jae…'),
-          'Schoolmaster|숨이 끊어졌네. 문도 휘었고.|He’s stopped breathing, son. And the frame is bent.',
-          'Schoolmaster|산 사람부터 데리고 가게.|Take the ones who are still alive.'
+          'Schoolmaster|숨이 멎었소. 문틀도 휘었고.|He has stopped breathing. And the frame is bent.',
+          'Schoolmaster|산 사람부터 데리고 가시오.|Take the ones who are still alive.'
         ],true)
         ops.save()
       }
@@ -234,6 +265,7 @@ const yard={
     const {facts,p,game}=ops
     takedown(ops)
     answerAlarm(ops,dt)
+    buckets(ops,dt)
     const gate=ops.thing('gate'),sluice=ops.thing('sluice')
     const gateman=ops.who('gateman')
     const porter=ops.who('cell6'),teacher=ops.who('cell2')
@@ -277,6 +309,54 @@ const yard={
   }
 }
 
+// Whoever has been in there longest goes down first. He would rather be left.
+const weak={cell0:'Prisoner',cell1:'Printer',cell4:'Student'}
+const slope={
+  enter(ops){
+    const id=Object.keys(weak).find(id=>ops.who(id).freed && ops.who(id).hp && outside(ops.who(id)))
+    for(const id of freed(ops)){
+      const a=ops.who(id)
+      ops.leave(id)
+      if(a.hp && outside(a)) ops.send(a,[[4+Object.keys(inmates).indexOf(id)*.9,85.6]],a.speed)
+    }
+    if(!id) return
+    ops.facts.weak=id
+    const a=ops.who(id)
+    Object.assign(a,{path:null,down:.6,still:{yaw:a.yaw}})
+    const fell={
+      cell0:['Prisoner|다리가… 먼저들 가시오. 난 여기도 좋소.|My legs… You all go on. Out here is good enough for me.'],
+      cell1:['Printer|못 가겠어요. 가서 옥분이한테… 아니, 됐어요.|I can’t. Go tell my Ok-bun… no. Never mind.'],
+      cell4:['Student|미안해요. 신발이 없어서… 발이 안 움직여요.|I’m sorry. I’ve got no shoes. My feet won’t move.']
+    }
+    ops.talk(fell[id],true)
+  },
+  alarm(){},
+  update(ops,dt){
+    const {facts,p}=ops,a=ops.who(facts.weak)
+    answerAlarm(ops,dt)
+    if(a && !facts.lifted){
+      if(ops.offer('lift',a,'Get him up',{time:1.5,reach:1.9,height:.5})){
+        facts.lifted=1
+        Object.assign(a,{down:0,still:null})
+        ops.send(a,[[5,84.4]],1.9)
+        ops.talk([J('같이 가요. 이번엔 같이 가요.','Come on. Together, this time.')],true)
+        ops.save()
+      }else if(distance(p,trees)<4 && ops.once('leftWeak')) ops.talk([{cell0:'Prisoner',cell1:'Printer',cell4:'Student'}[facts.weak]+'|가요! 가!|Go! Go on!'])
+    }
+    ops.aim(a && !facts.lifted?a:trees,a && !facts.lifted?weak[facts.weak]:'Trees',a && !facts.lifted?'Someone has fallen behind':'Reach the trees',
+      a && !facts.lifted?'Hold E to get him up, or go on without him':'')
+    const near=distance(p,trees)<2.6
+    return near && (!a || !facts.lifted || distance(a,p)<7 || ops.elapsed('wait',dt)>14)
+  },
+  leave(ops){
+    const {deeds}=ops.game
+    for(const id of freed(ops)){
+      const a=ops.who(id)
+      if(a.hp && (id!==ops.facts.weak || ops.facts.lifted)) deeds.add(inmates[id].deed)
+    }
+  }
+}
+
 export const escape={
   version:2,
   sight:24,
@@ -284,7 +364,7 @@ export const escape={
   shotRange:60,
   stages:[0,1,2,3,4,5,6],
   poses:{6:[.4,34,0,0]},
-  voices:{Student:'cell4',Boatman:'cell5',Porter:'cell6',Guard:ops=>ops.enemies.find(a=>a.key!=='gateman')},
+  voices:{Printer:'cell1',Schoolmaster:'cell2',Prisoner:'cell0',Student:'cell4',Boatman:'cell5',Porter:'cell6',Guard:ops=>ops.enemies.find(a=>a.key!=='gateman')},
   light,
   things(ops){
     for(const spec of Object.values(doors)) ops.put(spec.id,spec.kind,spec.x,spec.d,spec)
@@ -302,16 +382,21 @@ export const escape={
     ops.follow(dt)
   },
   lines:{
-    over(ops,step){
-      const says={
-        cell2:'Schoolmaster|나는 북쪽으로 가오. 강 건너에 집이 있소.|I’m going north. I have a house across the river.',
-        cell1:'Printer|손은 이래도 활자는 다 외우고 있어요.|My hands are gone, but I still know every letter.',
-        cell4:'Student|이름이 뭐예요? 잊지 않을게요.|What’s your name? I won’t forget it.',
-        cell0:'Prisoner|꽃 냄새가 나네. 봄이 맞구먼.|I can smell blossom. It is spring.'
-      }
-      const out=Object.keys(says).filter(id=>ops.who(id).freed && ops.who(id).hp)
-      return [...out.slice(0,2).map(id=>says[id]),...step.lines]
+    // The packet and the morning he promised belong to the next chapter.
+    over(ops){
+      const {deeds}=ops.game
+      const out=id=>deeds.has(inmates[id].deed)
+      const says=[]
+      if(out('cell5')) says.push('Boatman|강 건널 일 생기면 남일이를 찾게. 휘파람 부는 놈이야.|If you ever need to get over the river, ask for Nam-il. He’s the one who whistles.')
+      if(out('cell0')) says.push('Prisoner|흙냄새가 나네. 봄이 맞구먼.|I can smell earth. It is spring.')
+      if(out('cell1')) says.push('Printer|손은 이래도 활자는 다 외우고 있어요.|My hands are gone, but I still know every letter.')
+      if(out('cell4')) says.push('Student|이름이 뭐예요? 잊어버리지 않게 써 둘게요.|What’s your name? I’ll write it down so I don’t forget.')
+      if(!out('cell2')) return [...says.slice(0,2),J('집에 가야 해. 은지 깨워 주기로 했어.','I have to get home. I promised I’d wake Eun-ji.')]
+      return [...says.slice(0,1),
+        'Schoolmaster|그 봉투, 안 열어 보시오?|That packet. You are not going to open it?',
+        J('집에 가야 해요. 동생 깨워 주기로 했어요.','I have to get home. I promised I’d wake my sister.'),
+        'Schoolmaster|…나는 북쪽으로 가오. 강 건너에 빈집이 하나 있소.|…I am going north. There is an empty house across the river.']
     }
   },
-  beats:{sweep,cells,yard}
+  beats:{sweep,cells,yard,over:slope}
 }
