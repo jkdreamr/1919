@@ -135,7 +135,8 @@ export function drawnBack({hairline,radius}){
   const edge=[[0,0],[.3,0],[.55,0],[.8,0],[.96,0],[1.1,.02],[1.34,-.08],[1.6,-.1],[1.86,-.38],[2.1,-.64],[PI-.2,-.77]]
   const front=t=>{
     const k=Math.min(edge.length-1.001,t*(edge.length-1)),i=Math.floor(k),s=k-i
-    const el=j=>j<5?hairline(edge[j][0])+edge[j][1]-.02:edge[j][1]
+    // Short of the painted hair, whose own edge fades into the skin.
+    const el=j=>j<5?hairline(edge[j][0])+edge[j][1]+.03:edge[j][1]+.06
     return way(mix(edge[i][0],edge[i+1][0],s),mix(el(i),el(i+1),s))
   }
   const strips=[]
@@ -144,10 +145,10 @@ export function drawnBack({hairline,radius}){
     const [x,y,z]=at(from,to,s**.9,(.3+7*ramp(s,0,.3))*(.2+.8*ramp(t,0,.26))+.5*sin(s*21+t*3)*ramp(s,.1,.3))
     // A comb leaves the parting sharp. The edge over the forehead is ragged.
     // Oil lies in the hollow of the parting and where the strands gather.
-    return [side*Math.max(1.1*ramp(1-t,.9,1),x),y,z,side*s*.94,Math.max(.001,Math.min(t*4,.22+.78*t,s*1.7)),1.05+.3*ramp(t,0,.24)-.25*ramp(t,.8,1)]
+    return [side*Math.max(1.1*ramp(1-t,.9,1),x),y,z,side*s*.94,Math.max(.001,Math.min(t*4,.22+.78*t,s*mix(1.7,.95,ramp(t,.3,.6)))),1.05+.3*ramp(t,0,.24)-.25*ramp(t,.8,1)]
   }})
   strips.push({cols:18,rows:6,sample:(s,t)=>{
-    const az=mix(1.8,tau-1.8,s),el=hairline(az>PI?az-tau:az)-.02
+    const az=mix(1.8,tau-1.8,s),el=hairline(az>PI?az-tau:az)+.05
     const [x,y,z]=at(way(az,el),way(mix(PI-.4,PI+.4,s),-.2),t,.2+4*ramp(t,0,.5))
     return [x,y,z,s*.9,Math.max(.001,t),1.05]
   }})

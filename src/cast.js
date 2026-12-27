@@ -526,7 +526,7 @@ let sculptedAtlas
 const sculptedReady={value:false}
 function sculptedTexture() {
   if (!sculptedAtlas && typeof document !== 'undefined') {
-    sculptedAtlas = new THREE.TextureLoader().load('/faces.webp?v=4',()=>{sculptedReady.value=true})
+    sculptedAtlas = new THREE.TextureLoader().load('/faces.webp?v=5',()=>{sculptedReady.value=true})
     sculptedAtlas.colorSpace = THREE.SRGBColorSpace
     sculptedAtlas.anisotropy = 4
   }
@@ -4341,7 +4341,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           float strand=grainAt(vec2(floor(azimuth*150.+headPoint.y*90.),floor(headPoint.y*260.)));
           float width=fwidth(azimuth*150.);
           strand=mix(strand,.5,smoothstep(.5,1.6,width));
-          bare=min(bare,smoothstep(strand*.62+.16,strand*.62+.42,grown));
+          bare=min(bare,smoothstep(strand*.62+.16-.12*parted,strand*.62+.42+.16*parted,grown));
         }
         // Skin shows where the hair is parted.
         if(parted>0. && headPoint.y>.18 && headPoint.z>-.03){
@@ -4351,7 +4351,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         }
         // Painted scalp takes the dye of the hair above it.
         // It lies in the shade of that hair where the hair is long.
-        diffuseColor.rgb=mix(locks*(.55+.5*albedo.g)*(1.-.45*parted),diffuseColor.rgb*albedo*vec3(1.06,1.03,.98),bare);
+        // Grey hair is thin and hardly shades it.
+        float ashen=smoothstep(.06,.25,dot(locks,vec3(.333)));
+        diffuseColor.rgb=mix(locks*(.55+.5*albedo.g)*(1.-.45*parted)*(1.+.75*ashen*parted),diffuseColor.rgb*albedo*vec3(1.06,1.03,.98),bare);
         vec2 mm=headPoint.xy*1000.;
         skinCoverage=bare*smoothstep(.12,.5,albedo.g);
         vec2 nose=(mm-vec2(0.,102.))/vec2(17.,30.);
