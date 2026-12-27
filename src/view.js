@@ -940,8 +940,9 @@ export class View {
     }
   }
   makeModel(a,distant){
-    const obj=distant?distantActor(a.role,a.seed,a.activity):
-      actor(a.role,a.seed,a.activity,this.tex.linen,this.tex.stain,this.dampness,this.preparing?this.castBuffers:null)
+    const look=a.elder?'elder':a.activity
+    const obj=distant?distantActor(a.role,a.seed,look):
+      actor(a.role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness,this.preparing?this.castBuffers:null)
     if(a.small) obj.scale.multiplyScalar(.73)
     actorLight(obj,this.options,this.index)
     this.scene.add(obj)
