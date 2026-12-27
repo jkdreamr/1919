@@ -4,7 +4,7 @@ import {hideMaterial,ox as figure} from './oxBody.js'
 import {clamp,distance,point} from './field.js'
 import {climate} from './nature.js'
 import {restingRifle} from './cast.js'
-import {arms,barrier,bed,boots,cows,height,hooves,hurdles,medic,naps,onRun,rubs,streamX,straws,supper,tents} from './bivouacPlaces.js'
+import {arms,barrier,bed,boots,cows,height,hooves,hurdles,medic,naps,onRun,rubs,streamX,straws,tents} from './bivouacPlaces.js'
 
 // Nureongi, two of her colleagues, the captain's lamp-lit tent and everything
 // that hangs, stands or leans in the way between it and the gully.
@@ -36,9 +36,8 @@ const sets=[
   // The pole across the road goes up on its own weight.
   {id:'barrier',far:60,look:'wood',parts:[beam(barrier.w/2,0,0,barrier.w,.11,.11,0xb8ab90),...rows(5,i=>beam(.8+1.5*i,0,0,.5,.116,.116,0x7a2f22)),beam(-.35,0,0,.5,.3,.3,0x57534c)],
     at:game=>({x:barrier.x-barrier.w/2,d:barrier.d,y:1.12,yaw:0,roll:raised})},
-  {id:'supper',far:16,parts:[[0,.03,0,.24,.06,.24,0x8f8672,0,0,0,14],[0,.085,0,.17,.1,.15,0xf0e8d6,0,0,0,10]],at:game=>game.objective?.event==='school' && !facts(game).robbed?{...supper,y:.02}:null},
   {id:'boots',far:18,parts:[-1,1].flatMap(s=>[[s*.13,.2,0,.03,.42,.03,pale],[s*.13,.5,.01,.1,.34,.12,0x3a2f27,0,0,0,9],[s*.13,.68,.07,.095,.09,.26,0x33291f,0,.12]]),at:game=>facts(game).boots?null:{...boots,yaw:.6}},
-  {id:'dung',far:16,parts:rows(6,i=>[.09*Math.sin(i*2.4),.03+.02*(i%2),.09*Math.cos(i*2.1),.17,.06,.15,0x3d3222,i,0,0,9]),at:game=>['tracks','school'].includes(game.objective?.event)?{x:-2.9,d:31.6}:null},
+  {id:'dung',far:16,parts:rows(6,i=>[.09*Math.sin(i*2.4),.03+.02*(i%2),.09*Math.cos(i*2.1),.17,.06,.15,0x3d3222,i,0,0,9]),at:game=>['count','tracks'].includes(game.objective?.event)?{x:-2.9,d:31.6}:null},
   {id:'tin',far:14,parts:[[0,.09,0,.34,.18,.24,0xb9b3a2],[0,.1,.122,.1,.03,.01,0x9c2a20],[0,.1,.122,.03,.1,.01,0x9c2a20],[0,.19,0,.35,.02,.25,0x8e8877]],at:game=>facts(game).box?null:{x:medic.x-.42,d:medic.d+.55,yaw:.5}},
   {id:'bag',far:14,parts:[[0,.1,0,.32,.2,.26,0x9a8a66,0,0,0,9],[0,.22,0,.1,.08,.1,0x867650,0,0,0,8]],at:game=>facts(game).box?{x:medic.x-.42,d:medic.d+.55,yaw:.5}:null}
 ]
@@ -340,7 +339,7 @@ export class OxCamp extends SetArt {
       part.quaternion.setFromUnitVectors(up,end.divideScalar(long||1))
     }
   }
-  walk({root,head,legs,tail},{x,d,yaw,rolled=0,speed=0,nod=.1,look=0,ears=0,itch=0},t){
+  walk({root,head,legs,tail},{x,d,yaw,rolled=0,speed=0,nod=.1,look=0,ears=0},t){
     const back=.2,at=point(x-back*Math.sin(yaw),d-back*Math.cos(yaw)),k=clamp(speed/1.4,0,1.7),stride=rolled*(speed>2.6?1.5:2.2)
     const front=point(x+.7*Math.sin(yaw),d+.7*Math.cos(yaw)),hind=point(x-.9*Math.sin(yaw),d-.9*Math.cos(yaw))
     const slope=Math.atan2(this.field.ground(front)-this.field.ground(hind),1.6),fast=speed>2.6?1:0
@@ -353,7 +352,6 @@ export class OxCamp extends SetArt {
     }
     const chew=Math.sin(t*5.2)*.03
     head.position.y=1.24-.3*clamp(nod,0,1)
-    if(itch) root.rotation.z=.055*Math.sin(t*5.1),root.position.x+=.05*Math.sin(t*5.1)
     head.rotation.set(.24+.9*nod+chew+k*.05*Math.sin(stride*2),-look+.1*Math.sin(t*.31),.05*ears*Math.sin(t*9))
     tail.rotation.set(.12+.7*fast,0,.32*Math.sin(t*1.7)*Math.max(0,Math.sin(t*.43)))
   }
@@ -362,7 +360,7 @@ export class OxCamp extends SetArt {
     // The pole takes a moment to go up.
     raised+=((f.gate?1.15:0)-raised)*(1-Math.exp(-dt*5))
     super.update(game)
-    const searching=['tracks','school'].includes(game.objective?.event)
+    const searching=['count','tracks'].includes(game.objective?.event)
     this.flow.value=t
     for(const mesh of [this.hooves,this.soles]){
       const seen=mesh.visible
@@ -400,10 +398,7 @@ export class OxCamp extends SetArt {
     for(const [i,cow] of this.others.entries()) if(distance(p,cows[i])<30) this.walk(cow,{...cows[i],nod:.15+.5*Math.max(0,Math.sin(t*.13+i*2)),look:.3*Math.sin(t*.2+i)},t+i*3)
     if(distance(p,tents.find(q=>q.id==='captain'))<24 && t-this.wall.at>.09){
       this.wall.at=t
-      const sway=f.itch===1?1:0
-      this.wall.c.setTransform(1,.02*sway*Math.sin(t*5.1),.05*sway*Math.sin(t*5.1),1,-6*sway*Math.sin(t*5.1),0)
       writer(this.wall.c,384,256,t,!f.awake)
-      this.wall.c.setTransform(1,0,0,1,0,0)
       this.wall.map.needsUpdate=true
     }
   }

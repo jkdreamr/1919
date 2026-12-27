@@ -45,12 +45,12 @@ for(const options of runs){
   assert.equal(!!game.raid.known,other==='caseFetched',label)
   assert.equal(has('farmBoyTied'),options.tie!==0,label)
   assert.equal(has('farmBoyLeft'),options.tie===0,label)
-  assert.equal(said('Say hello to Hana.'),options.tie===0,label)
+  assert.equal(said('Go! Quick!'),options.tie===0,label)
 
   // The boy with the lantern says whatever they gave him a reason to say.
   assert.equal(has('bootsTaken'),!!options.boots,label)
   assert.equal(has('bootsBack'),!!options.boots && options.answer!==0,label)
-  assert.equal(said('Only dung'),!options.boots && options.tie!==0,label)
+  assert.equal(said('Nothing here, Sergeant!'),!options.boots && options.tie!==0,label)
   assert.equal(has('cleanAway'),!freed && !other && !(options.boots && options.answer===0),label)
   if(options.clumsy) assert.ok(facts.late>0,label+' was never caught')
   if(options.lean===0) assert.ok(facts.ride.falls>0,label+' never fell off')

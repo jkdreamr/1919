@@ -15,7 +15,6 @@ export function height(x,d){
 }
 
 export const fireAt=point(0,3.7)
-export const lookout=point(2.1,10.6)
 // The evening round the fire: two planks off the cart to sit on, straw for the
 // one who can't sit, six rifles on their butts. Feet to the fire.
 export const bench={x:-1.66,d:3.8,yaw:0},plank={x:1.26,d:5.02,yaw:2.33},bed={x:3.4,d:4.6,yaw:-1.918},arms=[point(-2.95,2.2),point(-3.2,3.2)]
@@ -27,10 +26,8 @@ export const ring={
   namil:{x:1.49,d:4.67,yaw:-2.376,seated:true,pose:'receives'},
   deokjae:{...bed,pose:'sleep'},
   okbun:{x:3.8,d:5.58,yaw:2.79,pose:'tend'},
-  mansu:{x:lookout.x,d:lookout.d,yaw:-.02,holding:'rope'}
+  mansu:{x:-.95,d:6.5,yaw:2.6,holding:'rope'}
 }
-export const gap=point(.2,14.6)
-export const supper=point(2.3,12.5)
 
 // What she left on the way up, for anybody who gets down to look.
 export const signs=[{x:1.5,d:20.4,kind:'print'},{x:-2.9,d:31.6,kind:'dung'},{x:-4.4,d:47.6,kind:'tuft'},{x:-16.6,d:60.4,kind:'print'}]
@@ -55,7 +52,6 @@ export const tents=[
   {id:'h',x:13.6,d:94.6},{id:'i',x:-8.8,d:91.2},
   {id:'captain',x:13.2,d:102.9,turned:true}
 ]
-export const door=point(10.7,102.9)
 // The corner post, at about the height of an ox's shoulder.
 export const rubs=point(8.65,104.9)
 export const canvas=point(12.6,100.55)

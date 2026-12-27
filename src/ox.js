@@ -130,7 +130,13 @@ export class Ox {
         let k=0
         for(let i=0;i<trail.length;i++) if(distance(trail[i],state)<this.reach+.35) k=i+1
         const goal=trail[Math.min(k,trail.length-1)]
-        this.step(bearing(state,goal),clamp(.55+gap*.42,.8,this.pace)*(state.load?.8:1)*(.72+.28*state.keen),dt)
+        const moved=this.step(bearing(state,goal),clamp(.55+gap*.42,.8,this.pace)*(state.load?.8:1)*(.72+.28*state.keen),dt)
+        // He got past there and she can't. She goes for the next place he walked.
+        this.balked=Math.max(0,(this.balked??0)+(moved?-dt*.5:dt))
+        if(this.balked>.5){
+          this.balked=0
+          if(trail.length>1) trail.splice(0,k+1)
+        }
       }else this.stand(dt)
       look=clamp(turnTo(state.yaw,bearing(state,p)),-.7,.7)*state.keen
     }

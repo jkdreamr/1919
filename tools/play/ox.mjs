@@ -7,7 +7,7 @@ import {Mission} from '../../src/mission.js'
 import {build} from '../../src/world.js'
 import {chapters} from '../../src/story.js'
 import {random} from '../../src/field.js'
-import {hurdles,signs} from '../../src/bivouacPlaces.js'
+import {hurdles,lane,signs} from '../../src/bivouacPlaces.js'
 
 // What the player had left of the raid when he counted heads.
 export const evenings={
@@ -22,18 +22,19 @@ export const evenings={
 // spare: beans before she needs them. lean: steer. listen: let people finish.
 export const usualOx={tie:1,free:1,second:1,boots:0,nose:1,answer:1,spare:0,lean:1,listen:1,clumsy:0}
 const hands=choices=>`(g,b)=>{
-  const will=${JSON.stringify({...usualOx,...choices})},hurdles=${JSON.stringify(hurdles)},signs=${JSON.stringify(signs)}
+  const will=${JSON.stringify({...usualOx,...choices})},hurdles=${JSON.stringify(hurdles)},signs=${JSON.stringify(signs)},lane=${JSON.stringify(lane)}
   const {plan}=b,{ops,p}=g,a=g.action,event=g.objective?.event,{facts}=ops
   const away=q=>Math.hypot(p.x-q.x,p.d-q.d)
   Object.assign(plan,{interact:false,fight:false,near:1.1,crouch:false,run:false,back:false,face:null,go:ops.goal,strafe:0,tap:null})
   const press=()=>{if(g.clock-(b.pressed??-1)>.4){b.pressed=g.clock;plan.tap='KeyE'}}
   if(ops.cutting || g.curtain || g.done) return g.done
   const talking=g.queue.length>0
-  if(!will.listen && talking && Math.floor(g.clock*3)%2) plan.tap='KeyF'
+  // The clumsy one pulls at the rope while they talk, so he lets them talk.
+  if(!will.listen && talking && !(will.clumsy && facts.hook===1) && Math.floor(g.clock*3)%2) plan.tap='KeyF'
   if(ops.goal) plan.face={...ops.goal,y:1}
   // While people talk he looks at them, not at the ground they stand on.
   const says=talking && ops.voice(g.queue[0].split('|')[0])
-  if(says && !a && away(says)<9 && (event==='count' || event==='school')) plan.face={x:says.x,d:says.d,y:says.seated?1:1.5}
+  if(says && !a && away(says)<9 && event==='count') plan.face={x:says.x,d:says.d,y:says.seated?1:1.5}
   const hold=()=>{plan.interact=!ops.spent}
   // She doesn't move over for anybody. Walk round her.
   const round=()=>{
@@ -52,18 +53,14 @@ const hands=choices=>`(g,b)=>{
     plan.near=.4
   }
   if(event==='count'){
-    if(facts.asked && facts.counted.length<ops.dots.length) plan.near=2.2
+    // He hears them out before he goes over to anybody.
+    if(!facts.asked) plan.go=null
+    plan.near=1.7
+    if(a){a.time?hold():press();plan.go=null}
     return false
   }
-  if(event==='school' || event==='lead'){
-    const ox=event==='school'?ops.man:ops.ox
-    if(!ox || event==='school' && !facts.volunteer) return false
-    if(event==='school' && facts.lesson<3){
-      if(facts.lesson===1) return false
-      if(a?.id===(facts.lesson?'hum':'bean')){a.time?hold():press();plan.go=null}
-      else plan.near=facts.lesson?9:1.6
-      return false
-    }
+  if(event==='lead'){
+    const {ox}=ops
     const s=ox.state,gap=away(ox.muzzle)
     if(event==='lead' && facts.tally===1){
       plan.go=null
@@ -78,11 +75,9 @@ const hands=choices=>`(g,b)=>{
       plan.interact=a?.id==='unhook' && !ops.spent && (!talking || !!will.clumsy && !facts.late)
       return false
     }
-    if(event==='lead' && facts.itch===1){
-      plan.go=away(s)>1.7?ox.muzzle:null
-      plan.near=1.5
-      plan.face={...ox.along(.62),y:1.2}
-      plan.interact=a?.id==='scratch' && !ops.spent && (facts.brush===2 || !!will.clumsy)
+    if(facts.brush===1){
+      plan.near=1.4
+      if(facts.ear) plan.go=null
       return false
     }
     // Beans before the grass, the tune when she has stopped listening.
@@ -103,17 +98,23 @@ const hands=choices=>`(g,b)=>{
       if(a?.id==='swap'){hold();plan.go=null;plan.face={x:4.7,d:95,y:.3};return false}
       if(ops.said('box') && !facts.box && facts.beans>0 && away({x:4.7,d:95})<6){plan.go={x:4.7,d:95};plan.near=1.4;plan.face={x:4.7,d:95,y:.3};return false}
     }
+    // Straight past the hay, if that is what he has decided.
+    if(!will.second && ops.wantsHay){
+      const [x,d]=lane[Math.min((facts.at??0)+1,lane.length-1)]
+      plan.go={x,d}
+      plan.face={x,d,y:1}
+    }
     // For the case she has to stand in the captain's door.
     const wants=event==='lead' && will.second && ops.wantsHay && !facts.stuck
     if(wants && s.at==='hay'){plan.go=null;return false}
     if(low && !wants && s.at || s.at && !wants || low && !wants && gap<4){
-      if(facts.beans>(will.spare??0) && gap<2.4){
+      if(facts.beans>(will.spare??0) && gap<2.1){
         plan.go=null
         plan.face={...ox.muzzle,y:1.2}
         if(a?.id==='bean') press()
         return false
       }
-      if(gap>=2.4 && facts.beans>0 && gap<6){plan.go=ox.muzzle;plan.near=1.5;return false}
+      if(gap>=2.1 && facts.beans>0 && gap<6){plan.go=ox.muzzle;plan.near=1.5;return false}
       if(a?.id==='hum'){hold();plan.go=null}
       return false
     }
@@ -134,7 +135,6 @@ const hands=choices=>`(g,b)=>{
     plan.near=1.1
     plan.face={...at,y:.05}
     plan.crouch=away(at)<2.2
-    if(will.clumsy && facts.sign===1 && !ops.said('ruts')) Object.assign(plan,{go:{x:6,d:27},face:null,crouch:false})
     return false
   }
   if(event==='ditch'){
