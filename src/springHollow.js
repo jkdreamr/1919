@@ -271,7 +271,7 @@ function gran(ops,dt){
   if(facts.toYard && !a.path?.length && distance(a,point(6.2,-116.7))<1.5) a.still={x:6.2,d:-116.7,face:'player'}
   if(dug<spadefuls){
     // She talks to whoever is digging, and it is a deep hole.
-    if(game.queue.length>2) return
+    if(game.queue.length>(dug?1:2)) return
     if(!ops.offer('dig'+dug,jar,dug?'Dig deeper':'Dig',{time:2,reach:1.9,height:.3,kneel:.2,hands:'hoe'})) return
     facts.dug=dug+1
     game.emit('hoe',jar)
@@ -287,7 +287,7 @@ function gran(ops,dt){
     facts.told=dug<3?1:2
     return
   }
-  if(!ops.offer('jarUp',jar,'Lift out the jar',{time:1.2,reach:1.9,height:.3,kneel:.2,hands:'grab'})) return
+  if(game.queue.length>1 || !ops.offer('jarUp',jar,'Lift out the jar',{time:1.2,reach:1.9,height:.3,kneel:.2,hands:'grab'})) return
   facts.jarUp=1
   delete facts.jar
   game.emit('pottery',jar)
@@ -308,7 +308,7 @@ function potter(ops,dt){
     if(n===1) ops.talk([J('계세요?','Hello?')])
     if(n===2) ops.talk([J('…아무도 없나.','…Nobody home?')])
     if(n>2) ops.chat('through',[J('안에서 코 고는 소리가 나는데.','I can hear him snoring.')])
-    if(!ops.offer('string',hollow.string,'Pull the string',{time:.6,reach:2.1,height:1.1,hands:'pull'})) return
+    if(game.queue.length>1 || !ops.offer('string',hollow.string,'Pull the string',{time:.6,reach:2.1,height:1.1,hands:'pull'})) return
     facts.pulled=1
     facts.tug=ops.clock
     game.emit('lower',a)
