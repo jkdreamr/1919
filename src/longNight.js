@@ -8,6 +8,8 @@ import {elder,teacher,yard} from './whistle.js'
 // before it is light a man leaves who can only stop at one house.
 const O=says('Ok-bun'),P=says('Printer'),C=says('Soldier')
 const wall=point(-84.9,-29.9),lane=point(-44,-31)
+// Seong-ho sits where he can be heard and the road can still be seen.
+const beside=point(-84.7,-31.25)
 const lit=ops=>ops.who('elder')?.hp && !ops.facts.taken
 
 function hearth(ops,bowls=3){
@@ -204,7 +206,7 @@ const watching=[
       ops.send(men[2],[[-62,-33],[-57,-33.4]],1.5)
       men[2].lantern=false
       him.still=null
-      ops.send(him,[[-83.9,-31.8],[-83.6,-29.8]],1.2)
+      ops.send(him,[[beside.x,beside.d]],1.2)
     }
     return ops.elapsed('butt',dt)>4 && ops.tell('nocow',[S('…소는 없다는군.','…They haven’t seen it.')])
   },
@@ -215,7 +217,7 @@ const watching=[
 export const watch={
   enter(ops){
     Object.assign(ops.facts,{night:1,snowing:0,doused:null})
-    stage(ops,{mentor:[-83.5,-29.6,1.4],namil:[-88.8,-20.2,.3,{seated:true}],lee:[-88.3,-17.6,2.2,{seated:true,pose:'sleep'}],
+    stage(ops,{mentor:[beside.x,beside.d,1.4,{seated:true}],namil:[-88.8,-20.2,.3,{seated:true}],lee:[-88.3,-17.6,2.2,{seated:true,pose:'sleep'}],
       ...lit(ops)?{elder:[-90.2,-22.4,1.2,{seated:true}]}:{}},[wall.x,wall.d,1.45,-.02])
     ops.cast('cow','man',-44.5,-62,{side:0,hidden:false,seed:23,far:90,still:null})
     for(const [i,d] of [-62,-65,-68].entries()) ops.cast('lamp'+i,'enemy',-44,d,{side:-1,unit:'lamps',staged:true,calm:true,far:90,yaw:0})
@@ -230,7 +232,7 @@ export const watch={
   },
   update(ops,dt){
     hearth(ops,0)
-    snowbank(ops)
+    woodpile(ops)
     return steps(ops,'watch',watching,dt)
   }
 }
@@ -240,7 +242,7 @@ export const watch={
 // sergeant can't see, and an old man can only talk while that one's back is turned.
 const third=ops=>ops.who('lamp2')
 const smoking=point(-66.4,-33.2)
-const snowbank=ops=>ops.prop('bank','bank',wall.x+2.1,wall.d-.25,{yaw:.12})
+const woodpile=ops=>ops.prop('logs','logs',wall.x+2.1,wall.d-.25,{yaw:.06})
 const told=[
   [S('군대를 해산하던 날, 봉투를 하나씩 주더군. 은사금이라고.','The day they disbanded the army, they gave every man an envelope. The Emperor’s gift, they called it.'),
     J('얼마였는데요?','How much was in it?'),S('안 열어 봤네.','I never opened it.')],
@@ -267,7 +269,7 @@ function whispers(ops,dt,input){
     w.alarm=clamp(w.alarm+(low || w.t<back+.7?-dt*.5:dt*.8*hard),0,1)
     w.seen=0
   }else{
-    ops.aim(null,'','Tell him when the man turns his back','Look over the snow at him')
+    ops.aim(null,'','Tell him when the man turns his back','Look over the woodpile at him')
     if(w.part<told.length && !game.queue.length) ops.regard=man
     w.alarm=Math.max(0,w.alarm-dt*.6)
     if(!low && off<.12) w.seen+=dt
@@ -294,7 +296,7 @@ const envelopes=[
   hush('gone2',.5),
   ops=>{
     const him=ops.who('mentor')
-    if(!him.path && !him.still) put(ops,'mentor',-83.6,-29.7,{seated:true,face:'player',holding:'letter'})
+    if(!him.path && him.still?.face!=='player') put(ops,'mentor',beside.x,beside.d,{seated:true,face:'player',holding:'letter'})
     ops.aim(null,'','Keep him company','')
     return ops.tell('year',[S('셋이었지?','There were three, weren’t there?'),J('네. 셋이요.','Yes. Three.'),S('둘이 갔네.','Two have gone.')])
   },
@@ -372,7 +374,7 @@ export const packet={
   },
   update(ops,dt,input){
     hearth(ops,0)
-    snowbank(ops)
+    woodpile(ops)
     // All there is to see of him is what he is smoking.
     const man=third(ops)
     if(man) ops.prop('ember','light',man.x+.22*Math.sin(man.yaw),man.d+.22*Math.cos(man.yaw),{y:1.38,size:.3,hidden:man.hidden || !!man.path || !ops.said('smoke') || ops.said('called')})
@@ -518,7 +520,7 @@ export const light={
   },
   update(ops,dt){
     hearth(ops,0)
-    snowbank(ops)
+    woodpile(ops)
     press(ops)
     return steps(ops,'light',calling,dt)
   },
