@@ -68,8 +68,10 @@ export function passCliffs(profiles,quality){
   return geo
 }
 
+// It doesn't rain while it snows. src/season.js sets this.
+export const climate={snow:0}
 export function rainfall(index,time){
-  if(![3,4,5,6].includes(index)) return 0
+  if(climate.snow || ![3,4,5,6].includes(index)) return 0
   const front=Math.cos(time*.072+[0,0,0,-1.23,2.75,-.42,.61][index])
   return clamp((front+.55)*.81,0,1)*(index===4?.48:.95)
 }

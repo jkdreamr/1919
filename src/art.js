@@ -2395,7 +2395,10 @@ export class Art {
       blossom,oldBlossom:blossom,oldPine:pine,oldPineBark:bark,
       shade,furrow:bed,gravel:chips,water,linen:fabric,leaves,pine,bowl,bark,pineBark:bark,oldBark:bark,oldLeaves:leaves,timber,plaster,granite,cobble:granite
     }
-    if(this.index===4) campFinishes(geometries,surfaces,this.tex)
+    if(this.index===4){
+      campFinishes(geometries,surfaces,this.tex)
+      for(const type of ['leaves','oldLeaves']) if(surfaces[type]) surfaces[type].userData.leaf=true
+    }
     // Thin details already sit on a casting roof, façade or piece of furniture.
     const sheltered=new Set([paper,pane,paint,fruit,rice,broth,kimchi,porcelain,brass,fish,quilt,bowl,slate,herb,scroll,woven])
     if(this.index===2){
