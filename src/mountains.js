@@ -42,7 +42,7 @@ export function trailDistance(x,d){
   return best
 }
 // The floor under the crest was cleared for terraces. Keep that view open.
-const cleared=(x,d)=>d>150 && d<232 && x>-15 && x<25 || Math.abs(x)<9 && d>92 && d<126
+export const cleared=(x,d)=>d>150 && d<232 && x>-15 && x<25 || Math.abs(x)<9 && d>92 && d<126
 function placeDistance(x,d){
   let best=Infinity
   for(const p of Object.values(places)) best=Math.min(best,Math.hypot(x-p.x,d-p.d))
