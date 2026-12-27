@@ -70,6 +70,7 @@ export class Brain {
         if(this.stuck>1.8){this.stuck=.5;this.side=-this.side}
       }
     }
+    if(plan.back) out.forward=-1
     if(enemy){
       const height=1.27-chestDrop(enemy)
       const range=distance(p,enemy)

@@ -1,4 +1,5 @@
 import {sidearm} from './world.js'
+import {scenes} from './mountainLines.js'
 import {packetHook} from './prisonYard.js'
 
 const go=(title,x,d,lines,event)=>({title,x,d,lines,event})
@@ -40,17 +41,12 @@ export const courier={
     ]
   }
 }
-export const merchantNews={
-  cloth:'Shopkeeper|포목점 아주머니가 은지의 석판을 주워 오셨어.|The cloth seller brought me Eun-ji’s slate.',
-  rice:'Shopkeeper|쌀집 아저씨가 잿더미에서 이걸 찾았어.|The rice seller found this in the ashes.',
-  both:'Shopkeeper|네가 종이를 건넨 그 두 사람이 이걸 찾아왔어.|The two you gave the papers to found this for me.'
-}
 
 // All dialogue is original fiction. A line contains speaker, original and translation.
 export const chapters=[
   {
-    name:'When the World Was Still Ours',part:'Prologue',date:'Early 1919  ·  Korea',
-    stakes:'Join your family at the table. After breakfast, take Eun-ji to buy chalk and meet Min-jae at the market.',
+    name:'When the World Was Still Ours',part:'Prologue',date:'March 1919  ·  The day before market day',
+    stakes:'Breakfast is getting cold. After that your father wants a pair of hands, your sister wants chalk, and Min-jae says he has news.',
     context:'Japan annexed Korea in 1910. The colonial government placed restrictions on assembly, speech and the press.',
     start:[.53,-1.84,-.27,-.16],
     intro:['Sun-hee|준서야, 어서 와서 밥 먹어.|Jun-seo, come eat!'],
@@ -69,32 +65,41 @@ export const chapters=[
         'Jun-seo|우리 선생님, 하나면 돼?|One stick enough, Teacher Han?',
         'Eun-ji|응! 반으로 쪼개면 두 개잖아.|Yes! Break it in half and I’ve got two.'
       ],'walk'),
-      go('Help Father tie up the fence',-2.68,16,[
-        'Dae-hyun|여기 좀 잡아 주렴.|Hold this for me.',
-        'Dae-hyun|또 우리 땅을 재러 온다는구나.|They’re coming to measure our land again.',
-        'Jun-seo|작년에도 쟀잖아요.|They measured it last year.',
-        'Dae-hyun|이 땅은 너한테 물려줘야 하는데…|I wanted to leave this land to you…'
-      ],'fence'),
-      approach('Walk the fields with Eun-ji',1.1,25,[
+      {...live('Help Father tie up the fence','fence'),x:-2.68,d:16},
+      live('Pull the stakes out of the barley','stakes'),
+      live('Hide the holes before he gets here','tread'),
+      approach('Walk Eun-ji to school',20.6,18.2,[
         'Eun-ji|오빠, 우리나라를 되찾으면 뭐 할 거야?|What will you do when we get our country back?',
         'Jun-seo|너랑 밥 먹어야지.|Have dinner with you.',
         'Eun-ji|그럼 설거지는 오빠가 해!|Then you’re doing the dishes!'
       ],'fields'),
-      go('Get chalk at the red awning',2.32,36,[
+      live('Join Eun-ji’s class','class'),
+      live('See what Dol-i wants','jegi'),
+      live('See what Grandmother wants','notice'),
+      live('Get Eun-ji her chalk','letter'),
+      go('Teach Mi-ja to write her name',2.32,36,[
         'Shopkeeper|돈은 됐어. 내 이름 쓰는 법이나 가르쳐 줘.|Keep your money. Teach me to write my name instead.',
         'Jun-seo|같이 써 봐요. 내일은 은지가 가르쳐 줄 거예요.|Let’s write it together. Tomorrow Eun-ji can teach you.',
         'Shopkeeper|쉿, 순사다.|Shh! A policeman.'
       ],'patrol'),
       go('Meet Min-jae at the blue awning',-1.94,42,[
-        'Min-jae|내일 서울에서 독립 선언서를 읽는대. 우리도 모이자.|They’re reading the declaration of independence in Seoul tomorrow. Let’s gather here, too.',
         'Jun-seo|아버지가 아시면 난리 나.|Father would have a fit.',
-        'Min-jae|나도 혼자 가긴 무서워.|I’m scared to go alone, too.',
         'Min-jae|필요하면 내 이름 대. 박민재. 석 자면 돼.|If they ask who brought you, give them my name. Park Min-jae. Three syllables.'
       ],'papers'),
-      go('Get the declaration past the police at the gate',0,61,[
+      live('Give the merchants their copies','merchants'),
+      live('Get the handbills past the gate','checkpoint'),
+      go('Send Eun-ji home before dark',0,61,[
         'Eun-ji|오빠, 내일 꼭 깨워 줘. 나도 갈래.|Wake me tomorrow, please. I want to go too.',
         'Jun-seo|알았어, 한 선생님.|Yes, Teacher Han.'
-      ],'gate')
+      ],'gate'),
+      live('See what Min-jae’s mother wants','salt'),
+      live('Help print the declaration','press'),
+      live('Keep the print shop dark','hush'),
+      live('Get the handbills home in the dark','home'),
+      live('See what Father is doing out here','mend'),
+      live('Eat supper with your family','supper'),
+      live('Fold the handbills','fold'),
+      live('Wake Eun-ji','threshold')
     ]
   },
   {
@@ -131,38 +136,31 @@ export const chapters=[
   },
   {
     name:'The Prison',part:'Chapter II',date:'Spring 1919  ·  A colonial detention house',
-    stakes:'Min-jae is somewhere down this corridor. Find him before the guards return.',
+    stakes:'Somebody on the other side of the wall is knocking.',
     context:'Independence activists were imprisoned and tortured in institutions including Seodaemun Prison. This detention house and escape are fictional.',
-    start:[0,0,-.16,.02],
-    intro:['Prisoner|오늘이 며칠인지 아시오?|Do you know what day it is?','Jun-seo|아뇨. 밤인 줄 알았어요.|No. I thought it was night.'],
+    start:[-3.2,-.5,1.35,-.02],
+    intro:[
+      'Prisoner|이보게, 젊은이. 오늘이 며칠인가?|You there, young man. What day is it?',
+      'Jun-seo|장날에 잡혀 왔어요.|They took me on market day.',
+      'Prisoner|여기 있는 사람 다 장날에 잡혔네.|Everyone in here was taken on market day.',
+      'Prisoner|그래서, 그게 언젠가?|So. When was that?'
+    ],
     steps:[
-      {cell:'cell1',...go('Listen to the printer through the bars',-2.3,5,[
-        'Printer|활자를 골랐어요. 인쇄소에서. 그게 내 일이니까.|I set the type. At the print shop. It was my job.',
-        'Printer|누가 시켰느냐고 자꾸 물어요. 손을 이렇게 만들어 놓고.|They keep asking who put me up to it. Look what they did to my hands.'
-      ],'listen')},
-      {cell:'cell2',...go('Ask the schoolmaster about Min-jae',2.32,10,[
-        'Schoolmaster|고문이 끝나면 돌아와서 이름을 외워요.|When they bring us back from torture, we recite our names.',
-        'Schoolmaster|옆방에 있던 두 사람은 어제 처형됐어요.|The two men next door were executed yesterday.',
-        'Jun-seo|혹시 박민재라는 이름도 들으셨어요?|Did you hear the name Park Min-jae?',
-        'Schoolmaster|박민재라고 했소? 저 끝에 있소.|Park Min-jae, you said? Down there at the end.'
-      ],'knock')},
-      {cell:'cell3',...go('Follow the knocking to Min-jae’s cell',-2.06,15,[
-        'Jun-seo|민재야, 나야.|Min-jae. It’s me.',
-        'Min-jae|어머니한텐 장에 간다고 했어. 아직 기다리시겠지?|I told Mother I was going to market. Do you think she’s still waiting?',
-        'Jun-seo|기다리시지. 우리 같이 돌아가자.|Of course she is. Let’s go home together.',
-        'Min-jae|준서야, 나 너무 무서워.|Jun-seo, I’m so scared.',
-        'Min-jae|너까지 데려가는 게 아니었는데.|I wish I’d never taken you there.',
-        'Min-jae|내가 시켰다고 해. 약속해.|Tell them I made you come. Promise me.',
-        'Jun-seo|내가 간 거야. 내가.|I went. That was my choice.'
-      ],'answer')},
-      go('Find a way to open Min-jae’s cell',1.3,19,[
+      live('Work out how long you have been in here','night'),
+      live('Answer whoever is behind the wall','wall'),
+      live('Take the rice down to the last cell','bucket'),
+      live('Go with the guard','interpret'),
+      live('Answer when they call your name','register'),
+      live('Wash up where Min-jae can hear you','bowls'),
+      live('Get Min-jae’s door open','alarm',[
         'Guard|火事だ！ 応援を呼べ！|Fire! Get help!',
         'Min-jae|문이 안 열려. 그냥 가!|The door’s jammed. Go!'
-      ],'alarm'),
+      ]),
       go('Take the fallen guard’s sidearm',sidearm.x,sidearm.d,['Jun-seo|열쇠가 없어…|There’s no key…'],'arm'),
       live('Get past the guards','sweep',['Jun-seo|민재야? 대답 좀 해 봐.|Min-jae? Say something.']),
       go('Take the packet by the door',packetHook.x,packetHook.d,[
-        'Jun-seo|박민재… 왜 네 이름이 여기 있어?|Park Min-jae… What’s your name doing here?'
+        'Jun-seo|박민재… 태식이 글씨야.|Park Min-jae… In Tae-sik’s writing.',
+        'Jun-seo|풀칠까지 해 놨네.|He’s glued it shut.'
       ],'door'),
       live('Find a way out to the yard','cells'),
       live('Get over to the other side of the wall','yard'),
@@ -174,21 +172,16 @@ export const chapters=[
     stakes:'Soldiers are burning villages that joined the marches. Find your family.',
     context:'In April 1919 Japanese troops killed residents at Jeam-ri and burned buildings. Jun-seo’s village is fictional.',
     start:[0,61,Math.PI,-.04],intro:[],
+    // Built and spoken in src/ashes.js.
     steps:[
-      go('Look for anyone left at the market',-2,42,['Jun-seo|아주머니? 저 준서예요.|Auntie? It’s Jun-seo.'],'search'),
-      go('Ask the shopkeeper about your family',2.02,36,[
-        'Jun-seo|아버지는요? 어머니랑 은지는요?|Where’s Father? And Mother and Eun-ji?',
-        'Shopkeeper|네 아버진 다른 분들하고 끌려가셨어.|They took your father with the others.',
-        'Shopkeeper|불이 났을 때 네 어머니가 은지를 찾으러 들어가셨어.|When the fire started your mother went back for Eun-ji.',
-        'Jun-seo|그래서요?|And then?',
-        'Shopkeeper|둘 다 못 나왔어.|Neither of them came out.',
-        'Shopkeeper|그 애가 내 이름을 써 줬어. 여기 봐.|She did teach me my name. Here.',
-        'Shopkeeper|한 번 쓰고 나니 손이 잊질 않아.|I wrote it once. My hand remembers.'
-      ],'report'),
-      approach('Follow the broken fence home',-2.6,16,['Jun-seo|어제 묶은 것 같은데.|Feels like we tied it yesterday.'],'homeward'),
-      go('Look at the unfinished meal',-.72,.98,[],'meal'),
-      go('Pick up Eun-ji’s red pouch',1.8,2.25,[],'pouch'),
-      go('Bury Mother’s and Eun-ji’s things by the field',2.75,22,[],'bury')
+      live('Go home to Eun-ji','doorstep'),
+      live('Go home to Eun-ji','shop'),
+      live('See why the children won’t go home','notice'),
+      live('See why the children won’t go home','schoolyard'),
+      live('Go home to Eun-ji','untie'),
+      live('Go home to Eun-ji','home'),
+      live('Put their things in the ground','burial'),
+      live('Get out of the village','called')
     ]
   },
   {
@@ -221,9 +214,10 @@ export const chapters=[
     ]
   },
   {
-    name:'The Mountains Remember',part:'Chapter V',date:'1920  ·  Manchuria',
-    stakes:'Your company’s wounded are cut off across the valley. Bring them back to camp.',
-    context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. The following encounters are fictional composites.',
+    name:'The Mountains Remember',part:'Chapter VI',date:'October 1920  ·  Manchuria',
+    stakes:'Spring Hollow gave the company four padded coats and a jar of soy sauce. Somebody wrote that down, and the column is coming with the list.',
+    context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. Japanese troops then burned villages they accused of feeding them. Spring Hollow, its people and this withdrawal are fictional composites.',
+    scenes,
     start:[0,1,0,0],intro:['Dong-wook|올해 첫비 맞던 날 생각나?|Remember the first rain this year?','Jun-seo|네 신발이 떠내려갔지.|Your shoes floated away.'],
     steps:[
       go('Reach the forward company',-.6,6,['Seong-ho|다들 왔나? 동욱아!|Is everyone here? Dong-wook!'],'dispatch'),
@@ -245,42 +239,26 @@ export const chapters=[
     ]
   },
   {
+    ground:'settlement',
     name:'The Forgotten',part:'Final chapter',date:'Late 1920  ·  Gando',
     stakes:'Japanese troops hunting the independence army are burning Korean villages. Get the families out.',
     context:'During the Gando massacre Japanese forces killed Korean civilians and destroyed homes and schools in Manchuria.',
-    start:[0,0,0,0],
-    intro:['Survivor|여기가 우리 집이었어요.|This was our house.'],
+    start:[0,-27,0,0],
+    intro:[],
     steps:[
-      go('Reach the mother on the road',0,5,[
-        'Mother|순아야, 엄마 손 꼭 잡아.|Sun-a. Hold on to my hand.',
-        'Commander|そこをどけ。|Step aside.',
-        'Mother|제발요. 두 살이에요. 우리 딸은 이제 겨우 두 살이에요.|Please. She’s two. My little girl is only two.',
-        'Mother|…|…',
-        'Mother|순아야. 엄마 여기 있어. 엄마 여기…|Sun-a. Mama’s here. Mama’s right…',
-        'Seong-ho|저 지휘관이 아이를 쐈어. 엄마가 보는 앞에서.|That commander shot her little girl. Right in front of her.',
-        'Mother|제발 혼자 두지 마세요.|Please don’t leave her alone.'
-      ],'road'),
-      go('Bring the survivors to shelter',-1.65,10,[
-        'Survivor|아직 못 나온 사람들이 있어요.|There are still people inside.',
-        'Survivor|사흘째 애들이 아무것도 못 먹었어요.|The children haven’t eaten for three days.',
-        'Seong-ho|저기 불빛 보이시죠? 저쪽으로 가세요.|See the light down there? Go towards it.'
-      ],'defend'),
-      roadDefense('Protect the families on the road',28,[6,7,6],[]),
-      go('Find the people still in the ruins',-4.62,19,['Jun-seo|거기 누구 없어요?|Anyone there?']),
-      fight('Keep the soldiers away from the houses',39,[7,8],['Seong-ho|저 집에 몇 명 남았다. 내가 가겠네.|There are a few left in that house. I’ll go.'],'depart'),
-      go('Help the injured man through the smoke',1.6,44.1,['Jun-seo|제 손 잡으세요.|Take my hand.'],'rescue'),
-      roadDefense('Hold until the last family escapes',71,[6,7,7,7],['Jun-seo|최 선생님!|Mr Choi!'],'sacrifice'),
-      go('Look for Seong-ho',4.56,49,[
-        'Survivor|날 업고 나오셨어요. 그러곤 다시 들어가셨어요.|He carried me out. Then he went back in.',
-        'Survivor|지붕이 무너졌어요.|The roof came down.'
-      ],'aftermath'),
-      go('Sit with the child by the fire',-1,70,[
-        'Child|아저씨, 우리나라도 언젠가 독립해요?|Mister, will Korea ever be free?',
-        'Jun-seo|언제일진 나도 몰라.|I don’t know when.',
-        'Jun-seo|내 동생이 선생님이 되고 싶어 했어.|My little sister wanted to be a teacher.',
-        'Jun-seo|분필이 반 토막 남았네. 네 이름부터 써 볼까?|Half a stick of chalk left. Shall we start with your name?',
-        'Child|미나예요. 제 이름은 미나예요.|Mi-na. My name’s Mi-na.'
-      ],'remember')
+      live('See who is still in the village','descend'),
+      live('Find whoever is left at Man-su’s house','listen'),
+      live('Get the Yuns out of the house','dishes'),
+      live('Hide them under the grain store','boots'),
+      live('Hear what Tae-sik wants','notebook'),
+      live('Get them out of the school','school'),
+      live('Take them to the river','late'),
+      live('Get every family over the river','ford'),
+      live('Count them again','count'),
+      live('Go back for them','back'),
+      live('Get her out from under the roof','roof'),
+      live('Get her to the river','run'),
+      live('Carry her to the fire','hearth')
     ]
   },
   // The night after the raid, on the same ground. It has no card of its own.
@@ -299,6 +277,26 @@ export const chapters=[
       live('Take them across the fields','lanterns'),
       live('Draw them off the bridge','bait'),
       live('Write down who came','dawn')
+    ]
+  },
+  {
+    name:'Next Time',part:'Epilogue',date:'August 1945  ·  Home',map:0,ground:'liberation',
+    stakes:'',
+    context:'Korea was liberated on August 15, 1945. The village and everyone in it are fictional.',
+    start:[.4,70,Math.PI,0],
+    intro:[],
+    steps:[
+      live('Walk home','arrive'),
+      live('Hang up the sign','sign'),
+      live('See what Ok-bun has printed','print'),
+      live('Say hello to Min-jae’s mother','table'),
+      live('Go and see Mi-ja’s sign','letter'),
+      live('Go home','asked'),
+      live('Go home','gate'),
+      live('Do the dishes','dishes'),
+      live('Walk Yeong-i to school','path'),
+      live('Read them the names','names'),
+      live('Write her name','write')
     ]
   }
 ]
@@ -325,7 +323,24 @@ export const deeds={
   grannyAte:'Old Mrs Yun’s bowl filled up by itself',
   yunsOut:'Mak-dong’s family was out before the soldiers came',
   noShot:'The village got away without a shot',
-  willowAll:'All four houses were empty when the list was read'
+  willowAll:'All four houses were empty when the list was read',
+  // Later
+  deadNames:'He gave the police his grandfather’s name, and his grandfather is dead',
+  taesikHurt:'Tae-sik was struck for bringing back only one name',
+  namesKept:'He knocked for the two brothers after they were gone',
+  billsDown:'Ok-bun’s handbills came down before the column could ask who printed them',
+  heldFire:'Nobody fired at the narrows',
+  haeSuHome:'Jeong Hae-su walked out of the valley',
+  chilBokHome:'Park Chil-bok crossed the bridge',
+  legBound:'The last bandage went on Gi-tae’s leg',
+  armBound:'The last bandage went on Sun-dal’s arm',
+  letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket',
+  doorHung:'The old man’s door is back on its pins, with no house behind it',
+  salt:'Min-jae’s mother gets her salt, on Min-jae’s account',
+  lesson:'Eun-ji’s class learned the round letter',
+  socks:'He is carrying Mi-ja’s padded socks for whoever has big feet',
+  noticeTorn:'He tore down the notice with his own face on it',
+  answered:'He said “here” when the police called his name over the ruins'
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)
@@ -339,11 +354,15 @@ const numbered=[
   ['listen','knock','answer','alarm','arm','breakout','door'],
   ['search','report','homeward','meal','pouch','bury']
 ]
+// Scenes that have been replaced, and the one that now tells the same thing.
+const renamed={listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep',
+  search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'}
 export function stageOf(save,index=save?.index){
   const steps=chapters[index]?.steps
   if(!steps || !save) return 0
   const event=save.step??(save.v?null:numbered[index]?.[save.stage])
-  const named=event?steps.findIndex(step=>step.event===event):-1
+  const find=name=>steps.findIndex(step=>step.event===name)
+  const named=event?Math.max(find(event),renamed[event]?find(renamed[event]):-1):-1
   if(named>=0) return named
   return steps[save.stage]?save.stage:-1
 }

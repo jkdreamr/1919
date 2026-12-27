@@ -8,6 +8,9 @@ import {mountainArt} from './mountainArt.js'
 import {multitude} from './multitude.js'
 import {prisonDoors,prisonYard,yardLamps} from './prisonYard.js'
 import {familyYard,declarations} from './keepsakes.js'
+import {settlement} from './settlement.js'
+import {homecoming} from './homecoming.js'
+import {places} from './places.js'
 import {countryside,halfSize,coveredRoof,marketStand,doorstep} from './districts.js'
 
 export const alarmBell=point(-4.8,57)
@@ -47,6 +50,8 @@ export function build(index, art, barricades=false) {
     if(art) mountainArt(art,battlefield.scenery)
     return battlefield
   }
+  if(index===6 && barricades==='settlement') return settlement(art)
+  if(index===0 && barricades==='liberation') return homecoming(build(0,art),art)
   const prison=index===2, home=index===0||index===3, street=index===1
   const burnt=index===3||index===6, forest=index===4||index===5
   const field=prison?new Field(23,95):new Field(halfSize,32+halfSize,32-halfSize)
@@ -753,6 +758,12 @@ export function build(index, art, barricades=false) {
     }
     crate(-1.62,21)
     crate(1.57,27,2)
+    // The washtub outside Min-jae's cell.
+    field.block(-1.95,16.35,.66,.66,.44,true,'wood')
+    pole(-1.95,.2,16.35,.66,.4,.66,0x6b4b31)
+    for(const y of [.09,.33]) pole(-1.95,y,16.35,.685,.035,.685,0x33261c)
+    pole(-1.95,.404,16.35,.58,.008,.58,0x3f4a4c)
+    shadow(-1.95,16.35,1,1)
     prisonYard(field,art)
     prisonDoors(field)
     return field
@@ -770,6 +781,7 @@ export function build(index, art, barricades=false) {
   }
   if(home) house(0,.35,8,6.4,false,true)
   if(home && art) familyYard(art,burnt)
+  places(field,art,index)
   if(home||street){
     if(!burnt && home){
       for(const s of [-1,1]){

@@ -11,7 +11,7 @@ const oak=0x73513a,dark=0x4a3224,pale=0x9a7650,iron=0x454442,black=0x2b2b2b,bras
 const colour=new T.Color(),matrix=new T.Matrix4(),spin=new T.Euler(),turn=new T.Quaternion(),place=new T.Vector3(),size=new T.Vector3(1,1,1)
 
 // parts: [x,y,d,w,h,l,color,yaw,pitch,roll] boxes in metres, or a geometry.
-function build(parts){
+export function build(parts){
   const list=parts.map(([x,y,d,w,h,l,color,yaw=0,pitch=0,roll=0,round=0])=>{
     const g=round?new T.CylinderGeometry(w/2,w/2,h,round).toNonIndexed():new T.BoxGeometry(w,h,l).toNonIndexed()
     g.applyMatrix4(matrix.compose(place.set(x,y,-d),turn.setFromEuler(spin.set(pitch,-yaw,roll)),size))

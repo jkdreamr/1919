@@ -1,5 +1,7 @@
 import {bearing,clamp,distance,point} from './field.js'
+import {inView} from './arrivals.js'
 import {findCover,hidingPlaces} from './cover.js'
+import {douse,takeLantern} from './dark.js'
 
 // What people shout, and what a section does together. Nobody here reads
 // anything a soldier on the ground could not have seen, heard or been told.
@@ -8,10 +10,10 @@ import {findCover,hidingPlaces} from './cover.js'
 // kind into a voice and a subtitle. Left and right are the player's own, so a
 // warning points at the side the danger will come from.
 //   either side  contact cover reload down lost clear
-//   enemy        heard flankLeft flankRight push fallback
+//   enemy        heard flankLeft flankRight push fallback light fooled where
 //   ally         ack cannot aid
 const again={contact:7,heard:7,cover:6,reload:5,down:4,lost:9,clear:12,flankLeft:4,flankRight:4,
-  push:7,fallback:12,ack:.5,cannot:1.2,aid:5}
+  push:7,light:9,fooled:3,where:8,fallback:12,ack:.5,cannot:1.2,aid:5}
 const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','aid'])
 
 export function bark(game,a,kind){
@@ -33,9 +35,9 @@ export function bark(game,a,kind){
 
 // Seconds of waiting before a section tries something, by difficulty.
 const patience={
-  story:{flank:12,push:13,lost:5.2,gap:.66},
-  resistance:{flank:7.5,push:8,lost:3.8,gap:.42},
-  veteran:{flank:5,push:5.5,lost:3,gap:.3}
+  story:{flank:12,push:13,lost:5.2,gap:.24},
+  resistance:{flank:7.5,push:8,lost:3.8,gap:.2},
+  veteran:{flank:5,push:5.5,lost:3,gap:.7}
 }
 export const nerves=game=>patience[game.difficulty]??patience.resistance
 
@@ -60,6 +62,39 @@ export function withhold(game,a){
   // Any order is the player's own move.
   if(!e || game.ordered || game.covering || a.command?.until>clock || p.shotAt>=e.at-.6) return false
   return clock<(e.struck==null?e.at+3.4:e.struck+1.5)
+}
+
+// A bell, a whistle, a runner: these men have been told to go to a place and
+// what they will find there. They run, and look around once they arrive.
+export function summon(game,men,spot,{speed=3.9,at=spot}={}){
+  for(const a of men){
+    Object.assign(a,{rally:point(spot.x,spot.d),hurry:speed,tip:point(at.x,at.d),guardPoint:null,held:false,waypoint:null})
+    if(a.mind) a.mind.rally=a.rally
+  }
+}
+
+// Down behind the last wall until everybody is up. Then all of them go at
+// once, each for a wall of his own that looks onto the place.
+export function gather(game,a){
+  const {clock}=game
+  const {members}=a.mind.unit
+  a.mind.gatherAt??=clock
+  const ready=members.filter(b=>b.hp>0 && !b.fled && b.mind?.gatherAt)
+  if(clock-a.mind.gatherAt<4 && members.some(b=>b.hp>0 && !b.fled && b.hurry && !ready.includes(b))) return
+  const taken=[]
+  for(const b of ready){
+    const range=distance(b,b.tip)
+    // They know where to look.
+    Object.assign(b.mind,{gatherAt:null,watchUntil:clock+14,sound:b.tip,alertUntil:clock+7,
+      evidence:{kind:'told',x:b.tip.x,d:b.tip.d,t:clock,confidence:.85}})
+    b.hurry=0
+    const cover=range>12 && findCover(game,b,b.tip,{reach:18,closer:range-1,want:clamp(range-9,10,16),keep:7.5,looks:18,
+      clear:s=>!taken.some(other=>distance(other,s)<1.7)})
+    if(!cover) continue
+    taken.push(cover)
+    order(b,{goal:'push',x:cover.x,d:cover.d,cover,until:clock+7})
+  }
+  if(taken.length) bark(game,ready[0],'push')
 }
 
 // Men who arrive together belong together. A mission can name a section with
@@ -125,6 +160,7 @@ function sweep(game,unit,left,e,goal){
     a.mind.order=null
     a.mind.watchUntil=clock+14
   }
+  if(pair.length) takeLantern(game,pair)
   unit.hunters=pair
   return pair.length>0
 }
@@ -154,7 +190,7 @@ function attack(game,unit,left){
   const pace=nerves(game)
   if(left.length<3) return
   const free=left.filter(a=>!a.guardPoint && !officer(a) && a.hp>40 && !a.mind.order && a.mind.pressure<.5 &&
-    !(a.mind.reloadUntil>clock) && distance(a,unit.spot)<30)
+    !(a.mind.reloadUntil>clock) && distance(a,unit.spot)<42)
   if(clock>=unit.flankAt){
     unit.flankAt=clock+2.5
     const going=game.people.filter(a=>a.side<0 && a.hp && a.mind?.order?.goal==='flank').length
@@ -206,7 +242,8 @@ function think(game,unit){
     if(unit.phase!=='fight'){
       unit.flankAt=clock+pace.flank*.6
       unit.pushAt=clock+pace.push*.75
-      for(const a of left) if(a.mind.order && a.mind.order.goal!=='flank') a.mind.order=null
+      douse(left)
+      for(const a of left) if(a.mind.order?.places) a.mind.order=null
     }
     unit.phase='fight'
     unit.seenAt=unit.checkedAt=clock
@@ -226,14 +263,20 @@ function think(game,unit){
   // A sound sends two men to look. Everybody else turns and gets down.
   if(noise && (unit.phase==='duty' || unit.phase==='search' && clock-unit.checkedAt>1.5)){
     if(!(unit.alertAt>unit.checkedAt)) unit.alertAt=clock
-    if(clock-unit.alertAt<.75) return
+    // Footsteps are worth a look. A rifle is worth staying down for a while.
+    if(clock-unit.alertAt<(noise.shot?4.6:.75)) return
     unit.checkedAt=clock
     bark(game,left.slice().sort((a,b)=>distance(a,noise)-distance(b,noise))[0],'heard')
     if(sweep(game,unit,left,noise,'probe')) unit.phase='search'
     return
   }
-  if(unit.phase==='search' && !unit.hunters.some(a=>standing(a) && a.mind.order)){
+  if(unit.phase==='search' && unit.hunters.some(a=>standing(a) && a.mind.order)){
+    if(clock-unit.checkedAt>5) bark(game,unit.hunters.find(a=>standing(a) && a.mind.order),'where')
+    return
+  }
+  if(unit.phase==='search'){
     unit.phase='duty'
+    douse(left)
     bark(game,left[0],'clear')
     for(const a of left) Object.assign(a.mind,{evidence:null,cover:null,settled:false,up:false,watchUntil:0})
   }
@@ -246,40 +289,69 @@ export function section(game,a){
   return unit
 }
 
-// Somewhere behind them, off the map's open ground and out of sight.
-function wayOut(game,a){
+// Ground he can run to, best first by how it looks from here: away from the
+// player, not back past him, and not where he has already got stuck.
+function waysOut(game,a){
   const {field,p}=game
-  const away=bearing(p,a)
-  const spots=[]
-  const home=a.mind.home
-  if(distance(home,p)>24) spots.push(home)
-  for(const turn of [0,.45,-.45,.9,-.9,1.4,-1.4]) for(const reach of [36,24]){
-    const pos=point(a.x+reach*Math.sin(away+turn),a.d+reach*Math.cos(away+turn))
-    if(field.open(pos.x,pos.d,.4)) spots.push(pos)
+  const m=a.mind
+  const away=bearing(p,a),range=distance(p,a)
+  const list=[]
+  const offer=(spot,bonus=0)=>{
+    if(!field.open(spot.x,spot.d,.42) || m.shutWays?.some(b=>distance(b,spot)<5)) return
+    const run=distance(a,spot)
+    if(run<4) return
+    const gain=distance(p,spot)-range
+    list.push([bonus+Math.min(45,gain)-.45*run-(gain<0?14:0),spot])
   }
-  const worth=pos=>distance(p,pos)+(field.visible(p,pos,p.y,1.2)?0:16)-.35*distance(a,pos)
-  const ranked=spots.map(pos=>[worth(pos),pos]).sort((u,v)=>v[0]-u[0])
-  for(const [,pos] of ranked.slice(0,3)){
-    const step=field.route(a,pos)
-    if(distance(step,a)>.1) return point(pos.x,pos.d)
+  if(a.mind.home && distance(m.home,p)>24) offer(point(m.home.x,m.home.d),8)
+  for(let i=0;i<12;i++) for(const reach of [13,24,38,56]){
+    const yaw=away+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/6
+    offer(point(a.x+reach*Math.sin(yaw),a.d+reach*Math.cos(yaw)))
   }
-  return ranked[0]?.[1]??point(a.x,a.d)
+  return list.sort((u,v)=>v[0]-u[0]).map(([,spot])=>spot)
+}
+
+// Prefer the first of them the player can't see into. On open ground that is
+// whatever lies farthest off, and he keeps going from there.
+function wayOut(game,a){
+  const {field}=game
+  const list=waysOut(game,a)
+  const leads=spot=>distance(field.route(a,spot),a)>.1
+  let looks=0
+  for(const spot of list){
+    if(++looks>16) break
+    if(!inView(game,spot) && leads(spot)) return spot
+  }
+  return list.slice(0,4).find(leads)??list[0]
 }
 
 // They leave on foot. A man is only gone once nobody could still see him.
 export function fallBack(game,a,dt){
-  const {field,p,clock}=game
+  const {p,clock}=game
   const m=a.mind
   m.goal='fallback'
-  if(!m.wayOut || m.wayOutAt<clock && distance(a,m.wayOut)>1.2 && m.wayOutFrom && distance(a,m.wayOutFrom)<.8){
-    m.wayOut=a.exit||wayOut(game,a)
+  if(!m.wayOut && clock>=(m.wayOutAt??0)){
+    // An exit the mission named comes first, once.
+    m.wayOut=!m.shutWays && a.exit || wayOut(game,a)
+    m.wayOutAt=clock+1.5
+    m.wayOutFrom=point(a.x,a.d)
     a.waypoint=null
   }
-  if(!(m.wayOutAt>clock)){
-    m.wayOutAt=clock+1.6
-    m.wayOutFrom=point(a.x,a.d)
+  const there=!m.wayOut || distance(a,m.wayOut)<.9
+  if(m.wayOut && (there || clock>=m.wayOutAt)){
+    // Arrived and still in plain sight, or not getting anywhere. Either way
+    // this was no way out. Try the next one.
+    if(there || distance(a,m.wayOutFrom)<1.6){
+      (m.shutWays??=[]).push(point(m.wayOut.x,m.wayOut.d))
+      if(m.shutWays.length>9) m.shutWays.splice(0,5)
+      m.wayOut=null
+      m.wayOutAt=there?clock:clock+.2
+    }else{
+      m.wayOutAt=clock+1.5
+      m.wayOutFrom=point(a.x,a.d)
+    }
   }
-  if(distance(a,m.wayOut)>.8){
+  if(m.wayOut){
     a.duck=(a.duck||0)*Math.exp(-dt*12)
     game.walk(a,m.wayOut,4.2,dt)
   }else{
@@ -288,9 +360,7 @@ export function fallBack(game,a,dt){
   }
   if(clock<(m.lookAt??0)) return
   m.lookAt=clock+.35
-  const range=distance(a,p)
-  const seen=range<75 && field.visible(p,a,p.y,1.4)
-  m.unseen=seen || range<25?0:(m.unseen||0)+1
+  m.unseen=distance(a,p)<25 || inView(game,a)?0:(m.unseen||0)+1
   if(m.unseen<3) return
   a.fled=a.hidden=true
   a.target=null
