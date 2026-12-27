@@ -465,7 +465,7 @@ function holdCover(game,a,dt,threat){
       m.up=false
       m.downAt=clock
       const rest=(.55+.65*(1-m.bold))*m.tempo*m.skill.cycle+(m.pressure>.3?1.15*m.pressure*m.nerve:0)
-      m.downUntil=clock+rest*(a.vital?1.9:a.side<0?1.7:1)
+      m.downUntil=clock+rest*(a.vital?1.9:a.side>0?1:a.target===game.p?1.2:1.8)
       if(cover.low && fired && clock>=m.pinUntil) shuffle(game,a,threat)
       if(pinned && m.roll()<.4) bark(game,a,'cover')
     }

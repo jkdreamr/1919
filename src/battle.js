@@ -571,7 +571,8 @@ export class Battle {
     if(a===this.p && this.ops?.spare?.(shooter)) return
     if(a===this.p && this.difficulty==='story') amount*=.58
     if(a.downed) return hitAgain(this,a,amount)
-    const fallen=a!==this.p && a.hp<=amount && falls(this,a)
+    const head=at!==a && at.y>(a.headOffset?a.headOffset.y-.09:heightOf(a)-.22)
+    const fallen=a!==this.p && a.hp<=amount && falls(this,a,head)
     a.hp=Math.max(fallen?1:0,a.hp-amount)
     if(a===this.p){
       this.sinceHit=0
@@ -605,8 +606,7 @@ export class Battle {
     if(!a.hp){
       this.emit('fall',a,{flight:at.flight})
       // A man shot through the head makes no sound, whoever fired.
-      const instant=at!==a && at.y>(a.headOffset?a.headOffset.y-.09:heightOf(a)-.22)
-      this.emit('cry',a,{kind:instant?'instant':'death',flight:at.flight})
+      this.emit('cry',a,{kind:head?'instant':'death',flight:at.flight})
       a.marked=true
       if(a.side>0) closeUp(this,a)
     }

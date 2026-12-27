@@ -113,6 +113,11 @@ export function takeFright(game,a,dt){
   let {fright}=a
   if(fright && fright.at>clock+1) fright=a.fright=null
   if(!fright && clock<(a.easyUntil??0)) return false
+  // Brave enough to stay, but not to stand there and be a target.
+  if(a.brave && !a.path?.length && !a.dest && !a.onCart && !a.carried && !a.carriedBy && !a.pose && !(clock<a.lookUp)){
+    a.lookUp=clock+.25
+    if(menace(game,a)) a.duckUntil=clock+.6
+  }
   const eyes=spokenFor(a)?null:fright && clock<fright.look?fright.eyes:menace(game,a)
   if(!eyes && !fright) return false
   if(spokenFor(a)){

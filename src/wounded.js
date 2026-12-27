@@ -20,11 +20,11 @@ const dressTime=1.5
 const needed=a=>a.vital || a.side>0 && !!a.story && !a.mortal && a.vital!==false
 
 // He would be dead now. Does he fall where he can still be helped?
-export function falls(game,a){
+export function falls(game,a,head){
   if(needed(a)) return true
   // The story has decided about this one.
   if(!a.side || a.spent || a.vital===false) return false
-  if((a.side<0 || !a.name && !a.mortal) && Math.random()<.55) return false
+  if((a.side<0 || !a.name && !a.mortal) && (head || Math.random()<.55)) return false
   a.blood=(a.name?52:25)*(bleeding[game.difficulty]??1)
   return true
 }
