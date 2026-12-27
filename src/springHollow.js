@@ -33,7 +33,7 @@ export function villagers(ops){
   ops.cast('groom','man',8.4,-98.4,{side:0,name:'The groom',seed:1181,hidden:true,speed:2.9})
   ops.cast('bride','woman',8.6,-96.4,{side:0,name:'The bride',seed:1290,hidden:true,speed:2.8})
   ops.cast('farmer','man',6.9,-74.4,{side:0,name:'Old Heo',seed:1399,hidden:true,speed:2.3,elder:true})
-  ops.cast('birth','woman',-8,-79.2,{side:0,name:'Mal-sun',seed:1511,hidden:true,speed:1.2})
+  ops.cast('birth','woman',-8,-79.2,{side:0,name:'Mal-sun',seed:1511,hidden:true,speed:1.2,pose:'cradle'})
   for(const [id,house,role,seed] of flock) ops.cast(id,role,across[house].behind.x+(seed%3)*.7,across[house].behind.d-(seed%2),{side:0,seed,hidden:true,speed:2.6})
 }
 export function villageThings(ops){
@@ -163,10 +163,15 @@ function otherSide(ops,dt){
   else if(k===5 && facts.wedOut && comeOut(ops,'f3') && comeOut(ops,'f4')){
     facts.side=6
     facts.hat=1
-    ops.who('lee').holding='cauldron'
   }else if(k===6 && near(ops,lee,8)){
     if(ops.chat('hat',[D('솥은 못 두고 간대.','They won’t leave without the pot.'),J('…쓰고 가시게요?','…So you’re wearing it?'),D('손이 모자라.','I ran out of hands.')])) go(7,...stops[3],[hollow.spring.x,hollow.spring.d])
   }else if(k===6 && ops.elapsed('hatless',dt)>9) go(7,...stops[3],[hollow.spring.x,hollow.spring.d])
+}
+
+// Nobody opens a door to a rifle. It stays on his back until the whistle.
+function sling(ops,on=true){
+  ops.game.kind=on?'':'long'
+  ops.hands=null
 }
 
 // ---- One: the first three doors ------------------------------------------------
@@ -174,6 +179,7 @@ const wake={
   from:hollow.start,
   enter(ops){
     const {facts}=ops
+    sling(ops)
     facts.night=1
     facts.woke=1
     facts.jar=0
@@ -198,7 +204,7 @@ const wake={
       D('저기도 깨지. …능선 봐.','And them. …Look up at the ridge.')])
   },
   resume(ops){
-    ops.who('dol').holding=null
+    sling(ops)
   },
   update(ops,dt){
     const {facts,p}=ops
@@ -249,7 +255,7 @@ function gran(ops,dt){
   if(dug<3){
     // One thing at a time: she has something to say about each spadeful.
     if(!a.still || game.queue.length>1) return
-    if(!ops.offer('dig'+dug,jar,dug?'Dig deeper':'Dig',{time:1.5,reach:1.9,height:.3,kneel:.2,hands:'haul'})) return
+    if(!ops.offer('dig'+dug,jar,dug?'Dig deeper':'Dig',{time:1.5,reach:1.9,height:.3,kneel:.2,hands:'hoe'})) return
     facts.dug=dug+1
     game.emit('hoe',jar)
     // She talks to whoever is digging. All of it is worth hearing.
@@ -263,7 +269,7 @@ function gran(ops,dt){
     facts.told=dug+1
     return
   }
-  if(!ops.offer('jarUp',jar,'Lift out the jar',{time:1.2,reach:1.9,height:.3,kneel:.2,hands:'carry'})) return
+  if(!ops.offer('jarUp',jar,'Lift out the jar',{time:1.2,reach:1.9,height:.3,kneel:.2,hands:'bear'})) return
   facts.jarUp=1
   delete facts.jar
   game.emit('pottery',jar)
@@ -401,7 +407,7 @@ function weds(ops,dt){
     if(linger<9 && near(ops,groom,6)) return
   }else if(facts.clock==='seen'){
     ops.aim(groom,'The clock','It strikes in ten minutes','')
-    if(ops.offer('pendulum',groom,'Hold the pendulum still',{time:1.5,reach:2.6,height:1,hands:'haul'})){
+    if(ops.offer('pendulum',groom,'Hold the pendulum still',{time:1.5,reach:2.6,height:1,hands:'fence'})){
       facts.clock='held'
       ops.talk([R('첫날밤부터 한 번도 안 멈췄는데.','It hasn’t stopped once since the wedding.'),J('이따 다시 가게 하세요.','You can start it again later.')])
       return
@@ -422,9 +428,9 @@ function weds(ops,dt){
 // ---- Two: a boy who counts, something white, and a man with his lamp lit ----------
 const doors={
   enter(ops){
-    ops.facts.count=400
     for(const id of ['groom','bride']) if(ops.who(id).still) toTree(ops,id)
   },
+  resume(ops){sling(ops)},
   update(ops,dt){
     const {facts}=ops
     otherSide(ops,dt)
@@ -597,8 +603,7 @@ const carry={
       still(ops,id,x,d)
     }
   },
-  resume(ops){
-  },
+  resume(ops){sling(ops,!ops.facts.whistled)},
   update(ops,dt){
     const {facts,game,p}=ops,lee=ops.who('lee'),her=ops.who('birth'),granny=ops.who('gran')
     sitDown(ops)
@@ -627,7 +632,7 @@ const carry={
       if(!ops.offer('openBirth',hollow.birthDoor,'Slide the door open',{reach:2.1,height:1.2})) return false
       facts.birthOpen=1
       ops.set('birthDoor','open')
-        return false
+      return false
     }
     if(!lee.path?.length && !facts.up) still(ops,'lee',-5,-77.6,{face:her})
     if(!granny.path?.length && !facts.offDoor) still(ops,'gran',-5.2,-80.8,{face:her})
@@ -636,7 +641,7 @@ const carry={
       if(!play(ops,'birth',dt,[[W('살살요. 방금 잠들었어요.','Softly. She’s only just gone off.'),J('나가셔야 돼요.','You have to come with us.'),W('못 걸어요. 아직.','I can’t walk. Not yet.')],
         [D('업으면 되지.','I’ll take her on my back.'),G('사흘 된 산모를 업긴 뭘 업어.','Three days after a birth? You will not.'),J('…문이요.','…The door.'),D('문이 왜.','What about it?')]])) return false
       ops.chat('pins',[J('떼면 돼요. 한 높이에서만 빠져요.','It lifts off. But only at one height.')])
-      if(!ops.offer('pins',hollow.birthDoor,'Lift the door · Let go when it’s free',{time:1.5,until:.6,reach:2.2,height:1.1,hands:'haul'})) return false
+      if(!ops.offer('pins',hollow.birthDoor,'Lift the door · Let go when it’s free',{time:1.5,until:.6,reach:2.2,height:1.1,hands:'bear'})) return false
       if(ops.spoiled){
         ops.talk([D('너무 들었다. 걸렸어.','Too high. It’s caught.')],true)
         game.emit('wood',hollow.birthDoor)
@@ -676,7 +681,7 @@ const carry={
       const end=point(-6.4,-79)
       ops.aim(end,'The door','Take the other end','')
       if(!play(ops,'three',dt,[[D('셋에 든다.','Up on three.'),J('셋에요, 셋 하고요?','On three, or after three?'),D('…넷에.','…On four.')]])) return false
-      if(!ops.offer('up',end,'Lift',{time:.8,reach:1.5,front:-.2,height:.6,hands:'carry'})) return false
+      if(!ops.offer('up',end,'Lift',{time:.8,reach:1.5,front:-.2,height:.6,hands:'bear'})) return false
       facts.up=1
       facts.front={x:-3.7,d:-79}
       Object.assign(p,{yaw:Math.PI/2})
@@ -719,9 +724,10 @@ function porters(ops,dt){
   const moved=Math.hypot(spot.x-f.x,spot.d-f.d)
   Object.assign(f,{x:spot.x,d:spot.d})
   const back=bearing(f,p)
-  Object.assign(lee,{x:f.x,d:f.d,yaw:back,path:null,still:{x:f.x,d:f.d,yaw:back},walk:dt?Math.min(1,moved/dt/1.1):0,pose:'drag'})
+  Object.assign(lee,{x:f.x,d:f.d,yaw:back,path:null,still:{x:f.x,d:f.d,yaw:back},walk:dt?Math.min(1,moved/dt/1.1):0,pose:'bear'})
+  ops.hands='bear'
   facts.gap=distance(p,f)
-  const mid=point((p.x+f.x)/2+.0*(f.x-p.x),(p.d+f.d)/2),low=p.crouch>.5
+  const mid=point((p.x+f.x)/2,(p.d+f.d)/2),low=p.crouch>.5
   facts.sink=(facts.sink??0)+(Number(low)-(facts.sink??0))*(1-Math.exp(-dt*6))
   board(ops,mid.x,mid.d,bearing(p,f),.62-.24*facts.sink,'arms',dt)
   ops.aim(point(...alley.at(-1)),'The fields','Carry her out','C to lower the door')
@@ -738,7 +744,7 @@ function porters(ops,dt){
   if(!facts.stepDone && past(hollow.step,f)){
     ops.chat('sill',[D('턱이다. 네 쪽 들어.','There’s a step. Lift your end.')])
     ops.aim(hollow.step,'Stone step','Lift your end over it','')
-    if(ops.offer('step',hollow.step,'Lift your end',{time:.5,reach:2.6,front:-1,height:.4,hands:'carry'})) facts.stepDone=1
+    if(ops.offer('step',hollow.step,'Lift your end',{time:.5,reach:2.6,front:-1,height:.4,hands:'bear'})) facts.stepDone=1
     else if(p.d>hollow.step.d+.15){
       facts.stepDone=1
       jolt(ops,[W('아.','Ah.')])
@@ -787,7 +793,7 @@ function leaveNow(ops,dt){
     ops.aim(null,'','Hold it there','')
     if(!handOver(ops,dt)) return false
     facts.released=1
-    lee.pose=null
+    ops.hands=lee.pose=null
     still(ops,'lee',facts.front.x-1.3,facts.front.d+.9)
     ops.talk([U('이제 제가 들게요. 힘은 있어요.','Let me take that end. I’ve got the arms for it.')],true)
     ops.save()
@@ -816,6 +822,7 @@ function leaveNow(ops,dt){
     const him=game.raid?.namIl
     ops.talk(him==='fighting'||him===undefined?[D('남일이다. …왔다.','That’s Nam-il. …They’re here.')]:[D('휘파람이다. …왔다.','That’s the whistle. …They’re here.')],true)
     goAhead(ops)
+    sling(ops,false)
     ops.save()
     return false
   }
@@ -869,10 +876,13 @@ export function bearers(ops,dt){
   back.still={x:back.x,d:back.d,yaw}
   back.path=null
   back.yaw=yaw
+  back.pose='bear'
+  front.pose='bearBack'
   back.walk=dt?Math.min(1,distance(was,back)/dt/1.6):0
   // At the shrine they set it down, and her on it.
   if(facts.dawn && !front.path?.length && ops.elapsed('set down',dt)>1){
     facts.porters=2
+    back.pose=front.pose=null
     back.still={x:back.x-.4,d:back.d-1,face:'player'}
     front.still={x:front.x+.5,d:front.d-.9,face:'player'}
     ops.who('birth').still={face:'player',seated:true}

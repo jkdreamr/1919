@@ -166,21 +166,28 @@ export class HollowArt{
   }
   // One window behind which a lamp is lit, one with a hole in it.
   panes(){
-    const make=(at,w,h)=>{
-      const side=Math.sign(at.x),group=new T.Group()
-      const skin=new T.Mesh(new T.PlaneGeometry(w,h).rotateY(PI/2),new T.MeshBasicMaterial({color:0x2b2822,side:T.DoubleSide}))
+    // The flame is low and to one side, so the paper is not one even white.
+    const make=({x,d},reach=0)=>{
+      const at=point(x,d),side=Math.sign(x),group=new T.Group(),w=1.36,h=1.36,sheet=new T.PlaneGeometry(w,h,10,10)
+      const {position}=sheet.attributes,tint=[]
+      for(let i=0;i<position.count;i++){
+        const far=Math.hypot(position.getX(i)-reach,(position.getY(i)+.3)*1.15),v=.2+.8*Math.exp(-far*far*2.1)
+        tint.push(v,v*v**.32,v*v**.8)
+      }
+      sheet.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+      const skin=new T.Mesh(sheet.rotateY(PI/2),new T.MeshBasicMaterial({color:0x2b2822,side:T.DoubleSide,vertexColors:true}))
       const frame=new T.Mesh(build(windowParts(w,h)),this.wood)
       frame.rotation.y=side>0?0:PI
       group.add(frame,skin)
-      group.position.set(at.x-side*.12,1.42,-at.d)
+      group.position.set(at.x-side*.05,1.62,-at.d)
       this.root.add(group)
-      return {skin,halo:this.art.glow(at.x-side*.35,1.42,at.d,3.2,0xffa24a,0)}
+      return {group,skin,halo:this.art.glow(at.x-side*.35,1.5,at.d,2.8,0xff9a40,0)}
     }
-    this.wed=make(hollow.wedWindow,1.15,1.05)
-    this.farm=make(hollow.farmWindow,1.15,1.05)
-    this.dark=[make(hollow.pane,.8,.8),make(hollow.string,.62,.55)]
+    // Exactly over the lattice that the house was built with.
+    this.wed=make(point(5.78,-95.816),.2)
+    this.farm=make(point(5.98,-72.754),-.2)
     const hole=new T.Mesh(new T.CircleGeometry(.055,14).rotateY(-PI/2),new T.MeshBasicMaterial({color:0x050404,side:T.DoubleSide}))
-    hole.position.set(hollow.pane.x-.15,1.22,-(hollow.pane.d+.08))
+    hole.position.set(6.21,1.22,-(hollow.pane.d+.08))
     this.root.add(hole)
     this.flames=[lamps.wed,lamps.farm].map(at=>({at,power:0,halo:this.art.glow(at.x,at.y,at.d,1.5,0xffb45e,0),core:this.art.glow(at.x,at.y+.02,at.d,.2,0xfff0c0,0)}))
     // The far-off light that is still burning when everybody else has gone.
@@ -199,7 +206,7 @@ export class HollowArt{
     this.toe=new T.Group()
     this.toe.add(new T.Mesh(new T.CylinderGeometry(.009,.009,.46,6).translate(0,-.23,0),pale),new T.Mesh(new T.TorusGeometry(.05,.01,6,16).rotateY(PI/2).translate(0,-.5,0),pale),
       new T.Mesh(new T.CylinderGeometry(.009,.009,.2,6).rotateZ(PI/2).translate(.1,0,0),pale))
-    this.toe.position.set(hollow.string.x-.2,1.24,-hollow.string.d)
+    this.toe.position.set(5.8,1.24,-hollow.string.d)
     this.root.add(this.toe)
     this.file=line(56)
     this.lampLine=line(24)
@@ -354,7 +361,8 @@ export class HollowArt{
       flame.core.material.opacity=.9*flame.power
     })
     const lit=(pane,power)=>{
-      pane.skin.material.color.setRGB(.1+.86*power*beat,.092+.5*power*beat,.075+.2*power*beat)
+      pane.group.visible=power>.01
+      pane.skin.material.color.setRGB(.02+.92*power*beat,.021+.5*power*beat,.024+.17*power*beat)
       pane.halo.material.opacity=.4*power*beat
     }
     const [young,old]=this.flames.map(flame=>flame.power)

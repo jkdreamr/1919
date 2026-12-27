@@ -367,6 +367,7 @@ const grove={
   },
   resume(ops){
     ops.stealth=true
+    ops.game.kind='long'
     for(const at of posts) if(ops.facts.done.includes(at.id)) dress(ops,at.id)
     if(!ops.facts.woke) for(const id of mine(ops)) duck(ops,id)
     if(!ops.who('lee').path?.length) ops.stay(ops.who('lee'),3.6,-21.6,0)
@@ -571,6 +572,8 @@ const lanterns={
       ops.tension?'They have seen you · Break away or fight':
         facts.stay?'They’re waiting where you left them':low?'They stay as low as you do':'Keep out of the lanterns · C to stay low · Shots bring everyone')
     if(!ops.tension && !facts.stay){
+      // Noise in the lane has turned into men in the field, and he says so.
+      if(facts.woke && facts.ridge?.sent) ops.chat('extra',[D('뒤에 등불 더 있다. 아까 시끄러워서 내려온 놈들이야.','More lanterns behind us. That’s the lot we woke up with our noise.'),D('개울 쪽 말고 담 쪽으로 붙자.','Keep to the walls and stay ahead of them.')])
       if(p.x>28) ops.chat('steps',[B('다섯… 여섯…','Five… six…')])
       if(p.x>38 && facts.farmer==='came') ops.chat('field',[H('여긴 내 밭이다. 밟지 마— …아니다. 밟아라.','This is my field. Don’t tread on the— …No. Go on. Tread on it.')])
       if(p.x>53) ops.chat('shoes',[G('젊어선 이 길로 시집왔다. 신발도 없이.','I came down this road to be married. No shoes, either.')])
@@ -658,6 +661,7 @@ const bait={
     jar(ops)
     const lee=ops.who('lee')
     if(facts.woke) strike(ops,dt)
+    if(facts.woke && ops.who('mentor').hidden) seat(ops,40)
     if(!facts.lantern){
       ops.aim(lee,'Dong-wook','Draw them off the bridge','')
       if(!game.queue.length || ops.said('take')) if(ops.offer('lamp',lee,'Take the lantern',{reach:2.6})){
@@ -793,11 +797,13 @@ function seat(ops,far=0){
     // She stays where the door was put down, with a man at either end of it.
     if(['groom','f2','birth'].includes(id) && facts.porters===1 && ops.clock>.3) continue
     if(id==='birth' && facts.door && distance(facts.door,point(x,d))<9){
-      Object.assign(a,{path:null,pose:null,still:{face:'player',seated:true}})
+      Object.assign(a,{path:null,pose:'cradle',still:{face:'player',seated:true}})
       continue
     }
-    if(far?distance(a,ops.p)>far && !inView(ops.game,a) && !inView(ops.game,point(x,d)):ops.clock<.3 && distance(a,point(x,d))>6) Object.assign(a,ops.field.nearest(x,d),{hidden:false})
-    Object.assign(a,{path:null,guardPoint:null,hidden:false,pose:null,lift:0,still:{x,d,face:id==='mansu'?point(136,-38):'player',seated:sitting.includes(id)}})
+    const unseen=far?distance(a,ops.p)>far && !inView(ops.game,point(x,d)) && (a.hidden || !inView(ops.game,a)):ops.clock<.3 && distance(a,point(x,d))>6 || a.hidden
+    if(far && a.hidden && !unseen) continue
+    if(unseen) Object.assign(a,ops.field.nearest(x,d),{hidden:false})
+    Object.assign(a,{path:null,guardPoint:null,hidden:false,pose:id==='birth'?'cradle':null,lift:0,still:{x,d,face:id==='mansu'?point(136,-38):'player',seated:sitting.includes(id)}})
   }
 }
 const tens=['','열','스물','서른'],ones=['','하나','둘','셋','넷','다섯','여섯','일곱','여덟','아홉']
