@@ -11,8 +11,8 @@ import {setOut} from './noodlePost.js'
 // ---- One: a pot, a cart and a gate --------------------------------------------
 const park=point(.35,-35.4)
 const talkRoad=[
-  [S('샘골은 안 떠난단다.','Spring Hollow won’t leave.'),J('왜요?','Why not?'),S('모를 냈다고. 사흘 전에.','They’ve planted the rice. Three days ago.')],
-  [D('모가 총알을 막아 준대요?','Does rice stop bullets?'),S('하룻밤만 비우라면 비운대. 어느 밤인지만 알려 달라고.','One night, they’ll go. If somebody tells them which night.')],
+  [S('샘골이 도로 들어갔단다.','Spring Hollow has gone back in.'),J('…다 탔는데요?','…It burned down.'),S('논은 안 탔지. 사흘 전에 모를 냈다는구나.','The paddies didn’t. They planted the rice three days ago.')],
+  [D('모가 총알을 막아 준대요?','Does rice stop bullets?'),S('하룻밤만 더 비우라면 비운대. 어느 밤인지만 알려 달라고.','They’ll leave for one night more. If somebody tells them which night.')],
   [J('그걸 누가 알아요?','Who’d know that?'),S('저 안에 전깃줄이 하나 들어간다.','There’s a wire goes in there.')],
   .9,
   [D('그 밑에서 국수를 팔면 됩니까?','And we’d sell noodles underneath it?'),S('하루만.','For one day.'),D('하루면 돼요. 하루면 부자 돼요.','One day’s plenty. One day and we’re rich.')]
@@ -244,7 +244,7 @@ export const sign={
       ops.save()
     }
     if(!facts.hung){
-      const rail={...point(at(ops).x,at(ops).d+1.2),y:1.7}
+      const rail={...point(at(ops).x,at(ops).d+1.2),y:2}
       see(ops,rail,'Hang it up','')
       if(!ops.offer('hang',rail,'Hang the sign',{time:1.1,reach:2.2,front:.2,height:1.4})) return false
       Object.assign(facts,{hung:1,writing:0})

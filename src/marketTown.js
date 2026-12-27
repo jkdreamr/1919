@@ -38,11 +38,19 @@ export const rise=(x,d)=>{
 }
 const lane={west:-4.5,east:4.5}
 
+// The map it stands on belongs to October. Whatever grows here grows in June.
+const june=(art,grow)=>{
+  const index=art?.index
+  if(art) art.index=2
+  grow()
+  if(art) art.index=index
+}
 export function marketTown(art){
   const field=new Field(46,124,-46)
   field.town=true
   field.elevation=rise
   const kit=homestead(field,art,{seed:1920}),rng=random(6120)
+  const tree=(...at)=>june(art,()=>kit.tree(...at))
   const {timber,tone}=kit
   const box=(...a)=>art?.shape('box',...a),pole=(...a)=>art?.shape('pole',...a)
   const wall=(x,d,w,l,h,color=0xa58f6c,type='plaster')=>{
@@ -136,7 +144,7 @@ export function marketTown(art){
     art?.shape('granite',x,.1,d,s,.34,s*.72,0x9d978c,s)
   }
   art?.shape('water',-7.6,.012,21,4.6,.02,.35,0x4a5f63)
-  kit.tree(-11,16.4,1.5,false)
+  tree(-11,16.4,1.5,false)
   kit.house({x:-14.6,d:20.5,w:8,l:5.4,yaw:Math.PI/2})
   kit.fence(-13.6,25.6,-4.8,25.6,1.4)
   kit.wall(-13.6,11.6,-6.8,11.6,1.6)
@@ -161,8 +169,8 @@ export function marketTown(art){
   kit.wall(-4.9,48.4,-4.9,55,1.8)
   kit.wall(-4.9,55.2,4.9,55.2,2)
   // The street stops at somebody’s wall. Everything else goes round.
-  kit.tree(-2.2,57.4,1.35,false)
-  kit.tree(3.4,58.6,1.1,true)
+  tree(-2.2,57.4,1.35,false)
+  tree(3.4,58.6,1.1,true)
 
   // ---- East side --------------------------------------------------------------
   kit.wall(4.9,-13.2,4.9,-6.6,1.7)
@@ -208,19 +216,27 @@ export function marketTown(art){
 
   // ---- Outside --------------------------------------------------------------------
   for(const [x,d,s,pine] of [[-6,-22,1.5,false],[5.8,-25.4,1.3,false],[-8.4,-30,1.6,true],[8.8,-34,1.5,true],[-13,-38,1.7,true],[13,-19,1.3,true],[-15,-19,1.2,false],[16,-28,1.6,true],[4.6,-38.6,1.2,false],
-    [-5.2,-39,1.4,true],[-20,-8,1.5,true],[-21,12,1.4,true],[-20,30,1.6,true],[19,-4,1.5,true],[18,10,1.3,false],[20,24,1.5,true],[-13,52,1.4,true],[-16,62,1.7,true],[-9,66,1.3,false]]) kit.tree(x,d,s,pine)
+    [-5.2,-39,1.4,true],[-20,-8,1.5,true],[-21,12,1.4,true],[-20,30,1.6,true],[19,-4,1.5,true],[18,10,1.3,false],[20,24,1.5,true],[-13,52,1.4,true],[-16,62,1.7,true],[-9,66,1.3,false]]) tree(x,d,s,pine)
   for(const [x,d,s,pine] of [[-14,79,1.5,true],[-6,88,1.2,false],[19.5,83,1.2,true],[26,92,1.5,true],[-19,97,1.6,true],[2.2,106,1.7,true],[17.6,107,1.5,true],[-9,110,1.4,true],[30,106,1.6,true],[10.4,114,1.4,true],[-28,86,1.4,true],[34,78,1.5,true]]){
     field.block(x,d,.5,.5,4,false,'wood')
-    art?.tree(x,d,s,pine,false,rise(x,d))
+    june(art,()=>art?.tree(x,d,s,pine,false,rise(x,d)))
   }
   if(!art) return field
+  // In June the sun stands a good deal higher than on the map’s own day.
+  art.sunDirection.y=40*Math.tan(.57)
   // Barley either side of the road in, and up the slope behind the wall.
   for(let i=0;i<5200;i++){
     const s=i%2?1:-1,x=s*(3.6+rng()*16),d=-17-rng()*24
     if(Math.abs(x)<3.4) continue
     art.blade(x,d,.42+.4*rng(),true)
   }
-  ground(art)
+  june(art,()=>ground(art))
+  // Weeds are sown before there are houses. None of them grow through a floor.
+  const {positions}=art.grass
+  for(let k=0;k<positions.length;k+=15){
+    const x=positions[k],d=-positions[k+2]
+    if(x>4.9 && x<14.8 && d>31.3 && d<46.4) for(let v=1;v<15;v+=3) positions[k+v]-=4
+  }
   return field
 }
 
@@ -307,7 +323,8 @@ function post(field,art,{timber},wall){
   timber(12.2,.44,39.32,2.2,.06,.4,0x6f4e36)
   field.block(12.2,39.3,2.2,.36,.45,true,'wood')
   for(let i=0;i<4;i++) box(11.6+i*.2,.12,39.3,.12,.24,.27,0x241d1a)
-  art.lamp?.(8.4,2.36,36.2,0xffc27a)
+  // Over the key, and well clear of anybody’s hat.
+  art.lamp?.(6.7,2.42,34.7,0xffc27a)
   art.lamp?.(9.4,2.36,43.4,0xffc27a)
 }
 const pole=(art,...a)=>art?.shape('pole',...a)
@@ -351,9 +368,10 @@ function ground(art){
   const rng=random(77),{positions}=art.grass
   for(let i=0;i<9000;i++){
     const x=(rng()-.5)*74,d=62+rng()*54
-    if(Math.abs(x-path(d))<1.1+.5*rng()) continue
+    // Three people have sat this patch flat, and want to see the town.
+    if(Math.abs(x-path(d))<1.1+.5*rng() || Math.hypot(x-9.1,d-98)<2.6) continue
     const from=positions.length,y=rise(x,d)
-    art.blade(x,d,.16+.4*rng()**2)
+    art.blade(x,d,(.16+.4*rng()**2)*(Math.hypot(x-9.1,d-94)<9?.5:1))
     for(let k=from+1;k<positions.length;k+=3) positions[k]+=y
   }
 }

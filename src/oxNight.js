@@ -46,7 +46,8 @@ const put=(ops,id,x,d,yaw,more={})=>{
 
 // ---- Being quiet --------------------------------------------------------------
 // The others do as he does: low when he is low, and on the far side of the ox
-// whenever somebody with a lamp is on this side of it.
+// whenever somebody with a lamp is on this side of it. Dong-wook has the rope,
+// for whatever a rope is worth.
 function follow(ops,dt,gapTo=1.7){
   const {p,game}=ops,ox=ops.ox
   three(ops).forEach((id,i)=>{
@@ -56,7 +57,7 @@ function follow(ops,dt,gapTo=1.7){
     const low=p.crouch>.6 || ops.watcher && !ox?.state.hiding
     a.duck=(a.duck||0)+(Number(low)-(a.duck||0))*(1-Math.exp(-dt*7))
     const side=i?-1:1
-    let spot=ox && ops.facts.loose?ox.along(i?-1.1:-.3,(ops.lee??1)*(.95+.1*i)):
+    let spot=ox && ops.facts.loose?ox.along(i?-1.1:ops.facts.pat===1?-.3:.7,(ops.lee??1)*(.95+.1*i)):
       point(p.x-gapTo*(1+i*.8)*Math.sin(p.yaw)+.3*side*Math.cos(p.yaw),p.d-gapTo*(1+i*.8)*Math.cos(p.yaw)-.3*side*Math.sin(p.yaw))
     if(!ops.field.open(spot.x,spot.d,.35)) spot=point(p.x-1.2*Math.sin(p.yaw),p.d-1.2*Math.cos(p.yaw))
     const left=distance(a,spot)

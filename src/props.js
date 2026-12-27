@@ -152,6 +152,16 @@ export const builders={
     }
     return {grip:[0,0,0],tool:true}
   },
+  // A very small grave: turned earth, patted down, and stones laid along it.
+  mound(s){
+    const soil=(x,y,z)=>(Math.floor(x*38)+Math.floor(z*31)+Math.floor(y*44))%3?0x5a4633:0x6d5640
+    s.ball(.36,.2,.6,soil,at(0,.02,0),(x,y,z)=>.8+.22*sin(x*31+z*17)*cos(z*43))
+    for(let i=0;i<13;i++){
+      const a=i/13*2*PI+.1*sin(i*5),r=.045+.022*Math.abs(sin(i*3.1))
+      s.ball(r*1.3,r*.8,r,i%3?0x8d867b:0xa39b8e,at(.4*sin(a),.03,.64*cos(a),0,i))
+    }
+    return {}
+  },
   // Wrists tied in front.
   cord(s){
     for(const y of [-.014,0,.014]) s.rope([...Array(10)].map((_,i)=>[.062*cos(i/10*2*PI),y+.004*sin(i),.034*sin(i/10*2*PI)]),.0052,0xa98a58,true)

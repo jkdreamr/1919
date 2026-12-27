@@ -32,6 +32,22 @@ const hands=choices=>`(g,b)=>{
   if(!will.listen && talking && Math.floor(g.clock*3)%2) plan.tap='KeyF'
   if(ops.goal) plan.face={...ops.goal,y:1}
   const hold=()=>{plan.interact=!ops.spent}
+  // She doesn't move over for anybody. Walk round her.
+  const round=()=>{
+    const s=ops.ox.state,to=plan.go,long=to?away(to):0
+    if(!to) return
+    const ux=(to.x-p.x)/long,ud=(to.d-p.d)/long,along=(s.x-p.x)*ux+(s.d-p.d)*ud,side=(s.x-p.x)*ud-(s.d-p.d)*ux
+    if(along<=0 || along>=Math.min(2.6,long-.9) || Math.abs(side)>=1.15) return
+    const past=w=>({x:s.x+ud*w,d:s.d-ux*w}),post={x:-10.3,d:113.6}
+    // Not on the side where the picket post is.
+    const blocked=q=>{
+      const l=away(q)||1,t=((post.x-p.x)*(q.x-p.x)+(post.d-p.d)*(q.d-p.d))/l
+      return t>0 && t<l && Math.abs((post.x-p.x)*(q.d-p.d)-(post.d-p.d)*(q.x-p.x))/l<.5
+    }
+    const first=past(side>0?-1.9:1.9)
+    plan.go=blocked(first)?past(side>0?1.9:-1.9):first
+    plan.near=.4
+  }
   if(event==='count'){
     if(facts.asked && facts.counted.length<ops.dots.length) plan.near=2.2
     return false
@@ -104,6 +120,7 @@ const hands=choices=>`(g,b)=>{
     }
     // Wait for her. She is in no hurry.
     if(gap>3.1) plan.go=null
+    else if(event==='lead' && s.x<-8) round()
     return false
   }
   if(event==='tracks'){
@@ -147,16 +164,7 @@ const hands=choices=>`(g,b)=>{
       if(a?.id===id) hold()
       return false
     }
-    // She doesn't move over for anybody.
-    const s=ops.ox.state,to=plan.go,long=to?away(to):0
-    if(to && !(a && a.id!=='tie' && a.id!=='free')){
-      const ux=(to.x-p.x)/long,ud=(to.d-p.d)/long,along=(s.x-p.x)*ux+(s.d-p.d)*ud,side=(s.x-p.x)*ud-(s.d-p.d)*ux
-      if(along>0 && along<Math.min(2.6,long-.9) && Math.abs(side)<1.15){
-        const w=(side>0?-1:1)*1.9
-        plan.go={x:s.x+ud*w,d:s.d-ux*w}
-        plan.near=.4
-      }
-    }
+    if(!(a && a.id!=='tie' && a.id!=='free')) round()
     if(a && !a.why && !['tie','free'].includes(a.id)){
       plan.go=null
       plan.face={x:a.at.x,d:a.at.d,y:1.1}
