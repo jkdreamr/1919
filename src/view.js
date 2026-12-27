@@ -92,7 +92,7 @@ function warningBell(scene,tex){
   frame.position.set(alarmBell.x,0,-alarmBell.d)
   frame.rotation.y=.68
   scene.add(frame)
-  const wood=new T.MeshLambertMaterial({map:tex.timber,color:0x795442})
+  const wood=new T.MeshLambertMaterial({map:tex.timber,color:new T.Color(0x795442).multiplyScalar(1.45)})
   const metal=new T.MeshPhongMaterial({color:0x856438,specular:0x877258,shininess:19})
   const rim=new T.MeshPhongMaterial({color:0xb48242,specular:0xfad192})
   function part(parent,geometry,material,x,y,z){
@@ -184,7 +184,7 @@ function fenceBinding(scene){
 
 // Earth goes in by the handful. Ashes says how much of it so far.
 function burial(scene,tex){
-  const soil=new T.MeshLambertMaterial({map:tex.forest,color:0xae8872})
+  const soil=new T.MeshLambertMaterial({map:tex.ground_loam,color:0xffe9d2})
   const mound=new T.Mesh(new T.IcosahedronGeometry(1,4),soil)
   const clumps=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),soil,144)
   const lump=new T.Object3D()
@@ -214,7 +214,7 @@ function burial(scene,tex){
 
 // The dome contains only the upper hemisphere. Give polished surfaces
 // a dark ground return below the horizon and a filtered sky above it.
-function reflectionMap(art){
+export function reflectionMap(art){
   const canvas=document.createElement('canvas')
   canvas.width=512
   canvas.height=256
@@ -450,7 +450,7 @@ export class View {
     // building on the entire map when only local actors and lights move.
     this.scene.matrixWorldAutoUpdate=false
     this.trail=null
-    this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality)
+    this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality,barricades)
     this.field=build(index,this.art,barricades)
     climate.rain=null
     this.valley=this.field.elevation && barricades!=='bivouac' && !this.field.town?new MountainStage(this):null
@@ -883,7 +883,7 @@ export class View {
     this.smokeTime-=dt
     if(this.smokeTime<=0){
       this.smokeTime=this.options.quality===0?.58:.29
-      for(const s of this.art.steam) puff(s,0xffefd5,.31,1.56,.35,.16,{ambient:true,opacity:.48})
+      for(const s of this.art.steam) puff(s,0xffefd5,s.size??.31,s.life??1.56,.35,.16,{ambient:true,opacity:s.opacity??.48})
       if(p) for(const chimney of this.art.chimneys){
         if(distance(p,chimney)<43) puff(chimney,0xb3ada2,1.6,4.2,.65,.79,{ambient:true,opacity:.54})
       }
@@ -1034,7 +1034,7 @@ export class View {
   // people carrying one, so that the number of lights never changes.
   carryLight(game,dt){
     if(game.index===7) (this.camp??=new NightCamp(this.scene,this.art,this.field)).sync(game,dt,this.options.still)
-    if(this.field.hollow) (this.hollow??=new HollowArt(this.scene,this.art,this.field,this.tex)).sync(game,dt,this.options.still)
+    if(this.field.hollow) (this.hollow??=new HollowArt(this.scene,this.art,this.field,this.tex)).sync(game,dt,this.options.still,this.actors)
     const light=this.props?.lights.at(-1)
     if(!light) return
     const {p}=game,mine=this.motion?.holding==='lantern'?this.motion.lift??0:0
@@ -1053,9 +1053,11 @@ export class View {
     }
   }
   // Nothing grows on a floor, or where people walk from the door to the lane.
-  swept(game){
-    const {field}=this
-    if(this.yard?.of!==field) this.yard=Object.assign(Object.create(field),{of:field,open:(x,d,r)=>!field.tidy(x,d) && field.open(x,d,r)})
+  swept(game,now){
+    const {field}=this,{clearings}=this.art
+    if(this.yard?.of!==field) this.yard=Object.assign(Object.create(field),{of:field,clearings,
+      open:(x,d,r)=>!clearings.has(x,d) && !field.tidy?.(x,d) && field.open(x,d,r)})
+    clearings.look(game,now)
     return Object.assign(Object.create(game),{field:this.yard})
   }
   prepareCast(game){
@@ -2129,7 +2131,7 @@ export class View {
     this.small.sync(game.clock)
     this.scarecrows.sync(game.people,this.field,game.clock,this.options.still)
     this.people(game,t,dt)
-    this.nature?.(this.field.tidy?this.swept(game):game,t,dt,this.options.quality,this.warmBattle,this.actors)
+    this.nature?.(this.swept(game,t),t,dt,this.options.quality,this.warmBattle,this.actors)
     this.field.procession?.(game,t,dt)
     if(game.mountain){
       this.valley.update(game,t,dt)

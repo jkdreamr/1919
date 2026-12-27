@@ -129,11 +129,10 @@ function home(){
     '<aside><strong>Adults 21+</strong> &nbsp; Graphic violence, torture themes, massacres and the death of a child.<br>Fictional characters and missions inspired by historical events.'+
     (persistent?'':'<br>Storage unavailable. Progress lasts for this visit.')+'</aside>','home')
 }
-const chapterScenes={0:'village',1:'march',2:'prison',3:'ashes',4:'camp',raid:'rear',5:'dispatch',6:'end'}
 function chapterMenu(){
-  const entries=titles.map(({level,part,name})=>{
+  const entries=titles.map(({level,part,name,scene})=>{
     const current=checkpoint && (checkpoint.opening?level==='raid' && checkpoint.part==='rest':checkpoint.index===level||level==='raid' && [7,11].includes(checkpoint.index))
-    return btn('<img src="/scenes/'+chapterScenes[level]+'.webp" alt="">'+
+    return btn('<img src="/scenes/'+scene+'.webp" alt="">'+
       '<small>'+part+'</small><span>'+name+'</span>'+(current?'<em>Saved</em>':''),'level'+level)
   })
   screen('chapters','<h2>Chapter Selection</h2><p>Starting a chapter replaces your checkpoint.</p>'+
@@ -363,15 +362,6 @@ function showIncoming(){
   })
 }
 function event(name,a,b){
-  if(name==='delivery'){
-    const previous=read('deliveryBest')
-    const record=!previous||a<previous
-    if(record) store('deliveryBest',a)
-    game.raceResult='Both copies delivered · '+formatTime(a)+(record?' · New best':' · Best '+formatTime(previous))
-    game.resultUntil=game.clock+4
-    sound.play('ready')
-    return
-  }
   if(name==='save'){
     checkpoint=a
     store('save',a)
@@ -676,7 +666,8 @@ function subtitle(line){
   if(changed) sound.speak(takeOf(line)?.[0],...speakerMix(active,line))
   for(const id of ahead(game)) sound.cacheLine(id)
   $('dialogue').hidden=!visible
-  $('speaker').textContent=speaker
+  // The recordings know her by her trade, everybody else by her name.
+  $('speaker').textContent=speaker==='Shopkeeper'?'Mi-ja':speaker
   $('spoken').hidden=options.subtitles!==2
   $('spoken').textContent=original||''
   $('caption').textContent=en||''
@@ -985,9 +976,7 @@ function hud(dt){
     hint='Taking the declaration'
   }
   if(game.carrying && !waiting){
-    let optional=game.invited.size===2?'Both copies delivered · Reach the gate':'Optional · E to give a copy to sellers in gold  '+game.invited.size+'/2'
-    if(game.deliveryStart!=null) optional+='   ·   '+formatTime(game.clock-game.deliveryStart)
-    hint=(game.clock-game.receivedAt<.8?'Hiding the copies':'Copies tucked away')+'   ·   '+optional
+    hint=game.invited.size===2?'Both sellers have a copy':'Two sellers would take a copy · '+game.invited.size+' of 2'
     const lure=game.tags.post.diversion
     if(game.pursuit) hint='Police checking the stall · Move on to the gate'
     else if(game.papersVisible) hint='Passing a copy'
@@ -1059,7 +1048,8 @@ function hud(dt){
     if(!edge && label && options.guide){
       const pos=markerPosition.set(target.x,game.field.ground(target)+2.4,-target.d).project(view.camera)
       marker.style.left=clamp(50+pos.x*50,13,87)+'%'
-      marker.style.top=clamp(50-pos.y*50,26,39)+'%'
+      // Never across the line of help at the top.
+      marker.style.top=clamp(50-pos.y*50,hint?31:26,39)+'%'
       marker.dataset.label=label+' · '+Math.max(1,Math.round(distance(p,target)))+' m'
       // Close enough to look them in the face. Get out of the way.
       if(distance(p,target)<3.2 && Math.abs(angle)<.7) marker.hidden=true

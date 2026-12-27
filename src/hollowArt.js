@@ -13,6 +13,7 @@ import {flicker,propMesh} from './props.js'
 // woman on it, a hen in a coat, and what comes along the ridge.
 const wood=0x5f432e,paper=0xc9bb98,straw=0xa98f58,PI=Math.PI
 const {sin,cos,min,max}=Math
+const one=new T.Vector3(),two=new T.Vector3()
 const ease=(value,goal,dt,rate=6)=>value+(goal-value)*(dt>0&&dt<.18?1-Math.exp(-dt*rate):1)
 
 // Two men and a door: hands low and wide, at the height of its edge.
@@ -33,6 +34,15 @@ acts.bearBack={play(s,t,{moving=0,pace=0}){
   s.right=[-.3,.64+sway,-.1]
   s.left=[.3,.64+sway,-.1]
   s.grip=[.95,.95]
+}}
+// A clock, or anything else nobody should have brought, against the belly.
+acts.clutch={play(s,t,{moving=0,pace=0}){
+  const sway=.008*moving*sin(2*pace)
+  s.bow=-.03
+  s.nod=.08
+  s.right=[-.165,.98+sway,.3]
+  s.left=[.165,.98+sway,.3]
+  s.grip=[.55,.55]
 }}
 // Three days old, and the whole weight of the night.
 acts.cradle={play(s,t,{hip}){
@@ -90,7 +100,22 @@ function lashParts(){
 }
 const clockParts=()=>[[0,.24,0,.29,.5,.15,0x6a4128],[0,.51,0,.34,.05,.19,0x57341f],[0,.56,0,.2,.06,.12,0x6a4128],[0,0,0,.33,.05,.18,0x57341f],
   [.018,.35,.09,.012,.075,.008,0x211b17,0,0,-.5],[-.032,.34,.09,.075,.012,.008,0x211b17,0,0,-.4],[0,.12,.08,.13,.13,.01,0x2c211a]]
-const babyParts=()=>[[0,0,0,.17,.15,.36,0xcabfa8],[.02,.075,0,.12,.03,.35,0xb9ad94],[0,.01,.2,.13,.13,.1,0xd8cdb6]]
+// Wound in a quilt, with the end folded in and only a face showing.
+function swaddle(){
+  const group=new T.Group(),ball=new T.SphereGeometry(1,18,12)
+  const lump=(x,y,z,w,h,l,color)=>{
+    const mesh=new T.Mesh(ball,new T.MeshLambertMaterial({color}))
+    mesh.position.set(x,y,z)
+    mesh.scale.set(w,h,l)
+    mesh.castShadow=true
+    group.add(mesh)
+  }
+  lump(0,0,.03,.085,.078,.19,0x9c8f79)
+  lump(0,.012,.1,.066,.06,.13,0x8d8069)
+  lump(0,.012,-.14,.076,.072,.08,0xa79a83)
+  lump(0,.045,-.15,.05,.045,.054,0xb98268)
+  return group
+}
 const shoeParts=()=>[0,1].flatMap(k=>[[k*.13,.018,0,.085,.022,.25,straw],[k*.13,.045,.075,.08,.035,.08,0x93794a],[k*.13-.04,.05,-.02,.012,.035,.16,straw],[k*.13+.04,.05,-.02,.012,.035,.16,straw]])
 
 export class HollowArt{
@@ -114,10 +139,8 @@ export class HollowArt{
     this.flat=flat
     this.lash=new T.Mesh(build(lashParts()),this.wood)
     this.stretcher.add(flat,new T.Mesh(build([[0,.03,0,.7,.07,1.7,0x7d8488],[0,.055,-.5,.66,.06,.5,0xb0a184]]),this.wood),this.lash)
-    this.baby=this.mesh(babyParts())
-    const face=new T.Mesh(new T.SphereGeometry(.058,14,10),new T.MeshLambertMaterial({color:0xc58f75}))
-    face.position.set(0,.035,-.2)
-    this.baby.add(face)
+    this.baby=swaddle()
+    this.root.add(this.baby)
     this.clockBox=this.mesh(clockParts())
     this.clockBox.scale.setScalar(.84)
     for(const [r,z,color] of [[.108,.079,0x9a7a3c],[.096,.082,0xcfc3a4]]){
@@ -256,7 +279,20 @@ export class HollowArt{
     }
     return best
   }
-  sync(game,dt,still){
+  // Things people hold are hung on the hands, heads and backs they really have.
+  body(a){
+    const obj=a && this.actors?.get(a)?.obj
+    return obj?.visible && obj.userData.palm && obj.userData.head?obj.userData:null
+  }
+  between(body,mesh,yaw,up=0){
+    body.palm(-1,-.34,one)
+    body.palm(1,-.34,two)
+    mesh.position.copy(one).add(two).multiplyScalar(.5)
+    mesh.position.y+=up
+    mesh.rotation.set(0,PI-yaw,0,'YXZ')
+  }
+  sync(game,dt,still,actors){
+    this.actors=actors
     const {ops}=game,facts=ops?.facts,shown=game.index===7 && !!facts
     this.root.visible=this.far.visible=shown
     if(!shown) return
@@ -289,22 +325,28 @@ export class HollowArt{
       this.stretcher.rotation.y=PI-door.yaw
       this.lash.visible=!!facts.lashed
     }
-    this.baby.visible=!!her && !her.hidden && !!facts.woke
+    const holds=this.body(her)
+    this.baby.visible=!!holds && !her.hidden && !!facts.woke
     if(this.baby.visible){
-      const up=her.seated?.62+(her.lift||0):1.12,s=sin(her.yaw),c=cos(her.yaw)
-      this.baby.position.set(her.x+.23*s,field.ground(her)+up,-(her.d+.23*c))
-      this.baby.rotation.set(-.1,PI/2-her.yaw,.12+.012*sin(t*1.3),'YXZ')
+      // Across her, in the crook of one arm.
+      this.between(holds,this.baby,her.yaw,.055)
+      this.baby.rotation.set(-.12,PI/2-her.yaw,.1+.012*sin(t*1.3),'YXZ')
     }
-    const groom=ops.who('groom'),full=facts.porters>=.5
-    this.clockBox.visible=!!facts.woke && !!facts.wedOut && !!groom && !groom.hidden
+    const groom=ops.who('groom'),full=facts.porters>=.5 && !facts.dawn,his=this.body(groom)
+    this.clockBox.visible=facts.clock==='left' || !!his && !!facts.woke && !!facts.wedOut && !groom.hidden
     if(facts.clock==='left'){
       this.clockBox.position.set(5.05,.2,98.7)
-      this.clockBox.rotation.y=-PI/2
+      this.clockBox.rotation.set(0,-PI/2,0)
     }else if(this.clockBox.visible){
-      // On his back when his hands are full.
-      const reach=full?-.25:.34,s=sin(groom.yaw),c=cos(groom.yaw)
-      this.clockBox.position.set(groom.x+reach*s,field.ground(groom)+(full?1.02:.8),-(groom.d+reach*c))
-      this.clockBox.rotation.y=(full?0:PI)-groom.yaw
+      if(full){
+        // On his back when his hands are full.
+        his.back.localToWorld(this.clockBox.position.set(0,.02,-.2))
+        his.back.getWorldQuaternion(this.clockBox.quaternion)
+        this.clockBox.rotateY(PI)
+      }else if(facts.porters===2 && groom.still?.x!==undefined && !groom.path?.length){
+        this.clockBox.position.set(groom.x+.42*cos(groom.yaw),field.ground(groom)+.03,-(groom.d-.42*sin(groom.yaw)))
+        this.clockBox.rotation.set(0,PI-groom.yaw,0)
+      }else this.between(his,this.clockBox,groom.yaw,-.16)
     }
     // A lid in the straw, then a shoulder, then forty years of weight.
     const dug=facts.dug??0
@@ -316,15 +358,17 @@ export class HollowArt{
     this.heap.scale.set(1,.4+.3*dug,1)
     // He ran out of hands.
     const lee=ops.who('lee')
-    this.pot.visible=!!facts.hat && !!lee?.hp && !facts.dawn
+    const under=this.body(lee)
+    this.pot.visible=!!facts.hat && !!lee?.hp && !facts.dawn && !!under
     if(this.pot.visible){
-      this.pot.position.set(lee.x+.05*sin(lee.yaw),field.ground(lee)+1.8-.62*(lee.duck||0)+.008*sin(t*7)*(lee.walk||0),-(lee.d+.05*cos(lee.yaw)))
-      this.pot.rotation.set(PI+.1,-lee.yaw,.05)
+      under.head.localToWorld(this.pot.position.set(0,.315,-.01))
+      under.head.getWorldQuaternion(this.pot.quaternion)
+      this.pot.rotateX(PI+.08)
       this.pot.scale.setScalar(.6)
     }
-    const boy=ops.who('dol')
-    this.egg.visible=!!facts.dawn && facts.cue?.egg>2 && !!boy
-    if(this.egg.visible) this.egg.position.set(boy.x+.2*sin(boy.yaw),field.ground(boy)+.72,-(boy.d+.2*cos(boy.yaw)))
+    const boy=ops.who('dol'),small=this.body(boy)
+    this.egg.visible=!!facts.dawn && facts.cue?.egg>2 && !!small
+    if(this.egg.visible) small.palm(1,-.36,this.egg.position)
     if(facts.chalk && !this.slate) this.slate=this.step()
     if(this.slate){
       this.slate.mesh.visible=!!facts.dawn
@@ -460,8 +504,8 @@ export class HollowArt{
     // Buttoned in to the neck, nothing shows. Otherwise she has a look round.
     if(facts.henAt && !facts.dawn) draw(Object.assign(hen,facts.henAt,{y:0,heading:1.2,feed:.6,alert:.2,size:.92}))
     else if(boy?.hp && !boy.hidden && (facts.hen===1 || facts.hen===1.5 || facts.hen && facts.dawn)){
-      const s=sin(boy.yaw),c=cos(boy.yaw)
-      draw(Object.assign(hen,{x:boy.x+.13*s,d:boy.d+.13*c,y:field.ground(boy)+.62-(boy.seated?.36:.42*(boy.duck||0)),heading:boy.yaw+.35,feed:0,alert:facts.cluck===1?1:.35,look:.5*sin(t*1.7),size:.68}))
+      const chest=this.body(boy)?.back.localToWorld(one.set(0,.06,.1))
+      if(chest) draw(Object.assign(hen,{x:chest.x,d:-chest.z,y:chest.y-.14,heading:boy.yaw+.35,feed:0,alert:facts.cluck===1?1:.35,look:.5*sin(t*1.7),size:.68}))
     }
   }
 }

@@ -2,8 +2,10 @@
 // and then. Only the pictures are drawn, so a chapter takes a minute or two.
 //
 //   node tools/play/film.mjs <part> <folder> [--every=20] [--from=event] [--to=event] [--at=12,40.5]
-//     [--size=960x540] [--quality=0..3] [--seed=1] [--hurry] [--url=…] [--save=file.json] [--limit=2700]
+//     [--settle=4] [--size=960x540] [--quality=0..3] [--seed=1] [--hurry] [--url=…] [--save=file.json] [--limit=2700] [--clean]
 //
+// --clean leaves out everything written on the screen.
+// 'raid' is The Stolen Orders from Front Lines and 'road' the opening of a new game, with --way=wall|yard|carry and --side=west|east.
 // --stage opens the chapter at that number. --from skips drawing (not playing) until that scene. --at counts seconds from there.
 import {build as bundle} from 'esbuild'
 import {mkdirSync,readFileSync} from 'node:fs'
@@ -17,28 +19,38 @@ const option=(name,value)=>{
 }
 const [width,height]=option('size','960x540').split('x').map(Number)
 const quality=+option('quality',2),every=+option('every',20),at=option('at')?.split(',').map(Number)
-const hurry=!!option('hurry',false),limit=+option('limit',2700)
+const settle=+option('settle',4),hurry=!!option('hurry',false),limit=+option('limit',2700)
 const index=isNaN(part)?part:+part
 mkdirSync(folder,{recursive:true})
 
 // The hands that play each chapter in the tests, rolled up for the page.
 const here=fileURLToPath(new URL('.',import.meta.url))
 const {outputFiles:[{text}]}=await bundle({
-  stdin:{contents:`import {hands} from './campaign.mjs';import {Visit} from './visit.mjs';import {act as mountain} from './mountains.mjs';window.cast={hands,Visit,mountain}`,resolveDir:here},
+  stdin:{contents:`import {hands} from './campaign.mjs';import {Visit} from './visit.mjs';import {act as mountain} from './mountains.mjs';import {act as raid,helping} from './raid.mjs';import {Brain} from './brain.mjs';window.cast={hands,Visit,mountain,raid,helping,Brain}`,resolveDir:here},
   bundle:true,write:false,format:'esm',logLevel:'error',
   define:{'process.argv':'[]','process.env':'{}'},
   plugins:[{name:'no-node',setup(b){
     b.onResolve({filter:/^node:/},({path})=>({path,namespace:'none'}))
+    // The raid is played one order after another. In the page every order has
+    // to wait for the frames in between.
+    b.onLoad({filter:/raid\.mjs$/},({path})=>({loader:'js',contents:readFileSync(path,'utf8')
+      .replace('const release=play=>play(','const release=play=>PLAY(')
+      .replace('function bind(play,a)','async function BIND(play,a)').replace('export function act(','export async function act(').replace('export function playRaid(','export async function playRaid(')
+      .replace('const helping=play=>(','export const helping=play=>async (')
+      .replace(/^  (wall|yard|carry|west|east)\(/gm,'  async $1(')
+      .replace(/(^|[ ;)])(play\((?:\{|plan)|release\(play\)|bind\(play|ways\[way\]\?\.\(|forks\[go\]\()/gm,'$1await $2')
+      .replace('done=play(','done=await play(')
+      .replaceAll('PLAY(','play(').replace('BIND(','bind(')}))
     b.onLoad({filter:/.*/,namespace:'none'},()=>({contents:'export const readFileSync=()=>{},writeFileSync=readFileSync,fileURLToPath=()=>"";export default ()=>{}'}))
   }}]
 })
 const save=option('save')?JSON.parse(readFileSync(option('save'),'utf8')):
   {index,stage:+option('stage',0),v:2,...!option('stage') && {fresh:true},raid:{manSu:'home',deokJae:'home',namIl:'fighting',orders:'delivered',losses:0},...index===5 && {mountain:true}}
 const s=await open({url:option('url','http://localhost:5173/'),width,height,seed:+option('seed',1),
-  storage:{save,checkpoint:save},settings:{quality:Math.min(2,quality),ultra:quality===3,scale:1,difficulty:'resistance'}})
+  storage:isNaN(index)?{}:{save,checkpoint:save},settings:{quality:Math.min(2,quality),ultra:quality===3,scale:1,difficulty:'resistance'}})
 const shots=[]
 try{
-  await s.click('continue')
+  for(const button of {raid:['fronts','raid','launchRaid'],road:['new','opening']}[index]??['continue']) await s.click(button)
   await s.ready()
   // The crowd along the march moves as it is drawn, so walk it on in the dark, and
   // let smoke and dust grow old.
@@ -52,10 +64,37 @@ try{
       return true
     }
   })
+  if(option('clean')) await s.page.addStyleTag({content:'#hud,#dialogue,#advance,#mark{visibility:hidden!important}#hud *,#dialogue *{visibility:hidden!important}'})
   await s.page.addScriptTag({content:text,type:'module'})
   await s.page.waitForFunction(()=>window.cast,null,{polling:100})
-  await s.page.evaluate(({index,seed,hurry})=>{
+  await s.page.evaluate(({index,seed,hurry,way,side})=>{
     const {cast,__1919:{game}}=window
+    if(isNaN(index)){
+      const visit=window.visit={time:0,brain:new cast.Brain({seed,skill:.55}),decide(){return this.brain.plan},
+        play(plan,until,limit=60){
+          this.brain.set({...plan})
+          return new Promise(heard=>this.wait={until,end:this.time+limit,heard})
+        },
+        // After every frame: has the order been carried out?
+        async heed(){
+          const {wait}=this,{game}=window.__1919
+          if(!wait || !game) return
+          const over=game.p.hp<=0?false:(wait.until?wait.until(game,this.brain):this.brain.arrived)?true:game.done || this.time>wait.end?false:null
+          if(over===null) return
+          this.wait=null
+          wait.heard(over)
+          for(let i=0;i<40 && !this.wait;i++) await null
+        }}
+      const play=cast.helping((...order)=>visit.play(...order))
+      ;(async()=>{
+        for(;;){
+          await visit.play({fight:'halt'},()=>true,1)
+          if(window.__1919.game.p.hp>0) await cast.raid(window.__1919.game,play,{way,side})
+        }
+      })()
+      window.play.brain=visit.brain
+      return
+    }
     const visit=window.visit=new cast.Visit(game,{seed,skill:.45,listen:index<2,hurry,choose:cast.hands[index]?.(hurry)})
     window.play.brain=visit.brain
     // The mountains decide for themselves. They count five frames between
@@ -64,10 +103,10 @@ try{
       const act=(0,eval)(cast.mountain(hurry?'sprint':'first'))
       visit.decide=()=>{Object.assign(visit.brain,{plan:{fight:false},beat:4});act(visit.game,visit.brain);return visit.brain.plan}
     }
-  },{index,seed:+option('seed',1),hurry})
+  },{index,seed:+option('seed',1),hurry,way:option('way','wall'),side:option('side','west')})
   let time=0,from=option('from')?null:0,next=from===null?Infinity:at?at.shift():2,deaths=0,last=''
   while(time<limit){
-    const info=await s.page.evaluate(batches=>{
+    const info=await s.page.evaluate(async batches=>{
       const v=window.visit
       let info
       for(let n=0;n<batches;n++){
@@ -81,6 +120,7 @@ try{
           window.play.drive(game,options,1/30)
           window.play.step()
           v.time+=1/30
+          await v.heed?.()
         }
         info.took=n+1
       }
@@ -104,7 +144,7 @@ try{
     if(from===null || time-from<next) continue
     const name=String(Math.round(time)).padStart(4,'0')+'-'+info.event+'.png'
     // A few frames, so that everything that eases or accumulates has settled.
-    await s.page.evaluate(()=>{window.play.draw=true;for(let i=0;i<4;i++) window.play.step();window.play.draw=false})
+    await s.page.evaluate(n=>{window.play.draw=true;for(let i=0;i<n;i++) window.play.step();window.play.draw=false},settle)
     await s.shot(folder+'/'+name)
     shots.push(name)
     console.log('     ',name,info.x.toFixed(1),info.d.toFixed(1),'hp',Math.round(info.hp),'·',info.title??'','·',info.line?.split('|')[2]??'')

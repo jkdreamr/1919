@@ -19,6 +19,8 @@ const walls=[['dyke0',-57.5,-39.2,5,.55],['dyke1',-59.6,-24.8,.55,4.6],['dyke2',
 export function layFarm(ops){
   for(const [id,x,d,w,l] of walls) ops.put(id,'wall',x,d,{w,l,h:1.05})
   const wall=(id,x,d,w,l)=>ops.put(id,'wall',x,d,{w,l,h:1.95,look:'yard',vaultable:false})
+  // He sweeps it every morning, snow or no snow.
+  ops.field.sweep(-87.1,-21.4,7.2,13)
   wall('farmS1',-89.4,-28.3,3,.3)
   wall('farmS2',-84.1,-28.3,2,.3)
   wall('farmE',-83.2,-21.4,.3,13.6)

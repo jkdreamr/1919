@@ -25,6 +25,7 @@ export const places={
   cart:{x:4.6,d:139.2},
   ford:{x:0,d:150,half:3.3},
   north:{x:0,d:161},
+  camp:{x:-2,d:169.2},
   fire:{x:-2,d:188}
 }
 export const river={south:143,north:157}
@@ -125,6 +126,9 @@ export function settlement(art){
   boulder(3.4,190.6,2.6,1.9)
   boulder(-10.6,168.4,1.8,1.3)
   hearth(places.fire.x,places.fire.d)
+  // Three sticks, lit when the shooting is over. Nobody asks if it is wise.
+  for(let i=0;i<4;i++) timber(places.camp.x+.05*Math.sin(i*3),.05+i*.02,places.camp.d,.06,.06,.62,0x39261c,i*1.2)
+  fire(places.camp.x,places.camp.d,.27,{stage:'camp'})
   for(const [x,d,yaw] of [[-4.1,188.7,.2],[-1.4,190.3,1.5],[.2,187.2,.6]]) shape('timber',x,.17,d,.34,.32,1.7,0x5a4434,yaw)
   shelter(-6.8,190.2)
 
@@ -158,7 +162,14 @@ export function settlement(art){
     shape('shade',x,.62,d,1.3,1.3,1,0x000000,0,-Math.PI/2)
     shape('pole',x,.6,d,1.15,.02,1.15,0x15171a)
   }
-  function kitchen({put}){
+  function kitchen({put,at}){
+    // A clay stove by the wall with last night's embers in the mouth of it,
+    // and the lamp she hasn't put out, because she hasn't finished.
+    put('plaster',-3.35,.32,1.05,1.05,.64,1.5,0x6e5a48)
+    for(const v of [.7,1.42]) put('bowl',-3.35,.7,v,.62,.24,.62,0x26221f)
+    put('timber',-2.8,.2,1.05,.06,.3,.42,0x15100d)
+    fire(...at(-2.72,1.05),.15,{y:.09,smoke:.12})
+    art?.lamp(...(([px,pd])=>[px,1.42,pd])(at(2.45,-2.2)),0xffad62)
     // Swept, folded and put away, as if nothing were happening outside.
     put('timber',-2.6,.3,-1.9,2.1,.5,1,0x7c5335)
     for(let i=0;i<4;i++) put('quilt',-2.6,.63+i*.13,-1.9,1.5,.17,.85,[0x8f4b46,0xb4a07a,0x46616c,0xa9774a][i])
@@ -212,6 +223,15 @@ export function settlement(art){
     shape('thatch',x+.6,3.5,d+1.4,7.4,1.2,6.2,0x51463b,0,.05,.09)
     timber(-7.1,.46,50.2,.8,.12,1.8,0x5b4a3c)
     timber(-7.05,.22,50.2,.5,.4,1.6,0x463930)
+    // The thatch goes first, then what is under it.
+    fire(-9.4,52,1.5,{y:3.7,stage:'store'})
+    fire(-12.2,48.2,1.2,{y:3.5,stage:'store'})
+    fire(-8.2,47,.5,{y:.95,stage:'store'})
+    // Where Tae-sik puts the lantern down to look under the floor.
+    if(art){
+      art.lamp(-10.45,.23,45.75,0xffb066)
+      art.lamps.at(-1).stage='hatch'
+    }
   }
   function schoolhouse(){
     const {x,d}=places.school

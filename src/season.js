@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {climate} from './nature.js'
 
+const thawed=new T.Vector4()
+
 // One map, two seasons. The company comes in with the snow and is still there
 // when it has gone. Snow lies on whatever faces the sky, thickest where the
 // wind leaves it, and autumn leaves turn green under the same uniforms, so the
@@ -8,7 +10,9 @@ import {climate} from './nature.js'
 export class Season {
   constructor(scene){
     this.snow={value:0}
-    this.spring={value:0}
+    this.spring=scene.userData.spring??{value:0}
+    this.growth=scene.userData.growth
+    this.year=scene.userData.year
     const seen=new Set()
     scene.traverse(node=>{
       for(const m of [node.material].flat()){
@@ -43,6 +47,17 @@ export class Season {
           float drift=mix(mix(DRIFT(vec2(0.)),DRIFT(vec2(1.,0.)),f.x),mix(DRIFT(vec2(0.,1.)),DRIFT(vec2(1.)),f.x),f.y);
           float up=dot(normal,normalize(sky));
           float lie=snowDepth*smoothstep(.22,.82,up+.42*(drift-.5)+.3*(snowDepth-1.));
+          #ifdef USE_ALPHATEST
+            vec3 clot=at*vec3(6.1,4.3,5.7);
+            // A bough carries its load on top, in cushions. From below it is dark.
+            if(LEAF>.5){
+              float cushion=.5+.25*(sin(clot.x*.8+2.*sin(clot.z*.5))+sin(clot.z*.9+1.7*sin(clot.x*.4+clot.y)));
+              float above=smoothstep(-.55,.3,normalize(cameraPosition-at).y+.25*up);
+              lie=snowDepth*smoothstep(.34,.72,cushion+.75*(up-.35))*mix(.12,1.,above);
+            }else
+            // Twigs and stems shed the snow, all but a few clots of it.
+            lie*=.55*smoothstep(.35,.95,.5+.25*(sin(clot.x+2.*sin(clot.z*.7))+sin(clot.y+clot.z)));
+          #endif
           // Trodden earth still shows dark through a thin cover.
           float bare=dot(dry,vec3(.3,.5,.2));
           vec3 powder=vec3(.63,.68,.75)*(.86+.2*drift+.22*bare);
@@ -60,6 +75,8 @@ export class Season {
     const snow=facts?.snow??0,spring=facts?1-Math.min(1,snow*3):1
     this.snow.value=snow
     this.spring.value=spring
+    // The straw stands up again and the green comes through as the snow goes.
+    if(this.growth&&this.year?.thaw) this.growth.value.fromArray(this.year.grass).lerp(thawed.fromArray(this.year.thaw),spring)
     climate.snow=snow
     this.fall.update(p,dt,facts?.snowing??0,still)
   }

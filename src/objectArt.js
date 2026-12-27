@@ -800,13 +800,14 @@ function dryStone(rig,L,A,h,{rng,detail}){
   return {surface:'stone',marks:12}
 }
 
+// lift brings each scan's average back to white, so the parts keep their tints.
 const surfaces={
-  wood:{map:'timber',specular:0x3a3630,shininess:22,relief:1.03,grain:1},
-  cloth:{map:'linen',specular:0x0c0b09,shininess:4,relief:1.3,grain:.4,side:T.DoubleSide},
-  stone:{map:'cliff',specular:0x2a2a2a,shininess:15,relief:1.1,grain:.6},
-  clay:{map:'plaster',specular:0x181818,shininess:7,relief:.72,grain:.35},
-  tile:{map:'giwa',specular:0x46484c,shininess:24,relief:.9,grain:.2},
-  ware:{map:'grain',specular:0x65503e,shininess:46,grain:.2,side:T.DoubleSide}
+  wood:{map:'timber',roughness:.82,relief:1.15,grain:1,lift:1.75},
+  cloth:{map:'linen',roughness:.96,relief:1.3,grain:.4,side:T.DoubleSide},
+  stone:{map:'cliff',roughness:.9,relief:1.25,grain:.6},
+  clay:{map:'plaster',roughness:.95,relief:1,grain:.35,lift:1.4},
+  tile:{map:'giwa',roughness:.72,relief:.9,grain:.2,lift:1.15},
+  ware:{map:'grain',roughness:.3,grain:.2,side:T.DoubleSide}
 }
 
 export function objectArt(scene,art,field,quality){
@@ -818,10 +819,10 @@ export function objectArt(scene,art,field,quality){
     if(name==='paper'){
       return materials.paper=new T.MeshBasicMaterial({color:0xffc27a,side:T.DoubleSide})
     }
-    const {map,relief,grain,...look}=surfaces[name]
-    const texture=art.tex[map]
-    const m=materials[name]=new T.MeshPhongMaterial({map:texture,vertexColors:true,...look})
-    if(texture.userData.relief){
+    const {map,relief,grain,lift=1,roughness,side=T.FrontSide}=surfaces[name]
+    const texture=art.tex[map],look={map:texture,vertexColors:true,side,color:new T.Color(lift,lift,lift)}
+    const m=materials[name]=quality?new T.MeshStandardMaterial({...look,roughness,metalness:0}):new T.MeshLambertMaterial(look)
+    if(quality&&texture.userData.relief){
       m.normalMap=texture.userData.relief
       m.normalScale.setScalar(relief)
     }
@@ -841,7 +842,10 @@ export function objectArt(scene,art,field,quality){
         diffuseColor.rgb*=mix(1.,.62+.62*fibre+.3*mottling,grain);
         float base=1.-smoothstep(.02,.5,heightAboveSoil-.2*mottling);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.6,.53,.42),base);
-        diffuseColor.rgb*=1.-.22*wetness;
+        diffuseColor.rgb*=1.-.3*wetness;
+      `).replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=clamp(roughnessFactor+.35*(fibre-.5)*grain+.25*base-.4*wetness,.08,1.);
       `)
     }
     return m

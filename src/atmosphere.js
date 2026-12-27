@@ -179,7 +179,7 @@ function burning(scene,options,fires,noise){
       // dominates near the base and the expanding curls drift downwind.
       const camp=size<1
       const duration=(camp?3.7:6.3)+.56*sin(seed)
-      const density=Math.min(.86,(camp?.26:.62+.08*sin(seed))*9/billows)*haze
+      const density=Math.min(.86,(camp?.26:.62+.08*sin(seed))*9/billows)*haze*(f.source.smoke??1)
       for(let i=0;i<billows;i++){
         const age=(time/duration+i/billows+Math.abs(seed))%1
         const phase=seed+i*2.4

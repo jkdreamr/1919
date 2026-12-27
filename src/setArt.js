@@ -10,7 +10,7 @@ export class SetArt {
   constructor(scene,tex,sets){
     this.scene=scene
     this.looks={
-      wood:new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null}),
+      wood:new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null,color:new T.Color(1.45,1.45,1.45)}),
       matte:new T.MeshLambertMaterial({vertexColors:true}),
       glaze:new T.MeshPhongMaterial({vertexColors:true,specular:0x5a574e,shininess:34})
     }
