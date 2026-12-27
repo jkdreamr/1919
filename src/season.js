@@ -43,6 +43,11 @@ export class Season {
           float drift=mix(mix(DRIFT(vec2(0.)),DRIFT(vec2(1.,0.)),f.x),mix(DRIFT(vec2(0.,1.)),DRIFT(vec2(1.)),f.x),f.y);
           float up=dot(normal,normalize(sky));
           float lie=snowDepth*smoothstep(.22,.82,up+.42*(drift-.5)+.3*(snowDepth-1.));
+          #ifdef USE_ALPHATEST
+            // Twigs and stems shed the snow, all but a few clots of it.
+            vec3 clot=at*vec3(6.1,4.3,5.7);
+            lie*=.7*smoothstep(.35,.95,.5+.25*(sin(clot.x+2.*sin(clot.z*.7))+sin(clot.y+clot.z)));
+          #endif
           // Trodden earth still shows dark through a thin cover.
           float bare=dot(dry,vec3(.3,.5,.2));
           vec3 powder=vec3(.63,.68,.75)*(.86+.2*drift+.22*bare);

@@ -57,12 +57,13 @@ export function physical(quality,{key,uniforms={},defines={},head='',vertex='',b
     shader.fragmentShader=shader.fragmentShader
       .replace('void main() {',tools+fragmentHead(head)+'\nvoid main() {')
       .replace('#include <map_fragment>',`
-        float rough=.9,cavity=1.,gloss=1.;
+        float rough=.9,cavity=1.,gloss=1.,metal=0.;
         vec2 slope=vec2(0.);
         ${surface}
       `)
       .replace('#include <color_fragment>','')
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(rough,.06,1.);')
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=metal;')
       .replace('#include <normal_fragment_maps>',rich?`
         { mat3 frame=frameAt(normal,${at}); normal=normalize(normal+faceDirection*(frame[0]*slope.x+frame[1]*slope.y)); }
       `:'')
@@ -413,8 +414,8 @@ export function tileMaterial({quality,index,tex,wetness},rows=false){
       vec2 roll=vec2(0.);
       float depth=0.;
       #define ROW(x) (fract((x)/pitch)-.5)
-      #define COVER(x) sqrt(max(0.,1.-pow(ROW(x)*pitch/.071,2.)))*.066
-      #define PAN(x) .03*pow(2.*ROW((x)+.5*pitch),2.)
+      #define COVER(x) sqrt(max(0.,1.-ROW(x)*ROW(x)*13.62))*.066
+      #define PAN(x) .12*ROW((x)+.5*pitch)*ROW((x)+.5*pitch)
       #define ROOF(x) max(COVER(x),PAN(x))
       #ifdef RICH
         #if DETAIL && !defined(ROWS)
@@ -682,4 +683,98 @@ export function foliageMaterial({quality,map,later,wind,daylight,spring,wetness,
     `)
   }
   return material
+}
+
+// Loose stones on the ground: granite, quartz and river slate by turns.
+export function pebbleMaterial({quality,index,tex,wetness}){
+  return physical(quality,{
+    key:'pebble'+index,at:'stoneAt.xy',look:{vertexColors:true},
+    uniforms:{stone:{value:tex.cliff},stoneShape:{value:tex.cliff.userData.relief},wetness},
+    head:'varying vec3 stoneAt;\n',
+    vertex:'stoneAt=vec3((instanceMatrix*vec4(position,1.)).xz+position.y*.1,fract(dot(instanceMatrix[3].xz,vec2(7.31,3.93))));',
+    surface:`
+      vec2 at=stoneAt.xy*4.+stoneAt.z*9.;
+      vec3 rock=texture2D(stone,at).rgb/vec3(.355,.311,.272);
+      float light=dot(vColor,vec3(.3,.59,.11));
+      vec3 kind=stoneAt.z<.45?vec3(1.02,1.,.94):stoneAt.z<.75?vec3(1.12,.98,.8):vec3(.72,.76,.8);
+      diffuseColor.rgb=mix(vColor,vec3(light),.6)*kind*rock*(.55+.35*fract(stoneAt.z*5.7))*(1.-.4*wetness);
+      slope=slopeOf(texture2D(stoneShape,at))*.8;
+      rough=.8-.5*wetness;
+      cavity=smoothstep(.05,.4,light);
+    `
+  })
+}
+
+// Onggi: dark ash glaze over iron clay. It pools in the throwing rings, runs
+// thin on the shoulder and stops short of the foot.
+export function onggiMaterial({quality,index,tex,wetness}){
+  return physical(quality,{
+    key:'onggi'+index,at:'potAt.xy',
+    uniforms:{weathering:{value:tex.weathering},wetness},
+    head:'varying vec4 potAt;varying vec2 kiln;\n',
+    vertex:`
+      kiln=fract(vec2(dot(instanceMatrix[3].xz,vec2(5.13,12.78)),dot(instanceMatrix[3].xz,vec2(3.71,1.37))));
+      potAt=vec4(uv.x*3.14159*length(instanceMatrix[0].xyz),uv.y*1.55*length(instanceMatrix[1].xyz),uv);
+    `,
+    surface:`
+      float near=length(vViewPosition),up=potAt.w;
+      vec3 cloud=texture2D(weathering,potAt.zw*vec2(1.,.5)+kiln).rgb;
+      vec3 fine=texture2D(weathering,potAt.xy*5.+kiln.yx).rgb;
+      float run=texture2D(weathering,vec2(potAt.z*5.+kiln.x,potAt.w*.12)).g;
+      float light=dot(vColor,vec3(.3,.59,.11));
+      float foot=1.-smoothstep(.045,.07,up+.03*(run-.5));
+      float thin=smoothstep(.3,.62,up*.7+.5*(run-.35));
+      // Two fingers drawn through the wet slip, or plain combed rings.
+      float turn=up-.4+.01*sin(12.566*potAt.z+kiln.x*7.);
+      float wave=.03*sin(6.2832*potAt.z*(5.+floor(5.*kiln.x)));
+      float line=1.-smoothstep(.004,.011+fwidth(up),abs(turn-wave));
+      float rings=1.-smoothstep(.002,.007+fwidth(up),abs(.05-abs(turn)));
+      float drawn=max(line*step(.45,kiln.x),rings*step(.2,kiln.x))*(1.-smoothstep(6.,14.,near));
+      vec3 glaze=mix(light*vec3(.62,.36,.2),light*vec3(1.9,1.05,.5),thin*.75+.25*cloud.r);
+      glaze*=.7+.5*cloud.b+.12*fine.g;
+      glaze=mix(glaze,light*vec3(2.5,1.7,1.),drawn*.6);
+      vec3 bare=vec3(.17,.085,.045)*(.7+.6*fine.g);
+      // Soy, dust and rain leave a dull bloom that a cloth never quite reaches.
+      float bloom=smoothstep(.5,.85,cloud.g+.25*fine.r-.3*abs(up-.5));
+      diffuseColor.rgb=mix(mix(glaze,vec3(.26,.22,.17),bloom*.3),bare,foot);
+      diffuseColor.rgb*=1.-.8*smoothstep(.8,.88,up);
+      float groove=sin(up*150.+run*4.);
+      slope=vec2((fine.r-.5)*.12,groove*.09*(1.-smoothstep(3.,9.,near))+drawn*.12);
+      rough=mix(.17+.22*bloom+.1*fine.b+.1*thin,.85,foot)-.05*wetness;
+      cavity=mix(1.,.55,1.-smoothstep(0.,.16,up));
+      gloss=.8;
+    `
+  })
+}
+
+// Bush clover and willow, woven over and under round upright stakes.
+export function basketMaterial({quality,index,tex,wetness}){
+  return physical(quality,{
+    key:'basket'+index,at:'caneAt',look:{side:T.DoubleSide},
+    uniforms:{weathering:{value:tex.weathering},wetness},
+    head:'varying vec2 caneAt;varying float order;\n',
+    vertex:`
+      caneAt=uv*vec2(3.0,1.1);
+      order=fract(dot(instanceMatrix[3].xz,vec2(5.13,2.78)));
+    `,
+    surface:`
+      vec2 uvAt=caneAt/vec2(3.,1.1);
+      vec2 strand=uvAt*vec2(37.,23.);
+      float row=floor(strand.y),phase=mod(row,2.)*3.14159;
+      float over=sin(3.14159*strand.x+phase),curve=fract(strand.y)*2.-1.;
+      float rim=step(.348,uvAt.y)*step(uvAt.y,.628);
+      vec3 cloud=texture2D(weathering,uvAt*vec2(2.,.7)+order).rgb;
+      float tone=fract(sin(row*17.3+floor(strand.x*.14)*3.1+order*50.)*437.5);
+      float fibre=texture2D(weathering,strand*vec2(.05,1.7)+row*.37).g;
+      float light=dot(vColor,vec3(.3,.59,.11));
+      float seen=1.-smoothstep(.3,.9,fwidth(strand.y));
+      float height=sqrt(max(0.,1.-curve*curve))*(.6+.4*over);
+      if(rim>.5){height=.6+.4*cos(6.283*strand.x*3.);}
+      vec3 cane=mix(vColor,light*vec3(1.3,1.02,.68),.5)*(.6+.55*tone)*(.75+.5*fibre)*(.7+.5*cloud.b);
+      diffuseColor.rgb=cane*mix(1.,.28+.9*height,seen)*(1.-.3*wetness);
+      slope=rim>.5?vec2(sin(6.283*strand.x*3.)*.8,curve*.2)*seen:vec2(-cos(3.14159*strand.x+phase)*.5,curve*1.1)*seen;
+      rough=.62+.2*fibre-.3*wetness;
+      cavity=mix(.8,.35+.65*height,seen);
+    `
+  })
 }

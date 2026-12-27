@@ -150,6 +150,24 @@ def ground():
         h=m['h']-blur(m['h'],150);m['r']=np.clip(.5+h/(h.std()*5),0,1)
         m['nx']*=bump;m['ny']*=bump
         save('ground_'+name,m,80,74,.12 if name=='snow' else .75)
-jobs=dict(ground=ground,charcoal=charcoal,wood=wood,split=split,clay=clay,thatch=thatch,stone=stone,tile=tile,bark=bark)
+def hanji():
+    # Mulberry paper: long unbeaten fibres in a cloudy sheet. Red is the tone
+    # of the face, green the light let through, blue the height for wrinkles.
+    n=768;g=np.random.default_rng(12);from PIL import ImageDraw
+    cloud=sum(blur(g.standard_normal((n,n)).astype(np.float32),r)*r for r in(3,9,26));cloud=(cloud-cloud.mean())/cloud.std()
+    lines=[]
+    for width,count,length in((1,2600,90),(2,420,150),(3,60,70)):
+        im=Image.new('L',(n*2,n*2));d=ImageDraw.Draw(im)
+        for _ in range(count):
+            x,y=g.random(2)*n*2;a=g.random()*6.28;c=(g.random()-.5)*.06;L=int(length*(.3+g.random())*2/5);pts=[(x,y)]
+            for _k in range(L): x+=np.cos(a)*5;y+=np.sin(a)*5;a+=c+(g.random()-.5)*.12;pts.append((x,y))
+            for ox in(-n*2,0,n*2):
+                for oy in(-n*2,0,n*2): d.line([(px+ox,py+oy) for px,py in pts],fill=int(90+165*g.random()),width=width)
+        lines.append(np.asarray(im.resize((n,n),Image.LANCZOS),np.float32)/255)
+    fibre=np.clip(lines[0]*.5+lines[1]*.8+lines[2]*1.1,0,1)
+    tone=np.clip(.8+.035*cloud+.16*fibre,0,1);through=np.clip(.72+.1*cloud-.42*fibre,0,1)
+    crease=blur(np.abs(blur(g.standard_normal((n,n)).astype(np.float32),22)),2);h=np.clip(.5+.08*cloud+.3*fibre-crease/crease.std()*.05,0,1)
+    Image.fromarray((np.stack([tone,through,h],2)*255).astype(np.uint8)).save(OUT+'hanji.webp',quality=78,method=6);print('hanji',os.path.getsize(OUT+'hanji.webp')//1024)
+jobs=dict(hanji=hanji,ground=ground,charcoal=charcoal,wood=wood,split=split,clay=clay,thatch=thatch,stone=stone,tile=tile,bark=bark)
 if __name__=='__main__':
     for n in sys.argv[2:] or jobs: jobs[n]()

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {tileRows} from './roofs.js'
 import {groundMaterial} from './ground.js'
-import {barkMaterial,chamfered,clayMaterial,stoneMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial} from './surfaces.js'
+import {barkMaterial,chamfered,clayMaterial,stoneMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial,pebbleMaterial,onggiMaterial,basketMaterial} from './surfaces.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {coverGranite} from './coverGranite.js'
 import {random} from './field.js'
@@ -11,7 +11,7 @@ import {spacing} from './districts.js'
 import {prisonFloor,prisonFinishes} from './prison.js'
 import {campFinishes} from './camp.js'
 import {ashfall} from './ashfall.js'
-import {dampMasonry,shaftCards,sharedFloorLight} from './moonlight.js'
+import {shaftCards,sharedFloorLight} from './moonlight.js'
 import {skyProbes} from './skyProbes.js'
 import {daylight} from './tone.js'
 
@@ -389,6 +389,23 @@ function crown(profile,quality){
     const roll=(sprays()-.5)*1.7
     const length=reach*(.89+.22*sprays())
     const width=length*(1.18+.34*sprays())
+    if(quality){
+      // Up close a bough is several hand-sized sprays along one stem, so that
+      // leaves keep their true size and light gets in between.
+      const out=Math.sin(tilt),up=Math.cos(tilt),part=length*(pine?.7:.62)
+      const steps=quality>1?[[0,0],[.3,.75],[.36,-.8],[.55,.15]]:[[0,0],[.42,.6]]
+      steps.forEach(([along,turn],k)=>{
+        if(!paired&&k>2) return
+        const foot=base.clone()
+        foot.x+=Math.sin(a)*out*along*length
+        foot.y+=up*along*length
+        foot.z+=Math.cos(a)*out*along*length
+        const size=part*(k?.82+.3*sprays():1)
+        fan(foot,a+turn,tilt+(sprays()-.5)*.5,size*1.22,size,light*(1+.12*along),roll+k*1.13)
+      })
+      if(paired) fan(base,a+.21,tilt-.19,part*1.1,part,light*1.1,roll+1.49)
+      return
+    }
     fan(base,a,tilt,width,length,light,roll)
     // Cross the outer sprays for volume from either side. A single
     // layer suffices at inner forks where neighbouring sprays overlap.
@@ -765,65 +782,6 @@ function serving(flat){
   return geometry
 }
 
-function marketWare(map,glaze,street=false){
-  const surface=glaze?new T.MeshPhongMaterial({map,specular:0x65503e,shininess:46}):
-    new T.MeshLambertMaterial({map,side:T.DoubleSide})
-  surface.customProgramCacheKey=()=>street?'streetOnggi':glaze?'onggi':'reed'
-  surface.onBeforeCompile=shader=>{
-    if(street){
-      const seed='varying float kiln;\n'
-      shader.vertexShader=streetExterior+seed+shader.vertexShader.replace('#include <uv_vertex>',`
-        #include <uv_vertex>
-        vec2 centre=instanceMatrix[3].xz;
-        kiln=-1.;
-        if(streetExterior() && instanceMatrix[1].y>.31)
-          kiln=fract(dot(centre,vec2(5.13,12.78)));
-      `)
-      shader.fragmentShader=seed+shader.fragmentShader.replace('#include <color_fragment>',`
-        #include <color_fragment>
-        diffuseColor.rgb+=vec3(.137,.089,.052)*slipwork*step(0.,kiln);
-      `).replace('#include <opaque_fragment>',`
-        // A soft sky reflection along the shoulder of the dark glaze.
-        float rim=1.-max(0.,dot(normal,normalize(vViewPosition)));
-        outgoingLight+=vec3(.027,.031,.035)*rim*rim*step(0.,kiln)*smoothstep(.12,.39,vMapUv.y);
-        #include <opaque_fragment>
-      `)
-    }
-    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',glaze?`
-      float slip=texture2D(map,vMapUv*vec2(3.,1.)).g;
-      float grooves=cos(vMapUv.y*133.+slip*3.);
-      float curl=.516+.044*sin(vMapUv.x*50.265)+slip*.004;
-      float wave=1.-smoothstep(.004,.012,abs(curl-vMapUv.y));
-      float band=1.-smoothstep(.004,.009,abs(.079-abs(.518-vMapUv.y)));
-      float run=texture2D(map,vMapUv*vec2(1.,.016)).g;
-      float shoulder=smoothstep(.269,.512,vMapUv.y+.177*run);
-      float slipwork=(wave+band)*(1.-smoothstep(.002,.033,fwidth(vMapUv.y)));
-      ${street?`
-        // Some potters finger-wipe a wave in the slip, others leave plain rings.
-        float turn=vMapUv.y-.371+.009*sin(12.566*vMapUv.x+kiln*7.);
-        float curlLine=.037*sin(6.283*vMapUv.x*(5.+floor(5.*kiln)));
-        float stroke=1.-smoothstep(.003,.012,abs(turn-curlLine));
-        float rings=1.-smoothstep(.002,.008,abs(.06-abs(turn)));
-        float pattern=stroke*step(.47,kiln)+rings*step(.21,kiln);
-        slipwork=mix(slipwork,pattern*(1.-smoothstep(.01,.038,fwidth(turn))),step(0.,kiln));
-      `:''}
-      diffuseColor.rgb*=.53+.38*slip+.049*grooves+.31*shoulder;
-      diffuseColor.rgb+=vec3(.168,.112,.057)*slipwork;
-      diffuseColor.rgb*=1.-.82*smoothstep(.792,.89,vMapUv.y);
-    `:`
-      vec2 strand=vMapUv*vec2(37.,23.);
-      float cane=sin(6.283*strand.x+floor(strand.y)*3.142);
-      float weave=cos(6.283*strand.y);
-      float rim=step(.348,vMapUv.y)*step(vMapUv.y,.628);
-      float binding=cos(6.283*strand.x*3.);
-      float fibre=mix(.91+.18*cane-.31*weave,1.16+.28*binding,rim);
-      float fade=smoothstep(.15,.75,fwidth(strand.x));
-      diffuseColor.rgb*=mix(fibre,1.,fade)*texture2D(map,vMapUv).rgb;
-    `)
-  }
-  return surface
-}
-
 // A lotus-and-scroll border for the painted lintels of temple halls.
 function dancheong(){
   const texture=canvas(1024,128,ctx=>{
@@ -1070,6 +1028,11 @@ export function textureSet(){
   const firewear=loader.load('/surfaces/firewear.webp')
   firewear.wrapS=firewear.wrapT=T.RepeatWrapping
   textures.firewear=firewear
+  // Also linear: face tone, light let through, and height of the paper fibres.
+  const hanji=loader.load('/surfaces/hanji.webp')
+  hanji.wrapS=hanji.wrapT=T.RepeatWrapping
+  hanji.anisotropy=4
+  textures.hanji=hanji
   return textures
 }
 // Raised planting beds taper back into soil at the sides and ends.
@@ -1087,27 +1050,34 @@ function furrow(quality){
   return g
 }
 
-// The gravel clusters share one draw with each other in each detail tile.
-// The underside is buried, so spend the faces on two broken outlines.
-function gravel(){
-  const positions=[],colors=[]
+// Two worn stones, sunk to their waists. They share one draw with the others in
+// each detail tile. The underside is buried and not drawn.
+function gravel(quality){
+  const positions=[],colors=[],index=[]
   const rng=random(7841)
-  for(const [x,z,scale,sides] of [[0,0,1,7],[.56,.22,.48,5]]){
-    const rim=[]
-    for(let i=0;i<sides;i++){
-      const angle=(i+rng()*.36)*2*Math.PI/sides
-      const r=scale*(.48+.24*rng())
-      rim.push([x+Math.cos(angle)*r,-.12*scale,z+Math.sin(angle)*r*.82])
+  const rings=quality?[[1,-.14],[.96,.12],[.62,.36]]:[[1,-.12]]
+  for(const [x,z,scale,sides] of [[0,0,1,quality?8:7],[.56,.22,.48,quality?6:5]]){
+    const first=positions.length/3
+    const rim=Array.from({length:sides},(_,i)=>[(i+rng()*.36)*2*Math.PI/sides,.42+.2*rng()])
+    const lean=[(rng()-.5)*.3,(rng()-.5)*.3]
+    for(const [wide,high] of rings) for(const [angle,r] of rim){
+      const u=Math.cos(angle)*r*wide*(.94+.12*rng()),v=Math.sin(angle)*r*wide*.82
+      positions.push(x+scale*(u+lean[0]*Math.max(0,high)),scale*(high+.1*u*wide),z+scale*(v+lean[1]*Math.max(0,high)))
+      const light=high<0?.32:.72+.3*high+.12*rng()
+      colors.push(light,light*.99,light*.97)
     }
-    for(let i=0;i<sides;i++){
-      positions.push(x-.14*scale,.43*scale,z+.12*scale,...rim[(i+1)%sides],...rim[i])
-      const light=.68+.42*rng()
-      colors.push(light,light*.98,light*.94,.34,.31,.27,.34,.31,.27)
+    positions.push(x+scale*lean[0]*.45,.45*scale,z+scale*lean[1]*.45)
+    colors.push(.95,.94,.92)
+    for(let j=0;j<rings.length;j++) for(let i=0;i<sides;i++){
+      const p=first+j*sides+i,q=first+j*sides+(i+1)%sides
+      if(j===rings.length-1) index.push(p,first+rings.length*sides,q)
+      else index.push(p,p+sides,q,q,p+sides,q+sides)
     }
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  g.setIndex(index)
   g.computeVertexNormals()
   return g
 }
@@ -1231,7 +1201,7 @@ export class Art {
       index,quality,textures,spacing,wetness:this.wetness,ripple:this.ripple,evening:this.evening,
       screenReflections:this.screenReflections,rain:scene.userData.rainCover
     })
-    const floor=new T.Mesh(floorShape,index===2?sharedFloorLight(prisonFloor(textures),this.painted={value:quality?0:1}):earth)
+    const floor=new T.Mesh(floorShape,index===2?sharedFloorLight(prisonFloor(textures,quality),this.painted={value:quality?0:1}):earth)
     floor.rotation.x=-Math.PI/2
     floor.position.set(0,-.015,index===2?-17:-35)
     if(index===2) floor.userData.localTexture=true
@@ -1574,11 +1544,11 @@ export class Art {
       window:new T.BoxGeometry(),brick:new T.BoxGeometry(),
       tent:tentPanel(false),tentEnd:tentPanel(true),
       foundation:new T.BoxGeometry(),awning:awning(),shortAwning:awning(true),
-      pottery:turn(potProfile,12),basket:turn(trayProfile,12),
+      pottery:turn(potProfile,this.quality>1?28:this.quality?18:12),basket:turn(trayProfile,12),
       box:new T.BoxGeometry(),pole:new T.CylinderGeometry(.5,.47,1,8),
       cone:new T.ConeGeometry(.5,1,8),rock:new T.IcosahedronGeometry(.5),fruit:new T.SphereGeometry(.5,6,4),
       litter:new T.OctahedronGeometry(.5),shade:new T.PlaneGeometry(),
-      furrow:furrow(this.quality),gravel:gravel(),water:new T.BoxGeometry(),linen:hangingCloth(),
+      furrow:furrow(this.quality),gravel:gravel(this.quality),water:new T.BoxGeometry(),linen:hangingCloth(),
       ...trees,
       pan:roofEdge(false),stalk:roofEdge(true),tile:hipRoof(false),thatch:hipRoof(true)
     }
@@ -1591,10 +1561,12 @@ export class Art {
     paper.customProgramCacheKey=()=>'paper'+this.index
     paper.onBeforeCompile=shader=>{
       shader.uniforms.dayLeft=daylight
+      shader.uniforms.hanji={value:this.tex.hanji}
       if(charred) shader.uniforms.firewear={value:this.tex.firewear}
-      shader.vertexShader=streetExterior+'varying vec3 screen;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+      shader.vertexShader=streetExterior+'varying vec3 screen; varying vec2 sheet;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
         #include <uv_vertex>
         screen=vec3(uv,fract(dot(instanceMatrix[3].xyz,vec3(.972,5.13,.357))));
+        sheet=uv*vec2(max(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz)),length(instanceMatrix[1].xyz))+screen.z*7.;
         float style=mod(floor(dot(instanceMatrix[3].xz,vec2(11.3,7.1))),3.);
         ${this.index<2?`
           if(streetExterior() && instanceMatrix[1].y>1.8 && screen.z>.74) style=3.;
@@ -1604,7 +1576,13 @@ export class Art {
           vBumpMapUv=vMapUv;
         #endif
       `)
-      shader.fragmentShader='varying vec3 screen; uniform float dayLeft; uniform sampler2D firewear;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      shader.fragmentShader='varying vec3 screen; varying vec2 sheet; uniform float dayLeft; uniform sampler2D firewear,hanji;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        // Long mulberry fibres, seen on the face and again against the light.
+        vec3 pulp=texture2D(hanji,sheet*1.35).rgb;
+        float isPaper=smoothstep(.2,.45,sampledDiffuseColor.g);
+        diffuseColor.rgb*=mix(1.,.62+.5*pulp.r,isPaper);
+      `).replace('#include <opaque_fragment>',`
         // An occasional patched pane and the shadow of a brace behind it.
         float stain=sin(screen.y*13.+screen.z*61.)*.31+sin(screen.x*25.+screen.z*12.)*.16;
         float shade=1.-smoothstep(.028,.113,abs(screen.y-screen.z*.41-screen.x*.33));
@@ -1613,6 +1591,7 @@ export class Art {
         float occlusion=mix(.67,1.,fade)*(.78+.22*screen.z)-.14*shade-.12*mend;
         // Transmitted daylight through the thin paper between the slats.
         float daylight=smoothstep(.23,.76,diffuseColor.r);
+        daylight*=mix(1.,.35+1.05*pulp.g,isPaper);
         outgoingLight+=diffuseColor.rgb*dayLeft*daylight*${this.index===0?'.255':this.index===1?'.105':'.045'};
         ${charred?`
           // Hanji burns away before the heavier lattice and meeting stiles.
@@ -1637,7 +1616,7 @@ export class Art {
     }
     const awningCloth=canopyFabric(this.tex.linen)
     const shade=new T.MeshBasicMaterial({map:this.tex.glow,transparent:true,color:0x18110b,opacity:.67,depthWrite:false})
-    const chips=new T.MeshLambertMaterial({vertexColors:true})
+    const chips=pebbleMaterial({quality:this.quality,index:this.index,tex:this.tex,wetness:this.wetness})
     const bed=new T.MeshLambertMaterial(charred?{map:this.tex.ground_burnt,color:new T.Color(2.4,2.3,2.2)}:{map:this.tex.ground_loam,color:new T.Color(2.6,2.7,2.9)})
     bed.onBeforeCompile=shader=>{
       shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
@@ -1907,8 +1886,8 @@ export class Art {
     const tile=tileMaterial(finish),thatch=thatchMaterial(finish)
     const foundation=stoneMaterial(finish,this.tex.foundation,{scale:'.42',mean:'.47,.442,.394',bump:1.35})
     const brick=stoneMaterial(finish,this.tex.brick,{scale:'.52',mean:'.439,.206,.154',mortar:1,bump:1})
-    const pottery=marketWare(this.tex.grain,true,this.index<2)
-    const basket=marketWare(this.tex.grain,false)
+    const pottery=onggiMaterial(finish)
+    const basket=basketMaterial(finish)
     const fruit=new T.MeshPhongMaterial({map:this.tex.grain,specular:0x262014,shininess:12})
     fruit.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
@@ -1966,8 +1945,7 @@ export class Art {
     // Thin details already sit on a casting roof, façade or piece of furniture.
     const sheltered=new Set([paper,pane,paint,fruit,rice,broth,kimchi,porcelain,brass,fish,quilt,bowl,slate,herb,scroll,woven])
     if(this.index===2){
-      prisonFinishes(geometries,surfaces,this.tex,canvas)
-      surfaces.cellWall=dampMasonry(surfaces.cellWall)
+      prisonFinishes(geometries,surfaces,this.tex,canvas,this.quality)
       this.shafts=shaftCards(this.scene)
       sheltered.add(surfaces.cellIron)
       sheltered.add(surfaces.cellGlass)

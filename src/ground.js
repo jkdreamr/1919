@@ -48,7 +48,8 @@ export const roadLayout=(index,spacing)=>`
       // A rim cuts a groove a hand wide and throws up a soft lip on each side.
       float bite=smoothstep(.3,.72,patchy.b+grit.b*.7+.25*(broad.b-.5));
       vec2 groove=exp(-trackDist*trackDist*330.)*vec2(1.,sideRoad);
-      vec2 lip=exp(-pow(abs(trackDist)-.105,vec2(2.))*900.)*vec2(1.,sideRoad);
+      vec2 rimward=abs(trackDist)-.105;
+      vec2 lip=exp(-rimward*rimward*900.)*vec2(1.,sideRoad);
       float rut=max(groove.x,groove.y)*bite;
       float berm=max(lip.x,lip.y)*bite;
       vec2 dig=sign(line)*(sign(trackDist)*(abs(trackDist)-.105)*lip*27.-trackDist*groove*23.)*bite;
