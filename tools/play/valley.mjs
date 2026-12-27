@@ -67,8 +67,9 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     if(c.lids && facts.boil.t>facts.boil.rest+.3) tap()
     return true
   }
-  if(a?.id==='catch'){
-    if(c.clean) tap()
+  if(event==='supper' && ops.title==='Catch the bowls'){
+    Object.assign(plan,{go:null,face:ops.who('lee')})
+    if(a?.id==='catch' && c.clean) tap()
     return true
   }
   if(event==='packet' && facts.whisper && !ops.said('called')){

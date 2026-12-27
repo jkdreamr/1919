@@ -225,7 +225,9 @@ export const roster={
 }
 
 // ---- Three: twelve suppers -------------------------------------------------
-const pot=point(-2,3),bucket=point(-.55,2.35),lid=point(-1.15,2.05),tub=point(1.35,6.2)
+const pot=point(-2,3),bucket=point(-.55,2.35),lid=point(-1.15,2.05)
+// The tub is in the firelight, and the dry bowls go down three metres from it.
+const tub=point(1.05,4.35),dry=point(.75,1.2)
 const eaters=['namil','mansu','lee','deokjae','mentor']
 // How many bowls a handful makes, by how much water goes on it.
 const shares=[0,3,5,7]
@@ -285,11 +287,11 @@ function toss(ops,dt,input){
   const {facts,game,p}=ops,lee=ops.who('lee'),t=facts.toss??={n:0,caught:0,t:-1.6}
   const pressed=input?.interact && !ops.pressing
   ops.pressing=!!input?.interact
-  ops.aim(lee,'Dong-wook','Catch the bowls',t.n?t.caught+' of '+t.n+' caught':'E as it reaches your hands')
-  game.held=t.caught?'bowl':null
-  for(let i=0;i<t.caught;i++) ops.prop('dry'+i,'bowl',tub.x-.95,tub.d+1.1,{y:.045*i})
+  const there=distance(p,dry)<1.5
+  ops.aim(there?lee:dry,there?'Dong-wook':'Dry bowls',there?'Catch the bowls':'Stand where he can throw to you',there?t.n?t.caught+' of '+t.n+' caught':'E as it reaches your hands':'')
+  for(let i=0;i<t.caught;i++) ops.prop('dry'+i,'bowl',dry.x,dry.d-.55,{y:.045*i})
   if(t.n>=flights.length) return true
-  if(lee.path || !near(ops,lee,4.6) || t.t<0 && game.queue.length>1) return false
+  if(lee.path || !there && !t.up || t.t<0 && game.queue.length>1) return false
   t.t+=dt
   if(t.t<0) return false
   const k=t.t/flights[t.n]
@@ -366,7 +368,7 @@ const meal=[
   ops=>{
     const {facts,game}=ops
     const left=eaters.filter(key=>!facts.fed.includes(key)),bowls=facts.helpings-facts.fed.length
-    game.held=bowls>0 && left.length?'bowl':null
+    game.held=bowls>0 && left.length?{kind:'bowl',rice:true}:null
     if(!left.length || bowls<1){
       facts.unfed=left
       return true
@@ -405,10 +407,12 @@ const meal=[
   },
   saved,
   ops=>{
-    put(ops,'lee',tub.x+.55,tub.d+.75,{face:'player'})
-    ops.aim(tub,'Wash tub','Wash up','')
+    // Nobody rinses bowls with a rifle in his hands.
+    ops.who('lee').unarmed=true
+    put(ops,'lee',tub.x-.1,tub.d+.55,{face:'player'})
+    ops.aim(dry,'Wash tub','Wash up','')
     return ops.tell('dishes',[D('자, 설거지는 누가…','Right. Who’s washing the…'),J('내가 할게.','I’ll do it.'),
-      D('첫날부터? 뭐 잘못했어?','On your first day? What did you do?'),D('그럼 받아. 난 헹구고 넌 쌓고.','Catch, then. I rinse, you stack.')]) && near(ops,'lee',4.6)
+      D('첫날부터? 뭐 잘못했어?','On your first day? What did you do?'),D('그럼 받아. 난 헹구고 넌 쌓고.','Catch, then. I rinse, you stack.')]) && near(ops,'lee',4.8)
   },
   toss,
   ops=>{
@@ -436,7 +440,10 @@ export const supper={
     ops.prop('tub','tub',tub.x,tub.d)
     return steps(ops,'supper',meal,dt,input)
   },
-  leave(ops){ops.game.held=null}
+  leave(ops){
+    ops.game.held=null
+    ops.who('lee').unarmed=false
+  }
 }
 
 // ---- Four: something that isn't a man ----------------------------------------
