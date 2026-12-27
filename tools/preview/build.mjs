@@ -20,7 +20,7 @@ const early=['raid','village','market','flight','detention','prison','ashes','ri
 const files=readdirSync(join(root,'src')).filter(f=>f.endsWith('.js'))
 const rank=f=>{const i=early.findIndex(name=>f.startsWith(name));return i<0?early.length:i}
 const story=files.sort((a,b)=>rank(a)-rank(b)||(a<b?-1:1)).map(f=>readFileSync(join(root,'src',f),'utf8')).join('\n')
-const takes=[...new Map(Object.entries(map).map(([text,[id]])=>[id,story.indexOf(text.split('|')[1])])).entries()].sort((a,b)=>a[1]-b[1])
+const takes=[...new Map(Object.entries(map).map(([text,[id]])=>[id,story.indexOf(text.split('|').at(-1))])).entries()].sort((a,b)=>a[1]-b[1])
 const where={}
 let pack=[],size=0,n=0
 const flush=()=>{
