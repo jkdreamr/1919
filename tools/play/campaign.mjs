@@ -35,7 +35,7 @@ export function retraced(track){
   }
   return {walked:Math.round(walked),share:walked?+(back/walked).toFixed(2):0}
 }
-const hands={2:()=>listener(),3:()=>listener(),6:()=>finalPlayer({patient:true}),
+const hands={2:()=>listener(),3:()=>listener(),6:()=>finalPlayer({patient:true}),8:()=>finalPlayer({patient:true}),
   7(){
     const play=(0,eval)(nightHands('careful'))
     return (game,bot,plan)=>{
@@ -46,12 +46,13 @@ const hands={2:()=>listener(),3:()=>listener(),6:()=>finalPlayer({patient:true})
     }
   }}
 
-export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance',hurry=false,limit=2700,patience=100,tell}={}){
+export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance',hurry=false,limit=2700,patience=100,tell,look}={}){
   Math.random=random(seed*977)
   const track=[],lines=[]
   let time=0,second=-1,line,shots=0,last=0,mark='',since=0,stuck=null,fought=0
   const watch=(g,dt)=>{
     time+=dt
+    look?.(g,time,dt)
     if(Math.floor(time)!==second) second=Math.floor(time),track.push({x:g.p.x,d:g.p.d})
     if(g.shots<last) last=0
     if((g.shots??0)>last) shots+=g.shots-last,last=g.shots
