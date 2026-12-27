@@ -874,7 +874,7 @@ export class View {
         this.scatter({x:f.x,d:f.d,y:f.y+f.size*.7},4,1.5,true)
       }
     }
-    this.air.update(dt,p,rain,this.art.evening.value)
+    this.air.update(dt,p,rain,this.art.evening.value||this.art.night.value>.4)
     const pose=this.fragmentPose
     let count=0
     for(const e of this.effects){
@@ -1949,7 +1949,8 @@ export class View {
     // The cut to dusk also applies to a restored checkpoint and the return
     // from the memory. This same map hosts daytime combat and Front Lines.
     const evening=this.index===6 && (game.objective?.event==='remember'||!!game.sit)
-    this.art.animate(t,p,dt,game.clock,evening)
+    const facts=game.ops?.facts
+    this.art.animate(t,p,dt,game.clock,evening,facts?.night??0,facts?.dawn??0)
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
     const rain=this.art.wetness.value
@@ -2046,6 +2047,7 @@ export class View {
     this.key.position.setLength(2.4).applyQuaternion(c.quaternion.clone().invert())
     this.hud.environmentRotation.set(-c.rotation.x,this.scene.environmentRotation.y-c.rotation.y,-c.rotation.z,'XYZ')
     this.key.intensity=this.art.sun.intensity*(this.index===0 && p.d<4?.54:.82)
+    this.bounce.intensity=(this.index===2?.86:1.21)*(1-.84*this.art.night.value)*(1-.4*this.art.dawn.value)
     if(this.warmBattle && game.index>=4) this.drawHands('short',game,t)
     if(!menu) this.held(game,t)
     this.warmBattle=false
