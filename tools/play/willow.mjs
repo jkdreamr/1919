@@ -134,6 +134,8 @@ function hands(g,b,o){
   // ---- Everybody's common sense.
   if(danger){
     plan.fight='halt'
+    // Somebody shouts where they are, and everybody looks round.
+    plan.face=hot.reduce((u,v)=>gap(v)<gap(u)?v:u)
     const near=hot.filter(e=>gap(e)<45),hurt=p.hp<(me.hiding?82:52)
     me.hiding=hurt
     const watching=near.some(e=>gap(e)<40 && field.visible(e,p,1.5,p.y-.3))
@@ -151,6 +153,7 @@ function hands(g,b,o){
     }
     if(a?.time>.8 && watching) return g.done
   }
+  if(g.kind==='long' && g.ammo?.long<5 && !g.reload && !ops.stealth) tap('KeyR')
   const calm=foes.some(e=>e.calm && gap(e)<22)
   if(calm){
     if(!o.hurry) plan.crouch=true

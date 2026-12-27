@@ -158,6 +158,8 @@ function start(ops,id){
   facts.stuck=0
   for(const a of members(ops,id)) Object.assign(a,{still:null,path:null,leg:0})
   if(id==='last') facts.time.last=0
+  // Nobody comes back to this with one round in the rifle.
+  if(!ops.standing().length) ops.game.ammo.long=6
   ops.save()
 }
 // The way over: into the shallows, along the rope, up the far side.
@@ -283,8 +285,7 @@ const count={
     const {facts,game}=ops
     // It took until dark to get everybody over.
     facts.dusk=1
-    game.dusk=true
-    game.duskAt=game.clock
+    facts.hour='dusk'
     facts.counted=[]
     gone(ops)
     for(const a of ops.people) if(a.side<0 && a.hp) Object.assign(a,{hidden:true,fled:true,side:0,post:true,path:null})
@@ -298,7 +299,6 @@ const count={
     walk(ops,'mentor',[[0,159],[-1.4,164.2]],3)
   },
   resume(ops){
-    ops.game.dusk=true
     if(ops.facts.gaveBook) ops.game.held='roster'
   },
   update(ops,dt){
@@ -383,7 +383,6 @@ const count={
   skip(ops){
     Object.assign(ops.facts,{dusk:1,gaveBook:1,roof:1,gone:1})
     ops.facts.counted=roll(ops)
-    ops.game.dusk=true
     for(const fire of ops.field.flames?.store??[]) fire.lit=true
     ops.game.kind='long'
   }
@@ -418,7 +417,6 @@ const back={
   },
   resume(ops){
     ops.stealth=true
-    ops.game.dusk=true
     ops.game.held=null
     hold(ops)
   },
@@ -458,7 +456,6 @@ const roof={
   },
   resume(ops){
     ops.stealth=true
-    ops.game.dusk=true
     ops.set('hatchBeam','whole')
     hold(ops)
     ops.game.unseenBy=()=>crawlSpace(ops.p)
@@ -553,7 +550,6 @@ const run={
     }
   },
   resume(ops){
-    ops.game.dusk=true
     ops.facts.warn=0
   },
   update(ops,dt){
@@ -612,7 +608,6 @@ const hearth={
     if(facts.back) game.kind=''
   },
   resume(ops){
-    ops.game.dusk=true
     const left=ops.facts.back
     if(ops.clock<.3) for(const [name,[x,d]] of Object.entries(ring)) if(ops.who(name)?.hp && ops.who(name).d>150) settleDown(ops,name,x,d)
     if(left) ops.game.kind=''
