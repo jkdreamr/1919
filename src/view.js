@@ -23,6 +23,7 @@ import {atmosphere,flashTexture} from './atmosphere.js'
 import {MountainStage} from './mountainStage.js'
 import {fencePost} from './places.js'
 import {handProps,holdOf,propArt} from './props.js'
+import {Reins} from './reins.js'
 import {Scarecrows} from './scarecrow.js'
 import {HollowArt} from './hollowArt.js'
 import {NightCamp,moment} from './nightCamp.js'
@@ -351,6 +352,9 @@ export class View {
     this.key=new T.DirectionalLight(0xffe8cb,2.45)
     this.key.position.set(-2,3,-2)
     this.hud.add(this.key)
+    // What he reads by at night: a lantern that a scene has set down beside him.
+    this.reading=new T.PointLight(0xffb46a,0,3,2)
+    this.hud.add(this.reading)
     this.key.shadow.mapSize.set(512,512)
     Object.assign(this.key.shadow.camera,{left:-.72,right:.72,bottom:-.72,top:.72,near:.1,far:5})
     this.key.shadow.normalBias=.0013
@@ -2225,6 +2229,7 @@ export class View {
       if(child.visible && child.matrixWorldAutoUpdate) child.updateMatrixWorld()
     }
     c.updateMatrixWorld()
+    if(this.reins || game.ops?.cart?.state.tug!=null) (this.reins??=new Reins(this.scene)).update(this,game)
     this.daylight.update(p,c,this.warmBattle || !game.clock)
     if(this.options.quality && this.lighting.capable) this.lighting.render(this.scene,this.index,this.art.sun,{
       still:this.options.still,aim:game.kind && game.fighting?p.aim:0,seated:menu?0:this.settled(game,dt),focus:this.attention(game,dt),dt,
@@ -2242,6 +2247,10 @@ export class View {
     this.hud.environmentRotation.set(-c.rotation.x,this.scene.environmentRotation.y-c.rotation.y,-c.rotation.z,'XYZ')
     // The hands stand in the same sun, shade and sky as everyone else.
     this.key.intensity=this.art.sun.intensity
+    const lamp=[...game.ops?.decor?.values()??[]].find(it=>it.lamp && !it.hidden && Math.hypot(it.x-p.x,it.d-p.d)<3)
+    this.reading.intensity=lamp?lamp.lamp*2.2:0
+    // He turns the page to the light, so it never falls on the back of it.
+    if(lamp) this.reading.position.set(lamp.x,p.y,-lamp.d).applyMatrix4(c.matrixWorldInverse),this.reading.position.set(.5*Math.sign(this.reading.position.x),.12,-.12)
     this.bounce.intensity=this.index===2?.86:.9*(this.art.ambient?.intensity??0)
     if(this.warmBattle && game.index>=4) this.drawHands('short',game,t)
     if(!menu) this.held(game,t)

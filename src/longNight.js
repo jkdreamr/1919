@@ -8,8 +8,9 @@ import {elder,teacher,yard} from './whistle.js'
 // before it is light a man leaves who can only stop at one house.
 const O=says('Ok-bun'),P=says('Printer'),C=says('Soldier')
 const wall=point(-84.9,-29.9),lane=point(-44,-31)
-// Seong-ho sits where he can be heard and the road can still be seen.
-const beside=point(-84.7,-31.25)
+// Seong-ho sits against the yard wall, where the woodpile ends. His face can be
+// seen from there, and the road past his shoulder.
+const beside=point(-83.6,-29.15),half=3.55,round=[-81,-28.95]
 const lit=ops=>ops.who('elder')?.hp && !ops.facts.taken
 
 function hearth(ops,bowls=3){
@@ -25,11 +26,32 @@ function hearth(ops,bowls=3){
 }
 
 // ---- Eight: his foot -------------------------------------------------------
+// He is dragged out by the sleeve to where there is room to look at his foot.
+const out=point(-89.15,-17.3),kneeling={...point(-88.35,-18.3),eye:.98,fixed:true,eyes:{...out,y:.5}}
+// After a fight in the yard he may be lying anywhere. Then he stays there, and
+// whoever binds him kneels where he stood.
+function hauled(ops){
+  const him=ops.who('namil'),{x,d}=him,from=bearing(him,ops.p)
+  if(distance(him,yard.straw)<1.4) return {x,d,to:out,at:kneeling}
+  return {x,d,to:{x,d},at:{x:x+1.25*Math.sin(from),d:d+1.25*Math.cos(from),eye:.98,fixed:true,eyes:{x,d,y:.5}}}
+}
 const foot=[
   ops=>{
-    const him=ops.who('namil')
-    ops.aim(him,'Nam-il','Get Nam-il out of the straw','')
-    return ops.offer('out',him,'Pull him out',{time:.7,reach:2.3,height:.6})
+    const him=ops.who('namil'),{facts}=ops
+    const inside=!!facts.dragged || distance(him,yard.straw)<1.4
+    ops.aim(him,'Nam-il',inside?'Get Nam-il out of the straw':'Get to Nam-il','')
+    // He backs away as he pulls, so the reach has to go with him.
+    const over=ops.offer('out',him,inside?'Pull him out':'Pull him up',{time:1.3,reach:ops.holding==='out'?4.2:2.6,front:ops.holding==='out'?-1:.42,height:.6})
+    if(ops.holding==='out' && !facts.dragged && !ops.seat) facts.haul=hauled(ops)
+    if(ops.holding==='out') ops.seat??={...facts.haul?.at??kneeling}
+    else if(!over && ops.seat?.fixed) ops.seat=null
+    const k=facts.dragged=over?1:Math.max(facts.dragged??0,ops.holding==='out'?Math.min(1,ops.held/1.3):0)
+    if(k){
+      const {x,d,to}=facts.haul??=hauled(ops)
+      Object.assign(him,{x:x+(to.x-x)*k,d:d+(to.d-d)*k})
+      ops.settle(him,him.x,him.d,{seated:true,face:'player'})
+    }
+    return over
   },
   ops=>{
     ops.facts.pulled=1
@@ -38,7 +60,7 @@ const foot=[
   ops=>{
     const him=ops.who('namil')
     ops.aim(him,'Nam-il','Bind his ankle before it swells','Twice around, and stop before it is too tight')
-    if(!ops.offer('wind',him,'Wind the cloth round, twice',{time:2.2,until:.5,reach:2.3,height:.6})) return false
+    if(!ops.offer('wind',him,'Wind the cloth round, twice',{time:2.2,until:.5,reach:2.6,height:.6})) return false
     if(ops.spoiled){
       ops.facts.tight=1
       ops.game.emit('hurt',him)
@@ -79,6 +101,12 @@ export const ankle={
   resume(ops){ops.game.kind=''},
   update(ops,dt){
     hearth(ops,ops.facts.taken?2:3)
+    const now=ops.facts.at?.ankle??0
+    // The rifles are still in the straw, and all that is wrong with him is his foot.
+    Object.assign(ops.who('namil'),{unarmed:true,wound:0})
+    ops.who('lee').unarmed=!ops.facts.caught
+    if(now>0 && now<6) ops.seat??={...ops.facts.haul?.at??kneeling}
+    else if(now>=6 && ops.seat?.fixed) ops.seat.fixed=false
     const over=steps(ops,'ankle',foot,dt)
     const him=ops.who('mentor')
     if(!him.path && !him.still) put(ops,'mentor',-87.6,-17.2,{face:'player'})
@@ -190,7 +218,7 @@ const watching=[
     const {facts}=ops,men=walkers(ops),him=ops.who('mentor')
     if(!facts.close) return true
     ops.aim(null,'','Stay where you are','')
-    if(ops.once('out')) ops.send(him,[[-83.9,-31.8],[-80.6,-32]],1.5)
+    if(ops.once('out')) ops.send(him,[round,[-80.6,-32]],1.5)
     if(!him.path && !him.still) put(ops,'mentor',him.x,him.d,{face:men[0]})
     return ops.tell('cowman',[S('이보시오들. 소 못 봤소?','You there. Have you seen a cow?'),C('牛だと？','A cow, he says.'),S('누런 소요. 사흘째라오.','A brown one. This is my third night.'),
       C('…帰れ、じじい。火を消せ。','…Go home, old man. And put that fire out.')])
@@ -206,7 +234,7 @@ const watching=[
       ops.send(men[2],[[-62,-33],[-57,-33.4]],1.5)
       men[2].lantern=false
       him.still=null
-      ops.send(him,[[beside.x,beside.d]],1.2)
+      ops.send(him,[round,[beside.x,beside.d]],1.2)
     }
     return ops.elapsed('butt',dt)>4 && ops.tell('nocow',[S('…소는 없다는군.','…They haven’t seen it.')])
   },
@@ -217,8 +245,9 @@ const watching=[
 export const watch={
   enter(ops){
     Object.assign(ops.facts,{night:1,snowing:0,doused:null})
-    stage(ops,{mentor:[beside.x,beside.d,1.4,{seated:true}],namil:[-88.8,-20.2,.3,{seated:true}],lee:[-88.3,-17.6,2.2,{seated:true,pose:'sleep'}],
+    stage(ops,{mentor:[beside.x,beside.d,1.9,{seated:true}],namil:[-88.8,-20.2,.3,{seated:true}],lee:[-88.3,-17.6,2.2,{seated:true,pose:'sleep'}],
       ...lit(ops)?{elder:[-90.2,-22.4,1.2,{seated:true}]}:{}},[wall.x,wall.d,1.45,-.02])
+    for(const key of ['namil','lee']) ops.who(key).unarmed=false
     ops.cast('cow','man',-44.5,-62,{side:0,hidden:false,seed:23,far:90,still:null})
     for(const [i,d] of [-62,-65,-68].entries()) ops.cast('lamp'+i,'enemy',-44,d,{side:-1,unit:'lamps',staged:true,calm:true,far:90,yaw:0})
     ops.cast('okbun','woman',-46,-52,{side:0,hidden:false,seed:27,far:90,name:'Ok-bun',still:null})
@@ -242,7 +271,10 @@ export const watch={
 // sergeant can't see, and an old man can only talk while that one's back is turned.
 const third=ops=>ops.who('lamp2')
 const smoking=point(-66.4,-33.2)
-const woodpile=ops=>ops.prop('logs','logs',wall.x+2.1,wall.d-.25,{yaw:.06})
+const woodpile=ops=>{
+  ops.prop('logs','logs',wall.x+2.1,wall.d-.25,{yaw:.06})
+  ops.prop('lamp','lantern',beside.x-.12,beside.d-.62,{y:.34,yaw:.7,lamp:.3,hidden:!ops.facts.lamp})
+}
 const told=[
   [S('군대를 해산하던 날, 봉투를 하나씩 주더군. 은사금이라고.','The day they disbanded the army, they gave every man an envelope. The Emperor’s gift, they called it.'),
     J('얼마였는데요?','How much was in it?'),S('안 열어 봤네.','I never opened it.')],
@@ -296,7 +328,7 @@ const envelopes=[
   hush('gone2',.5),
   ops=>{
     const him=ops.who('mentor')
-    if(!him.path && him.still?.face!=='player') put(ops,'mentor',beside.x,beside.d,{seated:true,face:'player',holding:'letter'})
+    if(!him.path && him.holding!=='letter') put(ops,'mentor',beside.x,beside.d,{seated:true,yaw:half,holding:'letter'})
     ops.aim(null,'','Keep him company','')
     return ops.tell('year',[S('셋이었지?','There were three, weren’t there?'),J('네. 셋이요.','Yes. Three.'),S('둘이 갔네.','Two have gone.')])
   },
@@ -322,7 +354,12 @@ const envelopes=[
     return !ops.game.queue.length && (distance(man,ops.p)>30 || man.hidden)
   },
   lines('right',J('셋. 이제 다 갔어요.','Three. That’s all of them.'),S('…이제 맞네.','…Now it comes out right.')),
-  hush('mine0',1.6),
+  (ops,dt)=>{
+    // Now that nobody is left to see it, he takes his coat off the lantern.
+    ops.facts.lamp=1
+    ops.seat??={...wall,eye:1.02}
+    return hush('mine0',1.6)(ops,dt)
+  },
   lines('mine',J('저도…','I…')),
   hush('mine',2.4),
   lines('keeps',J('…아닙니다.','…No. Nothing.'),S('급할 거 없네. 봉투는 안 상해.','There’s no hurry. An envelope won’t spoil.')),
@@ -363,6 +400,7 @@ const envelopes=[
   ops=>{
     ops.game.held=null
     ops.who('mentor').holding=null
+    ops.facts.lamp=0
     return true
   },
   saved
@@ -536,14 +574,14 @@ const goodbyes=[
   ops=>{
     const place=point(-86.3,-20.6)
     ops.aim(place,'Fire','Get the fire going again','Blow, and stop before the ash flies')
-    if(ops.offer('blow',yard.fire,'Lift the mat and blow on the embers',{time:2,until:.45,reach:2.7,height:.4})){
+    if(ops.offer('blow',yard.fire,'Lift the mat and blow on the embers',{time:2,until:.45,reach:2.7,height:.4,kneel:.35})){
       ops.facts.doused=null
       ops.facts.ash=ops.spoiled?1:0
       ops.game.emit('breath',yard.fire)
-      ops.seat={...place,eye:1.02}
+      ops.seat={...place,eye:1.02,eyes:{...yard.fire,y:.35}}
       return true
     }
-    return !ops.facts.doused && near(ops,place,1.4) && (ops.seat={...place,eye:1.02},true)
+    return !ops.facts.doused && near(ops,place,1.4) && (ops.seat={...place,eye:1.02,eyes:{...yard.fire,y:.35}},true)
   },
   ops=>{
     const {facts}=ops,met=!facts.passed

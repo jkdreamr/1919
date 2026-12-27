@@ -389,9 +389,12 @@ export class Operations {
       p.x+=(seat.x-p.x)*k
       p.d+=(seat.d-p.d)*k
       // Turn to whoever he sat down beside, then let him look around.
-      if(seat.face && (seat.turned=(seat.turned??0)+dt)<1.2){
-        const turn=bearing(p,seat.face)-p.yaw
+      const look=seat.eyes??seat.face
+      if(look && (seat.turned=(seat.turned??0)+dt)<1.2){
+        const turn=bearing(p,look)-p.yaw
         p.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*k
+        // `eyes` with a height is something to look down at.
+        if(look===seat.eyes && look.y!==undefined) p.pitch+=(Math.atan2(look.y-(seat.eye??1.05),Math.max(.3,distance(seat,look)))-p.pitch)*k
       }
     }
     if(this.riding) Object.assign(p,this.cart.beside(...this.riding))

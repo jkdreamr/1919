@@ -484,6 +484,8 @@ export const hide={
   alarm(ops){ops.facts.caught=1; raiseAll(ops)},
   update(ops,dt,input){
     scenery(ops)
+    // His went into the straw with the others.
+    ops.who('lee').unarmed=clean(ops,'rifles') && !ops.facts.caught
     if(ops.facts.sat && !ops.facts.caught) ops.seat??={...seat,eye:.98,fixed:true,eyes:{...yard.mat,y:.3}}
     return steps(ops,'hide',hideout,dt,input)
   },

@@ -172,6 +172,8 @@ function burning(scene,options,fires,noise){
         lamp.color.setHex(campLight?0xffa359:0xff883c)
         lamp.decay=campLight?1.55:2
         lamp.position.set(x,y+(campLight?1.51:.75)*size,-d)
+        // Hung high to light the ground evenly. What glows is the fire.
+        lamp.userData.above=(campLight?1.1:.35)*size
         lamp.distance=2.4+3.3*size
         lamp.intensity=(campLight?12:6.8)*size*power*(1-smoothstep(range,5,10))*smoothstep(next-range,0,2)
       }

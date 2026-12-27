@@ -9,7 +9,8 @@ import {S,D,J,N,M,K,fire,west,south,ahead,face,hush,lines,names,near,put,saved,s
 // ---- One: Man-su's cart ----------------------------------------------------
 const seat=[.12,-.5]
 // Soft places under the snow: how far along the road, and which side of it.
-const holes=[[97,.9],[87,-1],[77,.8],[66,-.1],[55,1],[45,-.9]]
+// None of them is on the bridge.
+const holes=[[89,.9],[81.5,-1],[74,.8],[66,-.1],[55,1],[45,-.9]]
 const calls=[
   K('오른쪽! 구덩이요!','On the right! A hole!'),
   K('왼쪽이요!','Left side!'),
@@ -34,6 +35,9 @@ function drive(ops,dt,input){
   const i=facts.hole??=0,[x,side=0]=holes[i]??[]
   // Left to herself she walks toward every soft place there is.
   const pull=input?.right||0
+  state.tug=(state.tug??0)+(pull-(state.tug??0))*(1-Math.exp(-dt*8))
+  // Looking back at the river, he lets his hands sink.
+  game.held=Math.cos(ops.p.yaw-cart.yaw)>.25?'reins':null
   facts.lane=clamp((facts.lane??0)+dt*(pull?pull*1.7:clamp((side-(facts.lane??0))*4,-.3,.3)),-1.6,1.6)
   state.path=[[state.ox[0]-2.3,32+facts.lane]]
   state.pace=1.55
@@ -54,6 +58,10 @@ function drive(ops,dt,input){
   ops.p.pitch-=.05
   game.emit('wood',cart)
   if(bumps[facts.bumps-1]) shout(ops,bumps[facts.bumps-1])
+}
+function letGo({cart,game}){
+  if(cart) delete cart.state.tug
+  if(game.held==='reins') game.held=null
 }
 const ride=[
   lines('bank',
@@ -183,13 +191,16 @@ export const cart={
     if(facts.reins){
       ops.aim(null,'','Keep Man-su’s cart out of the holes','A and D to pull the rope')
       drive(ops,dt,input)
-    }
+    }else if(cart?.state.tug!=null) letGo(ops)
     const over=steps(ops,'cart',ride,dt,input)
     if((ops.facts.at.cart??0)>=ride.length-3) ops.aim(p.d<16?ops.who('mentor'):ops.who('deokjae'),p.d<16?'Camp':'Deok-jae','Walk in with them before you freeze','')
     if(cart.arrived && !cart.moving && !ops.facts.ride && cart.d<19 && ops.once('parked')) put(ops,'mansu',-2.95,.95,{seated:true,face:fire})
     return distance(p,ops.who('mentor'))<9 && over
   },
-  leave(ops){ops.perch=undefined}
+  leave(ops){
+    ops.perch=undefined
+    letGo(ops)
+  }
 }
 
 // ---- Two: a line in the book -----------------------------------------------

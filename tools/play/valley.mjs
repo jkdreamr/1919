@@ -92,6 +92,8 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     return Object.assign(plan,{go:null,interact:false,face:who}),true
   }
   if(a?.id==='heave') return tap(),true
+  // Goes after the whistle once he has heard it twice, as anybody with ears would.
+  if(event==='tracks' && !a && facts.at?.tracks===7 && ops.clock>(bot.heard??=ops.clock+8)) return Object.assign(plan,{go:ops.who('namil'),near:2.6,face:ops.who('namil'),run:false}),true
   if(event==='register' && !facts.tied && facts.visit<0 && !facts.off){
     if(c.bind){
       const post=at(-64,71.1)
@@ -107,6 +109,17 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     plan.face={x:page.x,d:page.d,y:.86}
     if(a.id==='send-'+id) tap()
     return true
+  }
+  if(event==='dawn' && ops.title==='See them off' && ops.who('deokjae').beside){
+    const boy=ops.who('deokjae')
+    plan.go=boy.pose==='wave' && !a?.id?.startsWith('wave') && ops.hint.includes('Step out')?at(p.x-.6,p.d+3):null
+    plan.face=boy
+    if(a?.id?.startsWith('wave')) tap()
+    return true
+  }
+  if(event==='dawn' && ops.title.startsWith('Which one') && !a){
+    plan.face=ops.decor.get(c.rifle?'rifle':'supper')??plan.face
+    if(!ops.goal) return plan.go=null,true
   }
   if(event==='dawn' && ops.title.startsWith('Half for him')){
     if(c.share) return want(ops.who('lee'),'share')
@@ -191,6 +204,17 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     const hen=ops.hens.left.reduce((x,y)=>away(x)<away(y)?x:y)
     if(a?.id?.startsWith('hen')) return tap(),true
     plan.go=hen
+    // Round the cart, when it stands between him and the hen.
+    if(!(ops.clock<bot.look)){
+      const held=bot.look>ops.clock-2 && away(bot.was)<.4 && away(hen)>1.5
+      bot.round=held?(bot.round??0)+1:0
+      bot.was={x:p.x,d:p.d}
+      bot.look=ops.clock+1
+    }
+    if(bot.round){
+      const to=Math.atan2(hen.x-p.x,hen.d-p.d),side=bot.round%4<2?2:-2
+      plan.go=at(p.x+side*Math.cos(to),p.d-side*Math.sin(to))
+    }
     plan.near=.8
     plan.face={x:hen.x,d:hen.d,y:.3}
     plan.run=!c.gentle
@@ -241,6 +265,8 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     plan.face=ops.cart
     return true
   }
+  // Sitting over something low, he looks at it and not over its head.
+  if(ops.seat?.eyes?.y && !a && (ops.seat.fixed || !ops.goal || away(ops.goal)<3)) return Object.assign(plan,{go:null,face:ops.seat.eyes}),true
 }`
 
 // Share of the walk that goes back over ground crossed more than 20 s ago.
@@ -326,7 +352,8 @@ export function check(options){
   says('shocking sore throat',facts.cat>0)
   assert.equal(facts.cat>0,!c.duck,label+' cats '+facts.cat)
   says('carved her one out of a potato',c.go && !c.lie)
-  says('Just as quiet as that',c.strict && facts.warned?.includes('school'))
+  // The first line of it. A bot that runs on to the next door cuts off the last.
+  says('We haven’t finished our homework',c.strict && facts.warned?.includes('school'))
   says('nobody had to watch it',c.steer)
   says('You’d have given me the whole thing',c.share)
   assert.equal(facts.unfed.length,Math.max(0,5-facts.helpings),label)

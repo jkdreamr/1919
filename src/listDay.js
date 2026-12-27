@@ -16,6 +16,16 @@ const taught=ops=>ops.game.deeds.has('elderHome') && teacher(ops)
 // ---- Fifteen: the back of the teacher's head ----------------------------------
 const desk=[[-65.9,107.5,'makdong'],[-64.9,107.9,'geumsun'],[-63.8,107.4,'buni'],[-62.8,107.8,'bonggu'],[-61.6,106.9,'millgirl'],[-66.7,106.2,'cow']]
 const letters=[['ㄱ','Write ㄱ on the board'],['ㄴ','Write ㄴ next to it'],['ㄷ','Write ㄷ next to it']]
+const marks=[[[-.5,.5,.5,.5],[.5,.5,.3,-.5]],[[-.5,.5,-.5,-.5],[-.5,-.5,.5,-.5]],[[-.5,.5,.5,.5],[-.5,.5,-.5,-.5],[-.5,-.5,.5,-.5]]]
+// The chalk follows the hand, so a letter is on the board as far as he has got.
+function chalk(ops,n,part){
+  marks.forEach((list,i)=>list.forEach(([x,y,u,v],k)=>{
+    const id='chalk'+i+k,size=.36,done=i<n?1:i>n?0:Math.max(0,Math.min(1,part*list.length-k))
+    if(!done) return ops.unprop(id)
+    const cx=board.x+(i-1)*.46+size*(x+(u-x)*done/2)
+    ops.prop(id,'chalk',cx,board.d-.028,{y:1.19+size*(y+(v-y)*done/2),yaw:0,roll:Math.atan2(v-y,u-x),long:size*Math.hypot(u-x,v-y)*done+.018})
+  }))
+}
 // Who gets up while he writes which letter, and what is said when he turns round.
 const clowns=[
   ['bonggu',1.02,.5,[P('…파리요. 파리가 있었어요.','…A fly. There was a fly.'),J('파리는 내려놓고 앉아.','Put the fly down and sit.')]],
@@ -119,8 +129,9 @@ export const school={
   resume(ops){ops.game.kind=''},
   update(ops,dt){
     ops.prop('board','board',board.x,board.d,{yaw:0})
-    ops.prop('on','slate',board.x,board.d-.06,{y:1.2,yaw:0,spec:{text:ops.facts.board??' '},hidden:true})
-    return steps(ops,'school',morning,dt)
+    const over=steps(ops,'school',morning,dt)
+    chalk(ops,(ops.facts.board??'').length,ops.holding==='letter'?ops.held/1.9:0)
+    return over
   },
   leave(ops){ops.game.held=null}
 }
@@ -142,17 +153,20 @@ const gaze=ops=>{
   if(now) return now[1]==='makmother' && lineTime>1.5 && lineTime<2.3?'mat':now[1]
   return ops.elapsed('granny')%5.4>2.4?'down':'mat'
 }
-// He knows that trick of hers. It works both ways.
+// He knows that trick of hers. It works both ways. One spoonful each time she
+// looks away, and none on top of a full bowl.
 function spoon(ops,dt){
   const {facts,game}=ops,gran=ops.who('granny'),at=gaze(ops)
   if(!queueTalks(ops)) ops.elapsed('granny',dt)
   if(gran.still) gran.still.face=at==='mat'?mat:at==='down'?point(-70,101.4):at
-  const full=facts.spoons>2
-  ops.aim(null,'',full?'Eat your own':'Fill her bowl when she isn’t looking',full?'She hasn’t noticed':(facts.spoons??0)+' of 3 spoonfuls')
-  if(full || ops.clock<(ops.spoonAt??0) || !ops.offer('spoon',mat,'Slip her a spoonful',{reach:2.4,front:-1,height:.4,cost:-1})) return
+  if(at==='mat' && ops.clock>(ops.spoonAt??0)) ops.sly=false
+  const full=facts.spoons>=3
+  ops.aim(null,'',full?'Eat with Gap-su’s family':'Fill her bowl when she isn’t looking',full?'':(facts.spoons??0)+' of 3 spoonfuls')
+  if(full || ops.sly || ops.clock<(ops.spoonAt??0) || !ops.offer('spoon',mat,'Slip her a spoonful',{reach:2.4,front:-1,height:.4,cost:-1})) return
   ops.spoonAt=ops.clock+.9
   if(at!=='mat'){
     facts.spoons=(facts.spoons??0)+1
+    ops.sly=true
     game.emit('ceramic',mat)
     if(facts.spoons===1) ops.shoutAt=[B('할머니, 저…','Granny, he…'),D('갑수야, 저기 새 있다.','Gap-su, look, a bird.')]
   }else{
@@ -224,14 +238,16 @@ export const dinner={
 
 // ---- Seventeen: a gate -----------------------------------------------------------------
 const gate=point(-64,70),post=point(-64,71.1),hinge=point(-66.9,71)
+// Bent under his end of it, with Dong-wook at the other.
+const under={x:-66.1,d:71.75,eye:1.22,fixed:true,eyes:{x:-63.1,d:71.7,y:1.1}}
 // Three knocks on the wood, and both of them lift on the third.
 const beat=.72
 function heave(ops,dt,input){
   const {facts,game}=ops,c=facts.heave??={t:-1.2,k:0,tries:0}
   const pressed=input?.interact && !ops.pressing
   ops.pressing=!!input?.interact
-  ops.aim(hinge,'Gate','Hang the village gate the way Father does','Dong-wook knocks three times. Lift on the third')
-  if(!near(ops,hinge,2.4) || game.queue.length) return false
+  ops.aim(null,'','Hang the village gate the way Father does','Dong-wook knocks three times. Lift on the third')
+  if(game.queue.length) return false
   c.t+=dt
   if(c.k<3 && c.t>=beat*c.k){
     game.emit('wood',hinge)
@@ -239,7 +255,7 @@ function heave(ops,dt,input){
   }
   const due=beat*2,room=({story:.95,resistance:.65,veteran:.5}[game.difficulty]??.65)+.12*c.tries
   if(pressed && c.t>0 && c.t<due-.15) c.early=1
-  if(c.t>due-.15 && c.t<due+room && !c.early && ops.offer('heave',hinge,'Lift!',{reach:2.6,front:.1,cost:-2})){
+  if(c.t>due-.15 && c.t<due+room && !c.early && ops.offer('heave',hinge,'Lift!',{reach:2.6,front:-1,cost:-2})){
     game.emit('slam',hinge)
     return true
   }
@@ -266,7 +282,7 @@ const hanging=[
 ]
 export const knot={
   enter(ops){
-    stage(ops,{lee:[-62.4,72.2,south,{face:gate}]},[-64.2,74,south,-.05])
+    stage(ops,{lee:[-63.1,71.7,south,{face:'player'}]},[-64.2,74,south,-.05])
     ops.set('willowGate','shut')
     ops.hitch({x:-64,d:119,yaw:0,load:'bundles'})
     for(const [key,x,d,yaw] of [['mansu',-65.4,121.6,.3],['deokjae',-62.4,121,-.3],['mentor',-66.4,115.6,south],['rifle1',-60.8,117.2,south]]){
@@ -275,7 +291,13 @@ export const knot={
     }
   },
   resume(ops){ops.game.kind=''},
-  update(ops,dt,input){return steps(ops,'knot',hanging,dt,input)}
+  update(ops,dt,input){
+    const now=ops.facts.at?.knot??0
+    // Up it goes on the third knock, and he straightens with it.
+    if(now>0 && now<4) (ops.seat??={...under}).eye=now<3?under.eye:1.55
+    return steps(ops,'knot',hanging,dt,input)
+  },
+  leave(ops){ops.seat=null}
 }
 
 // ---- Eighteen: the register ------------------------------------------------------------------

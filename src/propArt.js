@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {distance} from './field.js'
+import {distance,random} from './field.js'
 import {OxArt} from './oxcart.js'
-import {propMesh} from './props.js'
+import {page,propMesh} from './props.js'
 
 // Draws the things an operation can open, break or push. The state comes from
 // objects.js every frame, so a door on screen can't disagree with the one the
@@ -71,12 +71,7 @@ const looks={
 
 // Small things that belong to a moment. They stop nothing and are never saved,
 // because the scene that needs them puts them down again.
-const mark=0x5e6b78,rice=0xeee6d2,clayware=0x6b5a49,brown=0x5a4130
-const print=(x,d,w,l,yaw=0,heel=false)=>{
-  const side=l*.31
-  return [[x+side*Math.sin(yaw),.006,d+side*Math.cos(yaw),w,.012,l*.6,mark,yaw],
-    [x-side*Math.sin(yaw),.006,d-side*Math.cos(yaw),w*.82,.012,l*.32,heel?0x465260:mark,yaw]]
-}
+const rice=0xeee6d2,clayware=0x6b5a49,brown=0x5a4130
 const vessel=(x,y,d,r,h,color,fill)=>[
   [x,y+h*.42,d,r*1.5,h*.85,0,color,0,0,0,14],[x,y+h*.8,d,r*2,h*.4,0,color,0,0,0,14],
   ...(fill?[[x,y+h*.99,d,r*1.78,h*.12,0,fill,0,0,0,14]]:[[x,y+h*.985,d,r*1.72,.006,0,0x3a2d24,0,0,0,14]])]
@@ -106,14 +101,7 @@ const small={
   mat:()=>[[0,.012,0,2.5,.024,2.1,0xa88a5c],[0,.028,-.98,2.5,.012,.09,0x5c4632],[0,.028,.98,2.5,.012,.09,0x5c4632]],
   rifles:()=>[-.22,.02,.25].flatMap((d,i)=>[[-.12,.62,d,.045,1.24,.05,brown,.1*i,0,.2],[-.2,1.02,d,.022,.62,.022,iron,.1*i,0,.2],[-.02,.16,d,.05,.34,.12,0x6b4830,.1*i,0,.2]]),
   shoe:()=>[[0,.045,0,.095,.07,.25,0xa98d5b],[0,.07,-.05,.085,.05,.12,0x3c3024]],
-  heap:()=>{
-    const parts=[[0,.34,0,1.5,.68,1.35,0xb5934f,.3],[.1,.72,.05,1.05,.5,.95,0xc2a05a,.7],[-.05,1,0,.55,.34,.5,0xcba962,.2]]
-    for(let i=0;i<34;i++){
-      const a=i*2.4,r=.35+.45*((i*.61)%1),y=1.15-r*.95+.1*((i*.37)%1)
-      parts.push([r*Math.sin(a),Math.max(.05,y),r*Math.cos(a),.05,.05,.62,i%3?0xc9a75f:0xa98745,a+.8,.5*Math.sin(i),.2])
-    }
-    return parts
-  },
+  heap:()=>[],
   // The crust of a winter road has gone in, and there is black water under it.
   // It lies along the road, and the plates of ice stand up round the edge of it.
   hole:()=>[[0,.008,0,1.9,.016,0,0x4d5860,0,0,0,11],[0,.008,1,1.6,.014,0,0x4d5860,0,0,0,9],[.05,.008,-1,1.5,.014,0,0x4d5860,0,0,0,9],
@@ -126,10 +114,112 @@ const small={
     const r=.088+.014*Math.sin(i*2.7+row*1.9)
     return [.05*Math.sin(i*5.1+row),.09+row*.158,(i-(10-row%2)/2)*.19,r*2,.46+.06*Math.sin(i*3.3+row),0,i*7%3?0x6b5540:0x7d6549,0,0,Math.PI/2,8]
   })).concat([[-.02,.67,-.42,.4,.06,1.1,0xd5dfe8,.03,.03],[.03,.665,.5,.36,.05,.86,0xcbd7e2,-.04,-.03]]),
-  runner:()=>[-2.1,-.7,.7,2.1].flatMap((d,i)=>print(i%2?.12:-.12,d,.09,.25,i%2?.1:-.1)),
-  hobble:()=>[-1.5,-.5,.5,1.5].flatMap((d,i)=>[...print(.1,d,.09,.25,.12),[-.16,.006,d+.3,.07,.012,.62,mark,.05*i]]),
-  boots:()=>[-.95,-.32,.34,.97].flatMap((x,k)=>[-1.6,-.5,.6,1.7].flatMap((d,i)=>print(x+(i%2?.12:-.12),d+.23*k,.115,.3,i%2?.09:-.09,true))),
-  fall:()=>[[0,.006,0,.62,.012,1.25,mark,.5],[.42,.006,.4,.2,.012,.42,mark,1.1],...print(-.5,-.7,.09,.25,.2),[.1,.007,.1,.34,.013,.7,0x4d5964,.5]]
+  // One stroke of chalk, a metre of it. `long` says how much has been drawn.
+  chalk:()=>[[0,0,0,1,.021,.003,0xe4e2d8]]
+}
+
+// Marks trodden into snow: [picture,x,d,width,length,yaw]. The pictures are in
+// one sheet, and each fades out at its edge, so nothing lies on top of the snow.
+const pressed=['straw','boot','drag','body']
+const feet=(kind,w,l,list)=>list.map(([x,d,yaw=0])=>[kind,x,d,w,l,yaw])
+const trails={
+  runner:()=>feet('straw',.115,.27,[-2.1,-.7,.7,2.1].map((d,i)=>[i%2?.12:-.12,d,i%2?.1:-.1])),
+  hobble:()=>[-1.5,-.5,.5,1.5].flatMap((d,i)=>[['straw',.1,d,.115,.27,.12],['drag',-.16,d+.3,.1,.74,.05*i]]),
+  boots:()=>[-.95,-.32,.34,.97].flatMap((x,k)=>feet('boot',.13,.33,[-1.6,-.5,.6,1.7].map((d,i)=>[x+(i%2?.12:-.12),d+.23*k,i%2?.09:-.09]))),
+  fall:()=>[['body',0,0,.78,1.5,.5],['drag',.42,.4,.22,.5,1.1],...feet('straw',.115,.27,[[-.56,-.86,.2],[-.36,-.62,.1]])]
+}
+// Half outlines, from the toe to the heel: [how far along, half width].
+const outline={
+  straw:[[[-1,0],[-.95,.5],[-.7,.86],[-.35,.95],[0,.74],[.35,.66],[.7,.7],[.93,.45],[1,0]]],
+  boot:[[[-1,0],[-.95,.52],[-.68,.92],[-.3,.98],[.05,.72],[.26,.62],[.3,0]],[[.42,0],[.44,.66],[.7,.76],[.93,.54],[1,0]]],
+  drag:[[[-1,0],[-.8,.5],[-.3,.72],[.4,.8],[.85,.6],[1,0]]],
+  body:[[[-1,0],[-.93,.36],[-.74,.42],[-.6,.8],[-.3,.94],[.1,.72],[.4,.8],[.75,.6],[.96,.38],[1,0]]]
+}
+const cell=[128,256]
+function snowPrints(){
+  const [w,h]=cell
+  return page(w*pressed.length,h,(ctx,_,__,rng)=>{
+    ctx.lineJoin='round'
+    for(const [i,kind] of pressed.entries()) for(const half of outline[kind]){
+      const rough=kind==='body'||kind==='drag'?.1:.03
+      const row=half.map(([y,x])=>[x*(1+rough*(rng()*2-1)),y]),other=half.map(([y,x])=>[-x*(1+rough*(rng()*2-1)),y]).reverse()
+      const trace=k=>{
+        const points=[...row,...other].map(([x,y])=>[w*(i+.5)+x*w*.34*k,h/2+y*h*.39*(.12*k+.88)])
+        ctx.beginPath()
+        for(const [n,p] of points.entries()){
+          const q=points[(n+1)%points.length],mid=[(p[0]+q[0])/2,(p[1]+q[1])/2]
+          n?ctx.quadraticCurveTo(...p,...mid):ctx.moveTo(...mid)
+        }
+        ctx.closePath()
+      }
+      // Snow pushed up round the edge catches the light.
+      for(let k=9;k;k--){
+        trace(1.08)
+        ctx.strokeStyle='#f4f9ff14'
+        ctx.lineWidth=k*2.6
+        ctx.stroke()
+      }
+      // Inside it is packed, lower, and in its own shade.
+      ctx.save()
+      ctx.globalCompositeOperation='destination-out'
+      trace(1)
+      ctx.fill()
+      ctx.restore()
+      for(let k=0;k<9;k++){
+        trace(1.04-.055*k)
+        ctx.fillStyle='#6d86a417'
+        ctx.fill()
+      }
+      ctx.save()
+      trace(1)
+      ctx.clip()
+      for(let k=7;k;k--){
+        ctx.strokeStyle='#4c638214'
+        ctx.lineWidth=k*3
+        ctx.save()
+        ctx.translate(3,4)
+        trace(1)
+        ctx.stroke()
+        ctx.restore()
+      }
+      ctx.restore()
+    }
+  })
+}
+// Rice straw thrown in a corner: a low dome that nothing holds in shape, with
+// loose stalks lying over it and hanging out of the foot.
+function strawHeap(){
+  const rng=random(271),pieces=[]
+  const g=new T.SphereGeometry(1,34,13,0,Math.PI*2,0,Math.PI/2),at=g.attributes.position,{uv}=g.attributes
+  const lump=(x,z)=>1+.09*Math.sin(x*4.1+z*2.3+.7)+.06*Math.sin(z*7.7-x*3.1)+.035*Math.sin(x*15+z*13)
+  const skin=(x,y,z)=>[x*1.02*lump(x,z),1.12*Math.pow(y,1.12)*lump(z+y,x)-.02,z*.94*lump(z,x)]
+  for(let i=0;i<at.count;i++) at.setXYZ(i,...skin(at.getX(i),at.getY(i),at.getZ(i))),uv.setXY(i,uv.getX(i)*6,uv.getY(i)*2.2)
+  g.computeVertexNormals()
+  const tones=new Float32Array(at.count*3)
+  for(let i=0;i<at.count;i++) colour.setHex(0xffffff).multiplyScalar(.62+.38*Math.min(1,at.getY(i)*1.5)).toArray(tones,i*3)
+  g.setAttribute('color',new T.BufferAttribute(tones,3))
+  pieces.push(g.toNonIndexed())
+  for(let i=0;i<330;i++){
+    const around=rng()*Math.PI*2,low=i%3===0,up=low?.04+.1*rng():.12+.86*rng(),out=Math.sqrt(1-up*up)
+    const [x,y,z]=skin(out*Math.cos(around),up,out*Math.sin(around)),long=.22+.34*rng()
+    const stalk=new T.BoxGeometry(.011,long,.004)
+    for(let k=0;k<stalk.attributes.uv.count;k++) stalk.attributes.uv.setXY(k,.1+.8*rng(),.5)
+    const tint=colour.setHex(low||i%4?0xffeec4:0xd9b877).multiplyScalar(.8+.45*rng()),paint=new Float32Array(stalk.attributes.position.count*3)
+    for(let k=0;k<paint.length;k+=3) tint.toArray(paint,k)
+    stalk.setAttribute('color',new T.BufferAttribute(paint,3))
+    // Down the slope, more or less, the way it slid.
+    stalk.rotateX(-(low?1.35:.35+.75*up)+.5*(rng()-.5)).rotateZ(1.5*(rng()-.5)).rotateY(Math.PI/2-around+.9*(rng()-.5))
+    pieces.push(stalk.translate(x*1.015,y+.012,z*1.015).toNonIndexed())
+  }
+  return mergeGeometries(pieces)
+}
+function trodden(list){
+  return mergeGeometries(list.map(([kind,x,d,w,l,yaw])=>{
+    // The outline fills only part of its picture; the rest is the soft edge.
+    const g=new T.PlaneGeometry(w/.68,l/.78),{uv}=g.attributes,i=pressed.indexOf(kind)
+    for(let k=0;k<uv.count;k++) uv.setX(k,(i+uv.getX(k))/pressed.length)
+    return g.rotateX(-Math.PI/2).rotateY(-yaw).translate(x,.012,-d)
+  }))
 }
 
 export class PropArt {
@@ -137,6 +227,9 @@ export class PropArt {
     Object.assign(this,{scene,field,art,things:new Map(),shared:new Map(),lanterns:[]})
     this.glow=art.glow.bind(art)
     this.wood=new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null,color:new T.Color(1.45,1.45,1.45)})
+    this.dust=new T.MeshLambertMaterial({vertexColors:true})
+    this.straw=new T.MeshLambertMaterial({vertexColors:true,map:tex?.straw??null,normalMap:tex?.straw?.userData?.relief??null,color:new T.Color(1.25,1.2,1.1),side:T.DoubleSide})
+    this.snow=new T.MeshLambertMaterial({map:snowPrints(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
     this.metal=new T.MeshPhongMaterial({vertexColors:true,specular:0x55504a,shininess:26})
     // Two lanterns can throw light at once. The rest only show their flame.
     this.lights=[0,1].map(()=>{
@@ -216,11 +309,11 @@ export class PropArt {
     for(const [id,it] of decor??[]){
       let item=this.decor.get(id)
       if(!item){
-        const kept=!small[it.look]
-        if(!kept && !this.shared.has(it.look)) this.shared.set(it.look,small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
-        const mesh=kept?propMesh({kind:it.look,...it.spec})??new T.Group():new T.Mesh(this.shared.get(it.look),this.wood)
+        const soft=trails[it.look],kept=!small[it.look] && !soft
+        if(!kept && !this.shared.has(it.look)) this.shared.set(it.look,soft?trodden(soft()):it.look==='heap'?strawHeap():small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
+        const mesh=kept?propMesh({kind:it.look,...it.spec})??new T.Group():new T.Mesh(this.shared.get(it.look),soft?this.snow:it.look==='chalk'?this.dust:it.look==='heap'?this.straw:this.wood)
         mesh.rotation.order='YXZ'
-        if(!kept) mesh.castShadow=!['runner','hobble','boots','fall','paper','mat','hole'].includes(it.look)
+        if(!kept) mesh.castShadow=!soft && !['paper','mat','hole','chalk'].includes(it.look)
         mesh.receiveShadow=true
         this.scene.add(mesh)
         item={mesh,look:it.look}
@@ -229,7 +322,9 @@ export class PropArt {
       }
       const {mesh,halo}=item
       mesh.position.set(it.x,this.field.ground(it)+it.y,-it.d)
-      mesh.rotation.y=-it.yaw+(small[it.look]?0:Math.PI)
+      mesh.rotation.y=-it.yaw+(small[it.look] || trails[it.look]?0:Math.PI)
+      mesh.rotation.z=it.roll??0
+      mesh.scale.set((it.long??1)*(it.scale??1),it.scale??1,it.scale??1)
       mesh.visible=!it.hidden && distance(it,game.p)<70
       if(halo){
         halo.visible=!it.hidden
@@ -263,10 +358,12 @@ export class PropArt {
     }
     // Oil lamps standing in a room share the same two lights.
     const lit=(this.field.props??[]).filter(prop=>prop.kind==='flame' && distance(prop,p)<30)
+    // So does a lantern that a scene has set down: `lamp` says how far it is uncovered.
+    for(const it of game.ops?.decor?.values()??[]) if(it.lamp && !it.hidden && distance(it,p)<30) lit.push(it)
     for(const [i,light] of this.lights.entries()){
       const a=held[i],lamp=this.lanterns[i],flame=lit[i-held.length]
       // Gentle up close, or the face of whoever holds it burns out.
-      light.intensity=(a?5.2:flame?4.9:0)*(.93+.07*Math.sin(t*9+i*2))
+      light.intensity=(a?5.2:flame?4.9*(flame.lamp??1):0)*(.93+.07*Math.sin(t*9+i*2))
       if(a) light.position.copy(lamp.body.position).add(place.set(0,.32,0))
       else if(flame) light.position.set(flame.x,this.field.ground(flame)+(flame.y??0)+.27*(flame.scale??1)+.2,-flame.d)
     }

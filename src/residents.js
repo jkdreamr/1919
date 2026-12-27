@@ -34,7 +34,8 @@ export function storyRoutines(game){
       a.working=false
       const returning=a.dest && (a.dest===a.routineCenter || a===t.mentor && game.stage===6)
       if(returning && reachedPoint(game,a,a.dest,.25)) a.dest=null
-      if(!a.hp || a.hidden || a.side || a.dest || a.seated || a.guided || game.sit || ready && !ready()) return
+      // Somebody a scene has placed stays where he was put.
+      if(!a.hp || a.hidden || a.side || a.dest || a.seated || a.guided || a.still || a.path?.length || game.sit || ready && !ready()) return
       if(game.complete && game.objective?.event==='rest') return
       if(center!==a.routineCenter){
         center=a.routineCenter
@@ -109,11 +110,6 @@ export function storyRoutines(game){
       const pace=a.wound?.36:.6+i*.04
       route(a,pace,[[a.x,d,a.yaw,2.4],[a.x,d+side*1.26,a.yaw,1.7],[a.x,d-side*.47,a.yaw,1.3]])
     }
-  }
-  if(game.index===4){
-    route(t.mentor,.96,[[-1.2,3.6,right,1.4],[-1.83,4.5,0,1.9],[-1.45,3,Math.PI,1.5]])
-    route(t.lee,1.18,[[1.16,3.3,left,1.6],[1.67,2.54,Math.PI,1.2],[1.22,4.26,0,1.7]])
-    route(t.scout,1.38,[[1,9,0,1.2],[.56,10.28,Math.PI,1.1],[1.28,8.28,Math.PI,1.6]])
   }
   return routines
 }

@@ -103,7 +103,8 @@ export class Brain {
       const at=typeof plan.face==='function'?plan.face(game):plan.face
       if(at && (this.done || !goal)){
         yaw=bearing(p,at)
-        pitch=Math.atan2((at.y??1.3)-p.y,distance(p,at))
+        // What he is sitting on is not something to look at.
+        pitch=Math.atan2((at.y??1.3)-p.y,Math.max(1,distance(p,at)))
       }
     }
     if(yaw!==null){
