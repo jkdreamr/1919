@@ -68,7 +68,7 @@ function spill(ops){
   game.emit('cloth',ops.cart)
   if(facts.leaks.length>=level(ops,2,3,4)) return
   facts.leaks=[...facts.leaks,free[Math.floor(Math.random()*free.length)]]
-  ops.chat('hole',[M('쌀 샌다! 쌀 새!','The rice! It’s pouring out!'),J('두 번 감고…','Twice round…')])
+  ops.chat('hole',[M('쌀 샌다! 쌀 새!','The rice! It’s pouring out!'),J('두 번 감고…','Twice around…')])
 }
 // Rice for cover. It works, and this is what it costs.
 function bales(ops,dt){
@@ -225,7 +225,7 @@ function friend(ops,her,dt){
   lee.side=1
   lee.path=null
   ops.release(lee)
-  ops.talk([facts.who==='buni'?U('이름 찾았어요.','I’ve got my name back.'):B('안 깨졌어요.','It isn’t broken.'),D('비싼 거네.','Expensive, that.')])
+  ops.talk([facts.who==='buni'?U('이름 찾았어요.','I’ve got my name back.'):B('안 깨졌어요.','It isn’t broken.'),D('비싼 거네.','That’s an expensive one, then.')])
   ops.save()
 }
 
@@ -259,11 +259,11 @@ export const flight={
     for(const [i,x] of [-3.6,3.9].entries()) if(!ops.who('cut'+i)) ops.cast('cut'+i,'enemy',cut[0]+x,cut[1]+1.5,{side:-1,unit:'cut',calm:true,yaw:south,crouched:true})
     if(facts.quiet){
       ops.game.emit('street',cart.ox,'low')
-      ops.talk([M('…울지 말라니까.','…I told you not to.'),S('사람은 숲으로! 수레는 뛰게!','People into the trees! Cart, run!'),C('あっちだ！ 牛の声だ！','Over there! That was an ox!')],true)
+      ops.talk([M('…울지 말라니까.','…I told you not to make a sound.'),S('사람은 숲으로! 수레는 뛰게!','People into the trees! Cart, run!'),C('あっちだ！ 牛の声だ！','Over there! That was an ox!')],true)
       // Every mark he brushed away is a man who went to look somewhere else.
       const swept=[0,1,2].filter(i=>facts.swept&1<<i).length
       for(const a of men(ops).slice(6-swept)) Object.assign(a,{retreating:true,calm:false,round:null,exit:point(-120,96)})
-    }else ops.talk([Z('荷車だ！ 止めろ！','A cart! Stop it!'),S('다들 숲으로. 나는 저쪽을 세겠네. 수레는 길로, 시끄럽게.','Everyone into the trees. I’ll count them. The cart takes the road, and makes a noise.')],true)
+    }else ops.talk([Z('荷車だ！ 止めろ！','A cart! Stop it!'),S('다들 숲으로. 나는 저쪽을 세겠네. 수레는 길로, 시끄럽게.','Everyone into the trees. I’ll keep count of the soldiers. The cart takes the road, and makes a noise.')],true)
   },
   resume(ops){
     const {facts}=ops
@@ -284,7 +284,7 @@ export const flight={
       if(ops.offer('climb',tail,'Climb up',{reach:2.6,front:-.1})){
         game.kind='long'
         climb(ops)
-        ops.talk([D('받아!','Catch!'),J('쌀을 쌓은 거예요?','You’ve stacked the rice?'),G('두 섬이다. 총알보다 비싸다.','Two bales. They cost more than bullets.')],true)
+        ops.talk([D('받아!','Catch!'),J('쌀을 쌓은 거예요?','You’ve stacked the rice?'),G('두 섬이다. 총알보다 비싸다.','Two sacks. They cost more than bullets.')],true)
         ops.save()
       }
     }
@@ -297,7 +297,7 @@ export const flight={
     bales(ops,dt)
     if(facts.up && facts.child!==1){
       const sacks=facts.rice/50
-      ops.aim(null,'','Keep them off the cart',(facts.leaks.length?'A bale is leaking · ':'')+(sacks>1.9?'Two bales of rice':'About '+(Math.round(sacks*4)/4||.1)+' bales of rice left'))
+      ops.aim(null,'','Keep them off the cart',(facts.leaks.length?'A sack is leaking · ':'')+(sacks>1.9?'Two sacks of rice':'About '+(Math.round(sacks*4)/4||.1)+' sacks of rice left'))
       if(facts.leaks.length) ops.todo=facts.leaks.map(i=>cart.beside(holes[i][0],-.86))
       else ops.todo=null
     }else ops.todo=null
@@ -319,7 +319,7 @@ export const flight={
     if(barred && (facts.held=(facts.held??0)+dt)>level(ops,9,15,20) && !ops.who('mentor').path && !facts.flanked){
       facts.flanked=1
       for(const key of ['mentor','rifle1']) Object.assign(ops.who(key),{side:1,brave:false,still:null})
-      ops.talk([S('뒤가 비었네. 가게!','They never look behind them. Go!')],true)
+      ops.talk([S('뒤가 비었네. 가게!','They’ve left their backs open. Go!')],true)
     }
     if(facts.flanked && (facts.held+=dt)>level(ops,16,26,34)) ops.breakOff('cut',point(-20,300))
     if(facts.front && !facts.over && cart.d>cut[1]+3 && facts.up){
@@ -327,9 +327,9 @@ export const flight={
       ops.breakOff('register',point(-64,120))
       ops.breakOff('cut',point(-20,300))
       const n=facts.rice
-      ops.talk([S('고개 넘었네. …스물일곱. 스물여덟. 다 있어.','That’s the rise. …Twenty-seven. Twenty-eight. All here.'),
-        ...n>=62?[M('두 섬 다 있다! …거의.','Both bales! …More or less.')]:n>=28?[M('한 섬은 길에 심었네.','We’ve sown one of them along the road.'),D('가을에 오면 되겠네요.','We’ll come back in the autumn, then.')]:
-          facts.who==='buni'?[U('쌀자루가 나처럼 납작해요.','The sacks are flat. Like me.')]:[M('…자루만 남았네.','…We’ve saved the sacks.')]],true)
+      ops.talk([S('고개 넘었네. …스물일곱. 스물여덟. 다 있어.','We’re over the hill. …Twenty-seven. Twenty-eight. All here.'),
+        ...n>=62?[M('두 섬 다 있다! …거의.','Both sacks! …More or less.')]:n>=28?[M('한 섬은 길에 심었네.','We’ve sown one of them all along the road.'),D('가을에 오면 되겠네요.','We’ll come back in the autumn, then.')]:
+          facts.who==='buni'?[U('쌀자루가 나처럼 납작해요.','The sacks are flat. Like me.')]:[M('…자루만 남았네.','…Only the sacks are left.')]],true)
       if(n>=50) game.deeds.add('riceKept')
     }
     return !!facts.over && ops.elapsed('over',dt)>6.5 && !game.queue.length && ops.cut('Before light')
