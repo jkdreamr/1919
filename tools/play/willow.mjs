@@ -30,7 +30,7 @@ function hands(g,b,o){
   const tap=key=>{if(now-me.tapped>.6) plan.tap=key,me.tapped=now}
   const press=()=>{
     if(!a || a.why) return false
-    if(a.time) Object.assign(plan,{interact:!ops.spent,go:null,face:a.at})
+    if(a.time) Object.assign(plan,{interact:!ops.spent,go:null,face:a.at,back:!!a.pull})
     else tap('KeyE'),plan.go=null
     return true
   }
@@ -78,6 +78,15 @@ function hands(g,b,o){
       if(a?.id?.startsWith('lift-')) done=press()
     }
   }
+  if(event==='school' && facts.register && !facts.masterOut){
+    // Between him and the window first, then backwards.
+    const him=who('teacher'),far=gap(him,at(12.2,73.6)),
+      // Straight down the aisle until they are clear of the desks.
+      spot=him.d>77.6?at(him.x,him.d-1.4):at(him.x+(12.2-him.x)/far*1.3,him.d+(73.6-him.d)/far*1.3)
+    plan.crouch=true
+    if(!ops.active && gap(spot)>.7) Object.assign(plan,{go:spot,near:.3})
+    else plan.go=null,plan.face=him,done=a?.id==='drag'?press():true
+  }
   if(event==='late' && o.dig===false && facts.beside) plan.go=at(0,123)
   if(event==='ford'){
     const order=[...o.order??['pupils','yuns','rice'],'last'],next=order.find(id=>facts.over?.[id]==='waiting')
@@ -88,6 +97,21 @@ function hands(g,b,o){
       if(a?.id==='away') b.memo.wrong=1
       if(a?.id?.startsWith('wind') || a?.id==='toward' || a?.id==='away' && o.wrongEnd) press()
       return g.done
+    }
+    // The last ones he doesn't watch from the bank.
+    if(['going','over'].includes(facts.over?.last)) return Object.assign(plan,{go:ops.goal,near:.6,run:true,fight:false}),g.done
+    const hurt=facts.down && !facts.tended && who(facts.down)
+    if(hurt?.downed && hurt.hp && o.tend!==false){
+      // Out to him along the bank, and stay down there until it is tied.
+      Object.assign(plan,{go:gap(hurt)>1.15?hurt:null,near:1,face:hurt,run:gap(hurt)>3,crouch:gap(hurt)<3,interact:gap(hurt)<1.4,fight:false})
+      return g.done
+    }
+    // Badly hit, he gets down behind the bank until his breath is back.
+    b.memo.low=facts.held && hot.length>0 && p.hp<(b.memo.low?85:45)
+    if(b.memo.low){
+      const down=at(-1.2,138.4)
+      Object.assign(plan,{go:gap(down)>.6?down:null,near:.4,run:true,crouch:gap(down)<2,fight:false})
+      return g.done||true
     }
     if(a?.id?.startsWith('send-') && !hot.length) done=a.id==='send-'+next?press():true
     else if(facts.held && !hot.length){
@@ -136,6 +160,8 @@ function hands(g,b,o){
       else plan.go=null
       if(a?.id==='tap' && facts.answered || a?.id==='beam') done=true
     }
+    // Nobody can see him under there. Let them look, and get on with it.
+    if(inside && ['tap','take'].includes(a?.id) && (a.id==='take' || !facts.answered && !talking)) done=press()
     if(a?.id==='beam') done=true
     if(o.dawdle && facts.has) plan.go=null
   }

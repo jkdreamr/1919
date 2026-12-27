@@ -25,6 +25,18 @@ export const eunji=[
   ['S',548,42,548,240]
 ]
 
+// 돌이, in chalk on a stone step, for somebody who has never seen it.
+export const doli=[
+  ['D',110,40,216,38],
+  ['S',112,40,112,96,222,94],
+  ['S',164,100,164,124],
+  ['D',84,128,248,126],
+  ['D',114,152,214,150,212,184,116,186],
+  ['S',116,186,116,226,226,224],
+  ['S',...ring(420,120,52)],
+  ['S',532,44,532,232]
+]
+
 export class Lesson {
   // custom: {paths,title,name} writes somebody else's name on the same slate.
   constructor(finale=false,custom){

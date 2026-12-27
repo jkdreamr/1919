@@ -8,7 +8,7 @@ import {spaceActors} from './spacing.js'
 import {Lesson} from './lesson.js'
 import {chapters,courier,stageOf,stepOf} from './story.js'
 import {scatter} from './flight.js'
-import recordings from './voiceMap.json' with {type:'json'}
+import {takeOf} from './takes.js'
 import {distance,point,random,bearing,clamp} from './field.js'
 import {alarmBell,corridorLamps} from './world.js'
 import {Operations} from './operations.js'
@@ -140,7 +140,7 @@ export class Chapter extends Battle {
     if(this.loadingVoice && this.voiceWait<1.5) this.voiceWait+=dt
     else this.lineTime+=dt
     const [,original,line]=this.queue[0].split('|')
-    const length=recordings[original]?.[1]||0
+    const length=takeOf(this.queue[0])?.[1]||0
     const pause=original.endsWith('…')?.48:original.endsWith('?')?.06:.12
     // A line without a recording stays up for as long as it takes to say.
     const spoken=original.replace(/[^\p{L}\p{N}]/gu,'').length*.17
@@ -1320,11 +1320,13 @@ export class Mission extends Chapter {
     if(this.panic!==undefined && this.panic<12) {
       const n=Math.floor(this.panic*1.7)
       this.panic+=dt
+      // Nobody runs with his arms still in the air.
+      for(const a of this.people) if(a.wave) a.wave=Math.max(0,a.wave-dt*5)
       if(n!==Math.floor(this.panic*1.7)){
         const a=this.tags['guard'+n%5]
         a.fire=1
         this.emit('enemy',a)
-        if(n===8) this.emit('cry',this.tags.printer)
+        if(n===8) this.emit('cry',this.tags.printer,{kind:'hit'})
       }
     }
     this.company?.update(dt,input)

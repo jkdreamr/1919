@@ -22,6 +22,7 @@ import {MountainStage} from './mountainStage.js'
 import {fencePost} from './places.js'
 import {handProps,holdOf,propArt} from './props.js'
 import {Scarecrows} from './scarecrow.js'
+import {HollowArt} from './hollowArt.js'
 import {NightCamp,moment} from './nightCamp.js'
 import {dress} from './dressing.js'
 import './villageProps.js'
@@ -489,7 +490,7 @@ export class View {
     this.standing=[...this.scene.children]
     this.small=propArt(this.scene,this.art,this.field)
     this.scarecrows=new Scarecrows(this.scene)
-    this.camp=null
+    this.camp=this.hollow=null
     this.kneel=0
     this.nature=this.field.districts?countrysideLife(this.scene,index,this.art.wind,this.tex):null
     this.scene.environmentRotation.y=Math.PI/2+(this.art.sky?.rotation.y??.12)
@@ -544,7 +545,7 @@ export class View {
     this.tint=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
     spray.setAttribute('color',this.tint.setUsage(T.DynamicDrawUsage))
     this.drops=new T.InstancedMesh(spray,new T.MeshBasicMaterial({...stainMaterial,vertexColors:true}),capacity)
-    this.dropColors=[new T.Color(0x6d0406),new T.Color(0xb8120b)]
+    this.dropColors=[new T.Color(0x3a0303),new T.Color(0x5c0705)]
     this.strawColors=[new T.Color(0xc9a95d),new T.Color(0xa27f3f)]
     for(const mesh of [this.pools,this.drops]){
       mesh.count=0
@@ -1027,6 +1028,7 @@ export class View {
   // people carrying one, so that the number of lights never changes.
   carryLight(game,dt){
     if(game.index===7) (this.camp??=new NightCamp(this.scene,this.art,this.field)).sync(game,dt,this.options.still)
+    if(this.field.hollow) (this.hollow??=new HollowArt(this.scene,this.art,this.field,this.tex)).sync(game,dt,this.options.still)
     const light=this.props?.lights.at(-1)
     if(!light) return
     const {p}=game,mine=this.motion?.holding==='lantern'?this.motion.lift??0:0
@@ -1038,11 +1040,17 @@ export class View {
       light.position.set(p.x+x*Math.cos(p.yaw)+z*Math.sin(p.yaw),this.field.ground(p)+p.y-.38-.25*(1-mine),-(p.d-x*Math.sin(p.yaw)+z*Math.cos(p.yaw)))
       light.intensity=15*mine*beat
     }else if(!light.intensity){
-      const lamp=this.camp?.nearest(p)
+      const lamp=this.hollow?.nearest(p)??this.camp?.nearest(p)
       if(!lamp || lamp.range>30) return
       light.position.set(lamp.x,this.field.ground(lamp)+lamp.y,-lamp.d)
       light.intensity=11*lamp.power*beat
     }
+  }
+  // Nothing grows on a floor, or where people walk from the door to the lane.
+  swept(game){
+    const {field}=this
+    if(this.yard?.of!==field) this.yard=Object.assign(Object.create(field),{of:field,open:(x,d,r)=>!field.tidy(x,d) && field.open(x,d,r)})
+    return Object.assign(Object.create(game),{field:this.yard})
   }
   prepareCast(game){
     this.preparing=true
@@ -2113,7 +2121,7 @@ export class View {
     this.small.sync(game.clock)
     this.scarecrows.sync(game.people,this.field,game.clock,this.options.still)
     this.people(game,t,dt)
-    this.nature?.(game,t,dt,this.options.quality,this.warmBattle,this.actors)
+    this.nature?.(this.field.tidy?this.swept(game):game,t,dt,this.options.quality,this.warmBattle,this.actors)
     this.field.procession?.(game,t,dt)
     if(game.mountain){
       this.valley.update(game,t,dt)
