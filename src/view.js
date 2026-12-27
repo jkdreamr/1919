@@ -29,7 +29,6 @@ import {HollowArt} from './hollowArt.js'
 import {NightCamp,moment} from './nightCamp.js'
 import {dress} from './dressing.js'
 import './villageProps.js'
-import {Lesson} from './lesson.js'
 import {burst,objectArt} from './objectArt.js'
 import {bloodstain} from './bloodstain.js'
 import {SetArt} from './setArt.js'
@@ -41,7 +40,6 @@ import {willowSets} from './willowArt.js'
 import {grave} from './ashesPlaces.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,shelter,woundedFirst} from './staging.js'
 
-const blankSlate=new Lesson()
 // Places on the open map that bring their own furniture.
 const elsewhere=['river','bivouac','town']
 
@@ -1523,9 +1521,10 @@ export class View {
       // Ease a visible fall, but show an already fallen body immediately
       // when entering the scene or turning back toward it.
       const falling=!a.hp && state.down!=null && t-state.watched<.3
+      const lying=Math.max(a.down||0,act?lieOf(state):0)
       state.down=falling?Math.min(a.down,state.down+dt*(a.impact?1.45:1.05)):
-        // Being lifted, or laid down again, takes the others a moment.
-        involved(a) && a.hp && state.down!=null && dt?state.down+clamp(a.down-state.down,-dt*1.9,dt*1.9):Math.max(a.down||0,act?lieOf(state):0)
+        // Being lifted, or laid down again, takes the others a moment. Whoever is asleep stays down.
+        involved(a) && a.hp && state.down!=null && dt?state.down+clamp(lying-state.down,-dt*1.9,dt*1.9):lying
       state.watched=t
       let farewell
       if(a===game.tags.lee && a.down>.5 && game.farewellSide){
@@ -2204,7 +2203,7 @@ export class View {
     // during loading without appearing before the player collects them.
     if(this.warmBattle && this.index===0){
       if(!game.past('fence')) this.drawHands('fence',game,t)
-      if(!game.past('letter')) this.drawHands('slate',game,t,blankSlate),this.drawHands('papers',game,t)
+      if(!game.past('letter')) this.drawHands('papers',game,t)
     }
     if(!menu && game.company && !this.models.company) this.drawHands('company',game,t)
     if(!menu && game.crowd?.length && game.stage===0 && !this.models.flag){
