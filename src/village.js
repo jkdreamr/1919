@@ -107,7 +107,7 @@ const beats={
       if(ops.p.x>3.4) ops.once('measured',[
         D('또 우리 땅을 재러 온다는구나.','They’re coming to measure our land again.'),
         J('작년에도 쟀잖아요.','They measured it last year.'),
-        D('이번엔 길이란다. 보리 위로.','This time it’s a road. Over the barley.')
+        D('이번엔 길이란다. 보리 위로.','This time it’s for a road. Right over our barley.')
       ])
       look(ops,'father',next??ops.p,dt)
       for(const i of mine){
@@ -124,7 +124,7 @@ const beats={
           send(ops,'taesik',[[.3,30],[1.9,19.4]],2.3)
         }
         if(count===3) ops.talk([
-          E('이건 오 번부터네. 일 번은 누구네 밭이야?','These start at five. Whose field got number one?'),
+          E('이건 오 번부터네. 일 번은 누구네 밭이야?','The numbers on these start at five. Whose field has number one?'),
           D('강 씨네. 거긴 벌써 길이다.','The Kangs’. That’s a road already.')
         ],true)
         ops.save()
@@ -140,7 +140,7 @@ const beats={
       const {facts}=ops
       facts.pulled=[0,1,2,3,4,5]
       facts.shut=[]
-      ops.talk([D('준서야. 저 양반 또 왔다.','Jun-seo. He’s back.'),D('은지가 뽑은 자리 밟아라. 보리 밟듯이.','Tread down the holes Eun-ji left. Like barley.')])
+      ops.talk([D('준서야. 저 양반 또 왔다.','Jun-seo. The surveyor’s back.'),D('은지가 뽑은 자리 밟아라. 보리 밟듯이.','Eun-ji left holes. Tread them flat, the way we tread barley.')])
       send(ops,'father',[[8.2,18.9],[6.2,16.6]],1.5)
     },
     resume(ops){
@@ -177,7 +177,7 @@ const beats={
           E('태식 오빠! 모자 멋있다.','Tae-sik! Nice hat.'),
           V('杭はどこだ。昨日、六本打った。','Where are my stakes? I put in six yesterday.'),
           T('말뚝 여섯 개가 어디 갔냐고 하십니다.','He wants to know where his six stakes went.'),
-          D('글쎄다. 까치가 집 지을 때라.','Hard to say. The magpies are building nests.'),
+          D('글쎄다. 까치가 집 지을 때라.','Hard to say. Magpies, maybe. They’re building nests.'),
           T('… カササギだそうです。','…Magpies, he says.'),
           V('カササギ？','Magpies?'),
           E('큰 까치요.','Big ones.')
@@ -190,7 +190,7 @@ const beats={
         ops.talk([
           V('この穴は何だ。','What are these holes?'),
           E('까치 발자국이요.','Magpie footprints.'),
-          T('… 이름을 적으랍니다.','…He wants a name for the book.'),
+          T('… 이름을 적으랍니다.','…He says to write down your name.'),
           D('네가 내 이름을 몰라 묻냐.','You know my name, Tae-sik.')
         ])
       }else{
@@ -199,7 +199,7 @@ const beats={
           V('明日、また打つ。','I’ll put them in again tomorrow.'),
           T('내일 또 박으신답니다.','He’ll be back with more tomorrow.'),
           D('그러시라고 해라. 까치도 또 올 텐데.','Tell him to go ahead. The magpies will be back too.'),
-          D('태식아. 너희 밭에도 까치가 있었으면 좋았을걸.','Tae-sik. Your field could have used some magpies.')
+          D('태식아. 너희 밭에도 까치가 있었으면 좋았을걸.','Tae-sik. I wish your family’s field had had some magpies.')
         ])
       }
       return true
@@ -227,8 +227,8 @@ const beats={
         C('コレハ ツクエ デス。','This is a desk.'),
         M('もう一度。','Once more.'),
         E('책상을 왜 쓰쿠에래? 책상은 책상이지.','Why do they call it a “tsukue”? A desk’s a desk.'),
-        J('학교에선 그래야 된대.','You have to, at school.'),
-        E('우리 학교는 아니야. 뒤로 와.','Not at mine. It’s round the back.')
+        J('학교에선 그래야 된대.','At school you have to say it in Japanese.'),
+        E('우리 학교는 아니야. 뒤로 와.','Not at my school. Come round the back.')
       ])
       for(const name of ['dol','sundeok','makdong']) look(ops,name,facts.class===4?master:sister,dt)
       if(facts.class) look(ops,'sister',facts.class===4?master:p,dt)
@@ -247,10 +247,10 @@ const beats={
           E('한준서 학생. 지각이에요.','Han Jun-seo. You’re late.'),
           J('선생님이랑 같이 왔는데요.','I came with the teacher.'),
           E('말대꾸. 맨 앞줄.','Talking back. Front row.'),
-          E('자, 이건 입. 이건 선 사람. 이건 앉은 사람.','Now. A mouth. A man standing. A man sitting down.'),
-          Ma('앉아서 뭐 해요?','What’s he doing down there?'),
+          E('자, 이건 입. 이건 선 사람. 이건 앉은 사람.','Now. This letter’s a mouth. This one’s a man standing. This one’s a man sitting down.'),
+          Ma('앉아서 뭐 해요?','What’s he sitting down for?'),
           E('쉬어요.','Resting.'),
-          E('한준서 학생, 나와서 짚어 봐요. 선 사람.','Jun-seo, come and point. The man standing.')
+          E('한준서 학생, 나와서 짚어 봐요. 선 사람.','Han Jun-seo, come up and point. The man standing.')
         ],true)
         ops.save()
       }
@@ -292,7 +292,7 @@ const beats={
             M('거기 누가 있소?','Is somebody back there?'),
             M('… 아무도 없구려.','…Nobody, I see.'),
             M('헌데 그 ‘아무도’가 글자를 틀렸소.','And yet Nobody has made a spelling mistake.'),
-            M('덕은 디귿이 하나요. 둘이면 떡이 되오.','“Deok” has one D. With two, it’s rice cake.'),
+            M('덕은 디귿이 하나요. 둘이면 떡이 되오.','The “Deok” in her name has one D. Two D’s spell “rice cake.”'),
             Ma('떡이요?','Rice cake?'),
             M('… 바람이 배가 고픈 모양이오.','…The wind sounds hungry.'),
             M('내 점심을 두고 가겠소. 바람이 먹겠지.','I’ll leave my lunch here. For the wind.')
@@ -344,7 +344,7 @@ const beats={
           ops.talk([
             Do('살았다! 아버지가 만들어 준 거예요.','You saved it! My father made this.'),
             J('아버지는 어디 가셨는데?','Where’s he gone?'),
-            Do('철도 놓으러요. 연 보고 집 찾아오시라고요.','To build the railway. This is so he can find the house.')
+            Do('철도 놓으러요. 연 보고 집 찾아오시라고요.','To build the railway. He’ll look for my kite when he comes back, to find the house.')
           ],true)
           return true
         }
@@ -354,8 +354,8 @@ const beats={
       ops.aim(dol,'Dol-i',undefined,'')
       if(leaving) return true
       if(near(ops,dol,5)) ops.once('jegi',[
-        Do('형! 제기 찰 줄 알아요?','Hey! Can you kick a jegi?'),
-        Do('저 다섯 개 찼어요. 지면 제 연 꺼내 줘요.','My record’s five. If you lose, you get my kite down.'),
+        Do('형! 제기 찰 줄 알아요?','Hey! Can you keep a jegi in the air with your foot?'),
+        Do('저 다섯 개 찼어요. 지면 제 연 꺼내 줘요.','I’ve done five in a row. If you lose, you get my kite down.'),
         E('오빠는 세 개도 못 차.','He can’t even do three.')
       ])
       if(!ops.toss){
@@ -493,7 +493,7 @@ const beats={
           J('그게 다예요.','That’s all.'),
           Mi('뒷장은?','And the second page?'),
           J('… 비었어요.','…It’s blank.'),
-          Mi('빈 종이를 부쳐? 헤픈 건 여전하네.','He mailed a blank page? Still wasteful, then.')
+          Mi('빈 종이를 부쳐? 헤픈 건 여전하네.','He mailed a blank page? Wasteful as ever.')
         ],true)
         return true
       }
@@ -661,7 +661,7 @@ const beats={
       if(!facts.salt3 && !game.queue.length){
         facts.salt3=1
         ops.talk([
-          H('내일 장에 가면 소금 한 되만 사 와.','If you go to market tomorrow, bring me some salt.'),
+          H('내일 장에 가면 소금 한 되만 사 와.','If you go to market tomorrow, bring me back a measure of salt.'),
           K('… 네. 장에 갈게요.','…Yes. I’ll go to market.')
         ])
       }
@@ -700,10 +700,10 @@ const beats={
           O('누구야. 암호 대.','Who’s there? Password.'),
           K('우리 암호 있었어?','We have a password?'),
           O('없어. 들어와.','No. Get in here.'),
-          P('마침 잘 왔네. 글자 하나가 누웠어.','Good timing. One of my letters is lying down.'),
-          O('순사가 누운 글자는 못 읽는대요? 그냥 찍어요!','Can’t the police read sideways? Just print it!'),
-          P('우리 집에서 누운 글자는 안 나간다.','Nothing leaves this shop lying down.'),
-          P('‘선’ 자 하나 찾아 주게. 저 서랍에 있네.','Find me a “seon.” It’s in those drawers.'),
+          P('마침 잘 왔네. 글자 하나가 누웠어.','Good timing. One of my letters is lying on its side.'),
+          O('순사가 누운 글자는 못 읽는대요? 그냥 찍어요!','You think the police can’t read it sideways? Just print it!'),
+          P('우리 집에서 누운 글자는 안 나간다.','No letter leaves this shop lying on its side.'),
+          P('‘선’ 자 하나 찾아 주게. 저 서랍에 있네.','Find me the syllable “seon.” It’s in those drawers.'),
           J('선 사람 위에, 앉은 사람 밑에…','Standing man on top, sitting man below…')
         ])
       }
@@ -846,14 +846,14 @@ const beats={
             if(things.length) game.deeds.add('pressSeen')
             ops.talk(facts.lamp?[
               F('あの明かりは何だ。','What’s that light?'),
-              T('… 年寄りの内職です。','…An old man doing piecework, sir.'),
+              T('… 年寄りの内職です。','…Only an old man doing piecework at home, sir.'),
               F('名前を書いておけ。','Put his name down.'),
-              T('영감님, 불 끄세요. … 이름 적었습니다.','Put it out, old man. …I’ve written your name.')
+              T('영감님, 불 끄세요. … 이름 적었습니다.','Put the lamp out, sir. …I’ve written your name down.')
             ]:things.length?[
               F('あれは印刷機か。','Is that a printing press?'),
               T('… 壊れています。','…It’s broken, sir.'),
               F('名前を書いておけ。','Put his name down.'),
-              T('… 적었습니다.','…It’s written.')
+              T('… 적었습니다.','…I’ve written it down.')
             ]:[
               F('誰かいるのか。','Is somebody in there?'),
               T('… 猫です。','…Cats, sir.'),
@@ -887,7 +887,7 @@ const beats={
       game.emit('paper',at)
       ops.talk([
         O('내일 안 오면 집으로 찾아간다.','Don’t show up tomorrow and I’ll come and get you.'),
-        K('해 뜨기 전에. 장터 입구에서.','Before sunup. At the top of the market.')
+        K('해 뜨기 전에. 장터 입구에서.','Before sunrise. Where the market starts.')
       ],true)
       return true
     }
@@ -907,8 +907,8 @@ const beats={
       ]
       for(const [i,a] of men.entries()) a.round=rounds[i].map(([x,d,yaw])=>({x,d,yaw,wait:2.4}))
       ops.talk([
-        K('순사들 등불이 세 개야.','Three lanterns out there.'),
-        J('등불 있는 쪽이 못 보는 쪽이야.','They can only see what’s in the light.')
+        K('순사들 등불이 세 개야.','The police have three lanterns out there.'),
+        J('등불 있는 쪽이 못 보는 쪽이야.','Whoever’s holding the lantern can’t see past it.')
       ])
     },
     resume(ops){
@@ -945,9 +945,9 @@ const beats={
         facts.minjaeHome=1
         ops.leave('friend')
         ops.talk([
-          K('난 여기. 어머니 불 켜 놓으셨다.','This is me. She’s left the light on.'),
+          K('난 여기. 어머니 불 켜 놓으셨다.','This is my house. Mother’s left the light on.'),
           J('농기구 고쳤다고 해.','Tell her we fixed the tools.'),
-          K('… 연장을 안 들고 왔는데.','…I didn’t bring any tools.')
+          K('… 연장을 안 들고 왔는데.','…But I haven’t brought any tools.')
         ],true)
         send(ops,'friend',[[-20.6,47.7],[-17.2,48.4],[-13.4,48.6]],2)
         ops.save()
@@ -984,7 +984,7 @@ const beats={
           D('늦었다.','You’re late.'),
           J('민재네 농기구 고치느라요.','We were fixing Min-jae’s tools.'),
           D('연장통 여기 있는데.','The toolbox is right here.'),
-          D('… 저고리에 든 거, 거기 넣어라.','…Put what’s in your jacket in it.')
+          D('… 저고리에 든 거, 거기 넣어라.','…Whatever’s in your jacket, put it in there.')
         ])
         if(!ops.said('late') || speaking(ops,'Jun-seo')) return false
         if(!ops.offer('box',toolbox,'Put the handbills in the toolbox',{time:.8,height:.4,reach:2,hands:'papers'})) return false
@@ -1178,7 +1178,7 @@ const beats={
         if(!ops.offer('shoes',shoes,'Put on your shoes',{height:.3,reach:1.8})) return false
         facts.door=2
         game.emit('chalk')
-        ops.talk([J('… 깨워 주면 준다더니.','…You said only if I woke you.')])
+        ops.talk([J('… 깨워 주면 준다더니.','…You said I’d only get my half if I woke you.')])
         ops.save()
       }
       if(facts.door===2){
@@ -1207,7 +1207,7 @@ export const village={
   lines:{
     fence:()=>[
       J('왜 꼭 제 쪽이에요?','Why toward me?'),
-      D('그래야 푸는 것도 네 손이지.','So yours is the hand that can undo it.'),
+      D('그래야 푸는 것도 네 손이지.','So that you’re the one who can undo it.'),
       E('저도 할 줄 알아요. 세 번 감으면 더 세요!','I can do it too. Three times is stronger!'),
       D('세 번 감으면 아무도 못 푼다. 너도.','Three times and nobody gets it open. You either.')
     ],
@@ -1220,7 +1220,7 @@ export const village={
     ],
     // After the lesson at the stall.
     lesson:(ops,step)=>[
-      Mi('겨우 두 글자야? 이걸 평생 무서워했네.','Two letters? I’ve been afraid of that my whole life?'),
+      Mi('겨우 두 글자야? 이걸 평생 무서워했네.','Only two letters? I’ve been afraid of that my whole life.'),
       E('분필은 반으로 쪼개면 두 개잖아. 하나는 오빠 거.','Break it in half and there are two. One’s yours.'),
       step.lines.at(-1)
     ],

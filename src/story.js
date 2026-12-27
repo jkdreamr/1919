@@ -49,7 +49,7 @@ export const courier={
 export const chapters=[
   {
     name:'When the World Was Still Ours',part:'Prologue',date:'March 1919  ·  The day before market day',
-    stakes:'Breakfast is getting cold. After that your father wants a pair of hands, your sister wants chalk, and Min-jae says he has news.',
+    stakes:'Breakfast is getting cold. After that your father needs help with a fence, your sister wants chalk, and Min-jae says he has news.',
     context:'Japan annexed Korea in 1910. The colonial government placed restrictions on assembly, speech and the press.',
     start:[.53,-1.84,-.27,-.16],
     intro:['Sun-hee|준서야, 어서 와서 밥 먹어.|Jun-seo, come eat!'],
@@ -86,8 +86,8 @@ export const chapters=[
         'Shopkeeper|쉿, 순사다.|Shh! A policeman.'
       ],'patrol'),
       go('Meet Min-jae at the blue awning',-1.94,42,[
-        'Jun-seo|아버지가 아시면 난리 나.|Father would have a fit.',
-        'Min-jae|필요하면 내 이름 대. 박민재. 석 자면 돼.|If they ask who brought you, give them my name. Park Min-jae. Three syllables.'
+        'Jun-seo|아버지가 아시면 난리 나.|If my father finds out, he’ll have a fit.',
+        'Min-jae|필요하면 내 이름 대. 박민재. 석 자면 돼.|If the police want a name, give them mine. Park Min-jae. Three syllables will do.'
       ],'papers'),
       live('Give the merchants their copies','merchants'),
       live('Get the handbills past the gate','checkpoint'),
@@ -278,7 +278,7 @@ export const chapters=[
     start:[1.5,.4,-.75,-.06],
     intro:[],
     steps:[
-      live('See what the runner was carrying','list'),
+      live('See what the messenger was carrying','list'),
       live('Tie the bandage','bind'),
       live('Dish out what there is','supper'),
       live('Make the camp look lived in','coats'),
