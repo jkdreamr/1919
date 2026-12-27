@@ -1,3 +1,4 @@
+import {inView} from '../src/arrivals.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Mesh,Raycaster,Vector3} from 'three'
@@ -423,8 +424,7 @@ for(const hz of [24,60,120]){
       assert.equal(battle.covering,savedFighter)
       const caller=battle.rearPatrol[2]
       for(const enemy of battle.alive) if(enemy!==caller) enemy.hp=0
-      assert.equal(battle.canPush,false)
-      battle.push()
+      battle.update(1/hz)
       assert.equal(battle.round,2)
       battle.clock=battle.signalAt-.5/hz
       if(stopSignal) caller.hp=0
@@ -433,7 +433,7 @@ for(const hz of [24,60,120]){
       assert.equal(calls.length,stopSignal?0:1)
       if(!stopSignal) assert.equal(calls[0],caller)
       caller.hp=0
-      battle.push()
+      battle.spawn()
       assert.equal(battle.round,3)
       assert.equal(battle.alive.filter(a=>a.d>battle.p.d).length,stopSignal?0:3)
       assert.equal(battle.alive.filter(a=>a.d<battle.p.d).length,5)
@@ -788,8 +788,14 @@ for(const hz of [24,60,120]){
       assert.ok(!field.visible(p,guard,p.y,1.57))
       assert.ok(guard.x*x>0 && game.people.every(a=>a===guard || !a.hp || distance(guard,a)>.9))
     }
-    for(let i=0;i<hz*2.5;i++) game.update(1/hz,idle)
-    assert.ok(guards.every(a=>field.visible(p,a,p.y,1.4)))
+    // Both come to where the whistle was and find him. One of them may be
+    // back behind the corner of the alley by the end.
+    const out=new Set()
+    for(let i=0;i<hz*4;i++){
+      game.update(1/hz,idle)
+      for(const a of guards) if(a.target===p || field.visible(p,a,p.y,1.4)) out.add(a)
+    }
+    assert.equal(out.size,2)
     const stop=[{x:-7.67,d:1.3},{x:4,d:23},{x:-6.41,d:47.82}][stage]
     Object.assign(p,stop)
     for(const a of guards) a.cooldown=20
@@ -830,19 +836,23 @@ assert.ok(fleeing.every((person,i)=>!person.dest && person.seated && distance(pe
 console.log('Warning bell, interrupted interaction, evacuation and checkpoint passed')
 
 const rally=new Front(camp,fronts[0],()=>{})
-rally.push()
+const roused={forward:0,right:0,run:false,aim:false}
+for(let i=0;i<60;i++) rally.update(1/60,roused)
 assert.equal(rally.round,1)
 rally.signal()
-rally.focus=.15
+// The second patrol comes by itself while the last men of the first still
+// hold the road, and comes from somewhere the player can't see.
+const holding=rally.alive.slice(0,2)
 for(const a of rally.alive.slice(2)) a.hp=0
-rally.push()
+const present=new Set(rally.people)
+rally.update(1/60,roused)
 assert.equal(rally.round,2)
-assert.equal(rally.focus,1)
 assert.equal(rally.pending,0)
-assert.equal(rally.alive.length,8)
-rally.push()
-assert.equal(rally.round,2)
-console.log('Timed merchant run and early rally passed')
+assert.ok(holding.every(a=>a.hp))
+const arriving=rally.alive.filter(a=>!present.has(a))
+assert.equal(arriving.length,6)
+for(const a of arriving) assert.ok(!inView(rally,a) || distance(a,rally.p)>60,'A soldier appeared in front of the player')
+console.log('Timed merchant run and unprompted reinforcements passed')
 
 for(const hz of [30,60,120]){
   const relay=new Front(pass,fronts.find(front=>front.relay),()=>{})
@@ -1160,7 +1170,8 @@ for(const hz of [24,60,120]){
   const battle=new Breakthrough(camp,(event,a)=>{
     if(event!=='enemy' && event!=='ally') return
     assert.ok(camp.visible(a,a.shotTarget,rifleHeight,a.shotTarget.y))
-    assert.ok(distance(a.target,a.shotTarget)<.22)
+    // Somebody in the sights, or the place where he was last seen.
+    assert.ok(distance(a.target??a.mind.evidence,a.shotTarget)<.22)
     shots++
   })
   battle.damage=()=>{} // Keep the same cast for the full sample.
@@ -1244,19 +1255,15 @@ packet.interact()
 packet.update(1/60,idle)
 assert.equal(packet.kind,rifle)
 assert.ok(packet.fighting)
-packet.focus=.1
 for(const enemy of packet.alive.slice(2)) enemy.hp=0
 const survivors=packet.alive
 const shotTimers=survivors.map(a=>a.cooldown)
-packet.push()
+packet.spawn(3)
 assert.ok(survivors.every(a=>packet.alive.includes(a)))
 assert.deepEqual(survivors.map(a=>a.cooldown),shotTimers)
 const reinforcements=packet.alive.filter(a=>!survivors.includes(a))
 assert.ok(reinforcements.length && reinforcements.every(a=>a.cooldown>=4 && a.cooldown<5))
 assert.equal(packet.round,2)
-assert.equal(packet.focus,1)
-assert.ok(packet.covering)
-assert.equal(packet.canPush,false)
 console.log('Flag signals, checkpoint rescue, packet interaction and covering fire passed')
 
 function aimedShot(game,target,height){
@@ -1320,7 +1327,7 @@ for(const hz of [24,60,120]){
   for(const d of [24,32]){
     const fight=new Mission(corridor,2,()=>{},{stage:5,pose:[0,22,0,0]})
     fight.p.d=d
-    fight.push()
+    fight.spawn()
     const reinforcements=fight.alive.slice(2)
     assert.equal(reinforcements.length,2)
     for(const guard of reinforcements){

@@ -31,7 +31,7 @@ export function storyRoutines(game){
       a.working=false
       const returning=a.dest && (a.dest===a.routineCenter || a===t.mentor && game.stage===6)
       if(returning && reachedPoint(game,a,a.dest,.25)) a.dest=null
-      if(!a.hp || a.hidden || a.side || a.dest || a.seated || game.sit || ready && !ready()) return
+      if(!a.hp || a.hidden || a.side || a.dest || a.seated || a.guided || game.sit || ready && !ready()) return
       if(game.complete && game.objective?.event==='rest') return
       if(a===t.daughter && game.escorting) return
       if(center!==a.routineCenter){
@@ -46,7 +46,7 @@ export function storyRoutines(game){
       const answering=cell && a===t.cell3 && game.objective?.event==='answer' && !game.complete
       const range=distance(game.p,a)
       const speaking=game.speaker===a || game.playerTalking && a.listeningUntil>game.clock
-      if(a===t.father && game.stage===2 && range<6 && !game.complete){
+      if(a===t.father && game.at('fence') && range<6 && !game.complete){
         const post=posts[0]
         const spot={x:post[0],d:post[1]}
         if(distance(a,spot)>.24) game.walk(a,spot,1.5,dt)
@@ -118,8 +118,8 @@ export function storyRoutines(game){
     })
   }
   if(game.index===0){
-    route(t.mother,.79,[[-1.75,1.99,2.36,1.6],[-2.54,2.22,left,2.8],[-2.36,.77,right,2.1]],()=>game.stage>=2)
-    route(t.sister,1.35,[[1.35,5.4,Math.PI,1.2],[1.85,6.26,0,1.3],[.89,5.63,Math.PI,1.1]],()=>game.stage===1 && game.outside)
+    route(t.mother,.79,[[-1.75,1.99,2.36,1.6],[-2.54,2.22,left,2.8],[-2.36,.77,right,2.1]],()=>game.past('walk'))
+    route(t.sister,1.35,[[1.35,5.4,Math.PI,1.2],[1.85,6.26,0,1.3],[.89,5.63,Math.PI,1.1]],()=>game.at('walk') && game.outside)
     route(t.father,.84,[[-2.67,15.85,left,3.1],[-2.48,17.05,left,2.3],[-2.2,16.35,0,1]])
     route(t.shop,.94,[[2.02,36,right,1.9],[2.02,37.25,right,2.4],[1.85,35.17,right,2.1]])
     route(t.friend,1.12,[[-2,42,Math.PI,1.4],[-1.68,43.15,0,1.7],[-1.87,41.35,Math.PI,1.2]])

@@ -1,4 +1,5 @@
 import {attention,onDuty} from './attention.js'
+import {arrive} from './arrivals.js'
 import {maneuver,recruit,yieldLane} from './fighters.js'
 import {fireRifle} from './npcFire.js'
 import {strike} from './objects.js'
@@ -261,6 +262,22 @@ export class Battle {
     if(!this.focusDelay) this.focus=Math.min(1,this.focus+dt*.18)
     return dt
   }
+  // The next men set out while the last of this group still hold the road, and
+  // sooner if the fight drags. Nobody waits to be asked.
+  reinforcing(dt){
+    const left=this.holding.length
+    this.lull=(this.lull||0)+dt
+    // Whatever the player is in the middle of at an empty road, he gets a
+    // few seconds to finish.
+    this.breather=left?0:(this.breather||0)+dt
+    if(!left) return this.breather>this.breathing
+    const patience={story:Infinity,resistance:52,veteran:36}[this.difficulty]??52
+    return left<=Math.floor(this.groupSize*.34) || this.lull>patience && left<this.groupSize*.75
+  }
+  // The enemies still in the fight. Men who are running for it don't count.
+  get holding(){return this.alive.filter(a=>!a.retreating && !a.held)}
+  get arrivalRange(){return 13}
+  get breathing(){return .6}
   reinforcement(x,d,forward){
     // Keep a patrol on its approach even when the player has pushed
     // through the original line. Look past obstructions along the road.
@@ -280,12 +297,18 @@ export class Battle {
     this.pending--
     this.round++
     this.respite=0
+    this.lull=this.breather=0
+    this.groupSize=count
     const span=this.index===2?2.3:9
+    // The first men of a chapter are already on the ground when it opens.
+    // Anyone after that has to walk in from out of sight.
+    const walking=this.clock>.5
     const reinforcements=this.index>=4 && this.round>1 && !positions
     const gap=(this.line-this.p.d)*this.advance
     const forward=gap<=-10?-this.advance:this.advance
     const entry=reinforcements && Math.abs(gap)<10?this.p.d+10*forward:this.line
     let caller
+    const places=[]
     for(let i=0;i<count;i++) {
       const rear=i<rearCount
       const rank=rear?i:i-rearCount
@@ -296,7 +319,10 @@ export class Battle {
       // Leave room for the first stride before the patrol becomes visible.
       const line=rear?this.p.d+13.4*direction:entry
       const d=line+direction*(Math.random()*5+i%2*2)
-      const pos=positions?.[i] || (reinforcements?this.reinforcement(x,d,direction):this.field.nearest(x,d))
+      places.push(positions?.[i] || (reinforcements?this.reinforcement(x,d,direction):this.field.nearest(x,d)))
+    }
+    for(const [i,pos] of (walking?arrive(this,places,{min:this.arrivalRange}):places).entries()){
+      const rear=i<rearCount
       const a=this.add('enemy',pos.x,pos.d,-1)
       // Let the call come from the unexpected flank on a split wave.
       if(!caller || (rear || !rearCount) && distance(a,this.p)<distance(caller,this.p)) caller=a
@@ -304,7 +330,6 @@ export class Battle {
       a.rally=rally
       a.yaw=bearing(a,rally)
     }
-    if(this.index>2) this.emit('blast',point(this.round%2?5:-5,entry-2*forward))
     this.emit('wave',this.round,caller)
   }
   switch(){
@@ -823,12 +848,7 @@ export class Battle {
     if(input.fire || this.buffered>0) this.fire()
     this.buffered=Math.max(0,this.buffered-dt)
     this.elapsed+=dt
-    if(this.pending && !this.alive.some(a=>!a.retreating)){
-      // Give the player a predictable break once the whole wave is clear.
-      if(!this.respite) this.respite=this.index===6?4.5:2.4
-      this.respite-=dt
-      if(this.respite<=0) this.spawn()
-    }
+    if(this.pending && this.reinforcing(dt)) this.spawn()
     attention(this,this.people,dt)
     for(const a of this.people) {
       a.fire=Math.max(0,a.fire-dt*6)

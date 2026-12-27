@@ -1,0 +1,127 @@
+// Somebody playing a chapter for the first time. Reads the objective, the
+// marker and the prompt a person sees, walks, runs a third of the way, lets
+// people finish talking, takes cover when hurt and tries again after dying.
+// `hurry` is the opposite: sprint everywhere and skip every line.
+import {Pilot} from './headless.mjs'
+import {bearing,distance,point} from '../../src/field.js'
+
+const enemies=game=>game.people.filter(a=>a.side===-1 && a.hp>0 && !a.hidden && !a.retreating)
+
+export class Visit extends Pilot {
+  constructor(game,{hurry=false,seed=1,skill=.45,choose,hz=30,bold=false}={}){
+    super(game,{seed,skill,hz})
+    Object.assign(this,{hurry,choose,bold,pace:seed*3,acted:new Map(),log:[]})
+  }
+  // Somewhere close that nobody can see right now.
+  refuge(){
+    const {p,field}=this.game
+    const near=enemies(this.game).filter(a=>!a.calm && distance(a,p)<45)
+    let best=null,cost=Infinity
+    for(let i=0;i<16;i++) for(const r of [1.2,2.4,4,6.5,9]){
+      const spot=point(p.x+r*Math.sin(i*Math.PI/8),p.d+r*Math.cos(i*Math.PI/8))
+      if(!field.open(spot.x,spot.d,.4) || !field.visible(p,spot,.3,.3,.3)) continue
+      const seen=near.filter(a=>field.visible(a,spot,1.5,1)).length
+      const value=seen*9+r
+      if(value<cost){cost=value;best=spot}
+    }
+    return best
+  }
+  decide(){
+    const {game}=this,{p,ops}=game
+    const step=game.objective
+    const plan={near:.55,fight:false,crouch:false,interact:false,run:this.hurry||(this.time+this.pace)%12<4}
+    const foes=enemies(game),hot=foes.filter(a=>!a.calm)
+    const danger=hot.some(a=>distance(a,p)<50)
+    if(game.queue.length && !danger){
+      if(this.hurry) plan.tap='KeyF'
+      else if(!foes.length && !game.step?.live) return plan
+    }
+    if(this.hurry && game.complete && game.wait>0) plan.tap='KeyF'
+    const goal=point(step.x??0,step.d??p.d)
+    plan.go=ops && step.live && !ops.goal?null:goal
+    // Stand at the thing and look at it, the way anyone reads a prompt.
+    if(ops?.goal) plan.face=goal
+    const custom=this.choose?.(game,this,plan)
+    if(custom===true) return plan
+    if(danger && !(game.panic!==undefined)){
+      plan.fight='halt'
+      const hurt=p.hp<(this.sheltering?82:52)
+      this.sheltering=hurt
+      const spot=hurt||game.reload>0?this.refuge():null
+      const watching=hot.some(a=>distance(a,p)<40 && game.field.visible(a,p,1.5,p.y-.3))
+      if(spot && (hurt||watching)){
+        plan.go=spot
+        plan.near=.4
+        plan.run=true
+        plan.crouch=distance(p,spot)<.8
+        plan.fight=hurt && !plan.crouch?false:'halt'
+        plan.key='hide'
+        return plan
+      }
+    }
+    const calm=foes.filter(a=>a.calm && distance(a,p)<22)
+    if(calm.length && !this.hurry) plan.crouch=true
+    if(calm.length) plan.run=false
+    const {action}=game
+    if(action && action.id!=='wait' && !(this.acted.get(action.id)>=(action.time?9:2)) && !game.complete){
+      const watched=hot.some(a=>distance(a,p)<40 && game.field.visible(a,p,1.5,p.y-.3))
+      if(watched && action.time>.8 && !this.bold) return plan
+      if(action.time){
+        plan.interact=true
+        plan.go=null
+        plan.face=action.at
+      }else if(this.lastTap===undefined || this.time-this.lastTap>.6){
+        plan.tap='KeyE'
+        this.lastTap=this.time
+        this.acted.set(action.id,(this.acted.get(action.id)??0)+1)
+      }
+      return plan
+    }
+    if(!step.live && !step.waves && game.near && game.canInteract){
+      if(game.holdDuration) plan.interact=true,plan.go=null,plan.face=goal
+      else if(this.lastTap===undefined || this.time-this.lastTap>.5) plan.tap='KeyE',this.lastTap=this.time
+    }else if(!step.live && distance(p,goal)<=.55) plan.face=goal
+    if(game.choosing){game.sendCourier('home')}
+    if(game.lesson) plan.interact=true
+    return plan
+  }
+  // Play until `until(game)` or the chapter ends. `reload(save)` builds the
+  // chapter again after a death, exactly as the menu does.
+  run({until,limit=2400,reload,trace=false}={}){
+    let stage=-1,label='',from=0
+    this.deaths=0
+    this.stages=[]
+    while(this.time<limit){
+      const {game}=this
+      if(game.stage!==stage){
+        if(stage>=0) this.stages.push([label,+(this.time-from).toFixed(1)])
+        stage=game.stage
+        label=game.step?.event??game.step?.title
+        from=this.time
+        if(trace) console.log(this.time.toFixed(0).padStart(5),stage,label,'hp',Math.round(game.p.hp))
+      }
+      const next=this.decide()
+      const {tap,...rest}=next
+      this.brain.plan={...rest,tap}
+      for(let i=0;i<6 && !game.done && game.p.hp>0;i++) this.frame()
+      if(game.p.hp<=0){
+        this.deaths++
+        if(trace) console.log(this.time.toFixed(0).padStart(5),'died at',game.p.x.toFixed(1),game.p.d.toFixed(1))
+        if(!reload || this.deaths>25) return false
+        this.time+=5
+        this.game=reload()
+        this.sheltering=false
+        this.brain.seen.clear()
+        this.brain.stuck=0
+        stage=this.game.stage
+        continue
+      }
+      if(until?.(this.game)) return true
+      if(game.done){
+        this.stages.push([label,+(this.time-from).toFixed(1)])
+        return true
+      }
+    }
+    return false
+  }
+}

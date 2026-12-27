@@ -1,36 +1,38 @@
 import {Field,random,point} from './field.js'
 import {graniteSolid} from './coverGranite.js'
-import {cellFront,gateHardware} from './cellBlock.js'
+import {cellFront} from './cellBlock.js'
+import {place} from './objects.js'
 import {supplyCases,tentSupplies,kettleRig,hearth,passBridge} from './camp.js'
 import {mountains} from './mountains.js'
 import {mountainArt} from './mountainArt.js'
 import {multitude} from './multitude.js'
+import {prisonDoors,prisonYard,yardLamps} from './prisonYard.js'
 import {familyYard,declarations} from './keepsakes.js'
 import {countryside,halfSize,coveredRoof,marketStand,doorstep} from './districts.js'
 
 export const alarmBell=point(-4.8,57)
-export const corridorLamps=Array.from({length:6},(_,i)=>({x:0,y:2.7,d:2+i*6}))
+export const corridorLamps=[...Array.from({length:6},(_,i)=>({x:0,y:2.7,d:2+i*6})),...yardLamps]
 export const sidearm=point(-.38,21.92)
+// Jun-seo's own cell and three empty ones were left standing open.
+export const openCells=new Set(['W0','W4','E5','W6'])
 
 // Trace hanging fixtures separately so they never block footpaths.
 // Only the frame around the glass can break the light, not the halo.
 function corridorShot(x,d,y,vx,vd,vy,limit,impact){
-  const wall=vd>0?(35.72-d)/vd:vd<0?(-2.84-d)/vd:Infinity
-  const ceiling=vy>0?(3.19-y)/vy:Infinity
-  if(wall>=0 && wall<limit){
-    limit=wall
-    impact.surface=vd>0 && Math.abs(x+vx*wall)<1 && y+vy*wall<2.64?'wood':'stone'
-  }
-  if(ceiling<limit && ceiling>=0){
+  // The block and the two rooms beyond it have ceilings. The yard has none.
+  const under=(at,low,high,wide)=>at>low && at<high && Math.abs(x)<wide
+  const height=under(d,-3,36,5.7)?3.19:under(d,36,45,7.3)?3.28:Infinity
+  const ceiling=vy>0?(height-y)/vy:Infinity
+  if(ceiling<limit && ceiling>=0 && d+vd*ceiling<45){
     limit=ceiling
     impact.surface='stone'
   }
   if(vy<=0) return limit
   const length=vx*vx+vd*vd+vy*vy
   for(const lamp of corridorLamps){
-    const t=((lamp.d-d)*vd+(lamp.y-y)*vy-x*vx)/length
+    const t=((lamp.x-x)*vx+(lamp.d-d)*vd+(lamp.y-y)*vy)/length
     if(t<=0 || t>=limit) continue
-    if(Math.hypot(x+t*vx,d+t*vd-lamp.d,y+t*vy-lamp.y)>.14) continue
+    if(Math.hypot(x+t*vx-lamp.x,d+t*vd-lamp.d,y+t*vy-lamp.y)>.14) continue
     limit=t
     impact.surface='metal'
     impact.lamp=lamp.d
@@ -47,7 +49,7 @@ export function build(index, art, barricades=false) {
   }
   const prison=index===2, home=index===0||index===3, street=index===1
   const burnt=index===3||index===6, forest=index===4||index===5
-  const field=prison?new Field(3.8,36):new Field(halfSize,32+halfSize,32-halfSize)
+  const field=prison?new Field(23,95):new Field(halfSize,32+halfSize,32-halfSize)
   if(index===4){
     for(const side of [-1,1]) field.block(alarmBell.x+side*.51,alarmBell.d+side*.41,.19,.19,2.5,false,'wood')
     field.block(alarmBell.x,alarmBell.d,.52,.52,2.3,false,'metal')
@@ -696,27 +698,35 @@ export function build(index, art, barricades=false) {
   }
   if(prison){
     field.overheadShot=corridorShot
-    art?.shape('cellWall',0,3.38,17,13,.38,44,0x645b51)
+    art?.shape('cellWall',0,3.38,16.5,13,.38,39,0x645b51)
+    field.block(0,-2.96,13,.24)
     art?.shape('cellWall',0,1.65,-2.96,13,3.4,.24,0x988e80)
-    art?.shape('cellWall',0,1.65,36.1,13,3.4,.24,0xb9af9d)
-    timber(0,1.25,35.9,2,2.6,.12,0x452f26)
-    const oak=[0x744f39,0x825637,0x67452e,0x86593d,0x79533b,0x885c42,0x724932,0x7e5337,0x724932]
-    for(let i=-4;i<=4;i++) timber(i*.204,1.298,35.819,.199,2.55,.077,oak[i+4])
-    for(const y of [.302,1.975,2.348]) timber(0,y,35.763,1.944,.103,.073,beam)
     for(const s of [-1,1]){
       timber(s*1.003,1.34,35.755,.14,2.693,.141,beam)
       art?.shape('cellWall',s*2.524,.125,16,.246,.277,41.427,0x938d82)
     }
     timber(0,2.647,35.774,2.231,.172,.144,beam)
-    if(art) gateHardware(art)
     for(const s of [-1,1]){
       art?.shape('brick',s*5.76,1.58,16,.28,3.35,42,0x8b8881)
-      field.block(s*3.9,16,2.7,42,5,false,'metal')
+      field.block(s*5.76,16,.28,42)
       for(let i=0;i<8;i++){
         const d=i*5
         art?.shape('cellWall',s*4.18,1.54,d-2.5,3.36,3.2,.35,0xada598)
         timber(s*2.5,1.57,d-2.5,.35,3.24,.57,0x805a48)
+        // Bars stop rounds. Each hinged panel is an object that can be opened.
+        field.block(s*4.02,d-2.5,3.1,.35)
+        for(const end of [-1,1]) field.block(s*2.59,d+end*1.53,.08,1.94,5,false,'metal')
+        field.block(s*2.59,d,.08,1.12,5,false,'metal').floor=2.05
+        const id=(s<0?'W':'E')+i
+        place(field,{id:'cell'+id,kind:'gate',x:s*2.59,d,w:.08,l:1.12,hp:Infinity,
+          surface:'metal',state:openCells.has(id)?'open':'barred',look:'cell'})
         if(art) cellFront(art,s,d)
+        if(i && openCells.has(id)){
+          art?.shape('mat',s*4.5,.02,d,1.4,.02,2.2,0x8f7f5c)
+          art?.glow(s*5.03,2.4,d,2.43,0x7fbbe6,.28)
+          continue
+        }
+        field.block(s*4.2,d,1.34,2.8,.62,true,'cloth')
         for(let slat=-4;slat<=4;slat++) timber(s*4,.327,d+slat*.325,1.6,.121,.317,slat%2?wood:beam)
         for(const sign of [-1,1]) timber(s*4+sign*.628,.151,d,.161,.303,2.839,beam)
         art?.shape('quilt',s*4,.449,d,1.336,.147,2.599,i%2?0x837b66:0x646766,.023*Math.sin(i))
@@ -730,7 +740,7 @@ export function build(index, art, barricades=false) {
         art?.glow(s*5.03,2.4,d,2.43,0x7fbbe6,.28)
       }
     }
-    for(const {x,y,d} of corridorLamps){
+    for(const {x,y,d} of corridorLamps.slice(0,6)){
       pole(0,2.93,d,.12,.25,.12,0x272525)
       pole(0,2.81,d,.47,.052,.47,0x373332)
       pole(0,2.56,d,.22,.026,.22,0x282628)
@@ -743,6 +753,8 @@ export function build(index, art, barricades=false) {
     }
     crate(-1.62,21)
     crate(1.57,27,2)
+    prisonYard(field,art)
+    prisonDoors(field)
     return field
   }
   countryside(field,art,index)
