@@ -30,7 +30,7 @@ export const lines={
   debt:'Man-su|이 은혜 안 잊는다. 쪽문은 내가 지킬게.|I won’t forget this. I’ll hold that gate for you.',
   past:'Man-su|어디 가! 여기 사람이 있어!|Where are you going? There are people here!',
   gone:'Man-su|덕재야… 덕재야. 집에 가야지.|Deok-jae… Deok-jae. We’re supposed to go home.',
-  widow:'Deok-jae|만수 형… 형, 일어나.|Man-su… brother, get up.',
+  widow:'Deok-jae|매형… 매형, 일어나.|Man-su… brother, get up.',
   late:'Dong-wook|…늦었어. 가자. 아직 살릴 사람이 있어.|…We’re too late. Come on. There’s someone we can still save.',
   forward:'Dong-wook|놈들이 흔들린다! 사거리까지 밀어!|They’re wavering! Push to the crossroads!',
   steady:'Dong-wook|너 손 떨린다. 나도 그래. 국수 생각 해, 국수.|Your hands are shaking. So are mine. Think of noodles. Works for me.',

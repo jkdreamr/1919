@@ -6,6 +6,7 @@ import {Field} from '../src/field.js'
 import {Battle} from '../src/battle.js'
 import {change,place,restoreThings,saveThings,strike} from '../src/objects.js'
 import {objectArt} from '../src/objectArt.js'
+import {layRoad} from '../src/raidLayout.js'
 
 const textures=new Proxy({},{get:(all,name)=>all[name]??=Object.assign(new T.Texture(),{userData:{}})})
 function scene(){
@@ -28,7 +29,8 @@ const vertices=(objects,id)=>objects.entries.get(id).rig.meshes.map(mesh=>[...me
 const specs=[
   {kind:'cart',w:2.6,l:1.3,top:1.24},{kind:'cart',w:1.3,l:2.6,top:1.24},{kind:'gate',w:2.4,l:.2,top:2.05},
   {kind:'fence',w:4,l:.12,h:1.6,top:1.6},{kind:'wall',w:3,l:.5,top:1.05},{kind:'wall',look:'yard',w:3,l:.34,h:1.45,top:1.45},
-  {kind:'jar',w:.6,l:.6,top:.82},{kind:'barricade',w:4,l:.9,top:1.55}
+  {kind:'jar',w:.6,l:.6,top:.82},{kind:'barricade',w:4,l:.9,top:1.55},
+  {kind:'table',w:1.3,l:.7,top:.76}
 ]
 for(const [i,{top,...spec}] of specs.entries()){
   const {field,game,objects}=scene()
@@ -41,7 +43,7 @@ for(const [i,{top,...spec}] of specs.entries()){
     assert.ok(Math.abs(low-(centre-size/2))<.36 && Math.abs(high-(centre+size/2))<.36,label+' fills its footprint')
   }
   const before=vertices(objects,thing.id)
-  if(spec.kind==='wall') continue
+  if(spec.kind==='wall'||spec.kind==='table') continue
   game.clock=5
   if(thing.parts){
     for(let n=0;n<2;n++) thing.parts.forEach((_,part)=>strike(game,thing,{x:2,d:9,y:1},{block:thing.blocks[part]},game.p))
@@ -100,4 +102,12 @@ for(const [i,{top,...spec}] of specs.entries()){
     objects.sync(game.clock)
   }
   assert.ok(drawn()>=4,'Only '+drawn()+' of six rounds left a mark')
+}
+{ // Every map has to load, including things the art has never heard of.
+  const {field,objects}=scene()
+  layRoad(field)
+  field.things.set('new',{id:'new',kind:'loom',x:0,d:3,w:.8,l:1.2,h:1.1,state:'whole',scars:0,changedAt:-Infinity,struckAt:-Infinity,blocks:[]})
+  objects.sync(0)
+  assert.equal(objects.entries.size,field.things.size)
+  assert.ok(Math.abs(bounds(objects,'new').max.y-1.1)<.05)
 }
