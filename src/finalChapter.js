@@ -6,7 +6,8 @@ import {distance} from './field.js'
 import {setPage} from './book.js'
 
 // The page he fills by the fire. The last line is in his hand, not in Seong-ho's.
-setPage(6,({known})=>[['이봉구','here'],['조말순','here'],['순아','gone'],['장연이',known.has('millSafe')?'here':'gone'],['미나','here'],['최성호','gone']])
+setPage(6,({known})=>[['이봉구','here'],['조말순','here'],['순아','gone'],['장연이',known.has('millSafe')?'here':'gone'],['미나','here'],
+  ...known.has('deokJaeFell')?[['김덕재','gone']]:[],...known.has('manSuFell')?[['오만수','gone']]:[],['최성호','gone']])
 
 // The last chapter: who is still in Willow Hollow, and who goes back.
 const {schoolDoor,schoolWindow,start}=places
