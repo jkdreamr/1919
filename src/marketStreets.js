@@ -12,7 +12,7 @@ import {bring,line,look,near,put,send,speaking,stand} from './scenes.js'
 //   washersSafe         the washing never missed a beat
 //   fatherKnot          he held Father's knot shut and nobody saw it was loose
 const J=line('Jun-seo'),K=line('Min-jae'),O=line('Ok-bun'),P=line('Printer'),T=line('Tae-sik'),D=line('Dae-hyun')
-const M=line('Schoolmaster'),C=line('Crowd'),F=line('Officer'),W=line('Old man'),S=line('Soldier')
+const C=line('Crowd'),F=line('Officer'),W=line('Old man'),S=line('Soldier')
 const Y=line('Young mother'),L=line('Mother-in-law'),B=line('Boy'),X=line('Woman'),Z=line('Washerwoman'),Q=line('Older washerwoman')
 const right=Math.PI/2
 
@@ -54,10 +54,8 @@ export const streets={
     enter(ops){
       ops.facts.flag=[]
       ops.talk([
-        K('이거 어디가 위야?','Which way up does this go?'),
-        O('빨강이 위. 인쇄소에서 뭘 배운 거야.','Red on top. What did you learn in our shop?'),
-        W('하늘은 깃대 쪽 위다. 셋 다 이어진 거.','Heaven goes at the top, by the pole. Three whole lines.'),
-        W('땅은 그 맞은편 아래. 셋 다 끊어진 거.','Earth lies across from it, at the bottom. All broken.')
+        K('오늘 서 선생님이 우물가에서 선언서를 읽으셔. 깃발부터 그리자.','Mr Seo, our teacher, is reading the declaration at the well today. First we need a flag.'),
+        W('하늘은 깃대 쪽 위다. 땅은 그 맞은편 아래.','Heaven goes at the top, by the pole. Earth goes across from it, at the bottom.')
       ])
     },
     resume(ops){
@@ -72,7 +70,6 @@ export const streets={
       const sign=signs[n],at=corner(p),free=!flag.some(mark=>mark.at===at)
       ops.aim(flagTable,'','Paint the four corners of the flag',near(ops,flagTable,2.4)?'Next: '+sign.name+', '+sign.look:'')
       if(n===2) ops.once('waterfire',[
-        K('그럼 물이랑 불은요?','What about water and fire?'),
         W('물은 위에서 내려오고, 불은 아래에서 올라가지.','Water comes down from above. Fire climbs up from below.')
       ])
       if(!free || !near(ops,flagTable,2.1)) return false
@@ -88,14 +85,11 @@ export const streets={
       if(flag.every(mark=>signs[mark.sign].at===mark.at)){
         game.deeds.add('flagRight')
         ops.talk([
-          W('… 그래. 저렇게 걸려 있었지.','…Yes. That’s how it hung.'),
-          K('어디서 보셨는데요?','Where did you see one?'),
-          W('독립문. 내가 지게로 돌을 날랐어.','The Independence Gate. I carried stone for it on my back.')
+          W('… 그래. 저렇게 걸려 있었지.','…Yes. That’s how it hung.')
         ],true)
       }else ops.talk([
         W('하늘하고 땅이 섞였네.','You’ve got heaven and earth mixed up.'),
-        K('… 요새 세상이 그렇잖아요.','…That’s the whole world, these days.'),
-        W('그건 그렇다. 걸어.','True enough. Hang it up.')
+        W('… 괜찮다. 걸어.','…It’ll do. Hang it up.')
       ],true)
       return false
     },
@@ -108,7 +102,7 @@ export const streets={
   street:{
     truce:true,
     enter(ops){
-      Object.assign(ops.facts,{calls:0,cleared:[],throwing:0})
+      Object.assign(ops.facts,{calls:0,cleared:[],throwing:0,set:0})
       victim(ops)
     },
     resume(ops){
@@ -123,28 +117,27 @@ export const streets={
     },
     update(ops,dt){
       const {facts,game,p}=ops,{friend,elder,boy,young,inlaw}=game.tags
-      ops.beside('friend',1.25,-.6)
+      ops.beside('friend',1.25,speaking(ops,'Min-jae')?1.7:-.6)
       const echo=ops.echo??99
       ops.echo=echo+dt
       const door=!facts.elder && p.d<20?step:!facts.boy && p.d<25?shutter:!facts.young && p.d<30?lane:null
       ops.aim(door??point(0,30.4),'','Carry the call up the street',facts.arm?'He sets the pace':
         echo<2.6?'Let them answer first':facts.calls<3?'Call out, wait for the street to answer, call again':'')
+      // The two of them finish what they were saying about her first.
+      if(!facts.set && game.queue.length) return false
+      facts.set=1
       // The old man first. His leg has carried enough stone.
       if(!facts.elder){
         elder.seated=distance(elder,step)<.8 && !elder.path?.length
-        if(near(ops,elder,6)) ops.once('leg',[W('나도 가야겠는데, 이 다리가 안 간대.','I want to come too, but this leg says it won’t.')])
+        if(near(ops,elder,6)) ops.chat('leg',[W('나도 가야겠는데, 이 다리가 안 간대.','I want to come too, but this leg says it won’t.')])
         if(ops.offer('arm',elder,'Give him your arm',{reach:2.1,height:.8,cost:-1})){
           facts.elder=facts.arm=1
           elder.seated=false
-          ops.talk([J('어디까지 가세요?','How far are you going?'),W('깃발 잘 보이는 데까지.','As far as I can still see the flag.')],true)
           ops.save()
         }
       }else if(facts.arm){
         slow(ops,.6)
         ops.beside('elder',-.62,.06)
-        if(p.d>19) ops.once('leg2',[
-          W('안 무겁냐?','Am I heavy?'),J('왼쪽만요.','Only on the left.')
-        ])
         if(p.d>30.2){
           facts.arm=0
           slow(ops,1)
@@ -161,7 +154,7 @@ export const streets={
             B('문 열어! 안 열면 던진다!','Open up! Open up or I’ll throw it!'),
             X('やめて。子どもがいるの。','Please don’t. I have children in here.')
           ])
-          facts.throwing+=dt
+          if(ops.said('stone')) facts.throwing+=dt
         }
         if(ops.said('stone')) boy.yaw=bearing(boy,shutter)
         if(ops.offer('wrist',boy,'Catch his wrist',{reach:2.1,height:1,cost:-1})){
@@ -170,8 +163,6 @@ export const streets={
           game.emit('grasp',boy)
           ops.talk([
             J('누구한테 던져. 콩나물 파는 집이야.','Who are you throwing that at? They sell bean sprouts.'),
-            B('… 콩나물은 맛있어요.','…The bean sprouts are good.'),
-            J('그럼 놔.','Then put it down.'),
             B('주머니에 넣을게요.','I’ll put it in my pocket.')
           ],true)
         }else if(facts.throwing>9 || p.d>27){
@@ -187,8 +178,7 @@ export const streets={
         look(ops,'young',p,dt);look(ops,'inlaw',young,dt)
         if(near(ops,lane,8)) ops.once('sleeve',[
           L('애 업고 어딜 가.','Where are you off to with a baby on your back?'),
-          Y('소리만 지르고 올게요, 어머님.','Only to shout with them, Mother. I’ll come straight back.'),
-          L('소리는 여기서도 질러.','You can shout from here.')
+          Y('소리만 지르고 올게요, 어머님.','Only to shout with them, Mother. I’ll come straight back.')
         ])
       }
       const call=point(p.x+Math.sin(p.yaw),p.d+Math.cos(p.yaw))
@@ -206,8 +196,7 @@ export const streets={
             facts.young=1
             ops.talk([
               L('만세!','Manse!'),
-              Y('… 어머님?','…Mother?'),
-              L('뭐. 목이 막혀서 그래. 갔다 와.','What? I had something in my throat. Go on, then.')
+              L('… 갔다 와.','…Go on, then.')
             ])
             send(ops,'young',[[-3.4,26],[1.9,34.6]],1.9)
             ops.save()
@@ -270,20 +259,12 @@ export const streets={
           return false
         }
         game.emit('wood',cart)
-        facts.lift++
-        if(facts.lift<2){
-          ops.talk([K('반 나왔다. 한 번 더!','Halfway. Once more!')],true)
-          return false
-        }
+        facts.lift=2
         game.deeds.add('pinnedOut')
         man.seated=false
         send(ops,id,[[1.4,30],[-3.6,33.6],[-6,34.8],[-14,34.8]],1.6)
-        ops.talk({rice:[line('Rice seller')('… 걸리면 어떻게 되는지, 이제 알겠다.','…Well. Now I know what they do if they catch you.')],
-          cloth:[line('Cloth seller')('바지 버렸네. 피는 안 빠지는데.','There go my trousers. Blood never washes out.')],
-          potter:[line('Potter')('그냥 준다더니. … 비싸네.','You said it was free. …It’s expensive.')],
-          weaver:[line('Weaver')('바구니… 바구니 밑에 그 종이…','The basket… that paper’s still under it…'),J('제가 치울게요. 가세요.','I’ll see to it. Go.')],
-          oldman:[W('눈은 어두운데, 바퀴는 잘 보이더라.','My eyes are gone, but I saw that wheel all right.')],
-          carter:[line('Carter')('… 스무 해 끌었는데. 이놈이 나를 타네.','…Twenty years I’ve pulled that thing. Now it rides me.')]}[id],true)
+        ops.talk([id==='rice'?line('Rice seller')('… 걸리면 어떻게 되는지, 이제 알겠다.','…Well. Now I know what they do if they catch you.'):
+          line(called[id])('… 걸을 수 있어. 어서 가.','…I can walk. Go.')],true)
         ops.save()
       }else if(now>three+1.1){
         delete facts.time.count
@@ -300,7 +281,7 @@ export const streets={
     truce:true,
     enter(ops){
       Object.assign(ops.facts,{wash:0,hits:0,miss:0})
-      ops.talk([K('어느 쪽이야?','Which way?'),O('뒷길. 빨래터 지나서.','Round the back. Past the washing place.')])
+      ops.talk([O('뒷길. 빨래터 지나서.','Round the back. Past the washing place.')])
     },
     resume(ops){
       const {facts}=ops
@@ -320,8 +301,6 @@ export const streets={
         facts.wash=1
         ops.talk([
           Z('거기 서. 총 든 것들이 골목마다 손을 뒤집어 본다.','Stop right there. There are soldiers in every lane, looking at people’s hands.'),
-          Q('넌 손이 그게 뭐냐. 숯장수 딸이야?','What happened to yours? Does your father sell charcoal?'),
-          O('… 인쇄소요.','…He’s a printer.'),
           Q('앉아. 손 담가.','Sit. Get your hands in the water.')
         ],true)
       }
@@ -344,9 +323,7 @@ export const streets={
           send(ops,a.key,[[wash.x-2.6-1.1*i,wash.d+2.1]],1.45)
         }
         ops.talk([
-          Z('나 한 번, 너 한 번. 박자 놓치면 저것들이 돌아본다.','I hit, you hit. Miss a beat and they’ll look round.'),
-          Q('남자가 빨래를 다 하네. 세상이 바뀌긴 바뀌었다.','A man doing the washing. So something did change today.'),
-          J('설거지도 해요.','I wash dishes, too.')
+          Z('나 한 번, 너 한 번. 박자 놓치면 저것들이 돌아본다.','I hit, you hit. Miss a beat and they’ll look round.')
         ],true)
         ops.save()
       }
@@ -372,7 +349,6 @@ export const streets={
           if(phase>.24 && phase<.8 && !facts.struck) facts.hits++,facts.struck=1
           else{
             facts.miss+=soldier?.8:.2
-            if(!soldier) ops.once('enemy',[Q('그건 빨래야. 원수가 아니고.','That’s laundry. It hasn’t done anything to you.')])
           }
         }
         if(soldier && facts.wash===2){
@@ -380,14 +356,13 @@ export const streets={
           facts.miss=Math.min(facts.miss,1)
           facts.time.watch=0
           ops.talk([
-            S('手を見せろ。','Show me your hands.'),
-            Z('빨래하는 손이지, 뭐. 자.','They’re hands that do laundry, that’s all. Here.')
+            S('手を見せろ。','Show me your hands.')
           ],true)
         }
         if(facts.wash===3){
           look(ops,'search0',ops.elapsed('watch',dt)%6<3?daughter:p,dt)
           look(ops,'search1',washer1,dt)
-          if(facts.time.watch>5) ops.once('white',[S('お前も。','You, too.'),O('…','…'),S('…冷たい手だな。','…Cold hands.')])
+          if(facts.time.watch>5) ops.once('white',[S('…冷たい手だな。','…Cold hands.')])
           if(facts.miss>=4){
             facts.wash=4
             facts.soaked=1
@@ -404,9 +379,7 @@ export const streets={
             game.deeds.add('washersSafe')
             for(const name of ['search0','search1']) send(ops,name,[[-3,73.4],[.4,66],[.4,30]],2)
             ops.talk([
-              Q('갔다. … 박자는 나쁘지 않네.','They’ve gone. …You’re not bad.'),
-              O('손이 하얘. 남의 손 같아.','My hands are white. They look like somebody else’s.'),
-              Z('방망이는 놓고 가. 우리 거다.','Leave the paddle. That’s ours.')
+              Q('갔다. 얼른 가.','They’ve gone. Go, quickly.')
             ])
           }
           if(facts.wash===4){
@@ -447,20 +420,13 @@ export const streets={
       for(const [id,x,d] of places) if(ops.who(id) && !facts.line.includes(id) && (id!=='granny' || deeds.has('grannySafe'))) put(ops,id,x,d,x<0?right:-right,{hidden:false,seated:false,pose:null,hp:100})
       put(ops,'father',father.x+(facts.knot?0:.7),father.d,-right,{hidden:false})
       for(const name of ['daughter','inlaw','young','boy','elder','search0','search1']) if(ops.who(name)) ops.who(name).hidden=true
-      if(!facts.knot) ops.talk([
-        M('줄이 비뚤었소. 앞을 보고 걸으시오.','This line is crooked. Eyes front.'),
-        P('… 활자는?','…The type?'),
-        ...!deeds.has('okbun')?[J('옥분이가… 뒤로 뛰었어요.','Ok-bun… she ran out the back.'),P('… 뛰는 건 빠르지, 걔가.','…She’s a quick one. Always was.')]:
-          deeds.has('typeSaved')?[J('옥분이가 다 들고 갔어요.','Ok-bun has it. All of it.'),P('모음도?','The vowels, too?')]:
-          [J('옥분이는 갔어요. 활자는 못 챙겼고요.','Ok-bun got away. The type didn’t.'),P('… 그럼 됐어.','…Then that’s all right.')]
-      ])
     },
     update(ops,dt){
       const {facts,game,p}=ops,{friend,father:dad,guard3}=game.tags
       const held=facts.knot===1
       // The rope goes at the officer's pace. Whoever drags on it drags Min-jae.
       const mine=along(line0,facts.pace),slack=distance(p,friend)
-      if(!held && facts.pace-progressOf(p)<2.4) facts.pace=facts.walked=facts.pace+dt*1.35
+      if(!held && facts.pace-progressOf(p)<2.4) facts.pace=facts.walked=facts.pace+dt*1.2
       else if(!held) facts.pace=facts.walked=facts.pace+dt*.5
       settle(ops,dt)
       if(slack>2.7){
@@ -469,7 +435,14 @@ export const streets={
         if(ops.elapsed('tug',dt)>1.1) facts.time.tug=0,game.emit('grasp',friend),ops.chat('tug',[K('당기지 마. 나까지 넘어져.','Don’t pull. You’ll have us both down.')])
       }
       ops.aim(held?null:friend,'',held?'Hold still':'Keep up with the rope','')
-      if(p.d>74.5) ops.chat('salt',[
+      if(!facts.knot && facts.pace>4) ops.chat('type',[
+        P('… 옥분이는?','…What about Ok-bun?'),
+        !game.deeds.has('okbun')?J('옥분이가… 뒤로 뛰었어요.','She… ran out the back.'):
+          game.deeds.has('typeSaved')?J('옥분이가 다 들고 갔어요.','She took all the type and got away.'):
+          J('옥분이는 갔어요. 활자는 못 챙겼고요.','She got away. The type didn’t.'),
+        P('… 그럼 됐어.','…Then that’s all right.')
+      ])
+      if(p.d>78) ops.chat('salt',[
         K('우리 어머니 있어?','Is my mother there?'),
         J('… 안 보여.','…I can’t see her.'),
         K('다행이다. 소금 산다고 했는데.','Good. I told her I was buying salt.')
@@ -480,8 +453,7 @@ export const streets={
         ops.talk([
           F('止まれ。何だ、そいつは。','Halt. What does that man want?'),
           D('매듭이 틀렸소.','That’s tied wrong.'),
-          T('…縄が緩いそうです。','…He says the rope is loose, sir.'),
-          F('なら締めさせろ。','Then let him tighten it.')
+          T('…縄が緩いそうです。','…He says the rope is loose, sir.')
         ],true)
         ops.save()
       }
