@@ -73,7 +73,7 @@ for(const grade of [-.5,.5]){
   const end=events.find(([name])=>name==='enemy')[2]
   assert.ok(Math.abs(slope-(.01-grade))<1e-6)
   assert.ok(Math.abs(end.y-1.4)<1e-6)
-  assert.equal(game.p.hp,89)
+  assert.equal(game.p.hp,100-game.rifleWound)
 }
 
 // A companion in a gully below the rifle is outside the firing lane.
@@ -83,7 +83,7 @@ for(const grade of [-.5,.5]){
   const {game,guard}=ready(field)
   game.add('enemy',0,5,-1)
   game.ai(guard,dt)
-  assert.equal(game.p.hp,89)
+  assert.equal(game.p.hp,100-game.rifleWound)
 }
 
 const idle={forward:0,right:0,crouch:false,aim:false,run:false}

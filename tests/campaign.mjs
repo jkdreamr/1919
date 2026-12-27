@@ -667,7 +667,7 @@ for(const rate of [24,60,120]){
   assert.equal(shots.length,1)
   assert.equal(shots[0].part,'head')
   assert.ok(field.visible(guard,shots[0],rifleHeight,shots[0].y))
-  assert.equal(p.hp,89)
+  assert.equal(p.hp,100-game.rifleWound)
   p.d=40.85
   Object.assign(guard,{x:1.6,d:45,cooldown:0,yaw:Math.PI})
   assert.ok(game.exposedAtCover)
