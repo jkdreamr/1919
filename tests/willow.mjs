@@ -74,6 +74,12 @@ const listen=options=>{
   assert.ok(deeds.has('taesikShot') && !deeds.has('notebookTaken'))
   assert.ok(!spoke('Deok-jae') && spoke('Man-su'))
 }
+{
+  // Picks her up while she shouts. The fight in the yard is over almost before
+  // it starts, and the story still has to go on.
+  const {scene}=listen({seed:3,part:'final',raid:'hurt',tae:'shoot',rash:true,rude:true})
+  assert.ok(scene.boots.some(line=>line.endsWith('|Get down!')))
+}
 
 // --- 1945 --------------------------------------------------------------------
 const kind=['lesson','kite','magpies','pig','salt','socks','letterHeld','letterTrue','printerFreed','dolSafe','grandmotherSafe','haeSuHome','notebookTaken','millSafe','washersSafe','typeSaved','chalkShared','yunsOut']

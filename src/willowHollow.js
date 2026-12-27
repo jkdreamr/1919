@@ -297,7 +297,9 @@ const boots={
       ops.stay(ops.who('mentor'),-14.9,36,0)
       if(has(ops,'deokjae')) ops.stay(ops.who('deokjae'),-13.4,35.4,0)
     }
-    if(ops.tension) return caught(ops,dt)
+    // Once it has come to a fight it ends as one, also when the last of them
+    // falls or runs between two looks.
+    if(ops.tension || facts.fought) return caught(ops,dt)
     if(!facts.under){
       ops.aim(within(ops,entry,1.6)||crawlSpace(p)?places.hollow:entry,'Grain store','Hide them under the grain store',within(ops,entry,4)?'C to crouch':'They are slow. Go ahead and they will follow')
       if(crawlSpace(p) && p.d>47){
