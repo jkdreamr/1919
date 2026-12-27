@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {animalRig,advanceFeet} from './animalRig.js'
 import {acts} from './acts.js'
 import {distance,point} from './field.js'
@@ -137,6 +138,35 @@ function swaddle(){
 }
 const shoeParts=()=>[0,1].flatMap(k=>[[k*.13,.018,0,.085,.022,.25,straw],[k*.13,.045,.075,.08,.035,.08,0x93794a],[k*.13-.04,.05,-.02,.012,.035,.16,straw],[k*.13+.04,.05,-.02,.012,.035,.16,straw]])
 
+// Wet earth: darker the deeper, and what came out of it thrown up all round
+// except where he kneels.
+function pit(){
+  const disc=new T.RingGeometry(.001,.42,30,5).rotateX(-PI/2),{position}=disc.attributes,tint=[],soil=new T.Color(),deep=new T.Color(0x3a2a1e)
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),z=position.getZ(i),r=Math.hypot(x,z)/.42,a=Math.atan2(z,x)
+    if(r>.9) position.setXYZ(i,x*(1+.07*sin(a*7)),.012,z*(1+.07*sin(a*7)))
+    soil.setHex(0x8d6a4a).lerp(deep,min(1,1.35*(1-r))).multiplyScalar(1+.12*sin(a*9+r*7))
+    tint.push(soil.r,soil.g,soil.b)
+  }
+  disc.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+  return disc
+}
+function clods(){
+  const list=[],matrix=new T.Matrix4(),turn=new T.Quaternion(),spin=new T.Euler(),color=new T.Color()
+  const n=k=>(sin(k*127.1)*43758.55)%1*.5+.5
+  for(let i=0;i<150;i++){
+    // A crescent, thickest on the far side.
+    const u=n(i)*2-1,a=PI*.5+u*2.35,heap=1-u*u,r=.42+.05*n(i+7)+.34*heap*n(i+3),size=.028+.05*n(i+11)**2
+    const g=new T.IcosahedronGeometry(size,0),count=g.attributes.position.count
+    const y=.015+.15*heap*max(0,1-Math.abs(r-.56)/.2)*n(i+5)
+    g.applyMatrix4(matrix.compose(one.set(r*cos(a),y,-r*sin(a)),turn.setFromEuler(spin.set(i,2*i,3*i)),two.set(1.2,.8,1)))
+    color.setHex([0x8a6747,0x765539,0x9c7a57,0x634831][i%4])
+    g.setAttribute('color',new T.Float32BufferAttribute(Array.from({length:count},()=>color.toArray()).flat(),3))
+    list.push(g)
+  }
+  return mergeGeometries(list)
+}
+
 export class HollowArt{
   constructor(scene,art,field,tex){
     Object.assign(this,{scene,art,field,tex})
@@ -169,13 +199,15 @@ export class HollowArt{
       this.clockBox.add(dial)
     }
     this.jar=propMesh({kind:'jar'})
-    this.hole=new T.Mesh(new T.CircleGeometry(.36,22).rotateX(-PI/2),new T.MeshLambertMaterial({color:0x1d1611}))
-    this.heap=this.mesh([[.55,.05,.3,.6,.16,.5,0x5d4632,.4],[.62,.12,.2,.35,.12,.3,0x6a5039,1],[-.5,.04,.34,.4,.12,.4,0x5d4632,.8]],hollow.jar)
+    this.hole=new T.Mesh(pit(),new T.MeshLambertMaterial({vertexColors:true}))
+    this.heap=new T.Mesh(clods(),this.hole.material)
+    this.heap.castShadow=this.heap.receiveShadow=this.hole.receiveShadow=true
+    this.heap.position.set(hollow.jar.x,0,-hollow.jar.d)
     this.hole.position.set(hollow.jar.x,.02,-hollow.jar.d)
     this.pot=propMesh({kind:'cauldron'})
     flicker(this.pot,0,false)
     this.egg=new T.Mesh(new T.SphereGeometry(.028,12,9).scale(.8,1,.8),new T.MeshLambertMaterial({color:0xd9bf9c}))
-    this.root.add(this.jar,this.hole,this.pot,this.egg)
+    this.root.add(this.jar,this.hole,this.heap,this.pot,this.egg)
     for(const [i,[x,d]] of [[4.62,-121.6],[4.66,-108.4],[4.55,-97.3],[4.6,-97.95],[5.05,-88.5],[4.85,-80.3],[-5.5,-79.3]].entries())
       this.mesh(shoeParts(),{x,d,y:.2,yaw:(x>0?PI/2:-PI/2)+.25*sin(i*3),scale:i===4?.72:1})
     this.panes()
@@ -240,7 +272,7 @@ export class HollowArt{
     const hole=new T.Mesh(new T.CircleGeometry(.055,14).rotateY(-PI/2),new T.MeshBasicMaterial({color:0x050404,side:T.DoubleSide}))
     hole.position.set(6.21,1.22,-(hollow.pane.d+.08))
     this.root.add(hole)
-    this.flames=[lamps.wed,lamps.farm,lamps.birth].map((at,i)=>({at,full:i===2?.5:1,power:0,halo:this.art.glow(at.x,at.y,at.d,i===2?.8:1.5,i===2?0xff7030:0xffb45e,0),core:this.art.glow(at.x,at.y+.02,at.d,.2,i===2?0xff9048:0xfff0c0,0)}))
+    this.flames=[lamps.wed,lamps.farm,lamps.birth,lamps.coals].map((at,i)=>({at,full:i>1?.5:1,power:0,halo:this.art.glow(at.x,at.y,at.d,i>1?.8:1.5,i>1?0xff7030:0xffb45e,0),core:this.art.glow(at.x,at.y+.02,at.d,.2,i>1?0xff9048:0xfff0c0,0)}))
     // The far-off light that is still burning when everybody else has gone.
     this.beacon=this.art.glow(hollow.farmWindow.x-1,1.75,hollow.farmWindow.d,1.6,0xffa24a,0)
   }
@@ -375,7 +407,7 @@ export class HollowArt{
     this.jar.position.set(hollow.jar.x,this.jarY,-hollow.jar.d)
     this.hole.visible=this.heap.visible=dug>0
     this.hole.scale.setScalar(.72+.084*dug)
-    this.heap.scale.set(1,.4+.18*dug,1)
+    this.heap.scale.set(.8+.04*dug,.4+.13*dug,.8+.04*dug)
     // He ran out of hands.
     const lee=ops.who('lee')
     const under=this.body(lee)
@@ -428,9 +460,9 @@ export class HollowArt{
     const burn=facts.burning?facts.burn??0:0
     const wanted=[facts.wedLamp===1,!!facts.woke && facts.farmer!=='came' && !(burn>.5) && !facts.dawn,
       // A brazier with the ash raked over it. Nobody sees it until the door is open.
-      !!facts.birthOpen && !facts.whistled && !facts.dawn]
+      !!facts.birthOpen && !facts.whistled && !facts.dawn,!!facts.wedOut && facts.wedOut!=='gone']
     this.flames.forEach((flame,i)=>{
-      flame.power=ease(flame.power,Number(wanted[i])*flame.full,dt,i?2:5)
+      flame.power=ease(flame.power,Number(wanted[i])*flame.full,dt,i===1||i===2?2:5)
       flame.halo.material.opacity=.42*flame.power*beat
       flame.core.material.opacity=.9*flame.power
     })

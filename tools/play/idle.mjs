@@ -31,7 +31,7 @@ export function idle(part,{seed=1,carry={raid:{manSu:'home',deokJae:'home',namIl
         return did
       }
     }
-    const busy=time<done || ops?.active || ops?.stealth || ops?.carrying || ops?.facts?.k?.pot || g.suspicion>.05 || g.fighting || g.helpTime>0 || p.speed>.4 || p.reload ||
+    const busy=time<done || ops?.active || ops?.stealth || ops?.carrying || ops?.facts?.k?.pot || g.suspicion>.05 || g.fighting || g.helpTime>0 || g.hold>0 || p.speed>.4 || p.reload ||
       g.people?.some(a=>a.side<0 && a.hp && !a.hidden && !a.calm && !a.retreating && distance(a,p)<45)
     // A breath between two speeches doesn't give him anything to do either.
     if(g.queue.length) spoken=time
