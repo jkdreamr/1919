@@ -239,16 +239,15 @@ export const chapters=[
     start:[1.5,.4,-.75,-.06],
     intro:[],
     steps:[
-      live('See what the messenger was carrying','list'),
+      live('Read the stolen orders aloud','list'),
       live('Tie the bandage','bind'),
-      live('Dish out what there is','supper'),
-      live('Make the camp look lived in','coats'),
+      live('Make it look as if you’re still here','coats'),
       live('Wake Spring Hollow','hollow'),
-      live('Find his mother','doors'),
-      live('Take down the rope','carry'),
-      live('Get out of the light','grove'),
+      live('Find the boy’s mother','doors'),
+      live('Carry the new mother out','carry'),
+      live('Hide behind the field wall','grove'),
       live('Take them across the fields','lanterns'),
-      live('Draw them off the bridge','bait'),
+      live('Draw the soldiers off the bridge','bait'),
       live('Write down who came','dawn')
     ]
   },
@@ -294,20 +293,20 @@ export const chapters=[
   {
     // Between the night after the raid and the mountains. The only day the shop is open.
     name:'One Day Only',part:'Chapter VII',date:'June 1920  ·  A border market town',map:4,ground:'town',
-    stakes:'The stolen orders name the villages, but not the dates. The dates come by telegraph, to the police post in a market town. Dong-wook has a pot.',
+    stakes:'The stolen orders name the villages, but not the day the soldiers will come. That day comes by telegraph to the police post in this town. You will sell noodles under its window for one day, and listen.',
     context:'In June 1920 Korean independence fighters beat a Japanese column at Bongodong. The army in Korea was already preparing to cross the Tumen in force. Japanese consular police had posts in the market towns of Jiandao, on Chinese soil. This town, its post and its noodles are fictional.',
     start:[.35,-38.2,0,-.06],intro:[],
     // Built and spoken in src/noodles.js.
     steps:[
-      live('Take the cart into town','cart'),
+      live('Get the noodle cart into town','cart'),
       live('Open the shop','sign'),
       live('Make the first bowl','first'),
-      live('Feed the street','rush'),
+      live('Feed the street and listen','rush'),
       live('Serve the man in the glasses','glasses'),
-      live('Listen at the window','wire'),
+      live('Listen for the day on the telegraph','wire'),
       live('Carry ten bowls into the police post','tray'),
       live('Take the last bowl to the telegraph man','pencil'),
-      live('Get out through the yard','out'),
+      live('Take the day to Ok-bun','out'),
       live('Count the money','hill')
     ]
   }
@@ -420,7 +419,8 @@ const numbered=[
 const renamed={
   0:{meal:'stakes',walk:'stakes',tread:'fence',fields:'letter',jegi:'letter',class:'letter',notice:'letter',patrol:'letter',papers:'letter',merchants:'letter',checkpoint:'letter',gate:'press',salt:'home',fold:'threshold'},
   2:{listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
-  3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'}
+  3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'},
+  7:{supper:'coats'}
 }
 const halfway={
   4:['roster','supper','lure','hide','ankle','packet','light','parting','hens','register','lane','flight'],

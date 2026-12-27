@@ -79,8 +79,9 @@ export function mount(ops,a,k,from){
   a.still={x,d,yaw:Math.PI}
 }
 // Round the end of the bench where nobody queues.
-export const round=c=>[[c.x-2.15,c.d-.2],[c.x-2.15,c.d+2.5]]
-export const helperAt=ops=>point(at(ops).x-1.34,at(ops).d-.3)
+export const round=c=>[[c.x-2.15,c.d+2.5]]
+// By the end of the bench, where the cook has him and the guests in one look.
+export const helperAt=ops=>point(at(ops).x-1.95,at(ops).d+1.95)
 
 // ---- The street -----------------------------------------------------------------
 // [x, d, yaw, seconds, how]. Nobody is anywhere without a reason.

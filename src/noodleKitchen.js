@@ -8,7 +8,7 @@ import {point} from './field.js'
 // him and off the ground, and he works at whatever he is looking at.
 export const stations={
   board:[-.86,.74,.9],onion:[-.4,.84,.94],bowl:[0,.66,.92],chili:[.38,.84,.94],
-  broth:[.72,.7,1],pot:[1.06,.34,.92],water:[1.02,-.42,.62],wipe:[.24,1.04,.9],helper:[-1.25,-.35,1.35]
+  broth:[.72,.7,1],pot:[1.06,.34,.92],water:[1.02,-.42,.62],wipe:[-.1,1.04,.9],helper:[-1.95,1.95,1.35]
 }
 export const seats=[[-.92,1.72],[0,1.78],[.92,1.72]]
 export const spot=(at,[u,v,y])=>({...point(at.x+u,at.d+v),y})
@@ -81,7 +81,7 @@ export class Kitchen {
         add('onion','onion','Spring onion')
         add('chili','chili','Chili')
         if(bowl.broth){
-          for(const {i,label,who} of guests) list.push({id:'give'+i,at:{...(who??seatOf(this.at,i)),y:1.3},label,guest:i})
+          for(const {i,label,who,reach=3.4} of guests) list.push({id:'give'+i,at:{...(who??seatOf(this.at,i)),y:1.3},label,guest:i,reach})
           if(helper) add('helper','helper','Let Dong-wook have it')
         }
       }
