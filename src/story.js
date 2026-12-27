@@ -106,35 +106,35 @@ export const chapters=[
   },
   {
     name:'The Prison',part:'Chapter II',date:'Spring 1919  ·  A colonial detention house',
-    stakes:'Somebody on the other side of the wall is knocking.',
+    stakes:'You were arrested at the march, and so was your friend Min-jae. The police want the names of everyone who marched with you.',
     context:'Independence activists were imprisoned and tortured in institutions including Seodaemun Prison. This detention house and escape are fictional.',
     start:[-3.2,-.5,1.35,-.02],
     intro:[
       'Prisoner|이보게, 젊은이. 오늘이 며칠인가?|You there, young man. What day is it?',
-      'Jun-seo|장날에 잡혀 왔어요.|They took me on market day.',
-      'Prisoner|여기 있는 사람 다 장날에 잡혔네.|Everyone in here was taken on market day.',
-      'Prisoner|그래서, 그게 언젠가?|So. When was that?'
+      'Jun-seo|장날에 잡혀 왔어요.|They arrested me on market day.',
+      'Prisoner|여기 있는 사람 다 장날에 잡혔네.|Everyone in here was arrested on a market day.',
+      'Prisoner|다들 만세 부르다 왔지.|We all marched, and we all shouted for independence.'
     ],
     steps:[
-      live('Work out how long you have been in here','night'),
-      live('Answer whoever is behind the wall','wall'),
-      live('Take the rice down to the last cell','bucket'),
-      live('Go with the guard','interpret'),
-      live('Answer when they call your name','register'),
-      live('Wash up where Min-jae can hear you','bowls'),
-      live('Get Min-jae’s door open','alarm',[
+      live('Find out how long you have been here','night'),
+      live('Find out where Min-jae is','wall'),
+      live('Take the rice down to Min-jae','bucket'),
+      live('Go with the guard to be questioned','interpret'),
+      live('Answer when you hear “Kan Shunzui”','register'),
+      live('Tell Min-jae you’re getting out','bowls'),
+      live('Get Min-jae out before the fire comes','alarm',[
         'Guard|火事だ！ 応援を呼べ！|Fire! Get help!',
-        'Min-jae|문이 안 열려. 그냥 가!|The door’s jammed. Go!'
+        'Min-jae|문이 안 열려. 그냥 가!|The door won’t open. Just go!',
+        'Jun-seo|열쇠 가져올게. 기다려!|I’ll get the keys. Wait for me!'
       ]),
-      go('Take the fallen guard’s sidearm',sidearm.x,sidearm.d,['Jun-seo|열쇠가 없어…|There’s no key…'],'arm'),
-      live('Get past the guards','sweep',['Jun-seo|민재야? 대답 좀 해 봐.|Min-jae? Say something.']),
-      go('Take the packet by the door',packetHook.x,packetHook.d,[
-        'Jun-seo|박민재… 태식이 글씨야.|Park Min-jae… In Tae-sik’s writing.',
-        'Jun-seo|풀칠까지 해 놨네.|He’s glued it shut.'
+      go('Search the fallen guard for the keys',sidearm.x,sidearm.d,['Jun-seo|열쇠는 없어. 간수 방에 있댔지.|No keys. The porter said they’re in the guardroom.'],'arm'),
+      live('Get past the guards to the guardroom','sweep'),
+      go('Take the packet with Min-jae’s name on it',packetHook.x,packetHook.d,[
+        'Jun-seo|민재 물건이야. 민재한테 갖다줘야지.|These are Min-jae’s things. I’ll take them to him.'
       ],'door'),
-      live('Find a way out to the yard','cells'),
-      live('Get over to the other side of the wall','yard'),
-      live('Reach the trees','over')
+      live('Get the keys to Min-jae’s cell','cells'),
+      live('Get everyone out of the prison','yard'),
+      live('Get to the trees','over')
     ]
   },
   {
