@@ -114,7 +114,7 @@ export class Mountains extends Chapter {
     const index=a=>this.people.indexOf(a)
     const {x,d,yaw,pitch}=this.p
     this.emit('save',structuredClone({
-      index:5,mountain:true,stage:this.stage,pose:[x,d,yaw,pitch],invited:[...this.invited],
+      index:5,mountain:true,stage:this.stage,pose:[x,d,yaw,pitch],invited:this.remembered,
       destination:this.destination,state,evacuees:this.evacuating.map(index),stations:this.stations.map(index),
       tags:Object.fromEntries(Object.entries(this.tags).map(([name,a])=>[name,index(a)])),
       roster:this.people.map(a=>Object.fromEntries(actorKeys.filter(k=>a[k]!=null).map(k=>[k,a[k]])))

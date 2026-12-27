@@ -171,7 +171,7 @@ function fenceBinding(scene){
   return game=>{
     const tying=game.objective?.event==='fence'
     const progress=tying&&!game.complete?game.hold/game.holdDuration:1
-    binding.visible=tying||game.stage>2||game.menuBackdrop
+    binding.visible=tying||game.past('fence')||game.menuBackdrop
     binding.children.forEach((wrap,i)=>{
       wrap.visible=progress*6>i
       wrap.scale.setScalar(1+.26*clamp(i+1-progress*6,0,1))
@@ -1255,7 +1255,7 @@ export class View {
       const arc=acting?.focus?1.04:.72
       const lookYaw=acting?.listening?-.99:clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-arc,arc)
       const breakfast=game.index===0 && !game.menuBackdrop &&
-        (a===game.tags.mother && game.stage<2 || a===game.tags.sister && game.stage===0)
+        (a===game.tags.mother && !game.past('walk') || a===game.tags.sister && !game.past('meal'))
       const supper=game.complete && game.objective?.event==='rest' && (a===game.tags.lee||a===game.tags.mentor) && !a.dest
       const eating=!!(breakfast||supper)
       const eyeLevel=(['sister','child'].includes(a.role)?1.13:1.54)-(eating?seatedDrop(a):0)
@@ -1990,8 +1990,8 @@ export class View {
     // during loading without appearing before the player collects them.
     if(this.warmBattle && this.index===0){
       if(!game.stage) this.drawHands('meal',game,t)
-      if(game.stage<=2) this.drawHands('fence',game,t)
-      if(game.stage<=4) this.drawHands('slate',game,t,blankSlate)
+      if(!game.past('fence')) this.drawHands('fence',game,t)
+      if(!game.past('patrol')) this.drawHands('slate',game,t,blankSlate)
       if(!game.carrying) this.drawHands('papers',game,t)
     }
     if(!menu && game.company && !this.models.company) this.drawHands('company',game,t)
