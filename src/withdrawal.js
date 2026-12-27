@@ -231,12 +231,13 @@ export class Mountains extends Chapter {
   }
   // Start anywhere, as if the way there had been walked.
   // The third try at the same spot, and every one after it, meets fewer men.
-  // They are taken from the back, before anybody has looked.
+  // They are taken from the back, before anybody has looked, and from those
+  // still waiting out of sight to be sent in.
   relent(save){
     const key=save.phase+save.clock
     tries=tries.key===key?{key,n:tries.n+1}:{key,n:1}
     const [x,d]=save.pose,here=point(x,d)
-    const spare=this.hostile.filter(a=>!a.tag && !a.calm).sort((a,b)=>distance(b,here)-distance(a,here))
+    const spare=this.hostile.filter(a=>!a.tag && (!a.calm || a.held)).sort((a,b)=>distance(b,here)-distance(a,here))
     const fewer=Math.min(Math.max(0,tries.n-2),Math.ceil(spare.length*.6))
     for(const a of spare.slice(0,fewer)) this.remove(a)
   }

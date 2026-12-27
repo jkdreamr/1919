@@ -176,7 +176,7 @@ export class HollowArt{
     flicker(this.pot,0,false)
     this.egg=new T.Mesh(new T.SphereGeometry(.028,12,9).scale(.8,1,.8),new T.MeshLambertMaterial({color:0xd9bf9c}))
     this.root.add(this.jar,this.hole,this.pot,this.egg)
-    for(const [i,[x,d]] of [[4.62,-121.6],[4.66,-108.4],[4.55,-97.3],[4.6,-97.95],[5.05,-86.5],[4.85,-74.3],[-5.5,-79.3]].entries())
+    for(const [i,[x,d]] of [[4.62,-121.6],[4.66,-108.4],[4.55,-97.3],[4.6,-97.95],[5.05,-88.5],[4.85,-80.3],[-5.5,-79.3]].entries())
       this.mesh(shoeParts(),{x,d,y:.2,yaw:(x>0?PI/2:-PI/2)+.25*sin(i*3),scale:i===4?.72:1})
     this.panes()
     this.strings()
@@ -236,7 +236,7 @@ export class HollowArt{
     }
     // Exactly over the lattice that the house was built with.
     this.wed=make(point(5.78,-95.816),.2)
-    this.farm=make(point(5.98,-72.754),-.2)
+    this.farm=make(point(5.98,-78.754),-.2)
     const hole=new T.Mesh(new T.CircleGeometry(.055,14).rotateY(-PI/2),new T.MeshBasicMaterial({color:0x050404,side:T.DoubleSide}))
     hole.position.set(6.21,1.22,-(hollow.pane.d+.08))
     this.root.add(hole)
