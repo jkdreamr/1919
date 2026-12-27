@@ -629,7 +629,7 @@ function start(index,save,invited,destination){
   }
   // In-progress saves made on the old pass retain their original geography.
   const mountain=index===5 && (!save || save.mountain)
-  const field=view.load(mapOf(index),mountain?'mountains':false)
+  const field=view.load(mapOf(index),mountain?'mountains':chapters[index].ground??false)
   if(field.scenery?.ready){
     field.scenery.loading=true
     const finish=()=>{field.scenery.loading=false}

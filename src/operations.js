@@ -4,10 +4,10 @@ import {followSpot} from './company.js'
 import {change,place,restoreThings,saveThings} from './objects.js'
 import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
 import {sentry} from './sentries.js'
+import {inView} from './arrivals.js'
 import {Household} from './households.js'
 import {Lesson} from './lesson.js'
 import {OxCart} from './oxcart.js'
-import {inView} from './arrivals.js'
 
 // How to write a chapter that isn't a list of waves.
 //
@@ -32,7 +32,7 @@ import {inView} from './arrivals.js'
 // Families that leave a house together are in households.js, sentries in sentries.js, drawing in propArt.js.
 const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
-  'guide','still','beside','leaving','pose','holding','eating','onCart','strain','afraid','glad','dummy','staged','chasing','elder','name','partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
+  'guide','still','beside','leaving','pose','holding','eating','onCart','strain','afraid','glad','dummy','staged','chasing','elder','lift','small','name','partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
 const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
 
 export class Operations {
@@ -315,6 +315,8 @@ export class Operations {
   // Nobody else moves the player's feet while he rides, sits or can't see.
   steer(input){
     const {game}=this
+    // A plan may slow him down: a child on his back, water to the knee.
+    input=this.plan.steer?.(this,input)??input
     if(this.riding || game.curtain || this.gliding) return {...input,forward:0,right:0,jump:false,run:false,crouch:false,fire:false,aim:false}
     if(!this.seat) return input
     if((input.forward||input.right||input.jump) && !this.seat.fixed) this.seat=null
@@ -337,6 +339,11 @@ export class Operations {
       const k=1-Math.exp(-dt*5)
       p.x+=(seat.x-p.x)*k
       p.d+=(seat.d-p.d)*k
+      // Turn to whoever he sat down beside, then let him look around.
+      if(seat.face && (seat.turned=(seat.turned??0)+dt)<1.2){
+        const turn=bearing(p,seat.face)-p.yaw
+        p.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*k
+      }
     }
     if(this.riding) Object.assign(p,this.cart.beside(...this.riding))
     const target=this.riding?-.1:seat?(seat.eye??1.05)-1.57:0
@@ -431,7 +438,7 @@ export class Operations {
     // He only stops existing once nobody could still be watching him go.
     const {p}=this
     const range=distance(a,p)
-    a.unseen=range>25 && !this.field.visible(p,a,p.y,1.4) || range>62?(a.unseen??0)+dt:0
+    a.unseen=range>25 && !inView(this.game,a) || range>84?(a.unseen??0)+dt:0
     if(a.unseen>1.2) Object.assign(a,{fled:true,hidden:true,side:0,post:true,path:null,target:null,walk:0})
     return true
   }
