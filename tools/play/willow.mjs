@@ -1,78 +1,250 @@
-// What a person does in Willow Hollow that the general visitor doesn't: stand
-// still to listen, keep hold of a hand, look each of them in the face.
-import {distance,point} from '../../src/field.js'
+// Plays Willow Hollow and the walk home in 1945 with the shared Pilot.
+//   node tools/play/willow.mjs [seed] [json] [v]
+//   json: part 'final'|'home'|'both', tae 'take'|'leave'|'shoot', hurry, patient, raid, deeds, destination ...
+import {fileURLToPath} from 'node:url'
+import {Mission} from '../../src/mission.js'
+import {build} from '../../src/world.js'
+import {distance,random} from '../../src/field.js'
+import {carried,opening} from '../../src/campaign.js'
+import {Pilot} from './headless.mjs'
 
-export function finalPlayer({tae='take',order=['pupils','yuns','rice'],dig=true,rude=false,patient=false,hold=true}={}){
-  return (game,me,plan)=>{
-    const {ops,p}=game,{facts}=ops,event=game.step?.event,action=game.action
-    const hot=ops.enemies.filter(a=>!a.calm && distance(a,p)<50).length
-    const press=()=>{
-      if(!action || hot) return false
-      if(action.time) Object.assign(plan,{interact:!ops.spent,go:null,face:action.at})
-      else if(!(me.time-me.lastTap<.6)) plan.tap='KeyE',me.lastTap=me.time
-      return true
-    }
-    // Somebody who came for the story stops walking while people talk.
-    if(patient && game.queue.length && !hot && !ops.stealth) return Object.assign(plan,{go:null}) && true
-    if(event==='listen'){
-      plan.run=false
-      // Walk a bit, stop, listen.
-      if(me.time%9<3.5 && !facts.lid) plan.go=null
-      if(!ops.goal && !facts.lid) plan.go=me.time%9<3.5?null:point(facts.time.listen<14?0:-7,16.6)
-      if(action?.id==='lid') return press()
-    }
-    if(event==='dishes' && action?.id==='grab' && !rude) return true
-    if(event==='boots'){
-      plan.run=false
-      if(p.d>44) plan.crouch=true
-      if(facts.search>0 && facts.search<3) return hold && action?.id==='hand'?press():false
-    }
-    if(event==='notebook'){
-      const him=ops.who('taesik')
-      if(tae==='take'){if(action?.id==='take') return press()}
-      else if(facts.met && !facts.answer && !game.queue.length){
-        if(tae==='leave') plan.go=point(-1,66),plan.face=null
+export const endings={
+  home:{manSu:'home',deokJae:'home',namIl:'fighting',orders:'delivered',losses:0},
+  hurt:{manSu:'home',deokJae:'lost',namIl:'hurt',orders:'delivered',losses:1},
+  alone:{manSu:'lost',deokJae:'lost',namIl:'lost',orders:'intercepted',losses:3}
+}
+
+// One pair of hands for both parts. It reads what a person sees: the marker,
+// the prompt, who is shooting. Nothing outside the function, because the
+// browser gets it as a string.
+function hands(g,b,o){
+  const {plan}=b,{ops,p,field}=g,{facts}=ops,a=g.action,event=g.objective?.event,now=g.clock
+  const me=b.memo??={tapped:-9,acted:{},rest:0}
+  const at=(x,d)=>({x,d}),gap=(u,v=p)=>u?Math.hypot(u.x-v.x,u.d-v.d):Infinity
+  const who=name=>ops.who(name)
+  const foes=ops.enemies,hot=foes.filter(e=>!e.calm),danger=hot.some(e=>gap(e)<50)
+  Object.assign(plan,{interact:false,fight:false,crouch:false,near:.55,run:o.hurry||(now+(o.seed??1)*3)%12<4,face:null,shoot:null,back:false,go:ops.goal})
+  const tap=key=>{if(now-me.tapped>.6) plan.tap=key,me.tapped=now}
+  const press=()=>{
+    if(!a || a.why) return false
+    if(a.time) Object.assign(plan,{interact:!ops.spent,go:null,face:a.at})
+    else tap('KeyE'),plan.go=null
+    return true
+  }
+  const talking=g.queue.length>0
+  if(g.lesson) return plan.interact=true,plan.go=null,false
+  if(ops.goal){
+    plan.face=ops.goal
+    if(!field.open(ops.goal.x,ops.goal.d,.3)) plan.near=1.3
+  }
+  if(talking && o.hurry && !danger) tap('KeyF')
+  // Somebody who came for the story stops walking while people talk.
+  if(o.patient && talking && !danger && !ops.stealth && event!=='path') return plan.go=null,false
+
+  // ---- What these scenes ask for that a prompt doesn't spell out.
+  let done=false
+  if(event==='listen'){
+    plan.run=false
+    // Walk a bit, stop, listen.
+    if(now%9<3.5 && !facts.lid) plan.go=null
+    if(!ops.goal && !facts.lid) plan.go=now%9<3.5?null:at(facts.time.listen<14?0:-7,16.6)
+    if(a?.id==='lid') done=press()
+  }
+  if(event==='dishes' && a?.id==='grab' && !o.rude) done=true
+  if(event==='boots'){
+    plan.run=false
+    if(p.d>44) plan.crouch=true
+    if(facts.search>0 && facts.search<3) done=o.hold!==false && a?.id==='hand'?press():true
+  }
+  if(event==='notebook'){
+    const him=who('taesik')
+    if(o.tae==='leave' || o.tae==='shoot'){
+      if(facts.met && !facts.answer && !talking){
+        if(o.tae==='leave') plan.go=at(-1,66),plan.face=null
         else Object.assign(plan,{go:null,face:him,fight:'halt',shoot:him})
       }
-      if(action?.id==='take') return true
+      if(a?.id==='take') done=true
     }
-    if(event==='school'){
-      if(p.x>9.4 && p.d>73) plan.crouch=true
-      const next=['bonggu','buni','geumsun'].find(name=>facts.shutter && !facts.saved.includes(name))
-      if(next && !facts.lift){
-        Object.assign(plan,{go:point(12,74.2),near:.5})
-        if(distance(p,plan.go)<1.4) plan.face=ops.who(next)
-        if(action?.id?.startsWith('lift-')) return press()
-      }
-    }
-    if(event==='late' && !dig && facts.beside) plan.go=point(0,123)
-    if(event==='ford' && action?.id?.startsWith('send-')){
-      const next=order.find(id=>facts.over?.[id]==='waiting')??'last'
-      if(action.id==='send-'+next) return press()
-      return true
-    }
-    if(event==='ford' && facts.held && !hot){
-      const next=[...order,'last'].find(id=>facts.over?.[id]==='waiting')
-      const going=Object.values(facts.over).includes('going')
-      const lead={pupils:'teacher',yuns:'makmother',rice:'bokrye',last:'bereaved'}[next]
-      if(next && !going) plan.go=point(ops.who(lead).x,ops.who(lead).d),plan.face=plan.go
-      else if(!facts.broken) plan.go=point(0,135.4)
-    }
-    if(event==='count' && facts.gaveBook && !facts.roof){
-      const list=['bonggu','geumsun','buni','teacher','makdong','makmother','granny','bokrye','millgirl','miller','okbun','bereaved']
-      const next=list.map(name=>ops.who(name)).find(a=>a?.hp && !a.hidden && a.d>155 && !(a.lift<-1) && !facts.counted.includes(a.key))
-      if(next){
-        plan.go=distance(p,next)>4?point(next.x,next.d):null
-        plan.near=3.6
-        plan.face=next
-        return true
-      }
-    }
-    if(event==='back' || event==='roof'){
-      if(p.d>136) plan.run=true
-      if(event==='roof' && p.d>45.3 && !facts.has || p.d>46) plan.crouch=event==='roof'
-    }
-    if(event==='run') plan.run=true,plan.fight=false
-    return event==='run'
   }
+  if(event==='school'){
+    if(p.x>9.4 && p.d>73) plan.crouch=true
+    const next=['bonggu','buni','geumsun'].find(name=>facts.shutter && !facts.saved.includes(name))
+    if(next && !facts.lift){
+      Object.assign(plan,{go:at(12,74.2),near:.5})
+      if(gap(plan.go)<1.4) plan.face=who(next)
+      if(a?.id?.startsWith('lift-')) done=press()
+    }
+  }
+  if(event==='late' && o.dig===false && facts.beside) plan.go=at(0,123)
+  if(event==='ford'){
+    const order=[...o.order??['pupils','yuns','rice'],'last'],next=order.find(id=>facts.over?.[id]==='waiting')
+    if(a?.id?.startsWith('send-') && !hot.length) done=a.id==='send-'+next?press():true
+    else if(facts.held && !hot.length){
+      const lead={pupils:'teacher',yuns:'makmother',rice:'bokrye',last:'bereaved'}[next]
+      if(next && !Object.values(facts.over).includes('going')) plan.go=plan.face=at(who(lead).x,who(lead).d)
+      else if(!facts.broken) plan.go=at(0,135.4)
+    }
+  }
+  if(event==='count' && facts.gaveBook && !facts.roof){
+    const next=['bonggu','geumsun','buni','teacher','makdong','makmother','granny','bokrye','millgirl','miller','okbun','bereaved'].map(who)
+      .find(x=>x?.hp && !x.hidden && x.d>155 && !(x.lift<-1) && !facts.counted.includes(x.key))
+    if(next) Object.assign(plan,{go:gap(next)>4?at(next.x,next.d):null,near:3.6,face:next}),done=true
+  }
+  if(event==='back' || event==='roof'){
+    if(p.d>136) plan.run=true
+    if(p.d>46 || event==='roof' && !facts.has) plan.crouch=event==='roof'
+  }
+  if(event==='run') plan.run=true,done=true
+  if(event==='sign' && facts.ropes && !facts.hung){
+    // Pull the lower side up, a little at a time, until both are high enough.
+    const [l,r]=facts.ropes,side=me.rope??(l<=r?0:1),up=facts.ropes[side]
+    me.rope=side
+    const rope=[at(3.95,54.1),at(2.15,54.1)][side]
+    const aim=Math.min(.98,facts.ropes[1-side]+(o.hurry?.6:.3))
+    Object.assign(plan,{go:gap(rope)>1.5?rope:null,near:1.4,face:rope})
+    if(up>=aim) me.rope=1-side,me.rest=now+.5
+    else if(a?.id==='rope'+side && now>me.rest) plan.interact=true
+    done=true
+  }
+  if(event==='print' && facts.asked && !facts.found && !talking){
+    const spot=o.letter===false?{x:-2.5,d:48.2,y:1.5}:ops.letter
+    plan.go=gap({x:spot.x,d:spot.d+1.7})>.5?at(spot.x,spot.d+1.7):null
+    plan.near=.4
+    if(plan.go===null){
+      plan.face=spot
+      me.look??=now
+      if(now-me.look>1.4 && a?.id==='this') tap('KeyE'),me.look=undefined
+    }
+    if(o.letter===false && (facts.wrong??0)>2) plan.go=at(.4,42)
+    done=true
+  }
+  if(event==='table' && facts.salted && !facts.sat && g.destination!=='minjae' && !talking && gap(ops.goal)<.7){
+    // Look at her, or at the empty place beside her.
+    const pages=o.pages!==false && !facts.told
+    Object.assign(plan,{go:null,face:pages?who('minmother'):at(-4.1,37.7)})
+    if(a?.id===(pages?'pages':'sit')) press()
+    done=true
+  }
+  if(event==='asked' && o.answer===false) plan.go=at(.2,16),done=a?.id==='answer'
+  if(event==='gate' && facts.turns===2 && a) done=a.id==='near'||o.wrong?press():(plan.go=at(1.1,14.5),plan.near=.3,plan.face=at(1.3,13.85),true)
+  if(event==='write' && facts.chalk && !ops.goal) plan.go=null,plan.face=at(25.2,23.44)
+  if(event==='arrive' && a?.id==='bundle' && o.hurry) done=true
+  if(done) return g.done
+
+  // ---- Everybody's common sense.
+  if(danger){
+    plan.fight='halt'
+    const near=hot.filter(e=>gap(e)<45),hurt=p.hp<(me.hiding?82:52)
+    me.hiding=hurt
+    const watching=near.some(e=>gap(e)<40 && field.visible(e,p,1.5,p.y-.3))
+    if((hurt||g.reload>0) && (hurt||watching)){
+      let best=null,cost=Infinity
+      for(let i=0;i<16;i++) for(const r of [1.2,2.4,4,6.5,9]){
+        const spot=at(p.x+r*Math.sin(i*Math.PI/8),p.d+r*Math.cos(i*Math.PI/8))
+        if(!field.open(spot.x,spot.d,.4) || !field.visible(p,spot,.3,.3,.3)) continue
+        const value=near.filter(e=>field.visible(e,spot,1.5,1)).length*9+r
+        if(value<cost) cost=value,best=spot
+      }
+      if(best) Object.assign(plan,{go:best,near:.4,run:true,crouch:gap(best)<.8,face:null})
+      plan.fight=hurt && !plan.crouch?false:'halt'
+      return g.done
+    }
+    if(a?.time>.8 && watching) return g.done
+  }
+  const calm=foes.some(e=>e.calm && gap(e)<22)
+  if(calm){
+    if(!o.hurry) plan.crouch=true
+    plan.run=false
+  }
+  if(a && a.id!=='wait' && !(me.acted[a.id]>=(a.time?9:4))){
+    const before=me.tapped
+    press()
+    if(me.tapped!==before) me.acted[a.id]=(me.acted[a.id]??0)+1
+  }
+  return g.done
+}
+export const act=(o={})=>'(g,b)=>('+hands+')(g,b,'+JSON.stringify(o)+')'
+
+// The same hands for somebody else's bot (tools/play/campaign.mjs).
+export function finalPlayer(o){
+  const play=(0,eval)(act(o))
+  return (game,bot,plan)=>{
+    bot.brain.plan={fight:false}
+    play(game,bot.brain)
+    Object.assign(plan,{go:null,near:undefined,run:undefined},bot.brain.plan)
+    return true
+  }
+}
+
+// part: 'final' is the chapter, 'home' the epilogue, 'both' one after the other
+// with whatever the first hands on to the second.
+export function playWillow({seed=1,part='both',difficulty='resistance',skill=.5,reload=false,limit=2400,watch,raid='home',deeds=[],destination='father',from,...choices}={}){
+  Math.random=random(seed*977)
+  const run={clock:0,deaths:0,per:{},saves:[],conjured:[],known:[]}
+  const parts=part==='both'?[6,8]:[part==='home'?8:6]
+  let carry={raid:typeof raid==='string'?endings[raid]:raid},known=deeds
+  for(const index of parts){
+    const field=build(index===8?0:6,null,index===8?'liberation':'settlement')
+    const play=(0,eval)(act({seed,...choices}))
+    const make=save=>{
+      const g=run.game=new Mission(field,index,(event,data)=>{if(event==='save') run.saves.push(JSON.stringify(data))},save??opening(index,carry),known,destination)
+      g.difficulty=difficulty
+      if(run.pilot) run.conjured.push(...run.pilot.conjured)
+      run.pilot=new Pilot(g,{seed:seed+run.deaths,skill})
+      run.pilot.watch=g=>{
+        run.clock+=1/60
+        const step=g.objective?.event
+        run.per[step]=(run.per[step]||0)+1/60
+        watch?.(g,run)
+      }
+      return g
+    }
+    let g=make(from),stage=g.stage,sig='',since=0
+    const stuck=g=>{
+      const now=[g.stage,g.queue[0],Math.round(g.p.x/3),Math.round(g.p.d/3),g.action?.id,g.ops.enemies.filter(a=>!a.calm).length].join()
+      if(now!==sig) sig=now,since=run.clock
+      return run.clock-since>75
+    }
+    while(!g.done && run.clock<limit && run.deaths<12 && !run.stuck){
+      let count=0
+      run.pilot.play({fight:false},(g,b)=>{
+        if(count++%2===0) play(g,b)
+        if(stuck(g)) run.stuck=[g.objective.event,g.p.x.toFixed(1),g.p.d.toFixed(1),JSON.stringify(g.ops.goal),g.action?.id].join(' ')
+        return g.done || run.stuck || reload && g.stage!==stage
+      },20)
+      if(g.p.hp<=0 || reload && !g.done && g.stage!==stage){
+        if(g.p.hp<=0) run.deaths++
+        g=make(JSON.parse(run.saves.at(-1)))
+        stage=g.stage
+      }
+    }
+    run.conjured.push(...run.pilot.conjured)
+    run.pilot=null
+    known=[...g.deeds??[]]
+    destination=g.destination??destination
+    carry=carried(g)
+    from=undefined
+    if(!g.done) break
+  }
+  return run
+}
+
+if(process.argv[1]===fileURLToPath(import.meta.url)){
+  const [,,seed=1,json='{}',verbose]=process.argv
+  const options=JSON.parse(json),script=[],track=[]
+  let line,last=0
+  const run=playWillow({seed:+seed,...options,watch(g,run){
+    if(run.clock-last>=1) last=run.clock,track.push({x:g.p.x,d:g.p.d})
+    if(!g.queue[0] || g.queue[0]===line) return
+    line=g.queue[0]
+    const [who,,text]=line.split('|')
+    script.push(run.clock.toFixed(1).padStart(7)+' ['+g.objective?.event+'] '+who+': '+text)
+  }})
+  const {game:g}=run
+  const walked=track.reduce((sum,at,i)=>sum+(i && distance(at,track[i-1])<12?distance(at,track[i-1]):0),0)
+  if(verbose) console.log(script.join('\n'))
+  console.log(seed,json,g.done?'done':'stuck: '+run.stuck,run.clock.toFixed(0)+' s',Math.round(walked)+' m','lines',script.length,'deaths',run.deaths,'shots',g.shots)
+  console.log(' ',Object.entries(run.per).map(([k,v])=>k+' '+v.toFixed(0)).join(' | '))
+  console.log('  deeds',[...g.deeds??[]].join(' '))
+  if(run.conjured.length) console.log('  appeared or vanished in view:',run.conjured.map(c=>c.what+' '+c.who+' '+c.stage+'@'+c.at+' '+c.range+' m').join('; '))
 }
