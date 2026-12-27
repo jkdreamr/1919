@@ -14,6 +14,7 @@ const breakfast=[
     ops.game.emit('cloth')
     return true
   },
+  ops=>ops.game.deeds.has('riceKept')?ops.tell('theirs',[J('…쌀이 있는데요?','…But there’s rice.'),S('버들골 사람들 걸세. 샘골까지 사흘을 먹어야 해.','It’s Willow Hollow’s. It has to last them three days, to Spring Hollow.'),J('그럼 우리 건요?','Then what’s ours?')]):true,
   ops=>ops.tell('handful',[J('…한 줌.','…A handful.'),D('입은 서른하난데.','And thirty-one mouths.'),J('눈 감고 있다며.','I thought your eyes were shut.'),D('귀로 셌어.','I counted by ear.')]),
   ops=>{
     ops.aim(pot,'Pot','Make breakfast for everybody at the fire','')

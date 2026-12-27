@@ -1,6 +1,6 @@
 import {attention,onDuty} from './attention.js'
 import {arrive} from './arrivals.js'
-import {closeUp,dress,dressed,falls,goDown,hitAgain,lie,limp,losingHeart} from './wounded.js'
+import {bandage,closeUp,dress,falls,goDown,hitAgain,lie,limp,losingHeart} from './wounded.js'
 import {findCover} from './cover.js'
 import {takeFright} from './bystanders.js'
 import {rouse,underFire} from './contacts.js'
@@ -505,6 +505,7 @@ export class Battle {
     const brace=1-.29*p.aim-.16*p.crouch-.21*p.cover*p.aim
     p.brace=brace
     this.kick=0
+    p.shotEnd=point(end.x,end.d)
     this.warnBystanders(p,end)
     this.suppressAlong(end,hit)
     this.emit(this.kind==='long'?'shot':'pistol',p,end)
@@ -566,6 +567,8 @@ export class Battle {
       this.emit('cloth',a)
       return
     }
+    // Something he is lying behind took it.
+    if(a===this.p && this.ops?.spare?.(shooter)) return
     if(a===this.p && this.difficulty==='story') amount*=.58
     if(a.downed) return hitAgain(this,a,amount)
     const fallen=a!==this.p && a.hp<=amount && falls(this,a)
@@ -607,9 +610,7 @@ export class Battle {
     }
   }
   // Someone has reached a downed companion, or the shooting is long over.
-  revive(a,hp=45){
-    if(a.downed) Object.assign(a,dressed(a,hp))
-  }
+  revive(a,hp){bandage(a,hp)}
   walk(a,dest,speed,dt){
     if(distance(a,dest)<.18) return
     if(!a.waypoint||a.pathTime<this.clock||distance(a,a.waypoint)<.24){
@@ -853,6 +854,8 @@ export class Battle {
       this.swap=Math.max(0,this.swap-dt*2)
       if(this.swap<.5) this.kind=this.next
     }
+    // Whoever put the rifle down for something heavier stopped loading it.
+    if(!props[this.kind]) this.reload=0
     if(this.reload && !this.handsBusy){
       this.reload+=dt/props[this.kind].duration
       if(this.reload>=1){

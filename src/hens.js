@@ -72,7 +72,7 @@ export class Hens {
         b.to=null
       }
       const out=Math.hypot(b.x-data.center[0],b.d-data.center[1])
-      if(out>data.range && b.fright && distance(b,p)>5) b.gone=1
+      if(out>data.range && b.fright && distance(b,p)>5 || out>data.range+5) b.gone=1
       else if(out>data.range-3 && !b.fright) b.to=[data.center[0],data.center[1]],b.rest=3
     }
   }

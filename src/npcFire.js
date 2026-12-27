@@ -69,7 +69,12 @@ function aim(game,a,sight,range,calibration){
   if(b===game.p) deviation*=1.2-skill.steady*track.bead
   // Between soldiers and fighters it is the same rifle in the same hands,
   // whichever side he is on. Being told whom to shoot steadies anybody.
-  else deviation*=game.ordered===b || a.command?.target===b?.62:game.covering && a.side>0?1.1:.9
+  // A rifle resting on a wall or a rock shoots straighter than one held up on
+  // the run, and that is worth more than numbers.
+  else{
+    const rested=m.cover?m.settled:a.guardPoint && distance(a,a.guardPoint)<.8
+    deviation*=(game.ordered===b || a.command?.target===b?.62:.48+.014*range)*(rested?.66:1)
+  }
   let side=lateral+deviation*(m.roll()-m.roll())
   // The round that opens a fight goes past his ear. It is meant to be heard.
   if(b===game.p && a.side<0 && game.clock<(game.warnUntil??0)){
