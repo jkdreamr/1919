@@ -702,6 +702,13 @@ export class Mission extends Chapter {
   }
   playerHitChance(range){
     const chance=super.playerHitChance(range)
+    // At night a rifleman aims at where he thinks he saw something. Up close,
+    // or by firelight, or right after a muzzle flash, he sees well enough.
+    const night=this.ops?.facts.night
+    if(night>.5 && range>5 && this.ops.plan.light){
+      const lit=clamp(this.ops.plan.light(this.ops,this.p),0,1)
+      return chance*(1-.8*(1-lit)*clamp((range-5)/9,0,1))
+    }
     // Close guards and guards who just saw a muzzle flash can still aim.
     if(range<=3 || !this.brokenLamps?.size) return chance
     const shadow=this.shadowRecovery*clamp((range-3)/4,0,1)

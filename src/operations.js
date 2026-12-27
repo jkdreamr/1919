@@ -418,6 +418,8 @@ export class Operations {
         a.pathTime=this.clock+.7
       }
       if(going.tries>3 && !last) a.path.shift(),a.headway=null
+      // Somebody is standing on the very spot. Beside it will do.
+      if(last && gap<1.6 && going.tries>1) a.path=null,a.headway=null
     }
     if(!a.side) routePastPlayer(this.game,a,goal)
     // Whoever leads never holds up somebody in a hurry.
