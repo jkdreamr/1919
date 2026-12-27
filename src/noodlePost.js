@@ -4,7 +4,7 @@ import {pitches,town} from './marketTown.js'
 import {Kitchen,code,done,fresh} from './noodleKitchen.js'
 import {D,J,M,O,S,Service,T,X} from './noodleGuests.js'
 import {Knocks,Wire,number} from './noodleWire.js'
-import {at,behind,engage,goes,has,helperAt,quiet,stallUp,there,wait} from './noodleCast.js'
+import {at,behind,engage,goes,has,helperAt,quiet,see,stallUp,there,wait} from './noodleCast.js'
 import {seat} from './noodleMorning.js'
 
 const cook=(ops,slow=.9)=>{
@@ -21,7 +21,7 @@ const steps=(ops,name)=>ops.facts.cue?.[name]??0
 const second=(ops,dt)=>{
   const {facts}=ops,bare=!facts.tsBowl.onion
   return [
-    2.2,
+    1.4,
     [T('……','……')],
     ...bare?[
       [D('어, 파를 안 넣었네. 저희 주방장이 가끔 귀가…','Oh, he’s left out the onion. Our cook’s hearing isn’t…'),T('…이대로가 좋소.','…I like it like this.')],
@@ -29,22 +29,29 @@ const second=(ops,dt)=>{
     ]:[
       // Along the rim, one by one, like handwriting.
       ()=>{facts.rim=1},
-      3,
+      2.2,
       [D('파 싫어하세요?','Not fond of onion?'),T('…먹어 주던 친구가 있었는데.','…I used to have a friend who ate it for me.')],
       1,
       [D('그 친구는 요즘 뭐 합니까?','What’s he up to these days?')],
-      3.2,
+      2.6,
       ()=>{facts.rim=0;facts.ateOnion=1},
       1.4,
       [T('…맵네.','…It’s hot.'),D('그건 파인데요.','That’s onion, sir.')]
     ],
     [T('…국물이 멸치군.','…Anchovy.'),D('저 친구 어머니 솜씨예요. 이상하죠?','His mother’s idea. Odd, isn’t it?'),T('아니.','No.')],
-    1.8,
+    1.2,
     [T('가게 이름이 뭐요.','What’s this place called?'),D('동욱면옥이요!','Dong-wook’s!'),J('그냥 국수요.','Just “noodles”.')],
     [T('…둘 중에 어느 쪽이오.','…Which of the two?'),D('아직 재판 중입니다.','It’s still before the court.'),T('…그런 건 오래 걸리오.','…Those take a long time.')],
     1,
     [D('손에 먹물이… 글 쓰는 분이세요?','That’s ink on your hands. Are you a writer?'),T('…적기만 합니다.','…I only copy things down.')]
   ]
+}
+// Out of the front door, like anybody who has been smelling it all day.
+export function setOut(ops){
+  const c=at(ops)
+  engage(ops,'taesik')
+  Object.assign(ops.who('taesik'),{pose:null})
+  goes(ops,'taesik',[[8.2,38.95],[7.2,39.95],[3.8,39.95],[c.d>25?.8:1,c.d>25?37:30],[c.x,c.d+3.4]],2.4)
 }
 export const glasses={
   enter(ops){
@@ -52,11 +59,7 @@ export const glasses={
     facts.table=[null,null,null]
     facts.guest=null
     facts.k={...fresh(),cut:k?.cut??0,made:k?.made??0}
-    const c=at(ops)
-    engage(ops,'taesik')
-    Object.assign(ops.who('taesik'),{pose:null})
-    // Out of the front door, like anybody who has been smelling it all day.
-    goes(ops,'taesik',[[8.2,38.95],[7.2,39.95],[3.8,39.95],[c.d>25?.8:1,c.d>25?37:30],[c.x,c.d+3.4]],2.4)
+    if(!facts.setout) setOut(ops)
     ops.talk([D('한가하네. 이게 부자의 기분이구나.','It’s quiet. So this is how rich people feel.'),J('얼마 벌었는데?','How much have we made?'),D('장부에 있어.','It’s in the books.'),J('장부 어디 있냐니까.','And where are the books?'),D('머릿속에. 불이 나도 안 타.','In my head. Fireproof.')])
   },
   resume(ops){
@@ -72,25 +75,25 @@ export const glasses={
     if(near && !facts.ordered) ops.chat('seen',[D('저기 안경. 순사네 서기야. …웃어.','Glasses, coming this way. The police clerk. …Smile.')])
     const on=facts.left?true:seat(ops,service,'taesik')
     if(!facts.ordered){
-      ops.aim(on?{...him,y:1.3}:kitchen.place(k.cut?'pot':'board'),'',on?'A customer':'Get the next pot ready','')
+      see(ops,on?{...him,y:1.3}:kitchen.place(k.cut?'pot':'board'),on?'A customer':'Get the next pot ready','')
       kitchen.work(dt,{})
       if(!on || !play(ops,'sits',dt,[
         // The steam has got him. He takes them off and wipes them.
         ()=>{facts.fog=1;him.pose='tend'},
-        1.8,
+        1.1,
         [D('어서 오세요! 한 그릇 드릴까요?','Welcome! A bowl, sir?')],
-        1.2,
+        .6,
         ()=>{facts.fog=0;him.pose=null},
-        2.6,
+        1.4,
         [T('……','……'),T('…하나 주시오.','…One. Please.')],
-        1.2,
+        .8,
         [D('아는 사람이야?','You know him?'),J('…손님이야.','…A customer.')]
       ])) return false
       facts.ordered=1
       ops.save()
     }
     if(!facts.tsBowl){
-      ops.aim(k.bowl?{...him,y:1.3}:kitchen.place(k.lifted?'bowl':k.pot?'pot':'board'),'','Make him a bowl','')
+      see(ops,k.bowl?{...him,y:1.3}:kitchen.place(k.lifted?'bowl':k.pot?'pot':'board'),'Make him a bowl','')
       const act=kitchen.work(dt,{guests:[{i:'taesik',label:'Put it in front of him',who:{x:him.x,d:him.d}}]})
       if(ops.elapsed('slowpoke',dt)>40) ops.chat('patient',[T('…천천히 하시오. 나도 급하지 않소.','…Take your time. I’m in no hurry to go back.')])
       if(act?.did!=='give') return false
@@ -101,7 +104,7 @@ export const glasses={
       him.eating=true
       ops.save()
     }
-    ops.aim({...him,y:1.3},'Tae-sik',facts.left?'':'','')
+    see(ops,{...him,y:1.3},facts.left?'':'','')
     if(!facts.left){
       if(facts.rim) facts.table[1]={code:code(facts.tsBowl,1,1)}
       else facts.table[1]=null
@@ -124,7 +127,7 @@ export const glasses={
         // In the voice he keeps for work.
         [T('허가증을 보여라.','Show your permit.'),D('…국수는 있는데요.','…I’ve got noodles.')],
         [T('너, 여기서 뭐 하는 거야. 해 지기 전에 떠나.','You. What are you doing here. Be gone before dark.')],
-        1.7,
+        1.2,
         [M('なぜ返事をしない。','Why doesn’t he answer?'),T('……','……'),T('耳が聞こえないそうです。','They say he’s deaf, Sergeant.')],
         1.1,
         [M('ほう。聞こえない。','Is he. Deaf.'),M('ちょうどいい。十杯だ。そいつに運ばせろ。','Perfect. Ten bowls. Have him carry them in.')],
@@ -132,10 +135,10 @@ export const glasses={
         ()=>{goes(ops,'sarge',[[1,at(ops).d>25?37:30],[3.8,39.95],[7.2,39.95],[9.4,41.8],[town.table.x+1.6,42.4]],2.4)},
         1.4,
         ()=>{facts.permit=1;game.emit('scrape',him);him.pose='write'},
-        3.2,
+        2.4,
         ()=>{him.pose=null;him.eating=true;facts.table[1]=null},
         [T('하루짜리요.','It’s good for one day.'),D('글씨가… 우와.','That handwriting. Look at that.')],
-        2.4
+        1
       ])) return false
       facts.left=1
       him.eating=false
@@ -155,9 +158,9 @@ export const glasses={
       goes(ops,'taesik',[[at(ops).x-1,at(ops).d>25?37:30],[3.8,39.95],[7.2,39.95],[8.3,38.4],[9.05,36.4]],1.8)
     }
     return play(ops,'after',dt,[
-      1,
+      .6,
       [D('저기요! 이거 너무 많아요! 거스름돈!','Sir! This is far too much! Your change!'),T('…다음에.','…Next time.')],
-      2,
+      1.2,
       [D('다 먹었어. 국물까지.','He finished it. Even the broth.'),J('…응.','…Yes.')],
       [D('연필도 두고 갔네.','He’s left his pencil, too.'),J('…내가 가질게.','…I’ll take it.')],
       ()=>{facts.ear=1},
@@ -215,7 +218,7 @@ export const wire={
     }
     if(!facts.heard){
       const looking=ops.gaze(pane,1.5)>.93
-      ops.aim(facts.ten>=10 || looking?pane:kitchen.place(k.pot?'pot':'board'),'',facts.ten<10?'Ten bowls, and listen for Spring Hollow':'Listen for Spring Hollow',ops.dots||'Look at the window when you hear   ━ ● ━ ● ━   ━')
+      see(ops,facts.ten>=10 || looking?pane:kitchen.place(k.pot?'pot':'board'),facts.ten<10?'Ten bowls, and listen for Spring Hollow':'Listen for Spring Hollow',ops.dots||'Look at the window when you hear   ━ ● ━ ● ━   ━')
       if(looking && word && ops.offer('that',pane,'That’s it',{reach:4.6,front:.2,height:1.4})){
         if(word.id==='spring') caught(ops)
         else if(quiet(ops)) facts.misses=(facts.misses??0)+1,ops.talk(misheard[word.id])
@@ -229,7 +232,7 @@ export const wire={
     }
     // The number is still coming. Watch the arm, and count the short ones.
     if(!facts.counted){
-      ops.aim(pane,'','Count the short ones in front of each number',ops.dots)
+      see(ops,pane,'Count the short ones in front of each number',ops.dots)
       if(word || !quiet(ops)) return false
       facts.counted=1
       ops.talk([D('며칠이래?','What day is it?'),S('짚신 있소.','Straw shoes.')])
@@ -237,7 +240,7 @@ export const wire={
     }
     if(!facts.told) return telling(ops,dt,input),false
     if(facts.ten<10){
-      ops.aim(kitchen.place(k.pot?'pot':'board'),'','Ten bowls for the post','')
+      see(ops,kitchen.place(k.pot?'pot':'board'),'Ten bowls for the post','')
       return false
     }
     return quiet(ops)
@@ -265,7 +268,7 @@ function caught(ops,sung){
 }
 function telling(ops,dt,input){
   const {facts,game,kitchen}=ops,board=kitchen.place('board'),knocks=ops.knocks??=new Knocks()
-  ops.aim(board,'','Chop the date for Seong-ho','Tap E: the first number, a pause, then the second')
+  see(ops,board,'Chop the date for Seong-ho','Tap E: the first number, a pause, then the second')
   if(!quiet(ops)) return
   const said=knocks.update(input,dt,1.7)
   if(knocks.struck) game.emit('chop',board),kitchen.knife=ops.clock

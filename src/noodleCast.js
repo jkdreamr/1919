@@ -38,6 +38,11 @@ export function behind(ops){
   const c=at(ops)
   ops.seat={x:c.x,d:c.d,eye:1.57,fixed:true}
 }
+// What to do next, without a marker hanging over the soup.
+export const see=(ops,place,title,hint='')=>{
+  ops.aim(null,'',title,hint)
+  ops.regard=place
+}
 export const helperAt=ops=>point(at(ops).x-1.34,at(ops).d-.3)
 
 // ---- The street -----------------------------------------------------------------

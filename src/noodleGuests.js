@@ -35,13 +35,13 @@ export const guests={
       [P('말편자를 열하루까지 다 갈래요. 열 마리를. 누가? 내가.','Ten horses to be shod by the eleventh. And who’s doing it? I am.'),
         D('말이 열이면 사람은 몇인데요?','Ten horses. How many men is that?'),P('사람은 발굽이 없어서 안 세 봤소.','Men haven’t got hooves. I never counted.')],
       [P('봉오동에서 크게 당했다지. 그 뒤로 다들 밥맛이 없대.','They took a beating at Bongodong, I hear. Nobody’s had an appetite since.'),P('나야 두 그릇 먹고 좋지.','Suits me. I get theirs.')]],
-    bye:[P('오 전이라고 했소? 여기 사 전. 일 전은 내 입값.','Five jeon, was it? Here’s four. One’s for keeping my mouth shut.'),D('그건 저희가 못 받겠는데요. 아직 여셨어요.','We can’t take that. It’s still open.')]},
+    bye:[P('오 전이라고 했소? 여기 사 전. 일 전은 입막음 값.','Five jeon, was it? Here’s four. One’s for keeping my mouth shut.'),D('그건 못 깎아 드려요. 아직 열려 있는데요.','We can’t take that. It’s still open.')]},
   wang:{seat:2,want:{chili:[0,0]},ask:[W('하나. 큰 거. 고추, 안 돼.','One. Big. Chili, no.'),D('매운 거 못 드세요?','Can’t you eat hot things?'),W('나, 먹어. 소, 못 먹어. 소, 내 그릇 먹어.','Me, yes. Ox, no. Ox eats my bowl.')],
     nag:[W('소, 배고파.','Ox is hungry.')],
-    good:[W('…물고기?','…Fish?'),D('멸치요. 저 친구 생각이에요.','Anchovies. That was his idea.'),W('국수, 땅 음식. 물고기, 물 음식.','Noodles, land food. Fish, water food.'),W('…싸웠어, 입에서.','…They fight. In the mouth.')],
+    good:[W('…물고기?','…Fish?'),D('멸치요. 저 친구가 넣자고 했어요.','Anchovies. That was his idea.'),W('국수, 땅 음식. 물고기, 물 음식.','Noodles, land food. Fish, water food.'),W('…싸웠어, 입에서.','…They fight. In the mouth.')],
     raw:[W('이거, 소 거. 나 이빨 없어.','This is for ox. I have no teeth.')],soft:[W('이거, 마셔?','This, I drink?')],hot:[W('고추! 소 먹으면, 끝. 마구간 없어. 한 번 먹었어.','Chili! Ox eats this, finish. No barn. He ate one time.'),D('소가 없어졌어요, 마구간이 없어졌어요?','The ox went, or the barn went?'),W('소, 저기. 마구간, 없어.','Ox is there. Barn, no.')],
     eat:[
-      [W('고추, 한 번 먹었어, 소. 그날… 마구간 없어.','One time, ox ate chili. That day… no more barn.'),D('…준비물에 고추 있는 데는 잘 묶어 두세요.','…Then keep him tied well away from us.')],
+      [W('고추, 한 번 먹었어, 소. 그날… 마구간 없어.','One time, ox ate chili. That day… no more barn.'),D('…그럼 소는 저쪽에 멀찍이 묶어 두세요.','…Then keep him tied well away from us.')],
       [W('달구지 여섯. 빈 거. 열이틀 새벽.','Six carts. Empty. Twelfth, before light.'),J('빈 달구지로 어디를 가요?','Where does an empty cart go?'),W('갈 때 빈 거. 올 때… 안 비어.','Going, empty. Coming back… not empty.')]],
     bye:[W('소도 하나. 고추 없이. 고추. 없이.','One for ox. No chili. No. Chili.'),D('소한테도 오 전 받아?','Do we charge an ox five jeon?')]},
   cop:{seat:0,want:{chili:[3,5]},ask:[C('おい。辛いやつだ。','You. Make it hot.'),D('뭐래?','What’s he want?'),J('맵게.','Chili.')],
@@ -49,7 +49,7 @@ export const guests={
     mild:[C('辛くない。','That’s not hot.')],
     good:[C('……ちょうどいい。','…Just right.'),D('우시는데?','He’s crying.'),C('……風だ。','…It’s the wind.')],raw:[C('朝鮮のそばは硬いな。','Tough, your Korean noodles.')],soft:[C('病人の飯か。','Is this for invalids?')],
     eat:[[D('물 드릴까요? 물?','Water, sir? Water?'),C('いらん。','No.'),C('……どこだ。','…Where is it.')]],
-    bye:[D('오 전입니다. 오.','Five jeon. Five.'),C('つけとけ。','Put it on the bill.'),D('뭐래?','What did he say?'),J('외상이래.','He owes it.'),D('어느 장부에?','In which book?'),J('…큰 거.','…The big one.')]},
+    bye:[D('오 전입니다. 오.','Five jeon. Five.'),C('つけとけ。','Put it on the bill.'),D('뭐래?','What did he say?'),J('외상이래.','He’ll owe it to us.'),D('어느 장부에?','In which book?'),J('…큰 거.','…The big one.')]},
   okbun:{seat:1,want:{},ask:[O('싸우는 소리가 골목 끝까지 들려요.','I could hear you two from the end of the lane.'),D('토론이야.','That’s a discussion.'),O('글자 사이가 좁아요. 그리고 ‘수’가 주저앉았어요.','The spacing’s tight. And your “su” has sat down.'),
       D('국숫집인데 앉아야지.','It’s a noodle shop. You’re meant to sit.')],
     nag:[O('천천히 하세요. 종이는 안 상해요.','Take your time. Paper keeps.')],
@@ -59,6 +59,14 @@ export const guests={
 }
 // Who comes, and in what order, depends on where the cart was put down.
 export const queues={gate:['keeper','wang','pyo','cop','okbun'],well:['washer','pyo','wang','cop','okbun'],window:['pyo','cop','wang','okbun']}
+
+// Round the stall on the side of the street, for whoever is on the wrong side of it.
+export const past=(c,a,[x,d])=>{
+  const side=c.x>0?-1:1,way=[[c.x+side*2.75,c.d-.8],[c.x+side*2.5,c.d+2.7]]
+  return a.d<c.d+1.2 && d>=c.d+1.2?way:a.d>=c.d+1.2 && d<c.d+1.2?way.reverse():[]
+}
+// Out of the carters’ yard by its gate, not through its wall.
+const gateOf=a=>a.x<-4.6 && a.d<0?[[-5.6,-6.3],[-3.4,-5.6]]:[]
 
 export class Service {
   constructor(ops,ids){
@@ -100,10 +108,10 @@ export class Service {
       if(g.s==='home'){
         // One at a time through the door that isn’t there.
         const before=this.list.slice(0,this.list.indexOf(g))
-        if(waiting<3 && free && before.every(h=>!['home','come','ask'].includes(h.s)) && !game.queue.length && (this.last??0)<=0){
+        if(waiting<3 && free && before.every(h=>!['home','come','ask'].includes(h.s)) && (this.last??0)<=0){
           go('come')
-          this.last=2.5
-          ops.send(a,[[front.x,front.d+.3],[front.x,front.d]],2.2,{leaving:false,pose:null})
+          this.last=1.2
+          ops.send(a,[...gateOf(a),...past(at,a,[front.x,front.d]),[front.x,front.d+.3],[front.x,front.d]],2.5,{leaving:false,pose:null})
         }
       }else if(g.s==='come'){
         if(!a.path?.length && distance(a,front)>1) ops.send(a,[[front.x,front.d]],2.2)
@@ -119,8 +127,8 @@ export class Service {
         a.eating=g.t>.5
         if(table[i] && g.t>.5) table[i]=null
         const [cue]=def.eat.filter((_,n)=>!ops.said('eat'+g.id+n)),n=def.eat.indexOf(cue)
-        if(cue && g.t>2.5+n*2) ops.chat('eat'+g.id+n,cue)
-        if(!cue && g.t>8 && !game.queue.length){
+        if(cue && g.t>1.8+n*1.6) ops.chat('eat'+g.id+n,cue)
+        if(!cue && g.t>5.5 && !game.queue.length){
           a.eating=false
           table[i]={code:'01000'}
           go('pay')

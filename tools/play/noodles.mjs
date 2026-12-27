@@ -25,6 +25,7 @@ export const actNoodles=choices=>`(g,b)=>{
   const talking=g.queue.length>0
   if(!will.listen && talking && Math.floor(g.clock*3)%2) plan.tap='KeyF'
   if(ops.goal) plan.face={...ops.goal,y:ops.goal.y??1}
+  else if(ops.regard) plan.face={y:1,...ops.regard}
   if(g.lesson){
     plan.go=null
     plan.interact=true
@@ -220,8 +221,7 @@ export const actNoodles=choices=>`(g,b)=>{
         if(a?.id==='pull'){plan.go=null;plan.face={x:19.3,d:53.1,y:1.2};plan.interact=!ops.spent;plan.back=ops.active}
         return false
       }
-      plan.go=p.d<54?{x:18.2,d:54.6}:p.d<57?{x:19.8,d:56}:{x:20.4,d:62}
-      if(p.d>=54 && p.d<58.4 && p.x<21) plan.go={x:21.4,d:58.4}
+      plan.go=p.d<54?{x:18.2,d:54.6}:p.d<58?{x:21.4,d:58.4}:{x:20.4,d:62}
       return false
     }
     plan.go=ops.goal

@@ -59,7 +59,7 @@ export const pencil={
           tele.eating=false
           upset(ops,['tele'],[[7.4,36.6],[8.2,38.95],[12.6,39.95],[16.2,39.95],[21.6,40.6]])
           upset(ops,['mess0','mess1','mess2','sarge'],[[9.4,42],[9.4,40.95],[12.6,39.95],[16.4,39.95],[21.4,41.4]])
-          ops.cart.place(18.2,51.4,.3)
+          ops.cart.place(...stray)
         },
         1.4,
         [M('通訳!筆談でもいい、誰かあの牛に説明しろ!','Interpreter! Write it down if you have to, but somebody explain it to that ox!')],
@@ -103,10 +103,10 @@ export const pencil={
       ops=>there(ops,'taesik') && (wait(ops,'taesik',8.35,36.1),true),
       1.4,
       [T('…내 연필이다.','…That’s my pencil.')],
-      1.2,
+      .7,
       ()=>{facts.ear=0;him.pose='hold';him.holding='pencil'},
       ()=>{him.still={x:8.35,d:36.1,yaw:2.4}},
-      2.2,
+      1.4,
       ...reading[facts.form](ops,him),
       ()=>{him.pose=him.holding=null;him.still={x:8.35,d:36.1,face:'player'}},
       [T('뒷문. 뛰지 마. 넌 아무것도 못 들었어.','The back door. Don’t run. You haven’t heard a thing.')],
@@ -126,9 +126,9 @@ const reading={
     1.2
   ],
   stroke:()=>[
-    2.2,
+    1.2,
     [M('通訳!あの電報、何日だ!','Interpreter! That wire, what day is it?')],
-    2.4,
+    2,
     [T('……','……'),T('…十三日です。','…The thirteenth, Sergeant.')],
     1,
     [M('十二じゃなかったか。','Wasn’t it the twelfth?'),T('…十三と、書いてあります。','…It says thirteen.')],
@@ -157,18 +157,20 @@ const veiled=(ops,a,b)=>sheets.some((s,i)=>{
   return x>s.a && x<s.b
 })
 export const plank=point(14.6,56.9)
-const beat0=[[16.4,41.8],[24,41.8],[24,48.2],[17,48.2]],beat1=[[24.2,51.4],[21.4,45],[16.6,51.4]]
+// The ox came in at one end of the washing and means to leave by the other.
+const stray=[24,51.4,-Math.PI/2]
+const beat0=[[16.4,41.8],[24,41.8],[24,48.2],[17,48.2]],beat1=[[16.8,51.4],[16.8,45.2],[20.6,45.2],[20.6,48.4]]
 export const out={
   enter(ops){
     const {facts}=ops,kids=facts.kids
     ops.seat=null
     stallUp(ops)
     facts.count=facts.turned||facts.form==='ten'?2:1
-    for(const id of ['mess0','sarge','tele']) wait(ops,id,...{mess0:[20.1,50.2,-1.1],sarge:[20.4,52.6,-1.9],tele:[17,53.6,1.1]}[id],{pose:id==='sarge'?null:'drag'})
-    ops.cart.place(18.2,51.4,.3)
+    for(const id of ['mess0','sarge','tele']) wait(ops,id,...{mess0:[22.7,50.35,-1.2],sarge:[24.6,50.2,-.9],tele:[21.3,50.3,.2]}[id],{pose:id==='sarge'?null:'drag'})
+    ops.cart.place(...stray)
     engage(ops,'wang')
-    Object.assign(ops.who('wang'),point(16.3,51.9))
-    wait(ops,'wang',16.3,51.9,'player',{seated:true})
+    Object.assign(ops.who('wang'),point(22.4,52.5))
+    wait(ops,'wang',22.4,52.5,'player',{seated:true})
     Object.assign(ops.who('lee'),point(17.2,40.6))
     wait(ops,'lee',17.2,40.6)
     for(const id of ['jeom','bau']) engage(ops,id)
@@ -298,7 +300,7 @@ function hunt(ops,dt){
     else if(h.see<.35) game.walk(a,goal,1.35,dt)
     else a.yaw+=clamp(Math.atan2(Math.sin(bearing(a,p)-a.yaw),Math.cos(bearing(a,p)-a.yaw)),-dt*2.4,dt*2.4),a.walk=0
     const gap=distance(a,p),faces=Math.cos(bearing(a,p)-a.yaw)
-    const sees=gap<9 && faces>(gap<2?-.2:.55) && !veiled(ops,a,p) && ops.field.visible(a,p,1.5,p.y-.2)
+    const sees=!facts.let && gap<9 && faces>(gap<2?-.2:.55) && !veiled(ops,a,p) && ops.field.visible(a,p,1.5,p.y-.2)
     h.see=clamp(h.see+(sees?dt*(p.crouch>.6?.5:1)*(1.5-gap/9):-dt*.5),0,1.1)
     most=Math.max(most,h.see)
     if(h.see>.4) ops.chat('hey',[C('おい。そこのそば屋。','Hey. Noodle man.'),D('들은 척하지 마.','You didn’t hear that.')])
@@ -323,11 +325,13 @@ function wrestle(ops,dt,input){
   ops.aim(a,'','Tear loose','Hold E and step back')
   if(!ops.offer('tear',a,'Tear loose',{time:1.1,pull:true,reach:2.4,front:-1,height:1.2})) return
   facts.torn=(facts.torn??0)+1
+  // Three times is a hobby. He has had his bowl and it was a good one.
+  if(facts.torn>2) facts.let=1
   game.emit('cloth',a)
   ops.hunt[facts.grab]={leg:0,see:-1.6-facts.torn}
   goes(ops,facts.grab,[[a.x+.8,a.d-1.2]],1)
   facts.grab=null
-  ops.talk([[C('……前掛け?','…An apron?'),D('앞치마는 값에서 깎자.','We’ll take the apron out of the profits.')],[C('……袖?','…A sleeve?'),D('소매도.','And the sleeve.')],[D('이러다 벗고 가겠다.','We’ll be going home naked at this rate.')]][Math.min(2,facts.torn-1)],true)
+  ops.talk([[C('……前掛け?','…An apron?'),D('앞치마는 값에서 깎자.','We’ll take the apron out of the profits.')],[C('……袖?','…A sleeve?'),D('소매도.','And the sleeve.')],[C('……もういい。そばはうまかった。','…Oh, go on. The noodles were good.'),D('이러다 벗고 가겠다.','One more and I’d have gone home naked.')]][Math.min(2,facts.torn-1)],true)
   ops.save()
 }
 
@@ -359,7 +363,7 @@ export const hill={
     ops.aim(null,'','','')
     if(!facts.tallied){
       if(!play(ops,'books',dt,[
-        2,
+        1.2,
         [D('자. 장부.','Right. The books.'),J('장부가 어디—','Where are the—'),D('여기.','In here.')],
         [D('어른 열한 그릇, 순사 하나 외상, 소 한 그릇.','Eleven grown-ups, one policeman on credit, one ox.'),J('소도 받았어?','You charged the ox?'),D('…소는 울타리로 냈지.','…The ox paid in fence.')],
         [...facts.kids?[D('애들 둘에 돌 하나.','Two children, one stone.')]:[D('냄새 두 사람. 공짜.','Two people for the smell. Free.')],D('빼기 밀가루, 멸치, 고추, 앞치마, 또 고추.','Less flour, anchovies, chili, apron, more chili.'),S('신발 두 켤레.','Two pairs of shoes.'),D('…빼기 신발 두 켤레.','…Less two pairs of shoes.')],
@@ -373,7 +377,7 @@ export const hill={
     if(!facts.split){
       if(!play(ops,'fourteen',dt,[
         [D('십사 전.','Fourteen jeon.')],
-        2.2,
+        1.8,
         [J('…하루 종일 해서?','…For the whole day?'),D('하루 만에!','In one day!'),D('십사 전이 어디야. 나는 평생 십사 전 벌어 본 적이 없어.','Fourteen! I’ve never made fourteen jeon in my life.')],
         [S('짚신은 다 팔았다. 육십 전.','I sold all my shoes. Sixty.'),D('……','……'),D('아저씨는 빠지세요.','You’re not in this.')],
         [D('일곱은 네 거. 일곱은 내 거.','Seven for you. Seven for me.')],
@@ -392,7 +396,7 @@ export const hill={
       if(!play(ops,'keep',dt,[
         [J('네가 맡아 둬. 돈은 네가 세잖아.','You hold on to it. You count the money.'),D('…그럼 이건 가게 돈이다. 내 돈 아니고.','…Then it’s the shop’s. Not mine.')],
         [D('전쟁이 문을 닫으면, 우리가 문을 열자.','If the war ever closes, we open.')],
-        1.8
+        1.2
       ])) return false
       facts.pocketed=1
       game.deeds.add('takings')
@@ -405,18 +409,18 @@ export const hill={
     if(facts.fetch===1 && there(ops,'taesik')) facts.fetch=2,facts.taken=1,goes(ops,'taesik',[[1,33.4],[3.2,37.2],[4,39.95],[7.4,39.95]],1.9)
     if(!clerk.walk && facts.fetch===2 && there(ops,'taesik')) clerk.hidden=true
     return play(ops,'last',dt,[
-      1.6,
+      .8,
       ()=>{lee.pose=null},
-      [S(...{gate:['문지기 영감이 순사들한테 반대쪽을 가리키더라. 재채기하면서.','The old gatekeeper sent them the wrong way. Sneezing.'],well:['빨래하던 아주머니가 순사들한테 반대쪽을 가리키더라. 단추 달라면서.','The washerwoman sent them the wrong way. Told them to sew on their own buttons.'],window:['표 서방이 순사들한테 반대쪽을 가리키더라. 입값은 받았다고.','That orderly sent them the wrong way. Said he’d been paid to keep his mouth shut.']}[facts.first??'gate']),
+      [S(...{gate:['문지기 영감이 순사들한테 반대쪽을 가리키더라. 재채기하면서.','The old gatekeeper sent them the wrong way. Sneezing.'],well:['빨래하던 아주머니가 순사들한테 반대쪽을 가리키더라. 단추 달라면서.','The washerwoman sent them the wrong way. Told them to sew on their own buttons.'],window:['표 서방이 순사들한테 반대쪽을 가리키더라. 입막음 값은 받았다고.','That orderly sent them the wrong way. Said he’d been paid to keep his mouth shut.']}[facts.first??'gate']),
         S('솥은 그 할머니가 끌고 갔다. 내일 또 온댔다고.','The old woman dragged the pot home. She says she told you she’d be back tomorrow.')],
-      1.4,
+      .8,
       [D('어. 저기 봐. 안경이 우리 간판 뗀다.','Hey. Look down there. Glasses is taking our sign.')],
       ()=>{ops.regard=point(3,32)},
-      4.2,
+      3.2,
       [D('…안 부수네. 들고 들어가는데?','…He’s not breaking it up. He’s carrying it in.'),J('…비 올까 봐 그런가 보지.','…Maybe he thinks it’ll rain.')],
-      1.6,
+      1.1,
       [D('이름을 못 정했다.','We never settled the name.'),J('저녁에 정하자며.','You said tonight.'),D('졸려. 내일 아침밥 당번 너다.','I’m sleepy. You’re on breakfast.'),J('어제도 나였다니까.','I did it yesterday.')],
-      2.4,
+      2,
       // All day long they held a knife, a ladle and ten bowls.
       [D('준서야.','Jun-seo.'),J('응.','Mm.'),D('네 손 말이야. 오늘 하루 종일…','Your hands. All day today, they…')],
       2.2,

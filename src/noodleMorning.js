@@ -2,10 +2,11 @@ import {clamp,distance,point} from './field.js'
 import {by,play} from './cues.js'
 import {pitches,town} from './marketTown.js'
 import {Kitchen,done} from './noodleKitchen.js'
-import {B,C,D,G,J,K,O,S,Service,queues} from './noodleGuests.js'
+import {B,C,D,G,J,K,O,S,Service,past,queues} from './noodleGuests.js'
 import {Knocks,tune} from './noodleWire.js'
-import {at,behind,engage,goes,has,helperAt,quiet,stallUp,there,wait} from './noodleCast.js'
+import {at,behind,engage,goes,has,helperAt,quiet,see,stallUp,there,wait} from './noodleCast.js'
 import {noodleStrokes} from './noodleStrokes.js'
+import {setOut} from './noodlePost.js'
 
 // ---- One: a pot, a cart and a gate --------------------------------------------
 const park=point(.35,-35.4)
@@ -183,8 +184,7 @@ export const sign={
   update(ops,dt,input){
     const {facts,game,kitchen}=ops,place=n=>kitchen.place(n),lee=ops.who('lee')
     const look=(name,title,hint='')=>{
-      ops.aim(place(name),'',title,hint)
-      ops.goal=place(name)
+      see(ops,place(name),title,hint)
     }
     if(!facts.lit){
       look('pot','Light the fire')
@@ -217,10 +217,11 @@ export const sign={
       }
       return false
     }
+    if((facts.cue?.onion??0)>=1 && !facts.tuned) shoeman(ops)
     if(!play(ops,'onion',dt,setting.onion)) return false
     if(!facts.tuned) return tuning(ops,dt,input),false
     if(!facts.named){
-      ops.aim(lee,'Dong-wook','Settle the name of the shop','')
+      see(ops,lee,'Settle the name of the shop','')
       if(!play(ops,'name',dt,[
         ...setting.price,
         [D('자. 간판. ‘동욱면옥’.','Right. The sign. “Dong-wook’s”.'),J('네가 안 만드는데.','You’re not cooking.'),D('‘만주제일면옥’.','“Finest Noodles in Manchuria”.'),J('첫날인데.','It’s our first day.'),D('그러니까 아직 아무도 못 이겼지.','So nobody’s beaten us yet.')],
@@ -233,7 +234,7 @@ export const sign={
     }
     if(!facts.written){
       facts.writing=1
-      ops.aim(point(at(ops).x,at(ops).d+.8),'','Write the sign','')
+      see(ops,point(at(ops).x,at(ops).d+.8),'Write the sign','')
       if(!ops.write('국수',noodleStrokes,'Write “noodles”',{wall:true,name:'국수  ·  Noodles'})){
         facts.strokes=game.lesson?.count??facts.strokes
         return false
@@ -245,7 +246,7 @@ export const sign={
     }
     if(!facts.hung){
       const rail={...point(at(ops).x,at(ops).d+1.2),y:1.7}
-      ops.aim(rail,'','Hang it up','')
+      see(ops,rail,'Hang it up','')
       if(!ops.offer('hang',rail,'Hang the sign',{time:1.1,reach:2.2,front:.2,height:1.4})) return false
       Object.assign(facts,{hung:1,writing:0})
       game.emit('wood',rail)
@@ -256,12 +257,17 @@ export const sign={
   },
   skip(ops){Object.assign(ops.facts,{set:1,lit:1,filled:1,fish:3,chops:6,chopped:1,tuned:1,named:1,written:1,hung:1,strokes:noodleStrokes.length,k:{roll:0,cuts:0,cut:0,pot:null,lifted:null,bowl:null,made:0},table:[null,null,null]})}
 }
+const shoeman=ops=>{
+  if(ops.facts.calling) return
+  ops.facts.calling=1
+  goes(ops,'mentor',[[at(ops).x-.5,at(ops).d+2.9]],2)
+}
 // The name of a village, as an iron finger would knock it.
 function tuning(ops,dt,input){
   const {facts,game,kitchen}=ops,board=kitchen.place('board')
-  ops.aim(board,'','Learn the sound of Spring Hollow','')
+  see(ops,board,'Learn the sound of Spring Hollow','')
   if(!play(ops,'tune',dt,[
-    ()=>{goes(ops,'mentor',[[at(ops).x-.5,at(ops).d+2.9]],2)},
+    ()=>{shoeman(ops)},
     ops=>there(ops,'mentor') && (wait(ops,'mentor',at(ops).x-.5,at(ops).d+2.9),true),
     [S('짚신 있소.','Shoes. Straw shoes.'),D('안 사요.','No, thank you.'),S('…고개 들지 말고 들어라.','…Keep your heads down and listen.')],
     [S('저쪽은 마을 이름을 가나로 친다. 샘골은 ‘사무’.','They send the names in kana. Spring Hollow goes over as “sa-mu”.')],
@@ -270,7 +276,7 @@ function tuning(ops,dt,input){
     [D('국―수. 국―수. 국―… 네―?','Nooo-dles, nooo-dles, nooo— yes?'),S('…종일 해라. 그거면 된다.','…Do that all day. That’ll do nicely.')]
   ])) return
   const knocks=ops.knocks??=new Knocks()
-  ops.aim(board,'','Knock it on the board','Hold E for long, tap for short:  ━ ● ━ ● ━   ━')
+  see(ops,board,'Knock it on the board','Hold E for long, tap for short:  ━ ● ━ ● ━   ━')
   if(!quiet(ops)) return
   const said=knocks.update(input,dt,1.15)
   if(knocks.struck) game.emit('knock',board),kitchen.knife=ops.clock
@@ -280,7 +286,7 @@ function tuning(ops,dt,input){
   const got=tune(said),right='-.-.--',near=got.length===6 && [...got].filter((c,i)=>c===right[i]).length>=5
   facts.tries=(facts.tries??0)+1
   if(got!==right && !near && facts.tries<4){
-    ops.talk([[D('그건 엿장수고.','That’s the toffee man.')],[D('그건 장례식이고.','That’s a funeral.')],[D('…비슷하다. 어디 비슷한진 모르겠는데.','…That’s close. I couldn’t tell you to what.')]][facts.tries-1])
+    ops.talk([[D('그건 엿장수고.','That’s the toffee man.')],[D('그건 장례식이고.','That’s a funeral.')],[D('…비슷하다. 뭐랑 비슷한진 모르겠는데.','…That’s close. I couldn’t tell you to what.')]][facts.tries-1])
     return
   }
   facts.tuned=1
@@ -326,8 +332,8 @@ const verdict=(ops,bowl)=>{
 export const first={
   enter(ops){
     engage(ops,'bong')
-    goes(ops,'bong',[[at(ops).x+1.2,at(ops).d+4]],1.5)
-    if(ops.facts.first==='gate') goes(ops,'bong',[[at(ops).x,at(ops).d+4]],1.5)
+    const c=at(ops)
+    goes(ops,'bong',[...past(c,ops.who('bong'),[c.x,c.d+4]),[c.x,c.d+4]],1.6)
     ops.facts.guest=null
   },
   resume(ops){
@@ -346,7 +352,7 @@ export const first={
     bong.eating=!!facts.bowls && facts.guest?.s==='on' && (!quiet(ops) || facts.good>=2 || facts.bowls>=4)
     if(facts.good>=2 || facts.bowls>=4) return children(ops,dt)
     const on=seat(ops,service,'bong')
-    ops.aim(kitchen.place(k.bowl?'bowl':k.lifted?'bowl':k.pot?'pot':'board'),'',!facts.bowls?'Make the first bowl':'Make her another','')
+    see(ops,kitchen.place(k.bowl?'bowl':k.lifted?'bowl':k.pot?'pot':'board'),!facts.bowls?'Make the first bowl':'Make her another','')
     if(!on) ops.once('comes',[D('손님이다. 웃어. …그만 웃어.','Customer. Smile. …Stop smiling.')])
     else if(!play(ops,'order',dt,[[B('국수 하나 줘 봐. 문 여는 집은 한 번은 먹어 봐야지.','One bowl. When a place opens I like to have tried it once.'),D('첫 손님이십니다!','You’re our very first customer!'),B('마지막일지도 모르지.','Maybe your last.')]])){}
     // She has been boiling water for sixty years and can’t watch this.
@@ -389,10 +395,10 @@ function children(ops,dt){
   const {facts,game,kitchen,service}=ops,{k}=facts,jeom=ops.who('jeom'),bau=ops.who('bau'),{x,d}=at(ops)
   const lee=ops.who('lee'),spot=point(x-1.75,d+1.2)
   if(!facts.asked){
-    ops.aim(kitchen.place('board'),'','Get the next pot ready','')
+    see(ops,kitchen.place('board'),'Get the next pot ready','')
     if(!facts.called){
       facts.called=1
-      for(const [id,u] of [['jeom',0],['bau',-.8]]) engage(ops,id),goes(ops,id,[[spot.x+u,spot.d+1.6],[spot.x+u*.7,spot.d+u*-.3]],2.4)
+      for(const [id,u] of [['jeom',0],['bau',-.8]]) engage(ops,id),goes(ops,id,[...past(at(ops),ops.who(id),[spot.x,spot.d+1.6]),[spot.x+u,spot.d+1.6],[spot.x+u*.7,spot.d+u*-.3]],2.4)
     }
     kitchen.work(dt,{})
     if(there(ops,'jeom')) wait(ops,'jeom',spot.x,spot.d)
@@ -404,12 +410,14 @@ function children(ops,dt){
     return false
   }
   if(facts.kids===undefined){
-    ops.aim(k.bowl?{...jeom,y:1.1}:kitchen.place('board'),'','Two children, no money','Give them a bowl, or tell them the price')
+    see(ops,k.bowl?{...jeom,y:1.1}:kitchen.place('board'),'Two children, no money','Give them a bowl, or tell them the price')
     const busy=!quiet(ops)
-    const act=kitchen.work(dt,{guests:busy?[]:[{i:'jeom',label:'Give it to them',who:{x:jeom.x,d:jeom.d,y:1}}]})
+    // Looking her in the face is not looking at the dough underneath it.
+    const facing=!k.bowl && !busy && !ops.active && ops.gaze(jeom,1.1)>.95
+    const act=kitchen.work(dt,{only:facing?[]:undefined,guests:busy?[]:[{i:'jeom',label:'Give it to them',who:{x:jeom.x,d:jeom.d,y:1}}]})
     const t=ops.elapsed('hungry',dt)
     if(t>14) ops.chat('brother',[G('바우는 말을 안 해요. 배고프면 더 안 해요.','Bau doesn’t talk. When he’s hungry he doesn’t talk even more.')])
-    const shoo=!k.bowl && !busy && ops.gaze({...jeom,x:jeom.x},1.1)>.93 && ops.offer('price',jeom,'“It’s five jeon.”',{reach:3.6,front:.2,height:1.1})
+    const shoo=!k.bowl && !busy && (facing || ops.fired==='price') && ops.offer('price',jeom,'“It’s five jeon.”',{reach:3.6,front:.2,height:1.1})
     if(act?.did==='give'){
       facts.kids=1
       game.deeds.add('fedKids')
@@ -426,7 +434,7 @@ function children(ops,dt){
     ops.save()
     return false
   }
-  ops.aim(lee,'Dong-wook','','')
+  see(ops,lee,'','')
   if(!quiet(ops)) return false
   if(!facts.kidsGone){
     facts.kidsGone=1
@@ -446,7 +454,7 @@ function children(ops,dt){
     g.s='off'
     Object.assign(bong,{still:null,seated:false,lift:0})
     ops.talk([B('내일 또 올게.','I’ll be back tomorrow.'),D('…내일은요…','…Tomorrow, we…'),J('네. 오세요.','Yes. Please do.')])
-    goes(ops,'bong',[[town.porch.x-.6,town.porch.d]],1.3)
+    goes(ops,'bong',[...past(at(ops),bong,[0,town.porch.d]),[town.porch.x-.6,town.porch.d]],1.3)
     engage(ops,'bong',false)
   }
   return quiet(ops)
@@ -471,9 +479,9 @@ export const rush={
   update(ops,dt){
     const {facts,kitchen,service}=ops,{k}=facts
     kitchen.boil(dt)
-    service.update(dt,id=>{engage(ops,id,false);goes(ops,id,homes[id],1.9)})
+    service.update(dt,id=>{engage(ops,id,false);goes(ops,id,[...past(at(ops),ops.who(id),homes[id][0]),...homes[id]],1.9)})
     const n=service.open,waiting=service.hungry
-    ops.aim(k.bowl && waiting[0]?{...waiting[0].who,y:1.3}:kitchen.place(k.bowl||k.lifted?'bowl':k.pot?'pot':'board'),'',n>1?'Feed them, the way they asked':n?'Make it the way they asked':'Get the next pot ready','')
+    see(ops,k.bowl && waiting[0]?{...waiting[0].who,y:1.3}:kitchen.place(k.bowl||k.lifted?'bowl':k.pot?'pot':'board'),n>1?'Feed them, the way they asked':n?'Make it the way they asked':'Get the next pot ready','')
     const spill=k.spills??0
     if(spill>(facts.spilt??0)){
       facts.spilt=spill
@@ -487,11 +495,13 @@ export const rush={
       facts.fedLee=(facts.fedLee??0)+1
       ops.talk([[D('나? …먹어 보고 알려 줄게.','Me? …I’ll have to test it.'),D('손님한테는 비밀인데, 맛있다.','Don’t tell the customers. It’s good.')],[D('또? 사장이 다 먹으면 뭐가 남아.','Another? If the boss eats it all, what’s left?')]][Math.min(1,facts.fedLee-1)],true)
     }
+    // The last customer of the day has been smelling this since dawn.
+    if(service.over && !facts.setout) facts.setout=1,setOut(ops)
     if(!service.over || !quiet(ops)) return false
     return play(ops,'sum',dt,[
       [facts.first==='well'?D('말 열 마리, 셔츠 열 벌… 밥 먹을 손님이 열이네.','Ten horses, ten shirts… that’s ten customers.'):D('말이 열이면 사람도 열이고… 손님이 열이네.','Ten horses means ten men… that’s ten customers.'),J('빈 달구지 여섯.','Six empty carts.'),D('그건 손님 아니잖아.','Those aren’t customers.'),J('올 때는 안 비었대.','They won’t come back empty.')],
-      1.2,
-      [J('어디로 가는지만 모르네.','We only don’t know where.'),D('…내일 아침밥 당번 너지?','…Is breakfast your turn tomorrow?'),J('어제 내가 했잖아.','I did it yesterday.'),D('그랬나. 그럼 내일도 네가 잘하겠네.','Did you? Then you’ll be in practice.')]
+      .8,
+      [J('어디로 가는지만 모르네.','All we don’t know is where.'),D('…내일 아침밥 당번 너지?','…Is breakfast your turn tomorrow?'),J('어제 내가 했잖아.','I did it yesterday.'),D('그랬나. 그럼 내일도 네가 잘하겠네.','Did you? Then you’ll be in practice.')]
     ])
   },
   leave(ops){ops.game.held=null},
