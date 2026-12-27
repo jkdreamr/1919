@@ -1100,8 +1100,9 @@ function hud(dt){
     if(!aim && game.exposedAtCover) action='Exposed  ·  Right mouse to peek'
   }
   if(!action && !waiting && !game.reload && !p.jump && !p.slide && p.crouch<.1){
-    // Nobody is told to climb away from the work in front of him.
-    const landing=game.vaultLanding(p.yaw),work=game.ops?.goal
+    // Nobody is told to climb away from the work in front of him, nor to climb
+    // the bed he is sitting beside. In a quiet scene he has to walk up to it.
+    const landing=(game.fighting || !game.ops || keys.has('KeyW')) && game.vaultLanding(p.yaw),work=game.ops?.goal
     if(landing && !(work && distance(p,work)<3.3 && distance(landing,work)>distance(p,work)-.6)) action='Space  ·  Vault'
   }
   if(game.choosing) action='Send the courier\n[1]  Find Father        [2]  Tell Min-jae’s mother'
