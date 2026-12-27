@@ -164,6 +164,7 @@ export class Chapter extends Battle {
     this.earlyCrossings=0
     this.helpTime=0
     this.valley=checkpoint?.valley
+    this.raid=checkpoint?.raid
   }
   // Everything to hand to the next chapter.
   get remembered(){return [...this.invited,...this.deeds]}
@@ -346,10 +347,11 @@ export class Mission extends Chapter {
   get saved(){
     const position=this.vault?.to||this.p
     const save={index:this.index,stage:this.stage,pose:[position.x,position.d,this.p.yaw,this.p.pitch],invited:[...this.invited]}
-    if(this.index<4) Object.assign(save,{v:2,step:this.objective.event})
+    if(this.index<4 || this.ops) Object.assign(save,{v:2,step:this.objective.event})
     if(this.deeds.size) save.deeds=[...this.deeds]
     if(this.destination) save.destination=this.destination
     if(this.valley) save.valley=this.valley
+    if(this.raid) save.raid=this.raid
     if(this.savedFighter) save.savedFighter=true
     if(this.leeAt) save.leeAt=this.leeAt
     if(this.warned) save.warned=true
@@ -959,7 +961,8 @@ export class Mission extends Chapter {
     Object.assign(this.tags.sister,{x,d,speed:3.65,dest:fenceFinish,waypoint:null})
   }
   supperSeat(person){
-    return point(person===this.tags.lee?-.8:-3.3,39.2)
+    const {x,d}=stepOf(4,'rest')
+    return point(x+(person===this.tags.lee?1:-1.5),d+1.2)
   }
   event(id,restore){
     const t=this.tags
@@ -1435,7 +1438,7 @@ export class Mission extends Chapter {
     if(this.done||this.p.hp<=0) return
     if(this.lesson){
       if(this.lesson.update(dt,input.interact)) this.emit('chalk')
-      if(this.lesson.finale){
+      if(this.lesson.finale || this.lesson.name){
         if(this.lesson.finished) this.lesson=null
       }else if(this.lesson.finished||this.pursuit){
         this.lesson=null
@@ -1496,7 +1499,7 @@ export class Mission extends Chapter {
     // available throughout both exchanges.
     if(this.complete && ['aid','escort'].includes(this.objective.event)) input=idle
     if(this.company && !this.locked) input=this.company.steer(input)
-    super.tick(dt,this.locked?idle:input)
+    super.tick(dt,this.locked?idle:this.ops?.steer(input)??input)
     if(this.p.hp>0) this.ops?.update(dt,input)
     if(this.roadHold!=null && this.round>=2) this.holdRoad(dt)
     if(this.rearPatrol) this.updateRearPatrol()

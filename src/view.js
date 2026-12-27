@@ -10,6 +10,7 @@ import {campBeat,campActing} from './acting.js'
 import {build,alarmBell,sidearm} from './world.js'
 import {packetHook} from './prisonYard.js'
 import {PropArt,lightLamps} from './propArt.js'
+import {Season} from './season.js'
 import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol,uploadCastTextures} from './cast.js'
 import {weaponShader} from './heldWeapons.js'
 import {bearing,chestDrop,clamp,distance,random,rifleHeight,seatedDrop} from './field.js'
@@ -496,7 +497,7 @@ export class View {
       this.pouchGlow=this.art.glow(1.8,.16,2.25,.79,0xffb171,.38)
       this.bury=burial(this.scene,this.tex)
     }
-    this.props=[2,4,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art.glow.bind(this.art)):null
+    this.props=[2,4,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
     // Missions place their objects after the map has been built.
     this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
     this.small=propArt(this.scene,this.art,this.field)
@@ -510,6 +511,7 @@ export class View {
     this.scene.environmentRotation.y=Math.PI/2+(this.art.sky?.rotation.y??.12)
     this.scene.environmentIntensity=this.hud.environmentIntensity=index===0?.36:.48
     this.bounce.intensity=index===2?.86:1.21
+    this.season=index===4?new Season(this.scene):null
     this.actors=new Map()
     this.ground=grounding(this.scene,this.index)
     // A Breakthrough restart keeps the same roster with new actor objects.
@@ -896,7 +898,7 @@ export class View {
         this.scatter({x:f.x,d:f.d,y:f.y+f.size*.7},4,1.5,true)
       }
     }
-    this.air.update(dt,p,rain,this.art.evening.value)
+    this.air.update(dt,p,rain,this.art.evening.value||this.art.night.value>.4)
     const pose=this.fragmentPose
     let count=0
     for(const e of this.effects){
@@ -1086,6 +1088,7 @@ export class View {
       this.firstReserve=game.people.length+7
       // The pass has its own reinforcement schedule, independent of legacy waves.
       if(game.mountain && game.stage<9) this.castQueue.push(...Array(20).fill('enemy'))
+      if(game.ops) this.castQueue.push(...Array(game.ops.plan.reserves??4).fill('enemy'))
       const upcoming=game.mountain?[]:game.chapter.steps.slice(game.stage)
       for(const [i,step] of upcoming.entries()){
         if(game.front && i && !game.front.barricades){
@@ -1104,7 +1107,7 @@ export class View {
     const until=performance.now()+28
     // Spread the opening squad across loading frames too. The evacuee
     // without a story tag still follows the normal distance selection.
-    if(game.front || game.mountain){
+    if(game.front || game.mountain || game.ops){
       for(const a of game.people){
         if((!a.side && !a.story) || !a.hp || this.preparedModels.has(a.seed) || this.replayCast.has(a.seed)) continue
         this.prepareModel(a)
@@ -1296,7 +1299,7 @@ export class View {
       const breakfast=game.index===0 && !game.menuBackdrop &&
         (a===game.tags.mother && !game.past('walk') || a===game.tags.sister && !game.past('meal'))
       const supper=game.complete && game.objective?.event==='rest' && (a===game.tags.lee||a===game.tags.mentor) && !a.dest
-      const eating=!!(breakfast||supper)
+      const eating=!!(breakfast||supper||a.eating)
       const eyeLevel=(['sister','child'].includes(a.role)?1.13:1.54)-(eating?seatedDrop(a):0)
       const tracking=a.hp && (a.target===p || a.pursuing && a.seesPlayer || a.fire && a.shotTarget?.part)
       let lookPitch=0
@@ -1320,9 +1323,9 @@ export class View {
         (game.index===2 && a===game.tags.cell3) ||
         (game.index===1 && game.panic!==undefined && !a.side && a.role!=='enemy') ||
         (game.index===6 && a===game.tags.bereaved && !a.seated) ||
-        (a===game.tags.lee && game.stage===3 && game.index===4)
+        a.afraid
       const smiling=(game.index===0 && (a===game.tags.sister || a===game.tags.mother)) ||
-        (game.index===4 && a===game.tags.lee && (!game.stage && !game.complete || supper))
+        (game.index===4 && a===game.tags.lee && supper) || a.glad
       const ease=1-Math.exp(-dt*5)
       const fear=frightened?1:Math.max(a.duck||0,(a.side && a.mind?.pressure || 0)*.65)
       a.fear=(a.fear||0)*(1-ease)+(a.hp?fear*ease:0)
@@ -1572,7 +1575,8 @@ export class View {
     const event=game.objective?.event
     const meal=game.complete && (event==='rest'||game.index===0&&event==='meal')
     let kind=game.kind
-    if(game.signalTime && !game.canWhistle) kind=game.front.prop
+    if(game.held) kind=game.held.kind??game.held
+    else if(game.signalTime && !game.canWhistle) kind=game.front.prop
     else if(game.helpTime) kind=game.bonus?.bell?'answer':'aid'
     else if(meal) kind='meal'
     else if(event==='fence' && game.complete) kind='fence'
@@ -2012,7 +2016,8 @@ export class View {
     // The cut to dusk also applies to a restored checkpoint and the return
     // from the memory. This same map hosts daytime combat and Front Lines.
     const evening=this.index===6 && (game.objective?.event==='remember'||!!game.sit)
-    this.art.animate(t,p,dt,game.clock,evening)
+    const facts=game.ops?.facts
+    this.art.animate(t,p,dt,game.clock,evening,facts?.night??0,facts?.dawn??0)
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
     const rain=this.art.wetness.value
@@ -2069,6 +2074,7 @@ export class View {
     }
     if(this.art.sun.shadow.needsUpdate) this.renderer.shadowMap.needsUpdate=true
     this.props?.update(game,dt,t)
+    this.season?.update(game,p,dt,this.options.still)
     this.objects.sync(game.clock,this.warmBattle?null:p)
     this.small.sync(game.clock)
     this.scarecrows.sync(game.people,this.field,game.clock,this.options.still)
@@ -2111,6 +2117,7 @@ export class View {
     this.key.position.setLength(2.4).applyQuaternion(c.quaternion.clone().invert())
     this.hud.environmentRotation.set(-c.rotation.x,this.scene.environmentRotation.y-c.rotation.y,-c.rotation.z,'XYZ')
     this.key.intensity=this.art.sun.intensity*(this.index===0 && p.d<4?.54:.82)
+    this.bounce.intensity=(this.index===2?.86:1.21)*(1-.84*this.art.night.value)*(1-.4*this.art.dawn.value)
     if(this.warmBattle && game.index>=4) this.drawHands('short',game,t)
     if(!menu) this.held(game,t)
     this.warmBattle=false

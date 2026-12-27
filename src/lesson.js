@@ -15,9 +15,11 @@ const mina=[...strokes.slice(0,4),
   ...strokes.slice(6)]
 
 export class Lesson {
-  constructor(finale=false){
+  // custom: {paths,title,name} writes somebody else's name on the same slate.
+  constructor(finale=false,custom){
     this.finale=finale
-    this.paths=finale?mina:strokes
+    Object.assign(this,custom)
+    this.paths??=finale?mina:strokes
     this.count=0
     this.age=0
     this.last=-1

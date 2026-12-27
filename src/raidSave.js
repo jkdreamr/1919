@@ -5,7 +5,7 @@ export const version=2
 // new raid that tells the same piece of the story.
 const old=[0,1,1,1,2,3,3]
 
-export const raidSave=(game,elapsed=game.checkpointTime)=>({opening:true,version,stage:game.stage,elapsed,
+export const raidSave=(game,elapsed=game.checkpointTime)=>({opening:true,version,part:game.part,stage:game.stage,elapsed,carry:game.carry,
   splits:game.splits.map(({world,...split})=>split),world:game.saved})
 
 // Read whatever an earlier visit left behind. Anything that can't be
@@ -20,5 +20,5 @@ export function readRaidSave(save){
   }
   if(!raid.steps[save.stage] || save.splits.length!==save.stage) return null
   const world=save.world?.version===version && save.world.stage===save.stage?save.world:undefined
-  return {...save,elapsed,world}
+  return {...save,part:['road','rest'].includes(save.part)?save.part:undefined,elapsed,world}
 }

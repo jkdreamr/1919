@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {distance} from './field.js'
+import {OxArt} from './oxcart.js'
 
 // Draws the things an operation can open, break or push. The state comes from
 // objects.js every frame, so a door on screen can't disagree with the one the
@@ -56,9 +57,47 @@ const looks={
   grate:{parts:t=>grate(Math.max(t.w,t.l),2),swing:0,aside:true}
 }
 
+// Small things that belong to a moment. They stop nothing and are never saved,
+// because the scene that needs them puts them down again.
+const mark=0x5e6b78,rice=0xeee6d2,clayware=0x6b5a49,brown=0x5a4130
+const print=(x,d,w,l,yaw=0,heel=false)=>{
+  const side=l*.31
+  return [[x+side*Math.sin(yaw),.006,d+side*Math.cos(yaw),w,.012,l*.6,mark,yaw],
+    [x-side*Math.sin(yaw),.006,d-side*Math.cos(yaw),w*.82,.012,l*.32,heel?0x465260:mark,yaw]]
+}
+const vessel=(x,y,d,r,h,color,fill)=>[
+  [x,y+h*.42,d,r*1.5,h*.85,0,color,0,0,0,14],[x,y+h*.8,d,r*2,h*.4,0,color,0,0,0,14],
+  ...(fill?[[x,y+h*.99,d,r*1.78,h*.12,0,fill,0,0,0,14]]:[[x,y+h*.985,d,r*1.72,.006,0,0x3a2d24,0,0,0,14]])]
+const small={
+  bowl:()=>vessel(0,0,0,.075,.075,0xcabfa6),
+  rice:()=>[...vessel(0,0,0,.075,.075,0xcabfa6,rice),[0,.088,0,.09,.03,0,rice,0,0,0,10]],
+  stack:()=>[0,1,2,3,4].flatMap(i=>vessel(.006*(i%2),i*.042,0,.075,.075,i%2?0xc2b699:0xcabfa6)),
+  gourd:()=>vessel(0,0,0,.11,.09,0xb8924f,0x8fa3a6),
+  tub:()=>[[0,.17,0,.74,.34,0,oak,0,0,0,18],[0,.3,0,.77,.035,0,black,0,0,0,18],[0,.337,0,.68,.01,0,0x7b8a8d,0,0,0,18]],
+  sack:()=>[[0,.24,0,.46,.46,.34,0xa9946c,.2],[0,.5,0,.2,.1,.18,0x9a855f,.2],[0,.47,0,.23,.03,.21,0x6e5b3c,.2]],
+  slack:()=>[[0,.07,0,.5,.13,.4,0xa9946c,.4],[.12,.13,.02,.26,.07,.2,0x9a855f,.8]],
+  book:()=>[[-.075,.012,0,.15,.02,.23,0xe9dfc4,0,0,.05],[.075,.012,0,.15,.02,.23,0xe4d9bb,0,0,-.05],[0,.003,0,.32,.008,.25,0x33465a]],
+  paper:()=>[[0,.006,0,.2,.006,.28,0xe9dfc4,.2]],
+  board:()=>[[0,1.18,0,1.5,.84,.05,0x26302b],[0,1.62,0,1.6,.07,.08,oak],[0,.74,0,1.6,.07,.1,oak],
+    [-.72,.62,-.1,.07,1.24,.07,dark,0,.12],[.72,.62,-.1,.07,1.24,.07,dark,0,.12]],
+  table:()=>[[0,.27,0,.74,.045,.52,0x6d3b27],[-.31,.13,.2,.05,.26,.05,0x55301f],[.31,.13,.2,.05,.26,.05,0x55301f],
+    [-.31,.13,-.2,.05,.26,.05,0x55301f],[.31,.13,-.2,.05,.26,.05,0x55301f]],
+  stool:()=>[[0,.2,0,.36,.4,0,0x7a5a3c,0,0,0,9],[0,.402,0,.33,.008,0,0xb28a5a,0,0,0,9]],
+  stick:()=>[[0,.03,0,.035,1.35,0,brown,0,Math.PI/2,0,7]],
+  bedroll:()=>[[0,.11,0,.22,1.05,0,0x7c7a68,0,0,Math.PI/2,12],[-.3,.11,0,.235,.05,0,brown,0,0,Math.PI/2,12],[.3,.11,0,.235,.05,0,brown,0,0,Math.PI/2,12]],
+  // Two turns, and one toward the person who has to open it.
+  knot:()=>[[0,0,0,.13,.035,.13,0xc2a878],[0,.045,0,.13,.035,.13,0xb79c6b],[.02,.02,.08,.05,.1,.05,0xccb385,.5],[.1,-.05,.09,.03,.2,.03,0xc2a878,0,0,.6]],
+  light:()=>[],
+  runner:()=>[-2.1,-.7,.7,2.1].flatMap((d,i)=>print(i%2?.12:-.12,d,.09,.25,i%2?.1:-.1)),
+  hobble:()=>[-1.5,-.5,.5,1.5].flatMap((d,i)=>[...print(.1,d,.09,.25,.12),[-.16,.006,d+.3,.07,.012,.62,mark,.05*i]]),
+  boots:()=>[-.95,-.32,.34,.97].flatMap((x,k)=>[-1.6,-.5,.6,1.7].flatMap((d,i)=>print(x+(i%2?.12:-.12),d+.23*k,.115,.3,i%2?.09:-.09,true))),
+  fall:()=>[[0,.006,0,.62,.012,1.25,mark,.5],[.42,.006,.4,.2,.012,.42,mark,1.1],...print(-.5,-.7,.09,.25,.2),[.1,.007,.1,.34,.013,.7,0x4d5964,.5]]
+}
+
 export class PropArt {
-  constructor(scene,field,tex,glow){
-    Object.assign(this,{scene,field,glow,things:new Map(),shared:new Map(),lanterns:[]})
+  constructor(scene,field,tex,art){
+    Object.assign(this,{scene,field,things:new Map(),shared:new Map(),lanterns:[]})
+    this.glow=art.glow.bind(art)
     this.wood=new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null})
     this.metal=new T.MeshPhongMaterial({vertexColors:true,specular:0x55504a,shininess:26})
     // Two lanterns can throw light at once. The rest only show their flame.
@@ -121,6 +160,39 @@ export class PropArt {
       }
     }
     this.carryLanterns(game,t)
+    this.scatter(game,t)
+    if(game.ops?.cart) (this.wagon??=new OxArt(this.scene)).update(game.ops.cart,this.field,t,game.still)
+  }
+  scatter(game,t){
+    const decor=game.ops?.decor
+    this.decor??=new Map()
+    for(const [id,item] of this.decor) if(!decor?.has(id) || decor.get(id).look!==item.look){
+      this.scene.remove(item.mesh)
+      if(item.halo) item.halo.visible=false
+      this.decor.delete(id)
+    }
+    for(const [id,it] of decor??[]){
+      let item=this.decor.get(id)
+      if(!item){
+        if(!this.shared.has(it.look)) this.shared.set(it.look,small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
+        const mesh=new T.Mesh(this.shared.get(it.look),this.wood)
+        mesh.castShadow=!['runner','hobble','boots','fall','paper'].includes(it.look)
+        mesh.receiveShadow=true
+        this.scene.add(mesh)
+        item={mesh,look:it.look}
+        if(it.look==='light') item.halo=this.glow(0,0,0,it.size??2.2,0xffb765,.8)
+        this.decor.set(id,item)
+      }
+      const {mesh,halo}=item
+      mesh.position.set(it.x,this.field.ground(it)+it.y,-it.d)
+      mesh.rotation.y=-it.yaw
+      mesh.visible=!it.hidden && distance(it,game.p)<70
+      if(halo){
+        halo.visible=!it.hidden
+        halo.position.copy(mesh.position)
+        halo.material.opacity=.8+.1*Math.sin(t*7+it.x)
+      }
+    }
   }
   carryLanterns(game,t){
     const {p}=game
