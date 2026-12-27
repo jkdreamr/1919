@@ -50,7 +50,7 @@ const buyers=[
   ]},
   {id:'oldman',role:'man',x:1.9,d:-7.4,yaw:-1.4,seed:141,say:()=>[
     W('눈이 어두워. 이따 큰 소리로 읽어라.','My eyes are gone. Read it out loud, later.'),
-    J('제가 안 읽어요. 서 선생님이 읽으세요.','I’m not the one reading. Mr. Seo is.')
+    J('제가 안 읽어요. 서 선생님이 읽으세요.','I’m not the one reading. Mr Seo is.')
   ]},
   {id:'student',role:'man',x:-2.4,d:-5.6,yaw:1.9,seed:33,say:({game})=>game.deeds.has('cleanPrint')?[
     line('Student')('글자가 하나도 안 뭉개졌네.','Not one smudged letter.'),
@@ -385,8 +385,8 @@ const beats={...streets,
       }
       if(met && speaking(ops,'Tae-sik')) look(ops,'taesik',p,dt)
       else look(ops,'taesik',table,dt)
-      ops.aim(met?names.length?closest(ops,names.map(id=>ops.who(id))):pulpit:taesik,met?names.length?'Written down':'Mr. Seo':'Tae-sik',
-        met && names.length?'They are in his notebook. Send them home':met?'Find Mr. Seo at the well':'See what Tae-sik is writing',
+      ops.aim(met?names.length?closest(ops,names.map(id=>ops.who(id))):pulpit:taesik,met?names.length?'Written down':'Mr Seo':'Tae-sik',
+        met && names.length?'They are in his notebook. Send them home':met?'Find Mr Seo at the well':'See what Tae-sik is writing',
         met && names.length?names.length+(names.length>1?' names':' name')+' on the page':'')
       if(met && !facts.ink && ops.offer('ink',table,'Knock over the ink',{reach:1.9,height:.8,front:.5})){
         facts.ink=1

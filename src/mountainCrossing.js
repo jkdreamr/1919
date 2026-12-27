@@ -96,7 +96,7 @@ export const crossingPhases=[
       if(step==='letter') return g.mark(g.tags.namIl,'Nam-il wants you to hold something','He won’t say what it is')
       if(step==='hide') return g.mark(g.now.nook,'Get off the path and keep still',g.wary>.3?'Lower. Don’t move':'They’re coming along the crest')
       if(step==='climb') return g.markPath('Get the wounded along the ridge','',14,20.6)
-      g.markPath('Reach the bridge before the column does','',18)
+      g.markPath('Reach the bridge before the soldiers do','',18)
     },
     action(g){
       const {step}=g.now

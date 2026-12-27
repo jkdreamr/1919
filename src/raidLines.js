@@ -46,7 +46,7 @@ export const lines={
   caught:'Dong-wook|잡았다! 명령서 챙겨!|Got him! Grab the orders!',
   passed:'Dong-wook|저놈이 봉투를 주웠어! 막아!|That one’s picked up the packet! Stop him!',
   delivered:'Dong-wook|전령이 초소에 들어갔다. 이제 놈들도 다 알아.|The messenger’s inside their post. Now they all have the orders.',
-  read:'Dong-wook|본대가 남쪽 길로 온대! 그런데 성호 형님은 아직 북쪽에 있어!|The main column’s taking the south road! And Seong-ho’s still up north!',
+  read:'Dong-wook|본대가 남쪽 길로 온대! 그런데 성호 형님은 아직 북쪽에 있어!|Their main column’s taking the south road! And Seong-ho’s still up north!',
   bell:'Nam-il|종을 쳐. 두 번이면 철수야.|Ring the bell. Twice means fall back.',
 
   heard:'Seong-ho|종소리다! 둘씩 물러나! 뛰지 말고 번갈아!|That’s the bell! Fall back in pairs! Don’t run, take turns!',

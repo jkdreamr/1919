@@ -275,7 +275,7 @@ export const partingPhases=[
       const {step,served,who}=g.now
       if(step==='water') g.mark(jar,'It was his turn')
       else if(step==='fire') g.mark(hearth,'It was his turn')
-      else if(step==='boil') g.mark(hearth,'',g.deeds.has('takings')?'Let it come up three times':'')
+      else if(step==='boil') g.mark(hearth,'',g.deeds.has('takings')?'Let it boil up three times':'')
       else if(step==='serve'){
         const next=who.filter(tag=>!served.includes(tag) && !g.tags[tag].dest && !g.tags[tag].hidden).map(tag=>g.tags[tag]).sort((a,b)=>distance(a,g.p)-distance(b,g.p))[0]
         g.mark(next??hearth,'',served.length?'':'Ten bowls')
