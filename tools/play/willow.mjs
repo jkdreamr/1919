@@ -70,8 +70,8 @@ function hands(g,b,o){
     if(p.x>9.4 && p.d>73) plan.crouch=true
     const next=['bonggu','buni','geumsun'].find(name=>facts.shutter && !facts.saved.includes(name))
     if(next && !facts.lift){
-      Object.assign(plan,{go:at(12,74.2),near:.5})
-      if(gap(plan.go)<1.4) plan.face=who(next)
+      Object.assign(plan,{go:gap(at(12,74.2))>.8?at(12,74.2):null,near:.5})
+      if(!plan.go) plan.face=who(next)
       if(a?.id?.startsWith('lift-')) done=press()
     }
   }
