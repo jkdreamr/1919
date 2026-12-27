@@ -394,6 +394,10 @@ const renamed={
   2:{listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
   3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'}
 }
+const halfway={
+  4:['roster','range','lure','light','hens','register','lane','flight'],
+  7:['grove']
+}
 export function stageOf(save,index=save?.index){
   const steps=chapters[index]?.steps
   if(!steps || !save) return 0
@@ -403,6 +407,9 @@ export function stageOf(save,index=save?.index){
   const find=name=>steps.findIndex(step=>step.event===name)
   const later=renamed[index]?.[event]
   const named=event?Math.max(find(event),later?find(later):-1):-1
-  if(named>=0) return named
-  return steps[save.stage]?save.stage:-1
+  let stage=named>=0?named:steps[save.stage]?save.stage:-1
+  // Halfway through something, with nothing left that says how it stood: that
+  // evening is told again from where it began.
+  if(!save.field) while(stage>0 && halfway[index]?.includes(steps[stage].event)) stage--
+  return stage
 }

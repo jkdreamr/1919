@@ -807,7 +807,9 @@ export function lighting(renderer,camera){
         draw('blur',output)
         input=output
       }
-      // A new scene is metered afresh for its first few frames.
+      // A new scene is metered afresh for its first few frames, and so is one
+      // that went on for a while without being drawn.
+      if(clock-lastClock>2) settled=0
       const step=settled<3?1:Math.min(.1,Math.max(0,clock-lastClock))
       lastClock=clock
       uniforms.rates.value.set(settled<3?1:1-Math.exp(-step*3.2),settled<3?1:1-Math.exp(-step*.9))
