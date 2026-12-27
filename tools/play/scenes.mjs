@@ -246,10 +246,11 @@ Object.assign(scenes,{
     const {add}=await company(game)
     const cast=[['mother',{}],['woman',{seed:118,elder:true}],['woman',{seed:64}],['woman',{seed:191}],['woman',{seed:205,elder:true}],['sister',{}],
       ['woman',{seed:52,activity:'printer'}],['woman',{seed:311}],['man',{seed:417}],['father',{bare:true}],['friend',{}],['man',{seed:204}]]
-    const all=cast.map(([role,props],i)=>add(role,(i-5.5)*.62,0,Math.PI,{side:0,hp:100,fixed:true,...props}))
-    const {x,d}=at
-    return {cameras:[...[-2.5,0,2.5].map(k=>[x+k,d-1.2,1.5,x+k,d,1.42]),[x-1.6,d-3,1.55,x-1.6,d,1.3],[x+1.6,d-3,1.55,x+1.6,d,1.3],[x,d-8,1.6,x,d,1.2]],times:[1.4,2.2],
-      tick(dt,clock){all.forEach((a,i)=>{a.yaw=clock<1.5?Math.PI:Math.PI+(i%2?1.15:-1.15)})}}
+    // Six with the light behind the camera and six against it.
+    const all=cast.map(([role,props],i)=>add(role,1.2+(i%6-2.5)*.62,i<6?0:4,i<6?Math.PI:0,{side:0,hp:100,fixed:true,...props}))
+    const {x,d}=at,look=(k,away,y,z)=>[k,k+4].map((_,i)=>{const row=i?d+4:d;return [x+1.2+k,row+(i?away:-away),y,x+1.2+k,row,z]})
+    return {cameras:[...look(-.93,1.2,1.5,1.42),...look(.93,1.2,1.5,1.42),...look(0,3,1.55,1.3),...look(0,8,1.6,1.2)],times:[1.4,2.2],
+      tick(dt,clock){all.forEach((a,i)=>{a.yaw=(i<6?Math.PI:0)+(clock<1.5?0:i%2?1.15:-1.15)})}}
   }},
   // One of each: man, woman, child, soldier, fighter at 1.2, 3 and 10 m.
   five:{width:1280,height:720,async setup({game}){

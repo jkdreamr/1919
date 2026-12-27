@@ -560,6 +560,9 @@ export class Mission extends Chapter {
     const age=this.p.shotAt==null?1:this.clock-this.p.shotAt
     return clamp((age-.09)/.28,0,1)
   }
+  // Few riflemen stand with him in the mountains and at the rivers, and most of
+  // them behind something. They are hit as often as anywhere else.
+  get scatter(){return {5:.85,6:.75,7:.7}[this.index]??1}
   playerHitChance(range){
     const chance=super.playerHitChance(range)
     // At night a rifleman aims at where he thinks he saw something. Up close,

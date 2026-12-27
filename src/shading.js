@@ -85,7 +85,9 @@ export const sunShadow=`
     float reach=(.02+sunShape.z*5.)/sunShape.x;
     float total=0.,found=0.;
     vec2 d=dir;
-    int search=sunShape.w>10.?8:5;
+    // A face at arm's length is where too few samples show as speckles.
+    float close=1.-smoothstep(2.4,7.,length(at));
+    int search=sunShape.w>10. || close>.3?8:5;
     for(int i=0;i<search;i++){
       float z=unpackRGBAToDepth(texture(sunNearDepth,c.xy+d*reach*sqrt((float(i)+turn)/float(search))));
       if(z<c.z){ total+=z; found+=1.; }
@@ -95,7 +97,7 @@ export const sunShadow=`
     float gap=max(0.,c.z-total/found)*sunShape.y;
     float wide=clamp(gap*sunShape.z,texel*.9,.7)/sunShape.x;
     float lit=0.;
-    int taps=int(sunShape.w);
+    int taps=int(min(28.,sunShape.w*(1.+1.6*close)));
     for(int i=0;i<taps;i++){
       lit+=texture(sunNear,vec3(c.xy+dir*wide*sqrt((float(i)+turn)/float(taps)),c.z));
       dir=spin*dir;

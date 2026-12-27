@@ -185,6 +185,8 @@ export const scenes={
   rests:['Dol|할머니가 자꾸 쉬었다 가재요!|Grandmother keeps wanting a rest!','Grandmother|늙은이가 산에서 뛰는 거 봤냐!|Did you ever see an old woman run up a hill?'],
   nearly:['Seong-ho|거의 다 올라가셨다! 버텨!|She’s nearly there! Hold on!'],
   draw:['Baek|내가 붙들겠소! 가시오, 할머니!|I’ll keep them busy! Go, Grandmother!'],
+  cross:['Seong-ho|저놈들 떠들 때 건너가. 다음 줄은 길 건너다. 엎드려.|Go across while they’re talking. The other rope’s over the lane. Stay low.'],
+  puffing:['Hae-su|숨소리가 물레방아 같네.|You sound like a water mill.','Jun-seo|쉿.|Shh.'],
   noRope:['Dong-wook|밧줄 또 없어?|Any more ropes?','Jun-seo|없어.|None.','Dong-wook|…저쪽은 모르잖아.|…They don’t know that.'],
   howMany:['Officer|上に何人いる。|How many are up there?'],
   manyCats:['Tae-sik|…猫が、多いであります。|…A great many cats, sir.'],
