@@ -94,6 +94,9 @@ Object.assign(builders,{
     return {}
   }
 })
+// For the next chapter: his pocket, and the bowl everybody else gets.
+export const coins=(n=14)=>new T.Group().add(propMesh({kind:'coins',count:n}))
+export const noodleBowl=(turn='21100')=>new T.Group().add(propMesh({kind:'stallBowl',turn}))
 holds.stallBowl={...holds.bowl}
 holds.stallTray={left:'grip',right:'grip',eye:[0,-.33,-.56],tilt:.1,leftAt:[-.44,.02,.12],rightAt:[.44,.02,.12],roll:.3}
 
@@ -109,6 +112,9 @@ const leaves=()=>[...boards(.845,.5,.7,4,-.86),...boards(.845,.34,.5,3,.8,.12),
   [-1.05,.42,.26,.05,.84,.05,dark],[-1.05,.42,-.26,.05,.84,.05,dark],[.92,.42,.3,.05,.84,.05,dark],
   // Two poles and a rail, and nothing yet to hang on them.
   [-.56,1.36,.42,.045,1.1,.045,dark],[.56,1.36,.42,.045,1.1,.045,dark],[0,1.9,.42,1.3,.05,.05,oak]]
+// Somewhere to sit with your legs under you: a door on two trestles.
+const bench=()=>[...boards(.375,3.1,.78,5),...[-1.35,0,1.35].flatMap(x=>[[x,.18,-.3,.07,.36,.07,dark],[x,.18,.3,.07,.36,.07,dark]]),[0,.3,-.33,2.9,.09,.04,dark],[0,.3,.33,2.9,.09,.04,dark]]
+const loose=()=>[-3,-2,-1,0,1,2].flatMap(i=>[[0,.95,(i+.5)*.23,.035,1.86+.05*(i%2),.215,i%2?0x7f6a50:0x6f5b45]]).concat([[.03,.5,0,.04,.09,1.36,0x5d4a37],[.03,1.45,0,.04,.09,1.36,0x5d4a37]])
 const board={w:1.12,l:.44}
 function stallAt(game,u=0,v=.8,y=0){
   const f=facts(game),b=game.ops?.barrow
@@ -192,6 +198,8 @@ function telegram(c,w,h,level){
 const sets=[
   {id:'cart',look:'wood',far:60,parts:cartParts,at:game=>stallAt(game)},
   {id:'leaves',look:'wood',far:60,parts:leaves,at:unfolded},
+  {id:'bench',look:'wood',far:60,parts:bench,at:game=>facts(game).set?stallAt(game,0,1.78):null},
+  {id:'loose',look:'wood',far:60,parts:loose,at:game=>facts(game).plank?{x:plank.x-.66,d:plank.d+.68,yaw:PI/2-.12}:{x:plank.x,d:plank.d}},
   {id:'pot',far:40,prop:'stallPot',at:game=>facts(game).set?stallAt(game,stations.pot[0],stations.pot[1],.62):stallAt(game,.22,.82,1.07)},
   {id:'stove',far:40,prop:'stallStove',at:game=>facts(game).set?stallAt(game,stations.pot[0],stations.pot[1]):null},
   {id:'kettle',far:40,prop:'stallKettle',at:game=>facts(game).set?stallAt(game,stations.broth[0],stations.broth[1],.86):stallAt(game,-.3,1,.86)},
@@ -236,7 +244,7 @@ const sets=[
 ]
 function signAt(game,forward,face=1){
   const f=facts(game)
-  if(!f.set) return null
+  if(!f.set || f.taken) return null
   // Lying in front of him to be written on, then up on the rail.
   if(!f.hung) return f.writing?{...stallAt(game,0,.78+forward*-.3,.915+forward),pitch:-PI/2+.16,y:.925+(forward>0?.022:0)}:null
   const a=stallAt(game,0,1.22+forward,1.62)
@@ -269,6 +277,7 @@ export class NoodleArt extends SetArt {
     this.lifted.forEach((m,i)=>{m.position.set((i-1)*.1,.03,.02*(i%2));this.basket.add(m)})
     this.basket.add(new T.Mesh(new T.CylinderGeometry(.2,.17,.035,24),new T.MeshLambertMaterial({color:0xa98553})))
     this.pane()
+    this.washing()
     scene.add(this.water,this.foam,this.bubbles,this.dough,this.dust,this.stream,this.gourd,this.knife,this.basket,...this.nests)
     const c=pitches.gate
     this.fire={x:c.x+pot[0],d:c.d+pot[1],y:.2,size:.34,lit:false}
@@ -330,8 +339,60 @@ export class NoodleArt extends SetArt {
     this.arm.add(this.lever)
     this.scene.add(this.paper,this.arm)
   }
+  // Sheets and army shirts on four lines, and wind enough to look round them.
+  washing(){
+    const {lines}=town,rope=new T.MeshLambertMaterial({color:0x8d7c5e})
+    this.linen=new T.Group()
+    for(const d of lines) for(const [a,b] of [[15.6,20.3],[20.3,25]]){
+      const curve=new T.QuadraticBezierCurve3(new T.Vector3(a,2.02,-d),new T.Vector3((a+b)/2,1.93,-d),new T.Vector3(b,2.02,-d))
+      this.linen.add(new T.Mesh(new T.TubeGeometry(curve,14,.008,5),rope))
+    }
+    const rng=random(63)
+    this.hung=sheets.map((s,i)=>{
+      const wide=s.b-s.a,g=new T.PlaneGeometry(wide,1.5,Math.ceil(wide*6),7)
+      const m=new T.Mesh(g,new T.MeshLambertMaterial({color:[0xe9e5d8,0xdfdccf,0xece6d2,0xd9dad2][i%4],side:T.DoubleSide}))
+      m.position.set((s.a+s.b)/2,1.2,-s.d)
+      m.castShadow=m.receiveShadow=true
+      m.userData={wide,rest:Float32Array.from(g.attributes.position.array),phase:rng()*7}
+      this.linen.add(m)
+      return m
+    })
+    // The one that came down, with a policeman in it.
+    const g=new T.SphereGeometry(1,40,22,0,PI*2,0,PI*.56),{position}=g.attributes
+    for(let i=0;i<position.count;i++){
+      const y=position.getY(i),a=Math.atan2(position.getZ(i),position.getX(i)),fold=(1-max(0,y))*(.11*sin(a*7)+.07*sin(a*13+1))
+      position.setXYZ(i,position.getX(i)*(1+fold)*(1+.35*(1-max(0,y))**3),y,position.getZ(i)*(1+fold)*(1+.35*(1-max(0,y))**3))
+    }
+    g.computeVertexNormals()
+    this.heap=new T.Mesh(g,new T.MeshLambertMaterial({color:0xe9e5d8,side:T.DoubleSide}))
+    this.heap.castShadow=true
+    this.scene.add(this.linen,this.heap)
+  }
+  blow(game,p){
+    const near=p.d>30 && p.d<70,fallen=facts(game).fallen
+    this.linen.visible=p.d>24
+    this.heap.visible=fallen!==undefined
+    if(this.heap.visible){
+      const who=game.ops.who('mess2')
+      this.heap.position.set(who.x,.02,-who.d)
+      this.heap.scale.set(.46,1.02+.012*sin(game.clock*9),.46)
+    }
+    if(!near) return
+    for(const [i,m] of this.hung.entries()){
+      m.visible=fallen!==i
+      const {rest,phase,wide}=m.userData,{position}=m.geometry.attributes,t=game.clock*1.3+phase
+      for(let k=0;k<position.count;k++){
+        const x=rest[k*3],y=rest[k*3+1],free=(.75-y)/1.5,edge=2*x/wide
+        position.setXYZ(k,x,y-.055*(1-edge*edge),(.03+.17*free*free)*sin(x*2.6+t)+.1*free*sin(t*.53)+.018*sin(x*11+phase))
+      }
+      position.needsUpdate=true
+      m.geometry.computeVertexNormals()
+    }
+  }
   update(game,p,dt=1/60){
     super.update(game)
+    holds.stallTray.list=-(game.ops?.tilt??0)*.6
+    this.blow(game,p)
     const {ops}=game,f=facts(game),k=f.k,open=!!f.set,t=game.clock
     const c=f.pitch && pitches[f.pitch],kitchen=ops?.kitchen
     const spot=(name,y=0)=>{const [u,v,h]=stations[name];return [c.x+u,h+y,-(c.d+v)]}

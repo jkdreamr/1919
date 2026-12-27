@@ -6299,7 +6299,7 @@ function heldProp(kind){
       return
     }
     place(root,0,0,0)
-    root.rotation.set(-.35*hang,.02*sin(time*.7)*Number(!still),0)
+    root.rotation.set(-.35*hang,.02*sin(time*.7)*Number(!still),plan.list??0)
     prop.rotation.x=plan.tilt
     for(const [wrist,side] of [[left,-1],[right,1]]) if(wrist){
       wrist.position.fromArray(plan[side<0?'leftAt':'rightAt'])

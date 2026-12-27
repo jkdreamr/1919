@@ -1376,6 +1376,38 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       voice.tone(196 * pitch, 0.13, 0.3, 0.002, 151)
       voice.tone(402 * pitch, 0.07, 0.1, 0.002, 371)
       break
+    // An iron finger behind paper. The click says when, the rattle how long.
+    case 'dit':
+    case 'dah': {
+      const long=name==='dah'?.36:.09
+      voice.noise(2900,2.4,.03,.34,.001)
+      voice.tone(1320*pitch,.05,.16,.001,1240)
+      voice.tone(214,long,.085,.004,209)
+      voice.tone(643,long,.034,.004,640)
+      voice.noise(2100,2.2,.03,.17,.001,long)
+      break
+    }
+    case 'chop':
+      voice.noise(1700*pitch,1.1,.045,.3,.001)
+      voice.tone(236*pitch,.09,.24,.001,171)
+      voice.noise(5200,1.8,.05,.05,.002,.02)
+      break
+    case 'hiss':
+      voice.noise(4300*pitch,.7,1.25,.2,.02)
+      voice.noise(2100,.8,.7,.16,.03,.05)
+      voice.noise(620,.9,.4,.14,.02)
+      break
+    case 'pour':
+      voice.noise(830*pitch,1,.62,.17,.07)
+      voice.noise(1700*pitch,1.7,.5,.09,.09,.06)
+      for(let i=0;i<4;i++) voice.tone(range(380,620),.06,.045,.01,range(640,860),.08+i*.11)
+      break
+    case 'coin':
+      for(const [delay,loud] of [[0,1],[.13,.5],[.21,.3],[.26,.2]]){
+        voice.tone(4150*pitch,.22*loud,.05*loud,.001,4140,delay)
+        voice.tone(6630*pitch,.15*loud,.026*loud,.001,6620,delay)
+      }
+      break
     case 'brush':
       voice.noise(2350 * pitch, 1.4, 0.34, 0.1, 0.05)
       voice.noise(4600 * pitch, 2.2, 0.26, 0.05, 0.08, 0.03)
