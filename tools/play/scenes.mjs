@@ -217,6 +217,24 @@ Object.assign(scenes,{
   bound:one('scout',{pose:'bound',side:1},[1.2,6.9])
 })
 
+// The bar for people: ten villagers seen from 5 and 15 m, and faces from 1.5 m.
+const villagers=[['man',-2.6,1.2,2.6,{seed:204}],['woman',-1.7,2.6,3.5,{seed:311}],['man',-.6,.7,3,{seed:417}],['child',.1,1.7,2.7,{seed:15,small:true}],
+  ['woman',.7,1.2,3.4,{seed:632}],['man',1.8,2.4,-2.6,{seed:745}],['mother',2.7,.9,-2.8],['father',3.4,2.2,-2.5],['friend',-3.7,2.4,2.4],['man',-.3,3.6,3.1,{seed:851,elder:true}]]
+const soldiers=[['enemy',-2.4,1,2.8,{side:-1,seed:3}],['enemy',-1.2,1.4,3.2,{side:-1,seed:4}],['ally',.2,.8,3,{seed:12}],['lee',1.3,1.3,-2.9],['mentor',2.4,.9,-2.7],['general',-3.4,2,2.6,{side:-1}],['clerk',3.4,2,-2.5]]
+const lineup=(cast,cameras,times=[1.4])=>({width:1280,height:720,async setup({game}){
+  const {add}=await company(game)
+  for(const [role,x,d,yaw,props] of cast) add(role,x,d,yaw,{side:0,hp:100,fixed:true,...props})
+  return {cameras:cameras.map(([x,d,y,lx,ld,ly])=>[at.x+x,at.d+d,y,at.x+lx,at.d+ld,ly]),times}
+}})
+const portraits=(cast,dy=0)=>lineup(cast.map(([role,,,,props],i)=>[role,i*3-9,(i%2)*2,Math.PI-.25,props]),
+  cast.map((_,i)=>[i*3-9.35,(i%2)*2-1.44,1.56+dy,i*3-9,(i%2)*2,1.46+dy]))
+Object.assign(scenes,{
+  crowd:lineup(villagers,[[0,-3.4,1.6,0,1.6,1],[-1.5,-13,1.6,0,1.6,1.1]]),
+  troop:lineup(soldiers,[[0,-3.6,1.6,0,1.4,1],[1.5,-13,1.6,0,1.6,1.1]]),
+  faces:portraits(villagers.slice(0,3).concat(villagers.slice(5,8))),
+  warriors:portraits(soldiers)
+})
+
 export async function stage(name,{game,view}){
   const {field,p}=game
   let best=Infinity

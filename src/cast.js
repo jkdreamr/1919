@@ -9,6 +9,7 @@ import {Coat,beats,gripStrength,tugStrength} from './coat.js'
 import {isWork,workHands} from './workHands.js'
 import {acts,direct} from './acts.js'
 import {holdOf,propMesh} from './props.js'
+import {ARM,Figure,SHOULDER,clothSurface,figures,foldTexture,outfitOf} from './figure.js'
 import {bootDetails,coatRings,coatRoll,finish,greyWhiskers,looseHair,satchel,softCap,tailored} from './tailoring.js'
 
 const { sin, cos, PI } = Math
@@ -1499,26 +1500,26 @@ function coatSurface(rings){
   }
 }
 
-function uniform(b,style,surface){
+function uniform(b,style,surface,outfit){
   const {coat,trim,role}=style
   const shadow=new THREE.Color(coat).multiplyScalar(.54)
   const facing=new THREE.Color(coat).multiplyScalar(1.07)
   const welt=new THREE.Color(trim).multiplyScalar(.68)
   // Stiffened stand collar with a turned edge, narrow facing and front join.
-  b.loft(coat,[0,0,0],[
+  if(!outfit) b.loft(coat,[0,0,0],[
     [.477,.124,.107],[.496,.113,.098],[.519,.101,.088],
     [.541,.09,.079,0,0,shadow],[.545,.088,.078],[.547,.072,.065]
   ],16)
-  b.loft(trim,[0,0,0],[
+  if(!outfit) b.loft(trim,[0,0,0],[
     [.497,.114,.101,0,0,welt],[.501,.114,.101],[.53,.098,.088],
     [.534,.097,.086,0,0,welt],[.536,.095,.085]
   ],16)
-  b.binding(welt,[[0,.536,.086],[0,.518,.096],[0,.497,.101]],.008)
-  b.binding(facing,[[.002,.496,.11],[.002,.478,.009],[.002,.459,.006],[.001,.419,.004],[0,.371,.005],
+  if(!outfit) b.binding(welt,[[0,.536,.086],[0,.518,.096],[0,.497,.101]],.008)
+  b.binding(facing,[...outfit?[]:[[.002,.496,.11],[.002,.478,.009]],[.002,.459,.006],[.001,.419,.004],[0,.371,.005],
     [0,.33,.004],[0,.293,.004],[.001,.25,.004],[0,.208,.004],[0,.172,.004],
     [0,.13,.004],[0,.079,.004],[0,.025,.004],[0,-.042,.006],[0,-.12,.006]],.036,surface)
   // A narrow centre seam follows the hollow of the back.
-  b.binding(coat,[[0,.504,-.003],[0,.48,-.004],[0,.451,-.004],[0,.42,-.004],
+  b.binding(coat,[...outfit?[]:[[0,.504,-.003],[0,.48,-.004]],[0,.451,-.004],[0,.42,-.004],
     [0,.382,-.004],[0,.345,-.004],[0,.31,-.004],[0,.28,-.004],[0,.25,-.004],
     [0,.2,-.004],[0,.16,-.004],[0,.14,-.004],[0,.118,-.004],[0,.09,-.004],
     [0,.03,-.004],[0,-.044,-.004],[0,-.122,-.004]],.009,surface,true)
@@ -1668,7 +1669,7 @@ function physique(p,{role,young,skirt,phase,guard,grey}){
   }
 }
 
-function clothing(style) {
+function clothing(style,outfit) {
   const { role, skirt, guard, coat, skin, trim, armed, kit } = style
   const b = new Batch()
   const nape=(style.sculpted?skinTone(skin):new THREE.Color(skin).lerp(new THREE.Color(0xd59f86),.36)).multiplyScalar(.88)
@@ -1695,7 +1696,8 @@ function clothing(style) {
   const hem = skirt ? .218 : -.128
   const seam=new THREE.Color(coat).multiplyScalar(.68)
   if(role==='mentor') b.finish=finish.wool
-  const rings=b.loft(coat, [0,0,0], [
+  const breadth=style.young?.81:skirt?.825:role==='mentor'?.905:role==='lee'?.85:.877
+  const rings=!outfit && b.loft(coat, [0,0,0], [
     ...style.tunic?coatRings(style,hem):skirt?[[hem,.228,.184,0,0,seam],[.225,.228,.185],[.247,.218,.173],[.265,.202,.154]]:
       [[hem,.254,.18,0,0,seam],[hem+.008,.254,.182],[hem+.022,.249,.174],
        [-.075,.237,.168],[-.04,.226,.165],[.026,.209,.151],[.093,.191,.138],[.118,.195,.139],
@@ -1705,12 +1707,14 @@ function clothing(style) {
     [.493,.183,.111,0,-.01],[.506,.142,.098,0,-.008],[.519,.105,.083],[.526,.077,.073]
   ],style.tunic?40:guard?28:32,null,0,'coat')
   b.finish=finish.cotton
-  const surface=coatSurface(rings)
+  // Laid out in the wider space that the tailoring below is drawn in.
+  const worn=outfit&&clothSurface(outfit)
+  const surface=worn?(x,y,back)=>worn(x*breadth,y,back)/.91:coatSurface(rings)
   if (guard) {
-    uniform(b,style,surface)
+    uniform(b,style,surface,outfit)
   } else if(style.tunic) {
     tailored(b,style,surface)
-  } else {
+  } else if(!outfit) {
     // White dongjeong along the crossing edges of the jeogori.
     const edge = role === 'prisoner' ? trim : ivory
     const scarf=armed||role==='friend'
@@ -1802,7 +1806,7 @@ function clothing(style) {
     }
     if(!companion) b.box(brass,-.222,.005,.158,.024,.019,.007)
     bagEnd=b.positions.length/3
-    if (armed && !style.tunic) {
+    if (armed && !style.tunic && !outfit) {
       b.loft(leather,[0,0,0],[[.038,.219,.16],[.044,.222,.162],[.098,.215,.159],[.104,.212,.155]],20)
       b.box(brass,0,.073,.17,.067,.046,.013)
       b.box(leather,0,.073,.179,.053,.033,.01)
@@ -1846,10 +1850,10 @@ function clothing(style) {
   }
   // Tailor the entire jacket, including its sewn-on details, while
   // leaving the reach solver and handheld props in metre units.
-  const breadth=style.young?.81:skirt?.825:role==='mentor'?.905:role==='lee'?.85:.877
   const point=v()
   for(let i=0;i<b.positions.length;i+=3){
-    physique(point.fromArray(b.positions,i),style)
+    point.fromArray(b.positions,i)
+    if(!outfit) physique(point,style)
     b.positions[i]=point.x*breadth
     b.positions[i+1]=point.y
     b.positions[i+2]=point.z*.91
@@ -2602,7 +2606,7 @@ function fingers(batch, skin, side, grip) {
 
 // One continuous sleeve per arm. The existing two-point reach solver
 // drives the shoulder and elbow bones independently in torso space.
-function sleeveShape(material,style,side,cache) {
+function sleeveShape(material,style,side,cache,outfit) {
   const { coat, trim, guard, armed, role }=style,skin=style.ink??style.skin
   const loose=!guard&&!armed
   const striped=role==='sister'
@@ -2615,7 +2619,8 @@ function sleeveShape(material,style,side,cache) {
   const companion=role==='mentor'||role==='lee'
   const band=armed&&!guard&&!companion?0xcfc5ae:role==='clerk'&&side>0?0xe9e1cb:coat
   if(role==='mentor') sleeve.finish=finish.wool
-  sleeve.loft(coat,[0,0,0],[
+  // The sewn sleeve ends at the wrist. Only the hand is left to add.
+  if(!outfit) sleeve.loft(coat,[0,0,0],[
     [-.555,.046,.049],[-.528,.05,.054],[-.517,.054,.057,0,-.004],
     [-.507,.058,.062*width,0,-drop*.4,striped?brass:coat],
     [-.482,.06,.068*width,0,-drop*.7,striped?carmine:coat],
@@ -2634,7 +2639,7 @@ function sleeveShape(material,style,side,cache) {
     [.049,.025,.039,-side*.059,-.009],[.054,.012,.023,-side*.073,-.01]
   ],guard?14:16,null,0,'arm')
   const cuff=guard?trim:companion?new THREE.Color(coat).multiplyScalar(1.13):style.tunic?coat:ivory
-  sleeve.loft(cuff,[0,-.31,0],[
+  if(!outfit) sleeve.loft(cuff,[0,-.31,0],[
     [-.258,.036,.04],[-.257,.047,.05],[-.253,.048,.051],
     [-.226,.054,.058,0,0,piping],[-.223,.055,.059],[-.218,.054,.057]
   ],12)
@@ -2646,11 +2651,11 @@ function sleeveShape(material,style,side,cache) {
     open.skinStart=0
     fingers(open,skin,side,0)
     fingers(closed,skin,side,1)
-    for(let i=1;i<open.positions.length;i+=3) open.positions[i]-=.31
+    for(let i=1;i<open.positions.length;i+=3) open.positions[i]-=ARM
     return {rest:open.geometry(material,'Sleeve'),grip:closed.geometry(material,'Cuff')}
   })
   sleeve.finish=finish.cotton
-  if(companion) sleeve.loft(0xcbbd9f,[0,-.31,0],[[-.268,.037,.041],[-.267,.043,.046],[-.25,.045,.048]],12)
+  if(companion&&!outfit) sleeve.loft(0xcbbd9f,[0,-.31,0],[[-.268,.037,.041],[-.267,.043,.046],[-.25,.045,.048]],12)
   if(role==='lee'||style.skirt||style.young) for(let i=0;i<sleeve.positions.length;i+=3){
     // Narrower shoulders under his close tunic, and for women and children.
     const slim=1-(style.young?.2:style.skirt?.14:.1)*smooth(-sleeve.positions[i+1],-.02,.06)
@@ -2663,7 +2668,7 @@ function sleeveShape(material,style,side,cache) {
     sleeve.positions[i]-=.017*smooth(sleeve.positions[i],-.05,.05)
   const fabric=sleeve.geometry(material,'Sleeve')
   const firstFinger=fabric.attributes.position.count
-  const geometry=mergeGeometries([fabric,hand.rest])
+  const geometry=outfit?hand.rest.clone():mergeGeometries([fabric,hand.rest])
   const panel=geometry.attributes.sewing
   if(side<0 && panel){
     for(let i=0;i<panel.count;i++){
@@ -2674,7 +2679,7 @@ function sleeveShape(material,style,side,cache) {
     const target=geometry.attributes[name].clone()
     target.array.set(hand.grip.attributes[name].array,firstFinger*3)
     if(name==='position'){
-      for(let i=firstFinger;i<target.count;i++) target.setY(i,target.getY(i)-.31)
+      for(let i=firstFinger;i<target.count;i++) target.setY(i,target.getY(i)-ARM)
     }
     geometry.morphAttributes[name]=[target]
   }
@@ -2694,22 +2699,23 @@ function sleeveShape(material,style,side,cache) {
   return geometry
 }
 
-function dressArm(torso,material,style,side,cache){
+function dressArm(torso,material,style,side,cache,outfit){
   const {coat,skin,trim,skirt,guard,armed,role}=style
   const upper=new THREE.Object3D(),lower=new THREE.Object3D()
-  upper.position.set(side*(skirt?.157:.173),.451,0)
+  if(outfit) upper.position.set(side*SHOULDER[0],SHOULDER[1],0)
+  else upper.position.set(side*(skirt?.157:.173),.451,0)
   upper.name='Shoulder'
   lower.name='Cuff'
   torso.add(upper,lower)
   const striped=role==='sister'
-  const key=['arm',side,coat,skin,guard||striped?trim:0,guard,armed,striped,style.tunic,role==='mentor',style.young,style.skirt].join()
-  const geometry=pattern(cache,key,()=>sleeveShape(material,style,side,cache))
+  const key=['arm',side,coat,skin,guard||striped?trim:0,guard,armed,striped,style.tunic,role==='mentor',style.young,style.skirt,!!outfit].join()
+  const geometry=pattern(cache,key,()=>sleeveShape(material,style,side,cache,outfit))
   const arm=attach(torso,material,'Sleeve',geometry)
   arm.position.copy(upper.position)
   // Both joints are in torso space. Pass just their local transforms,
   // avoiding a bone texture upload for each arm on every frame.
   const shoulder=new THREE.Matrix4(),forearm=new THREE.Matrix4()
-  const pivot=new THREE.Matrix4().makeTranslation(0,.31,0)
+  const pivot=new THREE.Matrix4().makeTranslation(0,ARM,0)
   const offset=new THREE.Vector3()
   function poseSleeve(){
     shoulder.makeRotationFromQuaternion(upper.quaternion)
@@ -2742,11 +2748,11 @@ function dressArm(torso,material,style,side,cache){
 // have the same length, so the elbow lies in the hand's bisector plane.
 function reach(upper, lower, target, side, mix, direction, bend, rotation, flare=.64, elbowY=-1, elbowZ=elbowY>0?-.82:-.23) {
   direction.subVectors(target, upper.position)
-  const distance = Math.min(.618, direction.length())
+  const distance = Math.min(ARM*1.9935, direction.length())
   direction.normalize()
   bend.set(side * flare, elbowY, elbowZ)
   bend.addScaledVector(direction, -bend.dot(direction)).normalize()
-  bend.multiplyScalar(Math.sqrt(.31 ** 2 - distance ** 2 / 4))
+  bend.multiplyScalar(Math.sqrt(ARM ** 2 - distance ** 2 / 4))
   direction.multiplyScalar(distance / 2)
   rotation.setFromUnitVectors(downAxis, direction.add(bend).normalize())
   upper.quaternion.slerp(rotation, mix)
@@ -3535,7 +3541,7 @@ function combatFall({root,body,torso,head,limbs,prop,rounds,style,impact,gait,fi
       support(upper,.072)
       rotation.setFromEuler(angles.set(.155,side*.39,side*(1.08+.68*delay),'XYZ'))
       lower.quaternion.copy(joint.cuff).slerp(rotation,wrist)
-      lower.position.copy(downAxis).multiplyScalar(.31).applyQuaternion(upper.quaternion).add(upper.position)
+      lower.position.copy(downAxis).multiplyScalar(ARM).applyQuaternion(upper.quaternion).add(upper.position)
       support(lower,.048)
       arm.morphTargetInfluences[0]=blend(joint.grip,.18+.09*delay,wrist)
       limb.poseSleeve()
@@ -3560,6 +3566,72 @@ function printDeclaration(sheet){
   print.position.z=.0055
   print.userData.localTexture=true
   sheet.add(print)
+}
+
+// Blood and a linen dressing, in the space of the standing body.
+const woundCloth={
+  declare:`
+    uniform float wound;
+    uniform vec2 origin;
+    uniform vec3 dressing;
+    uniform sampler2D stainMap;
+    uniform bool hasStain;
+    float fleck(vec2 p){
+      vec3 h=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+      h+=dot(h,h.yzx+33.33);
+      return fract((h.x+h.y)*h.z);
+    }
+    float wick(vec2 p){
+      vec2 a=floor(p), b=fract(p);
+      b=b*b*(3.-2.*b);
+      return mix(mix(fleck(a),fleck(a+vec2(1.,0.)),b.x),
+                 mix(fleck(a+vec2(0.,1.)),fleck(a+1.),b.x),b.y);
+    }
+  `,
+  color:`
+    #include <color_fragment>
+    float wet=0.;
+    if(dressing.z>0.){
+      vec2 offset=clothPoint.xy-dressing.xy;
+      float height=offset.y+.125*offset.x+.002*sin(52.*offset.x);
+      float edge=abs(height);
+      if(edge<.057){
+        float thread=wick(clothPoint.xy*350.);
+        float overlap=smoothstep(.003,.008,abs(height+.01));
+        float fold=.85+.07*sin(height*304.+thread)+.14*thread;
+        vec3 linen=vec3(.77,.66,.46)*fold*(.76+.24*overlap);
+        float mask=1.-smoothstep(.046,.052,edge+.003*thread);
+        diffuseColor.rgb=mix(diffuseColor.rgb,linen,dressing.z*mask);
+      }
+    }
+    if(wound>0. && clothPoint.z>.045){
+      vec2 p=clothPoint.xy-origin;
+      float extent=sqrt(wound);
+      float flow=max(0.,-p.y);
+      float capillary=wick(p*vec2(64.,45.));
+      float fibers=wick(p*vec2(327.,183.));
+      float irregular=.038*(capillary-.5)+.018*(fibers-.5);
+      float radius=length(vec2(p.x+.08*flow,p.y*.83+.19*flow))+irregular;
+      float dye=1.-smoothstep(.052*extent,.097*extent,radius);
+      float trail=abs(p.x+.014+.074*flow+.003*sin(flow*88.))+.007*(fibers-.5);
+      float seam=(1.-smoothstep(.003,.015,trail))*(1.-smoothstep(.11,.25,flow/max(.01,wound)));
+      dye=max(dye,seam*step(0.,-p.y)*wound);
+      vec2 atlas=p*vec2(2.32,1.76)+.5;
+      if(hasStain){
+        float art=texture2D(stainMap,atlas).a;
+        dye=max(dye,art*(1.-smoothstep(.06,.16,radius/max(.01,extent))));
+      }
+      vec2 dots=p*95.;
+      vec2 cell=floor(dots);
+      float speck=step(.935,fleck(cell))*(1.-smoothstep(.04,.21,length(fract(dots)-.5)));
+      dye=max(dye,speck*(1.-smoothstep(.06,.15,radius/max(.01,extent))));
+      float strength=smoothstep(0.,.15,wound)*smoothstep(.045,.09,clothPoint.z);
+      wet=dye*strength;
+      vec3 tint=mix(vec3(.27,.013,.009),vec3(.076,.0025,.004),dye);
+      tint*=.71+.34*fibers+.15*capillary;
+      diffuseColor.rgb=mix(diffuseColor.rgb,tint,wet*.97);
+    }
+  `
 }
 
 export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={value:0}, cache) {
@@ -3699,8 +3771,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   body.scale.set(height * build, height, height)
   root.add(body)
   const {coat,trim,skin:complexion,bottom,guard}=style
-  const jacketKey=['jacket',role,skirt,armed,coat,trim,complexion].join()
-  const cut=pattern(cache,jacketKey,()=>clothing(style).geometry(material,'Jacket'))
+  const outfit=outfitOf(style)
+  const jacketKey=['jacket',role,skirt,armed,coat,trim,complexion,outfit].join()
+  const cut=pattern(cache,jacketKey,()=>clothing(style,outfit).geometry(material,'Jacket'))
   const torso=attach(body,material,'Jacket',cut)
   // Signed local coordinates keep the stain attached to the front of the
   // jacket. The optional artwork contributes detail within the wet edge.
@@ -3711,6 +3784,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   const skirtFrame=new THREE.Quaternion()
   const source=new THREE.Vector2(.037+.027*cos(phase),.317+.026*sin(phase))
   const wrap=new THREE.Vector3(source.x,source.y,0)
+  const woundUniforms={wound:stain,origin:{value:source},dressing:{value:wrap},stainMap:{value:stainMap??null},hasStain:{value:!!stainMap}}
   if(armed) root.userData.woundPoint=()=>torso.localToWorld(v(source.x,source.y,0))
   root.userData.dressingPoint=()=>torso.localToWorld(v(wrap.x,wrap.y,.14))
   {
@@ -3764,73 +3838,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const jacket=material.clone()
     jacket.onBeforeCompile=shader=>{
       material.onBeforeCompile(shader)
-      shader.uniforms.wound=stain
       drape(shader)
-      shader.uniforms.origin={value:source}
-      shader.uniforms.dressing={value:wrap}
-      shader.uniforms.stainMap={value:stainMap??null}
-      shader.uniforms.hasStain={value:!!stainMap}
+      Object.assign(shader.uniforms,woundUniforms)
       shader.fragmentShader=`
         varying vec3 clothPoint;
-        uniform float wound;
-        uniform vec2 origin;
-        uniform vec3 dressing;
-        uniform sampler2D stainMap;
-        uniform bool hasStain;
-        float fleck(vec2 p){
-          vec3 h=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
-          h+=dot(h,h.yzx+33.33);
-          return fract((h.x+h.y)*h.z);
-        }
-        float wick(vec2 p){
-          vec2 a=floor(p), b=fract(p);
-          b=b*b*(3.-2.*b);
-          return mix(mix(fleck(a),fleck(a+vec2(1.,0.)),b.x),
-                     mix(fleck(a+vec2(0.,1.)),fleck(a+1.),b.x),b.y);
-        }
+        ${woundCloth.declare}
       `+shader.fragmentShader.replace('#include <color_fragment>',`
-        #include <color_fragment>
-        float wet=0.;
-        if(dressing.z>0.){
-          vec2 offset=clothPoint.xy-dressing.xy;
-          float height=offset.y+.125*offset.x+.002*sin(52.*offset.x);
-          float edge=abs(height);
-          if(edge<.057){
-            float thread=wick(clothPoint.xy*350.);
-            float overlap=smoothstep(.003,.008,abs(height+.01));
-            float fold=.85+.07*sin(height*304.+thread)+.14*thread;
-            vec3 linen=vec3(.77,.66,.46)*fold*(.76+.24*overlap);
-            float mask=1.-smoothstep(.046,.052,edge+.003*thread);
-            diffuseColor.rgb=mix(diffuseColor.rgb,linen,dressing.z*mask);
-          }
-        }
-        if(wound>0. && clothPoint.z>.045){
-          vec2 p=clothPoint.xy-origin;
-          float extent=sqrt(wound);
-          float flow=max(0.,-p.y);
-          float capillary=wick(p*vec2(64.,45.));
-          float fibers=wick(p*vec2(327.,183.));
-          float irregular=.038*(capillary-.5)+.018*(fibers-.5);
-          float radius=length(vec2(p.x+.08*flow,p.y*.83+.19*flow))+irregular;
-          float dye=1.-smoothstep(.052*extent,.097*extent,radius);
-          float trail=abs(p.x+.014+.074*flow+.003*sin(flow*88.))+.007*(fibers-.5);
-          float seam=(1.-smoothstep(.003,.015,trail))*(1.-smoothstep(.11,.25,flow/max(.01,wound)));
-          dye=max(dye,seam*step(0.,-p.y)*wound);
-          vec2 atlas=p*vec2(2.32,1.76)+.5;
-          if(hasStain){
-            float art=texture2D(stainMap,atlas).a;
-            dye=max(dye,art*(1.-smoothstep(.06,.16,radius/max(.01,extent))));
-          }
-          vec2 dots=p*95.;
-          vec2 cell=floor(dots);
-          float speck=step(.935,fleck(cell))*(1.-smoothstep(.04,.21,length(fract(dots)-.5)));
-          dye=max(dye,speck*(1.-smoothstep(.06,.15,radius/max(.01,extent))));
-          float strength=smoothstep(0.,.15,wound)*smoothstep(.045,.09,clothPoint.z);
-          wet=dye*strength;
-          vec3 tint=mix(vec3(.27,.013,.009),vec3(.076,.0025,.004),dye);
-          tint*=.71+.34*fibers+.15*capillary;
-          diffuseColor.rgb=mix(diffuseColor.rgb,tint,wet*.97);
-        }
+        ${woundCloth.color}
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,.48,wet*wet);
@@ -3840,7 +3854,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   }
   const lowerGarment=variant()
   let chima
-  if(skirt){
+  if(skirt && !outfit){
     const fabric=pattern(cache,['skirt',bottom,trim].join(),()=>skirtShape(style,lowerGarment))
     chima=attach(body,lowerGarment,'Skirt',fabric,0,.26,0)
   }
@@ -4552,17 +4566,24 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       torso.customDepthMaterial.dispose()
     }
     skin.dispose()
+    root.userData.figure?.dispose()
     dispose()
   }
   head.scale.set((young ? .955 : .868)/build**.72,young ? .87 : .754,young ? .914 : .793)
   const legs=pattern(cache,['legs',bottom,guard,armed,skirt,style.puttees].join(),()=>legShape(style,material))
   const limbs = [-1, 1].map(side => {
-    const {upper,lower,arm,poseSleeve}=dressArm(torso,variant(),style,side,cache)
-    const leg=skirt?new THREE.Group():attach(body,lowerGarment,'Leg',legs.leg)
+    const {upper,lower,arm,poseSleeve}=dressArm(torso,variant(),style,side,cache,outfit)
+    const leg=skirt||outfit?new THREE.Group():attach(body,lowerGarment,'Leg',legs.leg)
     leg.name='Leg'
     leg.position.x=side*.089
-    if(skirt) body.add(leg)
-    const shin=attach(leg,material,'Shin',legs.shin,0,-.41,0)
+    if(skirt||outfit) body.add(leg)
+    // Wraps and boots still go over the breeches. Loose trousers are tied at the ankle.
+    const wrapped=!outfit || style.puttees || guard || armed
+    const shin=wrapped?attach(leg,material,'Shin',legs.shin,0,-.41,0):new THREE.Group()
+    if(!wrapped){
+      shin.position.y=-.41
+      leg.add(shin)
+    }
     const foot=attach(shin,material,'Shoe',legs.shoe,0,-.355,0)
     let pouch
     if (role === 'sister' && side === -1) {
@@ -4576,6 +4597,10 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   let bowl, spoon, overcoat, sharedPortion, rolledCoat, settling=0, resigned=0, shallow=0
   const recovery=role==='mentor'?4.78:role==='lee'?6.39:5.45
   const footing={armed,recovery,feet:limbs.map(limb=>limb.boot)}
+  const figure=outfit?new Figure(outfit,body,{torso,head,limbs},material,
+    [coat,bottom,trim,role==='prisoner'?trim:ivory,skinTone(style.ink??complexion).multiplyScalar(.9),leather],
+    {dampness,grime:style.wear??kit?.wear??.35+.4*Math.abs(sin(phase*5.7)),wound:{...woundCloth,uniforms:woundUniforms}}):null
+  root.userData.figure=figure
   const {prop,tip,bolt,rounds}=armed?fieldRifle(torso,material,cache):{}
   if(role==='lee'){
     const navy=0x2e323b
@@ -5231,8 +5256,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     for (const limb of limbs) {
       const { upper, lower, leg, shin, foot, side, pouch }=limb
       if(pouch) pouch.visible=meal<.2
-      if(chima) leg.visible=sit<.35
-      else {
+      if(skirt) leg.visible=outfit||sit<.35
+      else if(!outfit) {
         leg.morphTargetInfluences[0]=sin(shin.rotation.x)
         leg.morphTargetInfluences[1]=1-cos(shin.rotation.x)
       }
@@ -5496,15 +5521,15 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         grip=blend(grip,.55,touching.weight)
       }
       limb.arm.morphTargetInfluences[0]=grip
-      lower.position.copy(downAxis).multiplyScalar(.31).applyQuaternion(upper.quaternion).add(upper.position)
+      lower.position.copy(downAxis).multiplyScalar(ARM).applyQuaternion(upper.quaternion).add(upper.position)
       limb.poseSleeve()
     }
     // Anchor the dish and utensil to the moving hands even while easing
     // into the seated pose. Positions here are all in the torso frame.
     if(bowl?.visible){
       const left=limbs[0].lower, right=limbs[1].lower
-      spoon.position.copy(downAxis).multiplyScalar(.31).applyQuaternion(right.quaternion).add(right.position)
-      bowl.position.copy(downAxis).multiplyScalar(.31).applyQuaternion(left.quaternion).add(left.position)
+      spoon.position.copy(downAxis).multiplyScalar(ARM).applyQuaternion(right.quaternion).add(right.position)
+      bowl.position.copy(downAxis).multiplyScalar(ARM).applyQuaternion(left.quaternion).add(left.position)
       bowl.position.x+=.071*meal
       bowl.position.y+=.043*meal
       bowl.position.z+=.008*meal
@@ -5539,6 +5564,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     return mass
   }
   const frame=new THREE.Matrix4(),from=v(),to=v()
+  if(figure){
+    // The cloth reads the joints last, whichever way the acting ended.
+    const act=root.userData.pose
+    root.userData.pose=state=>{
+      act(state)
+      figure.update(root)
+    }
+  }
   root.userData.pose()
   return root
 }
