@@ -112,6 +112,7 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
   if(event==='rope'){
     visit(who('friend'),1.5)
     plan.run=false
+    if(facts.knot===1) Object.assign(plan,{go:null,face:who('father')})
     if(a?.id==='wrists') grip('wrists')
     if(a?.id==='shut' && pick.shut) plan.interact=true
     return {special:true}
