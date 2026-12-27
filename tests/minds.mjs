@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {Battle} from '../src/battle.js'
 import {distance,Field,point,random} from '../src/field.js'
+import {spaceActors} from '../src/spacing.js'
 
 const idle={forward:0,right:0,crouch:false,aim:false,run:false}
 const original=Math.random
@@ -121,4 +122,104 @@ for(const helped of [false,true]){
 }
 
 Math.random=original
+// Whoever is given an order answers it, in his own voice, and says why when
+// he can't.
+{
+  const {game,kinds}=scene(),field=game.field
+  game.index=5
+  const friend=game.add('lee',2,1,1),enemy=game.add('enemy',0,20,-1)
+  Object.assign(enemy,{hp:1e4,cooldown:1e4})
+  run(game,.5)
+  game.rally(false)
+  assert.ok(friend.command && kinds().at(-1)==='ack')
+  friend.command=null
+  const refused=(why,text)=>{
+    assert.equal(kinds().at(-1),why)
+    assert.match(game.orderStatus,text)
+    assert.ok(!friend.command,'He says no and goes all the same')
+    run(game,1.3)
+  }
+  friend.mind.pressure=.9
+  game.rally(false)
+  refused('pinned',/Pinned down/)
+  Object.assign(friend.mind,{pressure:0,reloadUntil:game.clock+9})
+  game.flankTarget()
+  refused('empty',/Loading/)
+  friend.mind.reloadUntil=0
+  // Something between him and the man he is told to shoot at.
+  field.visible=(see=>(a,b,...rest)=>a!==friend && see.call(field,a,b,...rest))(field.visible)
+  game.directFire()
+  refused('noshot',/No clear shot/)
+  friend.d=-18
+  Object.assign(game.p,{d:40})
+  game.rally(true)
+  assert.match(game.orderStatus,/Too far/)
+}
+
+// People in the street mind being aimed at, walked into and stared at, and
+// they stop to listen when somebody shoots a long way off.
+{
+  const {game,kinds}=scene(new Field(200,400,-20))
+  const {p}=game
+  game.index=5
+  const woman=game.add('woman',0,3,0)
+  run(game,1)
+  assert.equal(kinds().length,0)
+  run(game,.8,{...idle,aim:true})
+  assert.ok(kinds().at(-1)==='gun' && woman.afraid && woman.pose==='palms' && distance(woman,p)>3.1)
+  run(game,4,{...idle,aim:true})
+  assert.equal(woman.pose,'yield')
+  run(game,5)
+  assert.ok(!woman.afraid && !woman.pose,'She is still frightened of a rifle nobody points at her')
+  p.yaw=0
+  Object.assign(woman,{x:0,d:2.2})
+  run(game,5)
+  assert.equal(kinds().at(-1),'stare')
+  Object.assign(woman,{x:.1,d:4})
+  game.locals=[]
+  run(game,4,{...idle,forward:1},spaceActors)
+  assert.ok(kinds().includes('bump'))
+  const shooter=game.add('ally',0,190,1)
+  shooter.shotAt=game.clock
+  run(game,.1)
+  assert.equal(kinds().at(-1),'shot')
+  assert.ok(woman.duck>.05 && !woman.fright)
+}
+
+// Two groups meet in a gate that is wide enough for one, first by themselves
+// and then with the player standing in it. Everybody gets through.
+for(const blocked of [false,true]){
+  const field=new Field(24,60,-20)
+  for(const x of [-6.6,6.6]) field.block(x,12,12,.5,2.4)
+  const {game}=scene(field)
+  Object.assign(game.p,blocked?{x:0,d:12}:{x:9,d:2})
+  const walkers=[]
+  game.locals=[]
+  for(let i=0;i<8;i++){
+    const up=i<4,a=game.add(i%4?'man':'woman',(i%2-.5)*1.1,up?7-(i>>1)*1.3:17+((i-4)>>1)*1.3,0)
+    walkers.push(Object.assign(a,{dest:point((i%2-.5)*1.4,up?18+(i>>1)*1.3:6-((i-4)>>1)*1.3),speed:1.8}))
+  }
+  const last=new Map()
+  const through=()=>walkers.every(a=>!a.dest || distance(a,a.dest)<1.2)
+  run(game,blocked?16:22,idle,()=>{
+    spaceActors(game)
+    for(const a of walkers){
+      const was=last.get(a)
+      assert.ok(!was || Math.hypot(a.x-was.x,a.d-was.d)<.2,'Somebody was thrown through the gate')
+      last.set(a,point(a.x,a.d))
+    }
+    return through()
+  })
+  if(blocked){
+    // He is in the way, so they wait or squeeze past. Then he moves on.
+    Object.assign(game.p,{x:9,d:2})
+    run(game,20,idle,()=>{
+      spaceActors(game)
+      return through()
+    })
+  }
+  const stuck=walkers.filter(a=>a.dest && distance(a,a.dest)>=1.2)
+  assert.equal(stuck.length,0,stuck.map(a=>[a.role,a.x.toFixed(2),a.d.toFixed(2)].join(' ')).join('; ')+(blocked?' with the player in the gate':''))
+}
+
 console.log('Wounded companions and broken sections passed')

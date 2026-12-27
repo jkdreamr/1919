@@ -5,8 +5,10 @@ import {findCover} from './cover.js'
 import {takeFright} from './bystanders.js'
 import {rouse,underFire} from './contacts.js'
 import {maneuver,recruit,yieldLane} from './fighters.js'
+import {manners} from './manners.js'
 import {fireRifle} from './npcFire.js'
 import {strike} from './objects.js'
+import {bark,hindrance,refuse} from './squads.js'
 import {animalHit,fellAnimal,startleAnimals} from './animalHits.js'
 import {bearing,chestDrop,clamp,distance,duckDrop,point,rifleHeight,seatedDrop} from './field.js'
 
@@ -103,8 +105,11 @@ export class Battle {
   get covering(){return this.clock<this.coverUntil && this.fighting}
   get arcade(){return this.front && !this.opening}
   requestCover(){
-    if(this.index<4 || !this.fighting || this.handsBusy || this.clock<this.supportReady) return
-    if(!this.people.some(a=>a.side===1 && a.hp && !a.hidden && !a.down && !a.spent && !a.shelter && distance(a,this.p)<20)) return
+    if(this.index<4 || !this.fighting || this.handsBusy) return
+    const men=this.people.filter(a=>a.side===1 && a.hp && !a.hidden && !a.down && !a.spent && !a.shelter && distance(a,this.p)<20)
+    if(!men.length) return this.outOfCall()
+    // They have just fired everything they had.
+    if(this.clock<this.supportReady) return refuse(this,this.nearest(men),hindrance(this,this.nearest(men))??'empty')
     this.coverFire(5)
     this.supportReady=this.clock+(this.difficulty==='story'?12:this.difficulty==='veteran'?32:21)
     this.emit('whistle')
@@ -115,8 +120,10 @@ export class Battle {
   }
   rally(hold){
     if(this.index<4 || this.handsBusy) return
-    const {p,clock,squad:fighters}=this
-    if(!fighters.length) return
+    const {p,clock,squad}=this
+    if(!squad.length) return this.outOfCall()
+    const fighters=squad.filter(a=>hindrance(this,a)!=='pinned')
+    if(!fighters.length) return refuse(this,this.nearest(squad),'pinned')
     // A short push toward the sight line, or a defensive line on this shoulder.
     const reach=hold?0:Math.min(12,this.field.ray(p.x,p.d,p.y,Math.sin(p.yaw),Math.cos(p.yaw),0,13)-1)
     for(const [i,a] of fighters.entries()){
@@ -126,9 +133,19 @@ export class Battle {
       a.command={...this.field.nearest(x,d),until:clock+(hold?15:9),advance:!hold}
       a.waypoint=null
     }
-    this.orderStatus=hold?'Squad holding here':'Squad advancing'
+    const stuck=squad.length-fighters.length
+    this.orderStatus=(hold?'Squad holding here':'Squad advancing')+(stuck?' · '+stuck+' pinned down':'')
     this.orderUntil=clock+1.2
+    bark(this,this.nearest(fighters),'ack')
     this.emit('whistle')
+  }
+  nearest(men){return [...men].sort((a,b)=>distance(this.p,a)-distance(this.p,b))[0]}
+  // Nobody came. The player is told whether anybody could have.
+  outOfCall(){
+    const men=this.people.filter(a=>a.side===1 && a.hp && !a.hidden && !a.down && !a.spent && !a.shelter)
+    if(!men.length) return
+    this.orderStatus=distance(this.p,this.nearest(men))<24?'They have a post to hold':'Too far to hear you'
+    this.orderUntil=this.clock+1.6
   }
   sightedEnemy(){
     const {p}=this
@@ -163,7 +180,8 @@ export class Battle {
       this.orderStatus='No free rifle nearby'
       return
     }
-    this.orderStatus='No clear flank'
+    const free=fighters.filter(a=>!hindrance(this,a))
+    if(!free.length) return refuse(this,this.nearest(fighters),hindrance(this,this.nearest(fighters)))
     let best
     for(const side of [-1,1]){
       for(const width of [9,6]){
@@ -171,13 +189,13 @@ export class Battle {
           p.d+Math.cos(angle)*ahead-Math.sin(angle)*side*width)
         if(!field.open(spot.x,spot.d,.48) || !field.visible(spot,target,1.5,1.25-chestDrop(target))) continue
         if(this.alive.some(a=>distance(a,spot)<4)) continue
-        for(const fighter of fighters){
+        for(const fighter of free){
           const cost=distance(fighter,spot)+(field.visible(fighter,spot,.35,.35,.34)?0:5)-width
           if(!best || cost<best.cost) best={fighter,spot,side,cost}
         }
       }
     }
-    if(!best) return
+    if(!best) return refuse(this,this.nearest(free),'cannot')
     const {fighter,spot,side}=best
     if(fighter.mind) fighter.mind.ordered=null
     fighter.command={...spot,until:clock+12,target}
@@ -186,6 +204,7 @@ export class Battle {
     this.orderStatus=side<0?'Flanking left · Cover him':'Flanking right · Cover him'
     this.orderUntil=clock+2
     this.emit('whistle')
+    bark(this,fighter,'ack')
   }
   directFire(){
     if(this.index<4 || !this.fighting || this.handsBusy || this.ordered) return
@@ -194,24 +213,27 @@ export class Battle {
     this.orderUntil=this.clock+.8
     this.orderStatus='Aim at a visible soldier'
     if(!chosen) return
-    let responding=0
+    const asked=[],responding=[]
     for(const a of this.people){
       if(a.side!==1 || !a.hp || a.hidden || a.shelter || a===this.evacuee || distance(a,p)>15) continue
       if(a===this.flanker && a.command?.target?.hp && a.command.target!==chosen) continue
+      if(!a.down && !a.spent) asked.push(a)
       if(distance(a,chosen)>30 || !this.field.visible(a,chosen,1.55,1.3-chestDrop(chosen))) continue
       a.mind??=recruit(a)
       a.mind.ordered=chosen
       a.mind.decideAt=this.clock+.12*a.mind.tempo
-      responding++
+      responding.push(a)
     }
-    if(!responding){
-      this.orderStatus='Squad has no clear view'
-      return
+    if(!responding.length){
+      const man=this.nearest(asked)
+      if(man) return refuse(this,man,hindrance(this,man)??'noshot')
+      return this.outOfCall()
     }
     this.ordered=chosen
     this.orderUntil=this.fireUntil=this.clock+4
-    this.orderStatus=responding===1?'One rifle on target':responding+' rifles on target'
+    this.orderStatus=responding.length===1?'One rifle on target':responding.length+' rifles on target'
     this.emit('whistle')
+    bark(this,this.nearest(responding),'ack')
   }
   coverFire(seconds){
     const squad=this.people.filter(a=>a.side===1 && a.hp)
@@ -892,7 +914,7 @@ export class Battle {
       }else if(a.side) this.ai(a,dt)
       else if(a.post) continue
       // Whoever has reached shelter in a standalone front stays sat down there.
-      else if(!this.ops && !(this.front && a.seated) && takeFright(this,a,dt)) continue
+      else if(!this.ops && !(this.front && a.seated) && (takeFright(this,a,dt) || manners(this,a,dt))) continue
       else if(a.dest && distance(a,a.dest)>=.18){
         a.station=null
         this.walk(a,a.dest,a.speed||1.8,dt)

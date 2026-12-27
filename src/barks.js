@@ -14,6 +14,9 @@ export const barks={
     lost:['Dong-wook|어디 갔지?|Where’d he go?'],
     ack:['Dong-wook|알았어!|Got it!','Dong-wook|맡겨 둬!|Leave it to me!'],
     cannot:['Dong-wook|지금은 못 가!|I can’t move right now!'],
+    noshot:['Dong-wook|안 보여! 각이 안 나와!|No clear shot!'],
+    empty:['Dong-wook|총알 없어! 잠깐만!|I’m empty! Hang on!'],
+    pinned:['Dong-wook|고개도 못 들겠어!|They’ve got me pinned!'],
     aid:['Dong-wook|버텨! 내가 갈게!|Hang on! I’m coming!']
   },
   'Seong-ho':{
@@ -26,6 +29,9 @@ export const barks={
     lost:['Seong-ho|놓쳤다. 눈 떼지 마라.|Lost him. Keep your eyes open.'],
     ack:['Seong-ho|그러지!|Very well!'],
     cannot:['Seong-ho|지금은 안 된다!|Not now!'],
+    noshot:['Seong-ho|여기선 안 보인다!|No clear shot from here!'],
+    empty:['Seong-ho|비었다! 잠깐 버텨라!|I’m empty! Hold a moment!'],
+    pinned:['Seong-ho|놈들이 날 붙들고 있다!|They’ve got me pinned!'],
     aid:['Seong-ho|사람부터 데려와!|Get him out first!']
   },
   'Man-su':{
@@ -38,6 +44,9 @@ export const barks={
     lost:['Man-su|안 보여. 어디로 샜어?|Can’t see him. Where’d he slip off to?'],
     ack:['Man-su|그래, 간다!|Right, I’m going!'],
     cannot:['Man-su|여기서 못 움직여!|I’m stuck here!'],
+    noshot:['Man-su|가려서 안 보여!|Something’s in the way!'],
+    empty:['Man-su|내 총은 비었어!|Mine’s empty!'],
+    pinned:['Man-su|꼼짝도 못 하겠다니까!|I can’t budge, I tell you!'],
     aid:['Man-su|기다려, 내가 업을게!|Wait, I’ll carry you!']
   },
   'Nam-il':{
@@ -50,6 +59,9 @@ export const barks={
     lost:['Nam-il|사라졌어. 조심해.|He’s gone. Careful.'],
     ack:['Nam-il|좋아, 간다!|All right, moving!'],
     cannot:['Nam-il|길이 막혔어!|My way’s blocked!'],
+    noshot:['Nam-il|여기선 못 맞혀!|No shot from here!'],
+    empty:['Nam-il|다 쐈어! 좀 기다려!|I’m out! Give me a second!'],
+    pinned:['Nam-il|나만 쏘고 있잖아!|They’re all shooting at me!'],
     aid:['Nam-il|움직이지 마, 내가 간다!|Stay still, I’m coming!']
   },
   Rifleman:{
@@ -62,6 +74,9 @@ export const barks={
     lost:['Rifleman|안 보인다!|Can’t see them!'],
     ack:['Rifleman|예, 갑니다!|Yes, going!'],
     cannot:['Rifleman|못 갑니다! 막혔어요!|I can’t! It’s blocked!'],
+    noshot:['Rifleman|조준이 안 됩니다!|No clear shot!'],
+    empty:['Rifleman|총 비었습니다!|I’m empty!'],
+    pinned:['Rifleman|묶였습니다! 못 나가요!|I’m pinned! Can’t get out!'],
     aid:['Rifleman|부상자다! 도와줘!|He’s wounded! Give me a hand!']
   },
   Hunter:{
@@ -74,6 +89,9 @@ export const barks={
     lost:['Hunter|숨었구먼.|Gone to ground.'],
     ack:['Hunter|알겠네!|Understood!'],
     cannot:['Hunter|여기선 못 나가!|There’s no way out from here!'],
+    noshot:['Hunter|여기선 안 걸리네!|Can’t get a line on him!'],
+    empty:['Hunter|한 발도 없네!|Not a round left!'],
+    pinned:['Hunter|고개를 못 들겠구먼!|Can’t get my head up!'],
     aid:['Hunter|이보게, 정신 차려!|Hey there, stay with me!']
   },
   Volunteer:{
@@ -86,6 +104,9 @@ export const barks={
     lost:['Volunteer|어디 있죠? 안 보여요!|Where are they? I can’t see!'],
     ack:['Volunteer|네, 갈게요!|Yes, I’m going!'],
     cannot:['Volunteer|못 가겠어요!|I can’t get there!'],
+    noshot:['Volunteer|안 보여요! 못 쏴요!|I can’t see him! I can’t shoot!'],
+    empty:['Volunteer|총알이 없어요!|I haven’t any bullets!'],
+    pinned:['Volunteer|무서워서 못 나가겠어요!|I can’t go out there! I can’t!'],
     aid:['Volunteer|피가 나요! 누가 좀!|He’s bleeding! Somebody!']
   },
   Soldier:{
@@ -103,6 +124,7 @@ export const barks={
     flankRight:['Soldier|後ろへ回り込め！|Get round behind them!'],
     push:['Soldier|前へ！ 前へ！|Forward! Forward!'],
     fallback:['Soldier|だめだ、下がれ！|It’s no good, get back!'],
+    aid:['Soldier|しっかりしろ！|Stay with me!'],
     clear:['Soldier|誰もいない。|Nobody here.']
   },
   Conscript:{
@@ -120,6 +142,7 @@ export const barks={
     flankRight:['Conscript|裏へ回ります！|Going round the back!'],
     push:['Conscript|行くぞ！|Let’s go!'],
     fallback:['Conscript|逃げろ！|Run!'],
+    aid:['Conscript|しっかりして！ 今、行く！|Hang on! I’m coming!'],
     clear:['Conscript|異常ありません。|All clear.']
   },
   Sergeant:{
@@ -146,6 +169,28 @@ const others={
   'Deok-jae':['Deok-jae|매형… 나 여기 있어…|Man-su… I’m over here…','Deok-jae|추워… 왜 이렇게 춥지…|Cold… why’s it so cold…'], // voice: weak
   Woman:['Woman|여보… 여보…|Darling… darling…'] // voice: weak
 }
+// People in the street, about the man with the rifle.
+export const remarks={
+  Woman:{
+    stare:['Woman|왜 그렇게 보세요?|Why are you looking at me like that?'],
+    bump:['Woman|아이고, 조심 좀 하세요!|Oh! Do be careful!'],
+    gun:['Woman|그 총 좀… 저리 치워요!|That gun… point it somewhere else!'],
+    shot:['Woman|방금 그거… 총소리 아니에요?|Was that… was that a gun?']
+  },
+  Villager:{
+    stare:['Villager|내 얼굴에 뭐 묻었소?|Something on my face?'],
+    bump:['Villager|앞 좀 보고 다니시오!|Look where you’re walking!'],
+    gun:['Villager|쏘지 마시오! 난 아무것도 없소!|Don’t shoot! I haven’t got anything!'],
+    shot:['Villager|또 어디서 쏘는구먼.|They’re shooting somewhere again.']
+  },
+  Child:{
+    stare:['Child|…왜요?|…What?'],
+    bump:['Child|아야!|Ow!'],
+    gun:['Child|아저씨, 그거 진짜예요?|Mister, is that a real one?'],
+    shot:['Child|저거 무슨 소리예요?|What’s that noise?']
+  }
+}
+const passer=a=>['child','sister'].includes(a.role) || a.small?'Child':['woman','mother'].includes(a.role)?'Woman':['man','elder','farmer','villager'].includes(a.role)?'Villager':null
 const stories={lee:'Dong-wook',mentor:'Seong-ho'}
 const allies=['Rifleman','Hunter','Volunteer'],enemies=['Soldier','Conscript']
 
@@ -158,7 +203,7 @@ export function voiceOf(a){
 }
 
 export function barkLine(a,kind){
-  return turn(a,barks[voiceOf(a)][kind])
+  return turn(a,remarks.Woman[kind]?remarks[passer(a)]?.[kind]:barks[voiceOf(a)][kind])
 }
 // Five throats under one uniform and as many under none. A cry has no words
 // to tell men apart by, so there are more of them than there are speakers.

@@ -2,6 +2,7 @@ import {bearing,clamp,distance,random} from './field.js'
 import {spacing,districtKey} from './districts.js'
 import {attention,canSee,reachedPoint} from './attention.js'
 import {takeFright} from './bystanders.js'
+import {manners} from './manners.js'
 import {inView} from './arrivals.js'
 
 function turn(a,yaw,dt){
@@ -353,6 +354,12 @@ function perform(a,game,dt){
     a.alarmed=true
     a.seated=false
     a.barred=game.clock+90
+    return
+  }
+  // The day waits while he has words with somebody.
+  if(a.lastSeen!==undefined && !game.exchange && manners(game,a,dt)){
+    a.lastSeen=game.clock
+    a.held=(a.held||0)+dt
     return
   }
   if(game.clock<a.lastSeen){

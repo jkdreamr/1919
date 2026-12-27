@@ -1,5 +1,6 @@
 import {bearing,distance,point} from './field.js'
 import {places} from './settlement.js'
+import {posted} from './riflemen.js'
 
 // Who is in Willow Hollow, and what all its scenes share.
 const line=who=>(ko,en)=>who+'|'+ko+'|'+en
@@ -59,6 +60,7 @@ export function cast(ops){
   // His cart and what is left of his luck are already at the water.
   if(manSu==='home') kin('mansu','man',2.4,135.6,{still:{x:2.4,d:135.6,yaw:Math.PI,seated:true},seed:64})
   if(ops.game.valley?.savedFighter) kin('scout','ally',10.4,136,{side:1,vital:true,bandaged:true,still:{x:10.4,d:136,yaw:Math.PI}})
+  posted(ops,[[-12.6,134.4],[15.6,134.4],[1.2,134.2]])
   for(const [name,role,x,d,props] of people) kin(name,role,x,d,{fixed:true,...props})
   kin('okbun','woman',17.6,70.4,{activity:'daughter',speed:3.2,fixed:true,still:{x:17.6,d:70.4,yaw:-1.6}})
   kin('taesik','official',1.4,83,{side:-1,calm:true,staged:true,seed:38,hidden:true,vital:true})
