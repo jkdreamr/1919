@@ -564,7 +564,7 @@ const beats={
         ops.aim(her,'Mi-na','Say hello to the teacher','')
         if(!near(ops,her,5.4) || !idle(ops)) return false
         facts.hello=1
-        ops.talk([N('저예요, 미나. 불난 학교에서 업고 나오셨잖아요.','It’s me, Mi-na. You carried me out of the burning school.'),J('…선생님이 됐구나.','…You became a teacher.')])
+        ops.talk([N('저예요, 미나. 무너진 창고에서 업고 나오셨잖아요.','It’s me, Mi-na. You carried me out from under the grain store.'),J('…선생님이 됐구나.','…You became a teacher.')])
         return false
       }
       ops.aim(close?turned?null:all:street.front,close?'The class':'In front of the class','Read the names in your book to the class','')
