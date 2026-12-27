@@ -364,17 +364,6 @@ const doorstep=id=>{
 }
 
 // ---- Nineteen: as far as the bend ----------------------------------------------------------------
-// They have found the cart, or the marks it left.
-function pursue(ops){
-  const {facts}=ops
-  facts.alarm=1
-  ops.stealth=false
-  for(const key of ['mentor','lee','rifle1']) Object.assign(ops.who(key),{side:1,path:null}),ops.stay(ops.who(key),ops.who(key).x,ops.who(key).d,south)
-  for(const a of unit(ops)) Object.assign(a,{calm:false,round:null,path:null,aware:ops.clock,cooldown:1.5+.4*(a.seed%3)})
-  const more=arrive(ops.game,[point(-84,109),point(-85,111),point(-83.6,112)],{min:16}).slice(0,{story:1,resistance:3,veteran:3}[ops.game.difficulty]??3)
-  for(const [i,spot] of more.entries()) ops.cast('late'+i,'enemy',spot.x,spot.d,{side:-1,unit:'register',calm:false,yaw:east,path:[point(-74,110+i)],pace:3})
-  ops.talk([Z('荷車だ！ 止めろ！','A cart! Stop it!'),S('수레가 고개를 넘을 때까지만. 한 발도 아껴 쓰게.','Only until the cart is over the rise. Make every round count.')],true)
-}
 // Nobody fires. A pine branch does it, if every mark is gone in time.
 const marks=[point(-64.7,118.4),point(-63.3,123.6),point(-64.6,129.4)]
 function softly(ops,dt){
@@ -390,17 +379,13 @@ function softly(ops,dt){
   for(const home of Object.values(ops.homes)) if(home.at==='safe' && home.state.route.at(-1)[1]<140) home.set('leaving',{route:[[-65.5,126],[home.id.length%2?-60.4:-67.8,150]],leg:0,quietFor:3})
   if(ops.once('rear')) for(const [i,key] of ['mentor','lee','rifle1'].entries()) ops.send(ops.who(key),[[-62.4-i*1.4,134],[-62-i*1.6,147]],1.5)
   // The list goes on without them. When it is finished they look at the road.
-  if(time>({story:62,resistance:44,veteran:34}[ops.game.difficulty]??44) && dirty.length && !facts.found){
-    facts.found=1
+  if(time>({story:62,resistance:44,veteran:34}[ops.game.difficulty]??44) && dirty.length){
     ops.talk([C('軍曹、車の跡です！ 新しい！','Sergeant, wheel marks! Fresh ones!')],true)
     facts.quiet=false
-    pursue(ops)
+    return true
   }
-  if(!facts.quiet) return false
-  if(!dirty.length && cart.d>marks[2].d+8) ops.chat('listen',[K('…안 따라와요.','…They aren’t following.'),D('쉿. 그 말 하면 따라와.','Shh. That’s how you make them.')])
-  const over=!dirty.length && cart.d>bend[1]-9 && near(ops,cart,9)
-  if(over && ops.once('clear')) ops.game.deeds.add('noShot'),ops.game.emit('namil',point(-70,170)),ops.talk([D('…긴 거다. 긴 거까지 불었어.','…There’s the long one. He whistled the long one.')])
-  return over && ops.elapsed('clear',dt)>4 && ops.cut('Before light')
+  if(!dirty.length && cart.d>marks[2].d+5) ops.chat('listen',[K('…안 따라와요.','…They aren’t following.'),D('쉿. 그 말 하면 따라와.','Shh. That’s how you make them.')])
+  return cart.d>bend[1]-6 && near(ops,cart,9) && !ops.game.queue.length
 }
 
 const bend=[-64,152]
@@ -408,55 +393,24 @@ export const lane={
   enter(ops){
     const {facts}=ops
     ops.set('willowGate','open')
-    // Nobody has seen anything yet. It can stay that way.
+    // Nobody has seen anything yet. It can stay that way for a while.
     facts.quiet=!facts.alarm
-    Object.assign(facts,{swept:0,routed:0,found:0,balk:0,press:0})
-    for(const key of ['mentor','lee','rifle1']) Object.assign(ops.who(key),{side:facts.quiet?0:1,still:null,path:null,seated:false,holding:null,pose:null})
-    const spots=[[-66.6,117.6],[-61.4,117.8],[-67.4,122.6]]
-    for(const [i,key] of ['mentor','lee','rifle1'].entries()) ops.stay(ops.who(key),...spots[i],south)
+    Object.assign(facts,{swept:0,found:0})
     Object.assign(ops.who('mansu'),{beside:[-1.25,2.75],still:null})
     Object.assign(ops.who('deokjae'),{beside:[1.5,1.35],still:null})
     for(const home of Object.values(ops.homes)) if(home.at==='safe') for(const a of home.people) a.seated=false
-    if(facts.quiet){
-      for(const [i,key] of ['mentor','lee','rifle1'].entries()) ops.settle(ops.who(key),...spots[i],{yaw:south})
-      ops.talk([M('누렁아, 오늘은 울지 마라.','Not a sound today, old girl.'),S('바큇자국을 쓸게. 저자들이 따라올 걸세.','Brush over the wheel marks. They’ll follow them.')],true)
-    }else pursue(ops)
+    if(!facts.quiet) return
+    for(const [i,key] of ['mentor','lee','rifle1'].entries()){
+      Object.assign(ops.who(key),{side:0,still:null,path:null,seated:false,holding:null,pose:null})
+      ops.settle(ops.who(key),...[[-66.6,117.6],[-61.4,117.8],[-67.4,122.6]][i],{yaw:south})
+    }
+    ops.talk([M('누렁아, 오늘은 울지 마라.','Not a sound today, old girl.'),S('바큇자국을 쓸게. 저자들이 따라올 걸세.','Brush over the wheel marks. They’ll follow them.')],true)
   },
   resume(ops){
     ops.stealth=!!ops.facts.quiet
-    ops.cart.go([[-64,126],bend],ops.facts.quiet?1.5:.8)
+    if(ops.facts.quiet) ops.cart.go([[-64,126],bend],1.5)
   },
-  alarm(ops){
-    if(!ops.facts.quiet) return
-    ops.facts.quiet=false
-    pursue(ops)
-  },
-  update(ops,dt){
-    const {facts,cart,p,game}=ops,men=unit(ops)
-    if(facts.quiet) return softly(ops,dt)
-    if(!game.kind){
-      const at=cart.beside(1.1,-1.2)
-      ops.aim(at,'Rifles','Take a rifle off the cart','')
-      if(ops.offer('gun',at,'Take a rifle',{reach:2.6,front:.1})) game.kind='long',ops.save()
-    }else ops.aim(cart.d<bend[1]-4?cart:point(...bend),'Cart',facts.balk?'Make them keep their heads down':'Stay between them and the cart',men.length?'The ox stops when somebody shoots at her':'')
-    if(!facts.routed && (facts.press=(facts.press??0)-dt)<0){
-      facts.press=3
-      for(const [i,a] of men.entries()) onto(a,cart.x-6+i*2.4,Math.max(104,cart.d-15-i%3*4))
-    }
-    // She has a mind of her own about being shot at.
-    const shot=men.some(a=>ops.clock-(a.shotAt??-9)<.25 && distance(a,cart)<52 && ops.field.visible(a,cart,1.5,1.4))
-    if(shot && cart.d<bend[1]-9) facts.balk=2.2,ops.chat('ox',[M('누렁이가 섰다! 저놈들 좀 어떻게 해 봐!','She’s stopped! Do something about that lot!')])
-    facts.balk=Math.max(0,(facts.balk??0)-dt)
-    cart.state.pace=facts.balk?0:.8
-    for(const home of Object.values(ops.homes)) if(home.at==='safe' && home.state.route.at(-1)[1]<140) home.set('leaving',{route:[[-65.5,126],[home.id.length%2?-60.4:-67.8,150]],leg:0,quietFor:3})
-    if(!facts.routed && (men.length<=(facts.robbed?.length?3:2) || cart.d>bend[1]-8)){
-      facts.routed=1
-      ops.breakOff('register',point(-64,58))
-      ops.talk([S('물러간다. 쫓지 말게. 수레로.','They’re pulling back. Don’t follow. To the cart.')],true)
-    }
-    if(facts.routed && ops.once('follow')) for(const [i,key] of ['mentor','lee','rifle1'].entries()) ops.release(ops.who(key)),ops.send(ops.who(key),[[-64+i,140]],3.6)
-    const over=facts.routed && near(ops,cart,9) && cart.d>bend[1]-9 && !men.some(a=>near(ops,a,30))
-    return over && ops.cut('Before light')
-  },
-  leave(ops){ops.game.kind=''}
+  alarm(ops){ops.facts.quiet=false},
+  update(ops,dt){return !ops.facts.quiet || softly(ops,dt)},
+  leave(ops){ops.stealth=false}
 }

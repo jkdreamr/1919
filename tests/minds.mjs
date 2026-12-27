@@ -28,7 +28,7 @@ function scene(field=new Field(30,90,-20)){
   for(let i=0;i<9;i++) game.damage(friend,40)
   assert.equal(friend.hp,1)
   assert.ok(friend.downed && friend.wound===1)
-  assert.deepEqual(kinds(),['down'])
+  assert.deepEqual(kinds(),['hit'],'He cries out himself, there is nobody to do it for him')
   run(game,1)
   assert.equal(friend.down,1)
   const enemy=game.add('enemy',2,14,-1)

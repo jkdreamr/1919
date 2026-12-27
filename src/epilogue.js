@@ -369,7 +369,7 @@ const beats={
     enter(ops){ops.guide(ops.who('girl'),[[.2,24],[-.2,17],[-.7,15]],3)},
     update(ops,dt){
       const {p,facts,game}=ops,her=ops.who('tmother')
-      ops.aim(facts.asking?null:point(.9,25.4),'','Go home','')
+      ops.aim(facts.answered?point(-.2,17):facts.asking?her:point(.9,25.4),facts.asking&&!facts.answered?'Old woman':'','Go home','')
       if(near(ops,her,4.4) && idle(ops) && p.d<29) ops.once('asks',[W('그 책 말이다. 우리 태식이도 있나?','That book of yours. Is my Tae-sik in it?'),W('강태식. 글씨 잘 쓰는 애.','Kang Tae-sik. The one with the nice handwriting.')])
       if(p.d<17.5) return true
       if(!ops.said('asks') || !idle(ops)) return false
@@ -377,7 +377,7 @@ const beats={
       if(facts.answered) return true
       game.held='roster'
       ops.hint='Or walk on'
-      if(ops.offer('answer',her,'Open the book and look',{time:1.3,reach:3.4,height:.7,front:.1,hands:'papers'})){
+      if(ops.offer('answer',her,'Open the book and look',{time:1.3,reach:4.8,height:.7,front:.1,hands:'papers'})){
         facts.answered=1
         game.held=null
         ops.talk([J('…있어요. 다른 책에요.','…He is. In another book.'),

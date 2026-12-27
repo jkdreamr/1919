@@ -217,7 +217,8 @@ export const chapters=[
       live('Eat with Gap-su’s family','dinner'),
       live('Hang the village gate the way Father does','knot'),
       live('Get to the houses before the list does','register'),
-      live('Stay between them and the cart','lane'),
+      live('Walk with the cart','lane'),
+      live('Keep them off the cart','flight'),
       live('It’s your turn to make breakfast','dawn')
     ]
   },
@@ -348,7 +349,8 @@ export const deeds={
   chalkShared:'Bun-i has a quarter of Eun-ji’s chalk',
   grannyAte:'Old Mrs Yun’s bowl filled up by itself',
   yunsOut:'Gap-su’s family was out before the soldiers came',
-  noShot:'The village got away without a shot',
+  nameKept:'He went back down the road for a child and what she had dropped',
+  riceKept:'At least half of Willow Hollow’s rice got over the rise',
   willowAll:'All four houses were empty when the list was read',
   // Later
   deadNames:'He gave the police his grandfather’s name, and his grandfather is dead',

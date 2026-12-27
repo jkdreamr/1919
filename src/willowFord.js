@@ -354,7 +354,8 @@ function waves(ops,dt){
 // --- One short ----------------------------------------------------------------
 const roll=ops=>['bonggu','geumsun','buni','teacher','makdong','makmother','granny','bokrye','millgirl','miller','okbun','bereaved'].filter(name=>{
   const a=ops.who(name)
-  return a?.hp && !a.hidden && !(a.lift<-1) && a.x>-12
+  // Whoever is still in the dugout by the mill has not come over.
+  return a?.hp && !a.hidden && !(a.lift<-1) && (a.d>150 || a.x>-12)
 })
 const spots=[[-5.2,167.2],[-4.1,168.1],[-2.9,168.8],[-1.6,169.2],[-.3,169.4],[1,169.2],[2.3,168.7],[3.4,168],[4.4,167.1],[5.2,166],[-6,166.1],[5.6,164.7]]
 const numbers=[['하나','One'],['둘','Two'],['셋','Three'],['넷','Four'],['다섯','Five'],['여섯','Six'],['일곱','Seven'],['여덟','Eight'],['아홉','Nine'],['열','Ten'],

@@ -55,6 +55,14 @@ function listen(game,a){
     if(gap>range || gap>range*.55 && !field.visible(a,mate,1.55,1.55)) continue
     call=report
   }
+  // Whoever stands beside the player looks where he is shooting.
+  const {p}=game
+  if(a.side>0 && p.shotEnd && clock-p.shotAt<1.6 && p.shotAt>(m.saidAt??-9) && distance(a,p)<15 && distance(p,p.shotEnd)>5){
+    m.saidAt=p.shotAt
+    m.sound=p.shotEnd
+    believe(m,'told',p.shotEnd,clock,.75)
+    m.alertUntil=clock+2.8
+  }
   if(call){
     m.heardAt=call.t
     m.sound=call

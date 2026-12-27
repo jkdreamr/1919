@@ -16,6 +16,7 @@ import {listener} from './knocks.mjs'
 import {finalPlayer} from './willow.mjs'
 import {playMountains} from './mountains.mjs'
 import {act as nightHands} from './night.mjs'
+import {act as valleyHands} from './valley.mjs'
 import {actRiver} from './river.mjs'
 import {act as villager} from './prologue.mjs'
 import {act as marcher} from './march.mjs'
@@ -49,7 +50,7 @@ const borrowed=text=>{
     return true
   }
 }
-const hands={0:hurry=>borrowed(villager({hurry})),1:hurry=>borrowed(marcher({hurry})),2:()=>listener(),3:()=>listener(),6:()=>finalPlayer({patient:true}),8:()=>finalPlayer({patient:true}),
+const hands={0:hurry=>borrowed(villager({hurry})),1:hurry=>borrowed(marcher({hurry})),2:()=>listener(),3:()=>listener(),4:()=>(0,eval)(valleyHands()),6:()=>finalPlayer({patient:true}),8:()=>finalPlayer({patient:true}),
   7:()=>borrowed(nightHands('careful')),9:()=>borrowed(actRiver({}))}
 
 export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance',hurry=false,limit=2700,patience=100,tell,look}={}){

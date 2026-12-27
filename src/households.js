@@ -64,7 +64,7 @@ export class Household {
   }
   update(dt){
     const {ops,state}=this,{game,clock}=ops
-    if(!this.out) return
+    if(!this.out || this.at==='over') return
     if(this.at==='safe'){
       for(const [i,a] of this.people.entries()) this.settleIn(a,i,dt)
       return

@@ -14,8 +14,8 @@ const names=[
 ]
 
 // Whoever the story already calls by name keeps that one.
-export const unnamed=a=>a.side>0 && !a.name && !a.story
 const known={lee:'Dong-wook',mentor:'Seong-ho'}
+export const unnamed=a=>a.side>0 && !a.name && !a.story && !known[a.role]
 
 export function nameOf(game,a){
   if(!unnamed(a)) return {en:a.name??known[a.role]}

@@ -10,9 +10,9 @@ import {Visit} from './visit.mjs'
 
 // What somebody can decide in the valley, and what a kind, careful player does.
 export const careful={praise:false,quiet:true,tidy:true,cover:true,letter:true,go:true,tell:true,send:'father',
-  clean:true,gentle:true,chalk:true,sly:true,doors:true,sweep:true}
+  clean:true,gentle:true,chalk:true,sly:true,doors:true,sweep:true,fetch:true,tie:true}
 export const careless={praise:true,quiet:false,tidy:false,cover:false,letter:false,go:false,tell:false,send:'minjae',
-  clean:false,gentle:false,chalk:false,sly:false,doors:false,sweep:false}
+  clean:false,gentle:false,chalk:false,sly:false,doors:false,sweep:false,fetch:false,tie:false}
 
 // The hands that know what they want. A string, so the browser runs the same
 // ones: it is rebuilt there with only the game, the bot and the plan.
@@ -41,7 +41,7 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     return true
   }
   bot.sloppy=event==='hide' && !c.tidy
-  if(bot.scene!==event) bot.scene=event,bot.leg=0
+  if(bot.scene!==event) bot.scene=event,bot.leg=0,bot.acted?.clear()
   if(event==='range' && ops.title==='Answer him' && !c.praise) return want(ops.who('mansu'),'breeze')
   if(event==='lure' && c.quiet && !facts.alarm){
     const him=ops.who('elder')
@@ -141,6 +141,23 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     // Goes to see what the soldiers want.
     const near=ops.enemies.reduce((x,y)=>!x || away(y)<away(x)?y:x,null)
     if(near) return Object.assign(plan,{go:near,run:true,crouch:false}),true
+  }
+  if(event==='flight' && !game.curtain){
+    // Hands that know rice from cover: shoot, duck when hurt, tie what leaks.
+    const wounded=p.hp<(bot.low?70:38)
+    bot.low=wounded
+    if(a?.id==='off' && !c.fetch) return Object.assign(plan,{fight:'halt',go:null}),true
+    if(['off','up','climb','lift'].includes(a?.id)) return use()
+    if(ops.riding && c.idle) return Object.assign(plan,{go:null,fight:false}),true
+    if(ops.riding){
+      plan.go=null
+      plan.crouch=wounded || game.reload>0
+      plan.fight=wounded?false:'halt'
+      if(c.tie && a?.id?.startsWith('tie') && facts.leaks.length) return Object.assign(plan,{interact:!ops.spent,face:a.at,fight:false}),true
+      if(c.tie && ops.todo?.length>1) plan.face=ops.todo[0],plan.fight=false
+      return true
+    }
+    if(ops.goal) return Object.assign(plan,{go:ops.goal,near:.9,face:ops.goal,run:true,crouch:false,fight:false}),true
   }
   if(event==='lane' && facts.quiet && !c.sweep){
     plan.go=at(ops.cart.x+1.6,ops.cart.d)
