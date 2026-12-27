@@ -31,6 +31,9 @@ const hands=choices=>`(g,b)=>{
   const talking=g.queue.length>0
   if(!will.listen && talking && Math.floor(g.clock*3)%2) plan.tap='KeyF'
   if(ops.goal) plan.face={...ops.goal,y:1}
+  // While people talk he looks at them, not at the ground they stand on.
+  const says=talking && ops.voice(g.queue[0].split('|')[0])
+  if(says && !a && away(says)<9 && (event==='count' || event==='school')) plan.face={x:says.x,d:says.d,y:says.seated?1:1.5}
   const hold=()=>{plan.interact=!ops.spent}
   // She doesn't move over for anybody. Walk round her.
   const round=()=>{

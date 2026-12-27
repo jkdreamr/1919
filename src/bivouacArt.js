@@ -237,8 +237,9 @@ export class OxCamp extends SetArt {
       for(let i=0;i<position.count;i++){
         const x=position.getX(i),z=position.getZ(i),r=Math.hypot(x,z)
         position.setX(i,x*(1+toe*z))
-        const up=T.MathUtils.smoothstep(r,.72,1.2)
-        tones.push(...a.clone().lerp(b,up).toArray(),(1-.5*up)*(1-T.MathUtils.smoothstep(r,1.05,1.7)))
+        // The snow goes ahead of the foot, so the lip is at the toe. All round it would look like writing.
+        const up=T.MathUtils.smoothstep(r,.78,1.15),ahead=T.MathUtils.smoothstep(-z/(r||1),.1,.9)
+        tones.push(...a.clone().lerp(b,up).toArray(),(1-(1-.42*ahead)*up)*(1-T.MathUtils.smoothstep(r,1.05,1.7)))
       }
       g.setAttribute('color',new T.Float32BufferAttribute(tones,4))
       return g
@@ -267,7 +268,7 @@ export class OxCamp extends SetArt {
       this.scene.add(mesh)
       return mesh
     }
-    this.hooves=lay(900,pit(0x0b0e14,0xaebdce,.24),put=>along(hooves,.42,(x,d,yaw,n)=>{
+    this.hooves=lay(900,pit(0x0b0e14,0x9aaabd,.24),put=>along(hooves,.42,(x,d,yaw,n)=>{
       const side=(n%2?1:-1)*.17,u=x+side*Math.cos(yaw)+.05*Math.sin(n*3.1),v=d-side*Math.sin(yaw)
       for(const s of [-1,1]) put(u+s*.036*Math.cos(yaw),v-s*.036*Math.sin(yaw),yaw+s*.12,.034,.076)
     }))
