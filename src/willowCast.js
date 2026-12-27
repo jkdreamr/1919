@@ -5,14 +5,14 @@ import {places} from './settlement.js'
 const line=who=>(ko,en)=>who+'|'+ko+'|'+en
 export const say={
   J:line('Jun-seo'),S:line('Seong-ho'),N:line('Nam-il'),K:line('Deok-jae'),M:line('Man-su'),O:line('Ok-bun'),T:line('Tae-sik'),
-  R:line('Bok-rye'),B:line('Mak-dong'),W:line('Mak-dong’s mother'),Y:line('Old Mrs Yun'),
+  R:line('Bok-rye'),B:line('Gap-su'),W:line('Gap-su’s mother'),Y:line('Old Mrs Yun'),
   A:line('Schoolmaster'),P:line('Bong-gu'),Q:line('Geum-sun'),U:line('Bun-i'),
   C:line('Child'),H:line('Mother'),V:line('Survivor'),G:line('Grandmother'),
   X:line('Soldier'),Z:line('Sergeant'),I:line('Commander')
 }
 export const voices={
   'Seong-ho':'mentor','Nam-il':'namil','Deok-jae':'deokjae','Man-su':'mansu','Ok-bun':'okbun','Tae-sik':'taesik',
-  'Bok-rye':'bokrye','Mak-dong':'makdong','Mak-dong’s mother':'makmother','Old Mrs Yun':'granny',
+  'Bok-rye':'bokrye','Gap-su':'makdong','Gap-su’s mother':'makmother','Old Mrs Yun':'granny',
   Schoolmaster:'teacher','Bong-gu':'bonggu','Geum-sun':'geumsun','Bun-i':'buni',
   Child:'child','Mi-na':'child',Mother:'bereaved',Survivor:'miller',Grandmother:'gran',Commander:'officer',
   Sergeant:ops=>ops.who('sergeant')??nearest(ops),Soldier:nearest
@@ -29,8 +29,8 @@ export const only=(ops,name,...lines)=>ops.who(name)?.hp>0?lines:[]
 
 // Everybody from the village, in the order they are written into the book.
 export const names={
-  bonggu:['이봉구','Lee Bong-gu'],geumsun:['최금순','Choi Geum-sun'],buni:['강분이','Kang Bun-i'],teacher:['서인호','Seo In-ho'],
-  makdong:['윤막동','Yun Mak-dong'],makmother:['이순임','Lee Sun-im'],granny:['조말순','Jo Mal-sun'],bokrye:['김복례','Kim Bok-rye'],
+  bonggu:['이봉구','Lee Bong-gu'],geumsun:['최금순','Choi Geum-sun'],buni:['강분이','Kang Bun-i'],teacher:['서승재','Seo Seung-jae'],
+  makdong:['윤갑수','Yun Gap-su'],makmother:['이순임','Lee Sun-im'],granny:['조말순','Jo Mal-sun'],bokrye:['김복례','Kim Bok-rye'],
   miller:['장도식','Jang Do-sik'],millgirl:['장연이','Jang Yeon-i'],okbun:['임옥분','Im Ok-bun'],bereaved:['순아 어머니','Sun-a’s mother']
 }
 

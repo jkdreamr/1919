@@ -673,7 +673,9 @@ const hearth={
         J('그건 저 사람들 종이고.','That was their paper.'),C('이건요?','And this one?'),
         J('여기 적힌 사람은, 없어지면 내가 찾으러 가.','Anybody in this one, if they get lost, I go and look.'),
         J('분필이 반 토막 남았네. 네 이름부터 써 볼까?','Half a stick of chalk left. Shall we start with your name?'),
-        C('미나예요. 제 이름은 미나예요.','Mi-na. My name’s Mi-na.')])
+        C('미나예요. 제 이름은 미나예요.','Mi-na. My name’s Mi-na.'),
+        J('이건 입. 이건 선 사람. 이건 앉은 사람.','This is a mouth. A man standing. A man sitting down.'),
+        C('앉아서 뭐 해요?','What’s he doing down there?'),J('…쉬어.','…Resting.')])
       return false
     }
     if(!facts.lesson){

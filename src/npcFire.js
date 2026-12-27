@@ -104,7 +104,9 @@ function trace(game,a,point){
     const feet=b===p?p.jump:0
     const top=b===p?p.y+.16:1.73-duckDrop(b)-1.35*b.down
     if(h<feet || h>top+.65) return
-    const radius=h>top-.25?.115:.225
+    // Nobody pulls the trigger with a bystander this close to the line, whether
+    // she is crossing it or lying beside it.
+    const radius=!b.side?.55:h>top-.25?.115:.225
     if(h<=top && offset<=radius){
       hit=b
       stop=t

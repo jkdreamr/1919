@@ -364,7 +364,23 @@ const resistanceCoats = [
   {coat:0x645f4e, scarf:0x95aba9, strap:0x675642, bag:0x626252, roll:0x79644d, wear:.59}
 ]
 
-function wardrobe(role, seed) {
+// People whose clothes are part of the story. Set as the activity of an actor.
+const outfits={
+  // A tiger hunter from the hills: farm jacket, headcloth, no uniform at all.
+  hunter:{coat:0xa3957a,trim:0xe9dfc8,tunic:false,wrap:true,whiskers:24,grey:true,hair:0x5d5752,puttees:0xc2b497,portrait:15},
+  porter:{coat:0x97866a,trim:0x5c4b3b,tunic:false,wrap:true,puttees:0x6e6049},
+  halmoni:{coat:0xd8cfba,bottom:0x716a66,trim:0x5a4a4a,hair:0xb8b3ab,height:.872,build:.94},
+  boy:{skirt:false,coat:0xd2c7ab,bottom:0x8f8268,height:.66,hair:0x1c1a1c},
+  // The same boy in a grown man’s jacket.
+  jacket:{skirt:false,coat:0x605f5e,bottom:0x8f8268,height:.66,build:1.22,hair:0x1c1a1c},
+  lent:{coat:0xd9d0b9,tunic:false,trim:0x6b6156},
+  interpreter:{coat:0x333b44,bottom:0x2a3037,trim:0x20262c,hat:true,skirt:false,height:.985}
+}
+function wardrobe(role, seed, activity) {
+  const style=dressed(role,seed)
+  return outfits[activity]?Object.assign(style,outfits[activity]):style
+}
+function dressed(role, seed) {
   // Recurring characters retain their likeness even if spawn order changes.
   const identity = { mother: 8, father: 10, sister: 1, mentor: 24, lee: 7, friend: 12 }[role]
   let state = Math.imul((identity ?? (Number(seed) || 0)) + 17, 2654435761) >>> 0
@@ -2863,7 +2879,7 @@ function distantBody(style){
 
 export function distantActor(role,seed,activity){
   const {root,material,variant}=rig(role)
-  const style=wardrobe(role,seed)
+  const style=wardrobe(role,seed,activity)
   if(activity==='elder') aged(style)
   const {height,build,skin,phase}=style
   const {coat,band}=distantDyes(style)
@@ -3556,7 +3572,7 @@ function printDeclaration(sheet){
 }
 
 export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={value:0}, cache) {
-  const style = wardrobe(role, seed)
+  const style = wardrobe(role, seed, activity)
   if(activity==='elder') aged(style)
   if(activity==='commander') style.armed=true
   if(activity==='daughter') style.coat=0x446c9b
