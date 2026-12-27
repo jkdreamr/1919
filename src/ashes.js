@@ -2,6 +2,7 @@ import {distance,point} from './field.js'
 import {canSee} from './attention.js'
 import {raise} from './sentries.js'
 import {play} from './cues.js'
+import {setPage} from './book.js'
 import {basin,bed,board,notices,counter,desk,doorway,grave,knot,lesson,pouch,signs,step,table,tally} from './ashesPlaces.js'
 
 // Home, a month late. One way through the village, past every place where
@@ -585,3 +586,7 @@ export const ashes={
   },
   beats:{doorstep,shop,notice,schoolyard,untie,home,burial,called}
 }
+
+// He couldn't write on the board, and two of the lines stay empty here as well.
+setPage(3,({known})=>[['어머니','gone'],['아버지','blank'],['은지','blank'],['미자 아주머니','here'],['문 할아버지','here'],
+  ...known.has('salt')?[['민재 어머니','here']]:[]])

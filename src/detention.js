@@ -776,3 +776,9 @@ export const detention={
   },
   beats:{night,wall:wallTalk,bucket,interpret,register,bowls,alarm}
 }
+
+// Whoever he got as far as the reeds with, by the only names they had there.
+setPage(2,({known})=>{
+  const way=deed=>known.has(deed)?'here':'gone'
+  return [['민재','gone'],['두 형제','gone'],['임씨',known.has('printerLeft')?'gone':way('printerFreed')],['훈장님',way('teacherFreed')],['사공',way('boatmanFreed')],['학생',way('studentFreed')]]
+})

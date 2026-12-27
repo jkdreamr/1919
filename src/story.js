@@ -333,7 +333,7 @@ export const deeds={
   chilBokHome:'Park Chil-bok crossed the bridge',
   legBound:'The last bandage went on Gi-tae’s leg',
   armBound:'The last bandage went on Sun-dal’s arm',
-  letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket'
+  letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket',
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)

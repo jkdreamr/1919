@@ -5,6 +5,7 @@ import {change,place,restoreThings,saveThings} from './objects.js'
 import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
 import {sentry} from './sentries.js'
 import {inView} from './arrivals.js'
+import {takeFright} from './bystanders.js'
 import {Household} from './households.js'
 import {Lesson} from './lesson.js'
 import {OxCart} from './oxcart.js'
@@ -640,6 +641,7 @@ export class Operations {
     this.makeWay(input,dt)
     for(const a of this.people){
       if(a.side || !a.hp || a.hidden || a.post) continue
+      if(takeFright(game,a,dt)) continue
       if(a.beside && this.cart) this.keepUp(a,dt)
       else if(a.path?.length) this.stride(a,dt)
       // Whoever leaves the scene is only gone once nobody can see him.

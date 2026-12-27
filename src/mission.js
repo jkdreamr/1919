@@ -17,7 +17,7 @@ const fall=(a,still=false)=>Object.assign(a,{hp:0,wound:1,down:still?1:0,side:0}
 const idle={aim:false,crouch:false,run:false,right:0,forward:0}
 const patrolSize=3
 // Exchanges that have to finish before the next objective or battle begins.
-const unhurried=new Set(['aid','escort','rest','dispatch'])
+const unhurried=new Set(['aid','escort','rest','dispatch','defend','aftermath'])
 const guardFall=point(-1.03,22)
 const fenceFinish=point(-1.53,16)
 // Flag bearers closest to the gap in the procession, in walking order.
@@ -482,7 +482,7 @@ export class Mission extends Chapter {
     // Advance through each cue in order, including the arrest and final lesson.
     while(this.queue.length) this.skip()
     if(!this.complete) return
-    this.wait=0
+    if(this.objective.event!=='aftermath') this.wait=0
   }
   skip(){
     if(!this.queue.length) return

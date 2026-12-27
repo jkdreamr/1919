@@ -1,5 +1,6 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {read} from './rhythm.js'
+import {setPage} from './book.js'
 import {ahead,by,cueOf,play} from './cues.js'
 import {along,cartAt,covered,edge,farm,hole,meet,onIce,passed,reedbed,shore,thin,way} from './riverPlaces.js'
 
@@ -817,3 +818,6 @@ export const river={
   },
   beats:{reeds,pay,rope,cross,lamp,fallen,bank,parting}
 }
+
+// Written on the cart, with cold hands, by somebody who was told no names.
+setPage(9,({known})=>[['남일','here'],['돌이','here'],['순덕','here'],['문',known.has('doorGiven')?'gone':'here']])

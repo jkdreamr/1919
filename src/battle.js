@@ -1,5 +1,6 @@
 import {attention,onDuty} from './attention.js'
 import {arrive} from './arrivals.js'
+import {takeFright} from './bystanders.js'
 import {rouse,underFire} from './contacts.js'
 import {maneuver,recruit,yieldLane} from './fighters.js'
 import {fireRifle} from './npcFire.js'
@@ -875,6 +876,7 @@ export class Battle {
         a.rising=a.down>0
       }else if(a.side) this.ai(a,dt)
       else if(a.post) continue
+      else if(!this.ops && takeFright(this,a,dt)) continue
       else if(a.dest && distance(a,a.dest)>=.18){
         a.station=null
         this.walk(a,a.dest,a.speed||1.8,dt)
