@@ -2,7 +2,7 @@ import * as T from 'three'
 import {Clearings,mow} from './clearings.js'
 import {almanac} from './almanac.js'
 import {reedClump,reedMaterial} from './reeds.js'
-import {thatchEdges,tileRows} from './roofs.js'
+import {rickStraw,thatchEdges,tileRows} from './roofs.js'
 import {groundMaterial} from './ground.js'
 import {opens,barkMaterial,chamfered,clayMaterial,stoneMaterial,poleMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial,pebbleMaterial,onggiMaterial,basketMaterial} from './surfaces.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -11,6 +11,7 @@ import {random} from './field.js'
 import {paintSlate,strokes} from './lesson.js'
 import {passCliffs,rainfall,rainCover} from './nature.js'
 import {riverX,spacing} from './districts.js'
+import {fringe,lay} from './stream.js'
 import {prisonFloor,prisonFinishes} from './prison.js'
 import {campFinishes} from './camp.js'
 import {ashfall} from './ashfall.js'
@@ -1258,6 +1259,7 @@ export class Art {
     floor.receiveShadow=true
     scene.add(floor)
     this.floor=floor
+    this.earth=earth
     if(index!==2){
       this.sky=sky(index,scene,this.evening,this.night,this.dawn,this.overcast)
       scene.add(this.sky)
@@ -1301,6 +1303,11 @@ export class Art {
     scene.onBeforeRender=renderer=>{
       renderer.toneMappingExposure=scene.userData.air.look+.5
     }
+  }
+  // One stretch of the river, a district long.
+  river(d){
+    this.wetland=true
+    fringe(this,d)
   }
   road(){
     const rand=this.rng,from=this.grass.indices.length
@@ -2120,8 +2127,8 @@ export class Art {
         const shelter=name==='campCanvas'?'tent':name==='coverGranite'?'granite':name
         this.scene.userData.rainCover?.add(shelter,mesh,x,d)
         if(distant[name]) lod.push({mesh,near:near[name],far:distant[name],fine:!treeParts.has(name)})
-        if((name==='tile'||name==='thatch')&&this.quality>1){
-          const rows=new T.Mesh(...(name==='tile'?[tileRows(items),coverTiles]:[thatchEdges(items),looseStraw]))
+        if((name==='tile'||name==='thatch'||name==='rick')&&this.quality>1){
+          const rows=new T.Mesh(...(name==='tile'?[tileRows(items),coverTiles]:[(name==='rick'?rickStraw:thatchEdges)(items),looseStraw]))
           rows.receiveShadow=true
           group.add(rows)
           lod.push({mesh:rows,near:rows.geometry})
@@ -2138,6 +2145,7 @@ export class Art {
       }
     }
     this.batches={}
+    if(this.wetland) lay(this,this.earth)
     if(this.grass.positions.length){
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(this.grass.positions,3))

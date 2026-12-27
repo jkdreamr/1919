@@ -16,7 +16,7 @@ const noop=()=>{}
 const roofs=new Set(['tile','thatch','tent','awning','shortAwning']),floors=new Set(['mat','timber','foundation','quilt','box','basket','pottery','window'])
 function survey(index,ground){
   const clearings=new Clearings(),pieces=[],grass={positions:[],colors:[],indices:[],floors:[],wild:[]}
-  const art=new Proxy({clearings,grass,fires:[],steam:[],chimneys:[],lamps:[],sunDirection:{y:0},rng:Math.random,lamp:(...at)=>art.lamps.push({at}),scene:{add:noop,userData:{}},
+  const art=new Proxy({clearings,grass,fires:[],steam:[],chimneys:[],lamps:[],sunDirection:{y:0},rng:Math.random,lamp:(...at)=>art.lamps.push({at}),scene:{add:noop,getObjectByName:noop,userData:{}},
     shape(type,x,y,d,w,h,l,color,yaw=0,pitch=0,roll=0){
       clearings.shape(type,x,y,d,w,h,l,yaw,pitch,roll)
       if(roll) return

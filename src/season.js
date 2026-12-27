@@ -10,13 +10,15 @@ const thawed=new T.Vector4()
 export class Season {
   constructor(scene){
     this.snow={value:0}
+    this.frost=scene.userData.frost
     this.spring=scene.userData.spring??{value:0}
     this.growth=scene.userData.growth
     this.year=scene.userData.year
     const seen=new Set()
     scene.traverse(node=>{
       for(const m of [node.material].flat()){
-        if(!m || seen.has(m) || !(m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshStandardMaterial)) continue
+        // The river freezes by its own rules.
+        if(!m || m.userData.stream || seen.has(m) || !(m.isMeshLambertMaterial||m.isMeshPhongMaterial||m.isMeshStandardMaterial)) continue
         seen.add(m)
         this.dress(m)
       }
@@ -74,6 +76,8 @@ export class Season {
     const {facts}=game.ops??{}
     const snow=facts?.snow??0,spring=facts?1-Math.min(1,snow*3):1
     this.snow.value=snow
+    // Over by midwinter. In spring there is only a shelf along the banks.
+    if(this.frost) this.frost.value=snow
     this.spring.value=spring
     // The straw stands up again and the green comes through as the snow goes.
     if(this.growth&&this.year?.thaw) this.growth.value.fromArray(this.year.grass).lerp(thawed.fromArray(this.year.thaw),spring)

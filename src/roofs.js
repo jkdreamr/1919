@@ -110,6 +110,36 @@ export function tileRows(items){
 
 // The straw itself: butts hanging unevenly over the eaves, a plaited cover
 // along the ridge, and stalks the wind has pulled out of the courses.
+// The straw that sticks out of a stack: ends hanging from every course, a long
+// fringe under the cap, a few stalks pulled loose and the knot on top.
+export function rickStraw(items){
+  const position=[],normal=[],roof=[],across=[],color=[],index=[]
+  const c=new T.Color(),p=new T.Vector3(),q=new T.Vector3(),n=new T.Vector3()
+  // Height, how far out, how many round, how long, how far they stand off.
+  const courses=[[-.3,.445,110,.07,.3],[-.17,.47,70,.06,.35],[-.045,.485,130,.08,.3],[.075,.522,330,.13,.34],[.13,.47,90,.1,.86],[.24,.375,70,.09,.92],[.35,.26,50,.08,.92],[.47,.06,40,.07,-1.3]]
+  for(const [matrix,tint] of items){
+    const e=matrix.elements,rng=random(Math.round(e[12]*83+e[14]*47)|0),wide=Math.hypot(e[0],e[1],e[2])
+    c.set(tint)
+    const add=(v,m,a,b,shade)=>{
+      position.push(v.x,v.y,v.z);normal.push(m.x,m.y,m.z);roof.push(a,b,e[12],e[14]);across.push(shade);color.push(c.r,c.g,c.b)
+      return position.length/3-1
+    }
+    for(const [y,r,count,long,off] of courses) for(let k=0;k<count;k++){
+      const a=(k+rng())/count*6.283,lump=1+.05*Math.sin(a*3)+.035*Math.sin(a*7+1.3),l=long*(.55+.8*rng())*(rng()<.08?1.6:1)
+      const cos=Math.cos(a),sin=Math.sin(a),b=a+(rng()-.5)*.24,w=.0014+.0052*rng()**2,high=y+(rng()-.5)*.05
+      const out=r*lump-.006,push=l*off*(.5+.7*rng())
+      p.set(cos*out,high,sin*out)
+      q.set(Math.cos(b)*(out+Math.abs(push)),high+(off<0?l:-l*(1-.3*Math.abs(off))),Math.sin(b)*(out+Math.abs(push)))
+      n.set(cos,.75,sin).transformDirection(matrix)
+      const shade=(y>.05&&y<.1?.62:.5)*(.7+.6*rng()),turn=(rng()-.5)*.5
+      const corner=(v,side,taper)=>new T.Vector3(v.x-sin*side*w*taper,v.y+turn*side*w*taper,v.z+cos*side*w*taper).applyMatrix4(matrix)
+      const u=a*wide*.5,A=add(corner(p,-1,1),n,u-w,high,shade),B=add(corner(p,1,1),n,u+w,high,shade)
+      const C=add(corner(q,-1,.25),n,u-w*.4,high-l,shade*.7),D=add(corner(q,1,.25),n,u+w*.4,high-l,shade*.7)
+      index.push(A,B,C,C,B,D)
+    }
+  }
+  return shell({position,normal,roof,across,color,index})
+}
 export function thatchEdges(items){
   const position=[],normal=[],roof=[],across=[],color=[],index=[]
   const c=new T.Color(),P=new T.Vector3(),Q=new T.Vector3(),n=new T.Vector3(),side=new T.Vector3(),out=new T.Vector3(),up=new T.Vector3()

@@ -139,13 +139,12 @@ function chapterMenu(){
     nav(entries)+back(),'panel chapters')
 }
 function frontMenu(){
-  const scenes=['camp','dispatch','lantern','rear','relay']
   const types=['Rally','Dispatch','Escort','Retreat','Sprint']
   const entries=fronts.map((front,i)=>{
     const best=read('front'+i)
     const fast=read('fast'+i)||0
     const record=best?'Best '+formatTime(best):'Play'
-    return btn('<img alt="" src="/scenes/'+scenes[i]+'.webp">'+
+    return btn('<img alt="" src="/scenes/front'+i+'.webp">'+
       '<small>'+types[i]+'</small><span>'+front.name+'</span><p>'+front.brief+'</p>'+
       '<strong>'+record+' &nbsp; ›</strong>'+(best?'<em>'+fast+' / '+front.steps.length+' fast stages</em>':''),'deploy'+i)
   })
@@ -855,8 +854,10 @@ function hud(dt){
   $('danger').hidden=!warning
   if(warning){
     const shooting=game.panic!==undefined && game.spotted
+    // The police in the towns, the army in the burnt village and over the river.
+    const they=[0,1,2,10].includes(game.index)?'Police':'Soldiers'
     $('danger').firstChild.textContent=game.pursuit>0?
-      (shooting?'Under fire · Run!':'Police searching'):game.ops?.watched??game.ops?.plan?.watched??'Police watching'
+      (shooting?'Under fire · Run!':they+' searching'):game.ops?.watched??game.ops?.plan?.watched??they+' watching'
     const amount=game.pursuit>0?game.pursuit/4:game.suspicion
     $('danger').lastChild.style.transform='scaleX('+amount+')'
   }

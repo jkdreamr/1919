@@ -182,7 +182,7 @@ export function* roots(field,i,j,each){
   for(let k=0;k<each;k++){
     const x=(i+rand())*cell,d=(j+rand())*cell,yaw=rand()*6.283
     const tile=districtAt(field,{x,d})
-    if(!tile||Math.abs(x-riverX)<4||(Math.abs(x)<4.4&&Math.abs(d)<3.9)||!field.open(x,d,.04)) continue
+    if(!tile||Math.abs(x-riverX)<4.35||(Math.abs(x)<4.4&&Math.abs(d)<3.9)||!field.open(x,d,.04)) continue
     yield [x,d,yaw]
   }
 }
