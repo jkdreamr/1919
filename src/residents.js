@@ -52,7 +52,7 @@ export function storyRoutines(game){
         else {
           turn(a,post[2],dt)
           a.working=true
-          a.gaze=game.hold?null:game.p
+          a.gaze=game.helpTime?null:game.p
         }
         return
       }

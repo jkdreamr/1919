@@ -219,8 +219,9 @@ export class Operations {
   elapsed(id,dt=0){return this.facts.time[id]=(this.facts.time[id]??0)+dt}
 
   // Ask every frame. True on the frame the player has done it.
-  // pull: the hold only counts while stepping back. hands: what they are seen doing.
-  offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0,pull=false,hands}={}){
+  // pull: the hold only counts while stepping back. until: let go after this share of
+  // it, or it is spoiled (ops.spoiled). hands: what they are seen doing.
+  offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0,pull=false,until,hands}={}){
     if(this.fired===id){
       this.fired=null
       return true
@@ -234,7 +235,7 @@ export class Operations {
     const near=Math.max(0,1-.75/Math.max(gap,.76))
     const edge=point(p.x+(at.x-p.x)*near,p.d+(at.d-p.d)*near)
     if(!field.visible(p,edge,p.y-.3,height)) return false
-    this.candidates.push({id,at,label,time,why,pull,hands,cost:cost+gap*(1.6-facing)})
+    this.candidates.push({id,at,label,time,why,pull,until,hands,cost:cost+gap*(1.6-facing)})
     return false
   }
   press(){
@@ -250,10 +251,14 @@ export class Operations {
     const {game}=this
     const best=this.candidates.sort((a,b)=>a.cost-b.cost)[0]
     this.candidates=[]
-    game.action=best?{id:best.id,title:best.label,time:best.time,why:best.why,at:best.at,pull:best.pull,hands:best.hands}:null
+    game.action=best?{id:best.id,title:best.label,time:best.time,why:best.why,at:best.at,pull:best.pull,until:best.until,hands:best.hands}:null
     if(!input.interact) this.spent=false
     const holding=best?.time && input.interact && !input.fire && !this.spent && !best.why
     if(!holding){
+      if(best?.until && best.id===this.holding && this.held>=best.until*best.time){
+        this.fired=best.id
+        this.spoiled=false
+      }
       this.held=0
       this.holding=null
       if(this.active) game.helpTime=0
@@ -267,6 +272,7 @@ export class Operations {
     game.helpTime=Math.min(.999,this.held/best.time)
     if(this.held<best.time) return
     this.fired=best.id
+    this.spoiled=!!best.until
     this.held=game.helpTime=0
     this.active=false
     this.spent=true
@@ -577,17 +583,19 @@ export class Operations {
     const {event}=game.step
     this.title=game.step.title
     this.hint=''
-    if(this.facts.beat===event) return beat.resume?.(this)
+    if(this.facts.beat===event) beat.resume?.(this)
     // Some scenes open somewhere else, or hours later. People change places
     // while the screen is black.
-    if(beat.from) this.cutAt=game.duskAt=this.clock
-    else this.open()
-    const {curtain}=game
-    if(curtain) curtain.opens=this.clock+(curtain.title?2.6:.5)
+    else if(beat.from){
+      game.curtain??={from:this.clock}
+      this.cutting=true
+      return
+    }else return this.open()
+    if(game.curtain) this.unveil()
   }
   open(){
     const {beat,game}=this
-    this.cutAt=null
+    this.cutting=false
     this.facts.beat=game.step.event
     if(beat.from){
       const [x,d,yaw,pitch=0]=beat.from
@@ -597,13 +605,16 @@ export class Operations {
     if(beat.hour!==undefined) this.facts.hour=beat.hour
     beat.enter?.(this)
     beat.resume?.(this)
+    if(game.curtain) this.unveil()
     if(beat.from) this.save()
   }
-  get cutting(){return this.cutAt!=null}
-  // The screen is black from half a second after a cut until a second after.
+  unveil(){
+    const {curtain}=this.game
+    curtain.opens=this.clock+(curtain.title?2.6:.5)
+  }
   get black(){
-    const age=this.clock-(this.game.duskAt??-9)
-    return age>.5 && age<1
+    const {curtain}=this.game
+    return !!curtain && this.clock-curtain.from>.7 && !(curtain.opens<=this.clock)
   }
   get busy(){return this.live && !!(this.cutting || this.beat?.solemn)}
   update(dt,input){
@@ -611,7 +622,7 @@ export class Operations {
     if(this.cutting){
       game.action=null
       this.candidates=[]
-      if(this.clock-this.cutAt>.62) this.open()
+      if(this.clock-game.curtain.from>.85) this.open()
       return
     }
     this.plan.always?.(this,dt,input)

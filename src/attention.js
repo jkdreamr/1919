@@ -276,7 +276,7 @@ export function onDuty(game,a,dt){
   const runner=game.front?.prop==='dispatch' && a.signalAt!=null
   const waitingFamily=game.front?.prop==='assist' && !game.signaled && game.family[1]===a
   // A scene in operations.js tells its own people where to stand.
-  if(a.seated || a.down || a.key && game.ops || !lookout && !officer && !runner && !waitingFamily) return
+  if(a.seated || a.down || a.guided || a.key && game.ops || !lookout && !officer && !runner && !waitingFamily) return
   const range=distance(a,p)
   const watching=range<(lookout?19:3.6) && canSee(game,a,p) &&
     (range<2.8 || Math.cos(bearing(a,p)-a.yaw)>0 || a.pursuing || a===game.speaker)

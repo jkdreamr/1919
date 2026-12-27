@@ -5,8 +5,13 @@ import {coveredRoof} from './districts.js'
 // front faces: 1 for east, -1 for west.
 export const school={x:24,d:20,side:-1,w:5,l:6.6}
 export const press={x:-24,d:78,side:1,w:5,l:6.6}
-// Drawers of type along the back wall, one letter each.
-export const letters=['독','선','립','조','만','세'].map((letter,i)=>({letter,x:-25.86,d:76.9+i*.62,y:1.36}))
+// The chalk letters on the back wall of the school, and what Eun-ji calls them:
+// a mouth, a man standing and a man sitting down.
+export const signs=['ㅁ','ㅅ','ㄴ'].map((letter,i)=>({letter,x:23.5+i*1.05,d:23.42,y:1.3}))
+// Drawers of type along the back wall of the print shop.
+export const drawers=[['독','dok'],['만','man'],['립','rip'],['조','jo'],['선','seon'],['세','se']]
+  .map(([letter,sound],i)=>({letter,sound,x:-25.86,d:76.9+i*.62,y:1.36}))
+export const fencePost={x:-3.3,d:15.5}
 export const bench={x:-24.2,d:78.5}
 export const desk={x:3.02,d:1.72}
 

@@ -18,7 +18,7 @@ import {countrysideLife} from './nature.js'
 import {atmosphere,flashTexture} from './atmosphere.js'
 import {deck} from './relief.js'
 import {register} from './mountains.js'
-import {fencePost} from './mission.js'
+import {fencePost} from './places.js'
 import {handProps,holdOf,propArt} from './props.js'
 import {Scarecrows} from './scarecrow.js'
 import {Lesson} from './lesson.js'
@@ -180,7 +180,8 @@ function fenceBinding(scene){
   scene.add(binding)
   return game=>{
     const tying=game.objective?.event==='fence'
-    const progress=tying&&!game.complete?game.hold/game.holdDuration:1
+    const knot=game.ops?.facts.knot??3
+    const progress=tying?Math.min(1,(knot+(knot<3?game.helpTime||0:0))/3):1
     binding.visible=tying||game.past('fence')||game.menuBackdrop
     binding.children.forEach((wrap,i)=>{
       wrap.visible=progress*6>i
@@ -1584,7 +1585,6 @@ export class View {
     else if(game.clock-(game.ops?.knuckle??-9)<1.2) kind='answer'
     else if(game.ops?.hands && !kind) kind=game.ops.hands
     else if(meal) kind='meal'
-    else if(event==='fence' && game.complete) kind='fence'
     else if(game.statementAt!=null) kind='statement'
     else if(event==='goodbye' && game.complete && game.coveredAt!=null && !this.options.still) kind='cover'
     else if(game.refuge && game.clock-game.offeredAt<1.7) kind='assist'
@@ -1814,7 +1814,6 @@ export class View {
     }
     if(kind==='answer') model.position.y=game.bonus?.bell?-.055*game.knockMotion:0
     let action=game.interactionTime||0
-    if(kind==='fence' && game.complete) action=1+game.interactionTime
     if(game.hold) action=game.hold/game.holdDuration
     if(game.helpTime) action=game.helpTime
     else if(kind==='answer') action=.5
@@ -1857,7 +1856,8 @@ export class View {
     // Reproject the knot into the hands' separate field of view.
     let knot
     if(kind==='fence'){
-      knot=new T.Vector3(fencePost.x+.08,.8,-fencePost.d).project(this.camera)
+      const at=game.ops?.active && game.action?.at || fencePost
+      knot=new T.Vector3(at.x+.08,.8,-at.d).project(this.camera)
       knot.z=0
       knot.unproject(this.viewCamera)
       knot.multiplyScalar(-.54/knot.z)
@@ -1920,7 +1920,7 @@ export class View {
     const roll=(.006*Math.sin(p.pace)*pose.walk-.016*p.lean+.009*pose.lateral+.092*pose.slide)*sway
     const event=game.complete && game.objective?.event
     const helping=game.treating
-    const tying=!!game.hold && game.objective?.event==='fence'
+    const tying=game.helpTime>0 && game.objective?.event==='fence'
     this.binding?.(game)
     const lifting=game.company?.lift?.person
     if(lifting && motion){
@@ -1931,7 +1931,7 @@ export class View {
       p.pitch+=(Math.atan2(.62-c.position.y+this.field.ground(p),Math.max(.45,distance(p,body)))+.1-p.pitch)*ease
     }
     const ringing=game.bonus?.bell && game.helpTime
-    if((tying && game.hold<.75 || ringing) && motion){
+    if((tying && game.helpTime<.65 || ringing) && motion){
       const post=ringing?alarmBell:fencePost
       const angle=bearing(p,post)-p.yaw
       const ease=1-Math.exp(-dt*6)
@@ -2020,9 +2020,9 @@ export class View {
     this.viewCamera.updateProjectionMatrix()
     // The cut to dusk also applies to a restored checkpoint and the return
     // from the memory. This same map hosts daytime combat and Front Lines.
-    const facts=game.ops?.facts,hour=facts?.hour
-    const evening=hour==='dusk' || this.index===6 && (game.objective?.event==='remember'||!!game.sit)
-    this.art.animate(t,p,dt,game.clock,evening,hour==='night'?1:facts?.night??0,hour==='dawn'?1:facts?.dawn??0)
+    const facts=game.ops?.facts
+    const evening=facts?.hour==='dusk' || this.index===6 && (game.objective?.event==='remember'||!!game.sit)
+    this.art.animate(t,p,dt,game.clock,evening,facts?.night??Number(facts?.hour==='night'),facts?.dawn??Number(facts?.hour==='dawn'))
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
     const rain=this.art.wetness.value

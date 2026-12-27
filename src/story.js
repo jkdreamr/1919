@@ -49,8 +49,8 @@ export const merchantNews={
 // All dialogue is original fiction. A line contains speaker, original and translation.
 export const chapters=[
   {
-    name:'When the World Was Still Ours',part:'Prologue',date:'Early 1919  ·  Korea',
-    stakes:'Join your family at the table. After breakfast, take Eun-ji to buy chalk and meet Min-jae at the market.',
+    name:'When the World Was Still Ours',part:'Prologue',date:'March 1919  ·  The day before market day',
+    stakes:'Breakfast is getting cold. After that your father wants a pair of hands, your sister wants chalk, and Min-jae says he has news.',
     context:'Japan annexed Korea in 1910. The colonial government placed restrictions on assembly, speech and the press.',
     start:[.53,-1.84,-.27,-.16],
     intro:['Sun-hee|준서야, 어서 와서 밥 먹어.|Jun-seo, come eat!'],
@@ -69,32 +69,41 @@ export const chapters=[
         'Jun-seo|우리 선생님, 하나면 돼?|One stick enough, Teacher Han?',
         'Eun-ji|응! 반으로 쪼개면 두 개잖아.|Yes! Break it in half and I’ve got two.'
       ],'walk'),
-      go('Help Father tie up the fence',-2.68,16,[
-        'Dae-hyun|여기 좀 잡아 주렴.|Hold this for me.',
-        'Dae-hyun|또 우리 땅을 재러 온다는구나.|They’re coming to measure our land again.',
-        'Jun-seo|작년에도 쟀잖아요.|They measured it last year.',
-        'Dae-hyun|이 땅은 너한테 물려줘야 하는데…|I wanted to leave this land to you…'
-      ],'fence'),
-      approach('Walk the fields with Eun-ji',1.1,25,[
+      {...live('Help Father tie up the fence','fence'),x:-2.68,d:16},
+      live('Pull the stakes out of the barley','stakes'),
+      live('Hide the holes before he gets here','tread'),
+      approach('Walk Eun-ji to school',20.6,18.2,[
         'Eun-ji|오빠, 우리나라를 되찾으면 뭐 할 거야?|What will you do when we get our country back?',
         'Jun-seo|너랑 밥 먹어야지.|Have dinner with you.',
         'Eun-ji|그럼 설거지는 오빠가 해!|Then you’re doing the dishes!'
       ],'fields'),
-      go('Get chalk at the red awning',2.32,36,[
+      live('Join Eun-ji’s class','class'),
+      live('See what Dol-i wants','jegi'),
+      live('See what Grandmother wants','notice'),
+      live('Get Eun-ji her chalk','letter'),
+      go('Teach Mi-ja to write her name',2.32,36,[
         'Shopkeeper|돈은 됐어. 내 이름 쓰는 법이나 가르쳐 줘.|Keep your money. Teach me to write my name instead.',
         'Jun-seo|같이 써 봐요. 내일은 은지가 가르쳐 줄 거예요.|Let’s write it together. Tomorrow Eun-ji can teach you.',
         'Shopkeeper|쉿, 순사다.|Shh! A policeman.'
       ],'patrol'),
       go('Meet Min-jae at the blue awning',-1.94,42,[
-        'Min-jae|내일 서울에서 독립 선언서를 읽는대. 우리도 모이자.|They’re reading the declaration of independence in Seoul tomorrow. Let’s gather here, too.',
         'Jun-seo|아버지가 아시면 난리 나.|Father would have a fit.',
-        'Min-jae|나도 혼자 가긴 무서워.|I’m scared to go alone, too.',
         'Min-jae|필요하면 내 이름 대. 박민재. 석 자면 돼.|If they ask who brought you, give them my name. Park Min-jae. Three syllables.'
       ],'papers'),
-      go('Get the declaration past the police at the gate',0,61,[
+      live('Give the merchants their copies','merchants'),
+      live('Get the handbills past the gate','checkpoint'),
+      go('Send Eun-ji home before dark',0,61,[
         'Eun-ji|오빠, 내일 꼭 깨워 줘. 나도 갈래.|Wake me tomorrow, please. I want to go too.',
         'Jun-seo|알았어, 한 선생님.|Yes, Teacher Han.'
-      ],'gate')
+      ],'gate'),
+      live('See what Min-jae’s mother wants','salt'),
+      live('Help print the declaration','press'),
+      live('Keep the print shop dark','hush'),
+      live('Get the handbills home in the dark','home'),
+      live('See what Father is doing out here','mend'),
+      live('Eat supper with your family','supper'),
+      live('Fold the handbills','fold'),
+      live('Wake Eun-ji','threshold')
     ]
   },
   {
