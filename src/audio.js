@@ -280,6 +280,8 @@ class Mix {
     this.music = this.bus(sound.music, this.bank.room, 0.85)
     this.effects = this.bus(sound.effects, space, 1, village)
     this.speech = this.bus(sound.speech, space, this.prison ? 0.57 : 0.38, village)
+    // Pain shares the air with the gunfire but isn't pushed down by it.
+    this.cries = { gate: gainNode(this.ctx, sound.cries), room: this.effects.room }
     this.exterior = { gate: this.effects.gate }
     if (!this.prison) {
       // Hills all round in Manchuria. Only low ones around the village.
@@ -372,6 +374,7 @@ class Mix {
     fade(this.music.gate, 0, speed)
     fade(this.effects.gate, 0, 0.012)
     fade(this.speech.gate, 0, 0.007)
+    fade(this.cries.gate, 0, 0.007)
   }
 
   close() {
@@ -387,6 +390,7 @@ class Mix {
       bus.room.disconnect()
       bus.gate.disconnect()
     }
+    this.cries.gate.disconnect()
   }
 }
 
@@ -995,6 +999,12 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
         if (Math.random() < 0.34) break
       }
       break
+    case 'low':
+      // An ox with an opinion.
+      voice.tone(118 * pitch, 1.5, 0.34, 0.16, 92 * pitch, 0, mix.bank.flute)
+      voice.tone(236 * pitch, 1.3, 0.12, 0.2, 171 * pitch, 0.05)
+      voice.noise(410 * pitch, 2.4, 1.3, 0.2, 0.18)
+      break
     case 'bark':
       if (take(voice, 'bark', 0.85, pitch)) {
         if (Math.random() < 0.53) take(voice, 'bark', 0.69, pitch * 0.96, range(0.37, 0.61))
@@ -1561,10 +1571,14 @@ function ambience(mix, scene, combat, pulse, time, location) {
   const side = pulse % 10 ? 1 : -1
 
   if (pulse % 5 === 0) {
-    const wind = air(outside ? range(0.075, 0.143) : 0.062, side * range(0.42, 0.69))
+    // It comes and goes. A gust is louder and brighter, and what it moves
+    // starts moving with it. Without music it has the valley to itself.
+    const gust = mix.gust = Math.max(0.5, Math.min(1.7, (mix.gust ?? 1) + range(-0.6, 0.6)))
+    const wind = air(outside ? (location.hour ? 0.24 : 0.17) * gust : 0.062, side * range(0.42, 0.69))
     wind.pan.linearRampToValueAtTime(-side * 0.18, time + 6)
-    wind.noise(range(143, 243), 0.89, range(6, 7.5), outside && wet ? 1.04 - 0.36 * wet : 1.04, range(2, 3.2))
-    wind.noise(outside ? range(435, 966) : 335, 1.46, 5.64, 0.35, 1.93)
+    wind.noise(range(130, 170) * (0.6 + 0.5 * gust), 0.89, range(6, 7.5), outside && wet ? 1.04 - 0.36 * wet : 1.04, range(2, 3.2))
+    wind.noise(outside ? range(440, 640) * gust : 335, 1.46, 5.64, 0.35, 1.93)
+    if (location.hour && gust > 0.95) take(wind, 'leaves', 0.22 * gust, range(0.5, 0.65), range(1.2, 2.6))
     if (outside && !burning) {
       wind.noise(range(2160, 3890), 0.77, 5.9, grove ? 0.141 : 0.085, 2.2)
       if (grove || location.district === 'farm') {
@@ -1638,7 +1652,7 @@ function ambience(mix, scene, combat, pulse, time, location) {
   }
   river(mix, location, pulse, time)
   if (!combat && scene!==3 && scene!==6) {
-    if (location.district==='market' && pulse%3===0) crowd(air(.076),6)
+    if (location.district==='market' && pulse%6===0) crowd(air(.3),6)
     if (location.district==='temple' && pulse%37===1) effect(mix,'bell',time,.14,.33)
     if (!location.hour && !location.line && !location.nearby && time >= (mix.nextWork ?? 0) && pulse > 3) {
       const district = location.district
@@ -1650,9 +1664,9 @@ function ambience(mix, scene, combat, pulse, time, location) {
       }
     }
   }
-  if (scene === 1 && location.district==='story' && pulse % 4 === 0) {
+  if (scene === 1 && location.district==='story' && pulse % 8 === 0) {
     const intensity = 0.16 + Math.min(0.32, pulse / 160)
-    crowd(air(intensity, pulse % 8 ? -0.65 : 0.65), 8)
+    crowd(air(intensity, pulse % 16 ? -0.65 : 0.65), 8)
   }
   if ((combat && scene >= 4) || scene === 5) battle(mix, combat, pulse, time, location)
 }
@@ -1758,6 +1772,7 @@ export class Sound {
     this.enclosure = 0
     this.calls = new Set()
     this.waiting = []
+    this.hurting = new Map()
     this.onBlur = () => {
       this.blurred = true
       this.sync()
@@ -1820,6 +1835,7 @@ export class Sound {
       this.music = gainNode(ctx, this.presence, this.levels[1])
       this.effects = gainNode(ctx, this.presence, this.levels[2])
       this.speech = gainNode(ctx, limiter, this.dialogueLevel ?? 1)
+      this.cries = gainNode(ctx, limiter, this.levels[2])
       this.voiceCache = new Map()
       window.addEventListener('blur', this.onBlur)
       window.addEventListener('focus', this.onFocus)
@@ -1852,6 +1868,13 @@ export class Sound {
   enter() {
     clearTimeout(this.release)
     this.previous?.close()
+    // Whoever was calling out stays behind with the old scene.
+    this.calls.clear()
+    this.hurting.clear()
+    if (this.pain) {
+      this.pain = null
+      this.balance()
+    }
     if (this.stopped || !this.levels[0]) {
       this.mix?.close()
       this.mix = null
@@ -1883,10 +1906,59 @@ export class Sound {
     const quiet = talk?.quiet ?? 0
     const amount = talk ? (this.line ? 1 : talk.proximity) : 0
     const music = 1 - amount * (0.44 + quiet * 0.33)
-    const effects = 1 - amount * (0.34 + quiet * 0.41)
+    // Rifles close by step back a little for somebody screaming beside him.
+    const pain = this.pain?.near ?? 0
+    const effects = (1 - amount * (0.34 + quiet * 0.41)) * (1 - 0.42 * pain)
     fade(this.music, this.levels[1] * music, speed ?? (talk ? 0.07 : 0.24))
     fade(this.effects, this.levels[2] * effects, speed ?? (talk ? 0.028 : 0.2))
-    fade(this.presence, -amount * (2.8 + quiet * 3.7), talk ? 0.023 : 0.22)
+    fade(this.presence, -Math.max(amount * (2.8 + quiet * 3.7), 5 * pain), talk || pain ? 0.023 : 0.22)
+  }
+
+  // where also has {flight, kind}. One throat makes one sound, so a scream
+  // takes over from the grunt before it.
+  async cry(id, actor, pan, gain, where) {
+    if (!this.mix || this.stopped || gain < 0.03) return
+    const { mix, ctx } = this
+    const { kind, flight = 0, metres } = where
+    const asked = ctx.currentTime
+    const buffer = await this.cacheLine(id)
+    if (!buffer || this.mix !== mix || this.stopped || ctx.currentTime - asked > 0.35) return
+    const before = this.hurting.get(actor)
+    if (before) {
+      if (kind === 'breath' || kind === 'hit' && before.kind !== 'hit') return
+      fade(before.level, 0, 0.012)
+    }
+    const onset = ctx.currentTime + flight + metres / 343 + (kind === 'death' || kind === 'breath' ? 0.05 : 0.02)
+    const voice = new Voice(mix, mix.cries, onset, pan, 1, 0.75, { ...where, locate: true })
+    // Air and grass eat the ends of a voice. Far off only the middle is left.
+    let into = voice.input
+    if (metres > 18) {
+      const thin = ctx.createBiquadFilter()
+      thin.type = 'bandpass'
+      const far = clamp((metres - 18) / 70)
+      thin.frequency.value = 1250
+      thin.Q.value = 0.25 + 0.75 * far
+      thin.connect(into)
+      into = thin
+    }
+    const level = gainNode(ctx, into, gain)
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.playbackRate.value = range(0.965, 1.035)
+    source.connect(level)
+    if (kind !== 'breath') voice.echo(0.05 + 0.13 * Math.min(1, metres / 40))
+    mix.run(source, onset, buffer.duration / source.playbackRate.value, 0, voice)
+    const cry = { kind, level, near: kind === 'breath' || where.behind ? 0 : clamp((32 - metres) / 14) * (kind === 'death' ? 1 : 0.6) }
+    this.hurting.set(actor, cry)
+    if (cry.near > (this.pain?.near ?? 0)) this.pain = cry
+    this.balance()
+    const ended = source.onended
+    source.onended = () => {
+      if (this.hurting.get(actor) === cry) this.hurting.delete(actor)
+      if (this.pain === cry) this.pain = null
+      this.balance()
+      ended()
+    }
   }
 
   // Decoded speech is large: a minute takes 11 MB. Keep the lines most
@@ -2107,6 +2179,7 @@ export class Sound {
     if (!this.stopped) fade(this.master, this.levels[0])
     this.balance(0.016)
     fade(this.speech, this.dialogueLevel)
+    fade(this.cries, this.levels[2])
     if (wasAudible && !this.levels[0]) {
       // Gameplay continues while muted. Do not unfreeze obsolete cues later.
       this.stopLine()
@@ -2216,7 +2289,7 @@ export class Sound {
     this.voiceCache.clear()
     this.ctx.close().catch(() => {})
     this.mix = this.previous = this.bank = this.ctx = null
-    this.music = this.effects = this.master = this.presence = this.speech = null
+    this.music = this.effects = this.master = this.presence = this.speech = this.cries = null
     this.voices = null
     this.timer = this.stopped = undefined
     this.blurred = false

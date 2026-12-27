@@ -593,7 +593,8 @@ const school={
       if(!teacher.path) facts.masterOut=1,facts.lift={name:'teacher',t:0}
       return false
     }
-    if(room){
+    // Halfway over the sill he is neither inside nor out. Finish climbing.
+    if(room || facts.climbing<1){
       ops.aim(sill,'The window','Climb out','')
       if(facts.climbing===undefined && ops.offer('climb',sill,'Climb out',{reach:2.1,height:1})) facts.climbing=0
       if(facts.climbing!==undefined) climb(ops,dt)

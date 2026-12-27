@@ -56,6 +56,10 @@ export class Brain {
       if(engaged){
         // Keep moving toward the goal while the eyes stay on the target.
         if(plan.fight==='move'){out.forward=Math.round(Math.cos(turn));out.right=Math.round(Math.sin(turn))}
+      }else if(plan.back){
+        // Heels first, with his back to where he is going.
+        yaw=heading+Math.PI
+        if(Math.abs(wrap(yaw-p.yaw))<.5) out.forward=-1
       }else{
         yaw=heading
         if(Math.abs(turn)<.75) out.forward=1
