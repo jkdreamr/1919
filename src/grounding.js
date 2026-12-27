@@ -149,7 +149,7 @@ export function grounding(scene,index){
       for(const [a,state] of actors){
         const {obj,shade}=state
         if(!shade.visible || count===capacity) continue
-        const down=a.hp?0:Math.min(1,a.down||0)
+        const down=a.hp?0:Math.min(1,state.down??a.down??0)
         const wanted=state.cast || a.seated ? 0 : 1-down
         state.cover??=wanted
         state.cover+=(wanted-state.cover)*(1-Math.exp(-dt*7))

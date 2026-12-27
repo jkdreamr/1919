@@ -879,7 +879,9 @@ export class View {
       e.d-=e.dz*dt
       e.y+=e.rise*dt
       const t=e.age/e.life
-      const size=e.size*(.65+t)
+      // Keep a close hit from masking the entire recoil. The fine mist
+      // disperses, while individual drops follow the arc to the ground.
+      const size=e.mist?e.size*(.42+.43*t):e.size*(.56+.34*t)
       const lateral=e.dx*Math.cos(p.yaw)+e.dz*Math.sin(p.yaw)
       pose.position.set(e.x,e.y,-e.d)
       pose.scale.set(e.mist?size:size*.46,size,1)
@@ -887,7 +889,7 @@ export class View {
       pose.rotateZ(e.mist?e.rotation:-Math.atan2(lateral,e.rise))
       pose.updateMatrix()
       this.drops.setMatrixAt(count,pose.matrix)
-      this.tint.setXYZW(count,e.color.r,e.color.g,e.color.b,1-t*t)
+      this.tint.setXYZW(count,e.color.r,e.color.g,e.color.b,e.mist?1-t:1-t*t)
       this.effects[count++]=e
     }
     this.effects.length=this.drops.count=count
@@ -901,7 +903,7 @@ export class View {
       // Off-camera casualties may get their first pose several seconds later.
       if(mark.fallen){
         const entry=this.actors.get(mark.fallen)
-        if(mark.fallen.down<1 || !entry?.obj.visible) continue
+        if(!entry?.obj.visible || entry.down<1) continue
         const wound=entry.obj.userData.woundPoint?.()
         if(wound){
           mark.x=wound.x
@@ -1325,9 +1327,10 @@ export class View {
       const arrest=a===game.tags.guard3 && game.company?.seizedAt!=null?
         this.arrestGrip(game,state):null
       const bandage=a.bandaged?1:a===treating?applied:0
-      // The simulation clears a casualty from play at once. The body takes
-      // about as long as a real one to go down.
-      state.down=a.hp||!(t-state.watched<.3)?a.down:Math.min(a.down,state.down+dt*(a.impact?1.45:1.05))
+      // Ease a visible fall, but show an already fallen body immediately
+      // when entering the scene or turning back toward it.
+      const falling=!a.hp && state.down!=null && t-state.watched<.3
+      state.down=falling?Math.min(a.down,state.down+dt*(a.impact?1.45:1.05)):a.down
       state.watched=t
       let farewell
       if(a===game.tags.lee && a.down>.5 && game.farewellSide){
@@ -1398,12 +1401,12 @@ export class View {
       shade.position.set(state.x,.04+ground,-state.d)
       if(!a.hp && a.impact && obj.userData.woundPoint){
         const wound=obj.userData.woundPoint()
-        const weight=T.MathUtils.smoothstep(a.down,.26,.95)
+        const weight=T.MathUtils.smoothstep(state.down,.26,.95)
         shade.position.x+=(wound.x-state.x)*.76*weight
         shade.position.z+=(wound.z+state.d)*.76*weight
         shade.rotation.z=Math.atan2(state.d+wound.z,state.x-wound.x)
         shade.scale.set(1+weight*.99,1-weight*.14,1)
-        state.settled=a.down===1
+        state.settled=state.down===1
       }
     }
     this.ground.update(this.actors,this.art.sun,this.options.quality,dt,this.field.elevation)
