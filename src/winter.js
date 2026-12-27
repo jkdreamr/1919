@@ -177,7 +177,7 @@ export const cart={
   },
   update(ops,dt,input){
     const {cart,p,facts}=ops
-    for(const [i,[x,side]] of holes.entries()) ops.prop('hole'+i,'hole',x,32+side,{yaw:i*1.3})
+    for(const [i,[x,side]] of holes.entries()) ops.prop('hole'+i,'hole',x,32+side,{yaw:Math.PI/2+.2*Math.sin(i*2.3)})
     if(facts.rut) ops.prop('rut','hole',facts.rut[0]+.6*Math.sin(cart.yaw+Math.PI/2),facts.rut[1]+.6*Math.cos(cart.yaw+Math.PI/2),{hidden:!cart.moving && facts.ride})
     ops.perch=facts.ride?.16-.3*(cart.state.sunk||0):undefined
     if(facts.reins){
@@ -201,7 +201,8 @@ const book=[
     ops.chat('count',[S('스물하나, 스물둘… 하나가 늘었군.','Twenty-one, twenty-two… One more than this morning.')])
     if(near(ops,him,4)) ops.once('feet',[S('발은?','How are the feet?'),J('열 개 다 있습니다.','All ten toes, sir.')])
     ops.aim(him,'Seong-ho','See what the old soldier wants','')
-    return ops.offer('brush',him,'Take the brush',{reach:2.8})
+    // He asks after the feet first.
+    return ops.game.queue.length<2 && ops.offer('brush',him,'Take the brush',{reach:2.8})
   },
   ops=>{
     // The hand is busy, so he can be told things.

@@ -249,7 +249,7 @@ const told=[
   [J('…몇 명이었어요?','…How many were there?'),S('열둘.','Twelve.')]
 ]
 function whispers(ops,dt,input){
-  const {facts,p,game}=ops,man=third(ops),w=facts.whisper??={part:0,t:0,seen:0,alarm:0}
+  const {facts,p,game}=ops,man=third(ops),w=facts.whisper??={part:0,t:3.4,seen:0,alarm:0}
   const hard={story:.75,resistance:1,veteran:1.3}[game.difficulty]??1
   // He turns round every few seconds, the way a man does who isn't allowed to be here.
   const back=4.6+1.3*(w.turns??0)%2.6
@@ -279,7 +279,9 @@ function whispers(ops,dt,input){
     w.t=0
     facts.cat=(facts.cat??0)+1
     ops.hush=false
-    ops.talk(facts.cat===1?[C('誰だ？','Who’s there?'),S('야옹.','Miaow.'),C('…猫か。ひどい声だな。','…A cat. What a horrible voice.')]:[S('야옹.','Miaow.'),C('…まだいるのか。','…Still there, are you.')])
+    if(facts.cat===3) game.emit('snow',p)
+    ops.talk([[C('誰だ？','Who’s there?'),S('야옹.','Miaow.'),C('…猫か。ひどい声だな。','…A cat. What a horrible voice.')],[S('야옹.','Miaow.'),C('…まだいるのか。','…Still there, are you.')],
+      [S('야옹.','Miaow.'),C('うるさい！','Shut up!'),S('…눈덩이일세. 귀에 맞았어.','…A snowball. Right in the ear.')]][facts.cat-1]??[S('…야옹.','…Miaow.')])
     return false
   }
   if(w.seen<.45 || game.queue.length || looking) return false
