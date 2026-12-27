@@ -440,6 +440,8 @@ export class Mission extends Chapter {
     }
   }
   populate(){
+    // Some chapters bring everybody themselves.
+    if(plans[this.index]?.own) return
     const rand=random(8734)
     const add=(id,role,x,d,side=0)=>{
       const a=this.add(role,x,d,side)
@@ -1218,7 +1220,7 @@ export class Mission extends Chapter {
         break
       case 'remember':{
         this.kind='pouch'
-        this.sit=true
+        this.sit={x:-.97,d:69.78,at:this.tags.child}
         const {x,d,y,yaw,pitch}=this.p
         this.seatStart={x,d,y,yaw,pitch}
         t.woman.partner=t.child
@@ -1498,6 +1500,7 @@ export class Mission extends Chapter {
     // available throughout both exchanges.
     if(this.complete && ['aid','escort'].includes(this.objective.event)) input=idle
     if(this.company && !this.locked) input=this.company.steer(input)
+    if(this.ops) input=this.ops.steer(input)
     super.tick(dt,this.locked?idle:input)
     if(this.p.hp>0) this.ops?.update(dt,input)
     if(this.roadHold!=null && this.round>=2) this.holdRoad(dt)
@@ -1564,14 +1567,14 @@ export class Mission extends Chapter {
     }else this.hold=0
     if(this.sit){
       const from=this.seatStart
-      const t=input.still?1:Math.min(1,this.interactionTime/.92)
+      const t=input.still?1:Math.min(1,(this.clock-this.sit.since||this.interactionTime)/.92)
       const step=1-(1-t)**3
       const lower=t*t*(3-2*t)
       const p=this.p
-      p.x=from.x+(-.97-from.x)*step
-      p.d=from.d+(69.78-from.d)*step
+      p.x=from.x+(this.sit.x-from.x)*step
+      p.d=from.d+(this.sit.d-from.d)*step
       p.y=from.y+(1.04-from.y)*lower
-      const turn=bearing(p,this.tags.child)-from.yaw
+      const turn=bearing(p,this.sit.at)-from.yaw
       p.yaw=from.yaw+Math.atan2(Math.sin(turn),Math.cos(turn))*step
       p.pitch=from.pitch+(-.13-from.pitch)*lower
     }

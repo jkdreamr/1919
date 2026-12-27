@@ -17,7 +17,8 @@ export const places={
   hollow:{x:-10.6,d:50.6},
   school:{x:12,d:80},
   schoolDoor:{x:7.9,d:77.4},
-  schoolWindow:{x:12.4,d:72.6},
+  schoolWindow:{x:12,d:73},
+  dugout:{x:-17.4,d:123.6},
   grave:{x:-4.2,d:109.6},
   mother:{x:-2.3,d:107.4},
   bank:{x:0,d:136.4},
@@ -107,6 +108,8 @@ export function settlement(art){
   house({x:11.8,d:125,w:6.4,l:5.4,yaw:-Math.PI/2,ruin:2})
   wall(-9.4,115.6,-4.6,115.6,1.05)
   wall(5,118.6,9.6,118.6,1.05)
+  // Where the miller's people went when the smoke started.
+  dugout()
   // The flood bank: chest high, with the road through the middle of it.
   wall(-17,133,-2.7,133,1.06)
   wall(2.7,133,17,133,1.06)
@@ -139,6 +142,12 @@ export function settlement(art){
       const a=i/26*Math.PI*2
       shape('stalk',x+.86*Math.cos(a),.03,d+.86*Math.sin(a),.24,.06,.9,0x8c7850,-a)
     }
+  }
+  function dugout(){
+    const {x,d}=places.dugout
+    for(let i=0;i<9;i++) timber(x-1.3+i*.32,.07,d,.27,.1,1.9,i%2?0x463930:0x54443a,0,0,0)
+    for(let i=0;i<30;i++) shape('rock',x+Math.cos(i*2.4)*(1.7+(i%4)*.2),.06,d+Math.sin(i*2.4)*(1.5+(i%3)*.2),.5,.22,.42,0x4c443c,i)
+    boulder(x-2.6,d+.8,2.1,1.7)
   }
   function well(x,d){
     field.block(x,d,1.7,1.7,.82,true)
@@ -206,7 +215,7 @@ export function settlement(art){
   }
   function schoolhouse(){
     const {x,d}=places.school
-    const {put,screen,at}=house({x,d,w:14,l:8,yaw:-Math.PI/2,room:true,gap:1.7,door:-2.6})
+    const {put,screen,at}=house({x,d,w:14,l:8,yaw:-Math.PI/2,room:true,gap:1.7,door:-2.6,window:{side:-1,v:0}})
     // A row of low desks, a board, a stove. The far end is still clear.
     for(const u of [-1.2,1.2,3.6]) for(const v of [-1.7,.4]){
       put('timber',u,.36,v,1.5,.07,.55,0x7a5a3e)

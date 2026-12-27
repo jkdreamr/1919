@@ -260,39 +260,22 @@ export const chapters=[
     name:'The Forgotten',part:'Final chapter',date:'Late 1920  ·  Gando',
     stakes:'Japanese troops hunting the independence army are burning Korean villages. Get the families out.',
     context:'During the Gando massacre Japanese forces killed Korean civilians and destroyed homes and schools in Manchuria.',
-    start:[0,0,0,0],
-    intro:['Survivor|여기가 우리 집이었어요.|This was our house.'],
+    start:[0,-27,0,0],
+    intro:[],
     steps:[
-      go('Reach the mother on the road',0,5,[
-        'Mother|순아야, 엄마 손 꼭 잡아.|Sun-a. Hold on to my hand.',
-        'Commander|そこをどけ。|Step aside.',
-        'Mother|제발요. 두 살이에요. 우리 딸은 이제 겨우 두 살이에요.|Please. She’s two. My little girl is only two.',
-        'Mother|…|…',
-        'Mother|순아야. 엄마 여기 있어. 엄마 여기…|Sun-a. Mama’s here. Mama’s right…',
-        'Seong-ho|저 지휘관이 아이를 쐈어. 엄마가 보는 앞에서.|That commander shot her little girl. Right in front of her.',
-        'Mother|제발 혼자 두지 마세요.|Please don’t leave her alone.'
-      ],'road'),
-      go('Bring the survivors to shelter',-1.65,10,[
-        'Survivor|아직 못 나온 사람들이 있어요.|There are still people inside.',
-        'Survivor|사흘째 애들이 아무것도 못 먹었어요.|The children haven’t eaten for three days.',
-        'Seong-ho|저기 불빛 보이시죠? 저쪽으로 가세요.|See the light down there? Go towards it.'
-      ],'defend'),
-      roadDefense('Protect the families on the road',28,[6,7,6],[]),
-      go('Find the people still in the ruins',-4.62,19,['Jun-seo|거기 누구 없어요?|Anyone there?']),
-      fight('Keep the soldiers away from the houses',39,[7,8],['Seong-ho|저 집에 몇 명 남았다. 내가 가겠네.|There are a few left in that house. I’ll go.'],'depart'),
-      go('Help the injured man through the smoke',1.6,44.1,['Jun-seo|제 손 잡으세요.|Take my hand.'],'rescue'),
-      roadDefense('Hold until the last family escapes',71,[6,7,7,7],['Jun-seo|최 선생님!|Mr Choi!'],'sacrifice'),
-      go('Look for Seong-ho',4.56,49,[
-        'Survivor|날 업고 나오셨어요. 그러곤 다시 들어가셨어요.|He carried me out. Then he went back in.',
-        'Survivor|지붕이 무너졌어요.|The roof came down.'
-      ],'aftermath'),
-      go('Sit with the child by the fire',-1,70,[
-        'Child|아저씨, 우리나라도 언젠가 독립해요?|Mister, will Korea ever be free?',
-        'Jun-seo|언제일진 나도 몰라.|I don’t know when.',
-        'Jun-seo|내 동생이 선생님이 되고 싶어 했어.|My little sister wanted to be a teacher.',
-        'Jun-seo|분필이 반 토막 남았네. 네 이름부터 써 볼까?|Half a stick of chalk left. Shall we start with your name?',
-        'Child|미나예요. 제 이름은 미나예요.|Mi-na. My name’s Mi-na.'
-      ],'remember')
+      live('See who is still in the village','descend'),
+      live('Find whoever is left at Man-su’s house','listen'),
+      live('Get the Yuns out of the house','dishes'),
+      live('Hide them under the grain store','boots'),
+      live('Hear what Tae-sik wants','notebook'),
+      live('Get them out of the school','school'),
+      live('Take them to the river','late'),
+      live('Get every family over the river','ford'),
+      live('Count them again','count'),
+      live('Go back for them','back'),
+      live('Get her out from under the roof','roof'),
+      live('Get her to the river','run'),
+      live('Carry her to the fire','hearth')
     ]
   },
   // The night after the raid, on the same ground. It has no card of its own.

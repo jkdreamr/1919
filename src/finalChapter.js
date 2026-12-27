@@ -1,0 +1,57 @@
+import {cast,voices} from './willowCast.js'
+import {village} from './willowHollow.js'
+import {waterside} from './willowFord.js'
+import {crawlSpace,places,river} from './settlement.js'
+import {distance} from './field.js'
+
+// The last chapter: who is still in Willow Hollow, and who goes back.
+const {schoolDoor,schoolWindow,start}=places
+export const finalChapter={
+  version:1,
+  own:true,
+  sight:27,
+  shout:26,
+  shotRange:60,
+  // The nine steps this chapter used to have, and where each one landed.
+  stages:[0,1,1,2,5,5,8,9,12],
+  poses:[[start.x,start.d,0,0],[-1.6,-3,0,0],[-1.6,20,.9,0],[5.6,27,-1.2,0],[-11,47.6,2.6,0],[-4.4,56,.4,0],[1.6,72,0,0],[0,122,0,0],[0,162.6,0,0],[0,161,Math.PI,0],
+    [-13.6,44.6,.9,0],[-11.4,44.6,.6,0],[0,163,0,0]],
+  voices,
+  cast,
+  things(ops){
+    ops.put('schoolDoor','gate',schoolDoor.x,schoolDoor.d,{w:.2,l:1.7,look:'door'})
+    ops.put('schoolShutter','barricade',schoolWindow.x,schoolWindow.d,{w:1.7,l:.26,h:2.1})
+    ops.put('schoolBeam','barricade',schoolDoor.x+1,schoolDoor.d,{w:.8,l:1.9,h:1.7,state:'broken'})
+    ops.put('ownCart','cart',0,133.1,{w:2.6,l:1.3})
+    // What the roof brings down over the hatch.
+    ops.put('hatchBeam','barricade',-8.6,45.2,{w:2.2,l:.7,h:1.2,state:'broken'})
+    ops.put('hatchFall','barricade',-11,46.2,{w:1.9,l:.8,h:1.5,state:'broken'})
+  },
+  // Dusk takes most of the light. A lantern lights its owner better than it
+  // lights anybody else.
+  light(ops,p,a){
+    if(!ops.facts.dusk) return .9
+    const fires=[[1.2,113],[-10.5,50]]
+    let value=.3
+    for(const [x,d] of fires) value=Math.max(value,1-Math.max(0,distance({x,d},p)-2.5)/7)
+    if(a?.lantern && distance(a,p)<7) value=Math.max(value,1)
+    return value
+  },
+  steer(ops,input){
+    const {p,facts}=ops
+    let pace=input.pace??1
+    if(facts.back) pace*=facts.back==='granny'?.8:.94
+    if(p.d>river.south && p.d<river.north) pace*=.62
+    return pace===(input.pace??1)?input:{...input,pace}
+  },
+  always(ops,dt){
+    const {facts,p}=ops
+    ops.follow(dt)
+    if(facts.back){
+      const a=ops.who(facts.back)
+      Object.assign(a,{x:p.x,d:p.d})
+    }
+  },
+  beats:{...village,...waterside}
+}
+export {crawlSpace}

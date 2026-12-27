@@ -1243,7 +1243,8 @@ export class View {
         if(Math.abs(gait.sit-seated)<.002) gait.sit=seated,gait.sinking=0
       }
       advanceStride(state,a,dt)
-      const ground=this.field.ground(state)
+      // `lift` puts somebody in a hole in the ground, or helps him out of it.
+      const ground=this.field.ground(state)+(a.lift||0)
       obj.position.set(state.x,ground,-state.d)
       obj.rotation.y=Math.PI-state.yaw
       const talking=a===game.speaker || (game.chanting && a.wave)
@@ -1532,7 +1533,7 @@ export class View {
     const meal=game.complete && (event==='rest'||game.index===0&&event==='meal')
     let kind=game.kind
     if(game.signalTime && !game.canWhistle) kind=game.front.prop
-    else if(game.helpTime) kind=game.bonus?.bell?'answer':'aid'
+    else if(game.helpTime) kind=game.ops?.hands??(game.bonus?.bell?'answer':'aid')
     else if(meal) kind='meal'
     else if(event==='fence' && game.complete) kind='fence'
     else if(game.statementAt!=null) kind='statement'
@@ -1948,7 +1949,7 @@ export class View {
     this.viewCamera.updateProjectionMatrix()
     // The cut to dusk also applies to a restored checkpoint and the return
     // from the memory. This same map hosts daytime combat and Front Lines.
-    const evening=this.index===6 && (game.objective?.event==='remember'||!!game.sit)
+    const evening=this.index===6 && (game.objective?.event==='remember'||!!game.sit||!!game.dusk)
     this.art.animate(t,p,dt,game.clock,evening)
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.

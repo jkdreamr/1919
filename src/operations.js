@@ -22,7 +22,7 @@ import {Household} from './households.js'
 // Families that leave a house together are in households.js, sentries in sentries.js, drawing in propArt.js.
 const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
-  'dummy','staged','chasing','elder','name','partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
+  'dummy','staged','chasing','elder','lift','small','name','partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
 const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
 
 export class Operations {
@@ -115,6 +115,12 @@ export class Operations {
       if(a && record.key) game.tags[record.key]=a
     }
   }
+  // Sit down somewhere, facing somebody. The camera follows over a second.
+  seat(x,d,at){
+    const {game,p}=this
+    game.sit={x,d,at,since:this.clock}
+    game.seatStart={x:p.x,d:p.d,y:p.y,yaw:p.yaw,pitch:p.pitch}
+  }
   record(){
     const {game}=this
     const people=game.people.map(a=>{
@@ -193,7 +199,7 @@ export class Operations {
   elapsed(id,dt=0){return this.facts.time[id]=(this.facts.time[id]??0)+dt}
 
   // Ask every frame. True on the frame the player has done it.
-  offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0}={}){
+  offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0,hands}={}){
     if(this.fired===id){
       this.fired=null
       return true
@@ -207,9 +213,11 @@ export class Operations {
     const near=Math.max(0,1-.75/Math.max(gap,.76))
     const edge=point(p.x+(at.x-p.x)*near,p.d+(at.d-p.d)*near)
     if(!field.visible(p,edge,p.y-.3,height)) return false
-    this.candidates.push({id,at,label,time,why,cost:cost+gap*(1.6-facing)})
+    this.candidates.push({id,at,label,time,why,hands,cost:cost+gap*(1.6-facing)})
     return false
   }
+  // A plan may slow the player down: a child on his back, water to the knee.
+  steer(input){return this.plan.steer?.(this,input)??input}
   press(){
     const action=this.game.action
     if(!action?.id || action.time) return false
@@ -235,6 +243,8 @@ export class Operations {
     }
     if(this.holding!==best.id) this.held=0
     this.holding=best.id
+    // What his own hands are doing, for the art.
+    this.hands=best.hands
     this.active=true
     this.held+=dt
     game.helpTime=Math.min(.999,this.held/best.time)

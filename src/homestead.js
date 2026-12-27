@@ -38,7 +38,7 @@ export function homestead(field,art,{burnt=false,seed=77}={}){
   }
 
   // ruin 0 stands, 1 is burnt but upright, 2 has fallen in and is only cover.
-  function house({x,d,w=7.6,l=6,yaw=0,ruin=0,door=0,gap=0,back=0,tile=false,room=false,floor=0}){
+  function house({x,d,w=7.6,l=6,yaw=0,ruin=0,door=0,gap=0,back=0,tile=false,room=false,floor=0,window}){
     const {at,put,solid,screen}=frame(x,d,yaw)
     art?.shadow(x,d,w*1.5,w*1.5)
     const H=2.9+floor
@@ -58,6 +58,21 @@ export function homestead(field,art,{burnt=false,seed=77}={}){
         wall(back+.85,w/2,-l/2)
       }else wall(-w/2,w/2,-l/2)
       for(const s of [-1,1]){
+        if(window?.side===s){
+          // An opening in the gable. The sill is low enough to climb over.
+          const {v,span=1.7}=window
+          for(const [a,b] of [[-l/2,v-span/2],[v+span/2,l/2]]){
+            solid(s*w/2,(a+b)/2,.24,b-a,H)
+            put('plaster',s*w/2,1.4,(a+b)/2,.2,2.8,b-a,tone.wall)
+          }
+          solid(s*w/2,v,.24,span,.92,true)
+          put('plaster',s*w/2,.45,v,.2,.9,span,tone.wall)
+          put('timber',s*w/2,.94,v,.34,.09,span+.2,tone.wood)
+          put('plaster',s*w/2,2.5,v,.2,.6,span,tone.wall)
+          put('timber',s*w/2,2.17,v,.3,.13,span+.2,tone.beam)
+          solid(s*w/2,v,.24,span,H).floor=2.1
+          continue
+        }
         solid(s*w/2,0,.24,l,H)
         put('plaster',s*w/2,floor+1.4,0,.2,2.8,l,tone.wall)
       }
@@ -75,8 +90,10 @@ export function homestead(field,art,{burnt=false,seed=77}={}){
       for(const v of [-l/2,l/2]) put('timber',s*w/2,H/2,v,.24,H,.24,tone.wood)
       const u=s*w*.31+door*.4
       if(Math.abs(u-door)>gap/2+.5) screen(u,floor+1.62,l/2+.12,1.35,1.35)
-      screen(s*(w/2+.1),floor+1.62,-.3,1.7,1.25,true)
-      put('timber',s*(w/2+.05),floor+.86,0,.14,.12,l,tone.wood)
+      if(window?.side!==s){
+        screen(s*(w/2+.1),floor+1.62,-.3,1.7,1.25,true)
+        put('timber',s*(w/2+.05),floor+.86,0,.14,.12,l,tone.wood)
+      }
     }
     for(const v of [-1,1]){
       put('timber',0,H-.12,v*l/2,w+.4,.2,.26,tone.beam)
