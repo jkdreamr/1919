@@ -343,7 +343,8 @@ export const hollowPhases=[
       const {step}=g.now,{grandmother}=g.tags
       const loud=g.hostile.some(a=>!a.calm)
       if(step==='go'){
-        const near=distance(g.p,grandmother)<11
+        // Once he has had time to hear where it comes from, so does the marker.
+        const near=distance(g.p,grandmother)<(g.now.heard>8?24:11)
         g.mark(near?grandmother:point(-4,101.5),'Find Dol’s grandmother before the patrol does',loud?'They know you’re here':g.wary>.35?'Get down. Keep still':'Listen for her pipe. Three knocks')
       }else if(step==='talk' || step==='rise') g.mark(grandmother,step==='talk'?'She won’t come for being asked':'',step==='talk'?'Her bowls, or your back':'')
       else g.markPath('Walk her up to the others',loud?'':'Slowly. There are lanterns behind you',14)
@@ -383,6 +384,7 @@ export const hollowPhases=[
         if(clock>now.tapAt && !g.hostile.some(a=>!a.calm)){
           now.taps=(now.taps||0)+1
           g.emit('tap',grandmother)
+          if(distance(p,grandmother)<20) now.heard=(now.heard||0)+1
           now.tapAt=clock+(now.taps%3?.34:5.2)
         }
         nooks.forEach((nook,i)=>{

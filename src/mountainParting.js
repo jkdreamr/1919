@@ -1,3 +1,4 @@
+import {inView} from './arrivals.js'
 import {distance,point} from './field.js'
 import {halt,march} from './march.js'
 import {elders} from './mountainHollow.js'
@@ -128,7 +129,7 @@ export const partingPhases=[
           if(second) now.said=true
           g.checkpoint()
         }
-        if(p.d>295.6 && Math.abs(p.x)<6){
+        if(m.at>m.end-2.4){
           Object.assign(g.lower({lying:true}),{down:1,yaw:-1.3,bandaged:true})
           g.put(lee,1.9,298.6,{down:1,lying:true,yaw:-1.3})
           g.next()
@@ -200,7 +201,8 @@ export const partingPhases=[
     },
     enter(g){
       const {mentor}=g.tags
-      g.put(mentor,-4,307,{hp:100,lantern:true,downed:false,down:0})
+      const from=[[-9,308.4],[-12.6,305],[-6,312],[-14,299]].find(([x,d])=>!inView(g,g.field.nearest(x,d)))??[-9,308.4]
+      g.put(mentor,...from,{hp:100,lantern:true,downed:false,down:0})
       Object.assign(mentor,{dest:g.field.nearest(-.8,298.4),speed:1.25})
       g.step('comes')
     },

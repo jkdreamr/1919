@@ -135,6 +135,7 @@ export const scenes={
   felled:['Officer|罠だ！ 下がれ！|A trap! Get back!'],
   soon:['Dong-wook|너무 일렀다. 저놈들 웃는데?|Too soon. They’re laughing at us.'],
   shell:['Baek|포다! 엎드리시오!|Shell! Get down!'],
+  bodies:['Seong-ho|어젯밤 시체를 봤다! 이제 안 물어보고 쏜다!|They’ve found last night’s dead! They won’t ask now!'],
   trapped:['Dong-wook|들켰다! 위쪽 못 보게 해!|That’s it, they’ve seen us! Keep their eyes off the hill!'],
   aroundEast:['Hae-su|오른쪽이요! 개울길로 돌아옵니다!|On the right! They’re coming round by the stream road!'],
   aroundWest:['Hae-su|왼쪽이요! 산비탈로 돌아옵니다!|On the left! They’re coming round the hillside!'],

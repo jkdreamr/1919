@@ -12,6 +12,11 @@ const perch=point(14.4,206.8)
 const size=(g,story,resistance,veteran)=>({story,veteran}[g.difficulty]??resistance)
 const lamed=g=>g.log.dressed!=='giTae'
 
+function picket(g){
+  const posts=[[19.6,223.4,-1.4],[20.6,228,-1.7],[26,225.4,-1.57],[34.6,226.6,-1.57]]
+  posts.slice(0,size(g,3,4,4)).forEach(([x,d,yaw])=>g.spawnAt('enemy',x,d,-1,{calm:true,unit:'picket',yaw,watching:yaw,guardPoint:point(x,d),exit:point(20,190)}))
+}
+
 // The families, then the wounded, then the boy with Chil-bok by the hand.
 function order(g){
   return ['v2','v4','v0','v3','v5','v1','manSu','sunDal','deokJae','haeSu','namIl','giTae','lookout','chilBok','dol'].filter(tag=>g.tags[tag]?.hp && !g.tags[tag].hidden)
@@ -38,6 +43,7 @@ export const crossingPhases=[
       const at=[[21.4,107],[22.8,107.4]]
       g.soldiers(Array.from({length:12},(_,i)=>[at[i%2][0],at[i%2][1]-Math.floor(i/2)*1.7]),i=>({calm:true,held:true,speed:1.36,unit:i<6?'road':'tail',
         waitFor:true,path:road.map(([x,d],n)=>[x+(i%2)*1.3-.6,d-(n===road.length-1?Math.floor(i/2)*1.7:0)]),exit:point(20,120)}))
+      picket(g)
       g.step(lamed(g)?'lift':'climb')
     },
     describe(g){
@@ -45,8 +51,9 @@ export const crossingPhases=[
       if(step==='lift') return g.mark(g.tags.giTae,'Gi-tae can’t put weight on that leg')
       if(step==='count') return g.mark(point(-23,169.4),'See who is on the valley road')
       if(step==='letter') return g.mark(g.tags.namIl,'Nam-il wants you to hold something','He won’t say what it is')
-      if(step==='hide') return g.mark(point(-31.4,g.now.march.at>40?186:178),'Get off the path and keep still','Three of them, coming this way')
-      g.markPath(step==='climb'?'Get the wounded along the ridge':'Reach the bridge before the column does',step==='race' && g.lean?'Gi-tae weighs less than Grandmother':'',18)
+      if(step==='hide') return g.mark(g.now.nook,'Get off the path and keep still',g.wary>.3?'Lower. Don’t move':'They’re coming along the crest')
+      if(step==='climb') return g.markPath('Get the wounded along the ridge','',14,20.6)
+      g.markPath('Reach the bridge before the column does','',18)
     },
     action(g){
       const {step}=g.now
@@ -113,20 +120,20 @@ export const crossingPhases=[
         if(g.since>24) this.away(g)
       }else if(now.step==='race'){
         if(g.lean && !g.queue.length && now.march.at>24 && g.once('roof')) g.talk('roof')
-        if(now.march.at>30 && !g.queue.length && g.once('scouts')){
-          const all=g.soldiers([[-22,206],[-20.6,207.4],[-23,208]].slice(0,size(g,2,3,3)),i=>({calm:true,unit:'scouts',speed:1.5,
-            path:[[-25.6+i*.4,195+i],[-27.4,182+i],[-25.6,168+i],[-22,157+i],[-17,150+i]],exit:point(-22,206)}))
-          g.voice=all[0]
-          now.scoutsAt=g.clock
-        }
-        if(now.scoutsAt && !g.log.heard && g.once('hush')){
+        // Three men from the bridge, sent to see what the shelling hit.
+        if(g.once('scouts')) g.soldiers([[-13,214],[-11.6,215],[-13.6,216]].slice(0,size(g,2,3,3)),i=>({calm:true,unit:'scouts',speed:1.5,
+          path:[[-22+i*.5,205],[-25.6+i*.4,195+i],[-27.4,182+i],[-25.6,168+i],[-22,157+i],[-17,150+i]],exit:point(-22,206)}))
+        const near=g.unit('scouts').filter(a=>a.calm && a.d>p.d).sort((a,b)=>a.d-b.d)[0]
+        if(near && distance(near,p)<32 && !g.log.heard && g.once('hush')){
+          g.voice=near
+          now.nook=g.field.nearest(-32.4,Math.min(p.d+2,near.d-12))
           g.shout('hush')
           now.waiting=true
           now.path=now.march
           // Everyone drops down the back of the crest, out of sight of the path.
           for(const [i,tag] of Object.keys(now.march.who).entries()){
             const a=tags[tag]
-            if(a && !a.borne) Object.assign(a,{dest:g.field.nearest(-32-(i%3)*1.2,p.d-3+i*1.3),speed:3.2})
+            if(a && !a.borne) Object.assign(a,{dest:g.field.nearest(-33.6-(i%3)*1.2,now.nook.d-4+i*1.2),speed:3.2})
           }
           now.march={...now.march,who:{}}
           g.step('hide')
@@ -156,6 +163,7 @@ export const crossingPhases=[
       elders(g,-10,218)
       Object.assign(g.tags.chilBok,{wound:1,bandaged:true,activity:'blind'})
       villagers(g,waiting)
+      picket(g)
       for(let i=0;i<12;i++) g.spawnAt('enemy',12+(i%2)*1.3,190-Math.floor(i/2)*1.7,-1,{calm:true,held:true,unit:i<6?'road':'tail',speed:1.4,exit:point(20,120)})
     },
     enter(g){
@@ -169,8 +177,6 @@ export const crossingPhases=[
       Object.assign(tags.lee,{dest:null,guardPoint:null,escortSide:1})
       now.ease=false
       now.waiting=true
-      const posts=[[19.6,223.4,-1.4],[20.6,228,-1.7],[26,225.4,-1.57],[34.6,226.6,-1.57]]
-      if(!g.unit('picket').length) posts.slice(0,size(g,3,4,4)).forEach(([x,d,yaw],i)=>g.spawnAt('enemy',x,d,-1,{calm:true,unit:'picket',yaw,watching:yaw,guardPoint:point(x,d),exit:point(20,190)}))
       if(g.log.lure && tags.namIl?.hp){
         g.put(tags.namIl,...distance(tags.namIl,g.p)>20?[tags.namIl.x,tags.namIl.d]:[7.6,211.4])
         now.whistleAt=g.clock+7
@@ -182,7 +188,7 @@ export const crossingPhases=[
       if(step==='picket') return g.mark(point(20,225),g.unit('picket').length+' men are holding the bridge shut',g.unit('picket').some(a=>a.calm)?now.lured?'Nam-il has drawn two of them off':'They haven’t seen you':'')
       if(step==='timbers') return g.mark(point(29,226),'Clear the timbers so the children can cross','Pull them down, or shoot them apart')
       if(step==='cross') return g.mark(frozen?tags.dol:point(18,214),frozen?'Dol has stopped on the bridge':'Keep the road shut until they’re over',g.now.crossed.length+' of '+g.now.total+' across')
-      if(step==='shield') return g.mark(g.now.shooter?tags.dol:tags.lee,'Get that rifle off them',g.now.crossed.length+' of '+g.now.total+' across')
+      if(step==='shield') return g.mark(g.now.shooter && tags.marksman?.hp?tags.marksman:tags.lee,g.now.shooter?'Get that rifle off them':'Bring them over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='last') return g.mark(point(39.4,226),'They’re over. Your turn')
       if(things.gap.state!=='whole') return g.mark(point(39.8,226.6),'Drop the bridge behind you')
       g.mark(point(41,243.4),'Go after them')

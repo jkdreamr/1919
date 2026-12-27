@@ -348,9 +348,9 @@ export class Mountains extends Chapter {
     this.hint=hint
   }
   // The next bend of the path rather than the far end of it.
-  markPath(title,hint='',lead=16){
+  markPath(title,hint='',lead=16,until=Infinity){
     const m=this.now.march
-    this.mark(along(m.path,Math.min(m.end,m.at+lead)),title,hint)
+    this.mark(along(m.path,Math.min(m.end,until,m.at+lead)),title,hint)
   }
   describe(){
     // Keep the farewell objective stable while F is timing this exchange.
@@ -454,12 +454,14 @@ export class Mountains extends Chapter {
   besideOf(a,b,right,ahead,dt){
     const spot=point(b.x+right*Math.cos(b.yaw)+ahead*Math.sin(b.yaw),b.d-right*Math.sin(b.yaw)+ahead*Math.cos(b.yaw))
     const dx=spot.x-a.x,dd=spot.d-a.d,gap=Math.hypot(dx,dd)
-    const step=Math.min(1,dt*7*Math.max(1,gap))
+    const step=Math.min(1,dt*7*Math.max(1,gap),6*dt/(gap||1))
+    const {x,d}=a
     this.field.move(a,dx*step,dd*step)
-    // Pulled around a corner or through a gap, he ends up behind instead.
-    if(gap>1.7){
-      const behind=point(b.x-.6*Math.sin(b.yaw),b.d-.6*Math.cos(b.yaw))
-      if(this.field.open(behind.x,behind.d)) this.field.move(a,(behind.x-a.x)*.3,(behind.d-a.d)*.3)
+    // Caught on a corner, he comes round behind instead.
+    if(gap>1.4 && Math.hypot(a.x-x,a.d-d)<.4*gap*step){
+      const bx=b.x-.6*Math.sin(b.yaw)-a.x,bd=b.d-.6*Math.cos(b.yaw)-a.d
+      const pace=Math.min(1,6*dt/(Math.hypot(bx,bd)||1))
+      this.field.move(a,bx*pace,bd*pace)
     }
     a.yaw=b.yaw
   }
@@ -524,7 +526,8 @@ export class Mountains extends Chapter {
     }
     if(this.clock-a.lastMoved<=2) return
     for(const side of Math.random()<.5?[1,-1]:[-1,1]){
-      const around=point(a.x+1.5*side,a.d+.7)
+      const yaw=bearing(a,a.dest??this.p)
+      const around=point(a.x+1.5*side*Math.cos(yaw)+.7*Math.sin(yaw),a.d-1.5*side*Math.sin(yaw)+.7*Math.cos(yaw))
       if(!this.field.open(around.x,around.d) || !this.field.visible(a,around,.2,.2,.34)) continue
       a.waypoint=around
       a.pathTime=this.clock+1.4
@@ -580,6 +583,7 @@ export class Mountains extends Chapter {
     if(a===this.lean || a.borne || a===this.pair || a.stun>0) return
     if(a.side<0 && a.path?.length) return tread(this,a,dt)
     if(a.dest){
+      if(a.side>=0 && !a.path) this.unstick(a)
       if(this.closeEnough(a,a.dest,.5,dt)) a.dest=null
       else return this.walk(a,a.dest,a.speed||3,dt)
     }

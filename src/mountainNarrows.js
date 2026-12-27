@@ -128,7 +128,7 @@ export const narrowsPhases=[
         return g.mark(rope?rope.stone:point(0,112),rope?'Pull when the first man passes the white stone':'No more ropes. Hold them off if they see you',far)
       }
       if(step==='back') return g.mark(point(0,100),'Wait. They will try again',far)
-      if(step==='hold') return g.mark(point(0,113),pinned?'They’re shooting at the slope. Make them stop':'Keep their eyes off Grandmother',pinned?'She can’t move until those rifles look somewhere else':far)
+      if(step==='hold') return g.mark(point(-9.6,127.3),pinned?'They’re shooting at the slope. Make them stop':'Keep their eyes off Grandmother',pinned?'She can’t move until those rifles look somewhere else':far)
       g.mark(point(-17,150),g.shells.length || !g.now.over?'Run for the rocks':'Get under the rocks','')
     },
     action(g){
@@ -176,7 +176,9 @@ export const narrowsPhases=[
       const {now}=g
       if(now.sprung || now.step==='pull') return
       Object.assign(now,{sprung:g.clock,waiting:false})
-      if(g.shots===(now.shots??0) && now.step!=='wait') g.shout('trapped')
+      // Men who find their own dead on the way don't stop to ask.
+      const found=g.shots===(now.shots??g.shots) && g.people.some(b=>b.side<0 && !b.hp && g.hostile.some(a=>distance(a,b)<8))
+      if(g.shots===(now.shots??g.shots)) g.shout(found?'bodies':'trapped')
       else g.queue.length=0
       g.volleyUntil=g.clock+2.2
       for(const a of g.hostile) Object.assign(a,{path:null,pause:0,rally:point(0,122)})
