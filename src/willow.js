@@ -37,7 +37,7 @@ function softly(ops,dt){
   if(ops.once('rear')) for(const [i,key] of ['mentor','lee','rifle1'].entries()) ops.send(ops.who(key),[[-62.4-i*1.4,134],[-62-i*1.6,147]],1.5)
   // The list goes on without them. When it is finished they look at the road.
   if(time>({story:62,resistance:44,veteran:34}[ops.game.difficulty]??44) && dirty.length){
-    ops.talk([C('軍曹、車の跡です！ 新しい！','Sergeant, wheel marks! Fresh ones!')],true)
+    ops.talk([C('軍曹殿、車の跡です！ 新しいです！','Sergeant, wheel marks! Fresh ones!')],true)
     facts.quiet=false
     return true
   }
@@ -60,7 +60,7 @@ export const lane={
       Object.assign(ops.who(key),{side:0,still:null,path:null,seated:false,holding:null,pose:null})
       ops.settle(ops.who(key),...[[-66.6,117.6],[-61.4,117.8],[-67.4,122.6]][i],{yaw:south})
     }
-    ops.talk([M('누렁아, 오늘은 울지 마라.','Not a sound today, old girl.'),S('바큇자국을 쓸게. 저자들이 따라올 걸세.','Brush over the wheel marks. They’ll follow them.')],true)
+    ops.talk([M('누렁아, 오늘은 울지 마라.','Not a sound today, old girl.'),S('바큇자국을 쓸어 내게. 저자들이 따라올 걸세.','Brush over the wheel marks. They’ll follow them.')],true)
   },
   resume(ops){
     ops.stealth=!!ops.facts.quiet

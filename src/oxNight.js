@@ -202,7 +202,7 @@ const why=ops=>{
       ...went.deokJae==='home'?[]:[.9,[M('덕재는 못 지켰어요. 누렁이라도 데려와야죠.','I couldn’t save Deok-jae. I can at least bring her home.')]],
       .9,
       ()=>{him.still={x:him.x,d:him.d,yaw:.1}},
-      [M('소를 끌고 간 놈들이 저 위에서 자. 나 혼자라도 갈 거야.','The men who took her are camped up there. I’ll go alone if I must.')]
+      [M('소를 끌고 간 놈들이 저 위에서 자요. 저 혼자라도 갈 거예요.','The men who took her are camped up there. I’ll go alone if I must.')]
     ]:[
       [S('만수네 소가 없으면 쌀을 실어 올 수가 없다.','Without Man-su’s ox we can’t fetch our rice.')],
       .5,
@@ -243,7 +243,7 @@ const count={
     }
     if(!facts.beans){
       ops.aim(him,him.name,'Get ready to bring the ox back','')
-      ops.chat('beans',[id==='mansu'?M('이 콩 가져가. 하나 주면 따라와.','Take these beans. Give her one and she’ll follow you.'):(id==='deokjae'?K:O)('이 콩 가져가요. 하나 주면 따라와요.','Take these beans. Give her one and she’ll follow you.')])
+      ops.chat('beans',[id==='mansu'?M('이름은 누렁이야. 콩 하나 주면 따라와.','Her name’s Nureongi. Give her a bean and she’ll follow you.'):(id==='deokjae'?K:O)('이름은 누렁이예요. 콩 하나 주면 따라와요.','Her name’s Nureongi. Give her a bean and she’ll follow you.')])
       if(ops.offer('beans',him,'Take the bag of beans',near) && ops.said('beans')){
         facts.beans=14
         game.emit('cloth',him)
@@ -352,7 +352,7 @@ const ditch={
     }
     // Two of them, upside down on sticks, belonging to somebody who is writing home.
     if(facts.letter===2 && !facts.boots && !facts.dip){
-      if(by(ops,boots,9)) ops.chat('boots',[D('…저 장화, 나한테 맞겠는데.','…Those boots would fit me.'),J('저 애 거예요.','They’re that boy’s.')]) // voice: whisper
+      if(by(ops,boots,9)) ops.chat('boots',[D('…저 장화, 나한테 맞겠는데.','…Those boots would fit me.'),J('저 애 거야.','They’re that boy’s.')]) // voice: whisper
       if(ops.said('boots') && ops.offer('boots',boots,'Take the boy’s boots',{time:.9,reach:2.1,front:.3,height:.5,hands:'lay',kneel:.35})){
         facts.boots=1
         game.emit('cloth',boots)
@@ -649,13 +649,13 @@ const lead={
         ()=>!!facts.ear,
         .9,
         ...read?[
-          [W('次。','Next.'),I('…柿木谷。八戸。','…Persimmon Hill. Eight houses.')],
+          [W('次。','Next.'),I('…柿木谷。八軒。','…Persimmon Hill. Eight houses.')],
           .8,
           [W('奴らに米をやった村は、全部だ。','I want every village that gave them rice.'),W('夜明けに出る。','We march at dawn.'),I('…はい。','…Yes, sir.')]
         ]:[
           [W('命令書はまだか。','Where are my orders?'),I('…見つかりません。','…They haven’t been found, sir.'),W('お前が写したんだろう。思い出せ。','You copied them out. So remember them.')],
           1.2,
-          [I('…柿木谷。八戸。','…Persimmon Hill. Eight houses.'),W('奴らに米をやった村は、全部だ。','I want every village that gave them rice.')],
+          [I('…柿木谷。八軒。','…Persimmon Hill. Eight houses.'),W('奴らに米をやった村は、全部だ。','I want every village that gave them rice.')],
           1.4,
           [I('…思い出せません。','…I can’t remember.')],
           ()=>{game.emit('slap',desk)},
@@ -678,7 +678,7 @@ const lead={
     // The one time that he wants her to stop.
     ops.wantsHay=second(ops)==='case' && !facts.case && facts.stuck!==2 && ox.d<107.6 && ox.d>101
     if(ops.wantsHay && facts.brush===2){
-      ops.chat('door',[D('저 안에 명령서가 있어. 대장을 문으로 불러내야 돼.','Their orders are in there. We need the captain at the door.'),mansu?M('문 앞에 건초가 있네. 누렁이를 거기 세우자.','There’s hay by the door. Let her stop there.'):J('문 앞에 건초가 있어요. 누렁이를 거기 세워요.','There’s hay by the door. Let her stop there.')]) // voice: whisper
+      ops.chat('door',[D('저 안에 마을 명단이 있어. 대장을 문으로 불러내야 돼.','The list of villages is in there. We need the captain at the door.'),mansu?M('문 앞에 건초가 있네. 누렁이를 거기 세우자.','There’s hay by the door. Let her stop there.'):J('문 앞에 건초가 있어요. 누렁이를 거기 세워요.','There’s hay by the door. Let her stop there.')]) // voice: whisper
       if(!facts.stuck) ops.aim(ops.said('door')?lures.find(at=>at.id==='hay'):next,'Hay','Let the ox stop at the hay by the captain’s door','Or lead her past it')
     }
     // She has found the captain's hay, and the captain's hay is by the captain's door.
@@ -695,13 +695,13 @@ const lead={
     if(facts.stuck===1){
       const left=22-ops.elapsed('stuck',dt)
       state.ate=Math.min(state.ate??0,7)
-      if(second(ops)==='case' && !facts.case) ops.aim(canvas,'Loose canvas','Take the orders while the captain is at the door','Reach in under the canvas at the back')
+      if(second(ops)==='case' && !facts.case) ops.aim(canvas,'Loose canvas','Take the list while the captain is at the door','Reach in under the canvas at the back')
       if(second(ops)==='case' && !facts.case && ops.offer('reach',canvas,'Reach in under the canvas',{time:3,reach:2.1,front:.1,height:.9,hands:'lay',kneel:.2,cost:-3})){
         facts.case=1
         game.emit('paper',canvas)
         ops.game.raid={...outcome(ops),orders:'intercepted',known:true}
         done(ops,'caseFetched')
-        ops.talk([J('…안에 있던 사람이 절 봤어요.','…The man inside saw me.'),J('…보고도 계속 글만 썼어요.','…And he just went on writing.')]) // voice: whisper
+        ops.talk([J('…안에 있던 사람이 제 손을 봤어요.','…Somebody inside saw my hand.'),J('…보고도 계속 글만 썼어요.','…And he just went on writing.')]) // voice: whisper
       }
       if(state.at!=='hay' || left<0){
         facts.stuck=2
@@ -709,7 +709,6 @@ const lead={
           Object.assign(state,{at:null,eaten:[...state.eaten,'hay'],keen:.5})
           facts.hurried=1
         }
-        ops.talk([W('…やっとどいたか。','…At last.')])
       }
     }
     // Only if there was nothing else to put right, and only if he has beans to leave.
@@ -740,7 +739,7 @@ function tally(ops,dt){
   const t=ops.elapsed('tally',dt),again=facts.tries>0
   ops.aim(him,mansu?'Man-su':'Dong-wook','Nod to '+(mansu?'Man-su':'Dong-wook')+' when the guard has counted two oxen',facts.counted2?'Now':'')
   if(!facts.hush){
-    if(!play(ops,'hush',dt,[.4,[J('소를 세고 있어요. 하나가 비면 들켜요.','He’s counting the oxen. He’ll see that one is gone.'),(mansu?M:D)('내가 소 소리를 낼게. 둘 다음에 신호 줘.','I’ll answer for her. Give me a nod after two.')],.5])) return false // voice: whisper
+    if(!play(ops,'hush',dt,[.4,[J('소를 세고 있어요. 하나가 비면 들켜요.','He’s counting the oxen. He’ll see that one is gone.'),(mansu?M:D)('내가 소 소리를 낼게. 둘 다음에 신호 줘.','I’ll moo for her. Give me a nod after two.')],.5])) return false // voice: whisper
     facts.hush=1
     facts.time.tally=0
     ops.save()
@@ -837,7 +836,7 @@ const wake={
         1.4,
         [J('다 왔어요.','We’ve done it.')],
         1.2,
-        [D('쟤 지금 뭐 먹어?','What’s she eating?'),J('…짚이요. 종에 넣은 짚.','…Straw. The straw from her bell.')], // voice: whisper
+        [D('쟤 지금 뭐 먹어?','What’s she eating?'),J('…짚이야. 워낭에 넣은 짚.','…Straw. The straw from her bell.')], // voice: whisper
         1.2,
         ()=>{state.stuffed=0;game.emit('oxbell',ox.muzzle)},
         1.1,
@@ -864,7 +863,7 @@ const wake={
   }
 }
 // Whatever he did, or didn't get round to, is what they find first.
-const reasons=ops=>ops.facts.case?[[W('ない！ 書類がないぞ！','Gone! The papers are gone!')]]:
+const reasons=ops=>ops.facts.case?[[W('ない！ 名簿がないぞ！','Gone! The list is gone!')]]:
   ops.facts.freed?[[C('捕虜がいない！','The prisoner’s got away!')]]:
   ops.facts.box?[[C('泥棒だ！','Thieves!')]]:
   ops.facts.tied?[[G('おい、誰に縛られた！','You! Who tied you up?')],.6,[C('牛だ！ 牛が逃げるぞ！','The ox! The ox is getting away!')]]:
@@ -1080,11 +1079,11 @@ function still(ops,dt){
     1.4,
     [D('…왜 서.','…Why’s she stopped?')],
     1,
-    [J('지쳤나 봐요.','I think she’s worn out.')], // voice: whisper
+    [J('지쳤나 봐.','I think she’s worn out.')], // voice: whisper
     1.1,
     [C('どこだ！ 鈴が止まったぞ！','Where are they? The bell’s stopped!')],
     .6,
-    [D('쉿. 종이 안 울리면 우릴 못 찾아.','Hush. They can’t find us without the bell.')] // voice: whisper
+    [D('쉿. 워낭이 안 울리면 우릴 못 찾아.','Hush. They can’t find us without the bell.')] // voice: whisper
   ])) return false
   facts.stood=1
   const at=ox.along(1.1),near=point(p.x+.8*Math.sin(p.yaw),p.d+.8*Math.cos(p.yaw))
@@ -1183,7 +1182,7 @@ function visit(ops,dt){
       [F('…何もいません！','…Nothing here, Sergeant!')],
       away,
       1.8,
-      [D('…뭐래?','…What did he say?'),J('…여긴 아무것도 없대요.','…That there’s nothing here.')], // voice: whisper
+      [D('…뭐래?','…What did he say?'),J('…여긴 아무것도 없대.','…That there’s nothing here.')], // voice: whisper
       1.2
     ])) return false
     facts.near=3
@@ -1356,9 +1355,9 @@ const home={
     facts.telling=1
     return play(ops,'telling',dt,[
       .4,
-      [J('놈들이 새벽에 떠나요. 감나무골로요.','They march at dawn. To Persimmon Hill.'),J('우리한테 쌀을 준 마을을 다 찾고 있어요.','They’re looking for every village that gave us rice.')],
+      [J('놈들이 새벽에 떠나요. 우리한테 쌀을 준 마을을 다 찾아간대요.','They march at dawn. Against every village that gave us rice.')],
       1.6,
-      [facts.case?S('가져온 종이를 읽어 보자. 불 가까이 와라.','Then we read what you brought. Come to the fire.'):went.orders==='intercepted'?
+      [facts.case?S('가져온 명단을 읽어 보자. 불 가까이 와라.','Then we read the list you brought. Come to the fire.'):went.orders==='intercepted'?
         S('오늘 뺏은 종이를 읽어 보자. 불 가까이 와라.','Then we read the papers we took today. Come to the fire.'):S('전령이 흘린 종이가 있다. 불 가까이 와라.','Their messenger dropped a page. Come to the fire, and we’ll read it.')],
       1.2
     ])

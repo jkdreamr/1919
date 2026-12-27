@@ -18,14 +18,14 @@ const breakfast=[
     ops.game.emit('cloth')
     ops.talk(ops.game.deeds.has('riceKept')?[J('…쌀이 있는데요?','…But there’s rice.'),S('버들골 사람들 걸세. 샘골까지 사흘을 먹어야 해.','That’s for the Willow Hollow people. It has to last them three days, all the way to Spring Hollow.'),J('…그럼 우리 건 한 줌.','…Then ours is a handful.')]:
       [J('…한 줌.','…A handful.')])
-    ops.talk([D('입은 서른하난데.','And thirty-one mouths.')])
+    ops.talk([D('입은 스물여덟인데.','And twenty-eight mouths.')])
     return true
   },
   ops=>{
     // Dong-wook names it by the sound. The number is the cook's to choose.
     const {facts,game}=ops
     facts.gourds??=0
-    ops.aim(facts.gourds?pot:bucket,facts.gourds?'Pot':'Water','Make it go round',facts.gourds?'One gourd feeds five · Thirty-one mouths':'')
+    ops.aim(facts.gourds?pot:bucket,facts.gourds?'Pot':'Water','Make it go round',facts.gourds?'One gourd feeds five · Twenty-eight mouths':'')
     if(facts.gourds<5 && game.queue.length<2 && ops.offer('gourd',bucket,'Add a gourd of water',{reach:2,front:.2,cost:-ops.gaze(bucket,.2)*6})){
       facts.gourds++
       game.emit('slosh',pot)
@@ -50,7 +50,7 @@ const breakfast=[
       ops.send(boy,[[1.2,8.4],[tail.x,tail.d],[b.x,b.d]],2.6)
       ops.talk(facts.robbed?.length?[S('버들골에 '+(facts.robbed.length>1?count[facts.robbed.length]+' 집이':'한 집이')+' 쌀을 다 뺏겼네. 이름도 적혔고.',
         (facts.robbed.length>1?['','','Two','Three','Four'][facts.robbed.length]+' houses':'One house')+' in Willow Hollow lost all their rice. And had their names written down.'),M('우리를 먹인 탓이지. 감나무골에 가서 쌀을 꿔 올게.','That’s because they fed us. I’ll go and borrow rice in Persimmon Hill.')]:
-        [S('버들골은 네 집 다 나왔네. 쌀독은 못 나왔고.','All four houses got out of Willow Hollow. The rice jars didn’t.'),S('우리한테 쌀을 준 값을 치른 걸세.','That’s what they paid for giving us rice.'),M('감나무골에 가서 쌀을 좀 꿔 올게.','I’ll go and borrow some rice in Persimmon Hill.')])
+        [S('버들골은 네 집 다 나왔네. 쌀독은 못 나왔고.','The four houses that fed us all got out of Willow Hollow. Their rice jars didn’t.'),S('우리한테 쌀을 준 값을 치른 걸세.','That’s what they paid for giving us rice.'),M('감나무골에 가서 쌀을 좀 꿔 올게요.','I’ll go and borrow some rice in Persimmon Hill.')])
       ops.talk([M('누렁아, 가자. 덕재야, 너는 바퀴 보고.','Come on, old girl. Deok-jae, you watch the wheel.'),(facts.bumps??0)<2?M('준서가 몰던 날은 바퀴 볼 일이 없었어.','The day Jun-seo drove, nobody had to watch it.'):M('준서가 몰고부터 덜컹거려. 꼭 봐.','It’s rattled ever since Jun-seo drove it. So watch it.')])
     }
     for(const a of [man,boy]) if(!a.path && !a.still) put(ops,a.key,a.x,a.d,{face:'player'})
@@ -63,7 +63,7 @@ const breakfast=[
     const [supper,rifle]=sheets(ops)
     ops.prop('supper','letter',supper[1].x,supper[1].d,{y:.86,yaw:.1,spec:{text:'누나 덕재는 밥 잘 먹고 있습니다'}})
     ops.prop('rifle','letter',rifle[1].x,rifle[1].d,{y:.86,yaw:-.08,spec:{text:'누나 덕재는 총 받았습니다'}})
-    ops.once('two',[K('어, 편지 썼네? 두 장이에요?','Oh, you did it! There are two?'),J('하나는 네가 말한 대로고, 하나는 누나가 듣고 싶은 거.','One says what you told me to. The other says what she wants to hear.')])
+    ops.once('two',[K('어, 편지 썼네? 두 장이에요?','Oh, you wrote the letter! There are two?'),J('하나는 네가 말한 대로고, 하나는 누나가 듣고 싶은 거.','One says what you told me to. The other says what she wants to hear.')])
     const tail=ops.cart.beside(0,-1.5)
     ops.aim(near(ops,tail,1.7)?null:tail,'Tail of the cart','Which one goes to his sister?','The rifle, or the supper')
     let sent=null

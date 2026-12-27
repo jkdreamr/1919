@@ -195,7 +195,7 @@ export const wire={
     // What has come down the wire so far, for whoever would rather look.
     const word=w.word
     ops.dots=word?marks(w):''
-    ops.once('ten',[S('전보기는 저 창문 안에 있다. 샘골 소리 다음이 날짜다.','The telegraph is behind that window. After the sound of Spring Hollow comes the day.'),
+    ops.once('ten',[S('전신기는 저 창문 안에 있다. 샘골 소리 다음이 날짜다.','The telegraph is behind that window. After the sound of Spring Hollow comes the day.'),
       D('열 그릇이면 네 솥이야. 끓이면서 듣자.','Ten bowls. That’s four pots. We’ll listen while we cook.')])
     if(facts.ten<10){
       const act=kitchen.work(dt,{batch:3,finish:true,only:['board','pot','water']})

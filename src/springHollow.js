@@ -14,7 +14,7 @@ const G=(ko,en)=>'Grandmother|'+ko+'|'+en
 const P=(ko,en)=>'Potter|'+ko+'|'+en
 const R=(ko,en)=>'Bride|'+ko+'|'+en
 const U=(ko,en)=>'Groom|'+ko+'|'+en
-const B=(ko,en)=>'Dol|'+ko+'|'+en
+const B=(ko,en)=>'Chan|'+ko+'|'+en
 const T=(ko,en)=>'Mother|'+ko+'|'+en
 const H=(ko,en)=>'Old man|'+ko+'|'+en
 const W=(ko,en)=>'New mother|'+ko+'|'+en
@@ -28,7 +28,7 @@ export const flock=[['f0',0,'man',845],['f1',0,'woman',632],['f2',1,'man',204],[
 export function villagers(ops){
   ops.cast('gran','woman',7.4,-122,{side:0,name:'Grandmother',seed:191,hidden:true,speed:2.45,elder:true})
   ops.cast('boymother','woman',-9.3,-93.2,{side:0,seed:77,activity:'unpinned',hidden:true,speed:2.8})
-  ops.cast('dol','child',7.6,-89.2,{side:0,name:'Dol',hidden:true,speed:3})
+  ops.cast('dol','child',7.6,-89.2,{side:0,name:'Chan',hidden:true,speed:3})
   ops.cast('potter','man',8.4,-107.4,{side:0,name:'The potter',seed:851,hidden:true,speed:2.6,elder:true})
   ops.cast('groom','man',8.4,-98.4,{side:0,name:'The groom',seed:1181,hidden:true,speed:2.9})
   ops.cast('bride','woman',8.6,-96.4,{side:0,name:'The bride',seed:1290,hidden:true,speed:2.8})
@@ -524,7 +524,7 @@ function ghost(ops,dt){
   if(!facts.dolOut || facts.mother) return
   if(!facts.ghost){
     const shoes=facts.shoes??0
-    ops.aim(boy,'Dol','Put his shoes on for him','')
+    ops.aim(boy,'Chan','Put his shoes on for him','')
     // His mother first. Then it is quiet, and there are two small knots to tie.
     if(quiet(ops) && ops.offer('shoe'+shoes,boy,shoes?'And the other one':'Tie his shoe',{time:3,reach:2.3,height:.4,kneel:.2,hands:'tie'})){
       facts.shoes=shoes+1
@@ -877,7 +877,7 @@ function leaveNow(ops,dt){
     facts.whistled=1
     game.emit('runnerWhistle',point(2,44))
     const him=game.raid?.namIl
-    ops.talk(him==='fighting'||him===undefined?[D('남일이다. …왔다.','That’s Nam-il’s whistle. …They’re here.')]:[D('휘파람이다. …왔다.','That’s the whistle. …They’re here.')],true)
+    ops.talk(him==='fighting'||him===undefined?[D('남일이 형이다. …왔다.','That’s Nam-il’s whistle. …They’re here.')]:[D('휘파람이다. …왔다.','That’s the whistle. …They’re here.')],true)
     goAhead(ops)
     sling(ops,false)
     ops.save()
@@ -898,7 +898,7 @@ function coat(ops){
     return
   }
   if(facts.hen!==1.5 || facts.whistled) return
-  ops.aim(boy,'Dol','Let him keep the hen, or let her go','She’ll be out in the fields with you')
+  ops.aim(boy,'Chan','Let him keep the hen, or let her go','She’ll be out in the fields with you')
   if(ops.offer('button',boy,'Button him up to the neck',{time:.9,reach:2.8,height:.9,hands:'fence',cost:.4})){
     facts.hen=2
     game.emit('cloth',boy)

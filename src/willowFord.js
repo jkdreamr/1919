@@ -277,7 +277,7 @@ function start(ops,id){
   }
   if(id==='last'){
     facts.time.last=0
-    ops.talk([S('마지막이다. 순아 어머니랑 저 애를 데리고 건너라.','The last two. Take Sun-a’s mother and the girl across.'),S('나는 맨 뒤에 건너마.','I’ll come over last.')],true)
+    ops.talk([S('마지막이다. 순아 어머니, 저 애 손을 잡으시오. 준서야, 데리고 건너라.','The last two. Sun-a’s mother, take the girl’s hand. Jun-seo, get them across.'),S('나는 맨 뒤에 건너마.','I’ll come over last.')],true)
   }
   // Nobody comes back to this with one round in the rifle.
   if(!ops.standing().length) ops.game.ammo.long=6
@@ -635,7 +635,7 @@ const count={
   }
 }
 
-const both=J('…최 선생님이랑 그 애가 저 안에 있어.','…Seong-ho and the girl are in there.')
+const both=J('…최 선생님이랑 그 애가 저 안에 있어요.','…Seong-ho and the girl are in there.')
 
 // --- Back in --------------------------------------------------------------------
 // The road is watched. The mill path and the fields behind the houses are not,
@@ -676,7 +676,7 @@ const back={
   update(ops,dt){
     const {facts,p,game}=ops,gap=distance(p,store)
     const loud=ops.tension
-    if(p.d<164 && has(ops,'namil')) ops.chat('warned',[N('준서야! 저쪽엔 아직 군인들이 있어!','Jun-seo! There are still soldiers over there!'),J('알아. 줄 잡고 있어.','I know. Hold the rope for me.')])
+    if(p.d<164 && has(ops,'namil')) ops.chat('warned',[N('준서야! 저쪽엔 아직 군인들이 있어!','Jun-seo! There are still soldiers over there!'),J('알아요. 줄 잡고 있어요.','I know. Hold the rope for me.')])
     hold(ops)
     settle(ops,10)
     // The river can only be waded here. The far side of it, away from the lamps on the road.
@@ -755,7 +755,7 @@ const roof={
       ops.aim(him,'Seong-ho','Get to him','')
       if(distance(p,him)>3.2) return false
       facts.spoke=1
-      ops.talk([J('최 선생님!','Mr Choi!'),S('…왔냐.','…There you are.'),S('애부터. 안쪽에 있다.','The girl first. She’s at the back.'),
+      ops.talk([J('최 선생님!','Seong-ho!'),S('…왔냐.','…There you are.'),S('애부터. 안쪽에 있다.','The girl first. She’s at the back.'),
         S('스물까지 센다. 그 안에 나와라.','I’ll count to twenty. Be out by then.')],true)
       ops.save()
       return false
@@ -956,7 +956,7 @@ const run={
       facts.time.call=0
       game.emit('whistle',him?.hp?him:point(0,135))
     }
-    if(p.d>129) ops.chat('rope',[has(ops,'namil')?N('여기다! 줄 잡아!','Over here! Grab the rope!'):O('여기야! 줄 잡아!','Over here! Grab the rope!')])
+    if(p.d>129) ops.chat('rope',[has(ops,'namil')?N('여기다! 줄 잡아!','Over here! Grab the rope!'):O('여기예요! 줄 잡아요!','Over here! Grab the rope!')])
     if(p.d<159.6) return false
     for(const unit of ['night','hunt','fence','chase']) ops.breakOff(unit,point(0,60))
     return true
@@ -1051,7 +1051,7 @@ const hearth={
         facts.ate=1
         game.held=null
         girl.holding='rice'
-        ops.talk([J('난 벌써 먹었지.','I already ate.'),C('…반으로 나누면 두 개예요.','…If you break it, there are two.')])
+        ops.talk([J('난 벌써 먹었지.','I’ve already eaten.'),C('…반으로 나누면 두 개예요.','…If you break it, there are two.')])
         ops.save()
       }
       return false
@@ -1124,7 +1124,7 @@ const wake={
       her.still={x:-1.7,d:183,face:'player'}
       ops.talk([O('강 건너에 등불이 보여요. 지금 떠나야 돼요.','There are lanterns across the river. We have to leave now.'),
         O('애들은 곤히 자요. 그냥 업고 갈까요?','The children are fast asleep. Shall we just carry them?'),
-        J('아니. 깨워야 돼. 한 명도 빼지 말고.','No. We wake them. Every single one.')])
+        J('아뇨. 깨워야 돼요. 한 명도 빼지 말고요.','No. We wake them. Every single one.')])
     }
     if(!idle(ops) && !facts.woken.length) return ops.aim(ops.who('okbun'),'','Hear what Ok-bun has seen',''),false
     const left=asleep.filter(([name])=>ops.who(name)?.hp && ops.who(name).d>150 && !facts.woken.includes(name))

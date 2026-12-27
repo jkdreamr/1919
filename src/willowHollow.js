@@ -14,12 +14,12 @@ const descend={
   enter(ops){
     const him=has(ops,'namil')
     ops.talk([
-      S('버들골이다. 겨우내 우리를 먹여 준 마을이야.','This is Willow Hollow. This village fed us all winter.'),
+      S('버들골이다. 겨우내 우리를 먹여 주고, 봄에 모를 내러 돌아온 마을이야.','This is Willow Hollow. They fed us all winter, and in spring they came home to plant.'),
       S('샘골 분들은 벌써 강을 건너셨다.','The Spring Hollow people are already over the river.'),
       S('여기도 남은 사람이 있으면 강까지 데려간다.','If anyone is left here, we bring them to the river too.'),
       ...him?[S('남일아, 먼저 가서 강에 줄을 매라.','Nam-il, go ahead and tie a rope across the river.'),
         N('내가 맨 줄은 안 풀려요.','No rope I tie ever comes loose.'),
-        ...deed(ops,'letterHeld')?[N('편지는 네가 더 갖고 있어. 난 물에 들어가야 돼.','Keep my letter for now. I have to go in the water.')]:[]]:[]
+        ...deed(ops,'letterHeld')?[N('봐, 돌아왔잖아. 편지는 조금만 더 갖고 있어. 물에 들어가야 돼.','See? I came back. Keep my letter a bit longer. I have to go in the water.')]:[]]:[]
     ])
     // They walk ahead of him, so he can see who is talking.
     ops.guide(ops.who('mentor'),[[-1,-14],[-1.6,-8]],2.3)
@@ -44,8 +44,8 @@ const descend={
         ops.talk([J('태식이 글씨예요. 버들골, 스물세 집.','This is Tae-sik’s writing. Willow Hollow, twenty-three houses.'),
           J('스무 집은 벌써 태웠어요.','They’ve already burned twenty.'),
           S('어디가 남았냐.','Which ones are left?'),
-          J('오만수네. 윤씨네. 학교.','Oh Man-su’s. The Yuns’. The school.'),
-          ...has(ops,'deokjae')?[K('만수네는 우리 누나 집이에요!','Man-su’s house… my sister lives there!')]:[],
+          J('오만수네. 윤씨네. 학교.','Man-su’s. The Yuns’. The school.'),
+          ...has(ops,'deokjae')?[K('거긴 우리 누나 집이에요!','Man-su’s house… my sister lives there!')]:[],
           S('그 세 집을 찾아보자. 만수네부터.','We’ll search those three. Man-su’s first.')],true)
       }
       return false
@@ -55,7 +55,7 @@ const descend={
       facts.split=1
       const n=ops.squad.filter(a=>a.key!=='mentor' && distance(a,p)<20).length
       ops.talk([S(['하나.','하나, 둘.'][n]??'하나, 둘, 셋.',['One.','One, two.'][n]??'One, two, three.'),
-        J('왜 맨날 자기는 빼고 세세요?','Why do you always leave yourself out?'),
+        J('왜 맨날 선생님은 빼고 세세요?','Why do you always leave yourself out?'),
         S('세는 사람은 안 센다.','The one counting doesn’t count.')])
       return false
     }
@@ -142,7 +142,7 @@ const listen={
       J('강까지 같이 가요. 건너편엔 군인이 없어요.','Come to the river with us. There are no soldiers on the other side.'),
       R('그럼 쌀은 내가 지고 가요.','Then I’ll carry the rice.')])) return false
     if(ops.once('grandma',[
-      R('얘는 옆집 갑수예요. 윤씨네 손자.','This is Gap-su from next door. The Yuns’ boy.'),
+      R('갑수도 여기 있어요. 옆집 윤씨네요.','Gap-su’s here, too. From the Yuns’, next door.'),
       B('할머니가 안 간대요. 그래서 엄마도 안 간대요. 그래서 나만 왔어요.','Grandma won’t leave. So Mama won’t leave. So I came by myself.')])) return false
     return true
   },
@@ -458,14 +458,14 @@ const notebook={
       if(!idle(ops)) return false
       return true
     }
-    ops.aim(him,'Kang Tae-sik','Hear what he wants','')
+    ops.aim(him,'Kang Tae-sik','Hear what he has to say','')
     if(!facts.met){
       if(gap>5 || crawlSpace(p)) return false
       facts.met=1
       him.still={x:him.x,d:him.d,face:'player'}
       ops.talk([T('준서야.','Jun-seo.'),
         T('학교를 태우러 갔어. 문에 빗장부터 지를 거야.','They’ve gone to burn the school. They’ll bar the door first.'),
-        J('안에 누가 있는데.','Who’s inside?'),
+        J('안에 누가 있는데?','Who’s inside?'),
         T('애들 셋. 선생 하나.','Three children. One teacher.'),
         J('네가 그걸 어떻게 알아.','How do you know that?'),
         T('…난 적기만 했어.','…I only wrote it down.')])
@@ -490,7 +490,7 @@ const notebook={
       game.emit('paper',him)
       him.side=0
       ops.talk([T('…뒤쪽에 내일 게 있어. 먼저 써 놨어.','…Tomorrow’s list is at the back. I’d already written it.'),
-        J('방앗간 뒤 움집. 두 식구.','The dugout behind the mill. Two people.'),
+        J('방앗간 뒤 움집. …연이네다.','The dugout behind the mill. …That’s the miller and Yeon-i.'),
         T('그건 아직 아무도 안 봤어.','Nobody’s seen that page yet.')])
       walk(ops,'taesik',[[-5,38],[-6.4,33],[-20,26],[-44,14]],2.1)
       ops.save()
@@ -575,7 +575,7 @@ const school={
         ops.set('schoolShutter','broken',p)
         const girl=ops.who('okbun')
         rest(ops,'okbun',12.5,71.7,{face:sill})
-        ops.talk([J('옥분아! 애들 받아!','Ok-bun! Take the children from me!'),O('줘요! 하나씩!','Give them here! One at a time!'),
+        ops.talk([J('옥분 씨? 애들 받아요!','Ok-bun? Take the children from me!'),O('줘요! 하나씩!','Give them here! One at a time!'),
           Q('봉구부터요. 제일 작아요.','Bong-gu first. He’s the smallest.')])
         ops.save()
       }
@@ -672,7 +672,7 @@ const school={
       if(ops.elapsed('breath',dt)<1.4) return false
       ops.once('all here')
       ops.talk([A('봉구, 금순이, 분이. 셋 다 있소.','Bong-gu, Geum-sun, Bun-i. All three are here.'),
-        ...deed(ops,'teacherFreed')?[A('…감옥에서 나를 꺼내 준 사람이구려.','…You’re the one who got me out of that prison.')]:[],
+        ...deed(ops,'teacherFreed')?[A('…준서로군. 감옥에서도 자네가 나를 꺼내 줬지.','…Jun-seo. You got me out of that prison, too.')]:[],
         ...deed(ops,'chalkShared')?[U('선생님, 분필은 갖고 나왔어요.','I brought the chalk out, sir.')]:[],
         A('저 아이도 우리 학생이오. 이름을 물어도 말을 안 하오.','That girl is my pupil too. She won’t tell me her name.'),
         O('마을마다 떠나라고 알렸는데, 여긴 하루 늦었어요.','I’ve been warning every village. I got here a day late.')])

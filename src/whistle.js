@@ -147,7 +147,7 @@ function gather(ops){
   }
   if(him.still && men.every(([a])=>!a.staged)) ops.facts.stood=1
 }
-const asking=(ops)=>teacher(ops)?[C('この足跡は誰だ！','Whose tracks are these!'),says('Schoolmaster')('「誰だ」ではなく「どなたですか」。三年で習うことだ。','Not “whose”. “May I ask whose.” You learn that in third year.')]:[C('この足跡は誰だ！','Whose tracks are these!'),says('Old man')('내 발자국이오. 여긴 나밖에 안 살아요.','They’re mine. Nobody lives here but me.')]
+const asking=(ops)=>teacher(ops)?[C('誰だ、この足跡は！','Whose tracks are these!'),says('Schoolmaster')('「誰だ」ではなく「どなたですか」。三年で習うことだ。','Not “whose”. “May I ask whose.” You learn that in third year.')]:[C('誰だ、この足跡は！','Whose tracks are these!'),says('Old man')('내 발자국이오. 여긴 나밖에 안 살아요.','They’re mine. Nobody lives here but me.')]
 const held=ops=>ops.standing('snow')
 const whistle=(ops,dt)=>{
   // Everybody looks where a whistle comes from. The trick is not to be there.
@@ -322,7 +322,7 @@ const inspection=[
     const left=['step','path'].filter(id=>!clean(ops,id)).length
     if(!left) return true
     doubt(ops,left===2?1:.5)
-    ops.talk([C('軍曹、足跡がたくさんあります。','Sergeant. There are a lot of footprints here.'),D('제가 왔다 갔다 했어요.','That was me, sir, going back and forth.')])
+    ops.talk([C('軍曹殿、足跡がたくさんあります。','Sergeant. There are a lot of footprints here.'),D('제가 왔다 갔다 했어요.','That was me, sir, going back and forth.')])
     return true
   },
   ops=>{
@@ -364,7 +364,7 @@ const inspection=[
     ops.aim(null,'','Make a noise, so they don’t hear Nam-il','')
     if(ops.elapsed('hold',dt)<4 && !ops.offer('cough',ahead(ops),'Cough',{reach:3,front:-1})) return false
     ops.game.emit('breath')
-    if(ops.elapsed('hold')<4) ops.talk([J('콜록. 콜록콜록.','Cough. Cough, cough.'),G('病人だらけだ。うつるぞ。離れろ。','They’re all sick. You’ll catch it. Come away.')])
+    if(ops.elapsed('hold')<4) ops.talk([J('콜록. 콜록콜록.','(coughing)'),G('病人だらけだ。うつるぞ。離れろ。','They’re all sick. You’ll catch it. Come away.')])
     else ops.talk([D('에취! …감기예요. 온 식구가.','Achoo! …It’s a cold. The whole family’s got it.'),G('…離れろ。うつるぞ。','…Come away. You’ll catch it.')])
     return true
   },

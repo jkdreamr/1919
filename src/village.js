@@ -283,7 +283,7 @@ const beats={
       game.deeds.add(named?'named':'magpies')
       ops.talk([
         ...named?[
-          busy || facts.told?V('これは何だ。','And what is this?'):V('この子だ。','It was this one.'),
+          busy || facts.told?V('これは何だ。','And what is this?'):V('名前を書け。','Take down his name.'),
           T('… 이름을 적으랍니다.','…He says to write down your name.'),
           D('네가 내 이름을 몰라 묻냐.','You know my name, Tae-sik.')
         ]:[V('… 明日、また打つ。','…I’ll put them in again tomorrow.')],
@@ -347,7 +347,7 @@ const beats={
         game.emit('paper',friend)
         ops.talk([
           K('준서야. 이거 봐.','Jun-seo. Look at this.'),
-          K('서울에선 벌써 읽었대. 독립 선언서. 몇천 명이 모여서.','In Seoul, thousands came to hear it. The declaration of independence.'),
+          K('서울에선 벌써 읽었대. 독립 선언서. 몇천 명이 모여서.','They’ve already read it out in Seoul. The declaration of independence. Thousands came.'),
           K('내일이 장날이잖아. 여기서도 읽자.','Tomorrow’s market day. Let’s read it here.'),
           J('그러다 잡혀가.','They’d arrest us.'),
           K('나 어젯밤에 세 번 토했어. 그래도 갈 거야.','I threw up three times last night. I’m still going.'),
@@ -373,7 +373,7 @@ const beats={
         // Min-jae is searched first. The guard looks up every few seconds.
         if(there && ops.once('search')){
           facts.time.pat=0
-          ops.talk([F('止まれ。上着を開けろ。','Stop there. Open your jackets.')],true)
+          ops.talk([F('止まれ。上着の前を開けろ。','Stop there. Open your jackets.')],true)
         }
         facts.eyes=there?Number(time%3.5>2.3):Number(distance(post,p)<4.5)
         if(there) look(ops,'post',facts.eyes?p:friend,dt)
@@ -479,7 +479,7 @@ const beats={
           game.emit('paper',bench)
           facts.sheets=1
           ops.talk([
-            O('종이는 내가 놓을게. 놓을 때마다 당겨.','I’ll lay the paper. Every time I do, you pull.')
+            O('종이는 내가 놓을게요. 놓을 때마다 당겨요.','I’ll lay the paper. Every time I do, you pull.')
           ],true)
           next()
         }
@@ -499,10 +499,10 @@ const beats={
           facts.sheets=1+facts.run
           game.emit('wood',bench)
           ops.beat0=clock+Math.max(.3,.62-.025*facts.run)
-          if(facts.run===3) ops.talk([K('조선의 독립국임과, 조선인의 자주민임을 선언하노라.','We declare Korea independent, and her people free.'),O('소리 내지 마. 벽 얇아.','Not out loud. The walls are thin.')])
+          if(facts.run===3) ops.talk([K('조선의 독립국임과, 조선인의 자주민임을 선언하노라.','We declare Korea independent, and her people free.'),O('소리 내지 말아요. 벽 얇아요.','Not out loud. The walls are thin.')])
           if(facts.run===10) ops.talk([
-            O('너는 왜 해, 이거?','So why are you doing this?'),
-            J('우리 밭에 길을 낸대. 가만있기 싫어서.','They’re putting a road through our field. I’m done keeping quiet.')
+            O('준서 씨는 왜 해요, 이거?','So why are you doing this?'),
+            J('우리 밭에 길을 낸대요. 가만있기 싫어서요.','They’re putting a road through our field. I’m done keeping quiet.')
           ])
         }else if(age>=window){
           facts.blots++
@@ -521,8 +521,8 @@ const beats={
         game.emit('wood',bench)
         game.emit('paper',bench)
         ops.talk([
-          O('그건 누구 거야?','Who’s that one for?'),
-          J('내 동생. 내일은 못 데려가니까.','My sister. I can’t take her with me tomorrow.')
+          O('그건 누구 거예요?','Who’s that one for?'),
+          J('내 동생 거요. 내일은 못 데려가니까요.','My sister. I can’t take her with me tomorrow.')
         ],true)
       }
       if(!ops.offer('hang',stack,'Hang them up',{time:.7,reach:2,height:.8,hands:'papers'})) return false
@@ -604,8 +604,8 @@ const beats={
               O('… 이름을 적었어. 아버지 이름을.','…He wrote it down. Your name.'),
               P('내일까지는 안 오겠지. 자네들은 어서 가게.','They won’t come before tomorrow. Go home, you two.')
             ]:[
-              O('… 방금 통역하던 놈, 우리 봤어.','…The one who was interpreting. He saw us.'),
-              J('태식이야. 오늘만 두 번 봐줬어.','That was Tae-sik. That’s twice today he’s let us go.')
+              O('… 방금 통역하던 놈, 우리 봤어요.','…The one who was interpreting. He saw us.'),
+              J('태식이예요. 오늘만 두 번 봐줬어요.','That was Tae-sik. That’s twice today he’s let us go.')
             ])
           }
         }
@@ -613,7 +613,7 @@ const beats={
       }
       for(const name of ['printer','okbun','friend']) ops.who(name).seated=distant<9
       if(distant<9 || game.queue.length) return false
-      ops.once('share',[O('이거 가져가. 내일 장에서 나눠 줄 거야.','Take these home. We’ll hand them out at the market tomorrow.')])
+      ops.once('share',[O('이거 가져가요. 내일 장에서 나눠 줄 거예요.','Take these home. We’ll hand them out at the market tomorrow.')])
       const hidden=facts.hid.includes('paper'),at=hidden?jar:stack
       ops.aim(at,hidden?'Jar':'Dry sheets','Take the sheets home to fold','')
       if(!ops.offer('sheets',at,'Take the sheets',{reach:2,height:.6})) return false
@@ -841,8 +841,8 @@ const beats={
         if(game.queue.length || ops.elapsed('spoons',dt)<5) return false
         ops.once('dishes',[
           E('설거지는 오빠.','Jun-seo’s doing the dishes.'),
-          J('나라 찾으면 한댔지.','I said when we get the country back.'),
-          E('그럼 적어 놔야지. 하나!','Then I’m writing it down. That’s one!')
+          J('나라 찾으면 한댔지.','I said I’d do them when Korea’s free.'),
+          E('그럼 날마다 적어 놔야지. 하나!','Then I’ll make a mark every day. That’s one!')
         ])
       }
       // One chalk mark under the window for every wash he owes. The wall

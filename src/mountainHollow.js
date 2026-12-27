@@ -267,9 +267,9 @@ export const hollowPhases=[
       const {step,fed}=g.now
       if(step==='walk') g.markPath('Walk backwards into the pines, to fool the soldiers',g.now.wrong>.5?'Your toes point at the hill. Turn your back to the pines':'Your prints must point at the village',9)
       else if(step==='share') g.mark(g.queue.length && !fed.length?g.tags.mentor:g.tags[closest(g,hungry(g))]??g.p,'Share out the cold millet',fed.length?'':'Walk round the circle')
-      else if(step==='boy') g.mark(g.tags.dol,'Do up the buttons for Dol')
+      else if(step==='boy') g.mark(g.tags.dol,'Do up Chan’s buttons')
       else if(step==='count') g.mark(g.tags.mentor,'')
-      else if(step==='ask') g.now.did.includes('send')?g.mark(g.tags.mentor,'Go and fetch Dol’s grandmother'):g.mark(g.tags.dol,'')
+      else if(step==='ask') g.now.did.includes('send')?g.mark(g.tags.mentor,'Go and fetch Chan’s grandmother'):g.mark(g.tags.dol,'')
       else if(step==='sign') g.mark(scratch,'','He has scratched a shop sign in the dirt')
       else if(step==='sit' && !g.now.did.includes('none')) g.mark(g.tags.lee,'Give Dong-wook the last piece','It was going to be yours')
       else g.mark(g.tags.lee,step==='sit'?'Sit with Dong-wook a while':'')
@@ -427,7 +427,7 @@ export const hollowPhases=[
         // Once he has had time to hear where it comes from, so does the marker.
         const near=distance(g.p,grandmother)<(g.now.heard>8?24:11)
         const waiting=!g.now.heardOut && !loud && !near
-        g.mark(near || !waiting?grandmother:edge,'Find Dol’s grandmother before the soldiers do',loud?'They know you’re here':g.wary>.35?'Get down. Keep still':
+        g.mark(near || !waiting?grandmother:edge,'Find Chan’s grandmother before the soldiers do',loud?'They know you’re here':g.wary>.35?'Get down. Keep still':
           g.clock>g.now.heardOut+2 && g.clock<g.now.heardOut+asks?'They’re all looking at the officer. Cross behind them':waiting && g.at(edge,5)?'There are lanterns in the way. Wait for your moment':'Listen for her pipe. Three knocks')
       }else if(step==='talk' || step==='rise') g.mark(grandmother,step==='talk'?'Get her to come with you':'',step==='talk'?'Pick up her bowls, or offer her your back':'')
       else g.markPath('Walk her up to the others',loud?'':'Slowly. There are lanterns behind you',14)

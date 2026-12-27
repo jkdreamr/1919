@@ -240,7 +240,7 @@ export const out={
       if(!by(ops,ok,3)) return false
       wait(ops,'okbun',ok.x,ok.d)
       facts.date=1
-      const day={leave:['열이틀. 새벽 네 시.','The twelfth. Four in the morning.'],stroke:['열사흘. …그래도 열이틀 전에 비우라고 해.','The thirteenth. …But tell them to be out before the twelfth.'],ten:['열이틀. 종이에 뭐라고 적혀 있든.','The twelfth. Whatever the paper says.']}[facts.form]
+      const day={leave:['열이틀. 새벽 네 시.','The twelfth. Four in the morning.'],stroke:['열사흘이요. 그래도 열이틀 전에 비우라고 해요.','The paper says the thirteenth now. But be out before the twelfth.'],ten:['열이틀. 종이에 뭐라고 적혀 있든.','The twelfth. Whatever the paper says.']}[facts.form]
       ops.talk([J(...day),O('열이틀. 뛰어갈게요.','The twelfth. I’ll run.')])
       ops.save()
       return false

@@ -4,7 +4,7 @@ import {animalRig,advanceFeet} from './animalRig.js'
 import {acts} from './acts.js'
 import {distance,point} from './field.js'
 import {hollow,lamps} from './hollowPlace.js'
-import {doli} from './lesson.js'
+import {chani} from './lesson.js'
 import {lanternPost} from './nightMove.js'
 import {build} from './propArt.js'
 import {flicker,propMesh} from './props.js'
@@ -434,7 +434,7 @@ export class HollowArt{
     if(facts.chalk && !this.slate) this.slate=this.step()
     if(this.slate){
       this.slate.mesh.visible=!!facts.dawn
-      const count=facts.chalked?doli.length:game.lesson?.paths===doli?game.lesson.count:0
+      const count=facts.chalked?chani.length:game.lesson?.paths===chani?game.lesson.count:0
       if(count!==this.slate.count) this.slate.write(count)
     }
   }
@@ -455,7 +455,7 @@ export class HollowArt{
       ctx.lineCap=ctx.lineJoin='round'
       ctx.strokeStyle='#f3ecd8'
       ctx.lineWidth=13
-      for(const [,x,y,...rest] of doli.slice(0,count)){
+      for(const [,x,y,...rest] of chani.slice(0,count)){
         ctx.beginPath()
         ctx.moveTo(x,y)
         for(let i=0;i<rest.length;i+=2) ctx.lineTo(rest[i],rest[i+1])

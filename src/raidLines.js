@@ -37,17 +37,17 @@ export const lines={
 
   // The same place, after the year in between has been told.
   back:'Dong-wook|사거리는 이제 우리 거야. 숨 좀 돌려.|The crossroads is ours now. Catch your breath.',
-  who:'Dong-wook|그래서, 누굴 두고 왔는데?|So who was it you left behind?',
+  who:'Dong-wook|아까 대답 안 했지. 누굴 두고 왔는데?|You never answered me. Who did you leave behind?',
   name:'Jun-seo|…동생. 은지.|…My sister. Eun-ji.',
   good:'Dong-wook|은지. …좋은 이름이네.|Eun-ji. …That’s a good name.',
   scout:'Nam-il|동욱아! 여기야! 시장 쪽이야!|Dong-wook! Over here! By the market!',
-  held:'Dong-wook|남일이다! 정찰 나갔다가 잡혔어. 서쪽 시장이야!|That’s Nam-il! They caught him scouting. He’s at the market, to the west!',
+  held:'Dong-wook|남일이 형이다! 정찰 나갔다가 잡혔어. 서쪽 시장이야!|That’s Nam-il! They caught him scouting. He’s at the market, to the west!',
   messenger:'Dong-wook|동쪽엔 전령이다! 놈들 명령서를 갖고 달아난다!|And to the east, their messenger is running off with their orders!',
   dropped:'Dong-wook|동쪽엔 전령이 쓰러졌어. 놈들 명령서를 갖고 있었어!|And to the east, their messenger is down. He was carrying their orders!',
-  need:'Dong-wook|남일이도 구하고, 명령서도 뺏자. 어디부터 갈래?|We save Nam-il, and we take those orders. Which one first?',
+  need:'Dong-wook|남일이 형도 구하고, 명령서도 뺏자. 어디부터 갈래?|We save Nam-il, and we take those orders. Which one first?',
   whistle:'Dong-wook|호루라기 들려? 전령이 들판 문에서 쉬고 있어!|Hear that whistle? The messenger’s resting at the field gate!',
   patrol:'Dong-wook|서쪽 길에서 더 온다!|More coming in from the west road!',
-  marched:'Dong-wook|남일이를 끌고 간다! 북쪽 초소로!|They’re dragging Nam-il off! To the north post!',
+  marched:'Dong-wook|남일이 형을 끌고 간다! 북쪽 초소로!|They’re dragging Nam-il off! To the north post!',
   untied:'Nam-il|살았다! 시장 뒤로 질러가면 전령을 앞지를 수 있어!|You saved me! If we cut behind the market, we can beat their messenger!',
   guarded:'Nam-il|나 하나 지키겠다고 몇 놈이 붙었는지 봤지?|Did you see how many men they needed, just to guard me?',
   bruised:'Nam-il|갈비가… 괜찮아. 걸을 수 있어.|My ribs… It’s fine. I can walk.',
@@ -58,7 +58,7 @@ export const lines={
   delivered:'Dong-wook|전령이 초소에 들어갔다. 이제 놈들도 다 알아.|The messenger’s inside their post. Now they all have the orders.',
 
   // Nobody reads the packet out here. That is done by the fire, tonight.
-  main:'Dong-wook|큰일이다. 놈들 본대가 오는데 성호 형님은 아직 북쪽에 있어!|This is bad. Their main force is coming, and Seong-ho’s still up north!',
+  main:'Dong-wook|큰일이다. 놈들 본대가 오는데 성호 형님은 아직 북쪽에 계셔!|This is bad. Their main force is coming, and Seong-ho’s still up north!',
   bell:'Nam-il|종을 쳐. 두 번이면 철수야.|Ring the bell. Twice means fall back.',
   bellToo:'Dong-wook|종을 치자. 두 번이면 물러나라는 신호야.|Let’s ring the bell. Twice means fall back.',
   steady:'Dong-wook|너 손 떨린다. 나도 그래. 국수 생각 해, 국수.|Your hands are shaking. So are mine. Think of noodles. Works for me.',

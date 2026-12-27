@@ -125,7 +125,7 @@ export const chapters=[
         'Min-jae|문이 안 열려. 그냥 가!|The door won’t open. Just go!',
         'Jun-seo|열쇠 가져올게. 기다려!|I’ll get the keys. Wait for me!'
       ]),
-      go('Search the fallen guard for the keys',sidearm.x,sidearm.d,['Jun-seo|열쇠는 없어. 간수 방에 있댔지.|No keys. The porter said they’re in the guardroom.'],'arm'),
+      go('Search the fallen guard for the keys',sidearm.x,sidearm.d,['Jun-seo|여긴 없어. 간수 방에 있댔지.|Not on him. The porter said the guardroom.'],'arm'),
       live('Get past the guards to the guardroom','sweep'),
       go('Take the packet with Min-jae’s name on it',packetHook.x,packetHook.d,[
         'Jun-seo|민재 물건이야. 민재한테 갖다줘야지.|These are Min-jae’s things. I’ll take them to him.'
@@ -137,7 +137,7 @@ export const chapters=[
   },
   {
     name:'Ashes',part:'Chapter III',date:'Spring 1919  ·  Home',
-    stakes:'You escaped from prison. Min-jae did not. Soldiers are burning the villages that marched, and you are going home to your mother and Eun-ji.',
+    stakes:'You escaped from prison. Min-jae did not. After three weeks of hiding and walking, you are almost home to your mother and Eun-ji. Soldiers are burning the villages that marched.',
     context:'In April 1919 Japanese troops killed residents at Jeam-ri and burned buildings. Jun-seo’s village is fictional.',
     start:[0,61,Math.PI,-.04],intro:[],
     // Built and spoken in src/ashes.js.
@@ -148,7 +148,7 @@ export const chapters=[
       live('Tell the children Eun-ji isn’t coming','schoolyard'),
       live('Go home','untie'),
       live('Go home','home'),
-      live('Bury what is left of theirs','burial'),
+      live('Bury what they left behind','burial'),
       live('Don’t answer when they call your name','called')
     ]
   },
@@ -179,15 +179,15 @@ export const chapters=[
       live('Warn each house before the soldiers reach it','register'),
       live('Get the cart away without a sound','lane'),
       live('Keep the soldiers off the cart','flight'),
-      live('It’s your turn to make breakfast','dawn')
+      live('Make breakfast for everybody','dawn')
     ]
   },
   {
     name:'The Mountains Remember',part:'Chapter VIII',date:'October 1920  ·  Manchuria',
-    stakes:'The Japanese army is burning every village that fed the independence fighters. Spring Hollow, which gave the company coats and food, is next on the list. Get its people over the mountains before the soldiers come.',
+    stakes:'The Japanese army is burning every village that fed the independence fighters. Spring Hollow is on the list again, and this time the soldiers are coming in their thousands. Get its people over the mountains first.',
     context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. Japanese troops then burned villages they accused of feeding them. Spring Hollow, its people and this withdrawal are fictional composites.',
     scenes,
-    start:[0,1,0,0],intro:['Seong-ho|왜놈들이 우리한테 밥 준 마을마다 불을 놓고 있다.|The soldiers are burning every village that fed us.','Seong-ho|다음은 샘골이다. 놈들보다 먼저 가야 해.|Spring Hollow is next. We have to get there first.'],
+    start:[0,1,0,0],intro:['Seong-ho|왜놈들이 우리한테 밥 준 마을마다 불을 놓고 있다.|The soldiers are burning every village that fed us.','Seong-ho|다음은 샘골이다. 백 포수를 따라가라. 이 산에서 사냥하는 사람이다.|Spring Hollow is next. Follow Baek. He hunts these hills.'],
     steps:[
       go('Reach the forward company',-.6,6,['Seong-ho|다들 왔나? 동욱아!|Is everyone here? Dong-wook!'],'dispatch'),
       fight('Keep the pass open',21,[6,7,8],['Dong-wook|저쪽에서 손 흔든다! 우리 사람들이야.|They’re waving at us! They’re ours.']),
@@ -219,11 +219,11 @@ export const chapters=[
       live('Find whoever is left at Man-su’s house','listen'),
       live('Get old Mrs Yun to leave her house','dishes'),
       live('Hide them under the grain store','boots'),
-      live('Hear what Tae-sik wants','notebook'),
+      live('Hear what Tae-sik has to say','notebook'),
       live('Get the children out of the school','school'),
       live('Take them to the river','late'),
       live('Get every family over the river','ford'),
-      live('Count them again','count'),
+      live('Hear how many got across','count'),
       live('Go back for Seong-ho and the girl','back'),
       live('Get her out from under the roof','roof'),
       live('Get her to the river','run'),
@@ -239,7 +239,7 @@ export const chapters=[
     start:[1.5,.4,-.75,-.06],
     intro:[],
     steps:[
-      live('Read the stolen orders aloud','list'),
+      live('Read the list aloud','list'),
       live('Tie the bandage','bind'),
       live('Make it look as if you’re still here','coats'),
       live('Wake Spring Hollow','hollow'),
@@ -253,7 +253,7 @@ export const chapters=[
   },
   {
     name:'Next Time',part:'Epilogue',date:'August 1945  ·  Home',map:0,ground:'liberation',
-    stakes:'Twenty-six years later. Japan has lost the war and Korea is free. You are going home, with what your friends asked you to carry.',
+    stakes:'Twenty-five years later. Japan has lost the war and Korea is free. You are going home, with what your friends asked you to carry.',
     context:'Korea was liberated on August 15, 1945. The village and everyone in it are fictional.',
     start:[.4,70,Math.PI,0],
     intro:[],
@@ -274,7 +274,7 @@ export const chapters=[
   {
     // Between Ashes and the winter with the company, on its own piece of ground.
     name:'The Ice',part:'Chapter IV',date:'Winter 1919  ·  The Tumen River',map:4,ground:'river',
-    stakes:'Your mother and sister are dead, and your village is burned. A ferryman called Nam-il takes people over the frozen border river at night, past the soldiers, and you know his whistle.',
+    stakes:'Your mother and Eun-ji are dead, and your village is burned. You have walked north since spring to join the independence army, over the border. A ferryman called Nam-il takes people across the frozen river at night, past the soldiers, and you know his whistle.',
     context:'Koreans had been crossing the Tumen for decades, for land, for work and to get away. After March 1919 more of them went by night. Nam-il and the people on his rope are fictional.',
     start:[.8,-8.6,-.36,-.03],intro:[],
     // Built and spoken in src/river.js.
@@ -293,8 +293,8 @@ export const chapters=[
   {
     // Between the night after the raid and the mountains. The only day the shop is open.
     name:'One Day Only',part:'Chapter VII',date:'June 1920  ·  A border market town',map:4,ground:'town',
-    stakes:'The stolen orders name the villages, but not the day the soldiers will come. That day comes by telegraph to the police post in this town. You will sell noodles under its window for one day, and listen.',
-    context:'In June 1920 Korean independence fighters beat a Japanese column at Bongodong. The army in Korea was already preparing to cross the Tumen in force. Japanese consular police had posts in the market towns of Jiandao, on Chinese soil. This town, its post and its noodles are fictional.',
+    stakes:'In spring the soldiers found Spring Hollow empty, and burned it. Its people have gone home and rebuilt, and the soldiers will come again. The day comes by telegraph to the police post in this town. You will sell noodles under its window, and listen.',
+    context:'In June 1920 Korean independence fighters beat a Japanese column at Bongodong. The army in Korea was already preparing to cross the Tumen in force. Japanese consular police had posts in the market towns of Gando, on Chinese soil. This town, its post and its noodles are fictional.',
     start:[.35,-38.2,0,-.06],intro:[],
     // Built and spoken in src/noodles.js.
     steps:[
@@ -320,7 +320,7 @@ chapters[11]={
   context:'The company, the soldiers and the ox are fictional. An ox was often the most valuable thing a farming family owned.',
   start:[1.4,.6,-.25,-.06],intro:[],
   steps:[
-    live('Get ready to bring the ox back','count'),
+    live('Hear why Man-su needs his ox','count'),
     live('Follow the ox’s hoofprints','tracks'),
     live('Follow the stream up to their camp','ditch'),
     live('Untie Man-su’s ox without waking anybody','lines'),
@@ -390,7 +390,7 @@ export const deeds={
   letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s jacket',
   springHollow:'Spring Hollow was empty before the soldiers reached it',
   chilSeong:'Heo Chil-seong left his lamp and his field, and had two hens written down, not three',
-  egg:'Dol’s hen laid an egg on the night of the lanterns',
+  egg:'Chan’s hen laid an egg on the night of the lanterns',
   clock:'The newly-weds’ clock came over the river with them',
   // One day in June
   fedKids:'Jeom-sun and Bau had a bowl of noodles and paid with a stone',

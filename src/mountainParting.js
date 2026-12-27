@@ -280,7 +280,7 @@ export const partingPhases=[
         const next=who.filter(tag=>!served.includes(tag) && !g.tags[tag].dest && !g.tags[tag].hidden).map(tag=>g.tags[tag]).sort((a,b)=>distance(a,g.p)-distance(b,g.p))[0]
         g.mark(next??hearth,'Hand round the bowls',served.length?'':'Ten bowls')
       }else if(step==='tenth') g.mark(extra,'Put the last bowl down')
-      else if(step==='coat') g.mark(g.tags.dol,'Do up Dol’s jacket again')
+      else if(step==='coat') g.mark(g.tags.dol,'Do up Chan’s jacket again')
       else g.mark(hearth,'')
     },
     action(g){

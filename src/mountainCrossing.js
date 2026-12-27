@@ -111,7 +111,7 @@ export const crossingPhases=[
       const {step}=g.now
       if(step==='lift') return g.mark(g.tags.giTae,'Give Gi-tae your shoulder','He can’t put weight on that leg')
       if(step==='count') return g.mark(point(-23,169.4),'Count the soldiers on the valley road')
-      if(step==='letter') return g.mark(g.tags.namIl,'Take Nam-il’s letter','')
+      if(step==='letter') return g.mark(g.tags.namIl,g.queue.length?'Hear what Nam-il wants':'Take Nam-il’s letter','')
       if(step==='hide') return g.mark(g.now.nook,'Get off the path and keep still',g.wary>.3?'Lower. Don’t move':'They’re coming along the crest')
       if(step==='climb') return g.markPath('Catch up with the villagers from Spring Hollow','',14,20.6)
       g.markPath('Reach the bridge before the soldiers do','',18)
@@ -261,8 +261,8 @@ export const crossingPhases=[
         return g.mark(point(29,226),n>1?'Clear the timbers off the bridge. '+n+' left':'One more timber. This one takes two','Pull them out, or cover Dong-wook while he does')
       }
       const hurt=(step==='cross'||step==='shield') && !now.shooter && fallen(g)
-      if(hurt) return g.mark(tags[hurt],tags[hurt].name+' is down '+(tags[hurt].x>25.5?'on the bridge':'on the near side'),'Get over there, or cover Seong-ho while he goes')
-      if(step==='cross') return g.mark(frozen?tags.dol:point(23.4,221.8),frozen?'Fetch Dol. He has stopped on the bridge':'Hold the road until everyone is over',g.now.crossed.length+' of '+g.now.total+' across')
+      if(hurt) return g.mark(tags[hurt],'Get '+tags[hurt].name+(tags[hurt].x>25.5?' over the bridge':' to the bridge'),'Get over there, or cover Seong-ho while he goes')
+      if(step==='cross') return g.mark(frozen?tags.dol:point(23.4,221.8),frozen?'Fetch Chan. He has stopped on the bridge':'Hold the road until everyone is over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='shield') return g.mark(g.now.shooter && tags.marksman?.hp?tags.marksman:tags.lee,g.now.shooter?'Stop the man on the rock':'Hold on until they’re over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='last') return g.mark(point(41.2,230),'They’re over. Cross the bridge yourself')
       if(things.gap.state!=='whole') return g.mark(point(39.8,226.6),'Drop the bridge behind you',allOver(g)?'':'Not yet. '+(late(g)==='lee'?'Dong-wook is':late(g)?'Seong-ho is':'Our own men are')+' still on it')

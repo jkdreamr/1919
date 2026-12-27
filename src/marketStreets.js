@@ -143,7 +143,7 @@ export const streets={
           slow(ops,1)
           game.deeds.add('elderCame')
           send(ops,'elder',[[-1.7,36.2]],1.2)
-          ops.talk([W('됐다. 여기 보인다. 깃발 이리 내.','This’ll do. I can see from here. Give me that flag.')],true)
+          ops.talk([W('됐다. 여기서 보인다. 깃발 이리 내.','This’ll do. I can see from here. Give me that flag.')],true)
           ops.save()
         }
       }
@@ -162,7 +162,7 @@ export const streets={
           game.deeds.add('shopSpared')
           game.emit('grasp',boy)
           ops.talk([
-            J('누구한테 던져. 콩나물 파는 집이야.','Who are you throwing that at? They sell bean sprouts.'),
+            J('돌 내려놔. 콩나물 파는 집이야.','Put the stone down. They only sell bean sprouts.'),
             B('주머니에 넣을게요.','I’ll put it in my pocket.')
           ],true)
         }else if(facts.throwing>9 || p.d>27){

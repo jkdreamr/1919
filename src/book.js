@@ -21,7 +21,7 @@ const pages={
   11:({known})=>known.has('oxHome')?[['누렁이',here]]:[],
   7:({known})=>[
     known.has('grandmotherSafe')?['간난이',here]:['샘골 할머니',gone],
-    ['돌이',known.has('dolSafe')?here:gone],
+    ['찬이',known.has('dolSafe')?here:gone],
     // The old man whose name they only had from the army, the potter's wife,
     // and room for somebody three days old.
     ...known.has('springHollow')?[['허칠성',known.has('chilSeong')?here:gone],['순임',gone],['아기',blank]]:[],

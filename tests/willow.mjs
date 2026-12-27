@@ -86,7 +86,7 @@ const kind=['lesson','kite','magpies','pig','salt','socks','letterHeld','letterT
 {
   const {said,spoke,scene}=listen({seed:1,part:'home',destination:'father',raid:'home',deeds:kind,reload:true})
   assert.ok(said('This is him paying it back') && said('What terrible handwriting') && said('I’m crossing. That out'))
-  assert.ok(spoke('Printer') && spoke('Dol') && said('The soy sauce grandmother') && said('There are people alive because of it'))
+  assert.ok(spoke('Printer') && spoke('Chan') && said('The soy sauce grandmother') && said('There are people alive because of it'))
   // Everybody he helped has something of their own to say, once.
   assert.ok(said('police station’s flag') && said('never lost a piece') && said('breaks every piece of chalk') && said('at their feet first'))
   assert.ok(said('It’s the rice cake') && said('Magpies put them in') && said('I got your message'))
@@ -95,7 +95,7 @@ const kind=['lesson','kite','magpies','pig','salt','socks','letterHeld','letterT
 {
   const {said,spoke}=listen({seed:2,part:'home',destination:'minjae',raid:'alone',deeds:['letterSoft','taesikShot'],hurry:true,wrong:true,letter:false})
   assert.ok(said('It’s your place now') && said('Guests don’t do the dishes') && said('Then he wasn’t alone'))
-  assert.ok(!spoke('Printer') && !spoke('Dol') && said('Nobody asked her') && said('I’ll take that one'))
+  assert.ok(!spoke('Printer') && !spoke('Chan') && said('Nobody asked her') && said('I’ll take that one'))
   assert.ok(said('Then nobody gets in from outside'))
 }
 {

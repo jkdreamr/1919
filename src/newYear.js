@@ -45,7 +45,7 @@ const printing=[
   ops=>{
     ops.once('hello',[...met(ops)?[]:[J('옥분 씨? 인쇄소 옥분 씨가 여기까지 왔어요?','Ok-bun? From the print shop? You came all this way?'),
         O('저 남쪽 집에 불이 있던데요. 사람도 있고. 아무도 안 나오대요.','There was a house to the south with a fire. There were people. Nobody came out.'),J('…손은 괜찮아요?','…Are your fingers all right?'),O('여덟 개는요.','Eight of them are.')],
-      O('버들골에서 야학 연대요. 알림장 좀 찍어 달래서.','Willow Hollow’s opening a night school. They want notices.'),
+      O('버들골에서 야학 연대요. 알리는 글 좀 찍어 달래서요.','Willow Hollow’s opening a night school. They want notices.'),
       D('우리가 그 마을 쌀을 먹잖아. 이 정도는 해 줘야지.','We eat that village’s rice. It’s the least we can do.'),
       ...freed(ops)?[P('만세 찍던 활자로 시간표를 찍네.','This type used to print “Manse.” Now it’s printing a school timetable.')]:[O('만세만 찍다가 시간표는 처음이에요.','I’ve only ever printed “Manse.” Never a school timetable.')]])
     const how=sheet(ops,'proof')
@@ -138,7 +138,7 @@ function nosy(ops,dt){
   facts.sheets--
   facts.trod=(facts.trod??0)+1
   ops.game.emit('paper',landing)
-  ops.once('trod',[O('내 종이! 발자국 찍혔어!','My sheets! She’s left a footprint on it!')])
+  ops.once('trod',[O('내 종이! 발자국 찍혔어!','My paper! She’s left a footprint on it!')])
 }
 // 빚, for the top of a page.
 const debt=[['S',210,34,210,132],['S',306,34,306,132],['D',210,82,306,82],['D',210,132,306,132],['S',384,24,384,148],['D',220,178,372,178],['S',296,180,268,216,214,250],['S',296,202,330,230,378,250]]

@@ -327,7 +327,7 @@ export const flight={
     if(barred && (facts.held=(facts.held??0)+dt)>level(ops,9,15,20) && !ops.who('mentor').path && !facts.flanked){
       facts.flanked=1
       for(const key of ['mentor','rifle1']) Object.assign(ops.who(key),{side:1,brave:false,still:null})
-      ops.talk([S('뒤가 비었네. 가게!','They’ve left their backs open. Go!')],true)
+      ops.talk([S('뒤가 비었네. 지금이야, 가!','They’ve left their backs open. Go!')],true)
     }
     if(facts.flanked && (facts.held+=dt)>level(ops,16,26,34)) ops.breakOff('cut',point(-20,300))
     if(facts.front && !facts.over && cart.d>cut[1]+3 && facts.up){

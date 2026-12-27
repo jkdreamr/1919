@@ -196,14 +196,14 @@ const book=[
     ops.chat('count',[S('스물하나, 스물둘… 하나가 늘었군.','Twenty-one, twenty-two… One more than this morning.')])
     ops.aim(him,'Seong-ho','Talk to Seong-ho, who leads the company','')
     if(!near(ops,him,4.2)) return false
-    ops.once('why',[S('나는 성호라고 하네. 이 부대를 맡고 있지. 자네는 왜 왔나?','I’m Seong-ho. I lead this company. Why have you come?'),
+    ops.once('why',[S('나는 최성호라고 하네. 이 부대를 맡고 있지. 자네는 왜 왔나?','I’m Choi Seong-ho. I lead this company. Why have you come?'),
       J('놈들이 우리 마을을 태웠습니다. 저도 싸우겠습니다.','They burned my village. I want to fight.'),
       S('…그럼 여기 이름을 적게.','…Then write your name here.')])
     return !ops.game.queue.length && ops.offer('brush',him,'Take the brush',{reach:2.8})
   },
   ops=>{
     // The hand is busy, so he can be told things.
-    ops.once('order',[S('저녁마다 머리를 세네. 하나라도 비면 내가 찾으러 나가고.','I count heads every night. If one’s missing, I go out and look.')])
+    ops.once('order',[S('저녁마다 머릿수를 세네. 하나라도 비면 내가 찾으러 나가고.','I count heads every night. If one’s missing, I go out and look.')])
     return ops.write('한준서  ·  Han Jun-seo',names.junseo,'Write your name in Seong-ho’s book',{paper:true})
   },
   saved,
@@ -307,7 +307,7 @@ function toss(ops,dt,input){
 }
 const meal=[
   ops=>{
-    const told=ops.tell('only',[D('쌀은 이게 다야. 마을에서 나눠 준 거. 오늘 저녁 입이 열둘이고.','This is all the rice the village could spare. There are twelve of us.')])
+    const told=ops.tell('only',[D('쌀은 이게 다야. 마을에서 나눠 준 거. 이 불에서 먹는 입이 여섯이고.','This is all the rice the village could spare. And six of us eat at this fire.')])
     if(ops.facts.pan) return told
     ops.aim(pot,'Cookfire','Make supper for everybody at the fire','')
     if(ops.offer('rice',pot,'Pour in the rice',{reach:2.3})) ops.facts.pan=1,ops.game.emit('soil',pot)

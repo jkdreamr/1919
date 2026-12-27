@@ -104,7 +104,7 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
     }
     const first=opening(part,carry)
     if(part===5){
-      const run=playMountains({...first,seed,skill,difficulty,limit,mode:hurry?'sprint':'first',watch:g=>watch(g,1/60),until:()=>!!stuck})
+      const run=playMountains({...first,deeds:carry.known,seed,skill,difficulty,limit,mode:hurry?'sprint':'first',watch:g=>watch(g,1/60),until:()=>!!stuck})
       ;({game,deaths,conjured}=run)
       stages=Object.entries(run.per)
     }else{
@@ -121,7 +121,9 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
       ;({game,deaths,stages,conjured}=bot)
     }
   }
-  return {part,game,done:!!game.done && !stuck,stuck,time,deaths,shots,fought,lines,stages,conjured,holes:[...holes],...retraced(track),carry:carried(game)}
+  return {part,game,done:!!game.done && !stuck,stuck,time,deaths,shots,fought,lines,stages,conjured,holes:[...holes],...retraced(track),
+    // The road knows nothing of the years around it. main.js hands them past it.
+    carry:{...carried(game),...['road','raid'].includes(part) && {known:carry.known}}}
 }
 
 if(process.argv[1]===fileURLToPath(import.meta.url)){

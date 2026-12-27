@@ -17,7 +17,7 @@
     "Deok-jae": {"mix": {"M5": 0.45, "M4": 0.55}, "pitch": 3.4, "speed": 1.08},
     "Tae-sik": {"mix": {"M3": 0.9, "M5": 0.4, "M1": -0.3}, "pitch": 2.3, "speed": 0.99, "calm": true},
     "Mi-na": {"mix": {"F2": 0.4, "F4": 0.6}, "pitch": 5, "speed": 0.98},
-    "Dol": {"mix": {"F1": 0.5, "M1": 0.5}, "pitch": 4.6, "speed": 1.04},
+    "Chan": {"mix": {"F1": 0.5, "M1": 0.5}, "pitch": 4.6, "speed": 1.04},
     "Child": {"as": "Mi-na"},
     "Min-jae’s mother": {"mix": {"F2": 0.4, "F3": 0.6}, "pitch": -3, "speed": 0.92},
     "Grandmother": {"mix": {"F4": 1}, "pitch": -3.4, "speed": 0.92, "grit": 0.3},

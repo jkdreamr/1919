@@ -222,7 +222,7 @@ const reeds={
     }
     ops.aim(ops.who('namil'),'Nam-il','Ask Nam-il to take you over the river','')
     return play(ops,'met',dt,[
-      [has(ops,'boatmanFreed')?J('감옥에 있던 사공 아저씨랑, 국밥집 미자 아주머니요.','The boatman from the prison, and Mi-ja from the soup stall.'):J('국밥집 미자 아주머니요.','Mi-ja, from the soup stall.'),
+      [has(ops,'boatmanFreed')?J('감옥에 있던 사공 아저씨랑, 가겟집 미자 아주머니요.','The boatman from the prison, and Mi-ja from the village shop.'):J('가겟집 미자 아주머니요.','Mi-ja, from the village shop.'),
         J('강을 건너게 해 주세요. 독립군에 들어가려고요.','Please take me over the river. I want to join the independence army.')],
       ...has(ops,'boatmanFreed')?[[N('그 사공이 살아 있어? …다행이네.','The boatman’s alive? …That’s good.')]]:[],
       [N('집에서는 알아?','Does your family know?'),J('…집에는 이제 아무도 없어요.','…There’s nobody at home any more.')],
@@ -273,7 +273,7 @@ const pay={
       ])
     }
     return play(ops,'pay',dt,[
-      [N('…국밥집 아주머니는 우리 어머니야. 잘 계셔?','…The woman at the soup stall is my mother. Is she well?'),J('네. 버선을 보내려고 하셨는데, 제가 안 받았어요.','Yes. She wanted to send socks. I didn’t take them.')],
+      [N('…가겟집 아주머니가 우리 어머니야. 잘 계셔?','…The woman at the shop is my mother. Is she well?'),J('네. 버선을 보내려고 하셨는데, 제가 안 받았어요.','Yes. She wanted to send socks. I didn’t take them.')],
       1.4,
       [N('…그걸 왜 안 받아.','…Why wouldn’t you take them.'),J('누구 건지 말씀을 안 하셔서요.','She wouldn’t say who they were for.')],
       2
@@ -387,7 +387,7 @@ const cross={
       if(!by(ops,along(3),2.6) || !quiet(ops) || !ops.said('settled')) return false
       if(ops.once('drift')){
         game.emit('iceLow',him)
-        ops.talk([N('여기부턴 눈이 덮었네. 하얗다고 다 믿지 마.','From here there’s snow on top. White doesn’t mean safe.'),N('내가 먼저 가서 부를게. 귀로 와.','I’ll go ahead and call you. Follow your ears.')])
+        ops.talk([N('여기부턴 눈이 덮였네. 하얗다고 다 믿지 마.','From here there’s snow on top. White doesn’t mean safe.'),N('내가 먼저 가서 부를게. 귀로 와.','I’ll go ahead and call you. Follow your ears.')])
         return false
       }
       facts.gone=1
@@ -544,7 +544,7 @@ const fallen={
       facts.station=facts9(ops)
       game.emit('plunge',hole)
       game.emit('iceCrack',hole)
-      ops.talk([N('서지 마! 엎드려! 넷이 서면 다 가!','Don’t stand! Get down! It won’t hold four of us!'),U('돌이 오빠!','Dol-i!'),N('…줄은 안 풀렸다. 매듭이 물었어.','…The rope’s held. Your knot’s got him.')],true)
+      ops.talk([N('서지 마! 엎드려! 넷이 서면 깨져!','Don’t stand! Get down! It won’t hold four of us!'),U('돌이 오빠!','Dol-i!'),N('…줄은 안 풀렸다. 매듭이 물었어.','…The rope’s held. Your knot’s got him.')],true)
       ops.save()
       return false
     }
@@ -716,7 +716,7 @@ const sounding={
     }
     file(ops,dt)
     const told=play(ops,'luck',dt,[
-      wet?[N('업혀.','Up you come.'),N('네가 앞에 서. 애 업으면 발밑이 안 보여.','You go in front. I can’t see my feet with him on.')]:
+      wet?[N('업혀.','Up you come.'),N('네가 앞에 서. 애 업으면 발밑이 안 보여.','You go in front. I can’t see my feet with him on my back.')]:
         [N('네가 앞에 서. 난 뒤를 볼게.','You go in front. I’ll watch the back.')],
       [J('길은 형이 알잖아요.','You’re the one who knows the way.'),N('…여기까지만 알아.','…Only as far as here.'),J('나머지는요?','And the rest?'),N('…운.','…Luck.')],
       1.4,
@@ -794,7 +794,7 @@ const bank={
         ],
         1.6,
         // He has carried hundreds of people over. He can't have looked at them all.
-        [N('돌이야. 누구 찾아가?','Dol-i. Who’s waiting for you?'),D('…아버지요. 봄에 나갔는데 안 와요.','…Father. He went out in the spring and he hasn’t come back.')],
+        [N('돌이야. 누구 찾아가?','Dol-i. Who are you looking for?'),D('…아버지요. 봄에 나갔는데 안 와요.','…Father. He went out in the spring and he hasn’t come back.')],
         1.4,
         [N('…키 작고, 말 없고?','…Short? Doesn’t say much?'),D('네!','Yes!'),N('봤어. 내가 건네줬어.','I’ve seen him. I took him over.'),D('제 얘기 했어요?','Did he talk about me?')],
         1.3,
@@ -850,7 +850,7 @@ const parting={
         ()=>{facts.written=1},
         [has(ops,'lesson')?U('선생님이 가르쳐 준 글자다.','Those are the letters Teacher showed us.'):U('그게 이름이야?','Is that your name?'),D('아버지가 지나가면 보이게.','So Father sees it if he comes past.')],
         [has(ops,'kite')?D('아버지 또 보면, 연은 묶어 놓고 왔다고 해 줘요.','If you see Father again, tell him I left the kite tied up.'):
-          D('아버지 또 보면, 저 밥 잘 먹는다고 해 줘요.','If you see Father again, tell him I’m eating.'),N('…그래.','…All right.')],
+          D('아버지 또 보면, 저 밥 잘 먹는다고 해 줘요.','If you see Father again, tell him I’m eating well.'),N('…그래.','…All right.')],
         1.4,
         ...facts.bag===0 && facts.stones>0?[[U('제일 예쁜 건 남았어요. 오빠 가져요.','I’ve still got the prettiest one. You have it.')],
           ()=>{done(ops,'lastStone')}]:

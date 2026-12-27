@@ -200,7 +200,7 @@ const shop={
         }
         return ops.elapsed('socks',dt)>16 || !near(ops,counter.socks,5)
       },
-      facts.took?[J('누구 주라고요?','Who are they for?'),Mi('아무나. 발 큰 놈.','Anybody. Whoever’s got big feet.')]:
+      facts.took?[J('버선이네요.','Padded socks.'),Mi('강가는 추워. 발 큰 놈 신으라고 해.','It’s cold by that river. They’re for somebody with big feet.')]:
       [Mi('…그래. 짐 되지.','…No. They’d only weigh you down.')],
       1.6,
       ()=>{ops.aim(mi,'Mi-ja','Ask about your mother and Eun-ji','')},
@@ -254,7 +254,7 @@ const notice={
         return ops.elapsed('tear',dt)>12
       },
       [C('준서야. 우리 까막눈이다.','Jun-seo. None of us can read.'),
-        R('누가 물어도. 한 글자도 못 읽어.','If anyone asks, we never read a word of it.')]
+        R('누가 물어도. 한 글자도 못 읽어.','Whoever asks, we can’t read a word of it.')]
     ])
   }
 }
@@ -318,7 +318,7 @@ const untie={
   update(ops,dt,input){
     const {facts,game,p}=ops,n=facts.loose
     ops.aim(p.x>11?point(9.4,17.8):knot,p.x>11?'Barley field':'Father’s knot',n||near(ops,knot,4)?'Untie Father’s knot':'Go home',n===0 && ops.said('tight')?'It was pulled tight toward you. Go the other way':'')
-    if(near(ops,knot,4.2)) ops.chat('shut',[J('아버지가 묶고 가셨어.','Father tied it shut before they took him.')])
+    if(near(ops,knot,4.2)) ops.chat('shut',[J('불난 뒤에 아버지가 묶으셨어.','Father tied it shut, after the fire.')])
     if(!quiet(ops)) return false
     if(n===0){
       const from=ops.active && ops.holding==='slack'?ops.slack??=distance(p,knot):ops.slack=null
@@ -442,7 +442,7 @@ const burial={
   enter(ops){Object.assign(ops.facts,{dug:0,grave:0,earth:0})},
   update(ops,dt){
     const {facts,game}=ops,n=facts.grave
-    ops.aim(grave,n?'':'Behind the house',n>3?'Write their names':'Bury what is left of theirs','')
+    ops.aim(grave,n?'':'Behind the house',n>3?'Write their names':'Bury what they left behind','')
     if(facts.dug<3){
       if(!ops.offer('dig'+facts.dug,grave,'Dig',{time:1.5,height:.3,front:.1,reach:2.1,hands:'pull',kneel:0})) return false
       facts.dug++
@@ -511,7 +511,7 @@ const called={
     if(busy) stand(ops,'sundeok',-2.75,18.3,point(-3.3,18.3),{seated:false})
   },
   resume(ops){ops.stealth=true},
-  alarm(ops){ops.talk([say('Soldier')('いたぞ！ 逃がすな！','There he is! Don’t let him go!')],true)},
+  alarm(ops){ops.talk([say('Soldier')('足跡だ！ 家の裏にいるぞ！','Footprints! He’s behind the house!')],true)},
   update(ops,dt){
     const {facts,game,p}=ops,clerk=ops.who('taesik'),boss=ops.who('inspector')
     const here=!clerk.path?.length && clerk.d<9

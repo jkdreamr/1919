@@ -14,7 +14,7 @@ import {eunji} from './lesson.js'
 //   socks letterHeld dolSafe grandmotherSafe haeSuHome
 //   notebookTaken taesikShot taesikLeft millSafe typeSaved chalkShared yunsOut
 const line=who=>(ko,en)=>who+'|'+ko+'|'+en
-const J=line('Jun-seo'),Y=line('Yeong-i'),D=line('Dol'),O=line('Ok-bun'),L=line('Printer'),B=line('Min-jae’s mother'),
+const J=line('Jun-seo'),Y=line('Yeong-i'),D=line('Chan'),O=line('Ok-bun'),L=line('Printer'),B=line('Min-jae’s mother'),
   M=line('Mi-ja'),W=line('Old woman'),F=line('Dae-hyun'),N=line('Mi-na'),S=line('Bong-gu’s son'),C=line('Children'),
   U=line('Sun-deok'),K=line('Mak-dong'),R=line('Dol-i')
 const deed=(ops,...ids)=>ids.some(id=>ops.game.deeds?.has(id))
@@ -44,7 +44,7 @@ export function roster(ops){
     if(deed(ops,'namesKept')) list.push({ko:'',en:'Knock for the two brothers',knock:true,answer:[Y('그건 이름이 아니잖아요.','That’s not a name.'),J('그 형제 거야.','It was how the two brothers knocked.')]})
   }
   if(raid){
-    add('오만수','Oh Man-su','the cart driver',raid.manSu==='home' && !deed(ops,'manSuFell')?N('신의주에 계세요. 아직도 수레를 끄세요.','He’s up in Sinuiju. He still has his cart.'):us)
+    add('오만수','Oh Man-su','the cart driver',raid.manSu==='home' && !deed(ops,'manSuFell')?raid.deokJae==='home' && !deed(ops,'deokJaeFell')?N('신의주에 계세요. 덕재 아저씨랑 아직도 수레를 끄세요.','He’s up in Sinuiju with Deok-jae. They still have the cart.'):N('신의주에 계세요. 아직도 수레를 끄세요.','He’s up in Sinuiju. He still has his cart.'):us)
     if(raid.deokJae!=='home' || deed(ops,'deokJaeFell')) add('김덕재','Kim Deok-jae','from the company',us)
   }
   if(valley) add('정해수','Jeong Hae-su','the miller’s son from the company',deed(ops,'haeSuHome')?N('방앗간 하세요. 편지도 직접 쓰셨어요.','He has his mill back. He wrote to us himself.'):us)
@@ -53,7 +53,7 @@ export function roster(ops){
   if(deed(ops,'chalkShared')) add('강분이','Kang Bun-i','who has a piece of Eun-ji’s chalk',N('용정에서 선생님 해요. 그 분필, 아직 갖고 있대요.','She teaches in Yongjeong. She still has that piece of chalk.'))
   if(deed(ops,'yunsOut')) add('윤갑수','Yun Gap-su','the boy you warned in time',N('의원 차렸대요. 아저씨 덕분이래요.','He’s a doctor now. He says it’s thanks to you.'))
   // The other one has the same name, and has come through a river.
-  if(!deed(ops,'dolSafe')) add('돌이','Dol','the boy from Spring Hollow',R('…그건 제가 할게요. 이름이 같으니까.','…I’ll take that one. It’s my name too.'),R('네!','Here!'))
+  if(!deed(ops,'dolSafe')) add('찬이','Chan','the boy from Spring Hollow',R('…그건 제가 할게요. 저도 강을 건넜으니까.','…I’ll take that one. I crossed a river too.'),R('네!','Here!'))
   // A name somebody asked for in time, or the only thing they knew to write.
   deed(ops,'grandmotherSafe')?add('간난이','Gan-nan','the grandmother with the soy sauce',us):
     add('샘골 할머니','The grandmother from Spring Hollow','',Y('이름이 없어요.','There’s no name.'),J('…아무도 안 여쭤봤어.','…Nobody asked her.'),us)
@@ -222,7 +222,7 @@ const beats={
     resume(ops){ops.field.print?.(printed(ops),[printed(ops).length-1,0],!ops.facts.corner)},
     update(ops,dt){
       const {p,facts,game}=ops,dol=ops.who('dol')
-      if(dol && distance(p,dol)<5.6 && idle(ops)) ops.once('lamps',[D('저 샘골 돌이예요. 등불 세던 애요.','I’m Dol, from Spring Hollow. I’m the boy who counted the lanterns.'),
+      if(dol && distance(p,dol)<5.6 && idle(ops)) ops.once('lamps',[D('저 샘골 찬이예요. 등불 세던 애요.','I’m Chan, from Spring Hollow. I’m the boy who counted the lanterns.'),
         J('…오늘은 몇 개냐?','…How many today?'),D('스물둘이요. 이젠 소리 내도 되잖아요.','Twenty-two. And I can say it out loud now.')])
       const range=distance(p,street.board)
       ops.aim(range<3.4?null:point(street.board.x+.3,street.board.d+1.7),'Ok-bun',facts.asked?'Find her father’s name':'See what Ok-bun, the printer’s daughter, has printed',
@@ -406,7 +406,7 @@ const beats={
         facts.answered=1
         game.held=null
         ops.talk(deed(ops,'taesikShot')?[J('…없어요. 버들골에서 죽었어요. 저도 거기 있었어요.','…No. He died in Willow Hollow. I was there.'),W('…혼자는 아니었구나.','…Then he wasn’t alone.')]:
-          deed(ops,'notebookTaken')?[J('…없어요. 그래도 태식이 수첩 덕에 산 사람들이 있어요.','…No. But his notebook saved some people’s lives.'),W('…그럼 됐다.','…That’ll do.')]:
+          deed(ops,'notebookTaken')?[J('…없어요. 버들골에서 헤어지고는 못 봤어요. 그래도 태식이 수첩 덕에 산 사람들이 있어요.','…No. I never saw him again after Willow Hollow. But his notebook saved people’s lives.'),W('…그럼 됐다.','…That’ll do.')]:
             [J('…없어요. 마지막에 어머니 얘기를 했어요.','…No. The last time I saw him, he talked about you.'),W('…그럼 됐다.','…That’ll do.')])
       }
       return false
@@ -594,7 +594,7 @@ const beats={
       if(!facts.called){
         if(ops.elapsed('names',dt)<1.2) return false
         facts.called=1
-        ops.talk([Y('할아버지 이름은 안 불렀어요.','You didn’t read your own.'),J('세는 사람은 안 세.','The one counting doesn’t count himself.'),Y('그런 게 어딨어요. 한준서!','That’s not a rule. Han Jun-seo!')])
+        ops.talk([Y('할아버지 이름은 안 불렀어요.','You didn’t read your own.'),J('세는 사람은 안 세.','The one counting doesn’t count.'),Y('그런 게 어딨어요. 한준서!','That’s not a rule. Han Jun-seo!')])
         return false
       }
       if(!facts.here){
@@ -675,7 +675,7 @@ export const epilogue={
   version:2,
   own:true,
   reserves:0,
-  voices:{'Yeong-i':'girl',Dol:'dol','Ok-bun':'okbun',Printer:'printer','Min-jae’s mother':'minmother','Mi-ja':'mija','Old woman':'tmother',
+  voices:{'Yeong-i':'girl',Chan:'dol','Ok-bun':'okbun',Printer:'printer','Min-jae’s mother':'minmother','Mi-ja':'mija','Old woman':'tmother',
     'Dae-hyun':'father','Mi-na':'mina','Bong-gu’s son':'boy',Children:'pupil1','Sun-deok':'sundeok','Mak-dong':'makdong','Dol-i':'doli'},
   cast,
   things(ops){

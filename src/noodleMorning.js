@@ -12,10 +12,10 @@ import {setOut} from './noodlePost.js'
 const park=point(.35,-35.4)
 // What the day is for, before anything else happens in it.
 const talkRoad=[
-  [S('명령서에는 마을 이름만 있다. 군인들이 언제 오는지는 없어.','The stolen orders name the villages. They don’t say which day the soldiers will come.'),
+  [S('놈들 명단에는 마을 이름만 있다. 언제 오는지는 없어.','Their list only names the villages. It doesn’t say which day the soldiers will come.'),
     S('날짜는 전보로 온다. 저 읍내 일본 경찰서로.','The day comes by telegraph, to the Japanese police post in that town.')],
   [D('그 창문 밑에서 국수를 판다. 팔면서 엿듣고.','So we sell noodles under its window, and we listen.'),S('하루만이다. 들키면 우리 셋 다 죽는다.','For one day. If they find out who we are, all three of us die.')],
-  [J('샘골 사람들은요?','What about the people of Spring Hollow?'),S('모를 내러 도로 들어갔다. 날짜만 알면 그날 밤은 집을 비운다.','They went home to plant rice. If we tell them the day, they’ll be gone that night.')],
+  [J('샘골 사람들은요?','What about the people of Spring Hollow?'),S('돌아가서 집을 다시 짓고 모를 냈다. 날짜만 알면 그날 밤은 집을 비운다.','They’ve gone home, rebuilt, and planted rice. If we tell them the day, they’ll be gone that night.')],
   [S('나는 먼저 들어가서 짚신을 판다. 안에서는 모르는 사이다.','I’ll go in first and sell straw shoes. In there, we don’t know each other.')]
 ]
 const talkPot=[
@@ -162,7 +162,7 @@ export const cry=[D('국―수. 국―수. 국―… 네―!','Nooo-dles. Nooo-d
 // is enough.
 const onion=[
   5,
-  [J('학교 때 태식이는 파를 못 먹었어. 그 명령서 베낀 애.','Tae-sik couldn’t eat onion at school. The boy who copied those orders.'),
+  [J('학교 때 태식이는 파를 못 먹었어. 그 명단 쓴 애.','Tae-sik couldn’t eat onion at school. The boy who wrote that list.'),
     J('국수에서 하나씩 건져서 그릇 가에 늘어놔. 글씨 쓰듯이.','He’d fish it out and lay it along the rim, bit by bit. Like handwriting.')],
   [D('그걸 누가 먹어.','And who eats that?'),J('민재가. 옆에 앉아서 다 먹어 줬어.','Min-jae did. He sat next to him and ate every bit.')],
   [D('걔가 저 경찰서에 있으면?','What if he’s in that police post?'),J('내 얼굴을 알아.','He knows my face.')]
@@ -472,7 +472,7 @@ function children(ops,dt){
       jeom.holding='bowl'
       jeom.pose='hold'
       const right=done(act.bowl.c)==='right' && !act.bowl.glue
-      ops.talk([G('바우 먼저.','Bau first.'),...right?[]:[G('…바우가 이상하대요.','…Bau says it tastes funny.')],
+      ops.talk([G('동생 먼저요.','My brother first.'),...right?[]:[G('…동생이 이상하대요.','…My brother says it tastes funny.')],
         G('돈은 없고 이건 있어요. 제일 예쁜 거예요.','We’ve no money, but we’ve got this. It’s my best one.'),D('돌 하나. …장부에 적었다.','One stone. …It’s in the books.')],true)
     }else if(shoo || t>95){
       facts.kids=0

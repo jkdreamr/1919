@@ -94,7 +94,7 @@ export class Mountains extends Chapter {
   actorFor(name){
     const t=this.tags
     return {'Dong-wook':t.lee,'Seong-ho':t.mentor,'Baek':t.lookout,'Hae-su':t.haeSu,'Gi-tae':t.giTae,'Chil-bok':t.chilBok,
-      'Sun-dal':t.sunDal,'Man-su':t.manSu,'Deok-jae':t.deokJae,'Nam-il':t.namIl,Grandmother:t.grandmother,Dol:t.dol,'Tae-sik':t.taesik,Officer:t.officer,
+      'Sun-dal':t.sunDal,'Man-su':t.manSu,'Deok-jae':t.deokJae,'Nam-il':t.namIl,Grandmother:t.grandmother,Chan:t.dol,'Tae-sik':t.taesik,Officer:t.officer,
       Villager:t.v0,Soldier:this.voice}[name]
   }
 

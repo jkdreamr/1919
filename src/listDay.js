@@ -143,7 +143,7 @@ const over=[
   [[B('아저씨는 왜 손을 떨어요?','Why do your hands shake, mister?'),'lee'],[D('겨우내 떨더니 버릇이 됐나 봐요.','They shook all winter. They don’t know how to stop.'),'lee']],
   [[W('강 건너온 아낙이 하나 있어요. 건너는 사람마다 붙잡고 물어봐요.','There’s a woman who came over the river. She stops everybody who crosses.'),'makmother'],
     [W('우리 태식이 못 봤냐고. 글씨 잘 쓰는 애라고.','“Have you seen my Tae-sik?” she says. “He has such nice handwriting.”'),'makmother']],
-  [[J('…같은 반이었어.','…We were at school together.'),'mat'],
+  [[J('…학교 같이 다녔어요.','…We were at school together.'),'mat'],
     [G('순사 모자 쓴 걸 봤다는 사람이 있는데, 그 말은 차마 못 해 줬다.','Somebody saw him in a policeman’s cap. I hadn’t the heart to tell her.'),'down']]
 ]
 const gaze=ops=>{
@@ -403,7 +403,7 @@ export const register={
         const at=ops.elapsed('at'+facts.visit,dt)
         if(facts.visit<0){
           if(at>1) ops.once('read',[Z('開けろ！ 名簿の順に回る。','Open up! We go in the order of the register.'),Z(facts.order.map(id=>listed[id][0]).join('、')+'。',facts.order.map(id=>listed[id][1]).join('. ')+'.')])
-          if(facts.tied && at>9) ops.chat('undo',[C('軍曹、結び目が… 解けません。','Sergeant, the knot… It won’t come undone.'),Z('切れ。','Cut it.')])
+          if(facts.tied && at>9) ops.chat('undo',[C('軍曹殿、結び目が… 解けません。','Sergeant, the knot… It won’t come undone.'),Z('切れ。','Cut it.')])
           if(at>(facts.tied?15:4)*({story:1.4,resistance:1,veteran:.85}[ops.game.difficulty]??1)){
             facts.visit=0
             ops.set('willowGate','open',men[0])

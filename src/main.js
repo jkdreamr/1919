@@ -683,13 +683,14 @@ function subtitle(line){
   if(changed) sound.speak(takeOf(line)?.[0],...speakerMix(active,line))
   for(const id of ahead(game)) sound.cacheLine(id)
   $('dialogue').hidden=!visible
-  // The recordings know her by her trade, everybody else by her name.
-  named.textContent=speaker==='Shopkeeper'?'Mi-ja':speaker
+  // The recordings know some people by their trade or their age. Here they are who they are.
+  named.textContent=called[game.index]?.[speaker]??(speaker==='Shopkeeper'?'Mi-ja':speaker)
   named.className=visible?sideOf(line?active:game.overheardFrom):''
   $('spoken').hidden=options.subtitles!==2
   $('spoken').textContent=original||''
   $('caption').textContent=en||''
 }
+const called={6:{Mother:'Sun-a’s mother'},7:{Mother:'Chan’s mother'},8:{'Old woman':'Tae-sik’s mother'}}
 // The chapters carry the story over themselves. A card only says where and
 // when, and what was really happening in the world.
 let lastCard

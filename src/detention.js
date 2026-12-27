@@ -85,7 +85,7 @@ const night={
       game.emit('wood',point(-9,1))
       ops.talk([
         J('소달구지가 지나가요. 한참 지나가요.','Ox carts going by. A lot of them.'),
-        P('그럼 내일이 장날이구먼.','Then tomorrow’s market day.'),
+        P('그럼 내일이 장날이구먼. 닷새마다 서니까.','Then tomorrow’s market day. It’s every five days.'),
         J('저 소리, 전에도 한 번 들었어요.','I’ve heard that once before.')
       ])
     }
@@ -303,7 +303,7 @@ function smuggle(ops,guard,dt){
       facts.nail=2
       game.emit('tap',below)
       ops.searching=false
-      ops.talk([G('…何の音だ。','…What was that noise?'),J('누룽지요.','Just burnt rice, sir.'),G('…行け。','…Move.')],true)
+      ops.talk([G('…何の音だ。','…What was that noise?'),J('그릇입니다.','Just the bowls, sir.'),G('…行け。','…Move.')],true)
       ops.save()
     }else if(time>5.2 && gap<1.8 || time>9){
       facts.nail=0
@@ -368,7 +368,7 @@ const bucket={
     collecting(ops)
     // They were on the round last night.
     if(Math.abs(p.d-10)<1.9 && served.includes('cell2')) ops.chat('brothers',[
-      J('여긴 형제가 있었는데요.','The two brothers were in here.'),
+      J('여긴 형제가 있었는데요.','This cell held two brothers.'),
       S('새벽에 끌려갔소.','They were taken away at dawn.'),
       S('…빈 그릇은 두고 가시오.','…Leave their empty bowls.')])
     const next=left[0] && ops.who(left[0])
@@ -469,7 +469,7 @@ const interpret={
       [K('준서야. 오늘은 내가 통역이야. 내 말대로 해.','Jun-seo. I’m translating today. Do what I tell you.'),
         J('왜 저놈들 일을 하냐.','Why do you work for them?'),
         K('우리 밭을 돌려준대. 내년에.','They say we’ll get our field back. Next year.'),
-        J('작년에도 내년이라며.','They said next year last year.')],
+        J('작년에도 내년이라며.','They said “next year” last year, too.')],
       1.4,
       [K('…이건 네 거야. 얼른 넣어.','…This is yours. Put it away, quick.')],
       ops=>{
@@ -484,7 +484,7 @@ const interpret={
       1.2,
       ()=>{ops.send(boss,[[-4,46.6],[-4,44.4],[desk.x-.1,43.25]],2.3)},
       [K('온다. 저 사람은 우리말을 몰라. 네 고개만 봐.','He’s coming. He knows no Korean. He only watches your head.'),
-        K('내가 묻는 말에 고개로만 대답해. 그래야 민재가 살아.','Answer me with your head, nothing else. It’s for Min-jae.')],
+        K('내가 묻는 말에 고개로만 대답해. 그래야 민재가 살아.','Just nod or shake your head. It’s the only way Min-jae lives.')],
       ()=>{
         if(boss.path?.length) return false
         boss.still={x:desk.x-.1,d:43.25,face:'player'}
@@ -748,7 +748,7 @@ const bowls={
     return play(ops,'smoke',dt,[
       2.2,
       [M('…무슨 냄새 안 나?','…Do you smell something?'),
-        J('연기야. 불이 났나 봐.','Smoke. Something’s on fire.')],
+        J('연기야. 등잔이 넘어졌나 봐.','Smoke. A lamp must have gone over.')],
       ()=>{
         game.emit('bell',point(0,40))
         ops.send(guard,[[.4,24],[-.5,30.5]],3.4,{lantern:true})

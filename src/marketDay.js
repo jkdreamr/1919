@@ -63,8 +63,8 @@ const pulpit=point(0,6.4)
 export const phrases=[
   ['오등은 이에 아 조선의 독립국임과 조선인의 자주민임을 선언하노라.','We hereby declare that Korea is an independent state and that Koreans are a free people.'],
   ['차로써 세계만방에 고하여, 인류평등의 대의를 극명하며,','We tell it to all the nations of the world, to make plain that all people are equal,'],
-  ['차로써 자손만대에 고하여, 민족자존의 정권을 영유케 하노라.','and we tell it to our children’s children, so that it will always be theirs.'],
-  ['일체의 행동은 가장 질서를 존중하라.','Let everything we do be done in order and in peace.']
+  ['차로써 자손만대에 고하여, 민족자존의 정권을 영유케 하노라.','and we tell it to our children’s children, so that they will always have the right to govern themselves.'],
+  ['일체의 행동은 가장 질서를 존중하라.','Let everything we do be done in good order.']
 ]
 // Four side streets. Each line that carries brings one of them out.
 const lanes=[8,17,26,34.5]
@@ -139,8 +139,8 @@ const beats={...streets,
       const {game}=ops
       Object.assign(ops.facts,{given:[],written:[],home:[],turn:0})
       ops.talk([
-        O('이거 나눠 줘. 우물가로 오라고 하고.','Hand these out. Tell everybody to come to the well.'),
-        O('서지 말고 지나가면서 줘. 태식이가 멈춘 사람 이름을 적어.','Don’t stop. Tae-sik writes down the name of anybody who does.')
+        O('이거 나눠 줘요. 우물가로 오라고 하고요.','Hand these out. Tell everybody to come to the well.'),
+        O('서지 말고 지나가면서 줘요. 태식이가 멈춘 사람 이름을 적어요.','Don’t stop. Tae-sik writes down the name of anybody who does.')
       ])
     },
     resume(ops){
@@ -178,7 +178,7 @@ const beats={...streets,
           taesik.path=null
           taesik.gaze=a
           ops.notice('Tae-sik wrote something down')
-          if(facts.written.length<2) ops.talk([K('봤어. 멈추지 말랬잖아.','He saw. She told you not to stop.')])
+          if(facts.written.length<2) ops.talk([K('태식이가 봤어. 멈추지 말랬잖아.','Tae-sik saw. She told you not to stop.')])
         }
         ops.save()
       }
@@ -544,7 +544,7 @@ const beats={...streets,
         facts.okbun=2
         daughter.path=null
         ops.talk([
-          O('놔! 저것들이 아버지를 밟았어!','Let go! They walked on him!'),
+          O('놔! 저것들이 아버지를 밟았어!','Let go! They trampled him!'),
           J('살아 계세요. 활자 챙겨서 여길 떠나래요.','He’s alive. He says get the type and get out of here.'),
           O('… 뛰어!','…Run!')
         ],true)
@@ -606,7 +606,7 @@ const beats={...streets,
       ])
       if(five && !six) ops.once('sixth',[
         K('다 갔다. 가자.','They’ve gone. Come on.'),
-        O('다섯 갔어. 여섯이었어.','That was five. There were six.')
+        O('다섯 갔어요. 여섯이었어요.','That was five. There were six.')
       ])
       return six && (p.d>56 || p.x>-3 && p.d>54)
     },
@@ -639,8 +639,8 @@ const beats={...streets,
         send(ops,'friend',[[lookout.x,lookout.d]],3.4)
         send(ops,'daughter',[[-22.4,79.8],[-24.9,79.7]],3.6)
         ops.talk([
-          O('활자 담아. 그게 있어야 또 찍어.','Pack the type. We can’t print again without it.'),
-          O('장부! 누가 몇 장 가져갔는지 다 적혀 있어.','The ledger! It says who took how many.')
+          O('활자 담아요. 그게 있어야 또 찍어요.','Pack the type. We can’t print again without it.'),
+          O('장부! 누가 몇 장 가져갔는지 다 적혀 있어요.','The ledger! It says who took how many.')
         ],true)
         ops.save()
       }
@@ -760,7 +760,7 @@ const beats={...streets,
       }
       if(!taesik.path?.length && !game.queue.length) ops.once('name',[
         F('名前は。','Name.'),
-        T('韓俊瑞。','Han Jun-seo.'),
+        T('カン・シュンズイ。','Han Jun-seo.'),
         F('知っているのか。','You know him?'),
         T('… 同じ学校でした。','…We were at school together.')
       ])
