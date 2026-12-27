@@ -1,6 +1,6 @@
 import {farewellSide,kneelBeside} from './coat.js'
 import {Battle} from './battle.js'
-import {Company} from './company.js'
+import {Company,followSpot} from './company.js'
 import {neighborhood,storyRoutines} from './residents.js'
 import {canSee,reachedPoint,routePastPlayer,withinReach} from './attention.js'
 import {patrol} from './patrol.js'
@@ -26,37 +26,6 @@ export const fencePost=point(-3.3,15.5)
 const signalRows=[7,14,21]
 const runnerRoute=[point(5.9,32),point(8.6,42.5)]
 
-// Let a companion look around and change position while the player waits.
-// Keep the next spot on the player's side of the walls and market stalls.
-function followSpot(game,person,x,d){
-  const {p,field,clock}=game
-  // Stop beside a waiting player and occasionally change footing. Keeping
-  // the same destination between changes avoids chasing a moving sine wave.
-  const waiting=person.waitNear
-  if(waiting && clock<waiting.until && distance(p,waiting)<.45 && p.speed<.5) return waiting.spot
-  const rng=person.followRandom??=random(Math.imul(person.seed,7919))
-  const resting=waiting && distance(p,waiting)<.45 && p.speed<.5
-  if(resting){
-    x+=rng()-.5
-    d+=Math.sign(d)*(rng()-.5)*1.2
-  }
-  const yaw=p.slide?game.slideAngle:game.lastDirection??0
-  const sin=Math.sin(yaw),cos=Math.cos(yaw)
-  let spot
-  // Follow the direction of travel, including strafing and doubling back.
-  // Try the shoulders and the opposite end of the lane before falling in.
-  for(const [side,ahead] of [[x,d],[-x,d],[x,0],[-x,0],[0,-d],[0,d]]){
-    const nearby=point(p.x+side*cos+ahead*sin,p.d-side*sin+ahead*cos)
-    if(field.open(nearby.x,nearby.d) && field.visible(p,nearby,.2,.2,.34)){
-      spot=nearby
-      break
-    }
-  }
-  spot??=point(p.x,p.d)
-  if(p.speed<.5) person.waitNear={x:p.x,d:p.d,spot,until:clock+2.7+2.8*rng()}
-  else person.waitNear=null
-  return spot
-}
 // Each family has a different courtyard and a place behind the lanterns.
 const crossings=[
   {x:-5.3,d:64,shelter:-4.5},
@@ -1740,6 +1709,7 @@ export class Mission extends Chapter {
       // of a chapter need to finish before switching scenes.
       const next=this.chapter.steps[this.stage+1]
       const moving=next && !this.locked && !this.readingPacket && !unhurried.has(this.objective.event) &&
+        !(this.ops && next.live && this.ops.plan.beats[next.event]?.from) &&
         (this.objective.event!=='crackdown'||this.panic!==undefined)
       if(!moving && this.queue.length) return
       if(this.objective.event==='door') this.emit('door')
@@ -1762,7 +1732,7 @@ export class Mission extends Chapter {
   }
   get farewellSide(){return this.farewell && farewellSide(this)}
   get locked(){
-    return !!this.lesson||!!this.chalkPending||this.sit||this.complete&&(['road','goodbye'].includes(this.objective?.event)||
+    return !!this.ops?.cutting||!!this.lesson||!!this.chalkPending||this.sit||this.complete&&(['road','goodbye'].includes(this.objective?.event)||
       this.objective?.event==='rest' && (!this.destination || this.wait>0) ||
       this.atBreakfast && (this.wait>0 || this.queue.length>1) ||
       this.index===3&&['meal','pouch','bury'].includes(this.objective?.event)&&this.wait>0)

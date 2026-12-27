@@ -51,7 +51,14 @@ function noise(seed,scale=1){
 }
 // Keep the dome in the scene even while its panorama is in flight. A flat
 // clear colour behind fully fogged scenery would outline every distant roof.
-function sky(index,scene,evening){
+// Later hours of the same day. light scales the sun and sky, and exposure
+// moves to the grade the last lesson was lit for.
+const hours={
+  dusk:{fog:0x626878,sun:0xffb482,light:1},
+  night:{fog:0x0b0e17,sun:0x8ea6d8,light:.13},
+  dawn:{fog:0x59637a,sun:0xc7cfe6,light:.36}
+}
+function sky(index,scene,evening,dim){
   const sphere=new T.SphereGeometry(175,96,48,Math.PI/2)
   const uv=sphere.attributes.uv
   for(let i=0;i<uv.count;i++) uv.setY(i,Math.max(0,2*uv.getY(i)-1))
@@ -70,11 +77,11 @@ function sky(index,scene,evening){
   }
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
-      panorama,evening,zenith:{value:scene.background},mist:{value:scene.fog.color}
+      panorama,evening,dim,zenith:{value:scene.background},mist:{value:scene.fog.color}
     })
     shader.fragmentShader=`
       uniform vec3 zenith,mist;
-      uniform float panorama;
+      uniform float panorama,dim;
       uniform bool evening;
     `+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
@@ -87,7 +94,7 @@ function sky(index,scene,evening){
         float glow=exp(-dot(offset,offset));
         skyColor*=vec3(.49,.55,.68);
         skyColor+=vec3(.24,.091,.035)*glow*smoothstep(.05,.22,height);
-        skyColor=mix(mist,skyColor,smoothstep(.045,.17,height));
+        skyColor=mix(mist,skyColor*dim,smoothstep(.045,.17,height));
       }
       diffuseColor.rgb=skyColor;
     `)
@@ -1367,6 +1374,7 @@ export class Art {
     this.signs=[]
     this.wind={value:0}
     this.evening={value:false}
+    this.dim={value:1}
     this.batches={}
     this.grass={positions:[],colors:[],indices:[]}
     this.bladeTint=new T.Color()
@@ -1541,7 +1549,7 @@ export class Art {
     floor.receiveShadow=true
     scene.add(floor)
     if(index!==2){
-      this.sky=sky(index,scene,this.evening)
+      this.sky=sky(index,scene,this.evening,this.dim)
       scene.add(this.sky)
       this.road()
     }
@@ -1571,6 +1579,7 @@ export class Art {
       const bounce=new T.PointLight(0xffe1bd,11.5,7)
       bounce.position.set(-.55,2.29,-.33)
       scene.add(bounce)
+      this.bounce=bounce
     }
     this.quality=quality
     // Directional skylight measured from the panorama. Shaded walls pick up
@@ -1583,7 +1592,7 @@ export class Art {
     // Low and the first-person hands read the chapter grade from here.
     scene.userData.air={clock:0,evening:false,sunlight:1}
     scene.onBeforeRender=renderer=>{
-      renderer.toneMappingExposure=(index===6&&this.evening.value?7:index)+.5
+      renderer.toneMappingExposure=(this.evening.value?7:index)+.5
     }
   }
   road(){
@@ -2499,18 +2508,31 @@ export class Art {
   get skyReady(){
     return !this.sky || !!this.sky.material.map.image
   }
-  animate(t,p,dt,clock,evening=false){
-    if(this.evening.value!==evening){
-      this.evening.value=evening
-      this.scene.fog.color.setHex(evening?0x626878:looks[this.index][2])
-      this.sun.color.setHex(evening?0xffb482:looks[this.index][4])
-    }
+  setHour(hour){
+    const look=hours[hour]
+    this.hour=hour
+    this.evening.value=!!look
+    this.dim.value=look?.light??1
+    this.scene.fog.color.setHex(look?look.fog:looks[this.index][2])
+    this.sun.color.setHex(look?look.sun:looks[this.index][4])
+    this.ambient??=[]
+    if(!this.ambient.length) this.scene.traverse(light=>{
+      if(light.isLight && light!==this.sun && !light.isPointLight) this.ambient.push([light,light.intensity])
+    })
+    for(const [light,strength] of this.ambient) light.intensity=strength*this.dim.value
+    if(this.bounce) this.bounce.intensity=hour==='night'||hour==='dawn'?0:11.5
+    this.brightness??=this.scene.environmentIntensity
+    this.scene.environmentIntensity=this.brightness*this.dim.value
+  }
+  animate(t,p,dt,clock,hour=null){
+    if(this.hour!==hour) this.setHour(hour)
+    const evening=this.evening.value
     this.ripple.value=t
     this.screenReflections.value=this.quality>0
     this.wetness.value=rainfall(this.index,clock)
     // Breaks in the cloud cross the pass slowly enough to read as weather.
     const sunlight=this.index===5?.86+.3*Math.sin(clock*.11+.6)+.12*Math.sin(clock*.047):1
-    this.sun.intensity=looks[this.index][6]*(1-.28*this.wetness.value)*sunlight
+    this.sun.intensity=looks[this.index][6]*(1-.28*this.wetness.value)*sunlight*this.dim.value
     Object.assign(this.scene.userData.air,{clock:t,evening,sunlight:sunlight*(1-.3*this.wetness.value)})
     if(this.blades) this.blades.visible=Math.abs(p.x)<40 && p.d>-45 && p.d<120 && (this.quality>0||p.d>2)
     // District visibility depends only on position and quality. Revisit

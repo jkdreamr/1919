@@ -5,6 +5,7 @@ import {bearing,clamp,distance} from '../../src/field.js'
 import {inView} from '../../src/arrivals.js'
 
 const taps={KeyZ:g=>g.requestCover(),KeyX:g=>g.directFire(),KeyV:g=>g.rally(false),KeyH:g=>g.rally(true),KeyB:g=>g.flankTarget(),
+  Digit1:g=>g.ops?.answer(0),Digit2:g=>g.ops?.answer(1),Digit3:g=>g.ops?.answer(2),
   KeyR:g=>g.reloadKey(),KeyQ:g=>g.switch(),KeyE:g=>g.interact?.(),
   KeyF:g=>{if(!g.front && (g.queue.length || g.complete && g.wait>0)) g.skip?.()}}
 
@@ -38,6 +39,8 @@ export class Pilot {
     const {game}=this,seen=this.shown,now=new Map()
     for(const a of game.people) if(!a.hidden) now.set(a,{x:a.x,d:a.d})
     this.shown=now
+    // Nobody sees who moves while the screen is black.
+    if(game.ops?.black) return
     // What was there when the scene opened was simply there.
     if(!seen || this.time<.5) return
     const watched=spot=>Math.abs(Math.atan2(Math.sin(bearing(game.p,spot)-game.p.yaw),Math.cos(bearing(game.p,spot)-game.p.yaw)))<.95 &&

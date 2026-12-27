@@ -1127,7 +1127,9 @@ function hud(dt){
   }
   if(!action && !waiting && !game.reload && !p.jump && !p.slide && p.crouch<.1 && game.vaultLanding(p.yaw)) action='Space  ·  Vault'
   if(game.choosing) action='Send the courier\n[1]  Find Father        [2]  Tell Min-jae’s mother'
-  $('action').classList.toggle('choice',!!game.choosing)
+  const asking=game.ops?.asking
+  if(asking) action='Answer\n'+asking.options.map(([label],i)=>'['+(i+1)+']  '+label).join('        ')
+  $('action').classList.toggle('choice',!!(game.choosing || asking))
   const actionNode=$('action')
   if(actionNode.dataset.prompt!==action){
     actionNode.dataset.prompt=action
@@ -1231,6 +1233,7 @@ document.addEventListener('keydown',e=>{
   }
   if(mode!=='play') return
   keys.add(e.code)
+  if(game.ops?.asking && e.code.startsWith('Digit')) return game.ops.answer(Number(e.code.at(-1))-1)
   if(game.choosing){
     if(e.code==='Digit1') game.sendCourier('father')
     if(e.code==='Digit2') game.sendCourier('minjae')
