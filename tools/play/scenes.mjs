@@ -67,6 +67,142 @@ export const scenes={
   }}
 }
 
+// A person moved by hand. walk() keeps feet honest by really covering ground.
+async function company(game){
+  const {person}=await import('/src/battle.js')
+  const add=(role,x,d,yaw=0,props={})=>{
+    const a={...person(role,at.x+x,at.d+d,props.side??1),yaw,scan:0,seed:4000+game.people.length*13,...props}
+    game.people.push(a)
+    return a
+  }
+  const walk=(a,dx,dd,dt)=>{
+    a.x+=dx*dt
+    a.d+=dd*dt
+    a.walk=Math.hypot(dx,dd)
+  }
+  return {add,walk}
+}
+const one=(role,props,times,range=1.9,extra)=>({width:640,height:480,async setup({game}){
+  const {add}=await company(game)
+  const a=add(role,0,2,Math.PI,{side:0,...props})
+  if(extra) extra(add,a)
+  return {cameras:around(at.x,at.d+1.8,range,1.35,.62),times}
+}})
+
+Object.assign(scenes,{
+  drag:{width:640,height:480,async setup({game}){
+    const {add,walk}=await company(game)
+    const wounded=add('scout',0,2,0,{hp:40,down:1,wound:1})
+    const carrier=add('fighter',0,.65,0)
+    Object.assign(carrier,{dragging:wounded})
+    wounded.draggedBy=carrier
+    return {
+      tick(dt,t){
+        const moving=t<2.6
+        carrier.ducking=moving?.12:1
+        carrier.duck=carrier.ducking*.96
+        // Down the map and slowly off to one side, as a path would go.
+        walk(carrier,moving?.3:0,moving?-1.12:0,dt)
+        const gap=Math.hypot(wounded.x-carrier.x,wounded.d-carrier.d)
+        if(gap>1.35){
+          wounded.x+=(carrier.x-wounded.x)*(gap-1.35)/gap
+          wounded.d+=(carrier.d-wounded.d)*(gap-1.35)/gap
+        }
+        wounded.yaw=Math.atan2(wounded.x-carrier.x,wounded.d-carrier.d)
+        carrier.yaw=wounded.yaw+Math.PI
+        const c=around((carrier.x+wounded.x)/2,(carrier.d+wounded.d)/2,2.1,1.35,.5)
+        c.forEach((camera,i)=>this.cameras[i].splice(0,6,...camera))
+      },
+      cameras:around(at.x,at.d+1.3,2.1,1.35,.5),times:[1.9,2.25,2.5,4]
+    }
+  }},
+  carry:{width:640,height:480,async setup({game}){
+    const {add,walk}=await company(game)
+    const wounded=add('scout',0,0,0,{hp:40,wound:1,duck:.12})
+    const a=add('fighter',.5,-.06),b=add('mentor',-.5,-.06)
+    wounded.carriedBy=[a,b]
+    for(const [i,who] of [a,b].entries()) Object.assign(who,{carrying:wounded,carrySide:i?-1:1})
+    return {
+      tick(dt,t){
+        for(const who of [wounded,a,b]) walk(who,0,t<2.6?1.98:0,dt)
+        around(wounded.x,wounded.d,2.3,1.4,.9).forEach((camera,i)=>this.cameras[i].splice(0,6,...camera))
+      },
+      cameras:around(at.x,at.d,2.3,1.4,.9),times:[2.1,2.35,3.6]
+    }
+  }},
+  haul:{width:960,height:540,async setup({game,field}){
+    const {add}=await company(game)
+    const {p}=game
+    const wounded=add('scout',-.5,-.1,0,{hp:40,wound:1,duck:.12}),friend=add('fighter',-1.02,-.16)
+    game.kind='long'
+    return {held:true,
+      tick(dt,t){
+        const on=t>.5 && t<3
+        if(on && !wounded.carriedBy) Object.assign(wounded,{carriedBy:[p,friend]}),Object.assign(friend,{carrying:wounded,carrySide:-1}),game.hauling=wounded
+        if(!on && t>3) wounded.carriedBy=friend.carrying=game.hauling=null
+        const speed=on?1.98:0
+        Object.assign(p,{x:at.x,d:at.d+Math.max(0,Math.min(t,3)-.5)*1.98,y:1.57,yaw:0,pitch:-.12,aim:0,speed,walk:speed?.8:0,sprint:0})
+        p.pace+=dt*speed*3.1
+        for(const [who,x,d] of [[wounded,-.5,-.1],[friend,-1.02,-.16]]){
+          who.x=p.x+x
+          who.d=p.d+d
+          who.walk=speed
+        }
+      },
+      cameras:[[0,0,0,0,0,0]],times:[.45,.85,1.6,1.9,2.4,3.3]
+    }
+  }},
+  tend:one('fighter',{pose:'tend',side:1},[1,1.6],2,(add,a)=>add('scout',.1,.55,Math.PI/2+.3,{hp:40,down:1,wound:1})),
+  grieve:one('friend',{pose:'grieve'},[1.6,4],2,(add,a)=>add('lee',.55,1.3,Math.PI/2,{hp:0,down:1})),
+  wave:one('fighter',{pose:'wave',side:1},[1.1,1.35]),
+  // Every prop on the ground, in rows, as a chapter would leave them.
+  props:{width:960,height:540,async setup({field}){
+    const {propKinds}=await import('/src/props.js')
+    const rows=[['chalk','rope','letter','handbill','packet','roster','slate'],['bowl','rice','jacket','basket','jar','desk','sack'],
+      ['cauldron','kettle','post','knot','cord','hammer','axe']]
+    field.props=rows.flatMap((row,j)=>row.map((kind,i)=>({kind,x:at.x+(i-3)*(j===2?.72:.42),d:at.d+1.1+j*.85,y:kind==='knot'?.3:0,yaw:Math.PI})))
+    const {x,d}=at
+    return {report:()=>propKinds,cameras:[[x-.75,d+.45,.62,x-.75,d+1.15,.05],[x+.75,d+.45,.62,x+.75,d+1.15,.05],[x-.7,d+1.2,.8,x-.7,d+2,.05],[x+.7,d+1.2,.8,x+.7,d+2,.05],[x,d+1.6,1.15,x,d+2.9,.3]],times:[.1]}
+  }},
+  // The same things held up in first person, one after the other.
+  hold:{width:960,height:540,async setup({game}){
+    const {p}=game
+    const kinds=['jar','lantern','rice','rope','jacket','sack']
+    game.kind=''
+    return {held:true,
+      tick(dt,t){
+        game.held=kinds[Math.min(kinds.length-1,Math.floor(t))]
+        Object.assign(p,{x:at.x,d:at.d,y:1.57,yaw:0,pitch:-.08,aim:0,speed:0,walk:0,sprint:0})
+      },
+      cameras:[[0,0,0,0,0,0]],times:kinds.map((_,i)=>i+.95)
+    }
+  }},
+  // Nine people at work, close enough to compare.
+  work:{width:960,height:540,async setup({game}){
+    const {add,walk}=await company(game)
+    const jobs=[['woman','cook'],['man','stir'],['mother','wash'],['mentor','write'],['man','hammer'],['friend','peel'],['fighter','warm'],['scout','sleep']]
+    const people=jobs.map(([role,pose],i)=>add(role,(i%4-1.5)*1.9,2+Math.floor(i/4)*2.2,Math.PI+.35*((i%4)-1.5)*-.6,{side:0,pose}))
+    const porter=add('man',-3.2,3,Math.PI/2,{side:0,pose:'carry'})
+    const {x,d}=at
+    return {tick(dt){walk(porter,1.1,0,dt)},people,
+      cameras:[[x-1.9,d-.4,1.35,x-1.9,d+2,.6],[x+1.9,d-.4,1.35,x+1.9,d+2,.6],[x-1.9,d+1.9,1.4,x-1.9,d+4.2,.55],[x+1.9,d+1.9,1.4,x+1.9,d+4.2,.55],[x-4.6,d+1.4,1.3,x-1.2,d+2.3,.6]],
+      times:[2.2,2.75]}
+  }},
+  // Three coats on sticks: from the enemy's side, from close by, and going down.
+  coats:{width:960,height:540,async setup({game,view}){
+    const {add}=await company(game)
+    const people=[-1.7,0,1.7].map((x,i)=>add('ally',x,3,Math.PI+[.2,-.5,.45][i],{side:0,key:'coat'+i,dummy:true,fixed:true}))
+    const {x,d}=at
+    let shot=0
+    return {people,cameras:[[x,d-.3,1.5,x,d+3,1],[x+3.1,d+1.4,1.45,x,d+3,.9],[x,d-22,1.6,x,d+3,1.1]],times:[.5,2.3,2.62,3.1,4],
+      tick(dt,clock){
+        if(clock>1.4 && clock<2 && clock>shot) shot=clock+.2,people.forEach(a=>view.effect('hit',a))
+        if(clock>2.1) people.forEach(a=>{a.hp=0})
+      }}
+  }},
+  bound:one('scout',{pose:'bound',side:1},[1.2,6.9])
+})
+
 export async function stage(name,{game,view}){
   const {field,p}=game
   let best=Infinity
