@@ -8,7 +8,7 @@ import {spaceActors} from './spacing.js'
 import {Lesson} from './lesson.js'
 import {chapters,courier,stageOf,stepOf} from './story.js'
 import {scatter} from './flight.js'
-import recordings from './voiceMap.json' with {type:'json'}
+import {takeOf} from './takes.js'
 import {distance,point,random,bearing,clamp} from './field.js'
 import {alarmBell,corridorLamps} from './world.js'
 import {Operations} from './operations.js'
@@ -140,7 +140,7 @@ export class Chapter extends Battle {
     if(this.loadingVoice && this.voiceWait<1.5) this.voiceWait+=dt
     else this.lineTime+=dt
     const [,original,line]=this.queue[0].split('|')
-    const length=recordings[original]?.[1]||0
+    const length=takeOf(this.queue[0])?.[1]||0
     const pause=original.endsWith('…')?.48:original.endsWith('?')?.06:.12
     // A line without a recording stays up for as long as it takes to say.
     const spoken=original.replace(/[^\p{L}\p{N}]/gu,'').length*.17
