@@ -85,6 +85,12 @@ export class Mountains extends Chapter {
       this.evacuating=save.evacuees.map(i=>this.people[i])
       this.stations=save.stations.map(i=>this.people[i])
       this.restoreBarrier()
+      // Rebuild routes against the restored barricade while loading. Several
+      // squads can otherwise start long path searches on the first input.
+      for(const actor of this.people){
+        const goal=actor.dest || actor.guardPoint
+        if(actor.hp && goal) field.route(actor,goal)
+      }
       if(this.stage>=9) this.kind=''
       if(this.stage<9) this.coverFire(6)
     }else{

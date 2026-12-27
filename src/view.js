@@ -979,6 +979,13 @@ export class View {
       // need its first upload on the handoff frame.
       if(game.front?.steps.some(step=>step.trail)) this.trail=relayTrail(this.scene,game.front.steps)
       const reserves=[...this.reserves.values()].flatMap(group=>[...group.values()])
+      // The distant evacuee has no skirt shader. Submit a close-up rig
+      // as well, before the column reaches the bridge.
+      if(game.mountain){
+        const woman=game.people.find(a=>a.role==='woman' && a.hp)
+        const model=woman && this.preparedModels.get(woman.seed)
+        if(model) reserves.push(model)
+      }
       for(const obj of reserves) obj.visible=true
       try{
         this.render(game,time,0)
@@ -1154,7 +1161,9 @@ export class View {
     for(const a of [...game.people,...game.locals]){
       const x=a.x-p.x,d=a.d-p.d
       const range=Math.hypot(x,d)
-      const inView=range<shadowRadius || x*forwardX+d*forwardD>range*cone-2
+      // Include both banks during loading. The first turn at a bridge
+      // checkpoint can bring a whole column into view at once.
+      const inView=(game.mountain && this.warmBattle) || range<shadowRadius || x*forwardX+d*forwardD>range*cone-2
       // Stay inside the closest separation allowed by spaceActors, including
       // shoulder-supported fighters passing the player on the mountain road.
       const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=.59||!a.hp||a.side<0||a===game.tags.lee&&game.farewellSide)

@@ -417,15 +417,17 @@ function event(name,a,b){
   if(name==='blood'||name==='nightfall') return
   const p=game?.p
   const pan=p&&a&&a!==p?Math.sin(bearing(p,a)-p.yaw):0
-  const metres=p&&a?distance(p,a):0
+  // A hit lands on Jun-seo. Keep the direction of the incoming shot,
+  // but do not attenuate his own injury by the distance to the shooter.
+  const metres=p&&a&&name!=='hurt'?distance(p,a):0
   const gain=clamp(12/(metres+3),.24,1)
   // The arrest impact lands on the first syllable of the officer's order.
   const arrest=name==='hurt' && !a && game?.objective?.event==='arrest'
   const effect=name==='impact' && b?.surface?'impact-'+b.surface:name
   const openBolt=game?.kind==='long' && game.ammo.long===0
-  const flight=name==='nearMiss' && b?distance(a,b)/720:b?.flight??0
+  const flight=name==='nearMiss' && b?distance(a,b)/720:b?.flight??a?.flight??0
   sound.play(effect,pan,arrest?.22:gain,openBolt,metres,flight)
-  if(name==='fall'&&Math.random()<.18) sound.play('call',pan,.24*gain)
+  if(name==='fall'&&Math.random()<.18) sound.play('call',pan,.24*gain,false,metres,flight)
 }
 function formatTime(t){
   return Math.floor(t/60)+'∶'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10)%10

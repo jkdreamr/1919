@@ -1466,11 +1466,12 @@ export class Sound {
   play(name, pan = 0, gain = 1, openBolt = false, metres = 0, flight = 0) {
     if (!this.mix || this.stopped || gain <= 0 || !this.levels[2]) return
     if (this.voices[name]) {
+      const onset = this.ctx.currentTime + flight + metres / 343
       const source = this.ctx.createBufferSource()
       source.buffer = this.voices[name]
-      const voice = new Voice(this.mix, this.mix.effects, this.ctx.currentTime, pan, gain * .62, .8)
+      const voice = new Voice(this.mix, this.mix.effects, onset, pan, gain * .62, .8)
       source.connect(voice.input)
-      this.mix.run(source, this.ctx.currentTime, source.buffer.duration)
+      this.mix.run(source, onset, source.buffer.duration)
       return
     }
     // Reserve room for player feedback, even under a dense volley.
