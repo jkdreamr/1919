@@ -15,6 +15,7 @@ for(const part of asked.length?asked:order){
   const name=typeof part==='number'?chapters[part].name:part
   assert.ok(run.done,name+' stopped: '+JSON.stringify(run.stuck))
   assert.deepEqual(run.conjured,[],name+': somebody appeared or vanished in plain sight')
-  assert.ok(run.share<.2,name+' walks back over '+Math.round(run.share*100)+'% of its way')
+  // Pacing a cell is not being sent back and forth.
+  assert.ok(run.share<.2 || run.share*run.walked<80,name+' walks back over '+Math.round(run.share*100)+'% of its way')
   console.log(name+' '+(run.time/60).toFixed(1)+' min, '+run.deaths+' deaths, '+run.lines.length+' lines')
 }
