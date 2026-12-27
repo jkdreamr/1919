@@ -84,7 +84,7 @@ export const actNoodles=choices=>`(g,b)=>{
       plan.face=plan.go
       if(facts.stuck){
         plan.face={...ops.barrow,y:1}
-        if((will.quick || (facts.cue?.gate??0)>=6 && !talking) && a?.id==='heave') plan.interact=!ops.spent
+        if((will.quick || (facts.cue?.gate??0)>=5 && !talking) && a?.id==='heave') plan.interact=!ops.spent
         return false
       }
       if(a?.id==='set' && (Math.abs(p.d-pitches[will.pitch].d)<1.7 || p.d>pitches[will.pitch].d)) press()
@@ -101,7 +101,7 @@ export const actNoodles=choices=>`(g,b)=>{
     if(!facts.tuned && ops.kitchen.list?.length && (facts.cue?.tune??0)<4 && a?.id!=='chop') return tidy(),false
     if(!facts.tuned && a?.id===undefined && (facts.chops??0)>=6){
       // Long, short, long, short, long, long.
-      if(ops.knocks && !talking && (facts.cue?.tune??0)>=7){
+      if(ops.knocks && !talking && (facts.cue?.tune??0)>=6){
         const clumsy=will.clumsy && !facts.tries
         if(b.tapAt===undefined || g.clock-b.tapAt>6) b.tapAt=g.clock+.4
         const t=g.clock-b.tapAt,beats=clumsy?[[0,.1],[.5,.6]]:[[0,.4],[.65,.75],[1,1.4],[1.65,1.75],[2,2.4],[2.8,3.2]]
@@ -202,7 +202,7 @@ export const actNoodles=choices=>`(g,b)=>{
       if(a?.id==='serve') press()
       return false
     }
-    if(!facts.laid && (facts.cue?.ox??0)<13){
+    if(!facts.laid && (facts.cue?.ox??0)<12){
       plan.go=null
       potter('wipe')
       return false
