@@ -20,6 +20,7 @@ import {MountainStage} from './mountainStage.js'
 import {fencePost} from './places.js'
 import {handProps,holdOf,propArt} from './props.js'
 import {Scarecrows} from './scarecrow.js'
+import {HollowArt} from './hollowArt.js'
 import {NightCamp,moment} from './nightCamp.js'
 import {Lesson} from './lesson.js'
 import {burst,objectArt} from './objectArt.js'
@@ -476,7 +477,7 @@ export class View {
     this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
     this.small=propArt(this.scene,this.art,this.field)
     this.scarecrows=new Scarecrows(this.scene)
-    this.camp=null
+    this.camp=this.hollow=null
     this.kneel=0
     this.lastShadow=-Infinity
     this.nature=this.field.districts?countrysideLife(this.scene,index,this.art.wind,this.tex):null
@@ -1016,6 +1017,7 @@ export class View {
   // people carrying one, so that the number of lights never changes.
   carryLight(game,dt){
     if(game.index===7) (this.camp??=new NightCamp(this.scene,this.art,this.field)).sync(game,dt,this.options.still)
+    if(this.field.hollow) (this.hollow??=new HollowArt(this.scene,this.art,this.field,this.tex)).sync(game,dt,this.options.still)
     const light=this.props?.lights.at(-1)
     if(!light) return
     const {p}=game,mine=this.motion?.holding==='lantern'?this.motion.lift??0:0
@@ -1027,7 +1029,7 @@ export class View {
       light.position.set(p.x+x*Math.cos(p.yaw)+z*Math.sin(p.yaw),this.field.ground(p)+p.y-.38-.25*(1-mine),-(p.d-x*Math.sin(p.yaw)+z*Math.cos(p.yaw)))
       light.intensity=15*mine*beat
     }else if(!light.intensity){
-      const lamp=this.camp?.nearest(p)
+      const lamp=this.hollow?.nearest(p)??this.camp?.nearest(p)
       if(!lamp || lamp.range>30) return
       light.position.set(lamp.x,this.field.ground(lamp)+lamp.y,-lamp.d)
       light.intensity=11*lamp.power*beat

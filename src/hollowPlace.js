@@ -40,11 +40,20 @@ export const across=[
 export const doors=[['granDoor',hollow.granDoor],['potDoor',hollow.potDoor],['wedDoor',hollow.wedDoor],['dolDoor',hollow.dolDoor],
   ['farmDoor',hollow.farmDoor],['birthDoor',hollow.birthDoor]]
 
+// Roofs, in the order in which the men with the oil get to them.
+const roofs=[[8.4,-122],[-8.6,-123],[-9.2,-111.6],[8.8,-108.2],[-9.6,-101],[8.6,-97.8],[9,-86.8],[-9.4,-79],[8.8,-74.8],[-9.2,-66.4],[10.2,-66.6]]
+export const lamps={wed:{x:8.6,d:-96.2,y:.95},farm:{x:7.9,d:-73.5,y:.95}}
+
 export function springHollow(field,art){
   const kit=homestead(field,art,{seed:411})
   const {house,wall,jar,tree,boulder,timber,tone,rng}=kit
   const shape=(...args)=>art?.shape(...args)
   field.hollow={fires:[],doors:{}}
+  for(const [i,[x,d]] of roofs.entries()){
+    const source={x:x+(i%3-1)*.8,d:d+(i%2?.7:-.7),y:3.1,size:2.6,lit:false}
+    field.hollow.fires.push(source)
+    art?.fires.push(source)
+  }
 
   // --- Trodden earth ---
   const path=(x1,d1,x2,d2,w=3.4)=>{
@@ -56,17 +65,17 @@ export function springHollow(field,art){
   path(-1,-90,-8.6,-91.4,1.8)
 
   // --- The player's side of the lane ---
-  const gran=house({x:8.4,d:-122,w:7.2,l:5.6,yaw:west,room:true,gap:1.7})
-  const potter=house({x:8.8,d:-108.2,w:6.6,l:5.6,yaw:west,room:true,gap:1.7})
-  const wed=house({x:8.6,d:-97.8,w:6.4,l:5.4,yaw:west,room:true,gap:1.7})
-  const dol=house({x:9,d:-86.8,w:6,l:5.2,yaw:west,room:true,gap:1.7})
-  const farm=house({x:8.8,d:-74.8,w:6.6,l:5.4,yaw:west,room:true,gap:1.7})
+  const gran=house({x:8.4,d:-122,w:7.2,l:5.6,yaw:west,room:true,sill:true,gap:1.7})
+  const potter=house({x:8.8,d:-108.2,w:6.6,l:5.6,yaw:west,room:true,sill:true,gap:1.7})
+  const wed=house({x:8.6,d:-97.8,w:6.4,l:5.4,yaw:west,room:true,sill:true,gap:1.7})
+  const dol=house({x:9,d:-86.8,w:6,l:5.2,yaw:west,room:true,sill:true,gap:1.7})
+  const farm=house({x:8.8,d:-74.8,w:6.6,l:5.4,yaw:west,room:true,sill:true,gap:1.7})
   // --- The other side. Dong-wook's, and the house with the rope across it ---
   for(const [x,d,w,yaw] of [[-8.6,-123,6.8,east],[-9.2,-111.6,7,east],[-9.6,-101,6.6,east],[-9.2,-66.4,6.8,east],[10.2,-66.6,6.4,west]]){
     house({x,d,w,l:5.4,yaw})
     step(x+(yaw>0?3.6:-3.6),d,yaw)
   }
-  const birth=house({x:-9.4,d:-79,w:7,l:5.6,yaw:east,room:true,gap:1.7})
+  const birth=house({x:-9.4,d:-79,w:7,l:5.6,yaw:east,room:true,sill:true,gap:1.7})
   for(const [id,{x,d}] of doors){
     field.hollow.doors[id]={x,d}
     step(x+(x>0?-.62:.62),d,x>0?west:east)
@@ -113,6 +122,7 @@ export function springHollow(field,art){
 
   // --- The newly-weds: a red chest, one pillow long enough for two ---
   room(wed,{quilts:3,chest:1,red:true})
+  lampstand(lamps.wed)
   for(const [x,d,s] of [[4.7,-93.6,.9],[5.5,-93.4,.7]]) jar(x,d,s)
 
   // --- Dol and his mother ---
@@ -120,12 +130,13 @@ export function springHollow(field,art){
   for(let i=0;i<5;i++) shape('rock',4.6,.06,-84.7+i*.21,.13,.09,.11,0x8f897d,i)
 
   // --- The farmer. The only light in the village is his ---
-  room(farm,{quilts:1,lamp:true})
+  room(farm,{quilts:1})
+  lampstand(lamps.farm)
   coop(7.6,-79)
   for(let i=0;i<9;i++) shape('stalk',7.6+.07*(i%3),.34+.09*(i%2),-72.1+i*.09,.1,.7,.08,tone.straw,i,.2,.4)
 
   // --- The house with the rope across its gate ---
-  room(birth,{quilts:4,low:true,warm:true})
+  room(birth,{quilts:4,low:true})
   for(const d of [-80.4,-77.6]){
     shape('pole',-3.2,1.05,d,.17,2.1,.17,0x6b4c33)
     field.block(-3.2,d,.24,.24,2.1,false,'wood')
@@ -154,9 +165,9 @@ export function springHollow(field,art){
   function step(x,d){
     shape('foundation',x,.09,d,.62,.2,1.3,tone.stone)
   }
-  function room({put},{quilts=2,chest,red,shelves,low,lamp}){
+  function room({put},{quilts=2,chest,red,shelves,low}){
     // Heated floor under oiled paper, bedding along the back wall.
-    put('mat',0,.034,-.3,4.6,3.6,1,0xc3a36b,0,0)
+    put('mat',0,.034,-.3,4.6,3.6,1,0xc3a36b,-Math.PI/2)
     put('timber',-1.9,.24,-1.9,1.8,.44,.8,red?0x8a3128:0x6d4830)
     for(let i=0;i<quilts;i++) put('quilt',-1.9,.53+i*.13,-1.9,1.5,.16,.76,[0x8f4b46,0xb4a07a,0x46616c,0xa9774a][i%4])
     if(chest){
@@ -169,10 +180,11 @@ export function springHollow(field,art){
     }
     // Yesterday’s bedding is still on the floor.
     if(low) put('quilt',.5,.1,-.7,1.3,.14,1.9,0x9aa0a0)
-    if(lamp){
-      put('pole',1.5,.4,-.9,.05,.8,.05,0x3c2f27)
-      put('bowl',1.5,.8,-.9,.16,.07,.16,0x3c2f27)
-    }
+  }
+  function lampstand({x,d,y}){
+    shape('pole',x,y/2-.06,d,.05,y-.12,.05,0x3c2f27)
+    shape('bowl',x,y-.12,d,.17,.07,.17,0x3c2f27)
+    shape('foundation',x,.03,d,.26,.05,.26,0x3c2f27)
   }
   function spring(x,d){
     field.block(x,d,2.1,2.1,.5,true)
