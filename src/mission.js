@@ -7,6 +7,7 @@ import {patrol} from './patrol.js'
 import {spaceActors} from './spacing.js'
 import {Lesson} from './lesson.js'
 import {chapters,courier,stageOf,stepOf} from './story.js'
+import {scatter} from './flight.js'
 import recordings from './voiceMap.json' with {type:'json'}
 import {distance,point,random,bearing,clamp} from './field.js'
 import {alarmBell,corridorLamps} from './world.js'
@@ -505,6 +506,8 @@ export class Mission extends Chapter {
       this.unfoldAt=this.clock
       this.emit('paper')
     }
+    // Min-jae has seen the rifles come up. The volley follows his shout.
+    if(event==='crackdown' && remaining===1) this.event('panic',false)
   }
   activate(){
     this.complete=false
@@ -884,13 +887,13 @@ export class Mission extends Chapter {
             play('blood',a)
             play('fall',a)
             a.marked=!restore
-          }else this.shelterMarcher(i,restore)
+          }
         }
+        scatter(this.ops,restore)
         fall(t.printer,restore)
         play('blood',t.printer)
         play('fall',t.printer)
         t.printer.marked=!restore
-        move(t.friend,-.52,51,4)
         // The line sweeps into the crowd, leaving the road behind it open.
         for(const [i,[x,d]] of [[-2,31],[-1,31],[-2.7,36],[-1.6,40],[2.8,44.5]].entries()) move(t['guard'+i],x,d)
         this.company.scatter(restore)
@@ -989,10 +992,11 @@ export class Mission extends Chapter {
     if(!restore) this.emit('fall',guard)
   }
   shelterMarcher(i,restore){
-    const column=i%4
-    const x=(column<2?-1:1)*(1.52+column%2*1.08)
-    this.seekShelter(this.crowd[i],x,.3+Math.floor(i/4)*1.02,restore)
-    this.crowd[i].wave=0
+    // Off the road altogether, down the nearest gap between the houses.
+    const a=this.crowd[i],side=Math.sign(a.x)||1
+    const gap=a.d<12?7.4:a.d<21?16.5:25.5
+    this.seekShelter(a,side*(9.6+i%3*.7),gap+(i%2?.4:-.4),restore)
+    a.wave=0
   }
   seekShelter(person,x,d,restore){
     const spot=this.field.nearest(x,d)

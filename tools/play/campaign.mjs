@@ -52,7 +52,7 @@ const borrowed=text=>{
   }
 }
 const hands={0:hurry=>borrowed(villager({hurry})),1:hurry=>borrowed(marcher({hurry})),2:()=>listener(),3:()=>listener(),4:()=>(0,eval)(valleyHands()),6:()=>finalPlayer({patient:true}),8:()=>finalPlayer({patient:true}),
-  7:()=>borrowed(nightHands('careful')),9:()=>borrowed(actRiver({})),10:()=>borrowed(actNoodles({}))}
+  7:()=>borrowed(nightHands('careful')),9:hurry=>borrowed(actRiver({listen:!hurry})),10:hurry=>borrowed(actNoodles({listen:!hurry}))}
 
 export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance',hurry=false,limit=2700,patience=100,tell,look}={}){
   Math.random=random(seed*977)
@@ -100,7 +100,7 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
         g.difficulty=difficulty
         return g
       }
-      const bot=new Visit(make(),{seed,skill,hurry,listen:part<2,choose:hurry && ![0,1,7].includes(part)?undefined:hands[part]?.(hurry)})
+      const bot=new Visit(make(),{seed,skill,hurry,listen:part<2,choose:hurry && ![0,1,7,9].includes(part)?undefined:hands[part]?.(hurry)})
       if(part===7) bot.cautious=true
       bot.watch=g=>watch(g,bot.dt??1/30)
       bot.run({limit,until:()=>!!stuck,reload:()=>make(saved)})

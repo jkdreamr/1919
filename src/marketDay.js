@@ -1,6 +1,7 @@
 import {bearing,distance,point} from './field.js'
 import {press} from './places.js'
 import {arrive} from './arrivals.js'
+import {clearStreet,cower,flee} from './flight.js'
 import {cart,listed,streets} from './marketStreets.js'
 import {between,bring,closest,gone,line,look,near,put,sees,send,speaking,stand} from './scenes.js'
 
@@ -106,6 +107,8 @@ const front=[
 const shutterVoice={x:5.6,d:20.6,hp:1,role:'woman',seed:3}
 const buyer=(ops,id)=>buyers.find(b=>b.id===id && ops.who(id))
 
+// A stall and a cart stand in front of the last lane on the right.
+const blocked=(side,lane)=>side>0 && lane===3?2:lane
 // The marchers wait in the side streets until somebody reads.
 function waitInLanes(ops,woken=0){
   const {crowd}=ops.game,count=[0,0,0,0]
@@ -118,14 +121,14 @@ function waitInLanes(ops,woken=0){
       continue
     }
     if(a.away) continue
-    const spot=ops.field.nearest(side*(6.3+1.05*Math.floor(n/2)),lanes[lane]+(n%2?.55:-.45))
+    const spot=ops.field.nearest(side*(6.3+1.05*Math.floor(n/2)+(blocked(side,lane)<lane?3.6:0)),lanes[blocked(side,lane)]+(n%2?.55:-.45))
     Object.assign(a,spot,{away:true,path:null,wave:0,yaw:-side*right,watch:false})
   }
 }
 function comeOut(ops,lane){
   for(const [i,a] of ops.game.crowd.entries()) if(a.away && laneOf(a)===lane){
     const side=Math.sign(a.march.x)
-    ops.send(a,[[side*(3.5+.3*(i%3)),lanes[lane]+.5*(i%2)],[a.march.x,a.march.d]],2+.5*(i%4)/3)
+    ops.send(a,[[side*(3.5+.3*(i%3)),lanes[blocked(side,lane)]+.5*(i%2)],[a.march.x,a.march.d]],2+.5*(i%4)/3)
     a.called=true
   }
 }
@@ -557,6 +560,7 @@ const beats={...streets,
     },
     update(ops,dt){
       const {facts,game,p}=ops,{daughter,granny,makdong}=game.tags
+      game.tags.friend.duckUntil=ops.clock+.3
       // Anybody still in the road can be walked out of it.
       if(!game.deeds.has('grannySafe') && ops.offer('granny',granny,'Take her arm',{reach:2})){
         game.deeds.add('grannySafe')
@@ -594,6 +598,7 @@ const beats={...streets,
         ops.save()
       }
       ops.beside('daughter',1.1,-1.1)
+      daughter.duckUntil=ops.clock+.3
       ops.aim(point(-.52,51),'Min-jae','Get Ok-bun away from the soldiers',game.spotted?'Break their line of sight':'')
       return near(ops,point(-.52,51),4.2) && !speaking(ops,'Ok-bun')
     },
@@ -631,6 +636,7 @@ const beats={...streets,
         if(in_ || p.x<-3.2){
           a.dest=point(court.x+(name==='friend'?-1.2:.4),court.d+(name==='friend'?-.4:.5))
           a.speed=4.6
+          a.duckUntil=ops.clock+.3
           if(distance(a,a.dest)<.5) a.dest=null,a.seated=true,look(ops,name,point(0,52.6),dt)
         }else ops.beside(name,name==='friend'?-1.2:1.2,-1)
       }
@@ -787,6 +793,8 @@ const beats={...streets,
         if(company.torn===undefined || company.torn<3.4) return false
         facts.end=3
         company.release()
+        // The officer has him. Nobody goes on pulling at the sleeve after this.
+        company.torn=company.seizedAt=undefined
         ops.talk([K('소금…','The salt…'),K('… 다 쏟았네.','…I’ve spilled it all.')],true)
         for(const a of [friend,guard3]) a.guided=true,a.dest=null,a.routineCenter=null
         send(ops,'friend',[[-17.2,75.4]],1.5)
@@ -849,7 +857,7 @@ export const marketDay={
     add('sundeok','child',-2.5,.75,2.3,{seed:23,small:true})
     for(let i=0;i<6;i++) add('more'+i,'enemy',i%2?.6:-.6,140,Math.PI,{hidden:true,fixed:true})
   },
-  always(ops){
+  always(ops,dt){
     const {game}=ops
     gather(ops)
     if(game.past('mother')) gone(ops,'minmother')
@@ -861,15 +869,25 @@ export const marketDay={
       for(const {id} of front) if(!(ops.facts.cleared??[]).includes(id)){
         const a=ops.who(id)
         if(id==='boy' && game.deeds.has('shopSpared')) send(ops,id,[[2.2,32],[4.9,21]],3.6),ops.talk([line('Woman')('早く、中へ！','Quick! Inside!')])
-        else if(id==='boy' || id==='young') send(ops,id,[[Math.sign(a.x)*3.4,43.8],[Math.sign(a.x)*9,44]],3.4)
+        // Under the stall there is room for one. She can't run with the sash loose.
+        else if(id==='boy') send(ops,id,[[2.1,36.4]],3.8,{under:true})
+        else if(id==='young') send(ops,id,[[2.15,33.5]],3.2,{under:true})
         else Object.assign(a,{path:null,down:1,hp:0,marked:true}),game.emit('fall',a)
       }
       const under=ops.who(ops.facts.victim)
-      if(under) Object.assign(under,{x:3.15,d:30.6,path:null,seated:true}),game.emit('fall',under)
+      // He was making for the cart when somebody else's shoulder tipped it.
+      if(under) send(ops,ops.facts.victim,[[3.15,30.6]],4.2,{pinned:true})
       for(const [i,{id}] of buyers.entries()) if(ops.who(id) && id!==ops.facts.victim && id!=='granny' && !(ops.facts.home??[]).includes(id)){
         send(ops,id,[[i%2?-2.6:2.4,-1],[i%2?-14:12,-4.4]],3.6+i%3*.3)
       }
     }
+    flee(ops,dt)
+    if(game.panic!==undefined){
+      clearStreet(ops)
+      const under=ops.who(ops.facts.victim)
+      if(under?.pinned && !under.path?.length) under.pinned=false,under.seated=true,game.emit('wood',cart),game.emit('fall',under)
+    }
+    for(const id of ['boy','young']) if(ops.who(id)?.under) cower(ops,ops.who(id))
     if(game.past('column')) gone(ops,'more0','more1','more2','more3','more4','more5')
   }
 }
