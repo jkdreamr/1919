@@ -57,3 +57,19 @@ export class Clearings {
     for(const [i,{x,d,y,kind}] of (field.props??[]).entries()) if(x!=null && !(y>.6)) put('prop'+(kind??i)+x.toFixed(1)+d.toFixed(1),x,d,.5)
   }
 }
+
+// The same ground as a gardener sees it: no plant where nothing may grow.
+export const tended=(field,clearings)=>Object.assign(Object.create(field),{of:field,clearings,
+  open:(x,d,r)=>!clearings.has(x,d) && !field.tidy?.(x,d) && field.open(x,d,r)})
+
+// Weeds and barley that belong to the map are sown before any floor is laid.
+// Each blade is three triangles that start at its root. Straw that somebody
+// spread in a tent isn't wild, and stays.
+export function mow({indices,positions,wild=[]},clearings){
+  const kept=[]
+  for(let i=0;i<indices.length;i+=9){
+    const root=indices[i]*3
+    if(!wild.some(([from,to])=>i>=from && i<to) || !clearings.has(positions[root],-positions[root+2])) for(let j=0;j<9;j++) kept.push(indices[i+j])
+  }
+  return kept
+}

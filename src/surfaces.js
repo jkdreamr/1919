@@ -637,6 +637,17 @@ export function barkMaterial({quality,index,tex,wetness,evening},map,pine){
 // A far leaf is smaller than a pixel. Cut the card where its picture ends up
 // close, and farther off drop the right share of its pixels, another share in
 // every jittered frame, so that the average is as thin as the real crown.
+// A plant that the camera walks into opens before it can fill the view: gone at
+// half a metre, whole again past one. The pattern stays put on the screen, and
+// the depth that occlusion is worked out from opens with the colour.
+export function opens(shader){
+  shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+    {
+      float room=smoothstep(.45,1.1,length(vViewPosition));
+      if(room<1. && room<.02+.98*fract(52.982919*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))) discard;
+    }
+  `)
+}
 export const softCut=(at,size)=>`
       {
         vec2 texel=fwidth(${at})*${size};
@@ -673,6 +684,7 @@ export function foliageMaterial({quality,map,later,wind,spring,wetness,key,petal
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{wind,spring,wetness,turned:{value:map.userData.relief}},
       later?{laterMap:{value:later},laterTurned:{value:later.userData.relief}}:{})
+    opens(shader)
     shader.vertexShader='uniform float wind;\nvarying float crownLight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 world=(instanceMatrix*vec4(position,1.)).xyz;

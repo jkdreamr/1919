@@ -98,6 +98,7 @@ export class Operations {
   // Walk a list of points. Used by everyone who is going somewhere on purpose.
   send(a,path,pace,props={}){
     if(!a) return
+    if(path.length) this.field.stand(point(...path.at(-1)))
     Object.assign(a,{path:path.map(([x,d])=>point(x,d)),dest:null,waypoint:null,still:null,seated:false,headway:null},pace?{pace}:null,props)
   }
   // Somebody showing the way walks ahead, looks back and waits.
@@ -219,6 +220,7 @@ export class Operations {
   }
   aim(at,label,title,hint){
     this.goal=at?point(at.x,at.d):null
+    if(at && at.hp==null) this.field.stand(at)
     this.mark=this.regard=null
     this.label=label
     if(title!==undefined) this.title=title
@@ -244,6 +246,7 @@ export class Operations {
       return true
     }
     const {game,p,field}=this
+    if(at.hp==null) field.stand(at)
     if(game.complete || p.jump || p.slide || game.vault || at.hidden) return false
     const gap=distance(p,at)
     const facing=gap<.45?1:Math.cos(bearing(p,at)-p.yaw)

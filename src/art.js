@@ -1,10 +1,10 @@
 import * as T from 'three'
-import {Clearings} from './clearings.js'
+import {Clearings,mow} from './clearings.js'
 import {almanac} from './almanac.js'
 import {reedClump,reedMaterial} from './reeds.js'
 import {thatchEdges,tileRows} from './roofs.js'
 import {groundMaterial} from './ground.js'
-import {barkMaterial,chamfered,clayMaterial,stoneMaterial,poleMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial,pebbleMaterial,onggiMaterial,basketMaterial} from './surfaces.js'
+import {opens,barkMaterial,chamfered,clayMaterial,stoneMaterial,poleMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial,pebbleMaterial,onggiMaterial,basketMaterial} from './surfaces.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {coverGranite} from './coverGranite.js'
 import {random} from './field.js'
@@ -1209,7 +1209,7 @@ export class Art {
     this.dawn={value:0}
     this.overcast={value:0}
     this.batches={}
-    this.grass={positions:[],colors:[],indices:[],floors:[]}
+    this.grass={positions:[],colors:[],indices:[],floors:[],wild:[]}
     this.bladeTint=new T.Color()
     this.rng=random(628)
     const [zenith,low,mist,ground,sun,ambient,strength,density]=looks[index]
@@ -1263,7 +1263,7 @@ export class Art {
     }
   }
   road(){
-    const rand=this.rng
+    const rand=this.rng,from=this.grass.indices.length
     for(let j=0;j<3200;j++){
       const x=rand()*26-13,d=rand()*86-5
       if(d<4&&Math.abs(x)<4) continue
@@ -1274,6 +1274,7 @@ export class Art {
         for(let k=0;k<6;k++) this.blade(x+rand()*.27,d+rand()*.26,h*rand()+.067)
       }
     }
+    this.grass.wild.push([from,this.grass.indices.length])
     // The ground shader supplies the mottling. Use the same four draws per
     // patch for loose stone along the lane so subsequent seeds stay aligned.
     for(let i=0;i<160;i++){
@@ -1316,6 +1317,7 @@ export class Art {
     for(const amount of [.19,.26,.85,.69,1.23]) colors.push(tint.r*amount,tint.g*amount,tint.b*amount)
   }
   crop(x,d,burnt){
+    const from=this.grass.indices.length
     for(let i=0;i<360;i++){
       let offset=this.rng()*1.55-.775
       if(!burnt && Math.abs(x)===4){
@@ -1324,6 +1326,7 @@ export class Art {
       }
       this.blade(x+offset,d+this.rng()*12-6,(.25+this.rng()*.32)*(burnt?.23:1),true)
     }
+    this.grass.wild.push([from,this.grass.indices.length])
   }
   fallen(x,d,size,bloom,rng){
     const {positions,colors,indices}=this.grass
@@ -2063,7 +2066,7 @@ export class Art {
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(this.grass.positions,3))
       g.setAttribute('color',new T.Float32BufferAttribute(this.grass.colors,3))
-      g.setIndex(this.grass.indices)
+      g.setIndex(mow(this.grass,this.clearings))
       const {floors}=this.grass,hilly=floors.length>0
       if(hilly) g.setAttribute('floorHeight',new T.Float32BufferAttribute(Float32Array.from({length:this.grass.positions.length/3},(_,i)=>floors[i]??0),1))
       this.grass=null
@@ -2071,6 +2074,7 @@ export class Art {
       grass.customProgramCacheKey=()=>hilly?'hillGrass':'grass'
       grass.onBeforeCompile=s=>{
         s.uniforms.wind=this.wind
+        opens(s)
         s.vertexShader='uniform float wind;\n'+(hilly?'attribute float floorHeight;\n':'')+s.vertexShader
           .replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);')
           .replace('#include <begin_vertex>',`
