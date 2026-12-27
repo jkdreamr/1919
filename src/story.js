@@ -400,6 +400,8 @@ export const deeds={
   caseFetched:'He took the orders back from beside a hand that went on writing',
   medicine:'The column’s medic slept on a bag of beans, and Ok-bun has his tin',
   bootsTaken:'Dong-wook is wearing the boots of a boy who wrote home that he was warm',
+  bootsBack:'Dong-wook gave a barefoot soldier his boots back, hole and all',
+  letterSaid:'He told a frightened soldier, in the soldier’s own words, that it was warm here',
   thirdOx:'A sentry counted three oxen, and one of them was a friend',
   oxHome:'Nureongi was the twenty-third',
   letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket',

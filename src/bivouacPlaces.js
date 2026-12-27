@@ -43,6 +43,8 @@ export const tents=[
   {id:'captain',x:13.2,d:102.9,turned:true}
 ]
 export const door=point(10.7,102.9)
+// The corner post, at about the height of an ox's shoulder.
+export const rubs=point(9.35,104.7)
 export const canvas=point(12.6,100.55)
 export const desk=point(12.5,101.7)
 export const kitchen=point(-5.4,97.4)

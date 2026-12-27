@@ -20,7 +20,7 @@ export const evenings={
 }
 // tie: do as the boy asks. free: untie Nam-il first. second: take the case or the tin.
 // spare: beans before she needs them. lean: steer. listen: let people finish.
-export const usualOx={tie:1,free:1,second:1,boots:0,spare:0,lean:1,listen:1,clumsy:0}
+export const usualOx={tie:1,free:1,second:1,boots:0,nose:1,answer:1,spare:0,lean:1,listen:1,clumsy:0}
 const hands=choices=>`(g,b)=>{
   const will=${JSON.stringify({...usualOx,...choices})},hurdles=${JSON.stringify(hurdles)},signs=${JSON.stringify(signs)}
   const {plan}=b,{ops,p}=g,a=g.action,event=g.objective?.event,{facts}=ops
@@ -59,6 +59,13 @@ const hands=choices=>`(g,b)=>{
       plan.interact=a?.id==='unhook' && !ops.spent && (!talking || !!will.clumsy && !facts.late)
       return false
     }
+    if(event==='lead' && facts.itch===1){
+      plan.go=away(s)>1.7?ox.muzzle:null
+      plan.near=1.5
+      plan.face={...ox.along(.62),y:1.2}
+      plan.interact=a?.id==='scratch' && !ops.spent && (facts.brush===2 || !!will.clumsy)
+      return false
+    }
     // Beans before the grass, the tune when she has stopped listening.
     const lure=ox.lure,low=s.keen<(lure?.72:.34)
     plan.near=.5
@@ -74,7 +81,7 @@ const hands=choices=>`(g,b)=>{
     if(event==='lead' && will.second){
       if(facts.stuck===1 && a?.id==='reach'){hold();plan.go=null;return false}
       if(facts.stuck===1 && !facts.case && ops.goal && ops.label==='Loose canvas') return false
-      if(a?.id==='swap'){hold();plan.go=null;return false}
+      if(a?.id==='swap'){hold();plan.go=null;plan.face={x:4.7,d:95,y:.3};return false}
       if(ops.said('box') && !facts.box && facts.beans>0 && away({x:4.7,d:95})<6){plan.go={x:4.7,d:95};plan.near=1.4;plan.face={x:4.7,d:95,y:.3};return false}
     }
     // For the case she has to stand in the captain's door.
@@ -106,7 +113,7 @@ const hands=choices=>`(g,b)=>{
     plan.go=at
     plan.near=1.1
     plan.face={...at,y:.05}
-    plan.crouch=away(at)<2.2 && !(will.clumsy && facts.sign===1 && !ops.said('boots') && (plan.go={x:6,d:27},1))
+    plan.crouch=away(at)<2.2 && !(will.clumsy && facts.sign===1 && !ops.said('ruts') && (plan.go={x:6,d:27},1))
     return false
   }
   if(event==='ditch'){
@@ -117,7 +124,7 @@ const hands=choices=>`(g,b)=>{
       plan.near=1.4
       plan.face={...at,y:.3}
       plan.crouch=true
-      if(a?.id==='boots') hold()
+      if(a?.id==='boots'){hold();plan.go=null}
       return false
     }
     const lamp=ops.who('bank')
@@ -139,6 +146,16 @@ const hands=choices=>`(g,b)=>{
       if(a?.id===id) hold()
       return false
     }
+    // She doesn't move over for anybody.
+    const s=ops.ox.state,to=plan.go,long=to?away(to):0
+    if(to && !(a && a.id!=='tie' && a.id!=='free')){
+      const ux=(to.x-p.x)/long,ud=(to.d-p.d)/long,along=(s.x-p.x)*ux+(s.d-p.d)*ud,side=(s.x-p.x)*ud-(s.d-p.d)*ux
+      if(along>0 && along<Math.min(2.6,long-.9) && Math.abs(side)<1.15){
+        const w=(side>0?-1:1)*1.9
+        plan.go={x:s.x+ud*w,d:s.d-ux*w}
+        plan.near=.4
+      }
+    }
     if(a && !a.why && !['tie','free'].includes(a.id)){
       plan.go=null
       plan.face={x:a.at.x,d:a.at.d,y:1.1}
@@ -155,7 +172,7 @@ const hands=choices=>`(g,b)=>{
     plan.go=null
     plan.face=null
     if(facts.standing===1){
-      if(a){plan.face={x:a.at.x,d:a.at.d,y:1.5};a.time?hold():press()}
+      if(a && !(a.id==='nose' && !will.nose || a.id==='answer' && (!will.answer || talking))){plan.face={x:a.at.x,d:a.at.d,y:1.5};a.time?hold():press()}
       return false
     }
     if(!will.lean) return false

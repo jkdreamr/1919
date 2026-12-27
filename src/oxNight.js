@@ -2,7 +2,7 @@ import {bearing,clamp,distance,point} from './field.js'
 import {by,play} from './cues.js'
 import {inView} from './arrivals.js'
 import {Ox} from './ox.js'
-import {barrier,boots,canvas,clear,climb,desk,door,fireAt,gap,heap,hurdles,kitchen,lane,length,lightAt,lookout,lures,medic,mouth,onRun,post,signs,stopAt,streamX,supper,tents,wheel} from './bivouacPlaces.js'
+import {barrier,boots,canvas,clear,climb,desk,door,fireAt,gap,heap,hurdles,kitchen,lane,length,lightAt,lookout,lures,medic,mouth,onRun,post,rubs,signs,stopAt,streamX,supper,tents,wheel} from './bivouacPlaces.js'
 
 // The evening of the raid. Everybody who was fetched out of the road has been
 // fetched, and it still doesn't come out right when Seong-ho counts, because
@@ -355,7 +355,7 @@ const tracks={
     const lost=ops.elapsed('sign'+n,dt)>(n?15:22)
     ops.aim(lost?at:null,lost?'Hoofprint':'','Find which way they led her',low?'':'Hold C to look closely at the ground')
     // Somebody is always sure it's this way.
-    if(n<2 && p.x>4.6 && p.d>22) ops.chat('boots',[D('여기 많다!','There’s loads here!'),J('…소가 장화를 신었어요?','…Since when does she wear boots?')])
+    if(n<2 && p.x>4.6 && p.d>22) ops.chat('ruts',[D('여기 많다!','There’s loads here!'),J('…소가 장화를 신었어요?','…Since when does she wear boots?')])
     if(!low || !quiet(ops) || distance(p,at)>2.5 || distance(p,at)>.7 && Math.cos(bearing(p,at)-p.yaw)<.4 || ops.elapsed('look'+n,dt)<.7) return false
     facts.sign=n+1
     facts.looked=1
@@ -378,6 +378,7 @@ const tracks={
 
 // ---- Four: up the stream ---------------------------------------------------------
 const beat=[[-15.9,86.4],[-15.9,104.6]]
+const ear=point(streamX(95.6)+.5,95.6)
 const ditch={
   from:[streamX(83)+.2,83,.02,0],
   enter(ops){
@@ -395,7 +396,8 @@ const ditch={
     follow(ops,dt)
     if(ops.sunk || caught(ops,awake(ops,dt,['bank','bucket','young','old']))) return caught(ops) && false
     const lamp=ops.who('bank'),close=distance(lamp,p)<10
-    ops.aim(climb,'Picket line','Follow the stream up to where they keep the animals',facts.dip===1?'Don’t move':close && p.crouch<.6?'Down. The bank will hide you':'')
+    if(facts.letter===1) ops.aim(ear,'Under the bank','Keep still. They’re right above you','')
+    else ops.aim(climb,'Picket line','Follow the stream up to where they keep the animals',facts.dip===1?'Don’t move':close && p.crouch<.6?'Down. The bank will hide you':'')
     if(p.d>89 && facts.station[1]<88) mark(ops,streamX(89)+.2,89,0)
     // A boy, a lamp, and a page with nothing true on it.
     if(p.d>92.6 && ops.once('letter')) facts.letter=1
@@ -415,7 +417,7 @@ const ditch={
     }
     // Two of them, upside down on sticks, belonging to somebody who is writing home.
     if(facts.letter===2 && !facts.boots && !facts.dip){
-      if(by(ops,boots,6)) ops.chat('boots',[D('…저 장화, 나한테 맞겠는데.','…Those boots would fit me.'),J('구멍 났대요.','One’s got a hole in it.'),D('내 건 구멍에 신발이 조금 붙어 있는 거야.','Mine’s a hole with a bit of shoe round it.')])
+      if(by(ops,boots,9)) ops.chat('boots',[D('…저 장화, 나한테 맞겠는데.','…Those boots would fit me.'),J('구멍 났대요.','One’s got a hole in it.'),D('내 건 구멍에 신발이 조금 붙어 있는 거야.','Mine’s a hole with a bit of shoe round it.')])
       if(ops.said('boots') && ops.offer('boots',boots,'Take the boy’s boots',{time:.9,reach:2.1,front:.3,height:.5,hands:'lay',kneel:.35})){
         facts.boots=1
         game.emit('cloth',boots)
@@ -424,7 +426,7 @@ const ditch={
     }
     // Somebody wants water, and this is where the water is.
     const him=ops.who('bucket')
-    if(p.d>99.4 && !facts.dip && facts.letter===2){
+    if(p.d>99.4 && !facts.dip && facts.letter===2 && quiet(ops) && (facts.boots || ops.elapsed('bare',dt)>5 || p.d>102)){
       facts.dip=1
       facts.time.dip=0
       mark(ops,streamX(98)+.2,98,0)
@@ -576,6 +578,7 @@ const lines={
         [N('…어느 쪽이 앞이야.','…Which end’s the front?')]
       ])) return false
       state.load='namil'
+      facts.time.up=0
       him.carriedBy=true
       game.emit('lift',him)
       ops.game.raid={...outcome(ops),namIl:'hurt'}
@@ -606,7 +609,7 @@ const lines={
 
 // ---- Six: through the middle of them -------------------------------------------------
 const cross=[[7.2,112],[7,100.4]]
-const second=ops=>ops.facts.freed?null:outcome(ops).orders!=='intercepted'?'case':!captured(ops)?'medicine':null
+const second=ops=>ops.facts.freed?null:ops.facts.case?'case':outcome(ops).orders!=='intercepted'?'case':!captured(ops)?'medicine':null
 const lead={
   enter(ops){
     const {facts}=ops
@@ -689,6 +692,7 @@ const lead={
       }
       return false
     }
+    if(facts.pat===2 && ox.x>-4) ops.chat('sleeve',[D('얘가 내 소매 먹었어.','She’s eaten my sleeve.'),mansu?M('그러니까 콩을 제때 줘야지.','That’s what you get for being slow with the beans.'):J('반만 먹었어요.','Only half of it.')])
     if(facts.pat===2 && !facts.tally && ox.x>.4 && quiet(ops)) facts.tally=1
     if(facts.tally===1) return tally(ops,dt) && false
     if(facts.tally===2 && !facts.hook && ox.x>4.4){
@@ -697,28 +701,36 @@ const lead={
       return false
     }
     if(facts.hook===1) return unhook(ops,dt) && false
-    if(facts.brush===2 && ox.d<101) ops.chat('sleeve',[D('얘가 내 소매 먹었어.','She’s eaten my sleeve.'),mansu?M('그러니까 콩을 제때 줘야지.','That’s what you get for being slow with the beans.'):J('반만 먹었어요.','Only half of it.')])
     round(ops,'lane',cross,1.05,3)
 
     // ---- A hand, a brush and somebody else's voice ----
     const boss=ops.who('captain')
-    if(facts.hook===2 && quiet(ops) && !facts.brush) facts.brush=1
+    if(facts.hook===2 && ox.d<105.1 && !facts.brush){
+      state.held=1
+      if(quiet(ops)) facts.brush=facts.itch=1
+    }
+    // The corner of the captain's tent is exactly the right height for an ox.
+    if(facts.itch===1) itch(ops,dt)
     if(facts.brush===1 && ox.d<97 && quiet(ops)) facts.brush=2
     if(facts.brush===1){
       const read=outcome(ops).orders!=='intercepted'
-      if(play(ops,'brush',dt,read?[
-        [W('次。','Next.'),I('…柿木谷。八戸。','…Persimmon Hill. Eight houses.'),W('急げ。夜明けまでに七通だ。','Faster. I want seven copies by dawn.'),I('…はい。','…Yes, sir.')],
-        .8,
-        [D('글씨 한번 곱다.','That’s lovely writing.')],
+      if(play(ops,'brush',dt,[
+        1.1,
+        [D('…또 왜 서.','…Now what?'),J('…가려운가 봐요.','…I think she’s got an itch.')],
+        .9,
+        ...read?[
+          [W('次。','Next.'),I('…柿木谷。八戸。','…Persimmon Hill. Eight houses.'),W('急げ。夜明けまでに七通だ。','Faster. I want seven copies by dawn.'),I('…はい。','…Yes, sir.')]
+        ]:[
+          [W('命令書はまだか。','Where are my orders?'),I('…見つかりません。','…They haven’t been found, sir.'),W('お前が写したんだろう。思い出せ。','You copied them out. So remember them.')],
+          1.6,
+          [I('…思い出せません。','…I can’t remember.')],
+          ()=>{game.emit('slap',desk)}
+        ],
+        1.4,
+        ...facts.itch===1?[[W('…字が揺れているぞ。','…Your writing’s shaking.'),I('…風です。','…It’s the wind, sir.')],1.2]:[],
+        read?[D('글씨 한번 곱다.','That’s lovely writing.')]:[D('방금 그거, 맞는 소리지?','Was that somebody being hit?')],
         1.2,
-        [J('…네.','…Yes.')]
-      ]:[
-        [W('命令書はまだか。','Where are my orders?'),I('…見つかりません。','…They haven’t been found, sir.'),W('お前が写したんだろう。思い出せ。','You copied them out. So remember them.')],
-        1.6,
-        [I('…思い出せません。','…I can’t remember.')],
-        ()=>{game.emit('slap',desk)},
-        1.5,
-        [D('방금 그거, 맞는 소리지?','Was that somebody being hit?'),J('…기억이 안 난대요.','…He says he can’t remember.')]
+        [read?J('…네.','…Yes.'):J('…기억이 안 난대요.','…He says he can’t remember.')]
       ])) facts.brush=2
     }
     // The one time that he wants her to stop.
@@ -752,7 +764,7 @@ const lead={
     }
     // Only if there was nothing else to put right, and only if he has beans to leave.
     if(second(ops)==='medicine' && !facts.box){
-      if(by(ops,medic,5.2) && facts.brush!==1) ops.chat('box',[D('저 약통. 덕재한테 필요한 거잖아.','That tin. That’s what our wounded need.'),J('베고 자는데요.','He’s using it as a pillow.')])
+      if(by(ops,medic,6.6) && facts.brush===2) ops.chat('box',[D('저 약통. 덕재한테 필요한 거잖아.','That tin. That’s what our wounded need.'),J('베고 자는데요.','He’s using it as a pillow.')])
       if((facts.beans??0)>0 && ops.said('box') && ops.offer('swap',medic,'Swap his pillow for the bag of beans',{time:3.2,reach:2.1,front:.1,height:.8,hands:'lay',kneel:.2,cost:-3})){
         facts.box=1
         facts.beans=0
@@ -769,9 +781,25 @@ const lead={
     ops.watcher=null
     ops.facts.at=lane.length-1
   },
-  skip(ops){Object.assign(ops.facts,{pat:2,brush:2,stuck:2,at:lane.length-1})}
+  skip(ops){Object.assign(ops.facts,{pat:2,tally:2,hook:2,itch:2,brush:2,stuck:2,at:lane.length-1})}
 }
 
+// She leans on it and shuts her eyes. Inside, everything that hangs up swings.
+function itch(ops,dt){
+  const {facts,game}=ops,ox=ops.ox,{state}=ox,at=ox.along(.62)
+  state.held=state.itch=1
+  const t=ops.elapsed('itch',dt)
+  if(Math.floor(t/1.7)>(facts.rubs??0)){
+    facts.rubs=Math.floor(t/1.7)
+    game.emit('creak',rubs)
+  }
+  if(t>3) ops.aim(at,'Nureongi','She’s leaning on the captain’s tent','')
+  const eased=t>3 && ops.offer('scratch',at,'Scratch her neck',{time:2.4,reach:2.6,front:.05,height:1.2,hands:'lay',cost:-3})
+  if(!eased && t<34) return
+  facts.itch=2
+  Object.assign(state,{held:0,itch:0,keen:Math.max(.5,state.keen)})
+  ops.save()
+}
 // He counts them every hour, by ear, because it is cold and they are at the
 // other end of the rope. There ought to be three.
 function tally(ops,dt){
@@ -1041,8 +1069,10 @@ function seat(ops,dt){
   if(facts.freed) mountMan(ops)
 }
 function mountMan(ops){
-  const him=ops.who('namil'),ox=ops.ox,at=ox.along(-.15)
-  Object.assign(him,{...at,yaw:ox.yaw,still:null,path:null,pose:null,seated:true,lift:.82,carriedBy:true})
+  const him=ops.who('namil'),ox=ops.ox,up=Math.min(1,(ops.facts.time.up??1)),at=ox.along(-.15)
+  // Somebody gives him a leg up, so it takes a second.
+  if(up<1) Object.assign(at,{x:him.x+(at.x-him.x)*up*.35,d:him.d+(at.d-him.d)*up*.35})
+  Object.assign(him,{...at,yaw:ox.yaw,still:null,path:null,pose:null,seated:true,lift:.82*up,carriedBy:true})
 }
 const remarks=[
   [3,[D('발이 땅에 안 닿아!','My feet aren’t touching the ground!')]],
@@ -1070,6 +1100,15 @@ function chase(ops,dt){
     a.running=1
     a.path=null
     game.walk(a,behind,clamp(distance(a,behind),1,4.3),dt)
+  }
+  // One of them has better eyes than the rest, and more reason to look.
+  if(r.s>64 && !facts.guest){
+    const id=facts.tied && !facts.boots?'farm':'young',a=ops.who(id)
+    facts.guest=id
+    if(a){
+      Object.assign(a,{pose:null,still:null,seated:false,asleep:false,lantern:true})
+      ops.send(a,[...id==='farm'?[[-6,101.2]]:[[-12,98.8],[-8.4,99.6]],[-6.2,93.6],[-5.2,88],[barrier.x,barrier.d],[-3.4,72],[-6,60.5]],4.6)
+    }
   }
   // Nobody can shoot at a bell in the dark, but some of them try.
   if(r.s>58 && r.s<stopAt-8 && ops.elapsed('shots',dt)>2.3){
@@ -1109,7 +1148,7 @@ function still(ops,dt){
   state.speed=0
   chaseSlow(ops,dt)
   ops.elapsed('lamps',dt)
-  if(!play(ops,'stands',dt,[
+  if(!facts.stood && !play(ops,'stands',dt,[
     1.4,
     [D('…왜 서.','…Why’s she stopped?')],
     1,
@@ -1120,8 +1159,9 @@ function still(ops,dt){
     [C('どこだ！ 鈴が止まったぞ！','Where are they? The bell’s stopped!')],
     ()=>{facts.chew=1}
   ])) return false
+  facts.stood=1
   const at=ox.along(1.1),near=point(p.x+.8*Math.sin(p.yaw),p.d+.8*Math.cos(p.yaw))
-  ops.aim(at,'Nureongi','Get her moving',!facts.tried && facts.beans>0?'':'They can’t see you while she’s quiet')
+  ops.aim(at,'Nureongi','Get her moving','')
   if((facts.beans??0)>0 && !facts.tried){
     if(ops.offer('late',near,'Give her a bean',{reach:4,front:-1,height:p.y})){
       facts.beans--
@@ -1131,6 +1171,7 @@ function still(ops,dt){
     }
     return false
   }
+  if(facts.near!==3) return visit(ops,dt)
   if(facts.sung!==1){
     if(ops.offer('sing',near,'Hum Man-su’s tune',{time:2.2,reach:4,front:-1,height:p.y})) facts.sung=1
     if(ops.active && ops.holding==='sing' && !ops.humming){
@@ -1157,6 +1198,126 @@ function still(ops,dt){
   facts.standing=2
   ops.talk([D('간다! 간다, 간다, 간다!','She’s off! She’s off, she’s off!')],true)
   ops.save()
+  return false
+}
+// A lantern that comes all the way. What he sees when he gets here depends on
+// what they did up there, and so does what he says about it.
+function visit(ops,dt){
+  const {facts,p,game}=ops,ox=ops.ox,{state}=ox,rides=!facts.freed,a=ops.who(facts.guest??'young'),mine=point(p.x+.8*Math.sin(p.yaw),p.d+.8*Math.cos(p.yaw))
+  const spot=onRun(stopAt+3.1,2.5)
+  const bolt=lines=>{
+    facts.near=3
+    facts.standing=2
+    ops.facts.ride.grip=Math.max(1,ops.facts.ride.grip-1)
+    Object.assign(state,{ears:1})
+    game.emit('low',ox.muzzle)
+    ops.talk([...lines,D('간다! 간다, 간다, 간다!','She’s off! She’s off, she’s off!')],true)
+    ops.save()
+    return false
+  }
+  if(!a?.hp){facts.near=3;return false}
+  const far=distance(a,spot)
+  if(!facts.near){
+    facts.near=1
+    facts.time.nose=0
+    ops.talk([D('…하나 온다. 이쪽으로.','…One of them’s coming. This way.')])
+  }
+  if(facts.near===1){
+    if(!a.path?.length && far>1) ops.send(a,[[spot.x,spot.d]],far>14?4.6:1.7)
+    if(a.path?.length && distance(a,ox.state)<15) a.pace=1.7
+    ops.aim(a,'Lantern','Keep her quiet','')
+    if(distance(a,ox.state)>10.5) return false
+    // Somebody is walking up to her with a light. She'd like to say hello.
+    state.nod+=(-.32-state.nod)*(1-Math.exp(-dt*4))
+    if(ops.once('hello')) game.emit('snort',ox.muzzle)
+    ops.aim(ox.muzzle,'','Keep her quiet','She’s going to say hello')
+    const holds=ops.active && ops.holding==='nose'
+    if(!holds) ops.elapsed('nose',dt)
+    if(ops.offer('nose',mine,rides?'Lean over and hold her nose':'Tell Nam-il to hold her nose',{time:2.6,reach:4,front:-1,height:p.y})){
+      facts.near=2
+      ops.save()
+      return false
+    }
+    if(facts.time.nose>4.2) return bolt([C('そこだ！ そこにいるぞ！','There! Down there!')])
+    return false
+  }
+  state.nod+=(.1-state.nod)*(1-Math.exp(-dt*3))
+  if(far>1 && !facts.seen){
+    if(!a.path?.length) ops.send(a,[[spot.x,spot.d]],1.6)
+    ops.aim(a,'','Don’t move','')
+    return false
+  }
+  if(!facts.seen){
+    facts.seen=1
+    facts.time.says=0
+    a.path=null
+    a.still={x:a.x,d:a.d,face:ox.muzzle}
+  }
+  const away=()=>{ops.send(a,[[-6,60],[-4,76]],1.6)},shout=[G('何かいたか！','Anything down there?')]
+  if(facts.guest==='farm'){
+    ops.aim(a,'','Don’t move','')
+    if(!play(ops,'guest',dt,[
+      1.5,
+      [F('…右、まだ痛いか。','…Does that shoulder still hurt?')],
+      1.6,
+      shout,
+      2,
+      [F('…牛の糞です！','…Only dung, Sergeant!')],
+      away,
+      1.6,
+      [D('뭐래?','What did he say?'),J('…똥이래요.','…That we’re dung.')],
+      1.3,
+      [D('…나를 보고 그랬는데.','…He was looking at me.')],
+      .8
+    ])) return false
+    facts.near=3
+    return false
+  }
+  // The one who was writing home.
+  if(!facts.answer){
+    if(!play(ops,'guest',dt,facts.boots===1?[
+      1.3,
+      [Y('…それ、俺の靴。','…Those are my boots.')],
+      1,
+      [D('…뭐래?','…What does he want?'),J('…자기 장화래요.','…He says they’re his.')]
+    ]:[1.4,[Y('…あ。','…Oh.')],1])) return false
+    a.still={x:a.x,d:a.d,face:'lee'}
+    const boots=facts.boots===1,heard=facts.letter>=2
+    ops.aim(a,'Young soldier',boots?'He’s standing there in his socks':'He’s about to shout','')
+    if(ops.offer('answer',mine,boots?'Give him his boots back':heard?'Say what he wrote to his mother':'Say something',{reach:4,front:-1,height:p.y})){
+      facts.answer=1
+      if(boots) facts.boots=2
+      done(ops,boots?'bootsBack':'letterSaid')
+      return false
+    }
+    if(ops.elapsed('says',dt)<9) return false
+    a.after=0
+    return bolt([Y('い、いたぞ！','H-here! They’re here!')])
+  }
+  ops.aim(a,'','Don’t move','')
+  if(!play(ops,'reply',dt,facts.boots===2?[
+    [D('…구멍도 네 거다.','…The hole’s yours too.')],
+    ()=>{game.emit('cloth',a)},
+    1.4,
+    shout,
+    1.8,
+    [Y('…誰もいません！','…Nobody here, Sergeant!')],
+    away,
+    1.8,
+    [D('…발 시려.','…My feet are cold.')],
+    .8
+  ]:[
+    facts.letter>=2?[J('「お母さん、こちらは暖かいです」','“Dear Mother, it’s warm here.”')]:[J('…寒いですね。','…Cold, isn’t it.')],
+    2.2,
+    shout,
+    2,
+    [Y('…誰もいません！','…Nobody here, Sergeant!')],
+    away,
+    1.6,
+    [D('…뭐라고 했길래?','…What did you say to him?'),facts.letter>=2?J('…따뜻하다고요.','…That it’s warm.'):J('…춥다고요.','…That it’s cold.')],
+    .8
+  ])) return false
+  facts.near=3
   return false
 }
 function chaseSlow(ops,dt){
@@ -1271,7 +1432,7 @@ const home={
       1,
       ['Dong-wook|살아 있으니까 배고프네. 누구 국수 없어?|I’m alive, so I’m hungry. Nobody’s got noodles?'],
       1.2,
-      ...facts.boots?[[D('…구멍은 진짜네.','…He wasn’t lying about the hole.'),J('따뜻하다는 거는요?','And about being warm?')],1.6]:[],
+      ...facts.boots===2?[[D('…내 발은 내가 착한 줄 모른다.','…Nobody’s told my feet I’m a good man.')],1.6]:facts.boots?[[D('…구멍은 진짜네.','…He wasn’t lying about the hole.'),J('따뜻하다는 거는요?','And about being warm?')],1.6]:[],
       [J('깡통 있잖아요.','You’ve got the tin.'),D('…쟤가 보고 있잖아.','…She’s looking at me.')],
       1.4
     ])
@@ -1302,7 +1463,10 @@ export const oxNight={
     ops.rideLift=ops.mounted?.86-.5*(ops.ducked?1:0):0
     if(ox && !ops.astride && !ops.black){
       ox.update(dt)
-      if(ox.state.load==='namil') mountMan(ops)
+      if(ox.state.load==='namil'){
+        if(facts.time.up<1) facts.time.up+=dt/1.1
+        mountMan(ops)
+      }
     }
     if(event!=='school' && ops.dots && !['count','ride'].includes(event)) ops.dots=''
     if(ops.noise && ops.clock-ops.noise.at>.3) ops.noise=null

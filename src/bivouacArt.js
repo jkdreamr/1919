@@ -3,7 +3,7 @@ import {SetArt} from './setArt.js'
 import {ox as figure} from './oxcart.js'
 import {clamp,distance,point} from './field.js'
 import {climate} from './nature.js'
-import {barrier,boots,cows,height,hooves,hurdles,medic,onRun,supper,tents} from './bivouacPlaces.js'
+import {barrier,boots,cows,height,hooves,hurdles,medic,onRun,rubs,supper,tents} from './bivouacPlaces.js'
 
 // Nureongi, two of her colleagues, the captain's lamp-lit tent and everything
 // that hangs, stands or leans in the way between it and the gully.
@@ -203,13 +203,13 @@ export class OxCamp extends SetArt {
     face([[l,0,w],[l,0,-w],[l,h,0]],[[0,0],[1,0],[.5,1]],plain)
     face([[-l,0,w],[-l,0,.55],[-l,h,0]],[[0,0],[.4,0],[.5,1]],plain)
     face([[-l,0,-.55],[-l,0,-w],[-l,h,0]],[[.6,0],[1,0],[.5,1]],plain)
-    for(const [px,pz,py] of [[-l,0,h+.1],[l,0,h+.1]]){
+    for(const [px,pz,py] of [[-l,0,h+.1],[l,0,h+.1],[rubs.x-x,d-rubs.d,1.35]]){
       const post=new T.Mesh(new T.CylinderGeometry(.045,.05,py,7),new T.MeshLambertMaterial({color:oak}))
       post.position.set(x+px,floor+py/2,-d+pz)
       this.scene.add(post)
     }
   }
-  walk({root,head,legs,tail},{x,d,yaw,rolled=0,speed=0,nod=.1,look=0,ears=0},t){
+  walk({root,head,legs,tail},{x,d,yaw,rolled=0,speed=0,nod=.1,look=0,ears=0,itch=0},t){
     const back=.2,at=point(x-back*Math.sin(yaw),d-back*Math.cos(yaw)),k=clamp(speed/1.4,0,1.7),stride=rolled*(speed>2.6?1.5:2.2)
     const front=point(x+.7*Math.sin(yaw),d+.7*Math.cos(yaw)),hind=point(x-.9*Math.sin(yaw),d-.9*Math.cos(yaw))
     const slope=Math.atan2(this.field.ground(front)-this.field.ground(hind),1.6),fast=speed>2.6?1:0
@@ -222,6 +222,7 @@ export class OxCamp extends SetArt {
     }
     const chew=Math.sin(t*5.2)*.03
     head.position.y=1.24-.3*clamp(nod,0,1)
+    if(itch) root.rotation.z=.055*Math.sin(t*5.1),root.position.x+=.05*Math.sin(t*5.1)
     head.rotation.set(.24+.9*nod+chew+k*.05*Math.sin(stride*2),-look+.1*Math.sin(t*.31),.05*ears*Math.sin(t*9))
     tail.rotation.set(.12+.7*fast,0,.32*Math.sin(t*1.7)*Math.max(0,Math.sin(t*.43)))
   }
@@ -256,7 +257,10 @@ export class OxCamp extends SetArt {
     for(const [i,cow] of this.others.entries()) if(distance(p,cows[i])<30) this.walk(cow,{...cows[i],nod:.15+.5*Math.max(0,Math.sin(t*.13+i*2)),look:.3*Math.sin(t*.2+i)},t+i*3)
     if(distance(p,tents.find(q=>q.id==='captain'))<24 && t-this.wall.at>.09){
       this.wall.at=t
+      const sway=f.itch===1?1:0
+      this.wall.c.setTransform(1,.02*sway*Math.sin(t*5.1),.05*sway*Math.sin(t*5.1),1,-6*sway*Math.sin(t*5.1),0)
       writer(this.wall.c,384,256,t,!f.awake)
+      this.wall.c.setTransform(1,0,0,1,0,0)
       this.wall.map.needsUpdate=true
     }
   }
