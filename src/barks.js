@@ -100,7 +100,7 @@ export const barks={
     contact:['Volunteer|앞에, 앞에 있어요!|In front, they’re in front!'],
     cover:['Volunteer|제가 쏠게요, 가세요!|I’ll shoot. You go!'],
     reload:['Volunteer|총알, 총알 넣어요!|Bullets, I’m loading!'],
-    down:['Volunteer|형님이 맞았어요!|He’s hit, brother’s hit!'],
+    down:['Volunteer|형님이 맞았어요!|He’s hit! One of ours is hit!'],
     lost:['Volunteer|어디 있죠? 안 보여요!|Where are they? I can’t see!'],
     ack:['Volunteer|네, 갈게요!|Yes, I’m going!'],
     cannot:['Volunteer|못 가겠어요!|I can’t get there!'],
@@ -115,7 +115,7 @@ export const barks={
     where:['Soldier|どこに隠れた？|Where’d he hide?'],
     wounded:['Soldier|お母さん…|Mother…','Soldier|痛い… 痛い…|It hurts… it hurts…'], // voice: weak
     contact:['Soldier|いたぞ！|There he is!','Soldier|前に敵！|Enemy in front!'],
-    cover:['Soldier|撃つぞ、行け！|I’m firing, go!'],
+    cover:['Soldier|撃つぞ、行け！|I’ll cover you, go!'],
     reload:['Soldier|弾を込める！|Loading!'],
     down:['Soldier|一人やられた！|One man down!'],
     lost:['Soldier|どこへ行った？|Where did he go?'],

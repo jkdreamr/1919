@@ -71,10 +71,10 @@ const doorstep={
           game.emit('wood',doorway)
           game.deeds.add('doorHung')
           ops.talk([W('…됐네. 이제 잠글 수 있겠구먼.','…There. Now I can lock up.'),
-            ...had(ops,'pig')?[J('그 그릇은…','That bowl…'),W('돼지 잡는다더니. 그릇만 왔네.','There was supposed to be a pig. Only the bowl came home.')]:
+            ...had(ops,'pig')?[J('그 그릇은…','That bowl…'),W('돼지 잡는다더니. 그릇만 왔네.','They promised her roast pig. Only the bowl came home.')]:
             had(ops,'notice')?[J('할머니는요?','Where’s your wife?'),W('오지 말란다고 안 갈 사람인가. 제일 큰 그릇을 들고 가더니.','Tell that woman to stay home and she’s first out the door. With the biggest bowl we had.')]:
             [W('그 그릇 밟지 말게. 할멈 거야.','Mind the bowl. It’s my wife’s.')],
-            W('자네 집은 안쪽이지.','You’re further in, aren’t you.'),
+            W('자네 집은 안쪽이지.','Your house is further in, isn’t it?'),
             J('네. 동생 깨워 주기로 해서요.','Yes. I promised to wake my sister.'),
             W('…어서 가 보게.','…Hurry along, then.'),
             W('아니. 천천히 가.','No. Take your time.')],true)
@@ -82,8 +82,8 @@ const doorstep={
         }else{
           facts.lifts=(facts.lifts??0)+1
           game.emit('wood',doorway)
-          ops.talk([share>=.8?W('높네. 하늘에 달 건가?','Too high. Are we hanging it on the sky?'):
-            W('낮아. 할멈 키에 맞추지 말고.','Too low. Don’t measure it to my wife.')],true)
+          ops.talk([share>=.8?W('높네. 하늘에 달 건가?','Too high. Are we hanging it in the sky?'):
+            W('낮아. 할멈 키에 맞추지 말고.','Too low. Don’t go by my wife’s height.')],true)
         }
       }
       return false
@@ -109,12 +109,12 @@ const shop={
     if(mi.still) mi.still.face='player'
     const paid=facts.bill?[J('박, 민, 재. 세 글자요.','Park, Min, Jae. Three syllables.'),
         Mi('…갚으러 온대?','…Is he coming in to pay?'),J('…두 되 산댔어요.','…He said he’d buy two.'),
-        Mi('나도 적자. 판 사람 이름도 있어야지.','I’ll sign as well. A sale needs a seller.')]:
-      [Mi('이거 봐라. 나 이제 외상 장부 쓴다.','Look at this. I keep my own books now.')]
+        Mi('나도 적자. 판 사람 이름도 있어야지.','I’ll sign as well. A sale needs the seller’s name, too.')]:
+      [Mi('이거 봐라. 나 이제 외상 장부 쓴다.','Look at this. I can write down who owes me now.')]
     return play(ops,'shop',dt,[
       [Mi('거기 서. 한 바퀴 돌아 봐.','Stop there. Turn around for me.'),J('…왜요?','…Why?'),
-        Mi('그림자 있나 보게.','I’m checking you’ve got a shadow.'),
-        Mi('있네. 앉아. 국부터 먹어.','You have. Sit. Soup first.'),
+        Mi('그림자 있나 보게.','I’m looking for your shadow. Ghosts don’t have one.'),
+        Mi('있네. 앉아. 국부터 먹어.','You’ve got one. Sit. Soup first.'),
         J('집에 먼저 가 볼게요.','I’ll go home first.'),Mi('국 식어.','The soup will get cold.')],
       ()=>{
         if(!quiet(ops)) return false
@@ -129,7 +129,7 @@ const shop={
         J('어머니는요. 은지는요.','And Mother? And Eun-ji?'),Mi('…국 식는다.','…Your soup’s getting cold.')],
       1.6,
       [J('…싱겁네요.','…It needs salt.'),
-        Mi('소금은 임자 있어. 민재 어머니가 장날부터 찾아. 한 되만 달라고.','The salt’s spoken for. Min-jae’s mother has been asking since market day.'),
+        Mi('소금은 임자 있어. 민재 어머니가 장날부터 찾아. 한 되만 달라고.','The salt’s spoken for. Min-jae’s mother has been asking for a measure since market day.'),
         Mi('오다가 만났니?','Did you see her on your way in?'),J('…뒷길로 왔어요.','…I came the back way.')],
       ()=>{
         if(!quiet(ops) && !ops.active) return false
@@ -147,7 +147,7 @@ const shop={
           if(Math.floor(ops.held/.7)!==Math.floor((ops.held-dt)/.7)) game.emit('brush',counter.ledger)
           return false
         }
-        if(time>1 && time<3) ops.chat('credit',[Mi('외상도 돼. 이름만 달아 놓으면.','I do give credit. I only need a name for it.')])
+        if(time>1 && time<3) ops.chat('credit',[Mi('외상도 돼. 이름만 달아 놓으면.','You can have it on credit. I only need a name to put down.')])
         facts.signed=0
         return time>15 || !near(ops,counter.ledger,5)
       },
@@ -160,7 +160,7 @@ const shop={
         return facts.mine>2
       },
       [J('‘미자’. …언제 배우셨어요?','“Mi-ja.” …When did you learn that?'),
-        Mi('분필값 대신 받았다. 한 번 쓰니까 손이 안 잊더라.','I took it instead of money, for the chalk. Wrote it once and my hand won’t forget.'),
+        Mi('분필값 대신 받았다. 한 번 쓰니까 손이 안 잊더라.','From you. You paid for the chalk with it. I wrote it once and my hand won’t forget.'),
         Mi('그럼 이것도 읽어 봐. 순사 책 맨 위에 있던 글자야. 모양만 베꼈어.','Read me this one, then. It was at the top of the policeman’s book. I only copied the shape.')],
       ()=>{
         if(!quiet(ops)) return false
@@ -173,13 +173,13 @@ const shop={
       [J('…제 이름이에요.','…That’s my name.'),
         Mi('…글자가 하도 예뻐서 좋은 건 줄 알았지.','…It was such a handsome shape. I took it for something good.'),
         Mi('태식이가 앞장서 왔어. 집집마다 이름을 부르더라.','Tae-sik walked in front. He read out the names, house by house.'),
-        ...had(ops,'taesikHurt')?[Mi('안경 한쪽에 금이 갔던데.','One of his glasses was cracked.')]:[],
+        ...had(ops,'taesikHurt')?[Mi('안경 한쪽에 금이 갔던데.','One side of his glasses was cracked.')]:[],
         Mi('그러고는 우리 가게 뒤에서 토하더라.','Then he was sick behind my shop.'),
         Mi('저녁마다 다시 온다. 해 지기 전에 떠나.','They come back every evening. Be gone before dark.'),
         J('어디로요.','Gone where?'),
-        Mi('강 건네주는 놈이 있어. 휘파람을 불어. 짧게 두 번, 길게 한 번.','There’s a fellow who takes people over the river. He whistles. Two short, one long.'),
-        ...had(ops,...letters)?[J('…그 편지요?','…The one with the letter?'),Mi('그냥 아는 애.','Just a boy I know.')]:[],
-        Mi('가거든 이거나 갖다줘.','You can take him these.')],
+        Mi('강 건네주는 놈이 있어. 휘파람을 불어. 짧게 두 번, 길게 한 번.','There’s a fellow up north who takes people over the river. He whistles. Two short, one long.'),
+        ...had(ops,...letters)?[J('…그 편지요?','…The one who wrote you that letter?'),Mi('그냥 아는 애.','Just a boy I know.')]:[],
+        Mi('가거든 이거나 갖다줘.','If you go, take him these.')],
       ()=>{
         if(!quiet(ops)) return false
         facts.sewn=1
@@ -193,7 +193,7 @@ const shop={
         return ops.elapsed('socks',dt)>16 || !near(ops,counter.socks,5)
       },
       facts.took?[J('누구 주라고요?','Who are they for?'),Mi('아무나. 발 큰 놈.','Anybody. Whoever’s got big feet.'),
-        ...had(ops,'letterTrue')?[Mi('찾지 말라니까 안 찾아. 버선만 보내는 거야.','He says don’t look for me, so I’m not looking. I’m only sending socks.')]:
+        ...had(ops,'letterTrue')?[Mi('찾지 말라니까 안 찾아. 버선만 보내는 거야.','He says not to look for him, so I’m not looking. I’m only sending socks.')]:
         had(ops,'letterSoft')?[Mi('뒷장이 비었다며. 할 말이 남았나 보지.','You said the last page was blank. I suppose there’s something he hasn’t said yet.')]:[]]:
       [Mi('…그래. 짐 되지.','…No. They’d only weigh you down.')],
       [Mi('가는 길에 학교 뒤에 좀 들러. 애들이 집에를 안 가.','Stop behind the school on your way. The children won’t go home.'),
@@ -229,7 +229,7 @@ const notice={
       [J('…세금이래요.','…It’s taxes.'),R('내 뭐랬어!','What did I tell you!'),
         C('세금에 웬 얼굴이야?','Since when do taxes have a face?'),
         R('걷으러 다니는 놈이겠지.','That’ll be the man who collects them.'),
-        C('…귀가 꼭 너 닮았다.','…He’s got your ears.'),J('…흔한 귀예요.','…They’re common ears.')],
+        C('…귀가 꼭 너 닮았다.','…He’s got your ears.'),J('…흔한 귀예요.','…Lots of people have ears like mine.')],
       ()=>{
         if(!quiet(ops)) return false
         ops.aim(notices,'Notice','Take it down, or leave it up','')
@@ -245,7 +245,7 @@ const notice={
       [...facts.torn?[R('잘 뗐다. 불쏘시개나 하자.','Good. That’ll start a fire.'),C('불은 됐어.','I’ve had enough fires.')]:[],
         C('준서야. 우리 까막눈이다.','Jun-seo. We can’t read a word.'),
         J('…네?','…Sorry?'),
-        R('누가 물어도. 한 글자도 못 읽어.','Whoever asks. Not one word.')]
+        R('누가 물어도. 한 글자도 못 읽어.','Whoever asks us. Not one word.')]
     ])
   }
 }
@@ -268,12 +268,12 @@ const schoolyard={
         Su('선생님은요?','Where’s Teacher?'),Do('…형.','…Jun-seo.'),
         J('오늘은 내가 대신 왔어. 어디까지 했어?','I’m filling in today. Where did you get to?'),
         Ma('선생님보다 못하면 어떡해요?','What if you’re not as good as her?'),J('못하지.','I’m not.'),
-        Do('…동그라미요. 동그라미 할 차례예요.','…The round one. We’re up to the round one.')],
+        Do('…동그라미요. 동그라미 할 차례예요.','…The round letter. We’re up to the round letter.')],
       ()=>{
         if(!quiet(ops)) return false
         ops.aim(lesson,'Wall','Teach the class, or send them home','')
         const {active,holding,held}=ops
-        if(ops.offer('teach',lesson,'Write the round one',{time:3.2,height:1.05,front:.3,hands:'write'})){
+        if(ops.offer('teach',lesson,'Write the round letter',{time:3.2,height:1.05,front:.3,hands:'write'})){
           facts.taught=1
           facts.round=4
           game.emit('chalk',lesson)
@@ -285,10 +285,10 @@ const schoolyard={
         if(ops.offer('dismiss',ops.who('dol'),'Tell them to go home',{height:.6,front:.6})) facts.taught=2
         return facts.taught===2 || ops.elapsed('blank',dt)>30 || !near(ops,seat,9) && !!(facts.taught=2)
       },
-      facts.taught===1?[Su('이건 뭐예요?','What is it?'),J('…문고리.','…A door ring.'),Ma('떡인데요.','That’s a rice cake.'),
+      facts.taught===1?[Su('이건 뭐예요?','What’s it a picture of?'),J('…문고리.','…A door ring.'),Ma('떡인데요.','That’s a rice cake.'),
         J('…떡이라고 하자.','…Let’s call it a rice cake.'),
         Su('선생님도 떡이래요?','Is that what Teacher calls it?'),Do('…응. 선생님도 떡이래.','…Yes. Teacher says rice cake too.'),
-        Su('숙제는요?','What’s our homework?'),J('…이름 쓰기.','…Your name.'),
+        Su('숙제는요?','What’s our homework?'),J('…이름 쓰기.','…Write your name.'),
         Su('저 벌써 쓸 줄 아는데. 어디다 써요?','I can already do mine. Where should I write it?'),J('아무 데나. 많이.','Anywhere. Lots.')]:
       [J('오늘은 쉬는 날이래.','There’s no school today.'),Ma('누가요?','Who says?'),
         J('…선생님이.','…Teacher.'),Su('그럼 내일은요?','What about tomorrow?')],
@@ -297,7 +297,7 @@ const schoolyard={
       },
       ...facts.taught===1?[]:[[Do('…내일 되면 알지. 가자, 순덕아.','…We’ll see tomorrow. Come on, Sun-deok.')]],
       ...had(ops,'kite')?[[Do('형. 연은 안 탔어요. 더 높이 띄웠어요.','Jun-seo. My kite didn’t burn. I’m flying it higher now.'),
-        Do('지붕이 없으니까 아버지가 못 찾으실까 봐.','There’s no roof any more. Father might walk right past.')]]:[]
+        Do('지붕이 없으니까 아버지가 못 찾으실까 봐.','There’s no roof any more. Father might not know which house is ours.')]]:[]
     ])
   },
   leave(ops){
@@ -312,7 +312,7 @@ const untie={
   update(ops,dt,input){
     const {facts,game,p}=ops,n=facts.loose
     ops.aim(p.x>11?point(9.4,17.8):knot,p.x>11?'Barley field':'Father’s knot',n||near(ops,knot,4)?'Untie Father’s knot':'Go home to Eun-ji',n===0 && ops.said('tight')?'It was pulled tight toward you. Go the other way':'')
-    if(p.x<12 && p.x>4) ops.chat('barley',[J('밟은 데는 싹이 났네.','It’s come up where we trod it.')])
+    if(p.x<12 && p.x>4) ops.chat('barley',[J('밟은 데는 싹이 났네.','The barley’s come up where we trod it down.')])
     if(near(ops,knot,4.2)) ops.chat('nails',[J('못 박은 데는 다 무너졌는데.','Everything we nailed has come down.')])
     if(!quiet(ops)) return false
     if(n===0){

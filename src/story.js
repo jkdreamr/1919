@@ -49,54 +49,16 @@ export const courier={
 export const chapters=[
   {
     name:'When the World Was Still Ours',part:'Prologue',date:'March 1919  ·  The day before market day',
-    stakes:'Breakfast is getting cold. After that your father wants a pair of hands, your sister wants chalk, and Min-jae says he has news.',
+    stakes:'Japanese surveyors are measuring your family’s field. You and your sister have pulled up five of their six stakes.',
     context:'Japan annexed Korea in 1910. The colonial government placed restrictions on assembly, speech and the press.',
-    start:[.53,-1.84,-.27,-.16],
-    intro:['Sun-hee|준서야, 어서 와서 밥 먹어.|Jun-seo, come eat!'],
+    start:[44.1,36.6,-1.84,-.4],
+    intro:['Eun-ji|마지막 하나! 빨리!|Last one! Hurry!'],
     steps:[
-      go('Sit down for breakfast',-.85,1,[
-        'Sun-hee|준서야, 누룽지 좀 먹어 봐.|Jun-seo, try some of the crisp rice.',
-        'Jun-seo|어머니는요?|What about you, Mother?',
-        'Sun-hee|난 벌써 먹었지.|I’ve already eaten.',
-        'Eun-ji|아닌데? 엄마 아까 물밖에 안 마셨잖아.|No you haven’t! You only had water, Mama.',
-        'Jun-seo|그럼 저랑 나눠 먹어요.|Then share mine, Mother.'
-      ],'meal'),
-      go('Meet Eun-ji outside',1.35,5.4,[
-        'Eun-ji|아버지한테 먼저 가기!|Race you to Father!',
-        'Jun-seo|야, 같이 가!|Hey, wait for me!',
-        'Eun-ji|오빠, 나 오늘 분필 사 줘.|Will you buy me some chalk today?',
-        'Jun-seo|우리 선생님, 하나면 돼?|One stick enough, Teacher Han?',
-        'Eun-ji|응! 반으로 쪼개면 두 개잖아.|Yes! Break it in half and I’ve got two.'
-      ],'walk'),
-      {...live('Help Father tie up the fence','fence'),x:-2.68,d:16},
-      live('Pull the stakes out of the barley','stakes'),
-      live('Hide the holes before he gets here','tread'),
-      approach('Walk Eun-ji to school',20.6,18.2,[
-        'Eun-ji|오빠, 우리나라를 되찾으면 뭐 할 거야?|What will you do when we get our country back?',
-        'Jun-seo|너랑 밥 먹어야지.|Have dinner with you.',
-        'Eun-ji|그럼 설거지는 오빠가 해!|Then you’re doing the dishes!'
-      ],'fields'),
+      live('Pull up the last stake','stakes'),
+      live('Hide the stakes in the fence','fence'),
       live('Join Eun-ji’s class','class'),
-      live('See what Dol-i wants','jegi'),
-      live('See what Grandmother wants','notice'),
       live('Get Eun-ji her chalk','letter'),
-      go('Teach Mi-ja to write her name',2.32,36,[
-        'Shopkeeper|돈은 됐어. 내 이름 쓰는 법이나 가르쳐 줘.|Keep your money. Teach me to write my name instead.',
-        'Jun-seo|같이 써 봐요. 내일은 은지가 가르쳐 줄 거예요.|Let’s write it together. Tomorrow Eun-ji can teach you.',
-        'Shopkeeper|쉿, 순사다.|Shh! A policeman.'
-      ],'patrol'),
-      go('Meet Min-jae at the blue awning',-1.94,42,[
-        'Jun-seo|아버지가 아시면 난리 나.|Father would have a fit.',
-        'Min-jae|필요하면 내 이름 대. 박민재. 석 자면 돼.|If they ask who brought you, give them my name. Park Min-jae. Three syllables.'
-      ],'papers'),
-      live('Give the merchants their copies','merchants'),
-      live('Get the handbills past the gate','checkpoint'),
-      go('Send Eun-ji home before dark',0,61,[
-        'Eun-ji|오빠, 내일 꼭 깨워 줘. 나도 갈래.|Wake me tomorrow, please. I want to go too.',
-        'Jun-seo|알았어, 한 선생님.|Yes, Teacher Han.'
-      ],'gate'),
-      live('See what Min-jae’s mother wants','salt'),
-      live('Help print the declaration','press'),
+      live('Print the declaration','press'),
       live('Keep the print shop dark','hush'),
       live('Get the handbills home in the dark','home'),
       live('See what Father is doing out here','mend'),
@@ -278,7 +240,7 @@ export const chapters=[
     start:[1.5,.4,-.75,-.06],
     intro:[],
     steps:[
-      live('See what the runner was carrying','list'),
+      live('See what the messenger was carrying','list'),
       live('Tie the bandage','bind'),
       live('Dish out what there is','supper'),
       live('Make the camp look lived in','coats'),
@@ -457,6 +419,7 @@ const numbered=[
 // Scenes that have been replaced, and the one that now tells the same thing.
 // By chapter: there is a meal in the first one as well as in the ruins.
 const renamed={
+  0:{meal:'stakes',walk:'stakes',tread:'fence',fields:'class',jegi:'class',notice:'letter',patrol:'letter',papers:'letter',merchants:'letter',checkpoint:'letter',gate:'press',salt:'home'},
   2:{listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
   3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'}
 }

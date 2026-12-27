@@ -7,6 +7,8 @@ import {chest} from './company.js'
 // each other into places for their hands. The wounded are posed first, so
 // that everybody else can take hold of the body that is really on screen.
 export const held=a=>a.draggedBy || a.carriedBy
+// Some scenes put somebody on a back or an ox themselves and only say so.
+const bearers=a=>Array.isArray(a.carriedBy)?a.carriedBy:null
 export const holding=a=>a.dragging || a.carrying
 export const involved=a=>!!(held(a) || holding(a) || a.pose && acts[a.pose])
 
@@ -108,8 +110,8 @@ export function direction(view,game,state,a,dt){
     }
     out.act=act
   }
-  const pair=a.hp?a.carriedBy?a.carriedBy:a.carrying?[a.carrying]:null:null
-  if(pair) state.pair={with:pair[0],lifted:!!a.carriedBy,between:pair.length>1}
+  const pair=a.hp?bearers(a)??(a.carrying?[a.carrying]:null):null
+  if(pair) state.pair={with:pair[0],lifted:!!bearers(a),between:pair.length>1}
   state.hold=clamp((state.hold??0)+(pair?1:-1)*(dt||1)/.45,0,1)
   if(state.hold && state.pair){
     const weight=T.MathUtils.smoothstep(state.hold,0,1)

@@ -1,5 +1,5 @@
 import {setPage} from './book.js'
-import {populate,streetLife} from './noodleCast.js'
+import {attend,populate,streetLife} from './noodleCast.js'
 import {cart,first,pushing,rush,sign} from './noodleMorning.js'
 import {glasses,tray,wire} from './noodlePost.js'
 import {hill,out,pencil} from './noodleEvening.js'
@@ -26,6 +26,7 @@ export const noodles={
   },
   always(ops,dt){
     if(ops.facts.beat==='cart' || street.includes(ops.facts.beat)) streetLife(ops,dt)
+    attend(ops,dt)
   },
   cast(ops){
     ops.game.kind=''

@@ -38,6 +38,8 @@ export function settlement(art){
   const kit=homestead(field,art,{burnt:true,seed:1920})
   const {house,wall,fence,jar,tree,boulder,fire,hearth,embers,timber,tone}=kit
   const {rng}=kit
+  // How far his eyes open in each of the rooms somebody has to be recognised in.
+  field.dim=[{x:10.6,d:27,w:6.4,l:9,fill:.6},{x:-10.5,d:50,w:5.8,l:7.8,fill:.75},{...places.school,w:8,l:14,fill:.5}]
   const shape=(...args)=>art?.shape(...args)
 
   // --- The way in, under the pines ---
@@ -71,7 +73,7 @@ export function settlement(art){
   wall(4,3,4,9.4,1.05)
 
   // --- The grandmother's house, the only one still whole ---
-  const home=house({x:10.6,d:27,w:9,l:6.4,yaw:-Math.PI/2,room:true,gap:1.7})
+  const home=house({x:10.6,d:27,w:9,l:6.4,yaw:-Math.PI/2,room:true,sill:true,gap:1.7})
   kitchen(home)
   wall(4.2,21.4,4.2,24.6)
   wall(4.2,29.4,4.2,34)
@@ -175,7 +177,7 @@ export function settlement(art){
     for(let i=0;i<4;i++) put('quilt',-2.6,.63+i*.13,-1.9,1.5,.17,.85,[0x8f4b46,0xb4a07a,0x46616c,0xa9774a][i])
     put('timber',2.9,.62,-2.3,1.9,1.2,.55,0x6d4830)
     for(let i=0;i<4;i++) put('porcelain',2.3+i*.36,1.25,-2.3,.27,.15,.27,0xe6e0d2)
-    put('mat',-.3,.035,-.4,3.4,2.6,1,0xc9ad7f,0,0)
+    put('mat',-.3,.035,-.4,3.4,2.6,1,0xc9ad7f,-Math.PI/2)
     put('timber',2.6,.36,1.4,1,.09,.8,tone.wood)
     for(const u of [2.2,3]) put('timber',u,.17,1.4,.08,.34,.7,tone.beam)
     put('bowl',2.6,.41,1.4,.62,.2,.62,0x4b3b30)
@@ -236,7 +238,7 @@ export function settlement(art){
   }
   function schoolhouse(){
     const {x,d}=places.school
-    const {put,screen,at}=house({x,d,w:14,l:8,yaw:-Math.PI/2,room:true,gap:1.7,door:-2.6,window:{side:-1,v:0}})
+    const {put,screen,at}=house({x,d,w:14,l:8,yaw:-Math.PI/2,room:true,sill:true,gap:1.7,door:-2.6,window:{side:-1,v:0}})
     // A row of low desks, a board, a stove. The far end is still clear.
     for(const u of [-1.2,1.2,3.6]) for(const v of [-1.7,.4]){
       put('timber',u,.36,v,1.5,.07,.55,0x7a5a3e)

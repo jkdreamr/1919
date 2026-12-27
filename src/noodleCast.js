@@ -1,4 +1,4 @@
-import {distance,point} from './field.js'
+import {bearing,distance,point} from './field.js'
 import {pitches,town} from './marketTown.js'
 
 // Who is in the street, what they were doing there before anybody sold them
@@ -33,16 +33,53 @@ export function stallUp(ops){
   }
   field.grid.clear()
 }
-// Behind the counter he stands where he stands. Everything is within reach.
+// Behind the counter he stands where he stands. Everything is within reach, and
+// he is far enough back to have the board and a guest’s face in one look.
 export function behind(ops){
   const c=at(ops)
-  ops.seat={x:c.x,d:c.d,eye:1.57,fixed:true}
+  ops.seat={x:c.x,d:c.d-.3,eye:1.57,fixed:true}
+}
+// Whose line it is.
+export const speaking=ops=>ops.voice(ops.game.queue[0]?.split('|')[0])
+// Whoever he is being talked to by, over the counter.
+export const talker=ops=>{
+  const {pitch,set}=ops.facts
+  if(quiet(ops) || !set || !pitch || !ops.seat) return ops.heard=null
+  const c=at(ops),a=speaking(ops),here=a=>a && a.d>c.d+.8 && distance(a,c)<3.6
+  if(here(a)) ops.heard=a
+  return here(ops.heard)?ops.heard:null
+}
+export const face=a=>({x:a.x,d:a.d,y:(a.role==='child'?1.05:a.still?.seated?.86:1.5)+(a.lift??0)})
+// Nobody talks to him with his head cut off by the picture. While he keeps his
+// own still it comes up to whoever is speaking, but never so far that E would
+// mean something else.
+export function attend(ops,dt){
+  const {p,kitchen}=ops,last=ops.eyes??={still:0}
+  last.still=Math.abs(p.yaw-last.yaw)+Math.abs(p.pitch-last.pitch)<.0015?last.still+dt:0
+  const a=talker(ops)
+  if(a && last.still>.6 && !ops.active && !ops.game.lesson && Math.cos(bearing(p,a)-p.yaw)>.85){
+    const at=face(a),want=Math.atan2(at.y-p.y,distance(p,a))-.36,was=p.pitch,aim=kitchen?.aimed()
+    if(was<want){
+      p.pitch+=(want-was)*(1-Math.exp(-dt*2.4))
+      if(kitchen?.aimed()!==aim) p.pitch=was
+    }
+  }
+  Object.assign(last,{yaw:p.yaw,pitch:p.pitch})
 }
 // What to do next, without a marker hanging over the soup.
 export const see=(ops,place,title,hint='')=>{
   ops.aim(null,'',title,hint)
-  ops.regard=place
+  const a=talker(ops)
+  ops.regard=a?face(a):place
 }
+// Up on the bench in front of the stall, and down again: k from 0 to 1.
+export function mount(ops,a,k,from){
+  const c=at(ops),foot=from??point(c.x,c.d+2.72),x=foot.x+(c.x-foot.x)*k,d=foot.d+(c.d+1.64-foot.d)*k
+  Object.assign(a,{x,d,lift:.4*Math.sin(Math.min(1,k*1.25)*Math.PI/2),yaw:Math.PI,path:null,walk:0,perched:k>.02,seated:false})
+  a.still={x,d,yaw:Math.PI}
+}
+// Round the end of the bench where nobody queues.
+export const round=c=>[[c.x-2.15,c.d-.2],[c.x-2.15,c.d+2.5]]
 export const helperAt=ops=>point(at(ops).x-1.34,at(ops).d-.3)
 
 // ---- The street -----------------------------------------------------------------

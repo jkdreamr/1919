@@ -286,6 +286,15 @@ export const acts={
       s.props=[{...(held.kind?held:{kind}),hand:'right',lean:.35,roll:kind==='chalk'?.9:0}]
     }
   }},
+  // A board held out at chest height until somebody takes it off him.
+  hoist:{still:1,sling:1,play(s,t){
+    const sag=.02*sometimes(t,6,2,.7)+.004*sin(t*2.3)
+    s.nod=.1
+    s.look=.1*sometimes(t+2,9,2.4,.6)
+    s.right=[-.33,.93-sag,.31]
+    s.left=[.33,.93-sag*.6,.31]
+    s.grip=[.8,.8]
+  }},
   // A clerk at his work: looks up at a face, down at the page, and writes.
   note:{play(s,t,{hip,moving=0,pace=0}){
     const up=max(sometimes(t,9,3.2,1),moving),sway=.01*moving*sin(2*pace)
@@ -329,6 +338,35 @@ export const acts={
     s.grip=[.12+.4*blow,.12+.4*blow]
     s.palms=1-rub
   }},
+  // A stick on the fire, a poke at what is underneath, and the hands get
+  // their share of it before the next one.
+  feed:{kneel:1,still:1,sling:1,play(s,t){
+    const u=t%11,fetch=smooth(u,.2,.9)*(1-smooth(u,1.2,1.9)),lay=smooth(u,1.3,2.2)*(1-smooth(u,3.2,3.9)),poke=smooth(u,5.4,6)*(1-smooth(u,8.4,9))
+    const palm=side=>[side*.12,.5+.012*sin(t*1.3),.46]
+    s.bow=.2+.16*lay+.18*fetch+.1*poke
+    s.nod=.14
+    s.twist=-.3*fetch
+    s.right=mix(mix(mix(palm(-1),[-.42,.1,.2],fetch),[-.05,.34,.62],lay),[-.1+.03*sin(t*3.1),.36+.03*sin(t*4.7),.5],poke)
+    s.left=mix(palm(1),[.16,.3,.34],max(fetch,lay))
+    s.grip=[max(.12,.9*max(fetch,lay,poke)),.15+.2*lay]
+    s.palms=1-max(fetch,lay,poke)
+    if(u>.7 && u<3.2 || poke>.1) s.props=[{kind:'stick',hand:'right',lean:poke>.1?2:1.7}]
+  }},
+  // Something torn across the knees, and a needle that goes in and comes
+  // out at arm's length. The thread is bitten off now and then.
+  mend:{still:1,sling:1,play(s,t,{hip}){
+    const pull=smooth(turn(t,.36),.18,.62)*(1-smooth(turn(t,.36),.74,.98)),bite=sometimes(t,14,1.9,.45)
+    s.bow=.2+.05*bite
+    s.nod=.44-.2*bite
+    s.right=mix(mix([-.045,hip+.17,.31],[-.25,hip+.36,.25],pull),[-.05,hip+.44,.2],bite)
+    s.left=mix([.09,hip+.15,.32],[.06,hip+.36,.25],bite)
+    s.grip=[.9,.7]
+    s.props=[{kind:'jacket',at:[.02,hip+.05,.34],turn:.5}]
+  }},
+  // One bowl between two people on one log. He drinks, and holds it out, and
+  // the other one takes it in both hands. 'passes' has the other on his left.
+  passes:{still:1,sling:1,play(s,t,context){share(s,t,context,1)}},
+  receives:{still:1,sling:1,play(s,t,context){share(s,t,context,-1)}},
   // Out of a river in winter: arms wrapped round himself, and he shakes.
   shiver:{play(s,t,{hip,phase=0,moving=0}){
     const shake=.006*sin((t+phase)*41)*(.4+.6*sometimes(t+phase*2,4.7,2.6,.5))
@@ -338,6 +376,15 @@ export const acts={
     s.right=[.13+shake,hip+.31,.2]
     s.left=[-.12+shake,hip+.24,.235]
     s.grip=[.6,.6]
+  }},
+  // Hanging on to something that is going faster than he is.
+  tow:{sling:1,play(s,t,{moving=0,pace=0}){
+    const jolt=.03*moving*sin(2*pace)
+    s.bow=.26
+    s.nod=-.12
+    s.right=[-.05,1.06+jolt,.5]
+    s.left=[.06,1.01+jolt,.47]
+    s.grip=[.96,.96]
   }},
   // A wet hem, twisted until it stops dripping, and then the next piece.
   wring:{still:1,sling:1,play(s,t){
@@ -370,6 +417,25 @@ export const acts={
     s.right=[.36,1.07,.3-step]
     s.grip=[.95,.95]
   }}
+}
+
+// Both of them read the same clock, so what one holds out the other reaches for.
+function share(s,t,{hip,phase=0},side){
+  const time=t-phase*1.7,u=(time+(side>0?0:7))%14,mine=u<7
+  const out=mine?1-smooth(u,0,.9)+smooth(u,5.8,6.8):1-smooth(u,7,7.7)+smooth(u,12.9,13.8)
+  const drink=mine?smooth(u,1.5,2.2)*(1-smooth(u,3.9,4.5)):0,rub=mine?0:smooth(u,8.4,8.8)*(1-smooth(u,11.2,11.8))
+  const middle=[side*.4,hip+.25,.31],bowl=mix(mix([0,hip+.21,.31],[0,hip+.47,.2],drink),middle,out)
+  const hold=k=>[bowl[0]+k*.08,bowl[1],bowl[2]],warm=k=>[k*(.12-.085*rub),hip+.2+.06*rub,.47-.1*rub+k*.026*rub*sin(time*17)]
+  const reach=k=>[middle[0]+k*.09,middle[1]-.02,middle[2]+.06]
+  s.bow=.16+.03*out
+  s.nod=mine?.12-.3*drink+.1*out:.12
+  s.look=side*.42*out
+  s.twist=side*.16*out
+  s.right=mine?hold(-1):mix(warm(-1),reach(-1),out)
+  s.left=mine?hold(1):mix(warm(1),reach(1),out)
+  s.grip=mine?[.5,.5]:[.15+.35*out,.15+.35*out]
+  s.palms=mine?0:(1-out)*(1-rub)
+  if(mine) s.props=[{kind:'bowl',at:[bowl[0],bowl[1]-.03,bowl[2]+.05],tilt:-.75*drink}]
 }
 
 // 'tend' was already the name of work in the fields.

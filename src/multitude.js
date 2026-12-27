@@ -337,7 +337,7 @@ export function multitude(field,art,trunks){
       a.range=range-(rigs[a.kind]?.wearer===a?.8:0)
       if(range<rigRange && a.range<(nearest[a.kind]?.range??Infinity)) nearest[a.kind]=a
     }
-    const close=new Set(nearest.filter(Boolean).sort((a,b)=>a.range-b.range).slice(0,[0,4,5,7][quality]))
+    const close=new Set(nearest.filter(Boolean).sort((a,b)=>a.range-b.range).slice(0,[0,3,5,7][quality]))
     rigs.forEach((rig,i)=>{
       rig.wearer=close.has(nearest[i])?nearest[i]:null
       rig.obj.visible=!!rig.wearer

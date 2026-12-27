@@ -7,26 +7,17 @@ export function patrol(game,dt){
   if(index!==0 && index!==1 && index!==3) return
   const office=districtAt(field,p)
   const restricted=office?.kind==='office' && p.d>office.d-6 && distance(p,office)<13
-  const papers=game.papersVisible
-  const village=index===0
   game.watched=false
   const march=game.panic!==undefined
-  const safe=game.complete && ['gate','aid'].includes(game.objective.event) || !!game.ops?.beat?.truce
+  const safe=game.complete && game.objective.event==='aid' || !!game.ops?.beat?.truce
   const police=[...game.people,...game.locals].filter(a=>a.role==='enemy'||a.role==='soldier')
   let witness=null,nearest=Infinity
   for(const guard of police){
     guard.seesPlayer=false
     const range=distance(p,guard)
     if(safe||!guard.hp||guard.hidden||range>26) continue
-    // A folded packet inside a coat is private. Only an exchange within
-    // sight can draw the market patrol to the stall.
-    const watching=village && game.carrying && range<10
-    if(!watching && !restricted && !march) continue
+    if(!restricted && !march) continue
     if(Math.cos(bearing(guard,p)-guard.yaw)<.22 || !field.exposedPlayer(guard,p)) continue
-    if(watching){
-      game.watched=true
-      if(!papers && !restricted) continue
-    }
     guard.seesPlayer=true
     if(range>nearest) continue
     nearest=range
@@ -63,17 +54,6 @@ export function patrol(game,dt){
       guard.waypoint=null
     }
     guard.pursuing=following
-    // A merchant can draw the sentry away, but a sighting takes priority.
-    if(guard.diversion){
-      const lure=guard.diversion
-      if(following || guard.seesPlayer || safe || game.clock>=lure.until) guard.diversion=null
-      else{
-        const angle=bearing(guard,lure)-guard.yaw
-        guard.yaw+=clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-dt*3.6,dt*3.6)
-        if(distance(guard,lure)>2 && Math.cos(angle)>.7) game.walk(guard,lure,2.6,dt)
-        continue
-      }
-    }
     if(!following && guard!==witness){
       guard.aim=0
       if(guard.post){
