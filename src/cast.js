@@ -4628,8 +4628,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const recoil=sin(PI*fall)
     const collapse=sin(PI*smooth(fall,0,.83))
     const live = 1 - fall
-    const recovering=casualty && bandage && alive && !impact
+    const recovering=(casualty||bandage>=1) && bandage && alive && !impact
     const rise=recovering && down>0 ? 1-down : 0
+    // Without a shot behind it, a collapse goes knees first: the hips sink
+    // to the heels, then the back and head follow them down.
+    const sinking=!recovering && !falling && down>0 && down<1 ? 1-down : 0
+    const folding=rise||sinking
     const pushUp=smooth(rise,.06,.5)-smooth(rise,.5,1)
     if(recovering) flinch=0
     const cycle = pace??(time * (young ? 10.7 : 7.6+.6*sin(phase)) + phase)
@@ -4829,13 +4833,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     if(stepping) stanceGrade(footing,root,field)
     const hipHeight=gaitPose(limbs,style,cycle,stride,sprint,gait,shift+transfer,sit,fall,bendAtWaist,crouch,stance,
       stepping?footing:null)
-    body.rotation.x=rise ? -.5*PI*(1-smooth(rise,.02,.56)) : -PI / 2 * fall+.12*recoil
-    const pelvis=rise ? blend(.157,hipHeight,smooth(rise,.28,1)) :
+    body.rotation.x=folding ? -.5*PI*(1-smooth(folding,.02,.56)) : -PI / 2 * fall+.12*recoil
+    const pelvis=folding ? blend(.157,hipHeight,smooth(folding,.28,1)) :
       hipHeight*cos(body.rotation.x)+.157*fall-.52*sit*live
     const ground=stanceFloor(root,gait)*(1-sit)*live
-    const depth=rise ? -.34*(1-smooth(rise,.18,.75)) : -.34*fall
+    const depth=folding ? -.34*(1-smooth(folding,.18,.75)) : -.34*fall
     body.position.set(height*(transfer+shift),height*pelvis+ground,height*depth)
-    if(rise) riseLegs(limbs,rise,body,pelvis,depth,transfer+shift,build)
+    if(folding) riseLegs(limbs,folding,body,pelvis,depth,transfer+shift,build)
     const counterSwing=stride*sin(cycle-.24+.44*sprint)*(1-.72*paired)
     const lean=(.061+.013*bias)*stride+.17*sprint+.097*pain*live+.067*guard+.22*collapse
       +.17*check+.06*effort+.055*pivot
@@ -4845,7 +4849,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const roll=.031*counterSwing-.27*transfer-.24*lateral
       +soreSide*(.054*guard+.092*wince)-partnerSide*(.071*carry+.091*supportedWalk)
     torso.rotation.set(
-      slump*live+lean+.019*loading*stride+(.011+effort*.026)*breath+grief*.23+tremor+bendAtWaist+.075*emphasis-.24*flinch,
+      slump*live+lean+.019*loading*stride+(.011+effort*.026)*breath+grief*.23+tremor+bendAtWaist+.075*emphasis-.34*flinch*(1-1.7*lowHit),
       twist+emphasis*.11+.13*recoil*sin(phase)+.19*work*workSide, roll+.012*breath+shift+.09*fall*sin(phase)+.17*flinch+.067*pain*live
     )
     if(farewell){
@@ -4861,13 +4865,19 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     torso.rotation.x+=.042*concern+.057*showHands-.031*startle
     torso.rotation.z+=.049*strap-.027*clutch
     torso.rotation.x+=.56*pushUp
+    if(sinking){
+      // The chest curls over the buckling knees before it goes over.
+      const buckle=smooth(sinking,.3,.66)-smooth(sinking,.72,1)
+      torso.rotation.x+=.52*buckle
+      torso.rotation.z+=.16*buckle*(bias>0?1:-1)
+    }
     torso.rotation.y-=.21*pushUp
     torso.rotation.z+=.12*pushUp
     // Shift the shoulders into the bend as the outside foot takes the weight.
     torso.rotation.z+=(gait?.bank||0)*stride*(.55+.55*sprint)*(1-sit)
     if(impact){
       torso.rotation.x+=lowHit*.41
-      torso.rotation.y+=hitSide*(.27*flinch+.19*recoil)
+      torso.rotation.y+=hitSide*(.44*flinch+.19*recoil)
       torso.rotation.z+=.17*flinch*(hitSide-1)+.12*hitSide*fall
     }
     torso.rotation.z+=.033*weight*free+.042*labored
@@ -5314,7 +5324,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         upper.rotation.z=blend(upper.rotation.z,side*(.46+.17*delay),loose)
         lower.rotation.x=blend(lower.rotation.x,.085-.56*recoil,loose)
         lower.rotation.z=blend(lower.rotation.z,side*(.72+.32*delay),loose)
-        if(!rise){
+        if(!folding){
           leg.rotation.z+=side*fall*(.083+.06*delay)
           foot.rotation.y+=side*fall*(.39+.21*delay)
         }
@@ -5330,6 +5340,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           target.set(-.05*farewell.side,.1,.19+.008*shallow)
           reach(upper,lower,target,side,settling*(1-.12*resigned),direction,bend,rotation,.9,-.3)
         }
+      }
+      if(sinking && !armed){
+        // One hand goes out behind him and takes the weight for a moment.
+        const lead=side===(bias>0?1:-1)
+        const catching=(smooth(sinking,.12,.42)-smooth(sinking,.62,.9))*(lead?1:.35)
+        target.set(side*.36,.06-pelvis,-.36-depth).applyQuaternion(rotation.copy(body.quaternion).invert())
+        target.applyQuaternion(rotation.copy(torso.quaternion).invert())
+        reach(upper,lower,target,side,catching,direction,bend,rotation)
       }
       if(rise && side<0){
         // Push off on the right palm while the other arm minds the rifle.
