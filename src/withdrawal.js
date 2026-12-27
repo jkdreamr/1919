@@ -13,6 +13,7 @@ import {hollowPhases} from './mountainHollow.js'
 import {narrowsPhases} from './mountainNarrows.js'
 import {crossingPhases} from './mountainCrossing.js'
 import {partingPhases} from './mountainParting.js'
+import {tags as riflemen} from './riflemen.js'
 import recordings from './voiceMap.json' with {type:'json'}
 
 // One day and a night on the way north, told as named phases on ground nobody
@@ -24,7 +25,7 @@ const order=new Map(phases.map((phase,i)=>[phase.id,i]))
 
 const actorKeys=['tag','role','side','x','d','hp','yaw','down','wound','hidden','story','vital','downed','guardPoint','rally','exit',
   'unit','retreating','fled','activity','seed','escortSide','bandaged','seated','dest','speed','watch','support','supportWeight',
-  'name','calm','beat','training','heel','watching','bowl','shot','lantern','path','waitFor','leaves','looted','borne','bears','lying','look','perch','held','waits']
+  'name','calm','beat','training','heel','watching','bowl','shot','lantern','path','waitFor','leaves','looted','blood','who','spent','borne','bears','lying','look','perch','held','waits']
 
 // Everything on the way that can be built, felled or broken. Collision, sight,
 // bullets, routes and the art all read the same state.
@@ -427,7 +428,7 @@ export class Mountains extends Chapter {
     if(own) own.id=this.phase.id+':'+own.title
     if(own || this.quiet || this.phase.calm) return own
     const {p}=this
-    const hurt=['lee','giTae','sunDal','chilBok','lookout','haeSu','namIl','mentor'].find(tag=>this.tags[tag]?.downed && this.beside(this.tags[tag],2))
+    const hurt=['lee','giTae','sunDal','chilBok','lookout','haeSu','namIl','mentor',...riflemen].find(tag=>this.tags[tag]?.downed && this.beside(this.tags[tag],2))
     if(hurt) return {title:'Get him back on his feet',time:1.8,raise:hurt,patient:hurt}
     const cache=caches.findIndex((a,i)=>this.supplies[i] && distance(a,p)<2.5)
     if(cache>=0) return {title:'Take cartridges',cache}

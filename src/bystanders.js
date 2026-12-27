@@ -10,6 +10,15 @@ import {nearbySpots} from './cover.js'
 // whoever the rifles are after, and move on when a soldier can see them.
 const earshot=80,memory=6.5
 const alarms=new WeakMap()
+// The last shot too far away to run from and close enough to hear.
+export function farShot(game,a){
+  let last=null
+  for(const s of alarm(game).shots.values()){
+    const range=distance(a,s)
+    if(game.clock-s.at<.3 && range>earshot && range<earshot*3 && !(last?.at>s.at)) last=s
+  }
+  return last
+}
 const roll=(a,n)=>{const v=Math.sin((a.seed||1)*12.9898+n*78.233)*43758.5453;return v-Math.floor(v)}
 const small=a=>a.role==='child' || a.role==='sister' || a.small
 const slow=a=>a.elder || a.activity==='elder' || a.activity==='halmoni' || a.wound>.3

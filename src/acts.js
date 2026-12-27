@@ -85,6 +85,17 @@ export const acts={
     s.left=[.27+shake,1.06+.02*sin(t*1.1+1),.12]
     s.grip=[.05,.05]
   }},
+  // Both palms out at a barrel that is pointing the wrong way.
+  palms:{sling:1,play(s,t){
+    const shake=.007*sin(t*15)
+    s.bow=-.07
+    s.crouch=.05
+    s.nod=.06
+    s.right=[-.25+shake,1.27+.015*sin(t*1.7),.34]
+    s.left=[.25+shake,1.3+.015*sin(t*1.7+1),.33]
+    s.grip=[.04,.04]
+    s.palms=1
+  }},
   // Walking backwards with a man's weight on both hands.
   drag:{sling:1,play(s,t,{at,also,low=0,moving=0,pace=0}){
     const heave=moving*max(0,sin(2*pace-.4))
