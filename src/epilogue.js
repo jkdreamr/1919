@@ -82,6 +82,13 @@ const book=(list,at)=>{
   const page=Math.min(Math.floor(at/16),Math.floor((list.length-1)/16))*16
   return {kind:'roster',names:list.slice(page,page+16).map(({ko})=>ko==='임성관'?ko:set[ko]??ko),finger:at<list.length?at-page:null}
 }
+const marks={...point(street.tally.x,4.1),y:.55}
+// Empty, one measure, two.
+const saltjar=ops=>{
+  const n=ops.facts.measures??0
+  for(let i=0;i<3;i++) if(i!==n) ops.unprop('saltjar'+i)
+  ops.prop('saltjar'+n,'jar',street.platform.x+.6,street.platform.d+.42,{y:.42,spec:{size:.8,salt:n}})
+}
 const printed=ops=>[...roster(ops).map(({ko})=>set[ko]??ko).filter(Boolean),'임성관']
 
 const seats=[[23.4,26.2],[24.5,26.9],[26.5,26.4],[27.5,27],[25.5,27.6]],girlSeat=[24.5,28.2]
@@ -285,7 +292,7 @@ const beats={
     resume(ops){
       ops.prop('table','table',street.platform.x,street.platform.d,{y:.43})
       for(const i of [0,1]) ops.prop('bowl'+i,ops.facts.eaten&&i?'bowl':'rice',street.platform.x-.22+i*.44,street.platform.d,{y:.73})
-      ops.prop('saltjar','jar',street.platform.x+.6,street.platform.d+.42,{y:.42,size:.8})
+      saltjar(ops)
       if(ops.facts.salted) ops.prop('salt','sack',street.platform.x+.55,street.platform.d-.5,{y:.42})
     },
     update(ops,dt){
@@ -318,8 +325,8 @@ const beats={
       // Two measures, one gourd at a time, while they talk about how far it is.
       const n=facts.measures??0,jar=point(street.platform.x+.6,street.platform.d+.42)
       if(n<2){
-        ops.aim(jar,'','Fill her salt jar','')
-        if(ops.offer('measure'+n,jar,n?'Two measures':'One measure',{time:2.4,reach:3.2,front:.1,height:.7,hands:'ladle'})) facts.measures=n+1,game.emit('cloth',jar)
+        ops.aim({...jar,y:.75},'','Fill her salt jar','')
+        if(ops.offer('measure'+n,jar,n?'Two measures':'One measure',{time:2.4,reach:3.2,front:.1,height:.7,hands:'ladle'})) facts.measures=n+1,saltjar(ops),game.emit('cloth',jar)
         return p.d<33
       }
       if(!facts.sat){
@@ -537,10 +544,11 @@ const beats={
         return false
       }
       if(!facts.counted){
-        ops.aim(street.tally,'','Look at the wall','')
-        if(!closing(ops)) return false
+        ops.aim(marks,'','Look at the wall','')
+        // They are on the yard side of it.
+        if(!closing(ops) || ops.p.d<3.9) return false
         // Six times five, with his finger on the wall.
-        if(ops.offer('count',street.tally,'Count the marks',{time:3.6,reach:2.2,height:.55,front:.2,hands:'lay',kneel:.3})){
+        if(ops.offer('count',street.tally,'Count the marks',{time:3.6,reach:1.6,height:.55,front:.2,hands:'lay',kneel:.3})){
           facts.counted=1
           ops.talk([J('…서른.','…Thirty.'),F('은지가 그은 건 서른하나였다.','Eun-ji made thirty-one.'),F('감옥에서 와 보니 하나가 없어.','I came home from prison and one was gone.'),
             F('그래서 네가 살아 있는 줄 알았다.','That’s how I knew you were alive.'),F('벽 새로 바를 때마다 다시 그었지. 서른 개로.','Every time I plastered, I drew them again. Thirty.')])
@@ -549,9 +557,9 @@ const beats={
         return false
       }
       if(!facts.rubbed){
-        ops.aim(street.tally,'','Rub one out','')
-        if(ops.game.queue.length>2) return false
-        if(ops.offer('rub',street.tally,'Rub one out',{reach:2.2,height:.55,front:.2,time:.8,hands:'lay',kneel:.3})){
+        ops.aim(marks,'','Rub one out','')
+        if(ops.game.queue.length>2 || ops.p.d<3.9) return false
+        if(ops.offer('rub',street.tally,'Rub one out',{reach:1.6,height:.55,front:.2,time:.8,hands:'lay',kneel:.3})){
           facts.rubbed=1
           game.emit('cloth',street.tally)
           ops.field.marks?.(1)
@@ -593,7 +601,8 @@ const beats={
       // He came in along the wall. Whoever answers sits on his left.
       const all=point(25.3,26.9),turned=Math.cos(bearing(p,all)-p.yaw)>.6
       ops.aim(close?turned?null:all:street.front,close?'The class':'Front row','Read them the names','')
-      if(close) game.held=book(list,facts.name)
+      // The finger stays on a name until somebody has answered for it.
+      if(close) game.held=book(list,Math.max(0,facts.name-(closing(ops)?0:1)))
       // The next name comes when he is ready for it, not when the last answer has died away.
       if(!closing(ops)) return false
       const next=list[facts.name],ahead=point(p.x+Math.sin(p.yaw),p.d+Math.cos(p.yaw))

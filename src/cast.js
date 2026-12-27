@@ -6729,7 +6729,7 @@ function heldProp(kind){
       touch=time
       const k=1-Math.exp(-step*9),on=finger===null?0:1
       const to=on?(finger<8?.075:-.075)+((84+(3-Math.floor(finger%8/2))*93)/448-.5)*.148:.15
-      column+=(to-.15-column)*k
+      column+=(to-.162-column)*k
       row+=((on?.135-finger%2*.075:0)-row)*k
       right.position.x+=column
       right.position.y+=row*.9
