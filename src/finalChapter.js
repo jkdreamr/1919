@@ -54,6 +54,8 @@ export const finalChapter={
   always(ops,dt){
     ops.follow(dt)
     shoulder(ops,dt)
+    // He passes it again on the way back.
+    if(ops.facts.dug>=3) ops.prop('grave','mound',places.grave.x,places.grave.d,{yaw:.5})
   },
   beats:{...village,...waterside}
 }
