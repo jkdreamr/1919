@@ -7,7 +7,8 @@ const listen=options=>{
   const heard=new Set(),scene={}
   const run=playWillow({...options,watch(g){
     const line=g.queue[0],event=g.objective?.event
-    if(!line || heard.has(line)) return
+    // Thirteen people answer “Here!”. Once in every scene is enough.
+    if(!line || scene[event]?.includes(line)) return
     heard.add(line)
     ;(scene[event]??=[]).push(line)
   }})
