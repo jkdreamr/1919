@@ -109,8 +109,9 @@ function enlist(game,a){
     seenAt:-Infinity,checkedAt:-Infinity,suppressUntil:0,spot:null,broken:false})
   unit.members.push(a)
   unit.size=unit.members.length
-  // Someone who already ran before a reload is still running.
-  if(a.retreating) unit.broken=true
+  // Someone who already ran before a reload is still running. One who left
+  // with a wounded man, or gave up, says nothing about the others.
+  if(a.retreating && !a.relieved && !a.yielded) unit.broken=true
   return unit
 }
 

@@ -118,7 +118,7 @@ export function haul(game,a,dt,leave){
       game.walk(a,hurt,3.9,dt)
       return true
     }
-    Object.assign(a,{dragging:hurt,retreating:true,target:null,waypoint:null})
+    Object.assign(a,{dragging:hurt,retreating:true,relieved:true,target:null,waypoint:null})
     Object.assign(hurt,{draggedBy:a,down:0})
     game.emit('grasp',hurt)
   }

@@ -44,6 +44,40 @@ function scene(field=new Field(30,90,-20)){
   assert.ok(!friend.downed && !friend.down && friend.hp>=45)
 }
 
+// A named man who isn't spared by the story goes down like anybody. Nobody
+// comes, and he bleeds to death. Somebody comes, and he lives.
+for(const helped of [false,true]){
+  const {game}=scene()
+  const friend=game.add('ally',12,1,1)
+  Object.assign(friend,{name:'Nam-il',mortal:true})
+  game.damage(friend,110)
+  assert.ok(friend.downed && friend.hp===1)
+  run(game,20)
+  if(helped) game.revive(friend)
+  run(game,50)
+  assert.equal(friend.hp>0,helped)
+}
+
+// The soldiers have wounded too. One of them goes back, takes his man by the
+// collar and gets him out, and neither of them is in the fight any more.
+{
+  const {game}=scene()
+  game.p.hp=0
+  const men=[0,1,2,3].map(i=>game.add('enemy',i*3-4,20,-1))
+  for(const a of men) a.unit='patrol'
+  const [hurt,...rest]=men
+  run(game,1)
+  let tries=0
+  while(!hurt.downed && tries++<30){hurt.hp=100;hurt.down=0;game.damage(hurt,110)}
+  assert.ok(hurt.downed && !game.alive.includes(hurt),'He is out of it')
+  run(game,14,idle,()=>rest.some(a=>a.dragging===hurt))
+  const mate=rest.find(a=>a.dragging===hurt)
+  assert.ok(mate,'Nobody went back for him')
+  const {x,d}=hurt
+  run(game,5)
+  assert.ok(distance(hurt,{x,d})>3 && distance(hurt,mate)<2.2,'He is dragged along the ground')
+}
+
 // Two thirds of a section are gone and no officer is left. The rest run,
 // on foot, and the fight is over before they are out of sight.
 {

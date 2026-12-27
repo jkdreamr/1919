@@ -73,7 +73,7 @@ function aim(game,a,sight,range,calibration){
   // the run, and that is worth more than numbers.
   else{
     const rested=m.cover?m.settled:a.guardPoint && distance(a,a.guardPoint)<.8
-    deviation*=(game.ordered===b || a.command?.target===b?.62:.37+.0125*range)*(rested?.75:1)
+    deviation*=(game.ordered===b || a.command?.target===b?.62:.3+.0108*range)*(rested?.75:1)
   }
   let side=lateral+deviation*(m.roll()-m.roll())
   // The round that opens a fight goes past his ear. It is meant to be heard.
