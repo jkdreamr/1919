@@ -126,6 +126,8 @@ const small={
     const r=.088+.014*Math.sin(i*2.7+row*1.9)
     return [.05*Math.sin(i*5.1+row),.09+row*.158,(i-(10-row%2)/2)*.19,r*2,.46+.06*Math.sin(i*3.3+row),0,i*7%3?0x6b5540:0x7d6549,0,0,Math.PI/2,8]
   })).concat([[-.02,.67,-.42,.4,.06,1.1,0xd5dfe8,.03,.03],[.03,.665,.5,.36,.05,.86,0xcbd7e2,-.04,-.03]]),
+  // One stroke of chalk, a metre of it. `long` says how much has been drawn.
+  chalk:()=>[[0,0,0,1,.021,.003,0xe4e2d8]],
   runner:()=>[-2.1,-.7,.7,2.1].flatMap((d,i)=>print(i%2?.12:-.12,d,.09,.25,i%2?.1:-.1)),
   hobble:()=>[-1.5,-.5,.5,1.5].flatMap((d,i)=>[...print(.1,d,.09,.25,.12),[-.16,.006,d+.3,.07,.012,.62,mark,.05*i]]),
   boots:()=>[-.95,-.32,.34,.97].flatMap((x,k)=>[-1.6,-.5,.6,1.7].flatMap((d,i)=>print(x+(i%2?.12:-.12),d+.23*k,.115,.3,i%2?.09:-.09,true))),
@@ -137,6 +139,7 @@ export class PropArt {
     Object.assign(this,{scene,field,art,things:new Map(),shared:new Map(),lanterns:[]})
     this.glow=art.glow.bind(art)
     this.wood=new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null,color:new T.Color(1.45,1.45,1.45)})
+    this.dust=new T.MeshLambertMaterial({vertexColors:true})
     this.metal=new T.MeshPhongMaterial({vertexColors:true,specular:0x55504a,shininess:26})
     // Two lanterns can throw light at once. The rest only show their flame.
     this.lights=[0,1].map(()=>{
@@ -218,9 +221,9 @@ export class PropArt {
       if(!item){
         const kept=!small[it.look]
         if(!kept && !this.shared.has(it.look)) this.shared.set(it.look,small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
-        const mesh=kept?propMesh({kind:it.look,...it.spec})??new T.Group():new T.Mesh(this.shared.get(it.look),this.wood)
+        const mesh=kept?propMesh({kind:it.look,...it.spec})??new T.Group():new T.Mesh(this.shared.get(it.look),it.look==='chalk'?this.dust:this.wood)
         mesh.rotation.order='YXZ'
-        if(!kept) mesh.castShadow=!['runner','hobble','boots','fall','paper','mat','hole'].includes(it.look)
+        if(!kept) mesh.castShadow=!['runner','hobble','boots','fall','paper','mat','hole','chalk'].includes(it.look)
         mesh.receiveShadow=true
         this.scene.add(mesh)
         item={mesh,look:it.look}
@@ -230,6 +233,8 @@ export class PropArt {
       const {mesh,halo}=item
       mesh.position.set(it.x,this.field.ground(it)+it.y,-it.d)
       mesh.rotation.y=-it.yaw+(small[it.look]?0:Math.PI)
+      mesh.rotation.z=it.roll??0
+      mesh.scale.set((it.long??1)*(it.scale??1),it.scale??1,it.scale??1)
       mesh.visible=!it.hidden && distance(it,game.p)<70
       if(halo){
         halo.visible=!it.hidden

@@ -16,6 +16,16 @@ const taught=ops=>ops.game.deeds.has('elderHome') && teacher(ops)
 // ---- Fifteen: the back of the teacher's head ----------------------------------
 const desk=[[-65.9,107.5,'makdong'],[-64.9,107.9,'geumsun'],[-63.8,107.4,'buni'],[-62.8,107.8,'bonggu'],[-61.6,106.9,'millgirl'],[-66.7,106.2,'cow']]
 const letters=[['ㄱ','Write ㄱ on the board'],['ㄴ','Write ㄴ next to it'],['ㄷ','Write ㄷ next to it']]
+const marks=[[[-.5,.5,.5,.5],[.5,.5,.3,-.5]],[[-.5,.5,-.5,-.5],[-.5,-.5,.5,-.5]],[[-.5,.5,.5,.5],[-.5,.5,-.5,-.5],[-.5,-.5,.5,-.5]]]
+// The chalk follows the hand, so a letter is on the board as far as he has got.
+function chalk(ops,n,part){
+  marks.forEach((list,i)=>list.forEach(([x,y,u,v],k)=>{
+    const id='chalk'+i+k,size=.36,done=i<n?1:i>n?0:Math.max(0,Math.min(1,part*list.length-k))
+    if(!done) return ops.unprop(id)
+    const cx=board.x+(i-1)*.46+size*(x+(u-x)*done/2)
+    ops.prop(id,'chalk',cx,board.d-.028,{y:1.19+size*(y+(v-y)*done/2),yaw:0,roll:Math.atan2(v-y,u-x),long:size*Math.hypot(u-x,v-y)*done+.018})
+  }))
+}
 // Who gets up while he writes which letter, and what is said when he turns round.
 const clowns=[
   ['bonggu',1.02,.5,[P('…파리요. 파리가 있었어요.','…A fly. There was a fly.'),J('파리는 내려놓고 앉아.','Put the fly down and sit.')]],
@@ -119,8 +129,9 @@ export const school={
   resume(ops){ops.game.kind=''},
   update(ops,dt){
     ops.prop('board','board',board.x,board.d,{yaw:0})
-    ops.prop('on','slate',board.x,board.d-.06,{y:1.2,yaw:0,spec:{text:ops.facts.board??' '},hidden:true})
-    return steps(ops,'school',morning,dt)
+    const over=steps(ops,'school',morning,dt)
+    chalk(ops,(ops.facts.board??'').length,ops.holding==='letter'?ops.held/1.9:0)
+    return over
   },
   leave(ops){ops.game.held=null}
 }
@@ -142,16 +153,20 @@ const gaze=ops=>{
   if(now) return now[1]==='makmother' && lineTime>1.5 && lineTime<2.3?'mat':now[1]
   return ops.elapsed('granny')%5.4>2.4?'down':'mat'
 }
-// He knows that trick of hers. It works both ways.
+// He knows that trick of hers. It works both ways. One spoonful each time she
+// looks away, and none on top of a full bowl.
 function spoon(ops,dt){
   const {facts,game}=ops,gran=ops.who('granny'),at=gaze(ops)
   if(!queueTalks(ops)) ops.elapsed('granny',dt)
   if(gran.still) gran.still.face=at==='mat'?mat:at==='down'?point(-70,101.4):at
-  ops.aim(null,'','Fill her bowl when she isn’t looking',(facts.spoons??0)+' of 3 spoonfuls')
-  if(ops.clock<(ops.spoonAt??0) || !ops.offer('spoon',mat,'Slip her a spoonful',{reach:2.4,front:-1,height:.4,cost:-1})) return
+  if(at==='mat' && ops.clock>(ops.spoonAt??0)) ops.sly=false
+  const full=facts.spoons>=3
+  ops.aim(null,'',full?'Eat with Gap-su’s family':'Fill her bowl when she isn’t looking',full?'':(facts.spoons??0)+' of 3 spoonfuls')
+  if(full || ops.sly || ops.clock<(ops.spoonAt??0) || !ops.offer('spoon',mat,'Slip her a spoonful',{reach:2.4,front:-1,height:.4,cost:-1})) return
   ops.spoonAt=ops.clock+.9
   if(at!=='mat'){
     facts.spoons=(facts.spoons??0)+1
+    ops.sly=true
     game.emit('ceramic',mat)
     if(facts.spoons===1) ops.shoutAt=[B('할머니, 저…','Granny, he…'),D('갑수야, 저기 새 있다.','Gap-su, look, a bird.')]
   }else{
