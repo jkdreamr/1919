@@ -1,0 +1,473 @@
+import {bearing,clamp,distance,point} from './field.js'
+import {routePastPlayer} from './attention.js'
+import {change,place,restoreThings,saveThings} from './objects.js'
+import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
+import {sentry} from './sentries.js'
+import {Household} from './households.js'
+
+// How to write a chapter that isn't a list of waves.
+//
+// 1. In story.js give the step `live:true` and an `event`. The step only names it.
+// 2. In campaignFights.js map the chapter index to a plan:
+//    {version, stages:[old stage → new stage], things(ops), cast(ops,restored), homes:{id:spec},
+//     voices:{Speaker:key or ops=>person}, lines:{event:(ops,step)=>lines}, always(ops,dt), beats:{event:beat}}
+// 3. A beat is {enter(ops) once, resume(ops) also after a reload, update(ops,dt,input) → true when over,
+//    leave(ops), alarm(ops,who), skip(ops) for saves older than the plan}. Each beat starts a checkpoint.
+// Everything to remember goes in ops.facts (plain JSON) or on people made with cast()/section(). Never keep a
+// clock time in facts, use ops.elapsed(id,dt). Call ops.save() whenever somebody is safe or a door is open.
+//   ops.aim(at,label,title,hint)      marker, objective and hint      ops.offer(id,at,label,{time}) → true when E was used
+//   ops.talk(lines) ops.chat(id,line) ops.once(id,lines)              ops.send(person,[[x,d],...],pace,{errand})
+//   ops.section(unit,spots) ops.breakOff(unit,exit)                   ops.put(id,kind,x,d,{look}) ops.set(id,'open')
+//   ops.join(key) single file behind the player                       ops.stealth=true + calm:true,round:[{x,d,yaw,wait}] sentries
+// Families that leave a house together are in households.js, sentries in sentries.js, drawing in propArt.js.
+const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
+  'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
+  'partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
+const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
+
+export class Operations {
+  constructor(game,plan,saved){
+    Object.assign(this,{game,plan})
+    this.facts=plain(saved?.facts)??{}
+    this.facts.said??={}
+    this.facts.time??={}
+    this.homes={}
+    this.candidates=[]
+    this.held=0
+    this.goal=null
+    this.title=this.hint=''
+    this.stealth=false
+    plan.things?.(this)
+    restoreThings(game.field,saved?.things)
+    plan.cast?.(this,!!saved)
+    if(saved?.people) this.recall(saved.people)
+    for(const [id,home] of Object.entries(plan.homes??{})) this.homes[id]=new Household(this,id,home)
+    // A checkpoint from before this version knows only how far the story was.
+    if(!saved) for(const step of game.chapter.steps.slice(0,game.stage)) plan.beats[step.event]?.skip?.(this)
+    if(saved?.player) restorePlayer(game,saved.player,game.difficulty==='veteran'?55:70)
+  }
+  get p(){return this.game.p}
+  get field(){return this.game.field}
+  get clock(){return this.game.clock}
+  get beat(){return this.plan.beats[this.game.step?.event]}
+  // Nobody has seen anything yet, so nobody opens fire before the player does.
+  get quiet(){return this.stealth && !this.tension}
+  get live(){return !!this.game.step?.live && !this.game.complete}
+  get people(){return this.game.people}
+
+  // --- People -------------------------------------------------------------
+  who(name){return this.game.tags[name]}
+  // Named people exist once. A checkpoint finds them again by key.
+  cast(name,role,x,d,props={}){
+    const {side=0,...rest}=props
+    const spot=rest.hidden||rest.fixed?point(x,d):this.field.nearest(x,d)
+    const a=this.who(name)??this.game.add(role,spot.x,spot.d,side)
+    this.game.tags[name]=a
+    return Object.assign(a,{key:name,story:true,side},spot,rest)
+  }
+  // Soldiers arrive as a named section and keep that name when they break.
+  section(unit,spots,props={}){
+    return spots.map(([x,d,yaw=Math.PI],i)=>{
+      const spot=this.field.nearest(x,d)
+      const a=this.game.add(props.officer===i?'officer':'enemy',spot.x,spot.d,-1)
+      const {officer,...rest}=props
+      return Object.assign(a,{unit,yaw,rally:point(spot.x,spot.d)},plain(rest))
+    })
+  }
+  every(unit){return this.people.filter(a=>a.unit===unit)}
+  standing(unit){return this.people.filter(a=>(!unit||a.unit===unit) && a.side===-1 && a.hp>0 && !a.retreating && !a.fled)}
+  get enemies(){return this.standing()}
+  get squad(){return this.people.filter(a=>a.side===1 && a.hp && !a.hidden && !a.down)}
+  // Walk a list of points. Used by everyone who is going somewhere on purpose.
+  send(a,path,pace,props={}){
+    if(!a) return
+    Object.assign(a,{path:path.map(([x,d])=>point(x,d)),dest:null,waypoint:null,still:null,seated:false,headway:null},pace?{pace}:null,props)
+  }
+  stay(a,x,d,yaw){
+    Object.assign(a,{guardPoint:point(x,d),path:null,waypoint:null})
+    if(yaw!==undefined && a.mind) a.mind.watch=yaw
+    if(yaw!==undefined) a.postYaw=yaw
+  }
+  release(a){Object.assign(a,{guardPoint:null,command:null,path:null,waypoint:null})}
+  // Broken men leave the way they came, on foot, and stop counting.
+  breakOff(unit,exit){
+    const left=this.standing(unit)
+    for(const [i,a] of left.entries()){
+      const way=exit??a.exit
+      Object.assign(a,{retreating:true,calm:false,captive:null,guardPoint:null,waypoint:null,target:null,
+        path:way?[point(way.x+(i%3-1)*1.2,way.d+(i%2)*1.4)]:null})
+    }
+    if(left.length) this.game.emit('signal',left[0])
+    return left.length
+  }
+  recall(records){
+    const {game}=this
+    for(const record of records){
+      const known=record.key && game.tags[record.key]
+      if(known){
+        const {role,...rest}=record
+        Object.assign(known,{dest:null,guardPoint:null,path:null,wound:0,hidden:false,seated:false,down:0},rest)
+        if(!known.hp) known.down=1
+        known.cooldown=2.5+Math.random()*1.5
+        continue
+      }
+      const a=restoreActor(game,record)
+      if(a && record.key) game.tags[record.key]=a
+    }
+  }
+  record(){
+    const {game}=this
+    const people=game.people.map(a=>{
+      const record=saveActor(a)
+      // Who has spoken, who has gone and who is on whose side must survive too.
+      if(a.key===undefined && !a.unit && !a.loose) return null
+      for(const name of extras) if(a[name]!=null && a[name]!==false) record[name]=plain(a[name])
+      record.side=a.side
+      record.hp=Math.ceil(a.hp)
+      return record
+    }).filter(Boolean)
+    return {v:1,facts:plain(this.facts),people,things:saveThings(game.field),player:savePlayer(game)}
+  }
+  save(){
+    const {game}=this
+    if(game.p.hp<=0 || game.menuBackdrop) return
+    game.emit('save',game.saved)
+    this.savedAt=game.clock
+  }
+
+  // --- Objects ------------------------------------------------------------
+  put(id,kind,x,d,props={}){
+    this.things??={}
+    return this.things[id]=place(this.field,{id,kind,x,d,...props})
+  }
+  thing(id){return this.field.things?.get(id)}
+  passable(id){return ['open','broken'].includes(this.thing(id)?.state)}
+  set(id,state,cause){
+    const thing=this.thing(id)
+    return !!thing && change(this.game,thing,state,cause)
+  }
+
+  // --- Talking to the player ----------------------------------------------
+  once(id,lines){
+    if(this.facts.said[id]) return false
+    this.facts.said[id]=1
+    if(lines) this.talk(lines)
+    return true
+  }
+  said(id){return !!this.facts.said[id]}
+  // Banter never talks over a line that matters. Urgent lines clear the way.
+  talk(lines,urgent=false){
+    const {game}=this
+    const list=[lines].flat()
+    if(urgent) game.queue.splice(1)
+    game.say(list)
+    game.walkAndTalk=true
+  }
+  chat(id,lines){
+    if(this.facts.said[id] || this.game.queue.length) return false
+    return this.once(id,lines)
+  }
+  notice(text,seconds=3.2){
+    this.game.raceResult=text
+    this.game.resultUntil=this.clock+seconds
+  }
+  // What the HUD, the map and a guide marker read during a live step.
+  view(step){
+    if(this.seenStep!==step){
+      this.seenStep=step
+      this.shown=Object.create(step)
+    }
+    const at=this.goal??this.p
+    return Object.assign(this.shown,{title:this.title||step.title,x:at.x,d:at.d})
+  }
+  voice(speaker){
+    const id=this.plan.voices?.[speaker]
+    return typeof id==='function'?id(this):this.who(id)
+  }
+  aim(at,label,title,hint){
+    this.goal=at?point(at.x,at.d):null
+    this.label=label
+    if(title!==undefined) this.title=title
+    this.hint=hint??''
+  }
+  elapsed(id,dt=0){return this.facts.time[id]=(this.facts.time[id]??0)+dt}
+
+  // Ask every frame. True on the frame the player has done it.
+  offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0}={}){
+    if(this.fired===id){
+      this.fired=null
+      return true
+    }
+    const {game,p,field}=this
+    if(game.complete || p.jump || p.slide || game.vault || at.hidden) return false
+    const gap=distance(p,at)
+    const facing=gap<.45?1:Math.cos(bearing(p,at)-p.yaw)
+    if(gap>reach || facing<front) return false
+    // Stop short of the thing itself, but never reach through a wall.
+    const near=Math.max(0,1-.75/Math.max(gap,.76))
+    const edge=point(p.x+(at.x-p.x)*near,p.d+(at.d-p.d)*near)
+    if(!field.visible(p,edge,p.y-.3,height)) return false
+    this.candidates.push({id,at,label,time,why,cost:cost+gap*(1.6-facing)})
+    return false
+  }
+  press(){
+    const action=this.game.action
+    if(!action?.id || action.time) return false
+    if(action.why){
+      this.game.orderStatus=action.why
+      this.game.orderUntil=this.clock+2
+    }else this.fired=action.id
+    return true
+  }
+  resolve(dt,input){
+    const {game}=this
+    const best=this.candidates.sort((a,b)=>a.cost-b.cost)[0]
+    this.candidates=[]
+    game.action=best?{id:best.id,title:best.label,time:best.time,why:best.why,at:best.at}:null
+    if(!input.interact) this.spent=false
+    const holding=best?.time && input.interact && !input.fire && !this.spent && !best.why
+    if(!holding){
+      this.held=0
+      this.holding=null
+      if(this.active) game.helpTime=0
+      this.active=false
+      return
+    }
+    if(this.holding!==best.id) this.held=0
+    this.holding=best.id
+    this.active=true
+    this.held+=dt
+    game.helpTime=Math.min(.999,this.held/best.time)
+    if(this.held<best.time) return
+    this.fired=best.id
+    this.held=game.helpTime=0
+    this.active=false
+    this.spent=true
+  }
+
+  // --- Moving people --------------------------------------------------------
+  // True while operations own this fighter. False hands him to the rifle AI.
+  drive(a,dt){
+    if(a.side<0){
+      if(a.retreating) return this.depart(a,dt)
+      if(a.calm) return sentry(this,a,dt)
+      if(a.path?.length && !(a.target?.hp && !a.errand)) return this.march(a,dt)
+      return false
+    }
+    if(this.game.farewellSide) return false
+    if(a.path?.length) return this.stride(a,dt)
+    if(a.still){
+      this.rest(a,dt)
+      return true
+    }
+    if(this.quiet){
+      this.shadow(a,dt)
+      return true
+    }
+    return false
+  }
+  // Soldiers on an errand keep going until somebody gives them a reason to stop.
+  march(a,dt){
+    if(a.errand && a.target?.hp && distance(a,a.target)<(a.errand==='bold'?9:24)) return false
+    return this.stride(a,dt)
+  }
+  stride(a,dt){
+    if(a.stun>0) return true
+    const goal=a.path[0]
+    const last=a.path.length===1
+    const gap=distance(a,goal)
+    if(gap<(last?.35:.9)){
+      a.path.shift()
+      a.waypoint=null
+      a.headway=null
+      if(!a.path.length) a.path=null
+      return true
+    }
+    // The same person cannot stand at a corner forever. Give the route a
+    // fresh start, then a step aside, then the next point on the way.
+    const going=a.headway??={gap,at:this.clock,tries:0}
+    if(gap<going.gap-.35) Object.assign(going,{gap,at:this.clock,tries:0})
+    else if(this.clock-going.at>1.6){
+      going.at=this.clock
+      going.tries++
+      a.waypoint=null
+      const side=going.tries%2?1:-1
+      const yaw=bearing(a,goal)+side*Math.PI/2
+      const aside=point(a.x+1.1*Math.sin(yaw),a.d+1.1*Math.cos(yaw))
+      if(this.field.open(aside.x,aside.d,.36) && this.field.visible(a,aside,.25,.25,.339)){
+        a.waypoint=aside
+        a.pathTime=this.clock+.7
+      }
+      if(going.tries>3 && !last) a.path.shift(),a.headway=null
+    }
+    if(!a.side) routePastPlayer(this.game,a,goal)
+    this.game.walk(a,goal,a.pace??(a.side<0?2.4:3.2),dt)
+    if(a.captive) a.walk=Math.min(a.walk,.7)
+    return true
+  }
+  depart(a,dt){
+    if(!a.path?.length){
+      const way=a.exit??this.wayOut(a)
+      a.path=[point(way.x,way.d)]
+    }
+    const goal=a.path[0]
+    a.duck=0
+    if(distance(a,goal)>.8) this.stride(a,dt)
+    if(!a.path) a.path=[goal]
+    // He only stops existing once nobody could still be watching him go.
+    const {p}=this
+    const range=distance(a,p)
+    a.unseen=range>25 && !this.field.visible(p,a,p.y,1.4) || range>62?(a.unseen??0)+dt:0
+    if(a.unseen>1.2) Object.assign(a,{fled:true,hidden:true,side:0,post:true,path:null,target:null,walk:0})
+    return true
+  }
+  wayOut(a){
+    const away=bearing(this.p,a)
+    for(const turn of [0,.5,-.5,1,-1,1.5,-1.5]){
+      const spot=point(a.x+34*Math.sin(away+turn),a.d+34*Math.cos(away+turn))
+      if(this.field.open(spot.x,spot.d,.4)) return spot
+    }
+    return point(a.x,a.d)
+  }
+  rest(a,dt){
+    a.aim=0
+    const {still}=a
+    if(still.x!==undefined && distance(a,still)>.4){
+      this.game.walk(a,still,2.6,dt)
+      return
+    }
+    a.seated=!!still.seated
+    const at=still.face==='player'?this.p:still.face
+    const yaw=at?bearing(a,at):still.yaw??a.yaw
+    a.yaw+=clamp(Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw)),-dt*3,dt*3)
+  }
+  // People being led out walk in single file, as low and as slow as whoever
+  // is in front. They lie flat when somebody could shoot at them.
+  join(name){
+    const file=this.facts.file??=[]
+    if(!file.includes(name)) file.push(name)
+  }
+  leave(name){this.facts.file=(this.facts.file??[]).filter(id=>id!==name)}
+  get file(){return (this.facts.file??[]).map(id=>this.who(id)).filter(a=>a?.hp>0 && !a.hidden && !a.path?.length)}
+  follow(dt){
+    const {p,clock,facts,game}=this
+    const {file}=this
+    if(!file.length) return
+    const danger=this.tension
+    if(!danger && this.offer('wait',file.reduce((a,b)=>distance(a,p)<distance(b,p)?a:b),facts.stay?'Come with me':'Wait here',{reach:1.7,cost:1.5})){
+      facts.stay=!facts.stay
+      this.notice(facts.stay?'They wait here for you':'They follow you')
+    }
+    let ahead=p
+    for(const a of file){
+      const seen=danger && this.enemies.some(b=>!b.calm && distance(a,b)<26 && this.field.visible(b,a,1.5,1))
+      if(seen || p.crouch>.6 && !(distance(a,ahead)>5)) a.duckUntil=clock+.35
+      const gap=distance(a,ahead)
+      const room=ahead===p?1.75:1.3
+      a.going??=false
+      a.going=gap>(a.going?room:room+.5)
+      if(a.going && !facts.stay && !(seen && (a.pinned=(a.pinned??0)+dt)<2.5)){
+        routePastPlayer(game,a,ahead)
+        game.walk(a,ahead,clamp(gap*1.5,1.3,p.crouch>.6?2.1:a.speed??2.6),dt)
+        if(seen && a.pinned>4) a.pinned=0
+      }else if(gap<4) a.yaw+=clamp(Math.atan2(Math.sin(bearing(a,p)-a.yaw),Math.cos(bearing(a,p)-a.yaw)),-dt*3,dt*3)
+      ahead=a
+    }
+  }
+  // On a quiet approach the others stay low, stay close and hold their fire.
+  shadow(a,dt){
+    const {p,field,game}=this
+    a.target=null
+    const mates=this.squad.filter(b=>!b.guardPoint && !b.path?.length && !b.still)
+    const i=Math.max(0,mates.indexOf(a))
+    const hold=a.guardPoint
+    let spot=hold
+    if(!hold){
+      const side=(i%2?-1:1)*(.95+.35*Math.floor(i/2)),back=1.7+.85*i
+      spot=point(p.x+side*Math.cos(p.yaw)-back*Math.sin(p.yaw),p.d-side*Math.sin(p.yaw)-back*Math.cos(p.yaw))
+      // Leave a turned corner alone. Only move once the player has moved on.
+      if(distance(a,p)<3.4+.8*i && !(a.moving && distance(a,p)>2.2+.6*i)) spot=null
+    }
+    const low=p.crouch>.6 || !!hold
+    a.duck=(a.duck||0)+(Number(low)-(a.duck||0))*(1-Math.exp(-dt*7))
+    a.moving=!!spot && distance(a,spot)>.5
+    if(a.moving){
+      if(!field.open(spot.x,spot.d,.36)) spot=p
+      game.walk(a,spot,clamp(distance(a,spot)*1.6,1.6,low?3.1:5.2),dt)
+    }else{
+      const look=hold && a.postYaw!=null?a.postYaw:p.yaw
+      const turn=Math.atan2(Math.sin(look-a.yaw),Math.cos(look-a.yaw))
+      a.yaw+=clamp(turn,-dt*2,dt*2)
+    }
+  }
+
+  // Friends never plug a doorway. Walk at one and he takes a step to the side.
+  makeWay(input,dt){
+    const {p,field}=this
+    if(!input.forward && !input.right) return
+    const yaw=p.yaw+Math.atan2(input.right,input.forward)
+    const vx=Math.sin(yaw),vd=Math.cos(yaw)
+    for(const a of this.people){
+      if(a.side<0 || !a.hp || a.hidden || a.seated || a.down || a.captive || a.carriedBy) continue
+      const dx=a.x-p.x,dd=a.d-p.d,ahead=dx*vx+dd*vd
+      if(ahead<.1 || ahead>1.35) continue
+      const lateral=dx*vd-dd*vx
+      if(Math.abs(lateral)>.88) continue
+      const prefer=Math.sign(lateral)||(a.seed%2?1:-1)
+      const side=[prefer,-prefer].find(s=>{
+        const x=a.x+vd*(s*.95-lateral),d=a.d-vx*(s*.95-lateral)
+        return field.open(x,d,.34) && field.visible(a,{x,d},.25,.25,.3)
+      })
+      const step=2.3*dt
+      if(side) field.move(a,vd*side*step,-vx*side*step)
+      // Nowhere to stand aside. Back out of the doorway ahead of the player.
+      else if(ahead<1) field.move(a,vx*step,vd*step)
+      a.walk=Math.max(a.walk||0,1.2)
+    }
+  }
+
+  // --- One frame --------------------------------------------------------------
+  enter(){
+    const {game,beat}=this
+    this.goal=null
+    this.fired=null
+    this.held=0
+    this.stealth=false
+    if(!beat || !game.step.live) return
+    const {event}=game.step
+    this.title=game.step.title
+    this.hint=''
+    if(this.facts.beat!==event){
+      this.facts.beat=event
+      beat.enter?.(this)
+    }
+    beat.resume?.(this)
+  }
+  update(dt,input){
+    const {game}=this
+    this.plan.always?.(this,dt,input)
+    this.makeWay(input,dt)
+    for(const a of this.people) if(!a.side && a.hp && !a.hidden && a.path?.length && !a.post) this.stride(a,dt)
+    for(const home of Object.values(this.homes)) home.update(dt)
+    let suspicion=0
+    for(const a of this.people) if(a.calm && a.hp && a.side<0) suspicion=Math.max(suspicion,a.notice||0)
+    game.suspicion=suspicion>.12?suspicion:0
+    if(this.live && this.beat && !game.done){
+      if(this.beat.update(this,dt,input)){
+        this.beat.leave?.(this)
+        this.goal=null
+        game.action=null
+        game.finish()
+      }
+    }
+    this.resolve(dt,input)
+    const loud=this.enemies.some(a=>!a.calm && a.target)
+    if(loud!==this.loud && (loud || this.clock-(this.loudAt??-9)>4)){
+      this.loud=loud
+      game.emit('combat',loud)
+    }
+    if(loud) this.loudAt=this.clock
+  }
+  get tension(){return this.enemies.some(a=>!a.calm)}
+  near(a,b,range){return distance(a,b)<range}
+}
