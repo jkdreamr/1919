@@ -1992,8 +1992,7 @@ export class Art {
           `}
         `)
         if(cloth) return
-        shader.uniforms.dayLeft=daylight
-        shader.fragmentShader='uniform float dayLeft;\n'+shader.fragmentShader
+        shader.fragmentShader=shader.fragmentShader
           .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')
           .replace('#include <map_fragment>',`
             #include <map_fragment>
@@ -2002,7 +2001,7 @@ export class Art {
           .replace('#include <opaque_fragment>',`
             float skyLight=${trailing?'vMapUv.y':'fract(vMapUv.y*2.)'};
             float transmission=pow(max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction)),4.);
-            outgoingLight+=diffuseColor.rgb*dayLeft*(.07+.15*skyLight+transmission*(.14+.39*skyLight));
+            outgoingLight+=diffuseColor.rgb*sunSeen*directionalLights[0].color*(.02+.03*skyLight+transmission*(.05+.13*skyLight));
             #include <opaque_fragment>
           `)
       }
