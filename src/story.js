@@ -122,7 +122,8 @@ export const chapters=[
       live('See what Tae-sik is writing','notebook'),
       live('Read it aloud','read'),
       go('Join Min-jae in the procession',-.86,12,[],'chant'),
-      go('Take the call to the front',0,24,[
+      live('Get them out of the front row','standoff'),
+      go('Call out with everyone',0,31,[
         'Crowd|대한 독립 만세! 만세!|Long live Korean independence! Manse!',
         'Officer|解散しろ！ 道を空けろ！|Disperse! Clear the road!',
         'Min-jae|준서야, 엎드려!|Jun-seo, get down!'

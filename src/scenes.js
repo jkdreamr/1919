@@ -25,6 +25,14 @@ export const bring=(ops,name,side=-1.2)=>{
   const spot=ops.field.nearest(p.x+side*Math.cos(p.yaw),p.d-side*Math.sin(p.yaw))
   put(ops,name,spot.x,spot.d,p.yaw)
 }
+// Be somewhere for the next scene: already there after a reload, on foot
+// if the player could be looking.
+export function stand(ops,name,x,d,yaw,props){
+  const a=ops.who(name),spot=point(x,d)
+  if(ops.clock<.6 || ops.black || !inView(ops.game,a) && !inView(ops.game,spot)) return put(ops,name,x,d,yaw,props)
+  if(distance(a,spot)>.6) send(ops,name,[[x,d]],2.6,props)
+  return a
+}
 // Whoever walks off keeps walking until nobody could be watching.
 export const gone=(ops,...names)=>{
   for(const name of names){

@@ -21,6 +21,8 @@ import {register} from './mountains.js'
 import {fencePost} from './places.js'
 import {handProps,holdOf,propArt} from './props.js'
 import {Scarecrows} from './scarecrow.js'
+import {dress} from './dressing.js'
+import './villageProps.js'
 import {Lesson} from './lesson.js'
 import {burst,objectArt} from './objectArt.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,woundedFirst} from './staging.js'
@@ -498,7 +500,7 @@ export class View {
       this.pouchGlow=this.art.glow(1.8,.16,2.25,.79,0xffb171,.38)
       this.bury=burial(this.scene,this.tex)
     }
-    this.props=[2,4,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
+    this.props=[0,1,2,4,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
     // Missions place their objects after the map has been built.
     this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
     this.small=propArt(this.scene,this.art,this.field)
@@ -1038,6 +1040,7 @@ export class View {
   prepareCast(game){
     this.preparing=true
     this.objects.sync(game.clock)
+    if(game.ops && game.index<2) dress(game.ops)
     this.small.sync(game.clock)
     this.scarecrows.sync(game.people,this.field,game.clock,true)
     const ready=game.index===0 || game.crowd?.length?this.prepareStreet(game):this.prepareBattle(game)
@@ -2076,6 +2079,7 @@ export class View {
     this.props?.update(game,dt,t)
     this.season?.update(game,p,dt,this.options.still)
     this.objects.sync(game.clock,this.warmBattle?null:p)
+    if(game.ops && game.index<2) dress(game.ops)
     this.small.sync(game.clock)
     this.scarecrows.sync(game.people,this.field,game.clock,this.options.still)
     this.people(game,t,dt)

@@ -213,7 +213,7 @@ export class Mission extends Chapter {
     }[speaker]
   }
   get busy(){ return this.wait>0||this.queue.length>0 }
-  get marching(){ return this.index===1 && this.panic===undefined && (this.at('crackdown')||this.complete&&this.at('chant')) }
+  get marching(){ return this.index===1 && this.panic===undefined && (this.at('standoff')||this.at('crackdown')||this.complete&&this.at('chant')) }
   get holdDuration(){
     if(this.objective?.event==='answer') return 1.55
     if(this.objective?.event==='aid') return .95

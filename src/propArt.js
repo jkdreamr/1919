@@ -50,10 +50,21 @@ function grate(w,h){
   return parts
 }
 
+function screen(w,h=2.02){
+  const parts=[[w/2,h/2,0,w,h,.012,0xe9dcb9]]
+  for(const x of [.025,w-.025]) parts.push([x,h/2,0,.05,h,.045,dark])
+  for(const y of [.03,h-.03]) parts.push([w/2,y,0,w,.06,.045,dark])
+  for(let x=.05+(w-.1)/9;x<w-.06;x+=(w-.1)/9) parts.push([x,h/2,0,.014,h-.1,.026,oak])
+  for(let i=1;i<7;i++) parts.push([w/2,h*i/7,0,w-.08,.014,.026,oak])
+  return parts
+}
+
 const looks={
   cell:{parts:cellPanel,swing:1.86},
   door:{parts:t=>leaf(Math.max(t.w,t.l)),swing:1.75},
   double:{parts:t=>leaf(Math.max(t.w,t.l)/2,2.9,0x5f4431),swing:1.5,pair:true},
+  // A sliding paper door. Open, it has gone into the wall.
+  paper:{parts:t=>screen(Math.max(t.w,t.l)),swing:0,slides:true},
   grate:{parts:t=>grate(Math.max(t.w,t.l),2),swing:0,aside:true}
 }
 
@@ -143,7 +154,7 @@ export class PropArt {
       // A door already open when the chapter loads doesn't swing on screen.
       item.open=item.open==null||game.clock<.1?target:item.open+(target-item.open)*(1-Math.exp(-dt*(thing.look==='double'?2.4:5)))
       for(const hinge of item.leaves){
-        hinge.visible=near
+        hinge.visible=near && !(item.look.slides && item.open>.5)
         const {side,rest}=hinge.userData
         const swing=(thing.turns??1)*item.look.swing*item.open
         hinge.rotation.set(0,rest+(thing.look==='cell'?(thing.x>0?-swing:swing):side*-swing),0)
@@ -217,10 +228,13 @@ export class PropArt {
       body.rotation.set(sway,a.yaw,sway)
       halo.position.copy(body.position)
     }
+    // Oil lamps standing in a room share the same two lights.
+    const lit=(this.field.props??[]).filter(prop=>prop.kind==='flame' && distance(prop,p)<30)
     for(const [i,light] of this.lights.entries()){
-      const a=held[i],lamp=this.lanterns[i]
-      light.intensity=a?9*(.93+.07*Math.sin(t*9+i*2)):0
+      const a=held[i],lamp=this.lanterns[i],flame=lit[i-held.length]
+      light.intensity=(a?9:flame?6:0)*(.93+.07*Math.sin(t*9+i*2))
       if(a) light.position.copy(lamp.body.position).add(place.set(0,.32,0))
+      else if(flame) light.position.set(flame.x,this.field.ground(flame)+(flame.y??0)+.27*(flame.scale??1)+.2,-flame.d)
     }
   }
 }

@@ -3551,6 +3551,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   const style = wardrobe(role, seed)
   if(activity==='commander') style.armed=true
   if(activity==='daughter') style.coat=0x446c9b
+  // Kang Tae-sik. Everybody in the village knows the glasses.
+  if(role==='official' && seed===121) style.frames=true
   if(activity==='injured') style.hat=false
   if(activity==='merchant') style.coat=0xdda436
   const { young, skirt, phase, armed, height, build } = style
