@@ -759,12 +759,13 @@ function showBearers(){
   const guides=$('guides')
   const patrol=game.rearPatrol
   // Friends who are bleeding can be found through a wall. They are calling out.
-  const hurt=game.ops||game.marching?[]:game.people.filter(a=>a.downed && a.side>0 && a.hp && !a.hidden && distance(a,game.p)<34)
+  const hurt=game.ops||game.marching?[]:game.people.filter(a=>a.downed && a.side>0 && a.hp && !a.hidden && distance(a,game.p)<34).sort((a,b)=>distance(a,game.p)-distance(b,game.p))
   const looked=hurt.length||game.marching||game.p.aim>.2?null:facedFriend()
   const targets=game.marching?game.bearers:[...game.runner && game.front!==raid?[game.runner]:patrol||[game.ordered].filter(Boolean),...hurt,...looked?[looked]:[]]
   guides.hidden=!targets?.length
   if(guides.hidden) return ''
   let guided=0
+  const named=[]
   for(const marker of guides.children) marker.hidden=true
   for(const [i,bearer] of targets.entries()){
     const marker=guides.children[i]||guides.appendChild(document.createElement('div'))
@@ -779,6 +780,9 @@ function showBearers(){
     const said=!!marker.dataset.name && !$('mark').hidden && $('mark').dataset.label?.startsWith(marker.dataset.name)
     marker.hidden=!!bearer.shelter || said || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95 || bearer===looked && pos.y>.46
     if(marker.hidden) continue
+    // Two men down side by side: only the nearer one's name can be read.
+    if(named.some(([x,y])=>Math.abs(pos.x-x)*innerWidth<240 && Math.abs(pos.y-y)*innerHeight<44)) marker.dataset.name=''
+    if(marker.dataset.name) named.push([pos.x,pos.y])
     marker.style.left=(50+pos.x*50)+'%'
     // Below the line of help and the gold marker, wherever his head is. Those
     // two don't shrink with a small window.
