@@ -276,20 +276,20 @@ export const chapters=[
   {
     // Between Ashes and the winter with the company, on its own piece of ground.
     name:'The Ice',part:'Chapter IV',date:'Winter 1919  ·  The Tumen River',map:4,ground:'river',
-    stakes:'Mi-ja knows of somebody who takes people over the river. You’ll know him by his whistle. It’s a bad one.',
+    stakes:'Your village is burned and your family is dead. A ferryman called Nam-il takes people over the frozen border river at night, past the soldiers. Mi-ja has taught you his whistle.',
     context:'Koreans had been crossing the Tumen for decades, for land, for work and to get away. After March 1919 more of them went by night. Nam-il and the people on his rope are fictional.',
     start:[.8,-8.6,-.36,-.03],intro:[],
     // Built and spoken in src/river.js.
     steps:[
-      live('Find the man who can’t whistle','reeds'),
-      live('See if he’ll take you across','pay'),
-      live('Get everybody on one rope','rope'),
-      live('Put your feet where Nam-il puts his','cross'),
-      live('Get closer to the far bank','lamp'),
+      live('Find the ferryman in the reeds','reeds'),
+      live('Go with Nam-il','pay'),
+      live('Tie everybody to one rope','rope'),
+      live('Walk where Nam-il walks','cross'),
+      live('Go on while the light is away','lamp'),
       live('Get Dol-i out of the water','fallen'),
-      live('Find a way Nam-il doesn’t know','sounding'),
-      live('See to Dol-i’s feet','bank'),
-      live('Go with the cart','parting')
+      live('Find a safe way over the last stretch','sounding'),
+      live('Get Dol-i’s feet warm','bank'),
+      live('Take the cart to the independence army','parting')
     ]
   },
   {
