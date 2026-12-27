@@ -279,7 +279,7 @@ Object.assign(scenes,{
     const {x,d}=at
     const laid=[['enemy',3,-1.9,-1,2],['man',5231,0,0,8],['ally',12,1.9,0,20]].map(([role,seed,s,side,age])=>({a:add(role,s,1.2,Math.PI*.8,{side,seed,hp:0,down:1}),age}))
     let shed
-    return {people:[],cameras:[[x-1.2,d-1.7,1.6,x-1,d+1.2,.1],[x+1.2,d-1.7,1.6,x+1,d+1.2,.1]],times:[.6],
+    return {people:[],cameras:[[x-1.2,d-1.7,1.6,x-1,d+1.2,.1],[x+1.2,d-1.7,1.6,x+1,d+1.2,.1]],times:[2.5],
       tick(){
         if(shed) return
         shed=true

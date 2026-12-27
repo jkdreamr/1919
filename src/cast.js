@@ -445,7 +445,8 @@ function dressed(role, seed) {
     // Reuse the same combinations of trousers and wraps across waves.
     style.puttees=rankIndex%2 ? (guard?0x73674f:0x91836b) : (guard?0x4e4031:0x564d43)
     style.stubble = [.04,.19,0,.27,.1,.02,.23][serial%7]
-    style.grey = serial%7===3 || serial%11===9
+    // Conscripts are twenty. Among those who took to the hills are old men.
+    style.grey = !guard && (serial%7===3 || serial%11===9)
     if(style.grey) style.hair=0x49413d
   }
   if(role==='mentor' || role==='lee'){
@@ -4195,7 +4196,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         vec4 strand=hairsReady?texture2D(hairs,place,-.5):vec4(.7,.7,.7,1.);
         float broad=smoothstep(.0008,.004,fwidth(place.x));
         float cut=mix(.42,.3+.32*grainAt(gl_FragCoord.xy),broad);
-        if(strand.a<cut) discard;
+        if(strand.a<cut+.4*(1.-smoothstep(.1,.45,abs(dot(normalize(vNormal),normalize(vViewPosition)))))) discard;
         hairDensity=mix(strand.g*strand.g*2.,1.,.25+.3*broad);
         diffuseColor.rgb*=clamp(hairDensity,.25,1.9);
       }else if(portraitUV.x>5.5){
@@ -4267,7 +4268,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         diffuseColor.rgb=mix(sclera,iris,limbus)*lidShadow;
       }else if(portraitUV.x>1.1){
         // Teeth and the lining fall into the shade of the lips.
-        diffuseColor.rgb*=(.1+.75*smoothstep(.05,.5,expression.y))*smoothstep(.055,.095,headPoint.z);
+        diffuseColor.rgb*=(.2+.65*smoothstep(.05,.5,expression.y))*smoothstep(.055,.095,headPoint.z);
       }else if(portraitUV.x>.93 && portraitUV.x<.95){
         // Taper the lash roots along the existing strip. Fade the strands
         // before their spacing falls below a pixel.
@@ -4300,7 +4301,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           bare=max(bare,.85*(1.-smoothstep(.0011-.3*soft,.0011+soft,seam))*smoothstep(-.03,.01,headPoint.z)*min(1.,.0016/soft));
         }
         // Painted scalp takes the dye of the hair above it.
-        diffuseColor.rgb=mix(locks*(.55+.5*albedo.g),diffuseColor.rgb*albedo*vec3(1.1,1.02,.95),bare);
+        // It lies in the shade of that hair where the hair is long.
+        diffuseColor.rgb=mix(locks*(.55+.5*albedo.g)*(1.-.45*parted),diffuseColor.rgb*albedo*vec3(1.1,1.02,.95),bare);
         vec2 mm=headPoint.xy*1000.;
         skinCoverage=bare*smoothstep(.12,.5,albedo.g);
         vec2 nose=(mm-vec2(0.,102.))/vec2(17.,30.);
@@ -4385,6 +4387,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         vec3 fill=reflectedLight.indirectDiffuse;
         outgoingLight+=skinCoverage*fill*(vec3(.16,.12,.1)+rim*vec3(.4,.3,.26));
         outgoingLight+=meniscus*(vec3(.095,.11,.13)+.65*fill);
+      }else if(portraitUV.x>1.1 && portraitUV.x<1.4){
+        // No sky inside a mouth.
+        outgoingLight=totalDiffuse;
       }else if(card){
         // Two highlights along the strands: a sharp cool one off the surface
         // and a broad one, tinted by the hair, from inside it.

@@ -263,7 +263,7 @@ class Surface:
     """Where the cloth is, for things that lie on it."""
     def __init__(self, garment, sheets):
         ids = np.concatenate([s.ids().ravel() for s in garment.sheets if s.name in sheets])
-        self.points = garment.points[ids]
+        self.points, self.welded = garment.points[ids], garment.point[ids]
         self.normals = normals(garment.points, garment.triangles(), garment.point)[ids]
         self.tree = cKDTree(self.points)
 
@@ -280,7 +280,7 @@ class Surface:
 
     def weights(self, p, table):
         _, k = self.tree.query(p, k=4)
-        return table[k].mean(1)
+        return table[self.welded[k]].mean(1)
 
 
 def curve(points, n):

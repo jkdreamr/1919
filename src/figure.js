@@ -5,7 +5,7 @@ import * as THREE from 'three'
 
 async function load(){
   if(typeof document==='undefined') return null
-  const response=await fetch('/figures.bin?v=2')
+  const response=await fetch('/figures.bin?v=3')
   if(!response.ok) throw Error('Missing figures')
   const buffer=await response.arrayBuffer()
   const length=new DataView(buffer).getUint32(0,true)
@@ -57,7 +57,7 @@ let folds
 const foldsReady={value:false}
 export function foldTexture(){
   if(!folds && figures){
-    folds=new THREE.TextureLoader().load('/figures.webp?v=2',()=>{foldsReady.value=true})
+    folds=new THREE.TextureLoader().load('/figures.webp?v=3',()=>{foldsReady.value=true})
     folds.flipY=false
     folds.anisotropy=4
   }
