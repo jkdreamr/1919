@@ -298,7 +298,7 @@ const envelopes=[
   },
   (ops,dt)=>{
     const man=third(ops)
-    if(ops.once('smoke')) ops.send(man,[[-57,-33],[smoking.x,smoking.d]],1.3)
+    if(ops.once('smoke')) ops.send(man,[[-57,-33],[smoking.x,smoking.d]],2.1)
     ops.aim(null,'','Find the third man','He has put his light out')
     const found=sees(ops,man,dt)
     return !man.path && (found || ops.elapsed('third',dt)>16)
@@ -392,30 +392,30 @@ const freed=ops=>ops.game.deeds.has('printerFreed')
 // The three lights come back down the road while they are out on the snow.
 const home=ops=>near(ops,yard.gate,2.8) || ops.p.d>-28.4 && ops.p.x<-83
 function returning(ops){
-  const from=arrive(ops.game,[0,1,2].map(i=>point(-41.5,26+i*2.2)),{min:40})
+  const from=arrive(ops.game,[0,1,2].map(i=>point(-41.5,9+i*2)),{min:40})
   for(const [i,a] of walkers(ops).entries()){
     Object.assign(a,{hidden:false,fled:false,retreating:false,post:false,side:-1,staged:true,calm:true,lantern:true,notice:0,x:from[i].x,d:from[i].d,yaw:Math.PI})
-    ops.send(a,[[-41.4,8],[-43.6,-6-i],[-44,-34-i],[-44,-66-i*2]],1.7)
+    ops.send(a,[[-41.4,0],[-43.6,-6-i],[-44,-34-i],[-44,-66-i*2]],2)
   }
 }
 function lights(ops,dt){
   const {facts,p}=ops,men=walkers(ops),lead=men[0]
   if(!facts.back || facts.clear) return false
-  if(men[2].d<-52 || men.every(a=>a.hidden || !a.path)){
+  if(men[2].d<-47 || men.every(a=>a.hidden || !a.path)){
     facts.clear=1
     lead.notice=0
     for(const a of men) Object.assign(a,{staged:false,retreating:true,exit:point(-44,-84)})
     if(!home(ops)) ops.talk([O('갔어요.','They’ve gone.'),J('셋. 다 갔어요.','Three. All of them.')])
     return false
   }
-  if(lead.d>-9 || home(ops)){
-    if(lead.d<20 && !home(ops)) ops.chat('lights',[O('…불이요. 세 개.','…Lights. Three of them.')])
+  if(lead.d>-14 || home(ops)){
     lead.notice=0
     return false
   }
-  // Nothing to hide behind but the snow.
-  const still=p.crouch>.6 && p.speed<.4
-  facts.glimpse=clamp((facts.glimpse??0)+(still?-.7:1/({story:3.4,resistance:2.4,veteran:1.7}[ops.game.difficulty]??2.4))*dt,0,1)
+  if(ops.once('lights')) ops.talk([O('…불이요. 세 개.','…Lights. Three of them.')],true)
+  // Nothing to hide behind but the snow. A man who creeps is seen more slowly.
+  const low=p.crouch>.6,still=low && p.speed<.4
+  facts.glimpse=clamp((facts.glimpse??0)+(still?-.7:(low?.3:1)/({story:3.4,resistance:2.4,veteran:1.7}[ops.game.difficulty]??2.4))*dt,0,1)
   lead.notice=facts.glimpse
   ops.aim(null,'','Lie low until the lights have gone by','C to keep low')
   if(still) ops.chat('heavy',[O('…무거워요?','…Is it heavy?'),J('안 무거워요.','No.'),O('거짓말.','Liar.')])
@@ -435,8 +435,8 @@ const calling=[
     const her=ops.who('okbun')
     if(ops.once('comes')){
       her.lantern=true
-      ops.send(her,[[-50,-32],[rest0.x,rest0.d]],1.5)
-      if(freed(ops)) ops.send(ops.who('printer'),[[-48.6,-32.6],[rest0.x+1.4,rest0.d-.5]],1.45)
+      ops.send(her,[[-50,-32],[rest0.x,rest0.d]],2.3)
+      if(freed(ops)) ops.send(ops.who('printer'),[[-48.6,-32.6],[rest0.x+1.4,rest0.d-.5]],2.2)
     }
     ops.aim(null,'','Watch the far road and count','')
     if(her.path) return false

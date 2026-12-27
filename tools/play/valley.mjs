@@ -90,7 +90,11 @@ export const act=(choices={})=>`(game,bot,plan)=>{
   }
   if(a?.id==='heave') return tap(),true
   if(event==='register' && !facts.tied && facts.visit<0 && !facts.off){
-    if(c.bind) return want(at(-64,71.1),facts.looped?'tie':'loop')
+    if(c.bind){
+      const post=at(-64,71.1)
+      if(ops.holding || away(post)<1.5 && ['loop','tie'].includes(a?.id)) return use()
+      return Object.assign(plan,{go:post,near:1.1,face:post,run:true}),true
+    }
     return Object.assign(plan,{go:at(-64,82),run:true}),true
   }
   if(event==='dawn' && facts.at?.dawn===1) return (facts.gourds??0)<c.water+1?want(at(-.75,2.2),'gourd'):want(at(-2,3),'lid')

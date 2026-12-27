@@ -121,12 +121,13 @@ function nosy(ops,dt){
   if(!(facts.sheets>0) || facts.trod>=2) return
   const bird=hens.left.find(b=>b.i===facts.nosy)
   if(!bird){
-    if(ops.elapsed('nosy',dt)<6) return
+    if(ops.elapsed('nosy',dt)<4) return
     facts.time['hens:nosy']=0
     facts.nosy=hens.left.filter(b=>!b.fright && !b.feeding).sort((a,b)=>distance(a,landing)-distance(b,landing))[0]?.i
     return
   }
-  if(bird.fright || bird.feeding){
+  bird.nosy=!bird.fright && !bird.feeding
+  if(!bird.nosy){
     facts.nosy=null
     return
   }
@@ -134,6 +135,7 @@ function nosy(ops,dt){
   bird.to=[landing.x,landing.d]
   if(distance(bird,landing)>.5) return
   facts.nosy=null
+  bird.nosy=false
   bird.to=[pen.x,pen.d]
   facts.sheets--
   facts.trod=(facts.trod??0)+1
@@ -170,27 +172,28 @@ const arrival=[
   ops=>ops.once('were',[K('…세 마리였어요.','…There were three.'),D('내가 잡는다!','I’ll get them!')]) || true,
   (ops,dt)=>{
     const {facts}=ops,{hens}=ops,lee=ops.who('lee'),boy=ops.who('deokjae'),t=ops.elapsed('chase',dt)
+    facts.flock.penned=t<22
     if(!boy.path && !boy.still) put(ops,'deokjae',boy.x,boy.d,{face:'gran'})
     nosy(ops,dt)
     // She has walked a day to see a coat on somebody, hens or no hens.
     const gran=ops.who('gran')
-    if(t>3 && ops.once('fit')){
+    if(t>1 && ops.once('fit')){
       const {cart}=ops
       gran.beside=null
-      ops.send(gran,[[cart.x-2.2,cart.d+1.6],[boy.x+.2,boy.d+1]],2)
+      ops.send(gran,[[cart.x-2.2,cart.d+1.6],[boy.x+.2,boy.d+1]],2.6)
     }
     if(ops.said('fit') && !gran.path && !gran.still) put(ops,'gran',gran.x,gran.d,{face:'deokjae'})
-    if(gran.still && t>11) ops.chat('coat',[G('팔 들어라.','Arms up.'),K('닭이 도망가는데요!','The hens are getting away!'),G('팔 들어라.','Arms up.'),K('소매가 긴데요.','The sleeves are too long.'),G('클 거다.','You’ll grow.'),K('저 다 컸어요.','I’m fully grown.'),G('누가 그러든.','Who told you that?')])
+    if(t>1.6) ops.chat('coat',[G('팔 들어라.','Arms up.'),K('닭이 도망가는데요!','The hens are getting away!'),G('팔 들어라.','Arms up.'),K('소매가 긴데요.','The sleeves are too long.'),G('클 거다.','You’ll grow.'),K('저 다 컸어요.','I’m fully grown.'),G('누가 그러든.','Who told you that?')])
     ops.aim(hens.left[0]??ops.cart,'','Catch the hens before they are gone',hens.caught+' of 3 in the basket'+(facts.sheets>0?' · Keep them off the notices':''))
     ops.game.held='basket'
     // Dong-wook shows how it isn't done.
-    if(t<9 && hens.left.length){
+    if(t<7 && hens.left.length){
       const bird=hens.left[t<4?0:hens.left.length-1]
       if(ops.elapsed('turn',dt)>.5) facts.time['hens:turn']=0,ops.send(lee,[[bird.x,bird.d]],4.6)
     }else if(!facts.beaten){
       facts.beaten=1
       put(ops,'lee',lee.x,lee.d,{face:'player'})
-      ops.talk([M('뛰지 마라. 닭은 뛰는 놈이 싫대.','Don’t run. Hens can’t stand a man who runs.'),D('…물렸어. 닭한테.','…It bit me. A hen bit me.')],true)
+      ops.talk([M('뛰지 마라. 닭은 뛰는 놈이 싫대.','Don’t run. Hens can’t stand a man who runs.'),D('…물렸어. 닭한테.','…It bit me. A hen bit me.')])
     }
     if(t>24) ops.chat('grain',[M('쌀 한 줌 뿌려 봐라. 저것들도 설이다.','Try a handful of rice. It’s their New Year too.')])
     if(!facts.handful && ops.offer('take',ops.cart,'Take a handful of rice',{reach:2.5,front:.2})) facts.handful=3,ops.game.emit('cloth')

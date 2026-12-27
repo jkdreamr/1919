@@ -52,7 +52,7 @@ export class Hens {
           const a=this.dice()*6.3,r=1+1.6*this.dice()
           b.to=this.dice()<.6?[b.x+r*Math.sin(a),b.d+r*Math.cos(a)]:null
         }
-        if(b.to && Math.hypot(b.to[0]-b.x,b.to[1]-b.d)>.2) yaw=Math.atan2(b.to[0]-b.x,b.to[1]-b.d),speed=.55
+        if(b.to && Math.hypot(b.to[0]-b.x,b.to[1]-b.d)>.2) yaw=Math.atan2(b.to[0]-b.x,b.to[1]-b.d),speed=b.nosy?1.2:.55
       }
       b.speed+=(speed-b.speed)*(1-Math.exp(-dt*9))
       b.heading+=clamp(turned(b.heading,yaw),-dt*8,dt*8)
@@ -72,7 +72,10 @@ export class Hens {
         b.to=null
       }
       const out=Math.hypot(b.x-data.center[0],b.d-data.center[1])
-      if(out>data.range && b.fright && distance(b,p)>5 || out>data.range+5) b.gone=1
+      // For the first half minute the fence of people round them still holds.
+      if(data.penned){
+        if(out>data.range-4) b.flee=b.heading=Math.atan2(data.center[0]-b.x,data.center[1]-b.d),b.to=[data.center[0],data.center[1]],b.rest=3
+      }else if(out>data.range && b.fright && distance(b,p)>5 || out>data.range+5) b.gone=1
       else if(out>data.range-3 && !b.fright) b.to=[data.center[0],data.center[1]],b.rest=3
     }
   }
