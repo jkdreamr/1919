@@ -748,7 +748,7 @@ function hudLabel(node,value){
 // Whoever in the squad the player is looking at, close enough to know him.
 function facedFriend(){
   const {p}=game
-  return game.people.find(a=>a.side>0 && a.hp && !a.hidden && !a.down && nameOf(game,a).en && distance(a,p)<9 && Math.abs(Math.sin(bearing(p,a)-p.yaw))*distance(a,p)<.4 && Math.cos(bearing(p,a)-p.yaw)>0)
+  return game.people.find(a=>a.side>0 && a.hp && !a.hidden && !a.down && nameOf(game,a).en && distance(a,p)>1.6 && distance(a,p)<9 && Math.abs(Math.sin(bearing(p,a)-p.yaw))*distance(a,p)<.4 && Math.cos(bearing(p,a)-p.yaw)>0)
 }
 function showBearers(){
   const guides=$('guides')
@@ -772,7 +772,8 @@ function showBearers(){
     marker.hidden=!!bearer.shelter || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95
     if(marker.hidden) continue
     marker.style.left=(50+pos.x*50)+'%'
-    marker.style.top=clamp(50-pos.y*50,27,88)+'%'
+    // Below the line of help, wherever his head is.
+    marker.style.top=clamp(50-pos.y*50,$('race').hidden?27:31,88)+'%'
   }
   if(!game.marching) return ''
   if(guided===game.bearers.length) return 'All three marchers turned back'
