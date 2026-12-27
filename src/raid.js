@@ -63,7 +63,7 @@ export class Raid extends Battle {
     this.locals=[]
     this.talk=[]
     this.callUntil=0
-    this.canInteract=this.travelBlocked=true
+    this.canInteract=true
     this.shots=this.splits.at(-1)?.shots||0
     this.hits=this.splits.at(-1)?.hits||0
     this.checkpoints=0
@@ -1153,6 +1153,8 @@ export class Raid extends Battle {
     if(this.done) this.emit('combat',false)
   }
   homecoming(){
+    // In the story the evening goes on in src/oxNight.js, and they are told there.
+    if(this.campaign) return this.emit('home')
     const {deokJae,manSu,orders}=this.outcome
     const pair=deokJae==='home'?manSu==='home'?['alive','cart']:['alive']:manSu==='home'?['empty']:['neither']
     this.talk.length=0

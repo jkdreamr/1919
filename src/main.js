@@ -21,7 +21,7 @@ import {Sound} from './audio.js'
 import {Hearing} from './hearing.js'
 import {ahead,takeOf} from './takes.js'
 import {lines as raidLines} from './raidLines.js'
-import {paintMap,paintValley,destinations} from './map.js'
+import {paintMap,paintValley} from './map.js'
 import {streamX} from './relief.js'
 import {districtAt,riverX} from './districts.js'
 import {rainfall} from './nature.js'
@@ -64,6 +64,8 @@ let nextPage=null,press=false,aim=false
 let advancing
 // Once somebody has turned a few lines himself, the reminder goes away.
 let turned=read('turned')||0
+// The same goes for the map. The name of a place shows as he walks into it.
+let mapped=read('mapped')||0,place,placeAt=0
 const keys=new Set()
 function settings(){
   if(game) game.difficulty=options.difficulty
@@ -112,7 +114,7 @@ function home(){
   sound.combat(false)
   sound.stopLine()
   game=null
-  const saved=checkpoint?.opening?{part:checkpoint.part==='rest'?'Chapter V':'Spring 1920',name:raid.name}:checkpoint && chapters[checkpoint.index]
+  const saved=checkpoint?.opening?{part:checkpoint.part==='rest'?'Chapter VI':'Spring 1920',name:raid.name}:checkpoint && chapters[checkpoint.index]
   const resume=saved?btn('Continue<small>'+saved.part+' · '+saved.name+'</small>','continue'):''
   const petals=Array.from({length:13},(_,i)=>
     '<i style="--x:'+(42+i*23%63)+'vw;--duration:'+(13+i%7)+'s;--delay:-'+(i*3.7)+'s"></i>'
@@ -130,7 +132,7 @@ function home(){
 const chapterScenes={0:'village',1:'march',2:'prison',3:'ashes',4:'camp',raid:'rear',5:'dispatch',6:'end'}
 function chapterMenu(){
   const entries=titles.map(({level,part,name})=>{
-    const current=checkpoint && (checkpoint.opening?level==='raid' && checkpoint.part==='rest':checkpoint.index===level||level==='raid' && checkpoint.index===7)
+    const current=checkpoint && (checkpoint.opening?level==='raid' && checkpoint.part==='rest':checkpoint.index===level||level==='raid' && [7,11].includes(checkpoint.index))
     return btn('<img src="/scenes/'+chapterScenes[level]+'.webp" alt="">'+
       '<small>'+part+'</small><span>'+name+'</span>'+(current?'<em>Saved</em>':''),'level'+level)
   })
@@ -186,6 +188,7 @@ function capture(){
   }catch{fallback()}
 }
 function page(name){
+  if(name==='map' && mode==='play' && mapped<2) store('mapped',++mapped)
   if(name==='map' && mode==='play' && game.mountain && !game.locked){
     pausedFrom={mode,elapsed}
     sound.pause(true)
@@ -198,16 +201,11 @@ function page(name){
   if(name==='map' && mode==='play' && game.field.districts && !game.locked && !game.front){
     pausedFrom={mode,elapsed}
     sound.pause(true)
-    const hint=game.travelRestriction||'Choose a destination to travel.'
-    screen('map','<div class="atlas"><canvas id="region"></canvas>'+destinations(game)+'</div>'+
-      '<div class="legend"><h2>'+game.chapter.name+'</h2><p>'+game.objective.title+'</p><p>'+hint+'</p>'+
-      '<small>North ↑ &nbsp; · &nbsp; 1,088 m across</small>'+btn('Back · M','resume')+'</div>','map')
+    screen('map','<div class="atlas"><canvas id="region"></canvas></div>'+
+      '<div class="legend"><h2>'+game.chapter.name+'</h2><p>'+(game.objective.title??'')+'</p>'+
+      '<small>North ↑ &nbsp; · &nbsp; Red ring: where you are needed</small>'+btn('Back · M','resume')+'</div>','map')
     paintMap($('region'),game)
     return
-  }
-  if(name.startsWith('travel')&&mode==='map'){
-    game.travel(Number(name.slice(6)))
-    return page('resume')
   }
   if(name==='home') return home()
   if(name==='back') return pausedFrom?pauseMenu():home()
@@ -445,9 +443,9 @@ function prepareScene(){
     place='Manchuria · Spring 1920'
     title=game.part==='road'?'':raid.name
     if(!game.stage) brief='Two of your men went out for the rice cart. They haven’t come back.'
-  }else if(game.index===7){
+  }else if(game.index===7 || game.index===11){
     place='Manchuria · Spring 1920'
-    title=game.stage?game.objective.title:'That evening'
+    title=game.stage?game.objective.title:game.index===11?'That evening':'Later that night'
   }else if(!game.front){
     place=game.chapter.date
     // The interlude has already introduced the next chapter.
@@ -561,7 +559,8 @@ function finishRaid(){
     store('raidOutcome',game.outcome)
     // Straight on into the same evening, without a card in between.
     const carry={...game.carry,raid:game.outcome}
-    return start(7,opening(7,carry),carry.known,carry.destination)
+    const next=after('raid')
+    return start(next,opening(next,carry),carry.known,carry.destination)
   }
   const {manSu,deokJae,namIl,namIlFell,fallen=[],orders,savedBy}=game.outcome
   const both=manSu==='home' && deokJae==='home'
@@ -691,11 +690,11 @@ function interlude(part,carry){
   sound.stopLine()
   const c=titleOf(part)
   sound.combat(false)
-  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[],9:[]}
+  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[],9:[],10:[]}
   const reading=references[part].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
   // The page he has just written, beside the one about to begin.
   const done=order.indexOf(part)-1
-  const names=[...order[done]===7?namesOf('raid',carry):[],...namesOf(order[done],carry)]
+  const names=[...order[done]===7?[...namesOf('raid',carry),...namesOf(11,carry)]:[],...namesOf(order[done],carry)]
   screen('interlude',(names.length?'<canvas class="book" role="img" aria-label="Names in Jun-seo’s book"></canvas><div>':'<div>')+'<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+c.context+'</p>'+
     btn('Continue','next')+'<div class="reading">'+reading+'</div></div>','chapter')
   const canvas=menu.querySelector('.book')
@@ -1021,9 +1020,10 @@ function hud(dt){
   $('race').hidden=!hint
   $('race').classList.toggle('timed',countdown!==null)
   if(countdown!==null) $('race').style.setProperty('--left',countdown)
-  $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||game.travelBlocked
+  $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||!!game.front
   if(game.mountain){
     hudText('mapHint','M  Valley map')
+    if(mapped>1) $('mapHint').hidden=true
     sound.rain=rainfall(5,game.clock)
     const delta=streamX(p.d)-p.x
     sound.river=Math.max(0,1-Math.abs(delta)/16)
@@ -1032,8 +1032,10 @@ function hud(dt){
   const district=districtAt(game.field,p)
   sound.house(game.inHouse)
   if(district){
-    const label=district.name?district.name+'   ·   M Map':'M Map'
-    if($('mapHint').textContent!==label) $('mapHint').textContent=label
+    const label=[district.name,mapped<2 && 'M Map'].filter(Boolean).join('   ·   ')
+    if(place!==label) place=label,placeAt=game.clock
+    if(!label || Math.abs(game.clock-placeAt)>6) $('mapHint').hidden=true
+    else if($('mapHint').textContent!==label) $('mapHint').textContent=label
     sound.district=district.kind
     sound.rain=rainfall(game.index,game.clock)
     sound.river=Math.max(0,1-Math.abs(p.x-riverX)/20)
@@ -1213,7 +1215,12 @@ function tick(dt){
     else if(game.front===raid) finishRaid()
     else if(game.front) finishFront()
     else if(game.index===8) memorial(0)
-    else interlude(after(game.index),carried(game))
+    else{
+      const next=after(game.index),carry=carried(game)
+      // Parts of one evening run into each other. Only a new chapter has a card.
+      if(titleOf(next)) interlude(next,carry)
+      else start(next,opening(next,carry),carry.known,carry.destination)
+    }
   }
 }
 document.addEventListener('keydown',e=>{

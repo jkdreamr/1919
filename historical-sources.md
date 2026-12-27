@@ -4,7 +4,7 @@ Notes for the entries in `src/history.js`, checked December 26, 2026. Photograph
 
 ## Fact and fiction
 
-Han Jun-seo, his family, his companions and every mission are fictional. Chapter V, *The Mountains Remember*, is a fictional composite: a withdrawal across a mountain valley and a ford. It does not depict Bongodong, Cheongsanri or any other recorded battle. The valley, crossing, fighters and outcome should not be cited as history.
+Han Jun-seo, his family, his companions and every mission are fictional. Chapter VIII, *The Mountains Remember*, is a fictional composite: a withdrawal across a mountain valley and a ford. It does not depict Bongodong, Cheongsanri or any other recorded battle. The valley, crossing, fighters and outcome should not be cited as history.
 
 The archive names the governments, armies and police responsible. It does not attribute their acts to the Japanese or Russian people.
 
@@ -100,7 +100,7 @@ Text unchanged. The museum page supports the noon broadcast, the delayed celebra
 - [National Museum of Korean History · August 1945 (Korean)](https://archive.much.go.kr/1945/topic/LS02) †
 - [Korea Democracy Foundation · After liberation](https://archives.kdemo.or.kr/display/en/about.html)
 
-### Chapter VI: Fact and Fiction
+### Chapter VIII: Fact and Fiction
 
 Separates the mission from the record. The village, its families, the pass and the crossing are invented. The high-ground fighting and the October 25 night raid in the Godong River valley are from AKS. No source describes this mission’s crossing.
 

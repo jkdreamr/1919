@@ -51,7 +51,6 @@ export class Mountains extends Chapter {
     this.difficulty=difficulty
     this.canInteract=true
     this.walkAndTalk=true
-    this.travelBlocked=true
     this.supplies=caches.map(()=>true)
     this.reserve={long:difficulty==='veteran'?30:difficulty==='story'?72:48,short:27}
     this.dark=0

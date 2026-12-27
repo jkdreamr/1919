@@ -4,7 +4,7 @@
 //   node tools/play/film.mjs <part> <folder> [--every=20] [--from=event] [--to=event] [--at=12,40.5]
 //     [--size=960x540] [--quality=0..3] [--seed=1] [--hurry] [--url=…] [--save=file.json] [--limit=2700]
 //
-// --from skips drawing (not playing) until that scene. --at counts seconds from there.
+// --stage opens the chapter at that number. --from skips drawing (not playing) until that scene. --at counts seconds from there.
 import {build as bundle} from 'esbuild'
 import {mkdirSync,readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
@@ -33,7 +33,7 @@ const {outputFiles:[{text}]}=await bundle({
   }}]
 })
 const save=option('save')?JSON.parse(readFileSync(option('save'),'utf8')):
-  {index,stage:0,v:2,fresh:true,raid:{manSu:'home',deokJae:'home',namIl:'fighting',orders:'delivered',losses:0},...index===5 && {mountain:true}}
+  {index,stage:+option('stage',0),v:2,...!option('stage') && {fresh:true},raid:{manSu:'home',deokJae:'home',namIl:'fighting',orders:'delivered',losses:0},...index===5 && {mountain:true}}
 const s=await open({url:option('url','http://localhost:5173/'),width,height,seed:+option('seed',1),
   storage:{save,checkpoint:save},settings:{quality:Math.min(2,quality),ultra:quality===3,scale:1,difficulty:'resistance'}})
 const shots=[]
@@ -48,6 +48,7 @@ try{
       const {game,view}=window.__1919
       view.field.procession?.crowd.step(game)
       for(const e of view.effects) e.age+=1/30
+      view.art.dated=false
       return true
     }
   })

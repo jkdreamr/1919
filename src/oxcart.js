@@ -108,7 +108,7 @@ const box=(x,y,z,w,h,l,color,rx=0,ry=0,rz=0)=>paint(move(new T.BoxGeometry(w,h,l
 const rod=(x,y,z,r,length,color,rx=0,ry=0,rz=0,top=r)=>paint(move(new T.CylinderGeometry(top,r,length,9),x,y,z,rx,ry,rz),color)
 
 const hide=(x,y,z)=>y<.62?0xc69a62:z>1.02 && y<1.02?0xd9b98a:y>1.18?0x9c6431:0xb07a42
-function ox(material){
+export function ox(material){
   const root=new T.Group()
   const torso=loft([
     [1.05,-1.02,.02,.03,.03],[1.06,-.99,.17,.14,.2],[1.05,-.86,.27,.22,.33],[1.02,-.6,.32,.24,.36],

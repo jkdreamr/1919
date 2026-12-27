@@ -63,7 +63,20 @@ export class Field {
       if(!alongD && Math.abs(dd)>=Math.abs(dx)) this.slip(p,'x','d',dd,dx,corner)
       else if(!alongX && Math.abs(dx)>Math.abs(dd)) this.slip(p,'d','x',dx,dd,corner)
     }
+    if(!alongX && !alongD && (dx||dd)) this.shed(p,Math.hypot(dx,dd))
     return stride
+  }
+  // Somebody who was put down with a shoulder in a wall can't take a step in
+  // any direction. Let him come away from it instead of standing there for good.
+  shed(p,step){
+    if(this.open(p.x,p.d)) return
+    for(const b of this.sectors.get(Math.floor(p.d/16)*128+Math.floor(p.x/16))??[]){
+      if(b.destroyed || b.floor) continue
+      const dx=p.x-Math.max(b.left,Math.min(b.right,p.x)),dd=p.d-Math.max(b.start,Math.min(b.end,p.d)),gap=Math.hypot(dx,dd)
+      if(!gap || Math.max(Math.abs(dx),Math.abs(dd))>=.34) continue
+      const x=p.x+dx/gap*step,d=p.d+dd/gap*step
+      if(this.open(x,d,Math.min(.33,Math.max(Math.abs(dx),Math.abs(dd))-.001))) Object.assign(p,{x,d})
+    }
   }
   slip(p,across,ahead,stride,drift,corner){
     const prefer=Math.sign(drift)||1
