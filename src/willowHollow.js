@@ -614,7 +614,9 @@ const school={
         facts.lift={name:'teacher',t:0}
         return false
       }
-      if(ops.offer('drag',teacher,facts.dragged?'Again':'Take him by the collar',{time:.8,reach:2.7,front:.2,height:.35,pull:true,hands:'pull'})){
+      // Take hold up close. The step back must not count as letting go of him.
+      const reach=ops.held>0?3.6:2.3
+      if(ops.offer('drag',teacher,facts.dragged?'Again':'Take him by the collar',{time:.8,reach,front:.2,height:.35,pull:true,hands:'pull'})){
         facts.dragged++
         facts.slide=1.9
         game.emit('cloth',teacher)

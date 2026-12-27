@@ -298,6 +298,8 @@ function wade(ops,id,dt){
   if(id==='last' && !facts.slipped) slip(ops,dt)
   if(!list.every(a=>a.leg>=trail.length || a.key==='child')) return
   facts.over[id]='over'
+  // Nobody has the rope in their hands now. They get down like anyone else.
+  for(const a of list) a.brave=false
   facts.stuck=0
   if(id==='yuns') ops.talk([Y('아이고, 버선 다 젖었네.','Oh, now my socks are soaked.')])
   if(id==='pupils') ops.talk([P('선생님! 우리 건넜어요!','Teacher! We did cross!'),A('‘건넜습니다.’','“We have crossed.”')])

@@ -80,7 +80,9 @@ function hands(g,b,o){
   }
   if(event==='school' && facts.register && !facts.masterOut){
     // Between him and the window first, then backwards.
-    const him=who('teacher'),far=gap(him,at(12.2,73.6)),spot=at(him.x+(12.2-him.x)/far*1.3,him.d+(73.6-him.d)/far*1.3)
+    const him=who('teacher'),far=gap(him,at(12.2,73.6)),
+      // Straight down the aisle until they are clear of the desks.
+      spot=him.d>77.6?at(him.x,him.d-1.4):at(him.x+(12.2-him.x)/far*1.3,him.d+(73.6-him.d)/far*1.3)
     plan.crouch=true
     if(!ops.active && gap(spot)>.7) Object.assign(plan,{go:spot,near:.3})
     else plan.go=null,plan.face=him,done=a?.id==='drag'?press():true
