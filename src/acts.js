@@ -75,6 +75,16 @@ export const acts={
     s.grip=[.8,.8]
     s.props=[{kind:'cord',at:[0,.35,.33]}]
   }},
+  // On his knees with both hands where everybody can see them.
+  yield:{kneel:1,still:1,sling:1,play(s,t){
+    const shake=.008*sin(t*17)
+    s.bow=.1
+    s.nod=.2-.16*sometimes(t,6,2.4)
+    s.look=.3*sometimes(t,6,2.4)*sin(t*.8)
+    s.right=[-.27+shake,1.04+.02*sin(t*1.3),.12]
+    s.left=[.27+shake,1.06+.02*sin(t*1.1+1),.12]
+    s.grip=[.05,.05]
+  }},
   // Walking backwards with a man's weight on both hands.
   drag:{sling:1,play(s,t,{at,also,low=0,moving=0,pace=0}){
     const heave=moving*max(0,sin(2*pace-.4))
