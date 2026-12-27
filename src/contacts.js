@@ -1,6 +1,25 @@
-import {bearing,chestDrop,distance,point} from './field.js'
+import {bearing,chestDrop,distance,duckDrop,point} from './field.js'
 import {trackContact} from './npcFire.js'
-import {bark} from './squads.js'
+import {bark,meeting} from './squads.js'
+
+// What somebody goes on: kind is 'saw', 'heard' or 'told', with the place,
+// the moment and how sure they are. Belief fades. A shout doesn't replace
+// something a man has just seen for himself.
+export const credence=(e,clock)=>e?e.confidence*Math.exp((e.t-clock)/9):0
+export function believe(m,kind,spot,t,confidence){
+  const e=m.evidence
+  if(kind==='saw' && e?.kind==='saw'){
+    // The same sighting carried on. This runs several times a second.
+    e.x=spot.x
+    e.d=spot.d
+    e.t=t
+    e.confidence=confidence
+    e.vx=e.vd=0
+    return
+  }
+  if(kind!=='saw' && credence(e,t)>confidence) return
+  m.evidence={kind,x:spot.x,d:spot.d,t,confidence}
+}
 
 // A local call carries a position, never a live reference to an unseen
 // opponent. Only first-hand observations can generate another call.
@@ -38,6 +57,7 @@ function listen(game,a){
   if(call){
     m.heardAt=call.t
     m.sound=call
+    believe(m,'told',call,call.t,.8)
     m.alertUntil=clock+2.8
   }
 }
@@ -61,21 +81,22 @@ function audible(game,a,b,range){
   const error=range*(obscured?.19:shot?.075:.16)
   m.sound=point(origin.x+error*(2*m.roll()-1),origin.d+error*(2*m.roll()-1))
   m.alertUntil=clock+(shot?3.8:1.5)
+  believe(m,'heard',m.sound,clock,(shot?.7:.5)*(obscured?.7:1))
   return true
 }
 
 function loseContact(game,a){
   const m=a.mind
-  m.track=null
-  if(!a.target?.hp || !m.lastSeen){
-    m.seenUntil=0
-    m.search=null
-    return
+  // Remember which way they were going, not where they are now.
+  if(m.track && m.evidence?.kind==='saw'){
+    m.evidence.vx=m.track.vx
+    m.evidence.vd=m.track.vd
   }
-  const yaw=bearing(a,m.lastSeen)
-  const stride=m.favor*(1.3+1.7*m.bold)
-  const flank=point(m.lastSeen.x+stride*Math.cos(yaw),m.lastSeen.d-stride*Math.sin(yaw))
-  m.search=game.field.open(flank.x,flank.d,.4)?flank:m.lastSeen
+  m.track=null
+  if(a.target?.hp && m.lastSeen) return
+  // He is down. There is nobody there to look for.
+  m.seenUntil=0
+  if(m.evidence?.kind==='saw') m.evidence=null
 }
 
 export function observe(game,a){
@@ -99,7 +120,7 @@ export function observe(game,a){
     if(!following && !alerted && facing<m.peripheral && range>1.6) return
     const quiet=b===p && p.crouch>.65 && p.speed<2
     if(!following && !alerted && range>(quiet?19:34)) return
-    if(b===p?!field.exposedPlayer(a,p):!field.visible(a,b,1.55,1.3-chestDrop(b))) return
+    if(b===p?!field.exposedPlayer(a,p):!field.visible(a,b,1.55-duckDrop(a),1.3-chestDrop(b))) return
     // Require a second look at an unannounced distant silhouette.
     if(!following && !alerted && range>21 && m.glance!==b){
       if(!m.glance || clock>=m.glanceUntil){
@@ -110,7 +131,9 @@ export function observe(game,a){
     }
     const threat=a.escortSide?distance(b,p)*.62+(b.target===p?-3:0):0
     const aid=m.support && b.target===m.support?7:0
-    const priority=range+threat-aid-(b===a.target?2.1:0)-b.fire*3-(b===p?1+m.bold:0)+m.roll()*1.6-(ordered?65:0)
+    // Nobody singles out the man the story needs.
+    const spare=b.vital?8:0
+    const priority=range+threat+spare-aid-(b===a.target?2.1:0)-b.fire*3-(b===p?1+m.bold:0)+m.roll()*1.6-(ordered?65:0)
     if(priority<best){
       best=priority
       target=b
@@ -132,7 +155,11 @@ export function observe(game,a){
     a.waypoint=null
     if(target){
       const turn=1-Math.cos(bearing(a,target)-a.yaw)
-      const delay=(.44+.24*turn+.012*distance(a,target))*m.tempo*m.skill.reaction*m.nerve
+      const e=m.evidence
+      // He was holding the rifle on this very spot. It takes less to fire.
+      const waiting=e?.kind==='saw' && clock-e.t<7 && distance(e,target)<2.2
+      const delay=(.44+.24*turn+.012*distance(a,target))*m.tempo*m.skill.reaction*m.nerve*(waiting?.62:1)
+      m.expecting=waiting
       m.raiseTime=delay
       a.cooldown=Math.max(a.cooldown,delay)
     }
@@ -142,6 +169,8 @@ export function observe(game,a){
     trackContact(game,a,target)
     m.lastSeen=point(target.x,target.d)
     m.seenUntil=clock+2.1+1.6*m.bold
+    believe(m,'saw',target,clock,1)
+    meeting(game)
     if(!m.report || clock-m.report.t>1.2){
       m.report={...m.lastSeen,t:clock}
     }

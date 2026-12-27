@@ -97,6 +97,7 @@ export function place(field,spec){
   thing.changedAt=-Infinity
   thing.struckAt=-Infinity
   thing.scars=0
+  thing.cleared=false
   shape(thing)
   field.grid.clear()
   return thing
@@ -104,7 +105,11 @@ export function place(field,spec){
 
 export function clearThings(field){
   if(!field.things) return
-  for(const thing of field.things.values()) for(const block of thing.blocks) block.destroyed=true
+  for(const thing of field.things.values()){
+    // Only the art reads this. A broken block alone could be an open gate.
+    thing.cleared=true
+    for(const block of thing.blocks) block.destroyed=true
+  }
   field.grid.clear()
 }
 

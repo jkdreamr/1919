@@ -101,10 +101,12 @@ function fight({Battle,Field},rng,hz,side){
   let contact=false,crossed=false
   game.ai(actor,0)
   assert.equal(actor.target,target)
-  const end=actor.mind.step
+  // With a wall in reach he runs for it, and he leaves the player's sights
+  // before anything else. Otherwise he takes one stride.
+  const end=actor.mind.step??actor.mind.shoulder??actor.mind.cover
   assert.ok(end && field.open(end.x,end.d))
   const plannedContact=others.some(b=>distance(end,b)<(b===game.p?.845:.77))
-  for(let i=1;i<=hz && i/hz<actor.mind.stepAt;i++){
+  for(let i=1;i<=hz && i/hz<Math.max(actor.mind.stepAt,actor.mind.shoulder?actor.mind.yieldUntil:0);i++){
     game.clock=i/hz
     actor.cooldown-=1/hz
     game.ai(actor,1/hz)
