@@ -30,6 +30,7 @@ import {Lesson} from './lesson.js'
 import {burst,objectArt} from './objectArt.js'
 import {SetArt} from './setArt.js'
 import {RiverArt} from './riverArt.js'
+import {OxCamp} from './bivouacArt.js'
 import {sets} from './sets.js'
 import {grave} from './ashesPlaces.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,woundedFirst} from './staging.js'
@@ -449,10 +450,10 @@ export class View {
     this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality)
     this.field=build(index,this.art,barricades)
     climate.rain=null
-    this.valley=this.field.elevation?new MountainStage(this):null
+    this.valley=this.field.elevation && barricades!=='bivouac'?new MountainStage(this):null
     this.nextPlume=this.nextBreath=0
     this.art.finish()
-    this.bell=index===4 && barricades!=='river'?warningBell(this.scene,this.tex):null
+    this.bell=index===4 && !['river','bivouac'].includes(barricades)?warningBell(this.scene,this.tex):null
     if(index===4){
       this.orders=new T.Mesh(new T.BoxGeometry(.24,.016,.16),new T.MeshLambertMaterial({color:0xe6d4a7}))
       const seal=new T.Mesh(new T.BoxGeometry(.038,.004,.04),new T.MeshLambertMaterial({color:0x92331d}))
@@ -482,7 +483,7 @@ export class View {
       this.pouchGlow=this.art.glow(1.8,.16,2.25,.79,0xffb171,.38)
       this.bury=burial(this.scene,this.tex)
     }
-    this.sets=barricades==='river'?null:sets[index]?new SetArt(this.scene,this.tex,sets[index]):null
+    this.sets=['river','bivouac'].includes(barricades)?null:sets[index]?new SetArt(this.scene,this.tex,sets[index]):null
     this.props=[0,1,2,4,5,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
     // Missions place their objects after the map has been built.
     this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
@@ -498,6 +499,7 @@ export class View {
     this.season=index===4?new Season(this.scene):null
     // The ice goes in after the snow has been laid, so that it stays bare.
     if(barricades==='river') this.sets=new RiverArt(this.scene,this.tex)
+    if(barricades==='bivouac') this.sets=new OxCamp(this.scene,this.tex,this.field)
     this.art.snow=this.season?.snow
     this.relight()
     const {scene}=this
@@ -2050,7 +2052,7 @@ export class View {
       const pitch=Math.atan2(height-c.position.y,range)+.145
       c.rotation.x=T.MathUtils.lerp(c.rotation.x,pitch,weight)
     }
-    c.position.y+=this.field.ground(p)
+    c.position.y+=this.field.ground(p)+(game.ops?.rideLift??0)
     this.viewCamera.fov=65-22*p.aim+motion*4*p.sprint
     // A rifle shot shoves the head back a finger's breadth. The point of aim
     // stays where the mouse put it.
