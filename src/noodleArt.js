@@ -256,12 +256,14 @@ function signAt(game,forward,face=1){
   // Lying in front of him to be written on, then up on the rail.
   if(!f.hung) return f.writing?{...stallAt(game,0,.78+forward*-.3,.915+forward),pitch:-PI/2+.16,y:.925+(forward>0?.022:0)}:null
   const a=stallAt(game,0,1.22+forward,2.03)
-  return {...a,yaw:face>0?0:PI}
+  return {...a,yaw:face>0?PI:0}
 }
 export class NoodleArt extends SetArt {
   constructor(scene,tex,field,art){
     super(scene,tex,sets)
     Object.assign(this,{field,art,rows:new Map()})
+    this.floor=scene.children.find(m=>m.isMesh && m.geometry.parameters?.width===1200)
+    this.green(tex)
     this.slope()
     const {pot}=stations
     // The water, what floats in it, and the foam that keeps the time.
@@ -288,16 +290,45 @@ export class NoodleArt extends SetArt {
     this.washing()
     scene.add(this.water,this.foam,this.bubbles,this.dough,this.dust,this.stream,this.gourd,this.knife,this.basket,...this.nests)
     const c=pitches.gate
-    this.fire={x:c.x+pot[0],d:c.d+pot[1],y:.2,size:.34,lit:false}
-    art.fires.push(this.fire)
+    // A flame cannot walk up the street, so there is one waiting at each place.
+    this.fires=Object.entries(pitches).map(([id,at])=>({id,x:at.x+pot[0],d:at.d+pot[1]-.06,y:.2,size:.34,lit:false}))
+    art.fires.push(...this.fires)
     this.vapour={x:c.x+pot[0],d:c.d+pot[1],y:-20,size:.17,life:1.15,opacity:.26}
     art.steam.push(this.vapour)
     this.crown=new T.Object3D()
     this.bowls=new Map()
   }
+  // What lies on the ground in June fell off a cart or a hedge, and is not red.
+  green(tex){
+    const m=this.floor?.material,image=tex?.scatter?.image
+    if(!m) return
+    if(!image?.width) return tex?.scatter?.source && (this.waiting=()=>this.green(tex))
+    this.waiting=null
+    const canvas=document.createElement('canvas'),n=canvas.width=canvas.height=512
+    const c=canvas.getContext('2d',{willReadFrequently:true})
+    c.drawImage(image,0,0,n,n)
+    const pixels=c.getImageData(0,0,n,n),{data}=pixels
+    for(let i=0;i<data.length;i+=4){
+      const red=data[i]-data[i+2],l=.4*data[i]+.5*data[i+1]+.1*data[i+2]
+      data[i]=l*.86
+      data[i+1]=l*.92
+      data[i+2]=l*.6
+      // The brightest leaves are the ones that give the month away.
+      if(red>60) data[i+3]*=.35
+    }
+    c.putImageData(pixels,0,0)
+    this.litter=new T.CanvasTexture(canvas)
+    Object.assign(this.litter,{colorSpace:T.SRGBColorSpace,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,anisotropy:4})
+    const compile=m.onBeforeCompile
+    m.onBeforeCompile=(shader,renderer)=>{
+      compile.call(m,shader,renderer)
+      if(shader.uniforms.scatter) shader.uniforms.scatter={value:this.litter}
+    }
+    m.needsUpdate=true
+  }
   // A second sheet of the same earth, laid up the hill.
   slope(){
-    const floor=this.scene.children.find(m=>m.isMesh && m.geometry.parameters?.width===1200)
+    const {floor}=this
     if(!floor) return
     const w=92,l=62,g=new T.PlaneGeometry(w,l,72,64).rotateX(-PI/2),cd=67+l/2
     const {position,uv}=g.attributes
@@ -407,6 +438,7 @@ export class NoodleArt extends SetArt {
   update(game,p,dt=1/60){
     super.update(game)
     this.weather()
+    this.waiting?.()
     holds.stallTray.list=-(game.ops?.tilt??0)*.6
     this.blow(game,p)
     const {ops}=game,f=facts(game),k=f.k,open=!!f.set,t=game.clock
@@ -414,8 +446,7 @@ export class NoodleArt extends SetArt {
     const spot=(name,y=0)=>{const [u,v,h]=stations[name];return [c.x+u,h+y,-(c.d+v)]}
     const show=(m,on)=>{m.visible=!!on;return on}
     // The fire goes with the stall, and burns low when the pot has been over it.
-    this.fire.lit=!!f.lit && open
-    if(c) Object.assign(this.fire,{x:c.x+stations.pot[0],d:c.d+stations.pot[1]-.06,size:k?.pot?.weak>0?.14:.34})
+    for(const fire of this.fires) fire.lit=!!f.lit && open && fire.id===f.pitch,fire.size=k?.pot?.weak>0?.14:.34
     Object.assign(this.vapour,c && f.lit && open?{x:c.x+stations.pot[0],d:c.d+stations.pot[1],y:1.02}:{y:-20})
     if(show(this.water,open && f.filled)) this.water.position.set(...spot('pot',-.29)),this.water.scale.setScalar(.226)
     const pot=k?.pot,foam=open && pot?clamp(pot.foam,0,1.25):0

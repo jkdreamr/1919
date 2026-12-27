@@ -323,7 +323,8 @@ function post(field,art,{timber},wall){
   timber(12.2,.44,39.32,2.2,.06,.4,0x6f4e36)
   field.block(12.2,39.3,2.2,.36,.45,true,'wood')
   for(let i=0;i<4;i++) box(11.6+i*.2,.12,39.3,.12,.24,.27,0x241d1a)
-  art.lamp?.(8.4,2.36,36.2,0xffc27a)
+  // Over the key, and well clear of anybody’s hat.
+  art.lamp?.(6.7,2.42,34.7,0xffc27a)
   art.lamp?.(9.4,2.36,43.4,0xffc27a)
 }
 const pole=(art,...a)=>art?.shape('pole',...a)
