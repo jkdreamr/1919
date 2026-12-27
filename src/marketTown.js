@@ -221,6 +221,10 @@ export function marketTown(art){
     field.block(x,d,.5,.5,4,false,'wood')
     june(art,()=>art?.tree(x,d,s,pine,false,rise(x,d)))
   }
+  // Trodden bare: round the stall wherever it stands, the police post and its yard.
+  for(const {x,d} of Object.values(pitches)) field.sweep(x,d,4.2,4.6)
+  field.sweep(20.3,47.7,10.6,23.6)
+  field.sweep(9.85,38.8,10.2,15.4)
   if(!art) return field
   // In June the sun stands a good deal higher than on the map’s own day.
   art.sunDirection.y=40*Math.tan(.57)
