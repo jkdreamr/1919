@@ -379,12 +379,13 @@ def field(name, amount=1., sides=False):
 
 def scalp(q, ears):
     """Skull radius around a point between the ears, without the ears."""
-    tri = skin_tri[~np.isin(source[skin_tri], list(ears)).any(1)]
+    from scipy.ndimage import grey_opening
+    ear = np.isin(source[skin_tri], list(ears)).any(1)
     az, el = np.arange(AZ)/AZ*2*np.pi-np.pi, np.linspace(-.9, np.pi/2, EL)
     ray = np.array([[np.cos(e)*np.sin(a), np.sin(e), np.cos(e)*np.cos(a)] for e in el for a in az])
-    a = q[tri[:, 0]]-[0, 150, 0]
-    e1, e2 = q[tri[:, 1]]-q[tri[:, 0]], q[tri[:, 2]]-q[tri[:, 0]]
-    hit = np.full(len(ray), np.nan)
+    a = q[skin_tri[:, 0]]-[0, 150, 0]
+    e1, e2 = q[skin_tri[:, 1]]-q[skin_tri[:, 0]], q[skin_tri[:, 2]]-q[skin_tri[:, 0]]
+    hit, beside = np.full(len(ray), np.nan), np.zeros(len(ray), bool)
     for i, d in enumerate(ray):
         h = np.cross(d, e2)
         det = (e1*h).sum(1)
@@ -394,15 +395,23 @@ def scalp(q, ears):
         s2 = (c1@d)/det
         t = (e2*c1).sum(1)/det
         ok = (s1 >= -1e-4) & (s2 >= -1e-4) & (s1+s2 <= 1.0001) & (t > 5)
-        if ok.any():
+        # The first surface beside an ear is the skull. The last is its rim.
+        beside[i] = (ok & ear).any()
+        if beside[i]:
+            hit[i] = t[ok & ear].min()
+        elif ok.any():
             hit[i] = t[ok].max()
-    hit = hit.reshape(EL, AZ)
+    hit, beside = hit.reshape(EL, AZ), beside.reshape(EL, AZ)
     for row in hit:
         bad = np.isnan(row)
         if bad.any() and not bad.all():
             good = np.where(~bad)[0]
             row[bad] = np.interp(np.where(bad)[0], np.r_[good-AZ, good, good+AZ], np.tile(row[good], 3))
-    return hit
+    # Where it grows out of the head there is no skull behind it, only a bump
+    # narrower than any other on that side.
+    flat = gaussian_filter(grey_opening(hit, (1, AZ//9), mode=('nearest', 'wrap')), .8, mode=('nearest', 'wrap'))
+    share = gaussian_filter(beside.astype(float), 1.2, mode=('nearest', 'wrap'))
+    return hit+(flat-hit)*share
 
 
 # --- Hair: the CC0 cards, fitted once and stretched over each skull in the game

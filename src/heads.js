@@ -2,7 +2,7 @@
 // expressions and the variation between seeds are deltas.
 async function load(){
   if(typeof document==='undefined') return null
-  const response=await fetch('/heads.bin?v=3')
+  const response=await fetch('/heads.bin?v=4')
   if(!response.ok) throw Error('Missing head models')
   const buffer=await response.arrayBuffer()
   const length=new DataView(buffer).getUint32(0,true)
@@ -109,7 +109,9 @@ export function hairstyle(name,likeness,bare){
   const points=new Float32Array(count*3)
   for(let i=0;i<count;i++){
     const [az,el,far,rest]=polar.subarray(i*4,i*4+4)
-    const r=far+skull.radius(az,el)-rest
+    // Hair beside the ears is cut short and lies down.
+    const beside=ramp(Math.abs(az),.8,1.1)*(1-ramp(Math.abs(az),2,2.5))*(1-ramp(el,.35,.7)),lift=far-rest
+    const r=skull.radius(az,el)+lift-beside*.75*Math.max(0,lift-4)
     points[i*3]=r*cos(el)*sin(az)
     points[i*3+1]=150+r*sin(el)
     points[i*3+2]=r*cos(el)*cos(az)
@@ -140,8 +142,9 @@ export function drawnBack({hairline,radius}){
   for(const side of [-1,1]) strips.push({cols:16,rows:20,flip:side<0,sample:(s,t)=>{
     const from=front(t),to=way(PI-.05,mix(PI-1.42,-.12,t**.85))
     const [x,y,z]=at(from,to,s**.9,(.2+4.4*ramp(s,0,.2))*(.12+.88*ramp(t,0,.1))+.5*sin(s*21+t*3)*ramp(s,.1,.3))
+    // A comb leaves the parting sharp. The edge over the forehead is ragged.
     // Oil lies in the hollow of the parting and where the strands gather.
-    return [side*Math.max(1.1*ramp(1-t,.9,1),x),y,z,side*s*.94,Math.max(.001,Math.min(t,s*1.1)),1.05+.3*ramp(t,0,.12)-.25*ramp(t,.8,1)]
+    return [side*Math.max(1.1*ramp(1-t,.9,1),x),y,z,side*s*.94,Math.max(.001,Math.min(t*4,.22+.78*t,s*1.1)),1.05+.3*ramp(t,0,.12)-.25*ramp(t,.8,1)]
   }})
   strips.push({cols:18,rows:6,sample:(s,t)=>{
     const az=mix(1.8,tau-1.8,s),el=hairline(az>PI?az-tau:az)-.02

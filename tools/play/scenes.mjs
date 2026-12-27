@@ -284,9 +284,11 @@ Object.assign(scenes,{
   pools:{width:1280,height:720,async setup({game,view}){
     const {add}=await company(game)
     const {x,d}=at
-    const laid=[['enemy',3,-1.9,-1,2],['man',5231,0,0,8],['ally',12,1.9,0,20]].map(([role,seed,s,side,age])=>({a:add(role,s,1.2,Math.PI*.8,{side,seed,hp:0,down:1}),age}))
+    const laid=[['enemy',3,-1.9,-1,2],['man',5231,0,0,8],['ally',12,1.9,0,20]].map(([role,seed,s,side,age])=>({a:add(role,s,1.2,Math.PI*.8,{side,seed,hp:0,down:1,marked:true}),age}))
     let shed
-    return {people:[],cameras:[[x-1.2,d-1.7,1.6,x-1,d+1.2,.1],[x+1.2,d-1.7,1.6,x+1,d+1.2,.1]],times:[2.5],
+    const round=v=>+v.toFixed(2)
+    return {report:()=>view.marks.map(m=>({x:round(m.x-x),d:round(m.d-d),age:round(m.age),waits:!!m.fallen,down:laid.map(({a})=>view.actors.get(a)?.down)})),
+      people:[],cameras:[[x-1.2,d-.3,1.6,x-1,d+2,.1],[x+1.2,d-.3,1.6,x+1,d+2,.1],[x,d+2.2,2.6,x,d+2.5,0]],times:[2.5],
       tick(){
         if(shed) return
         shed=true
