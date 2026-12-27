@@ -36,7 +36,8 @@ function* home(ops){
     if(!deeds.has('kite')) yield ['kite',{kind:'kite',x:tree.x+.2,d:tree.d-.35,y:2.75,yaw:PI-.5,pitch:-.9,roll:.35}]
     else yield ['kiteUp',{kind:'kite',x:27,d:36,y:9,yaw:PI,pitch:-.6,flying:true}]
     yield ['notice'+(facts.torn?1:0),{kind:'notice',torn:!!facts.torn,x:board.x+.62,d:board.d,yaw:-PI/2}]
-    yield ['washing'+(facts.sheet==='down'),{kind:'sheet',down:facts.sheet==='down',w:washing.w,x:washing.x,d:washing.d,yaw:PI/2}]
+    // She has taken it in by the time anybody walks back that way.
+    if(!past('fence')) yield ['washing'+(facts.sheet==='down'),{kind:'sheet',down:facts.sheet==='down',w:washing.w,x:washing.x,d:washing.d,yaw:PI/2}]
   }
   if(game.at('letter')) for(const [i,{x,d}] of pages.entries())
     yield ['page'+i,{kind:'letter',text:i?'돈은 못 보냅니다 찾지 마세요':'어머니 저는 강 건너는 일을 합니다',x,d,y:.965,yaw:PI/2+.12*(i?1:-1)}]

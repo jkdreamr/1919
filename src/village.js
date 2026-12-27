@@ -443,10 +443,9 @@ const beats={
           M('거기 누가 있소?','Is somebody back there?'),
           M('… 아무도 없구려.','…Nobody, I see.'),
           ...left.length?[M('헌데 ‘아무도’가 글자를 덜 지웠소.','And yet Nobody forgot to rub this one out.')]:[],
-          Ma('떡 있어요?','There’s rice cake?'),
-          M('… 바람이 배가 고픈 모양이오.','…The wind sounds hungry.'),
           M('앞마당에 순사가 와 있소. 바람도 살살 부는 게 좋겠소.','There’s a policeman out in front. The wind had better blow quietly.'),
-          M('내 점심을 두고 가겠소. 바람이 먹겠지.','I’ll leave my lunch here. For the wind.')
+          M('내 점심을 두고 가겠소. 바람이 먹겠지.','I’ll leave my lunch here. For the wind.'),
+          Ma('떡 있어요?','There’s rice cake?')
         ],true)
       }
       if(facts.class===4){

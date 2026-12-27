@@ -1030,7 +1030,7 @@ function hud(dt){
       const pos=markerPosition.set(target.x,game.field.ground(target)+2.4,-target.d).project(view.camera)
       marker.style.left=clamp(50+pos.x*50,13,87)+'%'
       // Never across the line of help at the top.
-      marker.style.top=clamp(50-pos.y*50,hint?31:26,39)+'%'
+      marker.style.top=clamp(50-pos.y*50,hint?34:26,39)+'%'
       marker.dataset.label=label+' · '+Math.max(1,Math.round(distance(p,target)))+' m'
       // Close enough to look them in the face. Get out of the way.
       if(distance(p,target)<3.2 && Math.abs(angle)<.7) marker.hidden=true
