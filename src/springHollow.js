@@ -392,7 +392,6 @@ function weds(ops,dt){
     ops.set('wedDoor','open')
     still(ops,'groom',3.9,-98.4)
     still(ops,'bride',4,-97)
-    groom.holding='clock'
     ops.save()
     return
   }
@@ -420,7 +419,6 @@ function weds(ops,dt){
     }
     if(ops.offer('leaveClock',point(5.3,-99.2),'Have them leave it on the step',{reach:2.4,front:.55,height:.6})){
       facts.clock='left'
-      groom.holding=null
       ops.talk([U('…밥은 줘 놨어요. 이레는 갈 거예요.','…I wound it yesterday. It’ll run all week.'),R('빈집에서요?','For nobody?')])
       return
     }
@@ -882,6 +880,8 @@ function handOver(ops,dt){
 // She rides between them until they put her down on the far side.
 export function bearers(ops,dt){
   const {facts,field}=ops
+  // Both arms round the clock, until there is something heavier to carry.
+  if(facts.woke && facts.wedOut && !(facts.porters>=.5)) ops.who('groom').pose=facts.clock==='left'?null:'clutch'
   if(facts.porters!==1) return
   const back=ops.who('groom'),front=ops.who('f2')
   if(!back?.hp || !front?.hp) return

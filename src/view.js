@@ -1030,7 +1030,7 @@ export class View {
   // people carrying one, so that the number of lights never changes.
   carryLight(game,dt){
     if(game.index===7) (this.camp??=new NightCamp(this.scene,this.art,this.field)).sync(game,dt,this.options.still)
-    if(this.field.hollow) (this.hollow??=new HollowArt(this.scene,this.art,this.field,this.tex)).sync(game,dt,this.options.still)
+    if(this.field.hollow) (this.hollow??=new HollowArt(this.scene,this.art,this.field,this.tex)).sync(game,dt,this.options.still,this.actors)
     const light=this.props?.lights.at(-1)
     if(!light) return
     const {p}=game,mine=this.motion?.holding==='lantern'?this.motion.lift??0:0
