@@ -24,7 +24,7 @@ import {OxCart} from './oxcart.js'
 //   ops.cut('Title') → true once the screen is black: return it from update() and the next beat opens it again
 //   ops.tell(id,lines) → true when they have finished talking       ops.guide(person,path,pace) walks ahead and waits
 //   ops.prop(id,look,x,d,{y,yaw}) small things without collision    ops.write('보배') → true when the name is written
-//   ops.seat={x,d,eye} sits the player down                         ops.hands='meal' shows what he carries
+//   ops.seat={x,d,eye} sits the player down                         game.held='bowl' shows what he carries
 // Families that leave a house together are in households.js, sentries in sentries.js, drawing in propArt.js.
 const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
@@ -528,7 +528,7 @@ export class Operations {
     this.fired=null
     this.held=0
     this.stealth=false
-    this.hands=null
+    this.game.held=null
     this.seat=null
     this.decor.clear()
     if(!beat || !game.step.live) return

@@ -1534,7 +1534,7 @@ export class View {
     const event=game.objective?.event
     const meal=game.complete && (event==='rest'||game.index===0&&event==='meal')
     let kind=game.kind
-    if(game.ops?.hands) kind=game.ops.hands
+    if(game.held) kind=game.held.kind??game.held
     else if(game.signalTime && !game.canWhistle) kind=game.front.prop
     else if(game.helpTime) kind=game.bonus?.bell?'answer':'aid'
     else if(meal) kind='meal'
@@ -1952,7 +1952,7 @@ export class View {
     this.viewCamera.updateProjectionMatrix()
     // The cut to dusk also applies to a restored checkpoint and the return
     // from the memory. This same map hosts daytime combat and Front Lines.
-    const evening=this.index===6 && (game.objective?.event==='remember'||!!game.sit) || !!game.ops?.facts.night
+    const evening=this.index===6 && (game.objective?.event==='remember'||!!game.sit)
     this.art.animate(t,p,dt,game.clock,evening)
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
