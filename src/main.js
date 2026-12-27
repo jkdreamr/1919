@@ -88,7 +88,7 @@ function screen(name,content='',style='panel'){
   $('black').style.transition=''
   $('black').style.opacity=0
   $('injury').style.opacity=0
-  if(!['loading','play','memory','return'].includes(name)&&document.pointerLockElement) document.exitPointerLock()
+  if(!['loading','play'].includes(name)&&document.pointerLockElement) document.exitPointerLock()
 }
 const btn=(label,action,extra='')=>'<button data-do="'+action+'" '+extra+'>'+label+'</button>'
 const back=(target='back')=>btn('Back',target,'class="back"')
@@ -161,7 +161,7 @@ function frontMenu(){
     back(),'panel battles')
 }
 function pause(){
-  if(!['loading','play','memory','return'].includes(mode)) return
+  if(!['loading','play'].includes(mode)) return
   pausedFrom={mode,elapsed}
   sound.pause(true)
   pauseMenu()
@@ -386,7 +386,6 @@ function event(name,a,b){
   if(name==='combat') return sound.combat(a)
   // a is the speaker, b the kind listed at the top of squads.js.
   if(name==='bark') return hearing.event(game,name,a,b)
-  if(name==='memory') return sound.scene(7)
   if(name==='street'){
     if(!game || mode!=='play') return
     const pan=Math.sin(bearing(game.p,a)-game.p.yaw)
@@ -673,7 +672,7 @@ function subtitle(line){
   if(changed) sound.speak(takeOf(line)?.[0],...speakerMix(active,line))
   for(const id of ahead(game)) sound.cacheLine(id)
   $('dialogue').hidden=!visible
-  $('speaker').textContent=game.index===3 && speaker==='Eun-ji'?'Eun-ji (memory)':speaker
+  $('speaker').textContent=speaker
   $('spoken').hidden=options.subtitles!==2
   $('spoken').textContent=original||''
   $('caption').textContent=en||''
@@ -687,7 +686,7 @@ function interlude(part,carry){
   sound.stopLine()
   const c=titleOf(part)
   sound.combat(false)
-  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15]}
+  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[]}
   const reading=references[part].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
   // The page he has just written, beside the one about to begin.
   const done=order.indexOf(part)-1
@@ -711,23 +710,6 @@ function memorial(i){
     '<h3 lang="ko">1945년 8월 15일 · 광복</h3><h2>Korea was liberated from Japanese colonial rule on August 15, 1945.</h2><p lang="ko">조국의 독립을 위해 싸우고도 광복을 보지 못한 수많은 분들을 기억합니다.</p><p>Many who fought for its independence never lived to see that day.</p>':
     photo(e)+'<p>'+e.body+'</p>'+btn(i===entries.length?'Historical Archive':'Continue','next')+' &nbsp; &nbsp; '+btn('Main Menu','home'),'chapter')
   nextPage=()=>i<entries.length?memorial(i+1):page('archive')
-}
-function memory(){
-  screen('memory')
-  sound.scene(7)
-  const answer=promise[checkpoint.destination]||promise.home
-  sound.cacheLine(takeOf(answer)?.[0])
-  game=new Mission(view.load(0),0,()=>{})
-  Object.assign(game.p,{y:1.04,pitch:-.045,yaw:-.15})
-  for(const a of [game.tags.mother,game.tags.sister]) a.yaw=bearing(a,game.p)
-}
-function returnToFire(){
-  sound.stopLine()
-  screen('return')
-  game=new Mission(view.load(6),6,()=>{},checkpoint)
-  Object.assign(game.p,{x:-.97,d:69.78,yaw:-.36,pitch:-.23,y:1.02})
-  for(const a of [game.tags.child,game.tags.woman]) a.yaw=bearing(a,game.p)
-  game.kind='pouch'
 }
 function hudText(id,value){
   const node=$(id)
@@ -794,7 +776,7 @@ const storyLabels=[
   {meal:'Breakfast',walk:'Eun-ji',fields:'Fields',patrol:'Chalk stall',papers:'Min-jae',gate:'Village gate'},
   {chant:'Min-jae',crackdown:'Front of the march',aid:'Printer'},
   ['','','','','','','Pistol','','Packet','','',''],
-  ['Market','Shopkeeper','Home','Table','Red pouch','Burial site'],
+  [],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
   [],
   ['Mother','Shelter','','Ruins','','Injured man','','Survivor','Child']
@@ -1172,7 +1154,7 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
 }
 const down=code=>Number(keys.has(code))
 function look(dx,dy){
-  if(mode!=='play'||(game.locked&&!game.atBreakfast&&!(options.still&&(game.index===3||game.objective?.event==='goodbye')))) return
+  if(mode!=='play'||(game.locked&&!game.atBreakfast&&!(options.still&&game.objective?.event==='goodbye'))) return
   const p=game.p
   p.yaw+=dx
   p.pitch=clamp(p.pitch-dy,-1.42,1.42)
@@ -1213,7 +1195,7 @@ function tick(dt){
     if(game.front===breakthrough) finishBreakthrough()
     else if(game.front===raid) finishRaid()
     else if(game.front) finishFront()
-    else if(game.index===6) memory()
+    else if(game.index===8) memorial(0)
     else interlude(after(game.index),carried(game))
   }
 }
@@ -1222,7 +1204,7 @@ document.addEventListener('keydown',e=>{
   if(e.repeat) return
   if(e.code==='KeyM'&&(mode==='play'||mode==='map')) return page(mode==='map'?'resume':'map')
   if(e.key==='Escape'||e.code==='KeyP'){
-    if(['loading','play','return','memory'].includes(mode)) pause()
+    if(['loading','play'].includes(mode)) pause()
     else if(mode==='paused'||mode==='map') page('resume')
     else if(menu.querySelector('.back')) menu.querySelector('.back').click()
     return
@@ -1328,20 +1310,8 @@ function frame(now){
   time+=dt
   elapsed+=dt
   if(mode==='play') tick(dt)
-  else if(mode==='memory'){
-    subtitle(stepOf(0,'fields').lines[0])
-    $('black').style.opacity=elapsed>5?1:0
-    if(elapsed>6.2) returnToFire()
-  }else if(mode==='return'){
-    if(elapsed>.45) subtitle(promise[game.destination]||promise.home)
-    $('black').style.opacity=elapsed>6.2?1:0
-    if(elapsed>7.4) memorial(0)
-  }else if(mode==='memorial'&&!menu.querySelector('img')&&elapsed>10) memorial(1)
-  if(mode==='return'){
-    game.clock+=dt
-    sound.rain=rainfall(game.index,game.clock)
-  }
-  if(['play','memory','return'].includes(mode) && !(import.meta.env.DEV && window.__1919.skip())) view.render(game,time,dt)
+  else if(mode==='memorial'&&!menu.querySelector('img')&&elapsed>10) memorial(1)
+  if(mode==='play' && !(import.meta.env.DEV && window.__1919.skip())) view.render(game,time,dt)
   requestAnimationFrame(frame)
 }
 // Playtests read the running game here and act through the same key and

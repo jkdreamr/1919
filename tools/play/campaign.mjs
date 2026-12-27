@@ -16,6 +16,8 @@ import {listener} from './knocks.mjs'
 import {finalPlayer} from './willow.mjs'
 import {Journey,start} from './mountains.mjs'
 import {act as nightHands} from './night.mjs'
+import {act as villager} from './prologue.mjs'
+import {act as marcher} from './march.mjs'
 import {playRaid} from './raid.mjs'
 
 // Share of a walk that goes back over ground crossed more than 20 s ago.
@@ -35,23 +37,27 @@ export function retraced(track){
   }
   return {walked:Math.round(walked),share:walked?+(back/walked).toFixed(2):0}
 }
-const hands={2:()=>listener(),3:()=>listener(),6:()=>finalPlayer({patient:true}),
-  7(){
-    const play=(0,eval)(nightHands('careful'))
-    return (game,bot,plan)=>{
-      bot.brain.plan={fight:false}
-      play(game,bot.brain)
-      Object.assign(plan,{go:null,near:undefined,run:undefined},bot.brain.plan)
-      return true
-    }
-  }}
+// Hands written for the chapter itself press the keys. Visit keeps the time.
+const borrowed=text=>{
+  const play=(0,eval)(text)
+  return (game,bot,plan)=>{
+    game.frames??=0
+    bot.brain.plan={fight:false}
+    play(game,bot.brain)
+    Object.assign(plan,{go:null,near:undefined,run:undefined},bot.brain.plan)
+    return true
+  }
+}
+const hands={0:hurry=>borrowed(villager({hurry})),1:hurry=>borrowed(marcher({hurry})),2:()=>listener(),3:()=>listener(),6:()=>finalPlayer({patient:true}),8:()=>finalPlayer({patient:true}),
+  7:()=>borrowed(nightHands('careful'))}
 
-export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance',hurry=false,limit=2700,patience=100,tell}={}){
+export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance',hurry=false,limit=2700,patience=100,tell,look}={}){
   Math.random=random(seed*977)
   const track=[],lines=[]
   let time=0,second=-1,line,shots=0,last=0,mark='',since=0,stuck=null,fought=0
   const watch=(g,dt)=>{
     time+=dt
+    look?.(g,time,dt)
     if(Math.floor(time)!==second) second=Math.floor(time),track.push({x:g.p.x,d:g.p.d})
     if(g.shots<last) last=0
     if((g.shots??0)>last) shots+=g.shots-last,last=g.shots
@@ -93,7 +99,7 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
         g.difficulty=difficulty
         return g
       }
-      const bot=new Visit(make(),{seed,skill,hurry,listen:part<2,choose:hurry && part!==7?undefined:hands[part]?.()})
+      const bot=new Visit(make(),{seed,skill,hurry,listen:part<2,choose:hurry && ![0,1,7].includes(part)?undefined:hands[part]?.(hurry)})
       if(part===7) bot.cautious=true
       bot.watch=g=>watch(g,bot.dt??1/30)
       bot.run({limit,until:()=>!!stuck,reload:()=>make(saved)})

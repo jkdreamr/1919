@@ -44,11 +44,6 @@ export const courier={
     ]
   }
 }
-export const merchantNews={
-  cloth:'Shopkeeper|포목점 아주머니가 은지의 석판을 주워 오셨어.|The cloth seller brought me Eun-ji’s slate.',
-  rice:'Shopkeeper|쌀집 아저씨가 잿더미에서 이걸 찾았어.|The rice seller found this in the ashes.',
-  both:'Shopkeeper|네가 종이를 건넨 그 두 사람이 이걸 찾아왔어.|The two you gave the papers to found this for me.'
-}
 
 // All dialogue is original fiction. A line contains speaker, original and translation.
 export const chapters=[
@@ -185,21 +180,16 @@ export const chapters=[
     stakes:'Soldiers are burning villages that joined the marches. Find your family.',
     context:'In April 1919 Japanese troops killed residents at Jeam-ri and burned buildings. Jun-seo’s village is fictional.',
     start:[0,61,Math.PI,-.04],intro:[],
+    // Built and spoken in src/ashes.js.
     steps:[
-      go('Look for anyone left at the market',-2,42,['Jun-seo|아주머니? 저 준서예요.|Auntie? It’s Jun-seo.'],'search'),
-      go('Ask the shopkeeper about your family',2.02,36,[
-        'Jun-seo|아버지는요? 어머니랑 은지는요?|Where’s Father? And Mother and Eun-ji?',
-        'Shopkeeper|네 아버진 다른 분들하고 끌려가셨어.|They took your father with the others.',
-        'Shopkeeper|불이 났을 때 네 어머니가 은지를 찾으러 들어가셨어.|When the fire started your mother went back for Eun-ji.',
-        'Jun-seo|그래서요?|And then?',
-        'Shopkeeper|둘 다 못 나왔어.|Neither of them came out.',
-        'Shopkeeper|그 애가 내 이름을 써 줬어. 여기 봐.|She did teach me my name. Here.',
-        'Shopkeeper|한 번 쓰고 나니 손이 잊질 않아.|I wrote it once. My hand remembers.'
-      ],'report'),
-      approach('Follow the broken fence home',-2.6,16,['Jun-seo|어제 묶은 것 같은데.|Feels like we tied it yesterday.'],'homeward'),
-      go('Look at the unfinished meal',-.72,.98,[],'meal'),
-      go('Pick up Eun-ji’s red pouch',1.8,2.25,[],'pouch'),
-      go('Bury Mother’s and Eun-ji’s things by the field',2.75,22,[],'bury')
+      live('Go home to Eun-ji','doorstep'),
+      live('Go home to Eun-ji','shop'),
+      live('See why the children won’t go home','notice'),
+      live('See why the children won’t go home','schoolyard'),
+      live('Go home to Eun-ji','untie'),
+      live('Go home to Eun-ji','home'),
+      live('Put their things in the ground','burial'),
+      live('Get out of the village','called')
     ]
   },
   {
@@ -324,7 +314,13 @@ export const deeds={
   chilBokHome:'Park Chil-bok crossed the bridge',
   legBound:'The last bandage went on Gi-tae’s leg',
   armBound:'The last bandage went on Sun-dal’s arm',
-  letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket'
+  letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket',
+  doorHung:'The old man’s door is back on its pins, with no house behind it',
+  salt:'Min-jae’s mother gets her salt, on Min-jae’s account',
+  lesson:'Eun-ji’s class learned the round letter',
+  socks:'He is carrying Mi-ja’s padded socks for whoever has big feet',
+  noticeTorn:'He tore down the notice with his own face on it',
+  answered:'He said “here” when the police called his name over the ruins'
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)
@@ -339,13 +335,20 @@ const numbered=[
   ['search','report','homeward','meal','pouch','bury']
 ]
 // Scenes that have been replaced, and the one that now tells the same thing.
-const renamed={listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'}
+// By chapter: there is a meal in the first one as well as in the ruins.
+const renamed={
+  2:{listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
+  3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'}
+}
 export function stageOf(save,index=save?.index){
   const steps=chapters[index]?.steps
   if(!steps || !save) return 0
+  // A chapter opened from its card is not an old save standing at number nought.
+  if(save.fresh && !save.stage) return 0
   const event=save.step??(save.v?null:numbered[index]?.[save.stage])
   const find=name=>steps.findIndex(step=>step.event===name)
-  const named=event?Math.max(find(event),renamed[event]?find(renamed[event]):-1):-1
+  const later=renamed[index]?.[event]
+  const named=event?Math.max(find(event),later?find(later):-1):-1
   if(named>=0) return named
   return steps[save.stage]?save.stage:-1
 }

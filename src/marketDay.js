@@ -138,6 +138,10 @@ function gather(ops){
 }
 
 const beats={...streets,
+  flag:{...streets.flag,resume(ops){
+    waitInLanes(ops)
+    streets.flag.resume(ops)
+  }},
   // Paper changes hands the way it does in a crowd: without anybody stopping.
   market:{
     enter(ops){
@@ -153,10 +157,8 @@ const beats={...streets,
     resume(ops){
       const {facts}=ops
       waitInLanes(ops)
-      put(ops,'friend',-1.15,-24.6,2.8)
-      put(ops,'daughter',1.7,-22.2,-2.6)
-      if(facts.given.length) bring(ops,'friend')
-      put(ops,'printer',-1.3,29,Math.PI)
+      bring(ops,'friend')
+      stand(ops,'daughter',1.7,-22.2,-2.6)
       ops.game.held='handbill'
     },
     update(ops,dt){
@@ -842,6 +844,7 @@ export const marketDay={
     add('taesik','official',.9,-8.4,Math.PI,{seed:121,activity:'read'})
     add('minmother','woman',-17.5,-4.4,right,{seed:205,hidden:true})
     add('master','man',.95,8,Math.PI,{seed:77})
+    if(ops.who('printer') && !game.past('aid')) Object.assign(ops.who('printer'),{key:'printer',yaw:Math.PI})
     add('makdong','child',-1.75,.3,2.5,{seed:31,small:true})
     add('sundeok','child',-2.5,.75,2.3,{seed:23,small:true})
     for(let i=0;i<6;i++) add('more'+i,'enemy',i%2?.6:-.6,140,Math.PI,{hidden:true,fixed:true})

@@ -6,7 +6,7 @@ import {canSee,reachedPoint,routePastPlayer,withinReach} from './attention.js'
 import {patrol} from './patrol.js'
 import {spaceActors} from './spacing.js'
 import {Lesson} from './lesson.js'
-import {chapters,courier,merchantNews,stageOf,stepOf} from './story.js'
+import {chapters,courier,stageOf,stepOf} from './story.js'
 import recordings from './voiceMap.json' with {type:'json'}
 import {distance,point,random,bearing,clamp} from './field.js'
 import {alarmBell,corridorLamps} from './world.js'
@@ -17,7 +17,7 @@ const fall=(a,still=false)=>Object.assign(a,{hp:0,wound:1,down:still?1:0,side:0}
 const idle={aim:false,crouch:false,run:false,right:0,forward:0}
 const patrolSize=3
 // Exchanges that have to finish before the next objective or battle begins.
-const unhurried=new Set(['aid','report','rest','dispatch'])
+const unhurried=new Set(['aid','rest','dispatch','defend','aftermath'])
 const guardFall=point(-1.03,22)
 const fenceFinish=point(-1.53,16)
 // Flag bearers closest to the gap in the procession, in walking order.
@@ -271,10 +271,6 @@ export class Mission extends Chapter {
       this.field.visible(p,target,p.y,1.2)
     if(target.event==='goodbye') return this.field.visible(this.p,this.tags.lee,this.p.y,.45)
     if(target.event==='aid') return this.canAid(this.tags.printer)
-    if(target.event==='report') return canSee(this,this.p,this.tags.shop)
-    if(this.index===3 && ['pouch','meal','bury'].includes(target.event)){
-      return this.field.visible(this.p,target,this.p.y,.7)
-    }
     return true
   }
   get saved(){
@@ -438,7 +434,6 @@ export class Mission extends Chapter {
     }
     if(this.index===3){
       Object.assign(add('shop','woman',2.02,36),{yaw:0,seed:191,activity:'search'})
-      for(const [x,d] of [[-1.1,42],[3,32],[-2,10],[-3,49]]) fall(add('','man',x,d),true)
     }
     if(this.index>=4){
       const side=this.index===4?0:1
@@ -469,11 +464,6 @@ export class Mission extends Chapter {
     this.say(courier[destination].request)
     this.emit('save',this.saved)
   }
-  get showingSlate(){
-    if(this.index!==3 || ![1,2].includes(this.stage) || distance(this.p,this.tags.shop)>4) return false
-    const lines=stepOf(3,'report').lines
-    return this.queue[0]===lines.at(-2) || this.queue[0]===lines.at(-1)
-  }
   get readingPacket(){
     return this.complete && this.objective.event==='statement'
   }
@@ -481,11 +471,7 @@ export class Mission extends Chapter {
     // Advance through each cue in order, including the arrest and final lesson.
     while(this.queue.length) this.skip()
     if(!this.complete) return
-    if(this.objective.event==='pouch'){
-      this.kind='pouch'
-      this.foundPouch=true
-    }
-    this.wait=0
+    if(this.objective.event!=='aftermath') this.wait=0
   }
   skip(){
     if(!this.queue.length) return
@@ -495,7 +481,6 @@ export class Mission extends Chapter {
     // The scout can reach the fire before the player finishes listening.
     if(this.index===4 && this.queue[0]===this.chapter.steps[0].lines[2] &&
       distance(this.tags.scout,this.chapter.steps[1])<5) this.queue.shift()
-    if(this.index===3 && this.queue[0]===stepOf(3,'report').lines[4]) this.emit('sobs',this.tags.shop)
     if(!this.complete) return
     const event=this.objective.event
     const remaining=this.queue.length
@@ -766,10 +751,6 @@ export class Mission extends Chapter {
     if(step.event==='warning' && this.warned) return []
     if(step.event==='dispatch' && this.destination) return [...courier[this.destination].reply,...step.lines]
     if(step.event==='rest' && this.destination) return [...step.lines,...courier[this.destination].request]
-    if(step.event==='report' && this.invited.size){
-      const source=this.invited.size===2?'both':[...this.invited][0]
-      return [...step.lines.slice(0,-2),merchantNews[source],...step.lines.slice(-2)]
-    }
     // Fast players reach the next speaker before the previous exchange ends.
     // Use shorter, self-contained takes so speech stays near its source.
     if(this.index===0 && step.event==='walk'){
@@ -952,25 +933,6 @@ export class Mission extends Chapter {
           play('paper')
         }
         break
-      case 'pouch':
-        if(restore){
-          this.kind='pouch'
-          this.foundPouch=true
-        }
-        if(!restore){
-          this.wait=2
-          this.say([stepOf(0,'gate').lines[0]])
-        }
-        play('breath')
-        break
-      case 'bury':
-        this.kind=''
-        if(!restore){
-          this.wait=5
-          this.burialAngle=bearing(this.p,this.objective)
-        }
-        play('ceramic')
-        break
       case 'join':
         t.lee.side=t.mentor.side=1
         t.scout.hidden=false
@@ -1052,7 +1014,7 @@ export class Mission extends Chapter {
       const meal=this.index===0 && !this.past('walk') && a===this.tags.mother
       const companion=a===this.tags.sister && this.follow
       if((companion || meal || a===this.speaker && !a.listeningUntil) &&
-        distance(a,this.p)<4.5 && canSee(this,a,this.p) && !this.showingSlate){
+        distance(a,this.p)<4.5 && canSee(this,a,this.p)){
         a.yaw=bearing(a,this.p)
         a.gaze=this.p
       }
@@ -1170,18 +1132,6 @@ export class Mission extends Chapter {
     }
     if(this.complete){
       this.interactionTime+=dt
-      if(this.objective.event==='bury'){
-        const elapsed=this.interactionTime
-        for(const beat of [1.38,3.1]){
-          if(elapsed>=beat&&elapsed-dt<beat) this.emit('soil')
-        }
-        if(!input.still){
-          const x=this.objective.x-.83*Math.sin(this.burialAngle)
-          const d=this.objective.d-.83*Math.cos(this.burialAngle)
-          const ease=1-Math.exp(-dt*5)
-          this.field.move(this.p,(x-this.p.x)*ease,(d-this.p.d)*ease)
-        }
-      }
       if(this.objective.event==='goodbye' && !input.still){
         kneelBeside(this,dt)
       }
@@ -1190,10 +1140,6 @@ export class Mission extends Chapter {
         this.emit('ceramic',point(-.9,1))
       }
       if(this.atBreakfast && this.clock-this.shareAt>=.5) this.sharedRice=true
-      if(this.objective.event==='pouch' && this.interactionTime>=1.7){
-        this.kind='pouch'
-        this.foundPouch=true
-      }
     }
     if(this.bonus) this.advanceBonus(dt,input)
     // Stay with the people Jun-seo is answering, with free look and skip
@@ -1411,7 +1357,6 @@ export class Mission extends Chapter {
   get locked(){
     return !!this.ops?.cutting||!!this.lesson||!!this.chalkPending||this.complete&&(['goodbye'].includes(this.objective?.event)||
       this.objective?.event==='rest' && (!this.destination || this.wait>0) ||
-      this.atBreakfast && (this.wait>0 || this.queue.length>1) ||
-      this.index===3&&['meal','pouch','bury'].includes(this.objective?.event)&&this.wait>0)
+      this.atBreakfast && (this.wait>0 || this.queue.length>1))
   }
 }

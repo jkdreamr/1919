@@ -770,7 +770,7 @@ const beats={
       }
       // The type is still wet. One more, or hang them up to dry.
       ops.aim(stack,'Drying line','Hang up the sheets','The type still has ink on it')
-      if(!game.deeds.has('eunjiSheet') && work('extra','Print one for Eun-ji',.5,{pull:true,reach:2.4,front:.7})){
+      if(!game.deeds.has('eunjiSheet') && work('extra','Print one for Eun-ji',.5,{pull:true,reach:3.4,front:.5})){
         game.deeds.add('eunjiSheet')
         game.emit('wood',bench)
         game.emit('paper',bench)

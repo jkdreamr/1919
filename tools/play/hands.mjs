@@ -33,13 +33,15 @@ export const hands=(choices,special)=>`(g,b)=>{
   if(g.lesson) plan.interact=true
   else if(g.recipient) tap()
   else if(!step.live){
-    plan.near=.55
+    if(plan.go===goal) plan.near=.55
     if(g.near && g.canInteract){
       if(g.holdDuration) Object.assign(plan,{interact:true,go:null})
       else tap()
     }
-  }else if(a && !a.why && a.id!=='wait' && (!goal || away(goal)<2.8 || a.at && away(a.at)<1.3)){
-    if(a.time){
+  }else if(a && !a.why && a.id!=='wait' && (!goal || away(goal)<2.8 || a.pull && ops.active || a.at && away(a.at)<1.3)){
+    // Room to step back in has to be made first.
+    if(a.pull && !ops.active && away(a.at)>2) plan.near=1.6
+    else if(a.time){
       Object.assign(plan,{go:null,face:a.at,interact:!ops.spent && !(a.until && g.helpTime>a.until+(pick.push?9:.12))})
       plan.back=!!a.pull && plan.interact
     }else tap(pick.hurry?.35:.6)
@@ -48,7 +50,7 @@ export const hands=(choices,special)=>`(g,b)=>{
 }`
 
 // Play one map from its first step to its last.
-export function play(index,act,{seed=1,difficulty='resistance',skill=.55,reload=false,limit=1500,watch,save,deeds,invited=[],until}={}){
+export function play(index,act,{seed=1,difficulty='resistance',skill=.55,reload=false,limit=1500,patience=90,watch,save,deeds,invited=[],until}={}){
   Math.random=random(seed*977)
   const field=build(index)
   const run={clock:0,deaths:0,per:{},saves:[],conjured:[],track:[]}
@@ -65,12 +67,15 @@ export function play(index,act,{seed=1,difficulty='resistance',skill=.55,reload=
       if(Math.floor(run.clock+1/60)!==Math.floor(run.clock)) run.track.push({x:g.p.x,d:g.p.d})
       run.clock+=1/60
       run.per[event]=(run.per[event]||0)+1/60
+      // The same step in the same place with nobody talking is a dead end.
+      const now=[g.stage,g.queue[0],Math.round(g.p.x/2),Math.round(g.p.d/2),g.action?.id].join()
+      if(now!==run.mark) Object.assign(run,{mark:now,since:run.clock})
       watch?.(g,run)
     }
     return g
   }
   let g=make(save),stage=g.stage
-  while(!g.done && run.clock<limit && run.deaths<8 && !until?.(g)){
+  while(!g.done && run.clock<limit && !(run.clock-run.since>patience) && run.deaths<8 && !until?.(g)){
     const at=run.clock
     run.pilot.play({fight:false},(g,b)=>hand(g,b) || until?.(g) || reload && !g.done && g.stage!==stage,20)
     if(g.p.hp<=0 || reload && !g.done && g.stage!==stage){

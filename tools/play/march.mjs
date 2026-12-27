@@ -25,6 +25,7 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     return {special:true}
   }
   if(event==='market'){
+    if(talking && !pick.stand) return {special:true}
     plan.near=pick.stand?1.1:.7
     plan.run=pick.hurry
     if(a && (!pick.stand || (b.stood=(b.stood??0)+1)%80===79)) tap()
@@ -48,6 +49,7 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     }else visit({x:0,d:6.4})
     return {special:true}
   }
+  if(event==='chant') visit(who('friend'),1)
   if(event==='street'){
     const elder=who('elder'),boy=who('boy')
     if(pick.arm && !facts.elder && !talking) return visit(elder),press('arm'),{special:true}
