@@ -231,7 +231,7 @@ export class Mountains extends Chapter {
     this.begin(id)
   }
   // Start anywhere, as if the way there had been walked.
-  // The second try at the same spot, and every one after it, meets fewer men.
+  // The third try at the same spot, and every one after it, meets fewer men.
   // They are taken from the back, before anybody has looked. Of those still
   // waiting out of sight to be sent in, two stay away for each of them.
   relent(save){
@@ -240,7 +240,7 @@ export class Mountains extends Chapter {
     const [x,d]=save.pose,here=point(x,d)
     const spare=this.hostile.filter(a=>!a.tag).sort((a,b)=>distance(b,here)-distance(a,here))
     for(const [men,each] of [[spare.filter(a=>!a.calm),1],[spare.filter(a=>a.calm && a.held),2]])
-      for(const a of men.slice(0,Math.min(Math.max(0,tries.n-1)*2*each,Math.ceil(men.length*.6)))) this.remove(a)
+      for(const a of men.slice(0,Math.min(Math.max(0,tries.n-2)*2*each,Math.ceil(men.length*.6)))) this.remove(a)
   }
   begin(id){
     const phase=phases[order.get(id)]
