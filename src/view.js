@@ -454,7 +454,7 @@ export class View {
     this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality,barricades)
     this.field=build(index,this.art,barricades)
     climate.rain=null
-    this.valley=this.field.elevation && barricades!=='bivouac' && !this.field.town?new MountainStage(this):null
+    this.valley=this.field.elevation && barricades!=='bivouac' && !this.field.town && !this.field.settlement?new MountainStage(this):null
     this.nextPlume=this.nextBreath=0
     this.art.finish()
     this.bell=index===4 && !elsewhere.includes(barricades)?warningBell(this.scene,this.tex):null
@@ -1972,8 +1972,8 @@ export class View {
     return this.focus
   }
   // Eyes get used to a dark room, and to the yard again.
-  widen(p,dt){
-    const {ambient}=this.art,room=this.field.dim?.find(({x,d,w,l})=>Math.abs(p.x-x)<w/2 && Math.abs(p.d-d)<l/2)
+  widen(p,dt,hour){
+    const {ambient}=this.art,room=this.field.dim?.find(({x,d,w,l,at})=>(!at || at===hour) && Math.abs(p.x-x)<w/2 && Math.abs(p.d-d)<l/2)
     if(!ambient) return
     ambient.intensity+=((room?.fill??0)-ambient.intensity)*(dt?1-Math.exp(-dt*(room?2.2:3)):1)
     this.scene.userData.air.fill=ambient.intensity
@@ -2097,7 +2097,7 @@ export class View {
     if(game.curtain) this.art.dated=false
     // Behind a black screen it can be another hour at once.
     if(game.curtain) this.art.dated=false
-    this.widen(p,dt)
+    this.widen(p,dt,facts?.hour)
     this.art.animate(t,p,dt,game.clock,evening,facts?.night??Number(facts?.hour==='night'),facts?.dawn??Number(facts?.hour==='dawn'))
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.

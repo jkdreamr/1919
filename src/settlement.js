@@ -29,6 +29,11 @@ export const places={
   fire:{x:-2,d:188}
 }
 export const river={south:143,north:157}
+// Over a grown man's knees and up to a child's belt.
+const bed=(x,d)=>{
+  const k=Math.max(0,Math.min(1,(Math.min(d-river.south,river.north-d)+.3)/1.7))
+  return -.44*k*k*(3-2*k)
+}
 // Inside the crawl space Jun-seo lies lower than the yard outside.
 export const crawlSpace=p=>p.x>-13.3 && p.x<-7.7 && p.d>46.2 && p.d<53.8
 
@@ -39,7 +44,8 @@ export function settlement(art){
   const {house,wall,fence,jar,tree,boulder,fire,hearth,embers,timber,tone}=kit
   const {rng}=kit
   // How far his eyes open in each of the rooms somebody has to be recognised in.
-  field.dim=[{x:10.6,d:27,w:6.4,l:9,fill:.6},{x:-10.5,d:50,w:5.8,l:7.8,fill:.5},{...places.school,w:8,l:14,fill:.5}]
+  field.dim=[{x:10.6,d:27,w:6.4,l:9,fill:.6},{x:-10.5,d:50,w:5.8,l:7.8,fill:.5},{...places.school,w:8,l:14,fill:.5},
+    {x:0,d:168,w:30,l:18,fill:.42,at:'dusk'}]
   const shape=(...args)=>art?.shape(...args)
 
   // --- The way in, under the pines ---
@@ -273,6 +279,8 @@ export function settlement(art){
   }
   function ford(){
     const {south,north}=river,middle=(south+north)/2,{half}=places.ford
+    field.elevation=bed
+    field.groundMaterial=(x,d)=>bed(x,d)<-.1?'water':'soil'
     // Deep water on either side of the shallows. The bank is shingle and ice.
     for(const side of [-1,1]) field.block(side*(half+60),middle,120,north-south-1.4,.1)
     shape('water',0,-.012,middle,250,.075,north-south,0x4c6066)
@@ -287,11 +295,15 @@ export function settlement(art){
       if(Math.abs(x)<half) continue
       shape('pane',x,.034,s+(stones()-.5),1.2+stones()*2.2,.03,.7+stones()*.9,0xaebcc2,stones()*.5)
     }
-    // Stakes and one rope, tied the evening before.
+    // Stakes and one rope, tied the evening before. It comes down with the
+    // river bed, so that whoever is in the water can hold on to it.
+    const gap=(north-south+2)/6,tied=i=>i===0||i===6?1.08:.66-.03*Math.sin(i*2)
     for(let i=0;i<=6;i++){
-      const v=south-1+i*(north-south+2)/6
-      shape('pole',-half,.75,v,.13,1.6,.13,0x5d4a3a,0,0,.04*Math.sin(i*4))
-      if(i<6) shape('pole',-half,1.12-.05*Math.sin(i),v+(north-south+2)/12,.035,(north-south+2)/6,.035,0xb09a70,0,Math.PI/2)
+      const v=south-1+i*gap
+      shape('pole',-half,.55,v,.13,1.5,.13,0x5d4a3a,0,0,.04*Math.sin(i*4))
+      if(i===6) break
+      const rise=tied(i+1)-tied(i)
+      shape('pole',-half+.07,tied(i)+rise/2,v+gap/2,.035,Math.hypot(gap,rise),.035,0xb09a70,0,Math.PI/2+Math.atan2(rise,gap))
     }
   }
   function shelter(x,d){
