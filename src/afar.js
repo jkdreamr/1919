@@ -10,7 +10,7 @@ export const SKIN=4, TINTED=6, FACE=7, EYE=8, HAIR=9, PLAIN=10
 const LIMB=[0,0,0,0,5,0,0,1,2,1,2,3,4,3,4,3,4,3,4,3,4,3,4]
 const HEAD=5
 
-const point=new THREE.Vector3(),normal=new THREE.Vector3(),turn=new THREE.Matrix3(),place=new THREE.Matrix4()
+const point=new THREE.Vector3(),fist=new THREE.Vector3(),normal=new THREE.Vector3(),turn=new THREE.Matrix3(),place=new THREE.Matrix4()
 const plain={kind:TINTED,uv:[0,0]}
 
 class Merger{
@@ -58,7 +58,8 @@ class Merger{
       const i=list?list[c]:c
       if(known[i]<0){
         point.fromBufferAttribute(position,i)
-        if(curl) point.x+=curl.getX(i)*grip,point.y+=curl.getY(i)*grip,point.z+=curl.getZ(i)*grip
+        // The other end of the morph is a whole hand, not a difference.
+        if(curl) point.lerp(fist.fromBufferAttribute(curl,i),grip)
         const {kind,uv:[u,v],shade=1}=read?.(uv.getX(i),uv.getY(i))??plain
         known[i]=this.corner(point.applyMatrix4(place),normal.fromBufferAttribute(facing,i).applyMatrix3(turn).normalize(),
           u,v,kind,220,(color?.getX(i)??1)*shade,(color?.getY(i)??1)*shade,(color?.getZ(i)??1)*shade)
