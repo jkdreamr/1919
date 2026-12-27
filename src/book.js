@@ -7,6 +7,11 @@ import {write} from './hangul.js'
 // the name, and a name nobody asked for in time is an empty line.
 const here='here',gone='gone',blank='blank'
 const pages={
+  // The four who learned their letters with him that winter, and the woman
+  // who gave her rice away. Gap-su's line waits if nobody knocked there.
+  4:({known})=>[['금순',here],['봉구',here],['분이',here],['옥분',here],['조말순',here],['윤갑수',known.has('yunsOut')?here:blank]],
+  // He wrote the first of these on the mountain, with Seong-ho's brush.
+  5:({known})=>[['이동욱',gone],['정해수',known.has('haeSuHome')?here:gone],['박칠복',known.has('chilBokHome')?here:gone],['윤남일',here],['최성호',here]],
   raid:({raid={}})=>[
     ['오만수',raid.manSu==='home'?here:gone],
     ['덕재',raid.deokJae==='home'?here:gone],

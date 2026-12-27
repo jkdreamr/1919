@@ -131,7 +131,7 @@ export function clearStreet(ops){
     if(!(facts.scared??=[]).includes(id)) facts.scared.push(id),ops.send(a,plan.path,plan.pace,{leaving:!plan.wait})
     a.duckUntil=clock+.3
   }
-  for(const id of ['elder','reader','young','boy','inlaw','washer1','washer2','potter','weaver','oldman','student','cloth','rice']){
+  for(const id of ['elder','reader','young','boy','inlaw','washer1','washer2','potter','weaver','oldman','student','cloth','rice','carter']){
     const a=ops.who(id)
     if(!a?.hp || a.hidden || a.down || a.under || id===facts.victim) continue
     a.duckUntil=clock+.3

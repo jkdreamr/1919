@@ -75,28 +75,47 @@ function windowParts(w,h){
   return out
 }
 // Straw twisted to the left, with charcoal and pine for a daughter.
-function strawParts(){
-  const out=[],half=1.4
-  let last
-  for(let i=0;i<=20;i++){
-    const u=-half+i*half/10,y=1.42+.2*(u/half)**2
-    if(last){
-      const [v,z]=last
-      out.push([0,(y+z)/2,(u+v)/2,.034,.034,Math.hypot(u-v,y-z)+.02,i%2?straw:0x93794a,0,Math.atan2(y-z,u-v)])
-      if(i%2) out.push([.012*(i%4-1),(y+z)/2-.08,(u+v)/2,.012,.15,.012,straw,0,0,.2])
-    }
-    last=[u,y]
+const half=1.4,sagging=u=>1.42+.2*(u/half)**2
+class Twist extends T.Curve{
+  constructor(path,turns,radius,start){super();Object.assign(this,{path,turns,radius,start})}
+  getPoint(t,out=new T.Vector3()){
+    const a=this.start-t*this.turns*2*PI
+    this.path(t,out)
+    out.x+=this.radius*cos(a)
+    out.y+=this.radius*sin(a)
+    return out
   }
-  for(const u of [-.95,-.3,.4,1]) out.push([0,1.3+.2*(u/half)**2,u,.05,.13,.05,0x1c1a1a,.5])
-  for(const u of [-.62,.06,.72]) for(let k=0;k<6;k++) out.push([0,1.28+.2*(u/half)**2,u+.02*(k-2.5),.012,.17,.012,0x35492c,0,.16*(k-2.5),.1])
+}
+function twisted(path,{turns=26,radius=.013,thick=.0145,steps=170,closed=false}={}){
+  const group=new T.Group()
+  for(const [k,color] of [straw,0x8d7346].entries())
+    group.add(new T.Mesh(new T.TubeGeometry(new Twist(path,turns,radius,k*PI),steps,thick,6,closed),new T.MeshLambertMaterial({color})))
+  for(const mesh of group.children) mesh.castShadow=true
+  return group
+}
+function strawParts(){
+  const out=[]
+  // Loose ends where the next handful was twisted in.
+  for(let i=0;i<11;i++){
+    const u=-1.25+i*.25
+    for(let k=0;k<3;k++) out.push([.012*(k-1),sagging(u)-.075-.012*k,u+.008*(k-1),.005,.13+.02*k,.005,straw,0,.13*(k-1),.12*(i%3-1)])
+  }
+  for(const u of [-.95,-.3,.4,1]) for(const [dy,size,turn] of [[0,.034,.5],[.024,.026,1.2],[-.024,.027,.1]]) out.push([0,sagging(u)-.075+dy,u,size,.036,size,0x15120f,turn,.2*turn])
+  for(const u of [-.62,.06,.72]) for(let k=0;k<11;k++) out.push([.006*(k%3-1),sagging(u)-.105,u+.013*(k-5),.005,.16,.005,k%2?0x35492c:0x2c3f27,0,.1*(k-5),.06*(k%3-1)])
   return out
 }
 // Two loops across her knees and round the edges of the wood.
-function lashParts(){
-  const out=[]
-  for(const u of [-.24,.16]) out.push([0,.27,u,.62,.028,.034,straw],[-.38,.13,u,.035,.3,.034,straw,0,0,.32],[.38,.13,u,.035,.3,.034,straw,0,0,-.32],[0,-.045,u,.8,.03,.034,straw])
-  out.push([.14,.3,-.03,.05,.05,.38,straw],[.14,.31,-.03,.1,.06,.08,0x93794a])
-  return out
+function lashing(){
+  const group=new T.Group()
+  for(const u of [-.24,.16]){
+    const loop=new T.CatmullRomCurve3([[-.42,-.05],[-.36,.13],[-.24,.26],[0,.3],[.24,.26],[.36,.13],[.42,-.05],[0,-.07]].map(([x,y])=>new T.Vector3(x,y,u+.02*x)),true)
+    group.add(twisted((t,out)=>loop.getPoint(t%1,out),{turns:18,radius:.009,thick:.0105,steps:90}))
+  }
+  const across=new T.CatmullRomCurve3([[0,.305,-.24],[.03,.32,-.04],[0,.305,.16]].map(at=>new T.Vector3(...at)))
+  const knot=new T.Mesh(new T.TorusKnotGeometry(.026,.011,50,6),new T.MeshLambertMaterial({color:straw}))
+  knot.position.set(.03,.325,-.04)
+  group.add(twisted((t,out)=>across.getPoint(t,out),{turns:7,radius:.009,thick:.0105,steps:40}),knot)
+  return group
 }
 const clockParts=()=>[[0,.24,0,.29,.5,.15,0x6a4128],[0,.51,0,.34,.05,.19,0x57341f],[0,.56,0,.2,.06,.12,0x6a4128],[0,0,0,.33,.05,.18,0x57341f],
   [.018,.35,.09,.012,.075,.008,0x211b17,0,0,-.5],[-.032,.34,.09,.075,.012,.008,0x211b17,0,0,-.4],[0,.12,.08,.13,.13,.01,0x2c211a]]
@@ -129,6 +148,7 @@ export class HollowArt{
     this.sheet=sheet()
     this.doors=['granDoor','potDoor','wedDoor','dolDoor','farmDoor','birthDoor'].map(id=>this.door(id))
     this.rope=this.mesh(strawParts(),hollow.rope)
+    this.rope.add(twisted((t,out)=>out.set(0,sagging(half*(2*t-1)),half*(2*t-1))))
     // Laid flat, with the bedding on top and the rope from the gate round both.
     this.stretcher=new T.Group()
     this.root.add(this.stretcher)
@@ -137,7 +157,7 @@ export class HollowArt{
     flat.rotation.set(PI/2,0,PI/2)
     flat.position.set(leafWide/2,-.03,-leafHigh/2)
     this.flat=flat
-    this.lash=new T.Mesh(build(lashParts()),this.wood)
+    this.lash=lashing()
     this.stretcher.add(flat,new T.Mesh(build([[0,.03,0,.7,.07,1.7,0x7d8488],[0,.055,-.5,.66,.06,.5,0xb0a184]]),this.wood),this.lash)
     this.baby=swaddle()
     this.root.add(this.baby)
@@ -220,7 +240,7 @@ export class HollowArt{
     const hole=new T.Mesh(new T.CircleGeometry(.055,14).rotateY(-PI/2),new T.MeshBasicMaterial({color:0x050404,side:T.DoubleSide}))
     hole.position.set(6.21,1.22,-(hollow.pane.d+.08))
     this.root.add(hole)
-    this.flames=[lamps.wed,lamps.farm].map(at=>({at,power:0,halo:this.art.glow(at.x,at.y,at.d,1.5,0xffb45e,0),core:this.art.glow(at.x,at.y+.02,at.d,.2,0xfff0c0,0)}))
+    this.flames=[lamps.wed,lamps.farm,lamps.birth].map((at,i)=>({at,full:i===2?.5:1,power:0,halo:this.art.glow(at.x,at.y,at.d,i===2?.8:1.5,i===2?0xff7030:0xffb45e,0),core:this.art.glow(at.x,at.y+.02,at.d,.2,i===2?0xff9048:0xfff0c0,0)}))
     // The far-off light that is still burning when everybody else has gone.
     this.beacon=this.art.glow(hollow.farmWindow.x-1,1.75,hollow.farmWindow.d,1.6,0xffa24a,0)
   }
@@ -406,9 +426,11 @@ export class HollowArt{
   }
   drawLights(game,facts,dt,beat,still){
     const burn=facts.burning?facts.burn??0:0
-    const wanted=[facts.wedLamp===1,!!facts.woke && facts.farmer!=='came' && !(burn>.5) && !facts.dawn]
+    const wanted=[facts.wedLamp===1,!!facts.woke && facts.farmer!=='came' && !(burn>.5) && !facts.dawn,
+      // A brazier with the ash raked over it. Nobody sees it until the door is open.
+      !!facts.birthOpen && !facts.whistled && !facts.dawn]
     this.flames.forEach((flame,i)=>{
-      flame.power=ease(flame.power,Number(wanted[i]),dt,i?2:5)
+      flame.power=ease(flame.power,Number(wanted[i])*flame.full,dt,i?2:5)
       flame.halo.material.opacity=.42*flame.power*beat
       flame.core.material.opacity=.9*flame.power
     })

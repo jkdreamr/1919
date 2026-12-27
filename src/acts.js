@@ -237,6 +237,15 @@ export const acts={
       s.props=[{...(held.kind?held:{kind}),hand:'right',lean:.35,roll:kind==='chalk'?.9:0}]
     }
   }},
+  // A board held out at chest height until somebody takes it off him.
+  hoist:{still:1,sling:1,play(s,t){
+    const sag=.02*sometimes(t,6,2,.7)+.004*sin(t*2.3)
+    s.nod=.1
+    s.look=.1*sometimes(t+2,9,2.4,.6)
+    s.right=[-.33,.93-sag,.31]
+    s.left=[.33,.93-sag*.6,.31]
+    s.grip=[.8,.8]
+  }},
   // A clerk at his work: looks up at a face, down at the page, and writes.
   note:{play(s,t,{hip,moving=0,pace=0}){
     const up=max(sometimes(t,9,3.2,1),moving),sway=.01*moving*sin(2*pace)

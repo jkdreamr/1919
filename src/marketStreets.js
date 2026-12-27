@@ -41,9 +41,10 @@ export const wash={x:-9.1,d:71.3,seat:point(-9.1,70.35)}
 export const line0=[[-9.5,72.7],[.1,72.7],[.1,99]]
 const father=point(1.75,83.6)
 
-const victim=ops=>ops.facts.victim??=['rice','cloth','potter','weaver','oldman'].find(id=>ops.who(id) && !(ops.facts.home??[]).includes(id))
+// If the player has sent everybody else home, it is the man whose cart it is.
+const victim=ops=>ops.facts.victim??=['rice','cloth','potter','weaver','oldman'].find(id=>ops.who(id) && !(ops.facts.home??[]).includes(id))??'carter'
 const slow=(ops,share)=>{ops.game.burden=share}
-const called={rice:'Rice seller',cloth:'Cloth seller',potter:'Potter',weaver:'Weaver',oldman:'Old man'}
+const called={rice:'Rice seller',cloth:'Cloth seller',potter:'Potter',weaver:'Weaver',oldman:'Old man',carter:'Carter'}
 // Whoever is in Tae-sik's notebook and wasn't sent home.
 export const listed=ops=>ops.game.deeds.has('inkSpilled')?[]:(ops.facts.written??[]).filter(id=>!(ops.facts.home??[]).includes(id))
 
@@ -281,7 +282,8 @@ export const streets={
           cloth:[line('Cloth seller')('바지 버렸네. 피는 안 빠지는데.','There go my trousers. Blood never washes out.')],
           potter:[line('Potter')('그냥 준다더니. … 비싸네.','You said it was free. …It’s expensive.')],
           weaver:[line('Weaver')('바구니… 바구니 밑에 그 종이…','The basket… that paper’s still under it…'),J('제가 치울게요. 가세요.','I’ll see to it. Go.')],
-          oldman:[W('눈은 어두운데, 바퀴는 잘 보이더라.','My eyes are gone, but I saw that wheel all right.')]}[id],true)
+          oldman:[W('눈은 어두운데, 바퀴는 잘 보이더라.','My eyes are gone, but I saw that wheel all right.')],
+          carter:[line('Carter')('… 스무 해 끌었는데. 이놈이 나를 타네.','…Twenty years I’ve pulled that thing. Now it rides me.')]}[id],true)
         ops.save()
       }else if(now>three+1.1){
         delete facts.time.count

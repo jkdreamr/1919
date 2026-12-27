@@ -851,6 +851,8 @@ export const marketDay={
       ['washer1','woman',-10.1,72.05,2.6,172],['washer2','woman',-8.05,72,-2.6,183]]) add(id,role,x,d,yaw,seed===undefined?{hidden:true}:{seed})
     for(const i of [0,1]) add('search'+i,'enemy',-60,73+i,right,{hidden:true,fixed:true})
     add('taesik','official',.9,-8.4,Math.PI,{seed:121,activity:'read'})
+    // He has left his cart where he always leaves it, and himself beside it.
+    add('carter','man',5.7,33.3,-1.7,{seed:47})
     add('minmother','woman',-17.5,-4.4,right,{seed:205,hidden:true})
     add('master','man',.95,8,Math.PI,{seed:77})
     if(ops.who('printer') && !game.past('aid')) Object.assign(ops.who('printer'),{key:'printer',yaw:Math.PI})

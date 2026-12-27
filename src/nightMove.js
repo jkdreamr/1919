@@ -635,6 +635,9 @@ function jar(ops){
 
 // ---- Seven: the lantern ----------------------------------------------------------
 const guards=ops=>ops.enemies.filter(a=>a.unit==='bridge')
+// There may be shooting on the other bank all night. What counts is whether
+// any of them is after him.
+const hunted=ops=>ops.tension && ops.enemies.some(a=>!a.calm && (a.target===ops.p || distance(a,ops.p)<28))
 const bait={
   enter(ops){
     const {facts}=ops
@@ -709,7 +712,7 @@ const bait={
         ops.save()
       }
     }else{
-      ops.aim(shrine,'Shrine','Cross over and come round in the dark',ops.tension?'Lose them on the far bank':p.x<100?'Over the bridge':'Down the far bank, out of the lantern')
+      ops.aim(shrine,'Shrine','Cross over and come round in the dark',hunted(ops)?'Lose them on the far bank':p.x<100?'Over the bridge':'Down the far bank, out of the lantern')
       // They spend their first rounds on the lamp.
       const at=ops.elapsed('shots',dt)
       string(ops,dt)
@@ -724,7 +727,7 @@ const bait={
     relief(ops,dt)
     marker(ops)
     settle(ops,9)
-    if(p.x<112 || distance(p,shrine)>9 || ops.tension) return false
+    if(p.x<112 || distance(p,shrine)>9 || hunted(ops)) return false
     return !!facts.over || ops.elapsed('late',dt)>10
   }
 }
@@ -746,6 +749,8 @@ function downriver(ops){
     ops.send(a,down.map(([x,d])=>[x+(i%2)*1.7,d+(i>>1)*1.6]),3.6,{errand:'wary',lantern:i===1})
     a.cooldown=1.5+i*.3
     a.rally=point(90.6,-22)
+    // With nobody to shoot at they go back to the water's edge and look about.
+    a.round=[{x:89.6+(i%2)*1.6,d:-16-i*2.4,yaw:1.57,wait:14},{x:88.4+(i%2)*1.6,d:8+i*2,yaw:.4,wait:20}]
     // Every second one has heard the rifles on the other bank.
     if(i%2) a.tip=point(103.8,2)
   })

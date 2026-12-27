@@ -6,9 +6,15 @@ import {crawlSpace,settlement} from '../src/settlement.js'
 
 const listen=options=>{
   const heard=new Set(),scene={},burning={}
-  let counted=null,above=0,strayed=0
+  let counted=null,above=0,strayed=0,idle=0
+  const wet=new Map()
   const run=playWillow({...options,watch(g){
     const line=g.queue[0],event=g.objective?.event
+    // In the river under fire they wade or they are down in it. Nobody just stands.
+    if(event==='ford' && g.ops?.tension) for(const a of g.people) if(a.hp && !a.side && !a.hidden && a.d>143.5 && a.d<156.5){
+      wet.set(a,(a.duck||0)<.4 && !(a.walk>.15)?(wet.get(a)??0)+1/60:0)
+      idle=Math.max(idle,wet.get(a))
+    }
     // She waits where her mother left her, whoever is shooting in the street.
     if(['back','roof'].includes(event) && g.ops && !g.ops.facts.has) strayed=Math.max(strayed,Math.hypot(g.tags.child.x+12.6,g.tags.child.d-52.7))
     // The boards are a metre up. From above them there is nothing to see.
@@ -23,6 +29,7 @@ const listen=options=>{
   }})
   const label=JSON.stringify(options),lines=[...heard]
   assert.ok(run.game.done,label+' stopped at '+run.stuck)
+  assert.ok(idle<1.5,label+' somebody stands in the river for '+idle.toFixed(1)+' s')
   assert.ok(strayed<.5,label+' the girl wandered off '+strayed.toFixed(1)+' m')
   assert.deepEqual(run.conjured.map(c=>c.what+' '+c.who+' '+c.range),[],label)
   return {run,game:run.game,label,scene,burning,counted,above,deeds:run.game.deeds,said:text=>lines.some(line=>line.includes(text)),

@@ -1,10 +1,10 @@
 import * as T from 'three'
-import {Clearings} from './clearings.js'
+import {Clearings,mow} from './clearings.js'
 import {almanac} from './almanac.js'
 import {reedClump,reedMaterial} from './reeds.js'
 import {thatchEdges,tileRows} from './roofs.js'
 import {groundMaterial} from './ground.js'
-import {barkMaterial,chamfered,clayMaterial,stoneMaterial,poleMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial,pebbleMaterial,onggiMaterial,basketMaterial} from './surfaces.js'
+import {opens,barkMaterial,chamfered,clayMaterial,stoneMaterial,poleMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial,pebbleMaterial,onggiMaterial,basketMaterial} from './surfaces.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {coverGranite} from './coverGranite.js'
 import {random} from './field.js'
@@ -1209,7 +1209,7 @@ export class Art {
     this.dawn={value:0}
     this.overcast={value:0}
     this.batches={}
-    this.grass={positions:[],colors:[],indices:[],floors:[]}
+    this.grass={positions:[],colors:[],indices:[],floors:[],wild:[]}
     this.bladeTint=new T.Color()
     this.rng=random(628)
     const [zenith,low,mist,ground,sun,ambient,strength,density]=looks[index]
@@ -1263,7 +1263,7 @@ export class Art {
     }
   }
   road(){
-    const rand=this.rng
+    const rand=this.rng,from=this.grass.indices.length
     for(let j=0;j<3200;j++){
       const x=rand()*26-13,d=rand()*86-5
       if(d<4&&Math.abs(x)<4) continue
@@ -1274,6 +1274,7 @@ export class Art {
         for(let k=0;k<6;k++) this.blade(x+rand()*.27,d+rand()*.26,h*rand()+.067)
       }
     }
+    this.grass.wild.push([from,this.grass.indices.length])
     // The ground shader supplies the mottling. Use the same four draws per
     // patch for loose stone along the lane so subsequent seeds stay aligned.
     for(let i=0;i<160;i++){
@@ -1316,6 +1317,7 @@ export class Art {
     for(const amount of [.19,.26,.85,.69,1.23]) colors.push(tint.r*amount,tint.g*amount,tint.b*amount)
   }
   crop(x,d,burnt){
+    const from=this.grass.indices.length
     for(let i=0;i<360;i++){
       let offset=this.rng()*1.55-.775
       if(!burnt && Math.abs(x)===4){
@@ -1324,6 +1326,7 @@ export class Art {
       }
       this.blade(x+offset,d+this.rng()*12-6,(.25+this.rng()*.32)*(burnt?.23:1),true)
     }
+    this.grass.wild.push([from,this.grass.indices.length])
   }
   fallen(x,d,size,bloom,rng){
     const {positions,colors,indices}=this.grass
@@ -1438,7 +1441,8 @@ export class Art {
     const trim=trimmings.has(type)
     const detail=(litter||(!tree&&Math.max(w,l,h)<1) || (type==='cone' && h<2.6) ||
       ((type==='box'||type==='timber') && Math.min(w,h,l)<.095) || (type==='pole' && w<.18))
-    const size=trim?16:detail?12:32
+    // Larger squares mean fewer batches, which is what a small machine runs out of first.
+    const size=trim?16:detail?this.quality>1?12:24:32
     const tileX=Math.floor(x/size),tileD=Math.floor(d/size)
     const key=size+','+tileX+','+tileD
     const tile=this.batches[key]??={x:(tileX+.5)*size,d:(tileD+.5)*size,detail,trim,groups:{}}
@@ -1465,39 +1469,67 @@ export class Art {
     this.shape('shade',x,inside?.026:.009,d,w,l,1,new T.Color(a,a,a),0,-Math.PI/2)
   }
   sign(x,y,d,text,w,h,yaw=0){
-    const map=canvas(512,128,ctx=>{
-      const rng=random(417)
-      ctx.fillStyle='#352720'
-      ctx.fillRect(0,0,512,128)
-      for(let i=0;i<1380;i++){
-        ctx.fillStyle=i%2?'#d8a57020':'#140a0730'
-        ctx.fillRect(rng()*512,rng()*128,5+rng()*122,.3+rng())
+    this.signs.push({x,y,d,text,w,h,yaw})
+  }
+  // Every board in the district hangs on one sheet, so a street of shops is
+  // a single draw and no lettering is uploaded while somebody walks past it.
+  hangSigns(){
+    if(!this.signs.length) return
+    const texts=[...new Set(this.signs.map(sign=>sign.text))]
+    const across=texts.length>8?4:2,down=Math.ceil(texts.length/across)
+    const map=canvas(512*across,128*down,ctx=>texts.forEach((text,n)=>{
+      ctx.save()
+      ctx.translate(512*(n%across),128*Math.floor(n/across))
+      ctx.beginPath()
+      ctx.rect(0,0,512,128)
+      ctx.clip()
+      this.letter(ctx,text)
+      ctx.restore()
+    }))
+    const positions=[],normals=[],uvs=[],index=[]
+    for(const {x,y,d,text,w,h,yaw} of this.signs){
+      const first=positions.length/3,n=texts.indexOf(text),cos=Math.cos(yaw),sin=Math.sin(yaw)
+      for(const [u,v] of [[0,1],[1,1],[0,0],[1,0]]){
+        positions.push(x+(u-.5)*w*cos,y+(v-.5)*h,-d-(u-.5)*w*sin)
+        normals.push(sin,0,cos)
+        uvs.push((n%across+u)/across,1-(Math.floor(n/across)+1-v)/down)
       }
-      ctx.strokeStyle='#ac8457'
-      ctx.strokeRect(5,5,502,118)
-      for(const x of [19,493]) for(const y of [16,112]){
-        ctx.fillStyle='#191617'
-        ctx.beginPath()
-        ctx.arc(x,y,5,0,Math.PI*2)
-        ctx.fill()
-        ctx.fillStyle='#99734d'
-        ctx.fillRect(x-3,y-3,5,2)
-      }
-      ctx.fillStyle='#e2c78e'
-      ctx.shadowColor='#100a06'
-      ctx.shadowOffsetX=3
-      ctx.shadowOffsetY=4
-      ctx.shadowBlur=4
-      ctx.textAlign='center'
-      ctx.font='96px "Noto Serif KR", serif'
-      ctx.fillText([...text].reverse().join(' '),256,98,488)
-    })
-    const plate=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map,emissiveMap:map,emissive:0x999999}))
-    plate.position.set(x,y,-d)
-    plate.rotation.y=yaw
-    plate.userData.localTexture=true
-    this.signs.push(plate)
-    this.scene.add(plate)
+      index.push(first,first+2,first+1,first+2,first+3,first+1)
+    }
+    const g=new T.BufferGeometry()
+    for(const [name,values,size] of [['position',positions,3],['normal',normals,3],['uv',uvs,2]]) g.setAttribute(name,new T.Float32BufferAttribute(values,size))
+    g.setIndex(index)
+    const boards=new T.Mesh(g,new T.MeshLambertMaterial({map,emissiveMap:map,emissive:0x999999}))
+    boards.name='signs'
+    boards.userData.localTexture=true
+    this.scene.add(boards)
+  }
+  letter(ctx,text){
+    const rng=random(417)
+    ctx.fillStyle='#352720'
+    ctx.fillRect(0,0,512,128)
+    for(let i=0;i<1380;i++){
+      ctx.fillStyle=i%2?'#d8a57020':'#140a0730'
+      ctx.fillRect(rng()*512,rng()*128,5+rng()*122,.3+rng())
+    }
+    ctx.strokeStyle='#ac8457'
+    ctx.strokeRect(5,5,502,118)
+    for(const x of [19,493]) for(const y of [16,112]){
+      ctx.fillStyle='#191617'
+      ctx.beginPath()
+      ctx.arc(x,y,5,0,Math.PI*2)
+      ctx.fill()
+      ctx.fillStyle='#99734d'
+      ctx.fillRect(x-3,y-3,5,2)
+    }
+    ctx.fillStyle='#e2c78e'
+    ctx.shadowColor='#100a06'
+    ctx.shadowOffsetX=3
+    ctx.shadowOffsetY=4
+    ctx.shadowBlur=4
+    ctx.textAlign='center'
+    ctx.font='96px "Noto Serif KR", serif'
+    ctx.fillText([...text].reverse().join(' '),256,98,488)
   }
   wire(x,y,d){
     for(let i=0;i<10;i++){
@@ -1540,6 +1572,7 @@ export class Art {
     this.lamps.push({x,d,light,bulb,halo,pool})
   }
   finish(){
+    this.hangSigns()
     const charred=this.index===3||this.index===6
     if(this.index<2 || charred) streetFinishes(this.batches,this.index)
     const potProfile=[[.29,0],[.33,.04],[.46,.32],[.5,.56],[.43,.81],[.32,.9],[.35,.98],[.31,1],[.3,.94],[0,.78]]
@@ -1580,7 +1613,7 @@ export class Art {
       box:new T.BoxGeometry(),pole:new T.CylinderGeometry(.5,.47,1,this.quality>1?11:8),
       cone:new T.ConeGeometry(.5,1,8),rock:new T.IcosahedronGeometry(.5),fruit:new T.SphereGeometry(.5,6,4),
       litter:new T.OctahedronGeometry(.5),shade:new T.PlaneGeometry(),
-      furrow:furrow(this.quality),gravel:gravel(this.quality),water:new T.BoxGeometry(),linen:hangingCloth(),
+      furrow:furrow(this.quality),gravel:gravel(this.quality>1?this.quality:0),water:new T.BoxGeometry(),linen:hangingCloth(),
       ...trees,
       pan:roofEdge(false),stalk:roofEdge(true),tile:hipRoof(false),thatch:hipRoof(true)
     }
@@ -1758,7 +1791,8 @@ export class Art {
     }
     const timber=timberMaterial(finish),plaster=clayMaterial(finish)
     const bark=barkMaterial(finish,this.tex.zelkova,false),pineBark=barkMaterial(finish,this.tex.bark,true)
-    const sawn=this.quality?chamfered():geometries.box
+    // Planed edges are for those who can afford them: they are the largest single cost in a street.
+    const sawn=this.quality>1?chamfered():geometries.box
     for(const type of ['timber','plaster','foundation','brick']) geometries[type]=sawn
     // The stone is projected in world space. Weld the UV seams before
     // deforming the rock so the ridge normals continue across facets.
@@ -2063,7 +2097,7 @@ export class Art {
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(this.grass.positions,3))
       g.setAttribute('color',new T.Float32BufferAttribute(this.grass.colors,3))
-      g.setIndex(this.grass.indices)
+      g.setIndex(mow(this.grass,this.clearings))
       const {floors}=this.grass,hilly=floors.length>0
       if(hilly) g.setAttribute('floorHeight',new T.Float32BufferAttribute(Float32Array.from({length:this.grass.positions.length/3},(_,i)=>floors[i]??0),1))
       this.grass=null
@@ -2071,6 +2105,7 @@ export class Art {
       grass.customProgramCacheKey=()=>hilly?'hillGrass':'grass'
       grass.onBeforeCompile=s=>{
         s.uniforms.wind=this.wind
+        opens(s)
         s.vertexShader='uniform float wind;\n'+(hilly?'attribute float floorHeight;\n':'')+s.vertexShader
           .replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);')
           .replace('#include <begin_vertex>',`
@@ -2152,12 +2187,9 @@ export class Art {
       this.tileD=p.d
       this.tileQuality=this.quality
       const range=[57,94,120,150][this.quality]
-      const near=[18,31,45,58][this.quality]
+      const near=[23,36,45,58][this.quality]
       const trimRange=[16,22,28,36][this.quality]
       const treeRange=[39,39,46,62][this.quality],fineRange=[14,17,22,34][this.quality]
-      for(const plate of this.signs){
-        plate.visible=Math.hypot(p.x-plate.position.x,p.d+plate.position.z)<near+11
-      }
       for(const {x,d,detail,trim,group,lod} of this.tiles){
         const dist=(x-p.x)**2+(d-p.d)**2
         group.visible=dist<(trim?trimRange:detail?near:range)**2
