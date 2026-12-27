@@ -2,7 +2,7 @@ import {bearing,distance,point} from './field.js'
 import {press} from './places.js'
 import {arrive} from './arrivals.js'
 import {clearStreet,cower,flee} from './flight.js'
-import {cart,listed,streets} from './marketStreets.js'
+import {cart,flagTable,listed,streets} from './marketStreets.js'
 import {between,bring,closest,gone,line,look,near,put,sees,send,speaking,stand} from './scenes.js'
 
 // Market day. Everybody has come and nobody is buying anything. The player is
@@ -839,6 +839,7 @@ export const marketDay={
   },
   cast(ops){
     const {game}=ops
+    ops.put('flagTable','table',flagTable.x,flagTable.d,{w:1.44,l:.68,h:.78})
     const add=(name,role,x,d,yaw,props)=>ops.cast(name,role,x,d,{yaw,guided:true,watch:false,...props})
     for(const b of buyers){
       if(b.role) add(b.id,b.role,b.x,b.d,b.yaw,{seed:b.seed})
