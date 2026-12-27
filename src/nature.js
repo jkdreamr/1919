@@ -648,14 +648,14 @@ function meadow(scene,wind,index,textures){
   // Irregular banks of low sedges occupy the gap between the tall meadow
   // and the ruts. Seed each eight-metre section independently of the player
   // and the main meadow, including when crossing a cell at a sprint.
-  function verge(field,i,j,seed,quality,cellX,cellD){
+  function verge(field,i,j,seed,quality,cellX,cellD,snowed){
     const tile=districtAt(field,{x:i*8+4,d:j*8+4})
     if(!tile) return
     const alongLane=Math.abs(i*8+4-tile.x)===4
     const acrossLane=tile.kind!=='story'&&Math.abs(j*8+4-tile.d)===4
     if(!alongLane&&!acrossLane) return
     const rand=random(seed^0x7ab8e5)
-    const count=[12,34,48][quality]
+    const count=snowed?3:[12,34,48][quality]
     const side=Math.sign(alongLane?i*8+4-tile.x:j*8+4-tile.d)
     for(let k=0;k<count;k++){
       const t=((alongLane?j:i)+rand())*8
@@ -663,7 +663,7 @@ function meadow(scene,wind,index,textures){
       // smaller washouts free to expose the roots.
       const bend=(.34*Math.sin(t*.205)+.18*Math.sin(t*.431))*(index>=4?1:.37)
       const patch=Math.sin(1.48*t+side*3.82)+.74*Math.sin(t*3.82-side)
-      const center=forest&&k%11===0
+      const center=forest&&!snowed&&k%11===0
       const edge=center?rand()*.18:1.84+rand()*1.67-patch*.23
       const offset=bend+side*edge
       const x=alongLane?tile.x+offset:t
@@ -671,7 +671,7 @@ function meadow(scene,wind,index,textures){
       if(patch<(center?.51:-1.07)||Math.abs(x-riverX)<4.4) continue
       if(Math.abs(x)<5&&Math.abs(d)<4&&!forest) continue
       if(acrossLane&&alongLane&&Math.abs(d-tile.d)<2) continue
-      if(!field.open(x,d,.13)) continue
+      if(!field.open(x,d,.13)||field.clearings?.has(x,d,.3,true)) continue
       const size=.48+.46*rand()+patch*.094
       const width=size*(center?.48:burnt?.42:1)
       const height=burnt?.24:center?.15:.21+.23*(edge-1.48)
@@ -691,13 +691,18 @@ function meadow(scene,wind,index,textures){
       grass.setColorAt(grass.count++,tint)
     }
   }
-  let lastX,lastD,lastQuality
+  let lastX,lastD,lastQuality,lastSnow,cleared
   return (field,p,quality,actors,dt)=>{
     prints.update(p,actors,dt)
+    // Open snow, with here and there a clump that is taller than it is deep.
+    const snowed=index===4&&!!scene.userData.spring&&scene.userData.spring.value<.5
+    const bare=(x,d,r)=>!!field.clearings?.has(x,d,r,true)
     // Nothing flowers until the thaw.
     if(flowers) flowers.visible=!scene.userData.spring||scene.userData.spring.value>.6
     const cellX=Math.floor(p.x/8),cellD=Math.floor(p.d/8)
-    if(lastX===cellX&&lastD===cellD&&lastQuality===quality) return
+    if(lastX===cellX&&lastD===cellD&&lastQuality===quality&&lastSnow===snowed&&cleared===field.clearings?.version) return
+    lastSnow=snowed
+    cleared=field.clearings?.version
     // Only the antialiased renderer has multisample coverage for leaf edges.
     if(mat.alphaToCoverage!==(quality>0)){
       mat.alphaToCoverage=quality>0
@@ -717,34 +722,35 @@ function meadow(scene,wind,index,textures){
       const detail=random(seed^386194)
       const count=[40,53,64][quality]
       for(let k=0;k<count;k++){
-        const x=(i+rng())*8,d=(j+rng())*8
+        // Every clump draws its numbers before it is asked whether it may stand
+        // there, so that clearing one spot never moves its neighbours.
+        const x=(i+rng())*8,d=(j+rng())*8,size=.55+rng(),turn=rng()*6.28,kind=rng(),light=.66+rng()*.65
+        const chance=detail(),scale=.78+detail()*.53
+        if(snowed&&(chance>.085||kind>.8)) continue
         const tile=districtAt(field,{x,d})
-        if(!tile || Math.abs(x-riverX)<4.4 || !field.open(x,d,.12)) continue
+        if(!tile || Math.abs(x-riverX)<4.4 || !field.open(x,d,.12) || bare(x,d,size*.4)) continue
         const u=Math.abs(x-tile.x),v=Math.abs(d-tile.d)
         const road=tile.kind==='story'?u:Math.min(u,v)
-        if(road<2.9 || (u<4.8 && d<5 && d>-4 && Math.abs(x)<5)) continue
+        if(road<(snowed?4.2:2.9) || (u<4.8 && d<5 && d>-4 && Math.abs(x)<5)) continue
         const crop=tile.kind==='farm'&&u>6&&u<26&&v>6&&v<25.5
         const height=burnt?.3:crop?standing[0]:tile.kind==='grove'?.95:road<5?.49:.71
-        const size=.55+rng()
         transform.position.set(x,crop?.17:0,-d)
-        transform.rotation.y=rng()*6.28
-        const spread=size*(burnt?.5:crop?1.09:1.24)
-        transform.scale.set(spread,height*size,spread)
+        transform.rotation.y=turn
+        const spread=size*(burnt||snowed?.5:crop?1.09:1.24)
+        transform.scale.set(spread,(snowed?.9:height)*size,spread)
         transform.updateMatrix()
         const strip=Math.cos(x*.8+d*.23)+Math.sin(x*.32-d*.79)
         const green=index===4?0xe2d6b2:index===5?0xd8e8c8:0xe8f4d2
         const straw=index===4?0xffdcaa:0xffe6b8
-        tint.setHex(burnt?0x9a8a78:crop?standing[1]:rng()+strip*.31>.32?green:straw)
-        tint.multiplyScalar(.66+rng()*.65)
+        tint.setHex(burnt?0x9a8a78:crop?standing[1]:kind+strip*.31>.32?green:straw)
+        tint.multiplyScalar(light)
         // Include a half-cell diagonal so plants finish fading before the
-        // grid moves. Consume the usual cell RNG even for culled clumps.
+        // grid moves.
         const dist=(x-cellX*8-4)**2+(d-cellD*8-4)**2
-        const chance=detail()
-        const scale=.78+detail()*.53
         if(dist>(radius.value+6)**2) continue
         grass.setMatrixAt(grass.count,transform.matrix)
         grass.setColorAt(grass.count++,tint)
-        if(!flowers||dist>17**2) continue
+        if(!flowers||dist>17**2||snowed) continue
         if(quality&&dist<13**2 && fine.count<768){
           fine.setMatrixAt(fine.count,transform.matrix)
           fine.setColorAt(fine.count++,tint)
@@ -753,11 +759,14 @@ function meadow(scene,wind,index,textures){
         if(quality && strip>-.96){
           // A shorter, wider fringe grows where several tufts overlap.
           const skirt=size*(.89+.37*chance)
-          transform.position.set(x+Math.sin(x+d)*.34,0,-d+.31*Math.cos(x-2*d))
-          transform.scale.set(skirt,.246*skirt,skirt)
-          transform.updateMatrix()
-          grass.setMatrixAt(grass.count,transform.matrix)
-          grass.setColorAt(grass.count++,tint.multiplyScalar(.84))
+          const sx=x+Math.sin(x+d)*.34,sd=d-.31*Math.cos(x-2*d)
+          if(!bare(sx,sd,skirt*.4)){
+            transform.position.set(sx,0,-sd)
+            transform.scale.set(skirt,.246*skirt,skirt)
+            transform.updateMatrix()
+            grass.setMatrixAt(grass.count,transform.matrix)
+            grass.setColorAt(grass.count++,tint.multiplyScalar(.84))
+          }
         }
         if(flowers.count>=384) continue
         if(chance>(road<5?.57:.22)*(quality?1:.29)*blooming||strip<-.85) continue
@@ -773,7 +782,7 @@ function meadow(scene,wind,index,textures){
     // Share the remaining meadow instances and their contact shadows.
     for(let i=cellX-span;i<=cellX+span;i++) for(let j=cellD-span;j<=cellD+span;j++){
       const seed=Math.imul(73856093,i)^Math.imul(19349663,j)
-      verge(field,i,j,seed,quality,cellX,cellD)
+      verge(field,i,j,seed,quality,cellX,cellD,snowed)
     }
     contact.count=quality===0?0:grass.count
     grass.instanceMatrix.needsUpdate=true

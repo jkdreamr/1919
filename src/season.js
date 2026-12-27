@@ -48,9 +48,15 @@ export class Season {
           float up=dot(normal,normalize(sky));
           float lie=snowDepth*smoothstep(.22,.82,up+.42*(drift-.5)+.3*(snowDepth-1.));
           #ifdef USE_ALPHATEST
-            // Twigs and stems shed the snow, all but a few clots of it.
             vec3 clot=at*vec3(6.1,4.3,5.7);
-            lie*=.7*smoothstep(.35,.95,.5+.25*(sin(clot.x+2.*sin(clot.z*.7))+sin(clot.y+clot.z)));
+            // A bough carries its load on top, in cushions. From below it is dark.
+            if(LEAF>.5){
+              float cushion=.5+.25*(sin(clot.x*.8+2.*sin(clot.z*.5))+sin(clot.z*.9+1.7*sin(clot.x*.4+clot.y)));
+              float above=smoothstep(-.55,.3,normalize(cameraPosition-at).y+.25*up);
+              lie=snowDepth*smoothstep(.34,.72,cushion+.75*(up-.35))*mix(.12,1.,above);
+            }else
+            // Twigs and stems shed the snow, all but a few clots of it.
+            lie*=.55*smoothstep(.35,.95,.5+.25*(sin(clot.x+2.*sin(clot.z*.7))+sin(clot.y+clot.z)));
           #endif
           // Trodden earth still shows dark through a thin cover.
           float bare=dot(dry,vec3(.3,.5,.2));

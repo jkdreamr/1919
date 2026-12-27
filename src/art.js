@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {Clearings} from './clearings.js'
 import {almanac} from './almanac.js'
 import {reedClump,reedMaterial} from './reeds.js'
 import {thatchEdges,tileRows} from './roofs.js'
@@ -1194,6 +1195,7 @@ export class Art {
     this.scene=scene
     this.year=scene.userData.year=almanac(index,place)
     scene.userData.quality=quality
+    this.clearings=new Clearings()
     this.index=index
     this.tex=textures
     this.fires=[]
@@ -1387,7 +1389,7 @@ export class Art {
   }
   shape(type,x,y,d,w,h,l,color,yaw=0,pitch=0,roll=0){
     // The district grid's road network is blended directly into the floor.
-    if(type==='road') return
+    if(type==='road') return this.clearings.shape(type,x,y,d,w,h,l,yaw,pitch,roll)
     // The farm and the village plots use two sizes of raised planting rows.
     if(type==='box' && ((w===1.53&&h===.26&&l===19)||(h===.09&&l===13))){
       type='furrow'
@@ -1429,6 +1431,7 @@ export class Art {
     }
     const litter=type==='rock'&&h<.13
     const tree=treeParts.has(type)
+    if(!tree&&!litter) this.clearings.shape(type,x,y,d,w,h,l,yaw,pitch,roll)
     // Street trees lean out from under the eaves, with roots fixed in place.
     if(tree && Math.abs(x)<6) obj.matrix.elements[4]=-Math.sign(x)*h*(.277+.05*Math.cos(d+x))
     const trim=trimmings.has(type)

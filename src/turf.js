@@ -49,7 +49,7 @@ function blades(scene,index,wind,textures){
     Object.assign(shader.uniforms,{wind,reach,wetness,spring,weathering:{value:textures.weathering}})
     shader.vertexShader=`
       attribute vec2 along;
-      uniform float wind,reach;
+      uniform float wind,reach,spring;
       uniform sampler2D weathering;
       varying vec3 blade;
     `+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -59,6 +59,7 @@ function blades(scene,index,wind,textures){
       float seed=fract(dot(metres,vec2(.731,.293))*7.);
       // Sparse and short where feet still reach, thick at the back of the verge.
       float grown=smoothstep(.12,.7,turf*(1.-.75*worn)+.25*(seed-.5));
+      ${winter?'// Under snow, all but a few of the longest.\n      grown*=max(spring,step(.94,seed)*.8);':''}
       grown*=1.-smoothstep(reach*.62,reach,distance(cameraPosition.xz,instanceMatrix[3].xz)+seed*1.5);
       float tall=mix(.045,.17,smoothstep(1.4,3.4,brokenEdge)*(.45+.75*patchy.g))*(.75+.6*seed);
       transformed*=vec3(.75+.5*seed,tall,.75+.5*seed)*vec3(step(.02,grown),grown,step(.02,grown));
@@ -195,14 +196,14 @@ function patches(scene,geometry,material,reach,{each,capacity,reaches,sunk}){
     }
     return new Float32Array(found)
   }
-  let atX,atD,atQuality,field,waiting=true
+  let atX,atD,atQuality,field,cleared,waiting=true
   return (now,p,quality)=>{
     mesh.visible=quality>0
     if(!mesh.visible) return
     const x=Math.floor(p.x/2),d=Math.floor(p.d/2)
-    if(now!==field) squares.clear(),waiting=true
+    if(now!==field||now.clearings?.version!==cleared) squares.clear(),waiting=true
     if(!waiting&&x===atX&&d===atD&&quality===atQuality) return
-    atX=x;atD=d;atQuality=quality;field=now
+    atX=x;atD=d;atQuality=quality;field=now;cleared=now.clearings?.version
     reach.value=reaches[quality]
     const span=Math.ceil(reach.value/cell)+1,near=[]
     for(let i=-span;i<=span;i++) for(let j=-span;j<=span;j++){
