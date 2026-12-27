@@ -151,13 +151,14 @@ const sweep={
   },
   resume(ops){
     ops.stealth=true
-    ops.set('corridor','open',ops.who('watch1'))
+    if(ops.facts.time.sweep>.5) ops.set('corridor','open',ops.who('watch1'))
   },
   alarm(ops){ops.talk([G('誰だ！ 動くな！','Who’s there? Don’t move!')],true)},
   update(ops,dt){
     const {p,facts,game}=ops,[a,b]=['watch1','watch2'].map(id=>ops.who(id))
     const guards=watch(ops)
-    ops.elapsed('sweep',dt)
+    // They are heard at the door before it opens.
+    if(ops.elapsed('sweep',dt)>.5 && !ops.passable('corridor')) ops.set('corridor','open',a)
     if(a.calm && a.leg>=1 && ops.chat('find',[
       G('おい、しっかりしろ！ …駄目だ。','Hey, stay with me! …He’s gone.'),
       G('拳銃がない。中を探せ。','His pistol’s missing. Search the cells.')
@@ -362,8 +363,7 @@ export const escape={
   sight:24,
   shout:17,
   shotRange:60,
-  stages:[0,1,2,3,4,5,6],
-  poses:{6:[.4,34,0,0]},
+  poses:{door:[.4,34,0,0]},
   voices:{Printer:'cell1',Schoolmaster:'cell2',Prisoner:'cell0',Student:'cell4',Boatman:'cell5',Porter:'cell6',Guard:ops=>ops.enemies.find(a=>a.key!=='gateman')},
   light,
   things(ops){

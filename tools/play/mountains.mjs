@@ -198,6 +198,6 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const {game:g}=run
   if(verbose) console.log(script.join('\n'))
   console.log(mode,seed,g.done?'done':'stuck at '+g.phase.id+':'+g.now.step,(run.clock/60).toFixed(1)+' min','deaths',run.deaths,'longest replay',run.lost.toFixed(0)+' s',
-    'shots',g.shots,'\n ',Object.entries(run.per).map(([k,v])=>k+' '+v.toFixed(0)).join(' '),'\n  deeds',[...g.deeds].join(' '),'· lost',(g.log.lost??[]).join(' '))
+    'shots',g.shots,'\n ',Object.entries(run.per).map(([k,v])=>k+' '+v.toFixed(0)).join(' '),g.done?'':'\n  Dong-wook '+JSON.stringify(['x','d','hp','dest','path','support','downed','hidden'].map(k=>g.tags.lee?.[k]))+' player '+g.p.x.toFixed(1)+' '+g.p.d.toFixed(1),'\n  deeds',[...g.deeds].join(' '),'· lost',(g.log.lost??[]).join(' '))
   if(run.conjured.length) console.log('  appeared or vanished in view:',run.conjured.map(c=>c.what+' '+c.who+' at '+c.range+' m, '+phases[c.stage].id).join('; '))
 }
