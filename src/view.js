@@ -1369,7 +1369,6 @@ export class View {
         obj.traverse(node=>{node.castShadow=cast})
         state.cast=cast
       }
-      const kneeling=a===game.tags.bereaved && a.seated
       if(obj.userData.far){
         const near=this.options.quality>1?1.6:1
         obj.userData.level(range<9*near?0:range<18*near?1:range<34*near?2:3)
@@ -1379,10 +1378,10 @@ export class View {
       const fresh=Math.abs(game.clock-(state.seenAt??-9))>.3
       state.seenAt=game.clock
       const act=distant&&!obj.userData.far?null:advanceAct(state,a,fresh?0:dt)
-      const seated=kneeling?T.MathUtils.smoothstep(game.roadTime,.42,1.24):Math.max(Number(!!a.seated),act?seatOf(state):0)
+      const seated=Math.max(Number(!!a.seated),act?seatOf(state):0)
       const {gait}=state
       gait.sit??=seated
-      if(kneeling || dt>.18 || fresh) gait.sit=seated,gait.sinking=0
+      if(dt>.18 || fresh) gait.sit=seated,gait.sinking=0
       else{
         // Gather speed, then settle. Someone walking off gets up sooner.
         const pull=a.walk?12:a.seated?6.2:7
