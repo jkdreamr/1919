@@ -2,7 +2,7 @@
 // expressions and the variation between seeds are deltas.
 async function load(){
   if(typeof document==='undefined') return null
-  const response=await fetch('/heads.bin?v=5')
+  const response=await fetch('/heads.bin?v=6')
   if(!response.ok) throw Error('Missing head models')
   const buffer=await response.arrayBuffer()
   const length=new DataView(buffer).getUint32(0,true)
