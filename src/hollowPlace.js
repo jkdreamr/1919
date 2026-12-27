@@ -7,17 +7,18 @@ import {homestead} from './homestead.js'
 const west=-Math.PI/2,east=Math.PI/2
 export const hollow={
   start:[.3,-130,0,.03],
+  // Doors keep near whole metres, which is where paths are looked for.
   granDoor:{x:5.6,d:-122},
   jar:{x:4.9,d:-115.2},
   hoe:{x:6,d:-117.6},
-  potDoor:{x:6,d:-108.5},
+  potDoor:{x:6,d:-108.2},
   string:{x:5.75,d:-106.4},
-  wedDoor:{x:5.9,d:-97.6},
+  wedDoor:{x:5.9,d:-97.8},
   wedWindow:{x:5.8,d:-95.6},
-  dolDoor:{x:6.4,d:-86.6},
+  dolDoor:{x:6.4,d:-86.8},
   pane:{x:6.25,d:-88.4},
   spring:{x:-9.6,d:-91.6},
-  farmDoor:{x:6.1,d:-74.6},
+  farmDoor:{x:6.1,d:-74.8},
   farmWindow:{x:6,d:-72.4},
   dog:{x:4.3,d:-77},
   rope:{x:-3.2,d:-79},
@@ -56,10 +57,10 @@ export function springHollow(field,art){
 
   // --- The player's side of the lane ---
   const gran=house({x:8.4,d:-122,w:7.2,l:5.6,yaw:west,room:true,gap:1.7})
-  const potter=house({x:8.8,d:-108.5,w:6.6,l:5.6,yaw:west,room:true,gap:1.7})
-  const wed=house({x:8.6,d:-97.6,w:6.4,l:5.4,yaw:west,room:true,gap:1.7})
-  const dol=house({x:9,d:-86.6,w:6,l:5.2,yaw:west,room:true,gap:1.7})
-  const farm=house({x:8.8,d:-74.6,w:6.6,l:5.4,yaw:west,room:true,gap:1.7})
+  const potter=house({x:8.8,d:-108.2,w:6.6,l:5.6,yaw:west,room:true,gap:1.7})
+  const wed=house({x:8.6,d:-97.8,w:6.4,l:5.4,yaw:west,room:true,gap:1.7})
+  const dol=house({x:9,d:-86.8,w:6,l:5.2,yaw:west,room:true,gap:1.7})
+  const farm=house({x:8.8,d:-74.8,w:6.6,l:5.4,yaw:west,room:true,gap:1.7})
   // --- The other side. Dong-wook's, and the house with the rope across it ---
   for(const [x,d,w,yaw] of [[-8.6,-123,6.8,east],[-9.2,-111.6,7,east],[-9.6,-101,6.6,east],[-9.2,-66.4,6.8,east],[10.2,-66.6,6.4,west]]){
     house({x,d,w,l:5.4,yaw})
@@ -76,6 +77,12 @@ export function springHollow(field,art){
   for(const [d1,d2] of [[-127,-124.6],[-121.4,-115],[-108.4,-103]]) wall(-3.2,d1,-3.2,d2,1.05)
   wall(-3.2,-84,-3.2,-80.4,1.05)
   wall(-3.2,-77.6,-3.2,-73.8,1.05)
+  // Nobody gets into this yard but through the gate with the rope across it.
+  for(const s of [-1,1]){
+    const d=-78.9+s*5.1
+    wall(-3.2,d,-7.6,d,1.4)
+    wall(-7.6,d,-7.6,-79+s*3.4,1.4)
+  }
   // The squeeze: chest-high garden walls with a corner in them.
   wall(-1.9,-73.8,-1.9,-61.2,1.4)
   wall(1.9,-70.4,1.9,-65.4,1.4)

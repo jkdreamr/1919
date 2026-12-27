@@ -5,6 +5,7 @@ import {Mission} from '../../src/mission.js'
 import {chapters} from '../../src/story.js'
 import {build} from '../../src/world.js'
 import {distance,point,random} from '../../src/field.js'
+import {alley,hollow} from '../../src/hollowPlace.js'
 import {Pilot} from './headless.mjs'
 
 // How the raid can have ended, as far as this evening is concerned.
@@ -16,7 +17,12 @@ export const endings={
 
 // Go where the marker is, do what the prompt says. A string, so the browser
 // can run the same hands: it is rebuilt there with only the game and brain.
-export const act=(mode='careful')=>`(g,b)=>{
+// Everything that can be done or left alone in Spring Hollow. A run may ask for
+// any of it: old (read the farmer his line), hen (button|out|look|no),
+// clock (hold|leave|no), lamp, hush, tuck, swing, patient at the doors.
+export const usual={old:1,hen:'button',clock:'hold',lamp:1,hush:1,tuck:1,swing:1,patient:1,low:1,gentle:1}
+export const act=(mode='careful',will={})=>`(g,b)=>{
+  const will=${JSON.stringify({...usual,...will})}
   const {plan}=b,{ops,p}=g,a=g.action,event=g.objective?.event
   const away=(q)=>q?Math.hypot(p.x-q.x,p.d-q.d):Infinity
   plan.interact=false
@@ -24,7 +30,9 @@ export const act=(mode='careful')=>`(g,b)=>{
   plan.near=a && !a.why?1.25:.95
   plan.crouch=false
   plan.run=undefined
-  const goal=ops.goal??(a?a.at:null)
+  if(g.lesson) return plan.interact=true,plan.go=null,false
+  let goal=ops.goal??(a?a.at:null)
+  const {facts}=ops
   if(event==='grove' && ops.facts.there){
     plan.crouch=true
     plan.go=null
@@ -41,18 +49,39 @@ export const act=(mode='careful')=>`(g,b)=>{
   }
   plan.go=goal
   plan.face=goal
-  if(a && !a.why && (!goal || away(goal)<2.6) && g.clock-(b.pressed??-1)>.4 && a.id!=='wait'){
-    if(a.time) plan.interact=!ops.spent
+  // Nobody marks the old man's lamp. It is just the only light there is.
+  const old=g.tags.farmer
+  if(will.old && !facts.farmer && (event==='doors' && facts.mother || event==='carry' && facts.released) && !old.hidden) plan.go=plan.face=goal={x:old.x-.9,d:old.d}
+  if(event==='carry' && facts.up && !facts.down){
+    // He looks where the far end has to go, and the far end goes there.
+    const way=${JSON.stringify(alley)},f=facts.front
+    while((b.leg??=1)<way.length-1 && Math.hypot(f.x-way[b.leg][0],f.d-way[b.leg][1])<1.1) b.leg++
+    plan.near=.3
+    plan.go=facts.crying>0?null:{x:way[b.leg][0],d:way[b.leg][1]}
+    plan.face=null
+    const mid=(p.d+f.d)/2
+    plan.crouch=!!will.low && mid>${hollow.bough.d-2.4} && mid<${hollow.bough.d+.2}
+    plan.interact=a?.id==='step' && !ops.spent
+    return g.done
+  }
+  const no=a && (a.id==='line' && event!=='dawn' && !will.old || a.id==='dark' && !will.lamp || a.id==='hush' && !will.hush || a.id==='tuck' && !will.tuck || a.id==='swing' && !will.swing ||
+    a.id==='bundle' && will.clock==='no' || a.id==='pendulum' && will.clock!=='hold' || a.id==='leaveClock' && will.clock!=='leave' ||
+    a.id==='coat' && will.hen==='no' || a.id==='button' && will.hen!=='button' || a.id==='henout' && will.hen!=='out' || a.id==='tug')
+  // Somebody patient knocks once and listens. Somebody in a hurry doesn't.
+  const patient=a && a.id.startsWith('knock') && g.queue.length && will.patient
+  if(a && !a.why && !patient && (!goal || away(goal)<2.6) && g.clock-(b.pressed??-1)>.4 && a.id!=='wait' && !no){
+    // A pin that catches: lift, and let go once it is free.
+    if(a.time) plan.interact=!ops.spent && !(a.until && will.gentle && g.helpTime>a.until+.12)
     else{b.pressed=g.clock;plan.tap='KeyE'}
   }
   return g.done
 }`
 
-export function playNight({seed=1,ending='fighting',mode='careful',difficulty='resistance',skill=.55,reload=false,limit=1200,watch}={}){
+export function playNight({seed=1,ending='fighting',mode='careful',difficulty='resistance',skill=.55,reload=false,limit=1500,will={},watch}={}){
   Math.random=random(seed*977)
   const field=build(4,null,chapters[7].ground)
   const run={clock:0,deaths:0,per:{},saves:[],conjured:[]}
-  const hands=(0,eval)(act(mode))
+  const hands=(0,eval)(act(mode,will))
   const make=save=>{
     const g=run.game=new Mission(field,7,(event,data)=>{if(event==='save') run.saves.push(JSON.stringify(data))},
       save??{index:7,stage:0,fresh:true,raid:endings[ending]},[])
