@@ -1,4 +1,5 @@
 import {chestDrop,clamp,distance,duckDrop,point,rifleHeight} from './field.js'
+import {animalHit,fellAnimal} from './animalHits.js'
 
 const ground=(field,pos)=>field.elevation?.(pos.x,pos.d)??0
 
@@ -89,12 +90,17 @@ function trace(game,a,point){
   inspect(p)
   game.people.forEach(inspect)
   game.locals?.forEach(inspect)
+  const wildlife=animalHit(game,a,rifleHeight,vx,vd,vy,stop)
+  if(wildlife){
+    hit=null
+    stop=wildlife.range
+  }
   function at(t){
     const pos={x:a.x+t*vx,d:a.d+t*vd}
     pos.y=y+t*vy-ground(field,pos)
     return pos
   }
-  return {hit,stop,end:at(stop),impact:stop<limit && !hit?impact:null,passes,at}
+  return {hit,stop,end:at(stop),wildlife,impact:stop<limit && !hit && !wildlife?impact:null,passes,at}
 }
 
 function suppress(game,b,amount){
@@ -157,6 +163,7 @@ export function fireRifle(game,a,calibration){
     }
     suppress(game,actor,.56*(1-miss/1.2))
   }
+  if(shot.wildlife) fellAnimal(game,shot.wildlife.animal,end,shot.stop/720)
   if(!hit) return
   end.flight=shot.stop/720
   if(hit===p) game.damage(p,game.index===2?10:11,a,a)

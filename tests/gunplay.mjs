@@ -10,6 +10,28 @@ import {View} from '../src/view.js'
 
 const idle={right:0,forward:0}
 const makeBattle=()=>new Battle(new Field(),4,()=>{})
+for(const dog of [true,false]){
+  const game=makeBattle()
+  const animal={x:0,d:6,size:1,dog,heading:Math.PI/2,feed:0}
+  const neighbor={...animal,x:2}
+  game.animals=[animal,neighbor]
+  game.p.pitch=Math.atan2((dog?.4:.23)-game.p.y,6)
+  game.fire()
+  assert.equal(animal.fellAt,0)
+  assert.ok(neighbor.alarmUntil>game.clock)
+  assert.equal(neighbor.fellAt,undefined)
+  assert.equal(game.hits,0,'Animals never count towards combat objectives')
+  game.p.cooldown=0
+  game.clock=1
+  game.fire()
+  assert.equal(animal.fellAt,0)
+  const shielded={...animal,fellAt:undefined}
+  game.animals=[shielded]
+  game.field.block(0,3,2,.4,2)
+  game.p.cooldown=0
+  game.fire()
+  assert.equal(shielded.fellAt,undefined)
+}
 for(const kind of ['long','short']){
   const events=[]
   const battle=new Battle(new Field(),4,(...args)=>events.push(args))

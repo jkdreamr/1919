@@ -49,13 +49,14 @@ function audible(game,a,b,range){
   const movement=b===p?b.speed*(1-b.crouch*.92):b.walk*2
   const radius=shot?38:movement*1.65
   if(range>radius || !shot && clock<m.footstepAt) return false
-  if(range>radius*.54 && !game.field.visible(a,origin,1.55,1.4)) return false
+  const obscured=range>radius*.54 && !game.field.visible(a,origin,1.55,1.4)
+  if(obscured && !shot) return false
   // A gunshot is one clue. It cannot follow the shooter around a wall.
   if(shot && b.shotAt<=m.heardAt) return false
   if(!shot && m.alertUntil>clock+1.4) return false
   if(shot) m.heardAt=b.shotAt
   else m.footstepAt=clock+.72
-  const error=range*(shot?.075:.16)
+  const error=range*(obscured?.19:shot?.075:.16)
   m.sound=point(origin.x+error*(2*m.roll()-1),origin.d+error*(2*m.roll()-1))
   m.alertUntil=clock+(shot?3.8:1.5)
   return true

@@ -52,10 +52,10 @@ function chooseGoal(a,flock,game,flee){
   // patch and break off on independent excursions.
   let center=home
   if(!dog && !flee && a.pattern!==3 && rng()>.23){
-    const leader=flock.find(b=>b!==a && !b.dog && (b.pattern===3||b.foraging) && distance(b,home)<4)
+    const leader=flock.find(b=>b!==a && b.fellAt==null && !b.dog && (b.pattern===3||b.foraging) && distance(b,home)<4)
     if(leader) center=leader
   }
-  const away=bearing(game.p,a)
+  const away=bearing(a.alarmUntil>game.clock?a.threat:game.p,a)
   for(let i=0;i<9;i++){
     const yaw=flee?away+(rng()-.5)*(.95+i*.46):rng()*6.28
     const reach=flee?3+rng()*2:dog?1.4+rng()*3:1+rng()*1.25
@@ -205,9 +205,10 @@ function canStep(a,x,d,flock,people,field){
 function roam(a,flock,people,game,t,dt){
   const {dog}=a
   const range=distance(a,game.p)
-  const alarm=!!game.fighting||game.panic!==undefined
+  const gunfire=a.alarmUntil>game.clock
+  const alarm=gunfire||game.panic!==undefined
   const shy=range<(a.shy?3.3:2.2)||alarm
-  const flee=shy && (!alarm||range<13) && distance(a,a.home)<12
+  const flee=shy && (gunfire||!alarm||range<13) && distance(a,a.home)<12
   a.next-=dt
   if(!a.resting && distance(a,a.goal)<.12) rest(a)
   if((shy&&!a.shy) || a.next<=0 || (flee && a.resting && !a.fleeRetry)){
@@ -267,6 +268,8 @@ export function animalMotion(index,rigs){
   const history=new WeakMap()
   return (game,t,dt,quality,tile)=>{
     rigs.reset()
+    game.animals??=[]
+    game.animals.length=0
     if(!tile) return
     const {p,field}=game
     const people=[p,...game.people,...game.locals].filter(a=>a===p||a.hp&&!a.hidden)
@@ -287,13 +290,16 @@ export function animalMotion(index,rigs){
             b.d=b.endD-b.vd*remaining
           }
         }
-        for(const a of flock) roam(a,flock,people,game,t,dt/steps)
+        for(const a of flock) if(a.fellAt==null) roam(a,flock,people,game,t,dt/steps)
       }
       for(const a of flock){
         const range=distance(p,a)
         const detailRange=quality===0?4:quality===1?7:10
         a.near=range<detailRange+(a.near?.45:0)
-        if(range<28) rigs.draw(a,t,a.near,range)
+        if(range<28){
+          game.animals.push(a)
+          rigs.draw(a,t,a.near,range,game.clock)
+        }
       }
     }
   }

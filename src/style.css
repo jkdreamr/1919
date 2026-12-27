@@ -372,6 +372,12 @@ select:hover{border-color:var(--gold)}
   background:#23180894;
 }
 #mark:not(.left,.right):before{content:'';position:absolute;inset:3px;background:currentColor}
+#mark[data-label]:after{
+  content:attr(data-label);position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%) rotate(-45deg) translateY(-1.65em);
+  white-space:nowrap;padding:.27em .6em;background:rgb(28 19 12 / .82);
+  color:#ffe3a5;font-size:clamp(13px,1.7vh,18px);font-variant-numeric:tabular-nums
+}
 #mark.left,#mark.right{width:15px;height:15px;border-width:3px 3px 0 0;background:transparent;box-shadow:2px -2px 2px #160e057a}
 #mark.left{transform:translate(-50%,-50%) rotate(-135deg)}
 #roads span{

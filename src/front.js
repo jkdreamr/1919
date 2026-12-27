@@ -94,9 +94,8 @@ export class Front extends Battle {
       const pos=field.nearest(this.p.x+offset,this.p.d)
       const ally=this.add('ally',pos.x,pos.d,1)
       ally.yaw=this.p.yaw
-      ally.story=Math.abs(offset)<2
       // Keep a close pair on the run while the outer two hold the road.
-      if((front===breakthrough || this.objective.shelter) && ally.story) ally.escortSide=Math.sign(offset)
+      if((front===breakthrough || this.objective.shelter) && Math.abs(offset)<2) ally.escortSide=Math.sign(offset)
     }
     this.startStage()
   }

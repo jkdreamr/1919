@@ -1,6 +1,7 @@
 import {attention,onDuty} from './attention.js'
 import {maneuver,recruit,yieldLane} from './fighters.js'
 import {fireRifle} from './npcFire.js'
+import {animalHit,fellAnimal,startleAnimals} from './animalHits.js'
 import {bearing,chestDrop,clamp,distance,duckDrop,point,rifleHeight,seatedDrop} from './field.js'
 
 const props = {
@@ -372,6 +373,7 @@ export class Battle {
   // A close pass from either side makes people fold down mid-stride.
   // Limit the reaction to the segment the round actually travelled.
   warnBystanders(from,end){
+    startleAnimals(this,from,end)
     const dx=end.x-from.x,dd=end.d-from.d
     const length=dx*dx+dd*dd
     if(!length) return
@@ -443,6 +445,11 @@ export class Battle {
       contact=point
       range=t
     }
+    const wildlife=animalHit(this,p,p.y,vx,vd,vy,direct?range:obstruction)
+    if(wildlife){
+      range=wildlife.range
+      hit=contact=null
+    }
     const end=contact || {x:p.x+vx*range,d:p.d+vd*range,y:p.y+vy*range}
     if(!contact) end.y-=this.field.rise(p,end)
     if(!this.clearShot(vx,vd,vy,range) ||
@@ -465,7 +472,9 @@ export class Battle {
     this.suppressAlong(end,hit)
     this.emit(this.kind==='long'?'shot':'pistol',p,end)
     const flight=range/(this.kind==='long'?720:330)
-    if(hit){
+    if(wildlife){
+      fellAnimal(this,wildlife.animal,end,flight)
+    }else if(hit){
       this.hits++
       end.flight=flight
       this.damage(hit,headshot?props.long.damage:spec.damage,end,p)

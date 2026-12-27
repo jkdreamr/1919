@@ -97,22 +97,29 @@ for(const side of [-1,1]) for(const hz of [24,60,120]){
     assert.equal(restart.contact.bandaged,game.contact.bandaged)
     assert.equal(restart.stopped,game.stopped)
     assert.deepEqual(restart.defenders.map(a=>a.hp),game.defenders.map(a=>a.hp))
+    assert.deepEqual(restart.escorts.map(a=>a.hp),game.escorts.map(a=>a.hp))
+    assert.deepEqual(restart.column.map(a=>a.hp),game.column.map(a=>a.hp))
+    assert.equal(restart.losses,game.losses)
     assert.ok(distance(restart.p,game.p)<.5)
     assert.ok(restart.alive.every(enemy=>distance(restart.p,enemy)>13))
     game=restart
   }
   game.damage(game.defenders[0],100)
   game.damage(game.defenders[2],21)
+  for(let i=0;i<3;i++) game.damage(game.escorts[0],21,game.escorts[0],game.alive[0])
+  assert.equal(game.losses,2)
   approach(game,{x:0,d:32})
   game.update(dt,idle)
   assert.ok(game.choosingSide)
   checkpoint()
   for(const road of [side,-side]){
     const stage=game.stage
-    approach(game,{x:road*28,d:32})
-    game.assignment(dt,idle)
+    if(stage===1){
+      approach(game,{x:road*28,d:32})
+      game.assignment(dt,idle)
+    }
     if(road<0){
-      approach(game,{x:-61,d:33})
+      approach(game,{x:game.contact.x+1,d:game.contact.d})
       assert.ok(game.near)
       game.assignment(.5,{interact:true})
       game.assignment(dt,idle)
@@ -138,9 +145,13 @@ for(const side of [-1,1]) for(const hz of [24,60,120]){
     }
     assert.equal(game.stage,stage+1)
     checkpoint()
-    approach(game,{x:0,d:32})
-    game.update(dt,idle)
-    if(game.stage===3) checkpoint()
+    assert.ok(game.marker.d>50,'Continue north without returning to the junction')
+    if(game.stage===2){
+      approach(game,game.marker)
+      game.update(dt,idle)
+      assert.equal(game.stage,3)
+      checkpoint()
+    }
   }
   assert.equal(game.stage,4)
   assert.ok(game.bonus.bell)
@@ -172,13 +183,14 @@ for(const side of [-1,1]) for(const hz of [24,60,120]){
   }
   if(side>0) for(const a of game.callers) a.hp=0
   else game.clock=game.signalAt
+  game.damage(game.column[0],100)
   game.update(dt,idle)
   assert.equal(game.stopped,side>0)
   assert.equal(game.stage,5)
   assert.ok(game.column.every(a=>a.d>55))
   for(const a of game.alive) a.hp=0
   for(let i=0;i<12*hz && game.stage===5;i++) game.update(dt,idle)
-  assert.ok(game.column.every(a=>a.d<39))
+  assert.ok(game.column.every(a=>!a.hp || a.d<39))
   assert.equal(game.stage,6)
   checkpoint()
   assert.equal(game.alive.length,game.stopped?4:8)

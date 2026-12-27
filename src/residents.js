@@ -401,7 +401,7 @@ function perform(a,game,dt){
   // Run along the worker's known clear lane, then crouch and look back.
   const range=distance(a,game.p)
   const alarm=(game.fighting || game.pursuit>0 || game.panic!==undefined) &&
-    range<(a.alarmed?31:25) && a.activity!=='inspect'
+    range<(a.alarmed?31:25)
   if(alarm){
     if(!a.refuge){
       const threat=nearestThreat(game,a)

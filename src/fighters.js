@@ -425,7 +425,10 @@ export function maneuver(game,a,dt){
     }
     m.shoulder=null
   }
-  if(post && holdPost(game,a,dt)) return false
+  // Sentries investigate nearby fire within a short radius of their post.
+  // Once they see a threat they can use the same cover as a moving patrol.
+  const responding=post && hostile && (target || clock<m.alertUntil || clock<m.seenUntil)
+  if(post && !responding && holdPost(game,a,dt)) return false
   if(!post && a.escortSide){
     const gap=distance(a,p)
     if(gap>6.4 || m.catchingUp && gap>3.7){
@@ -447,7 +450,13 @@ export function maneuver(game,a,dt){
     if(attendExchange(game,a,dt)) return false
     if(clock<m.retreatUntil) return false
     const search=clock<m.seenUntil?m.search:clock<m.alertUntil?m.sound:null
-    if(search && distance(a,search)>.5) game.walk(a,search,2.3,dt)
+    if(search && responding && distance(a,post)>=7){
+      a.aim=.7
+      a.yaw=bearing(a,search)
+    }else if(search && distance(a,search)>.5){
+      game.walk(a,search,2.3,dt)
+      if(hostile) a.aim=.55
+    }
     else if(m.support && distance(a,m.support)>2.3) game.walk(a,m.support,3,dt)
     else regroup(game,a,dt,hostile?m.rally:p)
     return false
