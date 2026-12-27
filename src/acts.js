@@ -80,6 +80,19 @@ export const acts={
     s.left=[u,v+.02*heave,w-.03]
     s.grip=[.88,.88]
   }},
+  // Both fists on somebody else's door, and a look back at the street.
+  pound:{still:1,play(s,t){
+    const beat=turn(t,2.35),left=beat<.5?sin(beat*2*PI):0,right=beat>=.5?sin((beat-.5)*2*PI):0
+    const back=sometimes(t+1,2.7,.8,.2)
+    s.bow=.1-.03*(left+right)
+    s.crouch=.03
+    s.twist=.07*(left-right)
+    s.look=1.05*back
+    s.nod=-.06
+    s.left=[.15,1.42+.09*left,.4-.16*left]
+    s.right=[-.15,1.42+.09*right,.4-.16*right]
+    s.grip=[.95,.95]
+  }},
   // The man being dragged. Shoulders off the ground, boots trailing.
   dragged:{play(s,t,{moving=0,pace=0,sore=1,low=0}){
     const jolt=moving*sin(2*pace)
