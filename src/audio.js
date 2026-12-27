@@ -1793,6 +1793,13 @@ export class Sound {
   enter() {
     clearTimeout(this.release)
     this.previous?.close()
+    // Whoever was calling out stays behind with the old scene.
+    this.calls.clear()
+    this.hurting.clear()
+    if (this.pain) {
+      this.pain = null
+      this.balance()
+    }
     if (this.stopped || !this.levels[0]) {
       this.mix?.close()
       this.mix = null

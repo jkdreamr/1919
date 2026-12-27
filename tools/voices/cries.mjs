@@ -1,6 +1,6 @@
 // Record how everybody in a fight sounds when they are hurt.
 //
-//   node tools/voices/cries.mjs [--only=Man-su] [--refresh] [--tries=6]
+//   node tools/voices/cries.mjs [--only=Man-su] [--refresh] [--tries=5] [--nice=10]
 //
 // Who has a throat of their own is the "cries" table in cast.json.
 // Takes that exist are left alone. The words of a
@@ -42,7 +42,7 @@ for(const [name,{as,lang='ko',only,...rest}] of Object.entries(table)){
     if(map[name]?.[slot]?.[n] && existsSync(join(voices,id+'.mp3')) && !process.argv.includes('--refresh')) return
     const seed=[...id].reduce((h,c)=>(Math.imul(h,31)+c.charCodeAt(0))>>>0,7)
     jobs.push({id,name,slot,n,kind,ends,lang,mix,pitch,lungs:woman?women:men,open:1.08,texts:texts[lang][kind]??[],'open mouth':texts[lang].mouth,seed:seed%100003,
-      tries:+(option('tries')??6),enough:kind==='breath'?.1:.3,level:kind==='breath'?-22:-13,...rest})
+      tries:+(option('tries')??5),enough:kind==='breath'?.05:.2,level:kind==='breath'?-22:-13,...rest})
   })
 }
 console.log(jobs.length+' cries to record')
@@ -53,7 +53,7 @@ if(jobs.length && !process.argv.includes('--dry')){
   await Promise.all(Array.from({length:count},(_,k)=>new Promise((resolve,reject)=>{
     const list=join(folder,k+'.json')
     writeFileSync(list,JSON.stringify(jobs.filter((_,i)=>i%count===k)))
-    const child=spawn('nice',['-n','10',join(home,'venv/bin/python'),'-I',join(here,'cry.py'),home,list,voices],{stdio:['ignore','pipe','ignore']})
+    const child=spawn('nice',['-n',option('nice')??'10',join(home,'venv/bin/python'),'-I',join(here,'cry.py'),home,list,voices],{stdio:['ignore','pipe','ignore']})
     createInterface({input:child.stdout}).on('line',text=>{
       const take=JSON.parse(text),{name,slot,n}=jobs.find(j=>j.id===take.id)
       console.log(take.id.padEnd(28),take.seconds.toFixed(2)+' s',String(take.score).padStart(5),JSON.stringify(take.heard))
