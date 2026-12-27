@@ -264,12 +264,34 @@ function roam(a,flock,people,game,t,dt){
   advanceFeet(a,a.x-oldX,a.d-oldD,rotation,dt)
 }
 
+// Birds that a scene moves itself. Only the feet and the feathers are ours.
+const shells=new WeakMap()
+function herd(game,t,dt,quality,rigs){
+  for(const b of game.ops?.hens?.birds??[]){
+    if(b.caught || b.gone) continue
+    let a=shells.get(b)
+    if(!a) shells.set(b,a={x:b.x,d:b.d,heading:b.heading,dog:false,pattern:[0,1,2][b.i%3],size:.92+.05*b.i,phase:b.i*1.9,
+      stride:0,stepLength:1,pace:0,turn:0,look:0,alert:0,feed:0,speed:0})
+    const dx=b.x-a.x,dd=b.d-a.d,rotation=Math.atan2(Math.sin(b.heading-a.heading),Math.cos(b.heading-a.heading))
+    const range=distance(b,game.p),ease=1-Math.exp(-dt*9)
+    Object.assign(a,{x:b.x,d:b.d,heading:b.heading,speed:b.speed,y:game.field.ground(b)})
+    a.pace+=(Math.min(1,b.speed/.38)-a.pace)*ease
+    a.alert+=(Number(b.fright>0)-a.alert)*ease
+    a.feed+=(Number(!!b.feeding)-a.feed)*ease
+    a.turn+=((dt?rotation/dt:0)-a.turn)*ease
+    a.stepLength=1+.38*clamp(b.speed-1,0,1)
+    if(dt) advanceFeet(a,dx,dd,rotation,dt)
+    if(range<28) rigs.draw(a,t,range<(quality?9:4),range,game.clock)
+  }
+}
+
 export function animalMotion(index,rigs){
   const history=new WeakMap()
   return (game,t,dt,quality,tile)=>{
     rigs.reset()
     game.animals??=[]
     game.animals.length=0
+    herd(game,t,dt,quality,rigs)
     if(!tile) return
     const {p,field}=game
     const people=[p,...game.people,...game.locals].filter(a=>a===p||a.hp&&!a.hidden)

@@ -567,6 +567,8 @@ export class Battle {
       this.emit('cloth',a)
       return
     }
+    // Something he is lying behind took it.
+    if(a===this.p && this.ops?.spare?.(shooter)) return
     if(a===this.p && this.difficulty==='story') amount*=.58
     if(a.downed) return hitAgain(this,a,amount)
     const fallen=a!==this.p && a.hp<=amount && falls(this,a)
@@ -583,7 +585,10 @@ export class Battle {
       a.mind.stepAt=this.clock
     }
     a.wound=1
-    if(fallen) goDown(this,a)
+    if(fallen){
+      goDown(this,a)
+      this.emit('cry',a,{kind:'down',flight:at.flight})
+    }else if(a.hp) this.emit('cry',a,{kind:'hit',flight:at.flight})
     if(shooter){
       const yaw=bearing(shooter,a)
       const lateral=(at.x-a.x)*Math.cos(a.yaw)-(at.d-a.d)*Math.sin(a.yaw)
@@ -597,6 +602,9 @@ export class Battle {
         mate.mind.stepAt=this.clock+.16*mate.mind.tempo
       }
       this.emit('fall',a,{flight:at.flight})
+      // A man shot through the head makes no sound, whoever fired.
+      const instant=at!==a && at.y>(a.headOffset?a.headOffset.y-.09:heightOf(a)-.22)
+      this.emit('cry',a,{kind:instant?'instant':'death',flight:at.flight})
       a.marked=true
       if(a.side>0) closeUp(this,a)
     }
@@ -716,7 +724,7 @@ export class Battle {
     p.crouch+=(Number(low)-p.crouch)*(1-Math.exp(-dt*crouchRate))
     // A man's weight on your shoulder sets the pace, whatever the keys say.
     const speed=!moving?0:this.hauling?this.haulSpeed:
-      (3.25+(2.65+(this.sprintBonus||0))*p.sprint-1.6*p.crouch-1.1*p.aim)*(input.pace??1)
+      (3.25+(2.65+(this.sprintBonus||0))*p.sprint-1.6*p.crouch-1.1*p.aim)*(input.pace??1)*(this.burden??1)
     // Blend horizontal velocity so a strafe reversal passes through a
     // weight transfer. Keep mouse aim and the direction of a vault direct.
     const airborne=p.jump>0
@@ -846,6 +854,8 @@ export class Battle {
       this.swap=Math.max(0,this.swap-dt*2)
       if(this.swap<.5) this.kind=this.next
     }
+    // Whoever put the rifle down for something heavier stopped loading it.
+    if(!props[this.kind]) this.reload=0
     if(this.reload && !this.handsBusy){
       this.reload+=dt/props[this.kind].duration
       if(this.reload>=1){

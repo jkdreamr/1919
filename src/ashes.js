@@ -2,6 +2,7 @@ import {distance,point} from './field.js'
 import {canSee} from './attention.js'
 import {raise} from './sentries.js'
 import {play} from './cues.js'
+import {setPage} from './book.js'
 import {basin,bed,board,notices,counter,desk,doorway,grave,knot,lesson,pouch,signs,step,table,tally} from './ashesPlaces.js'
 
 // Home, a month late. One way through the village, past every place where
@@ -118,7 +119,7 @@ const shop={
       ()=>{
         if(!quiet(ops)) return false
         ops.aim(counter.bowl,'Soup','Do as Mi-ja says','')
-        if(!ops.offer('soup',counter.bowl,'Take the bowl',{height:.8,front:.2})) return false
+        if(!ops.offer('soup',counter.bowl,'Take the bowl',{height:1.05,front:.2})) return false
         facts.soup=1
         game.emit('ceramic',counter.bowl)
         ops.aim(null,'','Ask Mi-ja about home','')
@@ -135,7 +136,7 @@ const shop={
         // What Min-jae went to market for. It takes three syllables.
         ops.aim(counter.ledger,'Ledger','Settle Min-jae’s errand, or say nothing','')
         const time=ops.elapsed('bill',dt)
-        if(ops.offer('bill',counter.ledger,'Put the salt on Min-jae’s account',{time:4.2,height:.8,front:.5,hands:'write'})){
+        if(ops.offer('bill',counter.ledger,'Put the salt on Min-jae’s account',{time:4.2,height:1.05,front:.5,hands:'write'})){
           facts.bill=1
           facts.signed=3
           done(ops,'salt')
@@ -165,7 +166,7 @@ const shop={
         if(!quiet(ops)) return false
         ops.aim(counter.ledger,'Scrap of paper','Read what she copied','')
         facts.scrap=1
-        if(!ops.offer('scrap',counter.ledger,'Read it',{height:.8,front:.2})) return ops.elapsed('scrap',dt)>22
+        if(!ops.offer('scrap',counter.ledger,'Read it',{height:1.05,front:.2})) return ops.elapsed('scrap',dt)>22
         game.emit('paper',counter.ledger)
       },
       ()=>{ops.aim(null,'','Hear Mi-ja out','')},
@@ -183,7 +184,7 @@ const shop={
         if(!quiet(ops)) return false
         facts.sewn=1
         ops.aim(counter.socks,'Padded socks','Take them for her, or leave them','')
-        if(ops.offer('socks',counter.socks,'Take the socks',{height:.8,front:.35})){
+        if(ops.offer('socks',counter.socks,'Take the socks',{height:1.05,front:.35})){
           facts.took=1
           game.emit('cloth',counter.socks)
           done(ops,'socks')
@@ -272,7 +273,7 @@ const schoolyard={
         if(!quiet(ops)) return false
         ops.aim(lesson,'Wall','Teach the class, or send them home','')
         const {active,holding,held}=ops
-        if(ops.offer('teach',lesson,'Write the round one',{time:3.2,height:.8,front:.3,hands:'write'})){
+        if(ops.offer('teach',lesson,'Write the round one',{time:3.2,height:1.05,front:.3,hands:'write'})){
           facts.taught=1
           facts.round=4
           game.emit('chalk',lesson)
@@ -459,7 +460,10 @@ const burial={
     // The chalk touches the board and stays there.
     ops.aim(board,'','Write their names','')
     if(ops.offer('names',board,'Write their names',{time:4.5,height:.5,reach:2.4,front:.2,hands:'write',kneel:.5})) return true
-    if(ops.active && ops.holding==='names' && ops.held>=.9 && ops.held-dt<.9) game.emit('chalk',board)
+    if(ops.active && ops.holding==='names' && ops.held>=.9 && ops.held-dt<.9){
+      facts.touched=1
+      game.emit('chalk',board)
+    }
     return ops.elapsed('names',dt)>26
   },
   leave(ops){
@@ -585,3 +589,7 @@ export const ashes={
   },
   beats:{doorstep,shop,notice,schoolyard,untie,home,burial,called}
 }
+
+// He couldn't write on the board, and two of the lines stay empty here as well.
+setPage(3,({known})=>[['어머니','gone'],['아버지','blank'],['은지','blank'],['미자 아주머니','here'],['문 할아버지','here'],
+  ...known.has('salt')?[['민재 어머니','here']]:[]])

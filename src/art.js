@@ -9,7 +9,6 @@ import {prisonFloor,prisonFinishes} from './prison.js'
 import {campFinishes} from './camp.js'
 import {ashfall} from './ashfall.js'
 import {dampMasonry,shaftCards,sharedFloorLight} from './moonlight.js'
-import {skyProbes} from './skyProbes.js'
 import {daylight} from './tone.js'
 
 export const looks=[
@@ -1395,7 +1394,6 @@ export class Art {
     // How dark it is, 0 to 1, and how far the next day has come.
     this.night={value:0}
     this.dawn={value:0}
-    this.fills=[]
     this.batches={}
     this.grass={positions:[],colors:[],indices:[]}
     this.bladeTint=new T.Color()
@@ -1574,45 +1572,24 @@ export class Art {
       scene.add(this.sky)
       this.road()
     }
-    // The clear-sky chapters have a cooler, more directional sky fill.
-    // Keep warm reflected earth light on downward facing surfaces.
-    const clear=index===0||index===1||index===4
-    const dome=new T.HemisphereLight(ambient,index===2?0x4b3832:0x795c49,[.2,.26,.95,.44,.3,.3,.42][index])
-    scene.add(dome)
-    const fill=new T.DirectionalLight(index===2?0xbdd1ec:0xe0edff,index===0?.34:index===2?.27:.39)
-    if(clear) fill.position.set(6,4,2)
-    else fill.position.set(3,3,5)
-    scene.add(fill)
-    this.fills.push({light:dome,power:dome.intensity,moon:.62},{light:fill,power:fill.intensity,moon:.1})
     const light=new T.DirectionalLight(sun,strength)
     const altitude=[.38,.636,0,.17,.353,.405,.307][index]
     const angle=this.sky?.rotation.y
     this.sunDirection=index===2?new T.Vector3(-24,27,-30):new T.Vector3(-Math.sin(angle),Math.tan(altitude),-Math.cos(angle)).multiplyScalar(40)
     light.target.position.set(0,0,-16)
     light.position.copy(light.target.position).add(this.sunDirection)
+    // The sun comes first: shading.js gives the first directional light the
+    // shadow maps. Its sky, ground and room light come from sunlight.js. Only
+    // the prison, which has no sky, keeps a plain fill.
     scene.add(light,light.target)
-    light.castShadow=quality!==0
-    const size=[1536,1536,2048,4096][quality]
-    light.shadow.mapSize.set(size,size)
-    Object.assign(light.shadow.camera,{left:-28,right:28,top:25,bottom:-25,near:.5,far:92})
-    light.shadow.normalBias=.011
-    light.shadow.bias=-.00013
     this.sun=light
-    if(index===0) {
-      const bounce=new T.PointLight(0xffe1bd,11.5,7)
-      bounce.position.set(-.55,2.29,-.33)
-      scene.add(bounce)
-      this.fills.push({light:bounce,power:11.5,moon:.02})
+    if(index===2){
+      const dome=new T.HemisphereLight(ambient,0x4b3832,.95)
+      const fill=new T.DirectionalLight(0xbdd1ec,.27)
+      fill.position.set(3,3,5)
+      scene.add(dome,fill)
     }
     this.quality=quality
-    // Directional skylight measured from the panorama. Shaded walls pick up
-    // the bright side of the sky instead of one flat fill.
-    if(skyProbes[index]){
-      const probe=new T.LightProbe(undefined,[.4,.52,0,.62,.58,.72,.56][index])
-      probe.sh.fromArray(skyProbes[index])
-      scene.add(probe)
-      this.fills.push({light:probe,power:probe.intensity,moon:.055})
-    }
     // Low and the first-person hands read the chapter grade from here.
     scene.userData.air={clock:0,look:index,evening:false,night:0,dawn:0,sunlight:1}
     scene.onBeforeRender=renderer=>{
@@ -2554,7 +2531,6 @@ export class Art {
     mix(this.scene.fog.color,look[2],0x141c2b,0x6d7286)
     this.scene.fog.density=look[7]*(1-.2*dark+.35*early)
     mix(this.sun.color,look[4],0xa8c0ff,0xffa274)
-    for(const {light,power,moon} of this.fills) light.intensity=power*(1+(moon-1)*dark)*(1-.45*early)
     this.moonlight=(1+(.13-1)*dark)*(1-.72*early)
     daylight.value=(1-.93*dark)*(1-.6*early)
   }

@@ -1,5 +1,5 @@
 import {bearing,clamp,distance} from './field.js'
-import {barkLine,barks,voiceOf} from './barks.js'
+import {barkLine,barks,cries,lastWords,throatOf,voiceOf} from './barks.js'
 import {takeOf} from './takes.js'
 
 // What Jun-seo can hear, from where, and how much of it is left when it gets
@@ -17,6 +17,8 @@ const carry={
   // A pea whistle is meant to be found from across a field.
   whistle:[16,.62,.24],
   call:[7,.72,.08],
+  // Pain carries further than orders do.
+  cry:[10,.7,.07],
   near:[1.2,1.2,0],
   bell:[24,.6,.25]
 }
@@ -90,8 +92,10 @@ function objectSound(thing,{from,to,part}){
 const turn=2*Math.PI
 
 export class Hearing {
-  constructor(sound){
+  // options.reduced leaves the breath and the fall and takes the screams away.
+  constructor(sound,options={}){
     this.sound=sound
+    this.options=options
     this.forget()
   }
   forget(){
@@ -103,6 +107,9 @@ export class Hearing {
     this.nextPass=0
     this.nextLook=0
     this.swung=0
+    this.owed={}
+    this.screams=[]
+    this.last={}
   }
   // Everything positional leaves through here.
   play(name,a,{kind=kindOf[name]??'near',scale=1,flight=0,openBolt=false,span}={}){
@@ -121,6 +128,7 @@ export class Hearing {
     const {p,clock}=game
     if(name==='bark') return this.bark(a,b)
     if(name==='object') return this.object(a,b)
+    if(name==='cry') return this.cry(a,b)
     if(name==='home') return
     if(['shot','pistol','enemy','ally'].includes(name)){
       this.shots+=name==='enemy'||name==='ally'?1/(1+distance(p,a)/60):.6
@@ -142,7 +150,11 @@ export class Hearing {
         // A hit lands on him. Keep its direction but none of the distance.
         const arrest=!a && game.objective?.event==='arrest'
         const at=place(p,a)
-        return sound.play('hurt',at.pan,arrest?.22:1,false,0,flight)
+        sound.play('hurt',at.pan,arrest?.22:1,false,0,flight)
+        // He is no braver than the rest of them.
+        const own=cries['Jun-seo']
+        if(b && own && Math.random()<.55) this.utter(p,this.options.reduced?own.breath:own.hit,'hit',flight+.03)
+        return
       }
       case 'nearMiss': return this.play(name,a,{kind:'impact',flight})
       case 'whistle':
@@ -158,7 +170,6 @@ export class Hearing {
       case 'fall':
         this.play(name,a,{flight})
         if(a.side) this.play('gear',a,{kind:'body',flight:flight+.31,scale:.8})
-        if(!b?.animal && Math.random()<.18) this.play('call',a,{kind:'call',scale:.24,flight})
         return
       case 'settled': return this.play('lower',a)
     }
@@ -189,8 +200,86 @@ export class Hearing {
     if(name==='bar') this.play('creak',{x:at.x,d:at.d,y:.8},{kind:'thing',flight:.5})
   }
 
+  // Somebody is hit. Most of them only lose their breath. Four deaths in ten
+  // are heard, on either side, and never two screams on top of each other.
+  // The ones that were held back make the next one likelier, so a long fight
+  // comes out even without anybody being able to count along.
+  cry(a,{kind,flight=0}){
+    if(a.dummy) return
+    const throat=cries[throatOf(a)]
+    if(!throat) return
+    const {game,options}=this,{clock}=game
+    if(options.reduced){
+      if(kind!=='instant') this.utter(a,throat.breath,'breath',flight)
+      return
+    }
+    if(kind==='hit'){
+      if(Math.random()<.5) this.utter(a,throat.hit,'hit',flight)
+      return
+    }
+    const side=kind==='down'?'down':a.side<0?'them':'us'
+    const owed=this.owed[side]=Math.min(1.6,(this.owed[side]??0)+(kind==='down'?.85:.4))
+    if(kind==='instant') return
+    this.screams=this.screams.filter(s=>clock-s.at<1.6)
+    if(Math.random()>=owed || this.screams.some(s=>distance(s,a)<25)) return this.utter(a,throat.breath,'breath',flight)
+    this.owed[side]-=1
+    this.screams.push({x:a.x,d:a.d,at:clock})
+    // Now and then there is time for a word.
+    if(kind==='death' && Math.random()<.16) return this.say(a,flight+.5)
+    this.utter(a,throat.death,'death',flight)
+  }
+  // Never the same take twice running, from anybody.
+  utter(a,takes,kind,flight=0){
+    if(!takes?.length) return
+    const fresh=takes.filter(([id])=>id!==this.last[kind])
+    const [id]=(fresh.length?fresh:takes)[Math.floor(Math.random()*(fresh.length||takes.length))]
+    this.last[kind]=id
+    this.voice(id,a,kind,flight)
+  }
+  say(a,flight=0){
+    const line=lastWords(a),take=takeOf(line)
+    if(!take) return
+    this.voice(take[0],a,'words',flight)
+    return line
+  }
+  voice(id,a,kind,flight){
+    const at=place(this.game.p,a)
+    const scale={breath:.5,hit:.8,moan:.62}[kind]??1
+    this.sound.cry?.(id,a,at.pan,level('cry',at.metres)*scale,{front:at.front,behind:muffled(this.game,a,a.down?.4:1.4),metres:at.metres,flight,kind})
+  }
+  // A man who is down calls out until somebody gets to him.
+  waiting(game){
+    const {clock,rescue}=game
+    if(this.options.reduced) return
+    const left=game.people.filter(a=>a.downed && a.hp>0 && !a.hidden)
+    if(rescue?.unresolved && rescue.wounded.hp && !game.hauling && !left.includes(rescue.wounded)) left.push(rescue.wounded)
+    let said
+    for(const a of left){
+      let wait=this.tracks.get(a)
+      if(!wait?.moan) this.tracks.set(a,wait={...wait,moan:clock+2.6+Math.random()*2,times:0})
+      const held=a.carriedBy || a.draggedBy || distance(a,game.p)<1.5 ||
+        game.people.some(b=>b!==a && b.hp>0 && !b.downed && b.side===a.side && b!==rescue?.carrier && distance(a,b)<1.5)
+      if(held){wait.moan=Math.max(wait.moan,clock+3);continue}
+      if(clock<wait.moan) continue
+      // Nobody talks over a conversation the player is meant to follow.
+      if(game.queue?.length || clock-(this.moaned??-9)<1.8){wait.moan=clock+.7;continue}
+      this.moaned=clock
+      // He has less breath for it every time.
+      wait.moan=clock+4.5+Math.random()*4+Math.min(5,wait.times)
+      if(wait.times++%3===1) said=this.say(a)
+      else this.utter(a,cries[throatOf(a)]?.moan,'moan')
+    }
+    return said
+  }
+
   bark(a,kind){
     const {sound,game}=this
+    // Whoever saw him drop does the shouting, not the man himself.
+    if(kind==='down' && a.downed){
+      a=game.people.filter(b=>b!==a && b.hp>0 && !b.downed && !b.hidden && b.side===a.side && distance(a,b)<20)
+        .sort((b,c)=>distance(a,b)-distance(a,c))[0]
+      if(!a) return
+    }
     const line=barkLine(a,kind)
     if(!line || game.caller===a && game.queue?.length) return
     const at=place(game.p,a)
@@ -212,6 +301,7 @@ export class Hearing {
     this.boots(game,dt)
     this.breathe(p)
     this.haul(game,dt)
+    const heard=this.waiting(game)
     for(const at of hearths(game)){
       const {pan,metres}=place(p,at)
       const loud=level('near',metres*.4)
@@ -235,7 +325,7 @@ export class Hearing {
       this.ready=true
       sound.warm?.(calls(game))
     }
-    if(clock<this.nextLook) return
+    if(clock<this.nextLook) return heard
     this.nextLook=clock+.4
     let shut=0
     for(let i=0;i<8;i++){
@@ -243,6 +333,7 @@ export class Hearing {
       if(game.field.ray(p.x,p.d,1.7,Math.sin(angle),Math.cos(angle),0,9)<9) shut++
     }
     sound.enclosure=shut/8
+    return heard
   }
 
   boots(game,dt){
@@ -321,10 +412,12 @@ function partCentre(thing,i){
   return block?{x:(block.left+block.right)/2,d:(block.start+block.end)/2}:{}
 }
 
-// The calls the people in this fight could make, nearest voices first.
+// The cries and calls the people in this fight could make. A scream that has
+// to be fetched first comes too late, so those are asked for before the talk.
 function calls(game){
-  const voices=new Set(game.people.filter(a=>a.hp && a.side && !a.hidden)
-    .sort((a,b)=>distance(a,game.p)-distance(b,game.p)).slice(0,14).map(voiceOf))
-  return [...voices].flatMap(name=>Object.values(barks[name]).flat())
-    .map(line=>takeOf(line)?.[0]).filter(id=>id!==undefined)
+  const near=game.people.filter(a=>a.hp && a.side && !a.hidden)
+    .sort((a,b)=>distance(a,game.p)-distance(b,game.p)).slice(0,14)
+  const hurt=[...new Set(near.map(throatOf))].flatMap(name=>Object.values(cries[name]??{}).flat()).map(([id])=>id)
+  return hurt.concat([...new Set(near.map(voiceOf))].flatMap(name=>Object.values(barks[name]).flat())
+    .map(line=>takeOf(line)?.[0]).filter(id=>id!==undefined))
 }
