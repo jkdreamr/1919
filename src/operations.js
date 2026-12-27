@@ -401,6 +401,31 @@ export class Operations {
     }
   }
 
+  // Friends never plug a doorway. Walk at one and he takes a step to the side.
+  makeWay(input,dt){
+    const {p,field}=this
+    if(!input.forward && !input.right) return
+    const yaw=p.yaw+Math.atan2(input.right,input.forward)
+    const vx=Math.sin(yaw),vd=Math.cos(yaw)
+    for(const a of this.people){
+      if(a.side<0 || !a.hp || a.hidden || a.seated || a.down || a.captive || a.carriedBy) continue
+      const dx=a.x-p.x,dd=a.d-p.d,ahead=dx*vx+dd*vd
+      if(ahead<.1 || ahead>1.35) continue
+      const lateral=dx*vd-dd*vx
+      if(Math.abs(lateral)>.88) continue
+      const prefer=Math.sign(lateral)||(a.seed%2?1:-1)
+      const side=[prefer,-prefer].find(s=>{
+        const x=a.x+vd*(s*.95-lateral),d=a.d-vx*(s*.95-lateral)
+        return field.open(x,d,.34) && field.visible(a,{x,d},.25,.25,.3)
+      })
+      const step=2.3*dt
+      if(side) field.move(a,vd*side*step,-vx*side*step)
+      // Nowhere to stand aside. Back out of the doorway ahead of the player.
+      else if(ahead<1) field.move(a,vx*step,vd*step)
+      a.walk=Math.max(a.walk||0,1.2)
+    }
+  }
+
   // --- One frame --------------------------------------------------------------
   enter(){
     const {game,beat}=this
@@ -421,6 +446,7 @@ export class Operations {
   update(dt,input){
     const {game}=this
     this.plan.always?.(this,dt,input)
+    this.makeWay(input,dt)
     for(const a of this.people) if(!a.side && a.hp && !a.hidden && a.path?.length && !a.post) this.stride(a,dt)
     for(const home of Object.values(this.homes)) home.update(dt)
     let suspicion=0

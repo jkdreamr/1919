@@ -1744,7 +1744,7 @@ export class Mission extends Chapter {
       if(!moving && this.queue.length) return
       if(this.objective.event==='door') this.emit('door')
       if(this.objective.event==='papers') this.event('papers',false)
-      if(this.objective.event==='statement'||this.objective.event==='rest'){
+      if(['door','statement','rest'].includes(this.objective.event)){
         this.kind=this.stowed
         this.statementAt=null
       }
