@@ -113,7 +113,8 @@ const hands=choices=>`(g,b)=>{
     plan.go=at
     plan.near=1.1
     plan.face={...at,y:.05}
-    plan.crouch=away(at)<2.2 && !(will.clumsy && facts.sign===1 && !ops.said('ruts') && (plan.go={x:6,d:27},1))
+    plan.crouch=away(at)<2.2
+    if(will.clumsy && facts.sign===1 && !ops.said('ruts')) Object.assign(plan,{go:{x:6,d:27},face:null,crouch:false})
     return false
   }
   if(event==='ditch'){

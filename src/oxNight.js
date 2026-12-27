@@ -965,15 +965,21 @@ const ride={
   },
   update(ops,dt,input){
     const {facts,p,game}=ops,ox=ops.ox,{state}=ox,r=facts.ride,rides=!facts.freed,lee=ops.who('lee'),him=ops.who('namil')
-    if(ops.thrown){
-      if(!ops.black) return false
+    if(ops.thrown===2){
       ops.thrown=0
-      const from=r.s>stopAt?stopAt:r.s>66?66:0
-      Object.assign(r,{s:from,o:0,v:1.5,grip:3,hit:hurdles.filter(h=>h.s<from).map(h=>h.s),falls:(r.falls??0)+1})
-      seat(ops,1)
       ops.unveil()
       ops.talk([D(['다시 타!','한 번만 더!','이번엔 내가 밀게!'][Math.min(2,r.falls-1)],['Back on!','Once more!','I’ll push this time!'][Math.min(2,r.falls-1)])],true)
       ops.save()
+      return false
+    }
+    if(ops.thrown){
+      if(!ops.black) return false
+      ops.thrown=2
+      const from=r.s>stopAt?stopAt:r.s>66?66:0
+      // After a couple of falls Dong-wook gets the idea and pushes from behind.
+      const falls=(r.falls??0)+1,spared=h=>falls>4 || falls>2 && h.kind!=='pole' && Math.round(h.s)%2
+      Object.assign(r,{s:from,o:0,v:1.5,grip:3,hit:hurdles.filter(h=>h.s<from || spared(h)).map(h=>h.s),falls})
+      seat(ops,1)
       return false
     }
     ops.aim(point(...Object.values(onRun(length)).slice(0,2)),'Home',facts.standing===1?'Get her moving':rides?'Hold on':'Hold on to her tail',facts.standing===1?'':rides?'A and D to lean  ·  C to duck':'A and D to swing  ·  E to shout “Duck!”')
@@ -1021,7 +1027,7 @@ const ride={
     seat(ops,dt)
     // Man-su has gone down by the short way, and nobody sees him arrive.
     const ahead=three(ops).includes('mansu') && ops.who('mansu')
-    if(ahead && r.s>20 && ahead.d>40 && !inView(game,ahead) && !inView(game,lookout)) put(ops,'mansu',.2,6.8,0)
+    if(ahead && r.s>20 && ahead.d>40 && !inView(game,ahead) && Math.cos(bearing(p,ahead)-p.yaw)<.2 && !inView(game,point(.2,6.8))) put(ops,'mansu',.2,6.8,0)
     shouts(ops,dt)
     chase(ops,dt)
     if(r.s<length-.4) return false
@@ -1379,11 +1385,6 @@ const home={
     const lee=ops.who('lee')
     Object.assign(lee,{carriedBy:null,walk:0})
     ops.glide(1.5,9.2,.8)
-    if(facts.freed){
-      const him=ops.who('namil')
-      Object.assign(him,{carriedBy:null,lift:0,seated:false})
-      goes(ops,'namil',[[2.4,7.4]],1)
-    }
     goes(ops,'lee',[[-1.6,9]],2)
     ops.save()
   },
@@ -1395,6 +1396,16 @@ const home={
   update(ops,dt){
     const {facts,p,game}=ops,ox=ops.ox,{state}=ox,went=outcome(ops),mansu=went.manSu==='home',kid=went.deokJae==='home'
     const [id]=coach(ops),him=ops.who(id)
+    // He slides off sideways, which is the only way he knows.
+    if(facts.freed && !facts.off){
+      const man=ops.who('namil'),t=Math.min(1,ops.elapsed('off',dt)/1.3)
+      Object.assign(man,{...ox.along(-.15,1.25*t),lift:.82*(1-t)})
+      if(t===1){
+        facts.off=1
+        Object.assign(man,{carriedBy:null,lift:0,seated:false})
+        goes(ops,'namil',[[2.4,7.4]],1)
+      }
+    }
     // Up on the hill they are looking for a bell that has stopped.
     for(const a of ops.people) if(a.side<0 && a.staged && !a.hidden){
       a.running=0

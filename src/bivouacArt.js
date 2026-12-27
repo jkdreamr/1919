@@ -135,7 +135,7 @@ export class OxCamp extends SetArt {
   prints(){
     const half=new T.CircleGeometry(1,9)
     half.rotateX(-Math.PI/2)
-    const mark=()=>new T.MeshBasicMaterial({color:0x0c0a08,transparent:true,opacity:.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
+    const mark=color=>new T.MeshBasicMaterial({color,transparent:true,opacity:.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
     const along=(path,step,put)=>{
       let n=0
       for(let i=1;i<path.length;i++){
@@ -143,8 +143,8 @@ export class OxCamp extends SetArt {
         for(let s=0;s<long;s+=step) put(ax+(bx-ax)*s/long,ad+(bd-ad)*s/long,yaw,n++)
       }
     }
-    const lay=(count,list)=>{
-      const mesh=new T.InstancedMesh(half,mark(),count),m=new T.Matrix4(),q=new T.Quaternion(),size=new T.Vector3(),flat=new T.Quaternion()
+    const lay=(count,color,list)=>{
+      const mesh=new T.InstancedMesh(half,mark(color),count),m=new T.Matrix4(),q=new T.Quaternion(),size=new T.Vector3(),flat=new T.Quaternion()
       let i=0
       const e=.12
       list((x,d,yaw,w,l)=>{
@@ -159,11 +159,12 @@ export class OxCamp extends SetArt {
       this.scene.add(mesh)
       return mesh
     }
-    this.hooves=lay(900,put=>along(hooves,.42,(x,d,yaw,n)=>{
+    // Hers go deep and hold water, and the water holds the moon.
+    this.hooves=lay(900,0x9db0c4,put=>along(hooves,.42,(x,d,yaw,n)=>{
       const side=(n%2?1:-1)*.17,u=x+side*Math.cos(yaw)+.05*Math.sin(n*3.1),v=d-side*Math.sin(yaw)
-      for(const s of [-1,1]) put(u+s*.034*Math.cos(yaw),v-s*.034*Math.sin(yaw),yaw+s*.12,.03,.066)
+      for(const s of [-1,1]) put(u+s*.034*Math.cos(yaw),v-s*.034*Math.sin(yaw),yaw+s*.12,.034,.078)
     }))
-    this.soles=lay(1400,put=>{
+    this.soles=lay(1400,0x0c0a08,put=>{
       for(let file=0;file<6;file++) along([[2+.5*file,15],[4+.6*file,27],[6+.6*file,44],[5+.6*file,62]],.7,(x,d,yaw,n)=>{
         const side=(n%2?1:-1)*.11
         put(x+side*Math.cos(yaw)+.1*Math.sin(n*7+file),d-side*Math.sin(yaw)+.12*Math.sin(n*5+file*3),yaw+.1*side,.045,.13)
@@ -234,7 +235,7 @@ export class OxCamp extends SetArt {
     const searching=['tracks','school'].includes(game.objective?.event)
     for(const mesh of [this.hooves,this.soles]){
       mesh.visible=searching
-      mesh.material.opacity+=((p.crouch>.5?.92:.42)-mesh.material.opacity)*(1-Math.exp(-dt*3))
+      mesh.material.opacity+=((mesh===this.hooves?p.crouch>.5?.7:.26:p.crouch>.5?.8:.4)-mesh.material.opacity)*(1-Math.exp(-dt*3))
     }
     const state=f.ox??game.ops?.ox?.state
     this.ox.root.visible=!!state
