@@ -449,6 +449,8 @@ export class Sunlight {
     light.airFill.value.set(...probe?[0,0,0]:[.045,.053,.07])
   }
   release(){
+    this.blank?.depthTexture.dispose()
+    this.blank?.dispose()
     this.far.shadow.map?.depthTexture?.dispose()
     this.far.shadow.map?.dispose()
     this.cover.shadow.map?.depthTexture?.dispose()
