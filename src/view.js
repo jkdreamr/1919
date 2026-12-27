@@ -544,7 +544,7 @@ export class View {
     this.tint=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
     spray.setAttribute('color',this.tint.setUsage(T.DynamicDrawUsage))
     this.drops=new T.InstancedMesh(spray,new T.MeshBasicMaterial({...stainMaterial,vertexColors:true}),capacity)
-    this.dropColors=[new T.Color(0x6d0406),new T.Color(0xb8120b)]
+    this.dropColors=[new T.Color(0x3a0303),new T.Color(0x5c0705)]
     this.strawColors=[new T.Color(0xc9a95d),new T.Color(0xa27f3f)]
     for(const mesh of [this.pools,this.drops]){
       mesh.count=0
