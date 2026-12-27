@@ -370,7 +370,7 @@ export function fallBack(game,a,dt){
   }
   if(clock<(m.lookAt??0)) return
   m.lookAt=clock+.35
-  m.unseen=distance(a,p)<25 || inView(game,a)?0:(m.unseen||0)+1
+  m.unseen=distance(a,p)<25 || inView(game,a) || a.dragging && inView(game,a.dragging)?0:(m.unseen||0)+1
   if(m.unseen<3) return
   a.fled=a.hidden=true
   a.target=null
