@@ -174,10 +174,24 @@ export class Field {
     }
     throw Error('No navigable ground')
   }
+  // Rounding at a corner can put either endpoint across a wall.
+  reachableTiles(a){
+    const nearby=[]
+    for(let dx=-1;dx<=1;dx++) for(let dd=-1;dd<=1;dd++){
+      const candidate=point(Math.round(a.x)+dx,Math.round(a.d)+dd)
+      if(this.open(candidate.x,candidate.d,.39) && this.visible(a,candidate,.2,.2,.339)){
+        nearby.push(candidate)
+      }
+    }
+    return nearby.sort((u,v)=>distance(a,u)-distance(a,v))
+  }
   // Cache a flood from each moving destination for everyone following it.
   route(a,b) {
     if(this.visible(a,b,.25,.25,.339)) return b
-    const dest=this.nearest(Math.round(b.x),Math.round(b.d))
+    let dest=this.nearest(Math.round(b.x),Math.round(b.d))
+    if(this.open(b.x,b.d) && !this.visible(b,dest,.2,.2,.339)){
+      dest=this.reachableTiles(b)[0] ?? dest
+    }
     const key=(x,d)=>d*2048+x
     const goal=key(dest.x,dest.d)
     if(!this.grid.has(goal)){
@@ -187,17 +201,8 @@ export class Field {
     // Grow only the part of the reverse search needed by nearby walkers.
     const search=this.grid.get(goal)
     const {next,queue}=search
-    // Rounding at a stall corner can put the search origin on the other
-    // side of the stall. Expand to a tile the walker can actually reach.
-    const nearby=[]
-    for(let dx=-1;dx<=1;dx++) for(let dd=-1;dd<=1;dd++){
-      const candidate=point(Math.round(a.x)+dx,Math.round(a.d)+dd)
-      if(this.open(candidate.x,candidate.d,.39) && this.visible(a,candidate,.2,.2,.339)){
-        nearby.push(candidate)
-      }
-    }
+    const nearby=this.reachableTiles(a)
     if(!nearby.length) return a
-    nearby.sort((u,v)=>distance(a,u)-distance(a,v))
     const origin=nearby[0]
     const start=key(origin.x,origin.d)
     // A stranded walker must not flood the entire square kilometre in one frame.

@@ -48,6 +48,10 @@ function walk(from,to){
   assert(distance(a,to)<=.6,`stuck at ${a.x.toFixed(1)},${a.d.toFixed(1)} going to ${to.x},${to.d}`)
   return travelled
 }
+// On the east withdrawal the rounded goal is inside a boulder. The first
+// open tile is on its far side, outside reach of the wounded fighter.
+walk(at([20,57]),at([21.334,55.55]))
+
 const {forest,messenger,command,ridge,lane,stream,injured,aid,ford,draw,crossing}=places
 const legs=[[forest,messenger],[messenger,command],[command,ridge],[command,lane],[command,stream],
   [ridge,injured],[lane,aid],[stream,ford],[injured,draw],[aid,draw],[ford,crossing],[draw,crossing],
