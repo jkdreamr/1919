@@ -284,6 +284,11 @@ export class Company {
     this.game.resultUntil=this.game.clock+seconds
   }
   // Called with the crackdown, before anyone has reached shelter.
+  shelterRescued(i,restore){
+    const {game}=this
+    if(i===fallers[0].i) game.seekShelter(game.crowd[i],-2.25,28.35,restore)
+    else game.shelterMarcher(i,restore)
+  }
   scatter(restore){
     const {game}=this
     this.release()
@@ -295,7 +300,7 @@ export class Company {
     for(const {i,x,d,yaw} of fallers){
       const a=game.crowd[i]
       if(this.helped.has(i)){
-        game.shelterMarcher(i,restore)
+        this.shelterRescued(i,restore)
         continue
       }
       a.wave=0
@@ -358,8 +363,7 @@ export class Company {
     person.yaw+=clamp(wrap(bearing(person,game.p)-person.yaw),-dt*5,dt*5)
     if(person.down) return
     this.rising=null
-    if(rising.i===fallers[0].i) game.seekShelter(person,-2.25,28.35,false)
-    else game.shelterMarcher(rising.i,false)
+    this.shelterRescued(rising.i,false)
   }
   // Min-jae calls out and an officer pulls him away. Holding on slows them
   // for a moment. It cannot change what happens.

@@ -76,6 +76,7 @@ for(const hz of [24,60,120]){
   const again=open(1,save)
   assert.deepEqual(again.company.fallen.map(a=>again.crowd.indexOf(a)),[32])
   assert.ok(again.crowd[31].hp && !again.crowd[31].down)
+  assert.ok(distance(again.crowd[31],again.tags.printer)<1.8)
   Object.assign(rescue.p,{x:chest(him).x,d:chest(him).d-1})
   face(rescue,chest(him))
   run(rescue,hz,.9,{...idle,interact:true})
