@@ -113,12 +113,59 @@ Object.assign(builders,{
     face.position.set(0,.66,.0325)
     return {extra:[face]}
   },
+  // As many of them as go under one arm.
+  armful(s){
+    for(const [i,[y,z,turn]] of [[0,0,.03],[.066,.012,-.05],[.034,.068,.06]].entries())
+      s.box(.86,.062,.062,x=>x>.33?0xd9c08d:sin(x*17+i)>.4?0xa67f51:0xb78f5e,0,y,z,0,turn)
+    return {grip:[0,.03,.03]}
+  },
+  // Three legs and a brass telescope.
+  transit(s){
+    for(let i=0;i<3;i++){
+      const a=i*2*PI/3+.4
+      s.rod([.05*cos(a),1.24,.05*sin(a)],[.46*cos(a),0,.46*sin(a)],.019,0x7c5a3a,.016,8)
+    }
+    s.turned([[0,1.23],[.075,1.23],[.078,1.26],[.05,1.275],[.05,1.33],[0,1.34]],0x2f2b27,20)
+    s.box(.09,.1,.05,0x8d7337,0,1.385,0)
+    s.rod([0,1.43,-.13],[0,1.445,.17],.021,0xa3853f,.017,14)
+    return {}
+  },
+  // One sheet on a line between two houses, or on the ground with a boot in it.
+  sheet(s,{w=3,down}){
+    if(!down) s.rope([[-w/2-.25,2.16,0],[0,2.05,0],[w/2+.25,2.16,0]],.008,0x8d7c5e)
+    const cloth=new T.PlaneGeometry(down?1.7:w-.2,down?1.3:1.16,36,16),{position}=cloth.attributes
+    for(let i=0;i<position.count;i++){
+      const x=position.getX(i),y=position.getY(i)
+      if(down) position.setXYZ(i,x+.1*sin(y*5),.03+.09*Math.max(0,sin(x*7+y*3)*cos(y*6-x*2))+.03*sin(x*17+y*13)**2,y*.8+.07*sin(x*6))
+      else position.setXYZ(i,x,y+1.47-.1*(1-(2*x/w)**2),(.045*sin(x*6.1)+.02*sin(x*13+1))*(.35-y))
+    }
+    cloth.computeVertexNormals()
+    const mesh=new T.Mesh(cloth,new T.MeshStandardMaterial({color:0xe7e1d0,roughness:.95,side:T.DoubleSide}))
+    mesh.castShadow=mesh.receiveShadow=true
+    return {extra:[mesh]}
+  },
   hole(s){
     s.turned([[0,-.02],[.055,-.02],[.075,.012],[.12,.02],[.16,.002]],(x,y)=>y<0?0x1c1613:0x5d452f,18)
     return {}
   },
   // One of the three shapes Eun-ji calls a mouth, a man standing and a man sitting down.
-  jamo(s,{text='ㅁ'}){
+  // On a wall, or as big as a threshing mat and drawn in lime on the grass.
+  jamo(s,{text='ㅁ',big}){
+    if(big){
+      const lime=mark(512,512,3.1,3.1,ctx=>{
+        for(let i=0;i<5;i++){
+          ctx.globalAlpha=.34
+          strokes(ctx,jamo[text],70+i*2.6*(i%2?1:-1),64+i*2,372,30-i*3)
+        }
+        ctx.globalCompositeOperation='destination-out'
+        for(let i=0;i<900;i++){
+          ctx.globalAlpha=.2+.5*((i*37%100)/100)
+          ctx.fillRect(i*193%512,i*317%512,1+i%5,1+i%4)
+        }
+      },'#f4efe0')
+      lime.geometry.rotateX(-PI/2)
+      return {extra:[lime]}
+    }
     return {extra:[mark(256,256,.46,.46,ctx=>{
       ctx.globalAlpha=.92
       strokes(ctx,jamo[text],34,30,188,17)

@@ -172,10 +172,9 @@ function fenceBinding(scene){
   binding.position.set(fencePost.x,.748,-fencePost.d)
   scene.add(binding)
   return game=>{
-    const tying=game.objective?.event==='fence'
-    const knot=game.ops?.facts.knot??3
+    const knot=game.ops?.facts.knot??3,tying=game.at('fence') && knot<3
     const progress=tying?Math.min(1,(knot+(knot<3?game.helpTime||0:0))/3):1
-    binding.visible=tying||game.past('fence')||game.menuBackdrop
+    binding.visible=tying?progress>0:game.past('stakes')||game.menuBackdrop
     binding.children.forEach((wrap,i)=>{
       wrap.visible=progress*6>i
       wrap.scale.setScalar(1+.26*clamp(i+1-progress*6,0,1))
@@ -1354,10 +1353,8 @@ export class View {
       const delta=looking?state.yaw-bearing(a,focus):scan-state.gait.bank*2.5
       const arc=acting?.focus?1.04:.72
       const lookYaw=acting?.listening?-.99:clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-arc,arc)
-      const breakfast=game.index===0 && !game.menuBackdrop &&
-        (a===game.tags.mother && !game.past('walk') || a===game.tags.sister && !game.past('meal'))
       const supper=game.complete && game.objective?.event==='rest' && (a===game.tags.lee||a===game.tags.mentor) && !a.dest
-      const eating=!!(breakfast||supper||a.eating)
+      const eating=!!(supper||a.eating)
       const eyeLevel=(['sister','child'].includes(a.role)?1.13:1.54)-(eating?seatedDrop(a):0)
       const tracking=a.hp && (a.target===p || a.pursuing && a.seesPlayer || a.fire && a.shotTarget?.part)
       let lookPitch=0
@@ -1459,15 +1456,6 @@ export class View {
         }
       }
       if(farewell && a.hp) eyeTarget=this.camera.position
-      let copy=0
-      if(a===game.tags.friend && game.objective?.event==='papers' && game.complete){
-        copy=T.MathUtils.smoothstep(game.interactionTime,0,.45)
-      }else if(a===game.tags.friend && game.receivedAt!=null){
-        copy=1-T.MathUtils.smoothstep(game.clock-game.receivedAt,0,.32)
-      }else if(game.handoff?.person===a){
-        const elapsed=game.clock-game.handoff.at
-        copy=T.MathUtils.smoothstep(elapsed,.19,.53)*(1-T.MathUtils.smoothstep(elapsed,.65,1))
-      }
       // With his weight on two others his feet only brush the ground.
       obj.userData.pose({time:t,walk:state.walk*(grasp?.between?1-.5*grasp.carried:1),pace:state.pace,gait:state.gait,aim:state.aim,fire:a.fire,down:state.down,
         reload:loading?action:0,cycleBolt:loading?0:action,
@@ -1483,8 +1471,7 @@ export class View {
         speechPose:talking?game.speechPose:null,
         eyeTarget,
         acting,lookYaw,lookPitch,listening:acting?!talking:!!partner&&!a.chatter&&(!a.ambient||partner===a.neighbor),speaking:talking||!!a.chatter,
-        mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,copy,
-        holdingPaper:a===game.tags.friend?game.receivedAt==null:a.copy,copyDepth:clamp(range-.64,.22,.51),
+        mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,
         carryingFlag:!!flag && game.panic===undefined && a.hp>0,
         knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,
         accept,offeredHand:offer,touching:contact||arrest,unarmed:!!a.unarmed,
@@ -1634,7 +1621,7 @@ export class View {
   held(game,t){
     const {p}=game
     const event=game.objective?.event
-    const meal=game.complete && (event==='rest'||game.index===0&&event==='meal')
+    const meal=game.complete && (event==='rest')
     let kind=game.kind
     const wanted=game.held && (game.held.kind??game.held)
     if(wanted) kind=holdOf(wanted)?game.kind:wanted
@@ -1648,7 +1635,6 @@ export class View {
     else if(game.refuge && game.clock-game.offeredAt<1.7) kind='assist'
     else if(game.treating) kind='aid'
     else if(game.hold) kind=event
-    else if(game.carrying || event==='papers' && game.complete) kind='papers'
     else if(game.marching) kind='flag'
     else if(game.lesson) kind='slate'
     // A story prop takes both hands. The rifle comes back once it is put away.
@@ -1889,7 +1875,7 @@ export class View {
       })
     }
     if(kind==='statement') action=game.clock-game.statementAt
-    const pass=game.signalTime|| (game.handoff?Math.min(1,game.clock-game.handoff.at):0)
+    const pass=game.signalTime
     let dressing
     if(kind==='aid' && game.treating){
       const actor=this.actors.get(game.treating)?.obj
@@ -1918,23 +1904,10 @@ export class View {
       knot.x=clamp(knot.x,-.5,.5)
       knot.y=clamp(knot.y,-.48,.38)
     }
-    // Show the printed side during the hidden opening pass. Pocketed
-    // papers skip both the print shader and its canvas upload.
-    let received=game.receivedAt==null?null:game.clock-game.receivedAt
-    let transfer
-    if(kind==='papers' && !this.warmBattle){
-      if(game.objective?.event==='papers' && game.complete) received=-game.wait
-      if(game.handoff || received!=null && received<.34){
-        const person=game.handoff?.person ?? game.tags.friend
-        const sheet=this.actors.get(person)?.obj.userData.leaflet
-        if(sheet) transfer=this.camera.worldToLocal(sheet.getWorldPosition(this.transfer??=new T.Vector3()))
-      }
-    }
     model.userData.pose({
-      knot,transfer,received:this.warmBattle && kind==='papers'?0:received,
+      knot,received:this.warmBattle && kind==='papers'?0:null,
       time:t,action,grips,pass,dressing,companion:this.companion,
       zoom,clasp:this.clasp,knock:game.knockMotion,lesson,kneelSide:game.farewellSide,
-      breakfast:game.atBreakfast,sharing:game.atBreakfast && game.shareAt!=null?game.clock-game.shareAt:0,
       unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),
       lift:model.userData.show?pose.lift:game.flagLift||game.signalTime||0,walk:pose.walk,crouch:p.crouch,aim:p.aim,
       fire:p.fire,reload:pose.reload,sprint:p.sprint,swap:pose.swap,
@@ -1969,7 +1942,7 @@ export class View {
   // with somebody who is talking, or looking along a rifle.
   settled(game,dt){
     const {p}=game
-    const listening=game.queue?.length && game.speaker && !game.fighting && (game.atBreakfast || game.sit || p.y<1.25 && !p.crouch)
+    const listening=game.queue?.length && game.speaker && !game.fighting && (game.sit || p.y<1.25 && !p.crouch)
     this.intent??=0
     this.intent+=(Number(!!listening)-this.intent)*(1-Math.exp(-dt*1.6))
     return this.intent
@@ -1999,7 +1972,7 @@ export class View {
     const roll=(.006*Math.sin(p.pace)*pose.walk-.016*p.lean+.009*pose.lateral+.092*pose.slide)*sway
     const event=game.complete && game.objective?.event
     const helping=game.treating
-    const tying=game.helpTime>0 && game.objective?.event==='fence'
+    const tying=game.helpTime>0 && game.at?.('fence') && game.action?.at===fencePost
     this.binding?.(game)
     const lifting=game.company?.lift?.person
     if(lifting && motion){
@@ -2026,7 +1999,7 @@ export class View {
     }
     // Work near the ground is done on the knees, looking at the hands.
     const work=game.ops?.active && game.action?.kneel!=null?game.action:null
-    const low=!!work||event==='meal'||event==='rest'||event==='goodbye'||!!lifting
+    const low=!!work||event==='rest'||event==='goodbye'||!!lifting
     this.kneel+=(Number(low)-this.kneel)*(1-Math.exp(-dt*3))
     c.position.set(p.x,p.y+bob-.068*pose.landing*sway-.52*this.kneel*motion*(1-p.crouch),-p.d)
     if(work && motion){
@@ -2059,7 +2032,7 @@ export class View {
       p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
       p.pitch+=(Math.atan2(.28-c.position.y,Math.max(.25,distance(p,focus)-.2*lean))-p.pitch)*ease
     }
-    if(motion && (game.atBreakfast && game.interactionTime<.52 || event==='rest'&&game.wait>0)){
+    if(motion && event==='rest'&&game.wait>0){
       const focus=event==='rest'?{x:-2,d:39.2}:{x:-.64,d:1.6}
       const angle=bearing(p,focus)-p.yaw
       const ease=1-Math.exp(-dt*5)
@@ -2145,10 +2118,8 @@ export class View {
     // Draw underneath the first world frame so the flag and hands compile
     // during loading without appearing before the player collects them.
     if(this.warmBattle && this.index===0){
-      if(!game.stage) this.drawHands('meal',game,t)
       if(!game.past('fence')) this.drawHands('fence',game,t)
-      if(!game.past('patrol')) this.drawHands('slate',game,t,blankSlate)
-      if(!game.carrying) this.drawHands('papers',game,t)
+      if(!game.past('letter')) this.drawHands('slate',game,t,blankSlate),this.drawHands('papers',game,t)
     }
     if(!menu && game.company && !this.models.company) this.drawHands('company',game,t)
     if(!menu && game.crowd?.length && game.stage===0 && !this.models.flag){

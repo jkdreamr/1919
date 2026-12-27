@@ -32,7 +32,8 @@ const buyers=[
     J('… 할머니, 댁에 가세요.','…Grandmother, go home.'),
     G('표를 줘 놓고 가라는 놈이 어디 있어.','Who hands out a ticket and sends you home?')
   ]:[
-    G('어제 네가 읽어 준 그거지. 모이면 잡아간다던.','This is about that notice you read me. Gather, and they arrest you.'),
+    game.deeds.has('notice')?G('어제 네가 읽어 준 그거지. 모이면 잡아간다던.','This is about that notice you read me. Gather, and they arrest you.'):
+      G('셋만 모여도 잡아간다며?','They say if even three people gather, they get arrested.'),
     J('네.','Yes.'),
     G('그럼 모여야겠네.','Then we’d better gather.')
   ]},
@@ -58,15 +59,15 @@ const buyers=[
     line('Student')('여기 번져서 안 보여.','It’s smudged here. I can’t read it.'),
     J('… 외우세요.','…Learn it by heart.')
   ]},
-  {id:'cloth',x:2.8,d:-10.3,yaw:-1.8,say:()=>[
-    line('Cloth seller')('옷감 일찍 걷었어. 봐, 텅 비었지.','I packed up early. Look, not a yard left.'),
-    J('저 때문에요?','Because of me?'),
-    line('Cloth seller')('네가 읽는다며.','You said somebody would read.')
+  {id:'cloth',seller:true,x:2.8,d:-10.3,yaw:-1.8,say:()=>[
+    line('Cloth seller')('난 글 몰라. 뭐라고 써 있어?','I can’t read. What does it say?'),
+    J('이따 누가 큰 소리로 읽을 거예요.','Somebody’s going to read it out loud, later on.'),
+    line('Cloth seller')('그럼 옷감 일찍 걷어야겠네.','Then I’ll pack up early.')
   ]},
-  {id:'rice',x:-2.7,d:-16.2,yaw:1.5,say:()=>[
-    line('Rice seller')('걸리면 어떻게 되는지 알아봤어?','Did you find out what they do if they catch me?'),
-    J('… 아니요.','…No.'),
-    line('Rice seller')('나도 안 물어봤다.','I didn’t ask, either.')
+  {id:'rice',seller:true,x:-2.7,d:-16.2,yaw:1.5,say:()=>[
+    line('Rice seller')('이거 갖고 있다 걸리면 어떻게 돼?','What happens if they catch me with this?'),
+    J('… 모르겠어요.','…I don’t know.'),
+    line('Rice seller')('모른다는 장사꾼은 네가 처음이다. 줘 봐.','First salesman who ever admitted it. Give it here.')
   ]}
 ]
 // His walk down the stalls and back. He looks where he is going.
@@ -189,7 +190,7 @@ const beats={...streets,
         const a=ops.who(b.id)
         if(!ops.offer('hand'+b.id,a,'Pass a handbill',{reach:2,front:-.1,height:1.1})) continue
         facts.given.push(b.id)
-        a.copy=true
+        if(b.seller) game.invited.add(b.id)
         game.emit('paper',a)
         // A hand that brushes past is nothing. Two people standing are a meeting.
         const caught=sees(ops,taesik,p,p.speed>1.6?4.2:15)
