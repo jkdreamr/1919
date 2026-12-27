@@ -294,10 +294,14 @@ export const knot={
   update(ops,dt,input){
     const now=ops.facts.at?.knot??0
     // Up it goes on the third knock, and he straightens with it.
+    ops.game.field.things.get('willowGate').sags=now<3
     if(now>0 && now<4) (ops.seat??={...under}).eye=now<3?under.eye:1.55
     return steps(ops,'knot',hanging,dt,input)
   },
-  leave(ops){ops.seat=null}
+  leave(ops){
+    ops.seat=null
+    ops.game.field.things.get('willowGate').sags=false
+  }
 }
 
 // ---- Eighteen: the register ------------------------------------------------------------------

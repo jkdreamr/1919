@@ -272,11 +272,21 @@ export class PropArt {
       const target=thing.state==='open'||thing.state==='broken'?1:0
       // A door already open when the chapter loads doesn't swing on screen.
       item.open=item.open==null||game.clock<.1?target:item.open+(target-item.open)*(1-Math.exp(-dt*(thing.look==='double'?2.4:5)))
+      // Off its hinge, one leaf stands lower and leans. It hops as it goes home.
+      const down=thing.sags?1:0
+      item.sag??=down
+      item.hop=(item.hop??0)+((down-item.sag)*150-(item.hop??0)*11)*Math.min(dt,.03)
+      item.sag+=item.hop*Math.min(dt,.03)
       for(const hinge of item.leaves){
         hinge.visible=near && !(item.look.slides && item.open>.5)
         const {side,rest}=hinge.userData
         const swing=(thing.turns??1)*item.look.swing*item.open
         hinge.rotation.set(0,rest+(thing.look==='cell'?(thing.x>0?-swing:swing):side*-swing),0)
+        if(side<0){
+          hinge.position.y=-.17*item.sag
+          hinge.rotateZ(.045*item.sag)
+          hinge.rotateX(-.05*item.sag)
+        }
         if(item.look.aside){
           // Pulled out and left leaning against the wall beside the hole.
           hinge.position.set(thing.x-.42*item.open,0,-(thing.d-Math.max(thing.w,thing.l)/2)+1.7*item.open)

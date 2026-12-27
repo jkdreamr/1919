@@ -5,12 +5,14 @@
 //     [--settle=4] [--size=960x540] [--quality=0..3] [--seed=1] [--hurry] [--url=…] [--save=file.json] [--limit=2700] [--clean]
 //
 // --clean leaves out everything written on the screen.
+// --video=file.mp4 takes every second frame instead, uncut from --from to --to or --limit. Silent. Needs ffmpeg.
 // --bodies takes no pictures. It only looks for people whose pose isn't a number, who would be missing a part.
 // --minds writes over everybody's head what he wants, why, and what is in his way.
 // 'raid' is The Stolen Orders from Front Lines and 'road' the opening of a new game, with --way=wall|yard|carry and --side=west|east.
 // 'f0' to 'f4' are the five Front Lines battles. Their scenes are called crossing0, crossing1 and so on.
 // --stage opens the chapter at that number. --from skips drawing (not playing) until that scene. --at counts seconds from there.
 import {build as bundle} from 'esbuild'
+import {spawn} from 'node:child_process'
 import {mkdirSync,readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {open} from './browser.mjs'
@@ -24,6 +26,8 @@ const [width,height]=option('size','960x540').split('x').map(Number)
 const quality=+option('quality',2),every=+option('every',20),at=option('at')?.split(',').map(Number)
 const settle=+option('settle',4),hurry=!!option('hurry',false),limit=+option('limit',2700)
 const index=isNaN(part)?part:+part
+const video=option('video'),reel=video && spawn('ffmpeg',['-y','-loglevel','error','-f','image2pipe','-framerate','15','-c:v','mjpeg','-i','-',
+  '-c:v','libx264','-crf','23','-pix_fmt','yuv420p','-movflags','+faststart',video],{stdio:['pipe','inherit','inherit']})
 mkdirSync(folder,{recursive:true})
 
 // The hands that play each chapter in the tests, rolled up for the page.
@@ -52,6 +56,7 @@ const save=option('save')?JSON.parse(readFileSync(option('save'),'utf8')):
 const s=await open({url:option('url','http://localhost:5173/'),width,height,seed:+option('seed',1),
   storage:isNaN(index)?{}:{save,checkpoint:save},settings:{quality:Math.min(2,quality),ultra:quality===3,scale:1,difficulty:'resistance'}})
 const shots=[],broken=new Set()
+let frames=0
 try{
   for(const button of {raid:['fronts','raid','launchRaid'],road:['new']}[index]??(/^f\d$/.test(index)?['fronts','deploy'+index[1]]:['continue'])) await s.click(button)
   await s.ready()
@@ -120,7 +125,8 @@ try{
   },{index,seed:+option('seed',1),hurry,way:option('way','wall'),side:option('side','west')})
   let time=0,from=option('from')?null:0,next=from===null?Infinity:at?at.shift():2,deaths=0,last=''
   while(time<limit){
-    const info=await s.page.evaluate(async batches=>{
+    const rolling=!!video && from!==null
+    const info=await s.page.evaluate(async ({batches,rolling,think})=>{
       const v=window.visit
       let info
       for(let n=0;n<batches;n++){
@@ -131,9 +137,10 @@ try{
         // Here the game runs faster than its loudspeakers. No line waits for them.
         if(v.game!==game || !v.deaf) v.deaf=Object.defineProperty(game,'playingLine',{get:()=>null,set(){},configurable:true})
         v.game=game
-        v.brain.plan=v.decide()
-        for(let i=0;i<6;i++){
+        if(think) v.brain.plan=v.decide()
+        for(let i=0;i<(rolling?2:6);i++){
           window.play.drive(game,options,1/30)
+          window.play.draw=rolling && i===1
           window.play.step()
           v.time+=1/30
           await v.heed?.()
@@ -141,8 +148,8 @@ try{
         info.took=n+1
       }
       return info
-    },from===null?20:Math.max(1,Math.min(20,Math.round((next-time+from)/.2))))
-    time+=(info.took??0)*.2
+    },{batches:rolling?1:from===null?20:Math.max(1,Math.min(20,Math.round((next-time+from)/.2))),rolling,think:!rolling || frames%3===0})
+    time+=(info.took??0)*(rolling?1/15:.2)
     if(info.event!==last) console.log(time.toFixed(0).padStart(5),info.event),last=info.event
     if(info.done || info.mode==='memorial') break
     if(info.mode!=='play' || info.hp<=0){
@@ -159,6 +166,11 @@ try{
     }
     if(from===null && info.event===option('from')) from=time,next=at?at.shift():1
     if(option('to') && info.event===option('to')) break
+    if(rolling){
+      reel.stdin.write(await s.page.screenshot({type:'jpeg',quality:92,timeout:60000}))
+      if(++frames%150===0) console.log('     ',(frames/15).toFixed(0)+' s of film',info.event,'hp',Math.round(info.hp))
+      continue
+    }
     if(from===null || time-from<next) continue
     const name=String(Math.round(time)).padStart(4,'0')+'-'+info.event+'.png'
     // A few frames, so that everything that eases or accumulates has settled.
@@ -182,4 +194,5 @@ try{
   console.log(part,'played',(time/60).toFixed(1)+' min,',deaths,'deaths,',shots.length,'pictures')
 }catch(e){console.log('failed',String(e).slice(0,600))}
 if(s.errors.length) console.log(s.errors.slice(0,6))
+if(reel) await new Promise(done=>{reel.on('close',done);reel.stdin.end()})
 await s.close()
