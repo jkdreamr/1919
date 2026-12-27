@@ -1254,7 +1254,7 @@ export class Art {
       const fill=new T.DirectionalLight(0xbdd1ec,.27)
       fill.position.set(3,3,5)
       scene.add(dome,fill)
-    }
+    }else scene.add(this.ambient=new T.AmbientLight(0xf0e2d0,0))
     this.quality=quality
     // Low and the first-person hands read the chapter grade from here.
     scene.userData.air={clock:0,look:index,evening:false,night:0,dawn:0,sunlight:1}
@@ -2132,6 +2132,10 @@ export class Art {
     const coords=Float32Array.from({length:count*3},(_,j)=>(this.rng()-.5)*(j%3===1?15:39))
     points.setAttribute('position',new T.BufferAttribute(coords,3))
     this.dust=new T.Points(points,new T.PointsMaterial({size:this.index===6?.075:.044,map:this.tex.glow,transparent:true,opacity:.83,depthWrite:false,color:this.index>=5?0xc6d8e8:0xffeda6}))
+    // A mote right in front of the eye is still a mote, and not a lamp.
+    this.dust.material.onBeforeCompile=shader=>{
+      shader.vertexShader=shader.vertexShader.replace('#include <logdepthbuf_vertex>','gl_PointSize=min(gl_PointSize,scale*.013);\n#include <logdepthbuf_vertex>')
+    }
     this.scene.add(this.dust)
     if(charred){
       this.dust.visible=false

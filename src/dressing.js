@@ -1,5 +1,5 @@
-import {desk,press,signs} from './places.js'
-import {bedroom,jar,pages,parcel,pressLamp,shoes,slate,stack,stakeRow,stakes,toolbox,tree,basin,board} from './village.js'
+import {bench,desk,press,signs} from './places.js'
+import {basin,bedroom,board,jar,letters,pages,parcel,pressLamp,shoes,stack,stakeRow,stakes,toolbox,transit,tree,washing} from './village.js'
 import {ledger,typeCase} from './marketDay.js'
 import {flagTable} from './marketStreets.js'
 import {ajar} from './flight.js'
@@ -12,35 +12,43 @@ const upright={pitch:0}
 function* home(ops){
   const {facts,game}=ops,{deeds}=game,past=event=>game.past(event)
   const {hour}=facts,dark=hour==='night'||hour==='dawn'
-  const pulled=facts.pulled??[],shut=facts.shut??[]
-  for(const [i,{x,d}] of stakes.entries()){
-    const out=pulled.includes(i)||past('stakes')
-    if(!out) yield ['stake'+i,{kind:'stake',number:i,x,d,yaw:PI-.5+.3*sin(i*3),roll:.05*sin(i*5)}]
-    else if(!shut.includes(i) && !past('tread')) yield ['hole'+i,{kind:'hole',x,d}]
+  const pulled=facts.pulled??[]
+  if(!past('class')){
+    for(const [i,{x,d}] of stakes.entries()){
+      if(!pulled.includes(i) && !past('stakes')) yield ['stake'+i,{kind:'stake',number:i,x,d,yaw:PI-.5+.3*sin(i*3),roll:.05*sin(i*5)}]
+      else yield ['hole'+i,{kind:'hole',x,d}]
+    }
+    yield ['transit',{kind:'transit',...transit,yaw:-1.9}]
   }
-  // They end up in Father's fence, numbers and all.
-  const set=past('mend')?6:game.at('mend')?Math.ceil(facts.struck/2)+.001:0
-  for(const [i,{x,d}] of stakeRow.entries()) if(i<set) yield ['post'+i,{kind:'stake',number:i,x,d,yaw:PI/2,y:past('mend')||facts.struck>=i*2+2?.06:.2}]
+  // What she let fall on the way, until somebody picks it up.
+  if(game.at('stakes')) for(const drop of facts.drops??[]) if(!drop.got && !drop.taken) yield ['drop'+drop.number,{kind:'stake',number:drop.number,x:drop.x,d:drop.d,y:.035,yaw:drop.yaw,pitch:PI/2}]
+  // The rest stand in Father's own fence, first tied in and then driven in.
+  const some=6-(facts.drops??[]).filter(drop=>!drop.got).length,row=game.at('fence')?facts.hid:past('fence')
+  if(row && !past('home') || game.at('mend') || past('mend')) for(const [i,{x,d}] of stakeRow.entries()) if(i<some){
+    const fell=facts.fell && i===2 && !past('home')
+    yield ['post'+i+(row>1||row===true),{kind:'stake',number:i,x:x+(fell?.75:0),d,yaw:row===1?PI/2:-PI/2,...fell?{y:.035,pitch:PI/2,yaw:1.1}:{y:past('mend')||game.at('mend')&&facts.struck>=i*2+2?.06:.2,roll:past('mend')?0:.05*sin(i*4)}}]
+  }
   if(game.at('mend')) yield ['toolbox'+(facts.mend?1:0),{kind:'toolbox',open:!!facts.mend,...toolbox,yaw:.4}]
-  if(!dark && !past('press')){
+  if(!dark && !past('letter')){
     for(const {letter,x,d} of signs) yield ['sign'+letter,{kind:'jamo',text:letter,x,d:d+.135,y:1.3,yaw:0}]
-    const text=facts.wrote===2||past('class')?'순덕':facts.wrote?'순떡':''
-    yield ['slate'+text,{kind:'slate',text,...slate,y:.02,yaw:PI+.2}]
-    if(facts.lunch && !past('letter')) yield ['lunch',{kind:'parcel',x:22.5,d:24.05,yaw:.5}]
+    if(!past('class')) for(const {letter,x,d} of letters) if(!(facts.rubbed??[]).includes(letter)) yield ['big'+letter,{kind:'jamo',big:true,text:letter,x,d,y:.03,yaw:0}]
+    if(facts.lunch) yield ['lunch',{kind:'parcel',x:23.6,d:28.6,yaw:.5}]
     if(!deeds.has('kite')) yield ['kite',{kind:'kite',x:tree.x+.2,d:tree.d-.35,y:2.75,yaw:PI-.5,pitch:-.9,roll:.35}]
     else yield ['kiteUp',{kind:'kite',x:27,d:36,y:9,yaw:PI,pitch:-.6,flying:true}]
     yield ['notice'+(facts.torn?1:0),{kind:'notice',torn:!!facts.torn,x:board.x+.62,d:board.d,yaw:-PI/2}]
+    yield ['washing'+(facts.sheet==='down'),{kind:'sheet',down:facts.sheet==='down',w:washing.w,x:washing.x,d:washing.d,yaw:PI/2}]
   }
-  if(game.at('letter')||game.at('patrol')) for(const [i,{x,d}] of pages.entries())
+  if(game.at('letter')) for(const [i,{x,d}] of pages.entries())
     yield ['page'+i,{kind:'letter',text:i?'돈은 못 보냅니다 찾지 마세요':'어머니 저는 강 건너는 일을 합니다',x,d,y:.965,yaw:PI/2+.12*(i?1:-1)}]
   // The print shop.
   if(!past('hush')||hour==='dusk'){
-    const hid=facts.hid??[],hanging=past('press')?0:2*(facts.sheets??0)
+    const hid=Array.isArray(facts.hid)?facts.hid:[],hanging=past('press')?0:Math.min(16,facts.sheets??0)
     if(hanging) yield ['drying'+hanging,{kind:'drying',count:hanging,x:press.x+1.1,d:press.d+1.3,y:2.15,yaw:PI/2}]
     if(past('press') && !hid.includes('paper')) yield ['pile',{kind:'pile',count:40,...stack,y:.82,yaw:.2}]
     yield ['shopLamp',{kind:'lamp',...pressLamp,scale:3.4}]
     if(facts.lamp===1 && dark!==(hour==='dusk')) yield ['shopFlame',{kind:'flame',...pressLamp,scale:3.4}]
     yield ['jar',{kind:'jar',...jar,size:1.5}]
+    if(game.at('press') && facts.print>1) yield ['bed'+facts.sheets,{kind:'handbill',x:bench.x+.02*sin(facts.sheets*3),d:bench.d,y:.945,yaw:PI/2+.04*sin(facts.sheets*5)}]
     if(hid.includes('press')) yield ['cover',{kind:'cover',x:press.x-.2,d:press.d+.5,y:1.42}]
   }
   if(facts.lamp===2||facts.lamp===3||hour==='dawn'){
@@ -52,8 +60,8 @@ function* home(ops){
   if(facts.tally && dark) yield ['tally',{kind:'tally',count:1,x:1.05,d:3.31,y:1.02,yaw:PI}]
   if(game.at('fold')) {
     const n=facts.folded??0
-    if(n<6) yield ['loose'+n,{kind:'pile',count:24-4*n,x:desk.x-.2,d:desk.d+.02,y:.31,yaw:.1}]
-    for(let i=0;i<n;i++) yield ['bundle'+i,{kind:'bundle',x:desk.x+.24-.0*i,d:desk.d-.2+.01*(i%2),y:.31+.05*(i%3)-.0,yaw:.1*sin(i*2)+(i>2?.4:0),scale:.85}]
+    if(n<3) yield ['loose'+n,{kind:'pile',count:24-8*n,x:desk.x-.2,d:desk.d+.02,y:.31,yaw:.1}]
+    for(let i=0;i<n;i++) yield ['bundle'+i,{kind:'bundle',x:desk.x+.24-.0*i,d:desk.d-.2+.01*(i%2),y:.31+.05*(i%3)-.0,yaw:.1*sin(i*2)+(i>1?.4:0),scale:.85}]
   }
   if(game.at('fold')||game.at('threshold')){
     const {x,d}=bedroom.bed
@@ -103,6 +111,8 @@ export function dress(ops){
     flying.y=(game.index?13:9)+.7*sin(clock*.61)
     flying.roll=.18*sin(clock*1.3)
   }
+  const sheet=shown.items.get('washingfalse')
+  if(sheet) sheet.roll=.07*sin(clock*1.1)+.03*sin(clock*2.7)
   if(clock-shown.at<.15 && shown.stage===game.stage) return
   Object.assign(shown,{at:clock,stage:game.stage})
   const now=new Map()

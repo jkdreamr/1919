@@ -2,7 +2,7 @@ import {bearing,clamp,distance,point} from './field.js'
 import {by,play} from './cues.js'
 import {town} from './marketTown.js'
 import {C,D,G,J,M,O,S,T,W,X} from './noodleGuests.js'
-import {engage,face,goes,has,quiet,stallUp,there,wait} from './noodleCast.js'
+import {engage,face,goes,has,quiet,speaking,stallUp,there,wait} from './noodleCast.js'
 import {form,marks} from './noodleForm.js'
 
 const {tray,desk,lines,exit}=town
@@ -369,7 +369,7 @@ export const hill={
     const {facts,game}=ops,lee=ops.who('lee'),pile=facts.cloth
     ops.aim(null,'','','')
     // The one who is talking, then the money, and in the end the town.
-    const says=ops.game.speaker,last=facts.cue?.last??0
+    const says=speaking(ops),last=facts.cue?.last??0
     ops.regard=last>=5 && last<8?{...point(3,32),y:1}:says===lee || says===ops.who('mentor')?face(says):facts.pocketed?{...point(6,60),y:0}:pile
     if(!facts.tallied){
       if(!play(ops,'books',dt,[
