@@ -1322,6 +1322,15 @@ function sculptedHead(style) {
       }
       return sum/n
     }
+    const lying=(az,y,across)=>Math.max(round(az)-(half>15?5:1)-.12*Math.max(0,across),girthAt(az,y)+1.5)
+    // It presses the hair down. A lock that crosses it would come out through it.
+    for(let i=cards*3;cut && i<(cards+locksOf.count)*3;i+=3){
+      const [x,y,z]=[0,1,2].map(k=>positions[i+k]*1000),az=Math.atan2(x,z),across=y-middle(az)
+      if(across<2-half || across>half+(half>15?99:4)) continue
+      const press=Math.min(1,(lying(az,y,across)-2)/Math.hypot(x,z))
+      positions[i]*=press
+      positions[i+2]*=press
+    }
     const folds=half>15?9:5
     grid(48,folds,(t,r,i,j)=>{
       const az=(t-.5)*tau,edge=j===0||j===folds
@@ -1329,10 +1338,11 @@ function sculptedHead(style) {
       const y=middle(az)+1.4*sin(3*az+phase)+across
       // A raised brow pushes the forehead out against the cloth.
       const brow=3*Math.max(0,cos(az))**2
-      const crease=half>15?1.6*sin(r*17+az*1.5)+1.1*sin(r*29-az*2.2):.6*sin(9*az+phase+4*r)
-      const radius=Math.max(round(az)-.12*Math.max(0,across),girthAt(az,y))+brow+(edge?-2.5:1.8+crease)
+      const crease=half>15?1.6*sin(r*17+az*2)+1.1*sin(r*29-az*2):.6*sin(9*az+phase+4*r)
+      const radius=lying(az,y,across)+brow+(edge?-2.5:1.8+crease)
       const shade=new THREE.Color(ivory).multiplyScalar((half>15?.74:.8)+.1*sin(17*az+6*r)*r+(half>15?.05*crease:0))
-      point(radius*sin(az),y,radius*cos(az),shade,[radius*az*.003,y*.003])
+      // Lashes begin at .93 and painted skin at -1.
+      point(radius*sin(az),y,radius*cos(az),shade,[radius*az*.0023,y*.0023])
     })
   }
   const h=new Batch()
@@ -1906,8 +1916,9 @@ function clothing(style,outfit) {
     const strap = kit?.strap ?? (role === 'friend' ? trim : leather)
     // Continue the strap over the shoulder and around the back to the bag.
     const top=guard ? .517 : .506
-    const route=[[.149,top,0,.052,-.29],[.149,top-.005,.038,.052,-.28],[.148,top-.012,.062,.052,-.19],[.146,.492,.081],
-      [.144,.48,.102],[.136,.457,.119],[.12,.425,.02],
+    const route=[...worn?[[.154,.529,0,.046,-.29],[.154,.525,.03,.046,-.28],[.153,.517,.055,.048,-.19],[.15,.504,.077],
+      [.143,.485,.094],[.136,.457,.107]]:[[.149,top,0,.052,-.29],[.149,top-.005,.038,.052,-.28],[.148,top-.012,.062,.052,-.19],[.146,.492,.081],
+      [.144,.48,.102],[.136,.457,.119]],[.12,.425,.02],
       [.094,.387,.025],[.066,.35,.029],[.038,.304,.021],[.004,.25,.021],
       [-.026,.204,.014],[-.061,.154,.012],[-.093,.123,.028],[-.127,.094,.039],
       [-.157,.076,.037],[-.187,.06,.022],[-.219,.041,.015]]
@@ -1926,7 +1937,7 @@ function clothing(style,outfit) {
     b.binding(webbing,route,width,wrap)
     b.binding(webbing,route.map(([x,y,z,width,slope])=>{
       let depth=z
-      if(y>.44) depth+=.018*smooth(top-y,0,.036)
+      if(y>.44) depth=worn?z&&.007-surface(x,y,true):depth+.018*smooth(top-y,0,.036)
       else if(y>=.135) depth=.013
       return [x,y,-depth,width,slope]
     }),width,wrap,true)
@@ -1959,32 +1970,12 @@ function clothing(style,outfit) {
       b.box(leather,0,.073,.179,.053,.033,.01)
     }
     if(kit) fieldKit(b,style,surface)
-    if (!guard && !style.tunic) {
-      b.loft(trim,[0,.513,0],[
-        [-.06,.112,.128],[-.054,.133,.145],[-.041,.14,.15],[-.033,.134,.143],
-        [-.023,.143,.141],[-.012,.137,.132],[-.007,.128,.125],[.007,.127,.118],
-        [.024,.108,.101],[.033,.088,.084]
-      ],24,null,.009,'coat')
-      if(kit?.roll){
-        // A doubled fold, with both ends wound back into the neckcloth.
-        const shadow=new THREE.Color(trim).multiplyScalar(.62)
-        b.binding(shadow,[[-.121,.517,.094],[-.078,.489,.167],[-.012,.473,.18],
-          [.052,.486,.168],[.099,.528,.104]],.045)
-        b.binding(trim,[[-.121,.52,.098],[-.078,.497,.17],[-.012,.482,.185],
-          [.052,.495,.172],[.099,.531,.108]],.042)
-      }else if(kit?.pack){
-        // Tuck the loose end beneath the second strap.
-        b.binding(trim,[[-.032,.51,.156],[-.054,.47,.185],[-.086,.443,.175],
-          [-.108,.42,.146],[-.139,.389,.115]],.058)
-      }else{
-        b.binding(trim,[[-.032,.51,.156],[-.056,.471,.186],[-.075,.446,.176],
-          [-.084,.411,.161],[-.103,.378,.151],[-.122,.344,.144],[-.126,.308,.136]],.063)
-      }
-    }
+    if (!guard && !style.tunic) neckcloth(b,trim,(x,y,z)=>v(x/breadth,y,z/.91),(x,y,back)=>surface(x/breadth,y,back)*.91,!!kit?.roll)
   }
   b.drape=new Uint8Array(b.positions.length/3)
   // The collar anchors the neck as the chin lifts or drops to the stock.
   b.drape.fill(3,b.skinStart,b.skinEnd)
+  if(b.wound) b.drape.fill(6,...b.wound)
   if(bagEnd){
     b.drape.fill(4,bagStart,bagEnd)
     b.drape.fill(5,strapStart,bagStart)
@@ -2006,6 +1997,109 @@ function clothing(style,outfit) {
     b.positions[i+2]=point.z*.91
   }
   return b
+}
+
+// A square of cotton, folded over and wound round the neck twice. Every 22.5
+// degrees from the throat to the nape: radius and height of the edges, in mm.
+const WOUND=[
+  // The outer turn lies on the shoulders and hides the foot of the inner one.
+  {low:[[93,468],[99,487],[105,515],[103,536],[97,543],[94,530],[91,503],[88,487],[86,479]],
+    high:[[69,521],[72,526],[74,538],[75,555],[74,567],[72,568],[70,564],[68,558],[67,555]],rows:9,bulge:.006,tilt:.005,folds:2.4,lag:0},
+  {low:[[64,508],[67,512],[69,524],[70,541],[69,553],[67,554],[64,550],[62,544],[61,541]],
+    high:[[59,533],[62,537],[66,546],[66,565],[64,581],[61,587],[58,587],[56,584],[55,581]],rows:6,bulge:.003,tilt:-.004,folds:1.5,lag:2.1}
+]
+function neckcloth(b,dye,place,surface,tucked){
+  const sides=32,start=b.positions.length/3
+  const edge=(list,angle)=>{
+    const at=Math.abs(angle>PI?tau-angle:angle)/PI*8,i=Math.min(7,Math.floor(at)),t=smooth(at-i,0,1)*.4+(at-i)*.6
+    return [0,1].map(k=>(list[i][k]*(1-t)+list[i+1][k]*t)/1000)
+  }
+  const strip=(grid,close)=>{
+    for(let j=1;j<grid.length;j++) for(let i=0;i<grid[j].length-(close?0:1);i++){
+      const n=(i+1)%grid[j].length
+      b.triangle(grid[j-1][i],grid[j-1][n],grid[j][i],dye)
+      b.triangle(grid[j-1][n],grid[j][n],grid[j][i],dye)
+    }
+  }
+  for(const {low,high,rows,bulge,tilt,folds,lag} of WOUND){
+    const grid=[],columns=Array.from({length:sides},(_,i)=>{
+      // The folds run round with the cloth and cross it at a slant. Rows move
+      // onto the valleys, which would fall between them otherwise.
+      const angle=tau*i/sides,run=angle/PI+.14*sin(angle+.7+lag)+.06*sin(2*angle+1.9*lag+.4)+lag
+      const across=Array.from({length:rows+1},(_,j)=>j/rows)
+      for(let k=Math.ceil(run+.07*folds);k<run+.93*folds;k++){
+        const u=(k-run)/folds
+        across[THREE.MathUtils.clamp(Math.round(u*rows),1,rows-1)]=u
+      }
+      return {angle,run,across}
+    })
+    // One row more at either edge turns the hem in and gives it a thickness.
+    for(let j=-1;j<=rows+1;j++){
+      const hem=j<0||j>rows
+      grid.push(columns.map(({angle,run,across})=>{
+        const u=across[THREE.MathUtils.clamp(j,0,rows)],[r0,y0]=edge(low,angle),[r1,y1]=edge(high,angle)
+        const valley=(1-Math.abs(sin(PI*(run+u*folds))))**1.4
+        const slack=.8+.2*sin(3*angle+lag+4*u)
+        const inside=hem?.0055:0
+        const radius=r0+(r1-r0)*u+bulge*sin(PI*u)-.0088*valley*slack*sin(PI*(.12+.76*u))-inside
+        const y=y0+(y1-y0)*u+tilt*sin(angle)+.0022*sin(7*angle+lag)*(1-u)+(hem?j<0?.004:-.005:0)
+        const corner=place(radius*sin(angle),y,radius*cos(angle))
+        corner.shade=(1.06-.78*valley*slack)*(hem?.38:1)
+        // The inner turn is dark where it comes out from under the outer one.
+        if(lag) corner.shade*=.35+.65*smooth(u,.42,.8)
+        else corner.shade*=.72+.28*smooth(u,0,.25)
+        return corner
+      }))
+    }
+    strip(grid,true)
+  }
+  b.wound=[start,b.positions.length/3]
+  // The corner of the square on the back, under the turns.
+  const point=[]
+  for(let j=0;j<=6;j++){
+    const t=j/6,y=.5-.1*t,half=.057*(1-t)**.85+.003
+    point.push(Array.from({length:9},(_,i)=>{
+      const u=i/4-1,x=.008*t+u*half
+      const ripple=cos(9*u+2.4*t+.6)*(1-.7*t)
+      const corner=place(x,y+.007*u*u*t,surface(x,y,true)-.0065-.0028*ripple)
+      corner.shade=(.8+.2*ripple)*(Math.abs(u)>.99||j===6?.66:1)*(.5+.5*smooth(t,.08,.3))
+      return corner
+    }))
+  }
+  strip(point)
+  const front=(x,y,out)=>place(x,y,Math.max(surface(x,y),.088-.35*(.484-y))+out)
+  // Flat ends: thin at the knot, spread and cut on the slant below it.
+  const end=(x0,y0,x1,y1,wide,sway)=>{
+    const rows=[]
+    for(let j=0;j<=5;j++){
+      const t=j/5,half=(.007+(wide-.007)*smooth(t,0,.75))
+      rows.push(Array.from({length:5},(_,i)=>{
+        const u=1-i/2,x=x0+(x1-x0)*t+sway*sin(PI*t)+u*half
+        const y=y0+(y1-y0)*t+(t>.9?.016*u:0)
+        const crease=cos(4.4*u+1.2*t+sway*90)
+        const corner=front(x,y,.012+.0032*crease*(1-.4*t))
+        corner.shade=(.76+.24*crease)*(Math.abs(u)===1||j===5?.7:1)*(.55+.45*smooth(t,0,.25))
+        return corner
+      }))
+    }
+    strip(rows)
+  }
+  if(tucked) end(.03,.512,-.052,.474,.014,.004)
+  else{
+    end(.004,.484,-.02,.386,.02,-.007)
+    end(.012,.484,.024,.412,.017,.005)
+    // The knot: one turn of the cloth over both ends.
+    const knot=[]
+    for(let j=0;j<=4;j++) knot.push(Array.from({length:8},(_,i)=>{
+      const t=j/4,angle=tau*i/8,swell=Math.sqrt(Math.max(.002,1-(2*t-1)**2))
+      const crease=1-.16*(i%2)
+      const corner=front(.008+(.5-t)*.036,.486,.0065+.0115*swell*crease*cos(angle))
+      corner.y+=.0155*swell*crease*sin(angle)+.006*(.5-t)
+      corner.shade=(i%2?.6:1)*(.62+.38*swell)*(.8+.2*sin(angle))
+      return corner
+    }))
+    strip(knot,true)
+  }
 }
 
 // The waistband stays under the jeogori. Give the knees room to pull
@@ -3995,6 +4089,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   const hemSwing=new THREE.Vector3()
   const bagSwing=v()
   const neckShift=v()
+  const chinPoint=v(0,.555,.1)
   const skirtFrame=new THREE.Quaternion()
   const source=new THREE.Vector2(.037+.027*cos(phase),.317+.026*sin(phase))
   const wrap=new THREE.Vector3(source.x,source.y,0)
@@ -4007,12 +4102,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       shader.uniforms.hemSwing={value:hemSwing}
       shader.uniforms.bagSwing={value:bagSwing}
       shader.uniforms.neckShift={value:neckShift}
+      shader.uniforms.chin={value:chinPoint}
       shader.uniforms.skirtFrame={value:skirtFrame}
       shader.vertexShader=`
         varying vec3 clothPoint;
         uniform vec3 hemSwing;
         uniform vec3 bagSwing;
         uniform vec3 neckShift;
+        uniform vec3 chin;
         uniform vec4 skirtFrame;
         attribute float drape;
       `+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -4041,6 +4138,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           transformed=mix(position,waist+loose,smoothstep(.012,.132,-tail.y));
         }else if(drape==3.){
           transformed+=neckShift*smoothstep(.522,.654,position.y);
+        }else if(drape==6.){
+          // Pressed down and out where the jaw comes to rest on it.
+          vec2 away=normalize(position.xz);
+          float press=max(0.,position.y-chin.y+.018-.09*(1.-dot(away,normalize(chin.xz))));
+          transformed.y-=press*.88;
+          transformed.xz+=away*press*.22;
         }else if(drape>=4.){
           // Pin the shoulder and stretch the lower binding with the bag.
           transformed+=bagSwing*(drape==4.?1.:1.-smoothstep(.066,.235,position.y));
@@ -4459,7 +4562,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         vec3 halfDir=normalize(viewDir+normalize(vec3(-.3,.75,.25)));
         float shift=.16*(hairDensity-1.)-.06;
         float a=dot(along,halfDir)+shift,b=a+.17;
-        float open=saturate(dot(normal,halfDir)+.25);
+        // Above the forehead the hair points at the eye and has no direction.
+        float open=saturate(dot(normal,halfDir)+.25)*smoothstep(.1,.5,length(combed));
         vec3 lit=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse;
         float light=dot(lit,vec3(.33))/max(.004,dot(diffuseColor.rgb,vec3(.33)));
         outgoingLight*=.72+.28*open;
@@ -5496,6 +5600,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       neckShift.y-=.095
       neckShift.multiplyScalar(smooth(Math.abs(neckPitch),0,.16))
     }else if(!armed) neckShift.set(0,0,0)
+    chinPoint.set(0,-.013,.095).applyQuaternion(head.quaternion).add(head.position)
     const snap=1-Math.exp(-elapsed*42)
     gazeX+=(THREE.MathUtils.clamp(across,-.054,.054)-gazeX)*snap
     gazeY+=(THREE.MathUtils.clamp(vertical,-.032,.029)-gazeY)*snap

@@ -252,6 +252,16 @@ Object.assign(scenes,{
     return {cameras:[...look(-.93,1.2,1.5,1.42),...look(.93,1.2,1.5,1.42),...look(0,3,1.55,1.3),...look(0,8,1.6,1.2)],times:[1.4,2.2],
       tick(dt,clock){all.forEach((a,i)=>{a.yaw=(i<6?Math.PI:0)+(clock<1.5?0:i%2?1.15:-1.15)})}}
   }},
+  // What is tied round necks and heads, at 1.2 m from in front, the side and
+  // behind. The last one has his cheek on the stock.
+  tied:{width:1280,height:720,async setup({game}){
+    const {add}=await company(game)
+    const all=[['friend',{}],['ally',{seed:3}],['ally',{seed:12}],['ally',{seed:3,aim:1}]].map(([role,props],i)=>
+      add(role,1.2+(i-1.5)*.95,0,Math.PI,{side:0,hp:100,fixed:true,...props}))
+    const {x,d}=at,look=k=>[x+1.2+k,d-1.25,1.52,x+1.2+k,d,1.36]
+    return {cameras:[look(-.95),look(.95)],times:[1.4,2.2,3],
+      tick(dt,clock){for(const a of all) a.yaw=clock<1.5?Math.PI:clock<2.3?Math.PI/2:.25}}
+  }},
   // One of each: man, woman, child, soldier, fighter at 1.2, 3 and 10 m.
   five:{width:1280,height:720,async setup({game}){
     const {add}=await company(game)
