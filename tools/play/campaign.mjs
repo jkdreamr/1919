@@ -108,7 +108,7 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
         g.difficulty=difficulty
         return g
       }
-      const bot=new Visit(make(),{seed,skill,hurry,listen:part<2,choose:hurry && ![0,1,7,8,9,10,11].includes(part)?undefined:hands[part]?.(hurry)})
+      const bot=new Visit(make(),{seed,skill,hurry,listen:part<2,choose:hurry && ![0,1,4,7,8,9,10,11].includes(part)?undefined:hands[part]?.(hurry)})
       if(part===7) bot.cautious=true
       bot.watch=g=>watch(g,bot.dt??1/30)
       bot.run({limit,until:()=>!!stuck,reload:()=>make(saved)})

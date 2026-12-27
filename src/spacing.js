@@ -24,6 +24,8 @@ function shift(field,a,nx,nd,amount){
 }
 
 function separate({field,clock},a,b,aside){
+  // Whoever is up on a cart, or being handed up over its tail, has his place there.
+  if(a.onCart || b.onCart) return false
   const dx=b.x-a.x,dd=b.d-a.d
   const paired=a.support && a.support===-b.support
   // Someone sitting by a fire leaves room for a leg, and a friend who has
