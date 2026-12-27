@@ -1,0 +1,389 @@
+import {arrive} from './arrivals.js'
+import {distance,point} from './field.js'
+import {halt,march} from './march.js'
+import {streamHalfWidth,streamX} from './mountains.js'
+
+// The first evening: up the stream, through Pine Hollow, a night without a
+// fire, and an old woman who has decided she is only baggage.
+const bed=(from,to)=>{
+  const path=[]
+  for(let d=from;d<=to;d+=5) path.push([streamX(d),d])
+  return path
+}
+const upstream=[...bed(-41,-1),[23.4,1.4],[16,8],[7,13],[0,18.6]]
+const lane=[[0,18],[-.8,27],[0,38],[-2.8,47],[-3.8,56],[-2.6,65],[0,72],[0,79.6]]
+const toPines=[[0,80],[-7.4,81.6],[-14,83.6],[-21,85],[-26,85]]
+export const overTheShoulder=[[0,86.5],[7.4,88],[7.4,94],[3,100],[0,108],[0,121],[-3,131],[-7,138],[-12,145],[-17,150],[-22,157],[-26,168],[-27.4,182]]
+const packing=[
+  ['v0','woman',-3.6,31.4,211],['v1','man',2.6,45.6,212],['v2','woman',-5.6,53.4,218],['v3','man',3.6,68.6,214],['v4','child',1.8,66.4,221],['v5','woman',-4,72,216]
+]
+export function villagers(g,places=packing){
+  for(const [i,[tag,role,,,seed]] of packing.entries()) g.person(tag,role,places[i][2]??places[i][0],places[i][3]??places[i][1],0,{seed,watch:true,activity:tag==='v4'?'':'bundle'})
+}
+const bowls=point(4.1,28.6),pot=point(-4.1,33),pack=point(1.6,80)
+// Places an old woman might sit down where nobody would look twice.
+const nooks=[point(-9.2,105.2),point(9,101.8),point(6.2,115.2)]
+const guestSeat={manSu:[-30.6,86.6],deokJae:[-25.2,87],namIl:[-31,83.4]}
+const mouths={haeSu:'forHaeSu',giTae:'forGiTae',chilBok:'forChilBok',sunDal:'forSunDal',lee:'forLee',deokJae:'forDeokJae'}
+const hungry=g=>Object.keys(mouths).filter(tag=>g.tags[tag] && !g.now.fed.includes(tag))
+
+export const hollowPhases=[
+  {
+    id:'wade',start:[streamX(-39),-39,.05],calm:true,light:'rainy',rain:.25,
+    enter(g){
+      const {p}=g
+      Object.assign(p,{x:streamX(-39),d:-39,yaw:.05})
+      g.company(streamX(-36),-36)
+      march(g,upstream,{lookout:[9.4,0],lee:[5,.4],haeSu:[-2.6,.5],mentor:[-4.4,-.4],giTae:[-6.2,.5],sunDal:[-8,-.4],chilBok:[-9.8,.4]})
+      g.say(g.chapter.intro)
+      g.step('walk')
+    },
+    describe(g){
+      const {step}=g.now
+      if(step==='knot') return g.mark(g.tags.lee,'Tie Dong-wook’s shoe so it stays with him')
+      if(step==='shoe') return g.mark(g.now.shoe,'Dong-wook’s shoe is leaving without him','E to catch it as it goes by')
+      g.markPath('Reach Pine Hollow before the column does',g.p.d<-4?'Stay in the water. It keeps no footprints':'')
+    },
+    action(g){
+      const {shoe,step}=g.now
+      if(step==='shoe' && distance(shoe,g.p)<2.3) return {title:'Catch the shoe',shoe:true}
+      if(step==='knot' && g.tags.lee.seated && !g.queue.length && g.beside(g.tags.lee,2.6)) return {title:'Twice round, then once towards him',time:2.4,knot:true}
+    },
+    use(g,{shoe,knot}){
+      if(shoe){
+        g.log.shoe='caught'
+        g.now.shoe=null
+        g.talk('caught')
+        g.step('on')
+      }else if(knot){
+        g.log.knot=true
+        g.talk('tied')
+        g.step('last')
+        Object.assign(g.tags.lee,{seated:false})
+      }
+    },
+    update(g,dt){
+      const {now,p,log}=g,{lee}=g.tags
+      const wet=streamHalfWidth(p.d)+1.2
+      if(p.d<-8 && Math.abs(p.x-streamX(p.d))>wet){
+        now.dry=(now.dry||0)+dt
+        if(now.dry>2 && g.once('mud')){g.talk('mud');log.tracks=true}
+      }
+      if(now.step==='walk'){
+        g.chat([[5,'water']])
+        if(now.march.at>17 && !g.queue.length){
+          now.shoe=point(lee.x,lee.d-.4)
+          g.emit('splash',now.shoe)
+          g.talk('shoe')
+          g.step('shoe')
+        }
+      }else if(now.step==='shoe'){
+        now.shoe.d-=dt*1.05
+        now.shoe.x+=(streamX(now.shoe.d)-now.shoe.x)*dt*1.6
+        if(now.shoe.d<p.d-6 || now.shoe.d<-41){
+          log.shoe='gone'
+          now.shoe=null
+          g.talk('gone')
+          g.step('on')
+        }
+      }else if(now.step==='on'){
+        if(now.march.at>now.march.end-31){
+          delete now.march.who.lee
+          Object.assign(lee,{dest:g.field.nearest(24.6,2.8),speed:3.4})
+          g.step('knot')
+        }
+      }else if(now.step==='knot'){
+        if(!lee.dest && !lee.seated) lee.seated=true
+        if(lee.seated && distance(lee,p)<4 && g.once('knot')) g.talk('knot')
+      }else{
+        if(!g.queue.length && !now.march.who.lee) now.march.who.lee=[2.2,1.1]
+        if(!g.queue.length && g.once('paste')) g.talk('paste')
+        if(p.d>16.5 && Math.abs(p.x)<9) g.next()
+      }
+    }
+  },
+  {
+    id:'hamlet',start:[1.6,17.4,-.1],calm:true,light:'rainy',rain:.1,walking:true,
+    arrange(g){g.company(1,14)},
+    enter(g){
+      villagers(g)
+      g.person('grandmother','woman',4.9,27.2,0,{seed:226,activity:'halmoni',yaw:-2.2})
+      g.person('doli','child',5.2,30.6,0,{seed:204,activity:'boy',watch:true})
+      march(g,lane,{lookout:[7,-1.2],lee:[2,1.1],haeSu:[-3,.8],mentor:[-1.6,-1.2],giTae:[-5,.6],sunDal:[-6.4,-.7],chilBok:[-8,.6],...g.tags.manSu&&{manSu:[-9.4,-.5]},...g.tags.deokJae&&{deokJae:[-10.6,.5]},...g.tags.namIl&&{namIl:[-12,0]}})
+      g.step('greet')
+    },
+    describe(g){
+      const {step}=g.now
+      if(step==='greet') g.mark(g.tags.grandmother,'Tell Grandmother Kwak what is coming')
+      else if(step==='bowls') g.mark(bowls,'Wrap her bowls so they survive the pass','There are ten. She has counted')
+      else if(step==='pot') g.mark(pot,'Take the pot, so nobody else can use it')
+      else if(step==='carry') g.markPath('Carry the pot up the lane with Dong-wook','He has the other handle')
+      else if(step==='lash') g.mark(g.tags.sunDal??pack,'Lash the pot to Sun-dal’s frame')
+      else g.mark(point(-7.4,81.6),'See them off before dark')
+    },
+    action(g){
+      const {step}=g.now
+      if(step==='bowls' && g.at(bowls,2.3)) return {title:'Wrap the bowls in straw',time:3,bowls:true}
+      if(step==='pot' && g.at(pot,2.3) && !g.queue.length) return {title:'Take one handle',pot:true}
+      if(step==='lash' && g.at(g.tags.sunDal??pack,2.6)) return {title:'Lash it down',time:1.7,lash:true}
+    },
+    use(g,{bowls:wrapped,pot:lifted,lash}){
+      const {tags}=g
+      if(wrapped){
+        g.step('days')
+      }else if(lifted){
+        Object.assign(g.now,{pair:'lee',empty:true,pace:.66})
+        delete g.now.march.who.lee
+        g.log.pot='carried'
+        g.step('carry')
+        g.talk('noodles')
+      }else if(lash){
+        Object.assign(g.now,{pair:null,empty:false,pace:null})
+        g.log.pot='sunDal'
+        g.now.march.who.lee=[1.6,1.2]
+        g.step('farewell')
+        g.talk('millet','eleventh')
+        g.post('grandmother',2.4,77.6,{speed:1.5})
+        tags.grandmother.guardPoint=null
+      }
+    },
+    update(g){
+      const {now,p,tags}=g,{grandmother,doli}=tags
+      if(now.step==='greet'){
+        if(distance(p,grandmother)<8 && g.once('again')) g.talk('again')
+        if(distance(p,grandmother)<3.8 && !g.queue.length && g.once('bowls')){
+          g.talk('bowls')
+          g.step('bowls')
+        }
+      }else if(now.step==='bowls'){
+        if(g.hold && g.once('list')) g.talk('list')
+      }else if(now.step==='days'){
+        if(g.once('list')) g.talk('list')
+        if(g.queue.length) return
+        g.talk('days','pot')
+        g.step('pot')
+      }else if(now.step==='carry'){
+        // She walks up the lane behind them. The boy runs ahead of her.
+        Object.assign(now.march.who,{grandmother:[-3.4,1.6]})
+        if(now.march.at>20 && !g.queue.length && g.once('boy')){
+          now.march.who.doli=[1.8,-1.6]
+          g.now.boyDue=g.clock+1.4
+        }
+        if(now.boyDue<g.clock && !g.queue.length && g.once('banter')) g.talk(g.log.shoe==='gone'?'barefoot':'leash')
+        if(tags.sunDal && now.march.at>30 && now.march.who.sunDal){
+          delete now.march.who.sunDal
+          g.post('sunDal',pack.x,pack.d,{speed:3.4,guardPoint:null})
+        }
+        if(p.d>76.5 && Math.abs(p.x)<6) g.step('lash')
+      }else if(now.step==='lash') return
+      else if(now.step==='farewell'){
+        delete now.march.who.grandmother
+        delete now.march.who.doli
+        if(!now.gone && g.since>2){
+          now.gone=true
+          for(const [i,[tag]] of packing.entries()) g.sendOff(tag,[...tags[tag].d<86?[[0,79]]:[],...overTheShoulder],{speed:1.55+.06*i,leaves:true,pause:g.clock+i*2.2})
+          g.sendOff('doli',overTheShoulder,{speed:1.6,leaves:true,pause:g.clock+13})
+        }
+        if(!g.queue.length && g.since>6) g.next()
+      }
+    }
+  },
+  {
+    id:'supper',start:[-2,80.6,-1.4],calm:true,light:'dusk',walking:false,
+    arrange(g){
+      g.company(-1,80)
+      villagers(g)
+      for(const [tag] of packing) g.tags[tag].hidden=true
+      g.person('grandmother','woman',2.4,77.6,0,{seed:226,activity:'halmoni'})
+      g.person('doli','child',2,96,0,{seed:204,activity:'boy',hidden:true})
+      g.log.pot='sunDal'
+    },
+    enter(g){
+      g.now.fed=[]
+      march(g,toPines,{lookout:[8,0],lee:[1.8,1],haeSu:[-2.4,.8],mentor:[3.6,-.8],giTae:[-4,-.5],sunDal:[-5.6,.6],chilBok:[-7,-.4],...g.tags.manSu&&{manSu:[-8.6,.4]},...g.tags.deokJae&&{deokJae:[-9.8,-.4]},...g.tags.namIl&&{namIl:[-11,.4]}})
+      g.sendOff('grandmother',[[-2,72],[-2.6,65],[1.6,62.6]],{speed:1.1,leaves:true})
+      g.step('walk')
+    },
+    describe(g){
+      const {step,fed}=g.now
+      if(step==='walk') g.markPath('Get under the pines before dark','They will look for smoke, so there won’t be any',14)
+      else if(step==='share'){
+        const next=hungry(g).map(tag=>g.tags[tag]).sort((a,b)=>distance(a,g.p)-distance(b,g.p))[0]
+        g.mark(next??g.p,'Share out the cold millet',fed.length?'':'Walk round the circle')
+      }else if(step==='boy') g.mark(g.tags.doli,'The boy is shivering')
+      else g.mark(g.tags.lee,step==='sit'?'Sit with Dong-wook a while':'')
+    },
+    action(g){
+      if(g.now.step==='share' && !g.queue.length){
+        const tag=hungry(g).filter(tag=>g.beside(g.tags[tag],2.3)).sort((a,b)=>distance(g.tags[a],g.p)-distance(g.tags[b],g.p))[0]
+        if(tag) return {title:'Hand over a piece of millet',feed:tag}
+      }
+      if(g.now.step==='boy' && !g.queue.length && g.beside(g.tags.doli,2.4)) return {title:'Do up the buttons',time:2.6,buttons:true}
+    },
+    use(g,{feed,buttons}){
+      if(feed){
+        g.now.fed.push(feed)
+        g.talk(mouths[feed])
+        if(!hungry(g).length) g.step('sit')
+      }else if(buttons){
+        g.log.jacket='boy'
+        g.talk('loan')
+        g.step('ask')
+      }
+    },
+    choices:g=>g.now.step==='sign' && ['“Why are you first?”','“Jun-Lee sounds better.”'],
+    pick(g,i){
+      g.log.sign=i+1
+      g.talk(i?'second':'first','turn')
+      g.step('count')
+    },
+    update(g){
+      const {now,tags}=g
+      if(now.step==='walk'){
+        if(now.march.at<now.march.end-5 || g.veil) return
+        g.fade(()=>{
+          halt(g)
+          now.light='night'
+          const seats={lee:[-28.8,83.9],haeSu:[-26.4,82.6],giTae:[-24.9,84.4],chilBok:[-25,86.6],sunDal:[-27.2,88],mentor:[-29.4,86.8],lookout:[-23.4,81.4],...guestSeat}
+          for(const [tag,[x,d]] of Object.entries(seats)) if(tags[tag]) g.put(tags[tag],x,d,{seated:!['lookout','mentor'].includes(tag)})
+          for(const [tag] of packing) if(tags[tag]) g.remove(tags[tag])
+          Object.assign(g.p,g.field.nearest(-26.8,85.4),{yaw:-1.9,pitch:0})
+          const nook=Math.floor(Math.random()*nooks.length)
+          g.log.nook=nook
+          g.put(tags.grandmother,nooks[nook].x,nooks[nook].d,{seated:true})
+          g.put(tags.doli,-19.4,92.4,{})
+          g.talk('dark')
+          g.step('share')
+          g.checkpoint()
+        })
+      }else if(now.step==='sit'){
+        if(g.queue.length || g.since<1) return
+        if(g.once('none')) return g.talk('none')
+        if(g.once('shop')) return g.talk('shop')
+        g.step('sign')
+      }else if(now.step==='count'){
+        if(g.queue.length) return
+        if(g.once('count')){
+          Object.assign(tags.mentor,{seated:false})
+          return g.talk('count')
+        }
+        g.step('boy')
+        g.checkpoint()
+      }else if(now.step==='boy'){
+        if(g.once('shiver')){
+          Object.assign(tags.lee,{seated:false})
+          g.talk('shiver')
+        }
+      }else if(now.step==='ask' && !g.queue.length){
+        if(g.once('send')) g.talk('send')
+        else g.next()
+      }
+      // He comes in from the trees when his grandmother’s name comes up.
+      if(now.did?.includes('count') && !now.crept && /^(Dol-i|Dong-wook)/.test(g.queue[0]??'')){
+        now.crept=true
+        Object.assign(tags.doli,{dest:point(-27.4,85.9),speed:1.9})
+      }
+    }
+  },
+  {
+    id:'search',start:[-24,86.4,.7],light:'night',waiting:true,sight:1,
+    arrange(g){
+      g.company(-26,86)
+      Object.assign(g.log,{pot:'sunDal',jacket:'boy',nook:1})
+      const at=nooks[1]
+      g.person('grandmother','woman',at.x,at.d,0,{seed:226,activity:'halmoni',seated:true})
+      g.person('doli','child',-27,86,0,{seed:204,activity:'boy'})
+    },
+    enter(g){
+      const {tags,log}=g
+      g.now.tapAt=g.clock+4
+      Object.assign(tags.lee,{seated:false,escortSide:1,guardPoint:null,dest:null})
+      // The rest go round by the hill to the place they mean to hold.
+      const round=[[-26,95],[-26.6,108],[-21,124],[-15,133.4]]
+      const spots={mentor:[-3.4,134.4],lookout:[-9.6,133.6],haeSu:[1.4,134.6],giTae:[4.6,133.2],chilBok:[6,134.8],sunDal:[-6.2,135.6],doli:[-4.6,136],manSu:[-8,136.4],deokJae:[-1,136.4],namIl:[2.8,136.6]}
+      for(const [i,[tag,spot]] of Object.entries(spots).entries()) g.sendOff(tag,[...round,spot],{speed:2,pause:g.clock+3+i*1.3})
+      const beats=[[[1.4,96],[-1.6,108,2.4],[4.6,109,1.6]],[[-5,99],[-8.6,99.6,2.6],[-1,101.6,1.4]],[[7.4,91],[4.8,98,2],[12,97.6,2.4]]]
+      const wanted=[[3,84],[4.4,84.6],[-7.4,88],[9,86],...log.tracks?[[7.6,84]]:[]]
+      const from=arrive(g,wanted.map(([x,d])=>point(x,d)),{min:24,max:60})
+      from.forEach((at,i)=>g.spawnAt('enemy',at.x,at.d,-1,{calm:true,beat:true,unit:'patrol',lantern:i<3,speed:1.25,yaw:0,
+        path:beats[i%3].map(([x,d,wait])=>[x+(i>2?1.1:0),d-(i>2?1:0),wait])}))
+      g.step('go')
+    },
+    describe(g){
+      const {step}=g.now,{grandmother}=g.tags
+      const loud=g.hostile.some(a=>!a.calm)
+      if(step==='go'){
+        const near=distance(g.p,grandmother)<11
+        g.mark(near?grandmother:point(-4,101.5),'Find Dol-i’s grandmother before the patrol does',loud?'They know you’re here':g.wary>.35?'Get down. Keep still':'Listen for her pipe. Three knocks')
+      }else if(step==='talk') g.mark(grandmother,'Talk her into coming')
+      else g.markPath('Walk her up to the others',loud?'':'Slowly. There are lanterns behind you',14)
+    },
+    action(g){
+      if(g.now.step==='go' && g.beside(g.tags.grandmother,2.3) && !g.hostile.some(a=>!a.calm && distance(a,g.p)<26)) return {title:'Sit down beside her',sit:true}
+    },
+    use(g){
+      g.step('talk')
+      g.talk('found')
+    },
+    choices:g=>g.now.step==='talk' && ['“Dol-i came back for you.”','“Then who’ll count the bowls?”'],
+    pick(g,i){
+      g.log.why=i?'bowls':'boy'
+      g.talk(i?'forTheBowls':'forTheBoy')
+      g.step('rise')
+    },
+    alarmed(g){
+      g.log.warned=true
+      g.now.waiting=false
+      g.shout('seen')
+      g.now.moreAt=g.clock+16
+    },
+    update(g){
+      const {now,p,tags,clock}=g,{grandmother,lee}=tags
+      if(!g.queue.length && now.step==='go'){
+        if(g.age>4 && g.once('button')) g.talk('button')
+        else if(p.d>93 && g.once('lamps')) g.talk('lamps')
+      }
+      if(now.step==='go'){
+        // Three short knocks of a pipe on wood, and then she listens too.
+        if(clock>now.tapAt && !g.hostile.some(a=>!a.calm)){
+          now.taps=(now.taps||0)+1
+          g.emit('tap',grandmother)
+          now.tapAt=clock+(now.taps%3?.34:5.2)
+        }
+        nooks.forEach((nook,i)=>{
+          if(i!==g.log.nook && g.at(nook,2.6) && !g.queue.length && g.once('nook'+i)) g.talk('notHere')
+        })
+        // Someone comes over to see what the knocking is.
+        if(!g.log.warned && distance(p,grandmother)<9 && g.once('visit')){
+          const nosy=g.unit('patrol').filter(a=>a.calm).sort((a,b)=>distance(a,grandmother)-distance(b,grandmother))[0]
+          if(nosy){
+            const side=nosy.x<grandmother.x?-1:1
+            nosy.path=[[grandmother.x+side*4.6,grandmother.d-4.4,5],...nosy.path]
+            now.nosy=true
+            g.voice=nosy
+          }
+        }
+        if(now.nosy && g.voice?.calm && g.voice.pause>clock && g.once('rustle')) g.talk('rustle')
+        if(now.nosy && g.voice?.calm && now.did.includes('rustle') && !g.queue.length && !(g.voice.pause>clock) && distance(g.voice,p)>9 && g.once('deer')) g.talk('deer')
+      }else if(now.step==='rise' && !g.queue.length){
+        g.support(grandmother)
+        now.near=1.6
+        march(g,[[grandmother.x,grandmother.d],[1.4,111],[2,117],[0,122],[-3,130.4]],{lee:[-2.4,.9]})
+        g.step('walk')
+      }else if(now.step==='walk'){
+        if(!g.log.warned) g.chat([[7,'fashion']])
+        if(p.d>128){
+          g.lower({dest:point(-4.6,134.4),speed:1.3})
+          g.next()
+        }
+      }
+      // Shots bring the rest of the patrol up the lane.
+      if(now.moreAt && clock>now.moreAt){
+        now.moreAt=null
+        g.soldiers([[6,80],[7.4,82],...g.difficulty==='story'?[]:[[8,79]]],{unit:'relief',rally:point(p.x,p.d)})
+        g.emit('whistle',point(4,80))
+      }
+      if(lee.dest && !now.march) lee.dest=null
+    }
+  }
+]
