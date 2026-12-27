@@ -60,6 +60,22 @@ const works={
       right.rotation.set(-.62*down,.32,-.3)
     }
   },
+  // A brush on somebody else's form. The left hand keeps the sheet still.
+  write(root,material,left,right){
+    const brush=new Batch()
+    brush.line(0x9c7440,[0,.15,.035],[0,-.045,-.012],.0062,.0068,8)
+    brush.line(0x5d4226,[0,-.045,-.012],[0,-.062,-.0165],.0078,.0072,8)
+    brush.line(0x15110f,[0,-.062,-.0165],[0,-.1,-.026],.0072,.0012,8)
+    brush.mesh(right,material,'Brush',-.032,-.012,-.055)
+    root.userData.pose=({action=0})=>{
+      const down=smooth(action,0,.12)*(1-smooth(action,.93,1)),t=action*15
+      const press=.5+.5*sin(t*2.1)
+      right.position.set(.16-.09*down+.02*sin(t)*down,-.4+.17*down+.008*press,-.35-.1*down+.075*(action-.4)*down+.012*cos(t*1.3)*down)
+      right.rotation.set(-.42*down+.05*sin(t),.22,-.24+.06*cos(t*.8))
+      left.position.set(-.17,-.42+.17*down,-.4)
+      left.rotation.set(-.55*down,.3,.12)
+    }
+  },
   // Both hands on a bar that will not move.
   pull(root,material,left,right){
     root.userData.pose=({action=0,time=0})=>{
@@ -107,8 +123,8 @@ const works={
 export const isWork=kind=>Object.hasOwn(works,kind)
 export function workHands(kind){
   const {root,material}=rig(kind,true)
-  const pose=kind==='lay'?'pinch':'grip'
-  const left=handShape(root,material,-1,pose),right=handShape(root,material,1,pose)
+  const pose=kind==='lay'||kind==='write'?'pinch':'grip'
+  const left=handShape(root,material,-1,kind==='write'?'open':pose),right=handShape(root,material,1,pose)
   works[kind](root,material,left,right)
   root.userData.pose({})
   return root

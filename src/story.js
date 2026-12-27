@@ -144,6 +144,7 @@ export const chapters=[
       live('Work out how long you have been in here','night'),
       live('Answer whoever is behind the wall','wall'),
       {...live('Take the rice down to the last cell','bucket'),from:[-3.2,.35,1.5,-.04]},
+      live('Go with the guard','interpret'),
       {...live('Answer when they call your name','register'),from:[-3.2,.3,1.1,0]},
       {...live('Wash up where Min-jae can hear you','bowls'),from:[-1,15.5,-.9,-.3]},
       live('Get Min-jae’s door open','alarm',[
@@ -153,7 +154,8 @@ export const chapters=[
       go('Take the fallen guard’s sidearm',sidearm.x,sidearm.d,['Jun-seo|열쇠가 없어…|There’s no key…'],'arm'),
       live('Get past the guards','sweep',['Jun-seo|민재야? 대답 좀 해 봐.|Min-jae? Say something.']),
       go('Take the packet by the door',packetHook.x,packetHook.d,[
-        'Jun-seo|박민재… 왜 네 이름이 여기 있어?|Park Min-jae… What’s your name doing here?'
+        'Jun-seo|박민재… 태식이 글씨야.|Park Min-jae… In Tae-sik’s writing.',
+        'Jun-seo|풀칠까지 해 놨네.|He’s glued it shut.'
       ],'door'),
       live('Find a way out to the yard','cells'),
       live('Get over to the other side of the wall','yard'),
@@ -313,7 +315,10 @@ export const deeds={
   teacherFreed:'The schoolmaster got out and went north',
   studentFreed:'The student got out',
   boatmanFreed:'The boatman got out',
-  porterFreed:'The porter got out'
+  porterFreed:'The porter got out',
+  deadNames:'He gave the police his grandfather’s name, and his grandfather is dead',
+  taesikHurt:'Tae-sik was struck for bringing back only one name',
+  namesKept:'He knocked for the two brothers after they were gone'
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)

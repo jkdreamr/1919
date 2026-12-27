@@ -1,4 +1,4 @@
-import {bowl,grains,shoes} from './setArt.js'
+import {bowl,column,grains,shoes} from './setArt.js'
 
 // Where the small things of each scene are, by map. See SetArt.
 const between=(game,...events)=>events.includes(game.step?.event)
@@ -22,7 +22,41 @@ const scratches=Array.from({length:41},(_,i)=>{
   const group=Math.floor(i/5),row=Math.floor(group/3),fifth=i%5===4 && i<40
   return [(group%3)*.17+(fifth?.037:(i%5)*.022)-.2,-row*.13+(i%3)*.004,.002,fifth?.115:.0055,fifth?.0055:.085,.004,0xcbc4b4,0,0,fifth?.32:.05*((i*7)%5-2)/2]
 })
+// The interpreter's desk. Everything on it is in one beautiful hand, except
+// for the lines the prisoner fills in.
+const desk={y:.795}
+const paper=(c,w,h,tone)=>{
+  c.fillStyle=tone
+  c.fillRect(0,0,w,h)
+}
+const label=text=>({w:.17,l:.24,draw(c,w,h){
+  paper(c,w,h,'#c9b48a')
+  c.strokeStyle='#6d5636'
+  c.lineWidth=3
+  c.strokeRect(10,10,w-20,h-20)
+  column(c,text,w/2,h*.24,h*.21)
+}})
+const form={w:.36,l:.26,draw(c,w,h,level){
+  paper(c,w,h,'#e9dfc6')
+  c.strokeStyle='#7a2f27'
+  c.lineWidth=1.6
+  for(let i=0;i<=5;i++){
+    c.beginPath()
+    c.moveTo(w*(.08+i*.168),h*.08)
+    c.lineTo(w*(.08+i*.168),h*.94)
+    c.stroke()
+  }
+  c.strokeRect(w*.08,h*.08,w*.84,h*.86)
+  column(c,'陳述',w*.836,h*.24,h*.16,'#7a2f27')
+  column(c,'韓俊瑞'.slice(0,Math.min(3,level)),w*.668,h*.24,h*.19,'#171412',1)
+  if(level>3) column(c,'韓洪植',w*.5,h*.24,h*.19,'#171412',1)
+}}
 const prison=[
+  {id:'packets',look:'matte',parts:[0,1,2].map(i=>[.03*(i%2),.012+.026*i,.012*(i%3),.2,.024,.27,[0xb39b6c,0xbfa779,0xc9b48a][i],.05*(i-1)]),at:game=>between(game,'bucket','interpret','register')?{...desk,x:-3.62,d:42.3}:null},
+  {id:'label',page:label('朴敏在'),at:game=>between(game,'bucket','interpret','register')?{x:-3.6,d:42.31,y:.878,yaw:Math.PI-.1}:null,far:14},
+  {id:'form',page:form,level:game=>(facts(game).written??0)+(facts(game).dead?1:0),at:game=>between(game,'interpret')?{...desk,x:-4.1,d:41.84,y:.803}:null,far:12},
+  {id:'ink',look:'glaze',parts:[[0,.012,0,.09,.024,.13,0x26231f],[0,.026,-.02,.06,.004,.07,0x090909]],at:game=>between(game,'interpret')?{...desk,x:-4.46,d:41.86}:null,far:12},
+  {id:'chalk',parts:[[0,.007,0,.0125,.0125,.034,0xf4f1e6,.5,0,.4]],at:game=>between(game,'interpret') && !facts(game).chalk?{...desk,x:facts(game).slid?-3.72:-3.3,d:facts(game).slid?41.8:42.1}:null,far:12},
   {id:'marks',parts:scratches,at:()=>({x:-3.22,y:1.42,d:-2.318,flat:true}),shadow:false},
   {id:'crate',look:'wood',parts:[[0,.06,0,.44,.12,.22,0x54402c]],at:game=>facts(game).hour==='day'||game.stage>2?{...typeset,y:0}:null},
   {id:'type',look:'wood',parts:board,at:game=>game.stage>1?typeset:null},
