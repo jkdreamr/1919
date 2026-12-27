@@ -1,3 +1,4 @@
+import {farewellSide,kneelBeside} from './coat.js'
 import {Battle} from './battle.js'
 import {neighborhood,storyRoutines} from './residents.js'
 import {canSee,reachedPoint,routePastPlayer,withinReach} from './attention.js'
@@ -1119,7 +1120,7 @@ export class Mission extends Chapter {
         if(restore){
           fall(t.lee,true)
           this.coveredAt=-2
-        }else this.kneelSide=this.p.x<t.lee.x?-1:1
+        }
         break
       case 'road':
         if(restore){
@@ -1408,9 +1409,7 @@ export class Mission extends Chapter {
         }
       }
       if(this.objective.event==='goodbye' && !input.still){
-        const friend=this.tags.lee
-        const ease=1-Math.exp(-dt*4)
-        this.field.move(this.p,(friend.x+this.kneelSide*.98-this.p.x)*ease,(friend.d+.63-this.p.d)*ease)
+        kneelBeside(this,dt)
       }
       if(this.index===0 && this.objective.event==='meal' && this.interactionTime>=1.65 && !this.bite){
         this.bite=true
@@ -1660,6 +1659,7 @@ export class Mission extends Chapter {
       else this.done=true
     }
   }
+  get farewellSide(){return this.farewell && farewellSide(this)}
   get locked(){
     return !!this.lesson||this.sit||this.complete&&(['road','goodbye'].includes(this.objective?.event)||
       this.objective?.event==='rest' && (!this.destination || this.wait>0) ||

@@ -64,7 +64,8 @@ function finishStride(a,clock){
 export function spaceActors(game){
   const actors=[game.p]
   for(const a of [...game.people,...game.locals]){
-    if(a.hp&&!a.hidden) actors.push(a)
+    // The dying man stays where he lies while his friend kneels against him.
+    if(a.hp&&!a.hidden&&!(a.down&&a===game.tags?.lee&&game.farewellSide)) actors.push(a)
   }
   for(let pass=0;pass<5;pass++){
     let touching=false

@@ -1,3 +1,4 @@
+import {farewellSide,kneelBeside} from './coat.js'
 import {Chapter} from './mission.js'
 import {courier} from './story.js'
 import {bearing,clamp,distance,point} from './field.js'
@@ -131,6 +132,7 @@ export class Mountains extends Chapter {
     spaceActors(this)
   }
   get objective(){return this.goal}
+  get farewellSide(){return this.stage===9 && farewellSide(this)}
   get near(){return this.action!=null}
   get holdDuration(){return this.action?.time||1}
   get treating(){return this.hold && this.action?.patient}
@@ -463,7 +465,6 @@ export class Mountains extends Chapter {
         this.complete=this.locked=true
         this.describe()
         this.say(this.chapter.steps[8].lines)
-        lee.watch=true
         break
     }
   }
@@ -886,6 +887,11 @@ export class Mountains extends Chapter {
     if(stage===8 && !this.leeStranded && !t.lee.down && distance(p,camp)<6){
       if(distance(camp,t.lee)<5 && distance(camp,t.mentor)<8) this.aftermath()
     }
+    if(stage===9 && !t.mentor.dest){
+      const turn=bearing(t.mentor,t.lee)-t.mentor.yaw
+      t.mentor.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*3))
+    }
+    if(stage===9 && this.complete && !input.still) kneelBeside(this,dt)
     if(stage===9 && this.complete && !this.queue.length) this.done=true
   }
   searchFinished(){

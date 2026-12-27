@@ -4,7 +4,8 @@ import {strokes,paintSlate} from './lesson.js'
 import {statement} from './statement.js'
 import {random} from './field.js'
 import {addHand,crowdHand} from './handMesh.js'
-import {bootDetails,coatRings,coatRoll,finish,greyWhiskers,layCoat,looseHair,satchel,softCap,tailored} from './tailoring.js'
+import {Coat,beats,gripStrength,tugStrength} from './coat.js'
+import {bootDetails,coatRings,coatRoll,finish,greyWhiskers,looseHair,satchel,softCap,tailored} from './tailoring.js'
 
 const { sin, cos, PI } = Math
 const tau = PI * 2
@@ -241,7 +242,7 @@ class Batch {
       }
       geometry.setAttribute('sewing',sewing)
     }
-    if (['Head','Sleeve','Jacket','Overcoat','Rolled coat','Skirt','Cuff','Leg','Shin','Shoe','Left hand','Right hand','Rice','Spoon','Spoonful','Basket','Dishes'].includes(name)) {
+    if (['Head','Sleeve','Jacket','Rolled coat','Skirt','Cuff','Leg','Shin','Shoe','Left hand','Right hand','Rice','Spoon','Spoonful','Basket','Dishes'].includes(name)) {
       // Faces in each loft already share corner objects. Use their identity
       // to smooth normals without building coordinate strings for every face.
       const normal=geometry.attributes.normal
@@ -3771,14 +3772,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const boot={side}
     return { upper, lower, arm, poseSleeve, leg, shin, foot, side, pouch, boot }
   })
-  let bowl, spoon, overcoat, rolledCoat
+  let bowl, spoon, overcoat, rolledCoat, settling=0, resigned=0, shallow=0
   const footing={armed,feet:limbs.map(limb=>limb.boot)}
   const {prop,tip,bolt,rounds}=armed?fieldRifle(torso,material,cache):{}
   if(role==='lee'){
-    const wool=new Batch()
-    const navy=0x2d3340
-    layCoat(wool,navy)
-    overcoat=wool.mesh(torso,material,'Overcoat')
+    const navy=0x2e323b
+    overcoat=new Coat(material,navy)
+    root.add(overcoat.mesh)
+    root.userData.coat=overcoat
     // He carries the same coat lashed behind his belt until it is needed.
     const bundle=new Batch()
     coatRoll(bundle,navy)
@@ -3826,7 +3827,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     reload = 0, cycleBolt = 0, bandage = 0, casualty = false,
     mouth, mood = 0, fear = 0, grief = 0, working = false, seated = 0, duck = 0,
     lookYaw=0,lookPitch=0,eyeTarget,listening=false,speaking=false,pace,gait,eating=false,serving=false,flinch=0,copy=false,
-    carryingFlag=false,knock=0,accept=0,offeredHand,cover=0,call=0,waiting=false,resting=false,alert=false,alive=true,
+    carryingFlag=false,knock=0,accept=0,offeredHand,farewell,call=0,waiting=false,resting=false,alert=false,alive=true,
     escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide
   } = {}) => {
     const fall = down * down * (3 - 2 * down)
@@ -4062,6 +4063,15 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       slump*live+lean+.019*loading*stride+(.011+effort*.026)*breath+grief*.23+tremor+bendAtWaist+.075*emphasis-.24*flinch,
       twist+emphasis*.11+.13*recoil*sin(phase)+.19*work*workSide, roll+.012*breath+shift+.09*fall*sin(phase)+.17*flinch+.067*pain*live
     )
+    if(farewell){
+      settling+=(1-settling)*(reset?1:1-Math.exp(-elapsed*1.9))
+      resigned+=(Number(!alive)-resigned)*(reset?1:1-Math.exp(-elapsed*1.3))
+      // Shallow breaths and a shiver that eases once the wool is on him.
+      shallow=(1-resigned)*sin(time*1.9+.35*sin(time*.7))
+      const cold=(1-resigned)*(1-.75*smooth(farewell.age??0,beats.lay,beats.rest+1.5))
+      torso.rotation.x+=settling*.022*shallow+.0045*cold*sin(time*31)*(.5+.5*sin(time*2.1))
+      torso.rotation.z*=1-.8*settling
+    }else settling=resigned=0
     torso.rotation.x+=.094*ready+.057*easeRest*free+.086*signal-.048*labored+.57*duck
     torso.rotation.x+=.56*pushUp
     torso.rotation.y-=.21*pushUp
@@ -4110,6 +4120,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     if(leaflet) leaflet.visible=copy
     if(copy) head.rotation.x+=.42
     if(injured) head.rotation.x-=.28*accept
+    if(farewell){
+      // He watches the coat being opened, then looks back at his friend.
+      const age=farewell.age??-1
+      const watching=smooth(age,.5,1.2)*(1-smooth(age,beats.draw,beats.release))
+      head.rotation.x+=settling*(1-.7*resigned)*(.23+.1*watching)
+      head.rotation.y=blend(head.rotation.y,farewell.side*(.34-.12*watching+.1*resigned),settling)
+      head.rotation.z+=settling*farewell.side*.06*resigned
+    }
     head.rotation.x+=.122*wince+.235*supportedWalk-.047*carry+.28*recoil*Number(recovering)
     head.rotation.y+=partnerSide*(.27*carry-.13*supportedWalk)
     head.rotation.z+=partnerSide*(.127*carry-.19*supportedWalk)
@@ -4203,7 +4221,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const outer=lift-3.2*ache+1.5*fear-1.4*strain-.9*watch+.36*smile-settle*(.7+1.5*ache)-.64*cheekWeld
     const cheek=1.3*smile+.56*ache+.38*strain+.48*speechStress+gather*(.26+.31*smile)
     const natural=eyelids(time)
-    const eyesClosing=role==='lee' && down<1 ? fall*.4 : fall
+    const eyesClosing=farewell ? blend(.16,1,resigned) : role==='lee' && down<1 ? fall*.4 : fall
     const squint=Math.max(pain*.32+flinch*.48,.29*wince+.4*supportedWalk,grief*(.37+.13*breath),.16*smile+.13*watch,.17*cheekWeld+.42*absorb)
     const restingLid=squint-.21*fear-.07*signal-.065*notice+.096*speechStress+gather*(.135+.1*smile)-.07*smile
     const blink=blend(restingLid,1,Math.max(eyesClosing,natural))
@@ -4220,10 +4238,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     }
     stain.value=impact?pain*(1-.62*flinch):pain
     if(overcoat){
-      overcoat.visible=cover>0
-      rolledCoat.visible=!overcoat.visible && fall<.2
-      overcoat.scale.set(1,cover,1)
-      overcoat.position.set(0,-.03-.42*(1-cover),.012+.06*(1-cover))
+      overcoat.mesh.visible=!!farewell
+      rolledCoat.visible=!farewell && fall<.2
     }
     let onBolt=0, fetchClip=0, seatClip=0
     if (prop) {
@@ -4490,6 +4506,17 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         }
       }
       if(side<0 && labored) lower.rotation.x-=.33*labored
+      if(settling>0){
+        // The far hand holds the wound. The near arm is drawn in for warmth.
+        if(side===farewell.side){
+          upper.rotation.z=blend(upper.rotation.z,side*.1,settling)
+          lower.rotation.z=blend(lower.rotation.z,side*.05,settling)
+          lower.rotation.x=blend(lower.rotation.x,-.12,settling)
+        }else{
+          target.set(-.05*farewell.side,.1,.19+.008*shallow)
+          reach(upper,lower,target,side,settling*(1-.12*resigned),direction,bend,rotation,.9,-.3)
+        }
+      }
       if(rise && side<0){
         // Push off on the right palm while the other arm minds the rifle.
         const plant=smooth(rise,0,.19)-smooth(rise,.44,.7)
@@ -4538,7 +4565,36 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       bowl.position.y+=.043*meal
       bowl.position.z+=.008*meal
     }
+    if(overcoat && farewell){
+      root.updateMatrixWorld(true)
+      overcoat.update(farewell.age,farewell.side,bodyShape(),farewell.ground)
+    }
   }
+  // What the coat rests on, measured from this frame's joints.
+  const mass=[]
+  function bodyShape(){
+    mass.length=0
+    const inverse=frame.copy(root.matrixWorld).invert()
+    const add=(joint,a,b,radius)=>{
+      from.set(...a).applyMatrix4(joint.matrixWorld).applyMatrix4(inverse)
+      to.set(...b).applyMatrix4(joint.matrixWorld).applyMatrix4(inverse)
+      mass.push([from.x,from.y,from.z,to.x,to.y,to.z,radius])
+    }
+    for(const x of [-.085,0,.085]) add(torso,[x,.02,x?0:.04],[x,.4,x?0:.035],.135)
+    add(torso,[-.17,.44,0],[.17,.44,0],.075)
+    // The skirt of the tunic stands clear of the hips.
+    add(torso,[-.1,-.1,.03],[.1,-.1,.03],.15)
+    add(torso,[-.12,-.22,.03],[.12,-.22,.03],.14)
+    for(const {upper,lower,leg,shin} of limbs){
+      add(upper,[0,0,0],[0,-.31,0],.08)
+      add(lower,[0,0,0],[0,-.3,0],.055)
+      add(lower,[0,-.3,.01],[0,-.45,.02],.058)
+      add(leg,[0,0,0],[0,-.42,0],.098)
+      add(shin,[0,0,0],[0,-.38,0],.07)
+    }
+    return mass
+  }
+  const frame=new THREE.Matrix4(),from=v(),to=v()
   root.userData.pose()
   return root
 }
@@ -4981,13 +5037,27 @@ function activityHands(kind,flag){
       cloth.userData.flutter(time,lift)
     }
   }else if(kind==='cover'){
-    root.userData.pose=({action,kneelSide})=>{
-      const reach=THREE.MathUtils.smoothstep(action,0,.73)*(1-THREE.MathUtils.smoothstep(action,1.12,1.7))
-      const across=THREE.MathUtils.lerp(.22,.055,THREE.MathUtils.smoothstep(action,.6,1.24))
+    const fists=[handShape(root,material,-1,'grip'),handShape(root,material,1,'grip')]
+    const rest=v(),palm=[0,.02,.08],arm=v(),elbow=v(),aim=new THREE.Quaternion()
+    root.userData.pose=({action,grips,kneelSide})=>{
+      if(!grips) return
       for(const [side,hand] of [[-1,left],[1,right]]){
-        hand.position.set(side*(.28-.19*reach)-kneelSide*across*reach,-.39+.29*reach,-.4-.17*reach)
-        hand.rotation.set(-.12,-.43*side,-side*(.12+.38*reach))
-        hand.userData.flex(.31*(1-reach)+.55*sin(PI*reach))
+        const near=side===kneelSide
+        // The nearer hand stays on his chest after the coat is settled.
+        const reach=smooth(action,near?0:.08,beats.reach+(near?0:.1))*(near?1:1-smooth(action,beats.smooth,beats.rest))
+        hand.position.copy(grips[side<0?0:1]).add(rest.set(side*palm[0],palm[1],palm[2]))
+        hand.position.lerp(rest.set(side*.3,-.62,-.3),1-reach)
+        // Run the forearm back to the elbow and turn the palm to the cloth.
+        elbow.set(side*.34,-.5,-.12).sub(hand.position).normalize()
+        aim.setFromUnitVectors(arm.set(side*.2,-.3,1).normalize(),elbow)
+        hand.quaternion.copy(aim)
+        const hold=near?gripStrength(action):Math.max(gripStrength(action),tugStrength(action))
+        hand.userData.flex(.1+.84*hold)
+        const fist=fists[side<0?0:1]
+        fist.visible=hold>.55
+        hand.visible=!fist.visible
+        fist.position.copy(hand.position)
+        fist.quaternion.copy(hand.quaternion)
       }
     }
   }else if(kind==='assist'){

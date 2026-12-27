@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {beats,bedside} from './coat.js'
 import {Art,textureSet} from './art.js'
 import {lighting} from './lighting.js'
 import {actorLight,grounding} from './grounding.js'
@@ -1133,7 +1134,7 @@ export class View {
       const range=Math.hypot(x,d)
       const inView=range<9 || x*forwardX+d*forwardD>range*cone-3
       const nearClip=game.mountain && a.side===1 && !a.watch ? .88 : .59
-      const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=nearClip||!a.hp||a.side<0)
+      const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=nearClip||!a.hp||a.side<0||a===game.tags.lee&&game.farewellSide)
       const entry=this.actors.get(a)
       if(!visible){
         a.headOffset=null
@@ -1215,7 +1216,8 @@ export class View {
           this.field.ground(focus)+(['sister','child'].includes(focus.role)?1.13:1.54)-(eating?.5:0)
         lookPitch=clamp(Math.atan2(ground+eyeLevel-targetHeight,distance(a,focus)),-.31,.31)
       }
-      const grieving=a.activity==='mourn'||(a===game.tags.bereaved && a.seated) || (game.index===3 && a===game.tags.shop)
+      const grieving=a.activity==='mourn'||(a===game.tags.bereaved && a.seated) || (game.index===3 && a===game.tags.shop) ||
+        (a===game.tags.mentor && game.farewellSide && game.coveredAt!=null)
       const frightened=a.alarmed||(a.activity==='escape' && (!!a.dest||game.fighting&&!a.seated)) ||
         (game.index===0 && game.pursuit>0 && a.role!=='enemy' && !a.ambient && range<21) ||
         (game.index===2 && a===game.tags.cell3) ||
@@ -1254,6 +1256,16 @@ export class View {
         this.camera.localToWorld(offer.set(.008,-.17,-clamp(range*.46,.32,.63)))
       }
       const bandage=a.bandaged?1:a===treating?applied:0
+      let farewell
+      if(a===game.tags.lee && a.down>.5 && game.farewellSide){
+        farewell=state.farewell??={}
+        farewell.side=game.farewellSide
+        farewell.age=game.coveredAt==null?null:game.clock-game.coveredAt+(this.options.still?99:0)
+        farewell.ground??=(x,z)=>{
+          const s=Math.sin(obj.rotation.y),c=Math.cos(obj.rotation.y)
+          return this.field.ground({x:obj.position.x+x*c+z*s,d:-(obj.position.z-x*s+z*c)})-obj.position.y
+        }
+      }
       obj.userData.pose({time:t,walk:state.walk,pace:state.pace,gait:state.gait,aim:state.aim,fire:a.fire,down:a.down,
         reload,cycleBolt,riflePitch:state.riflePitch,duck:a.duck,bandage,
         escort:a.support===1?a.supportWeight:0,carried:a.support===-1?a.supportWeight:0,
@@ -1264,13 +1276,13 @@ export class View {
         call:rally?0:state.call,waiting,resting:a.attention==='rest',alert:a.attention==='alert',
         seated,
         alive:!!a.hp,mouth:talking?game.mouth:a.chatter||0,
-        eyeTarget:looking && focus===p && !a.side && !a.down ? this.camera.position : null,
+        eyeTarget:farewell && a.hp || looking && focus===p && !a.side && !a.down ? this.camera.position : null,
         lookYaw,lookPitch,listening:!!partner&&!a.chatter&&(!a.ambient||partner===a.neighbor),speaking:talking||!!a.chatter,
         mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,copy:a.copy,
         carryingFlag:!!flag && game.panic===undefined && a.hp>0,
         knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,
         accept,offeredHand:offer,
-        cover:a===game.tags.lee && game.coveredAt!=null?T.MathUtils.smoothstep(game.clock-game.coveredAt,.28,1.32):0,
+        farewell,
         serving:a===game.tags.mother && !game.sharedRice,flinch:clamp((a.stun||0)/.26,0,1)})
       if(offer && obj.userData.receivingHand){
         obj.userData.receivingHand.localToWorld(offer.set(0,-.31,0))
@@ -1411,7 +1423,7 @@ export class View {
     else if(game.helpTime) kind=game.bonus?.bell?'answer':'aid'
     else if(meal) kind='meal'
     else if(game.statementAt!=null) kind='statement'
-    else if(event==='goodbye' && game.clock-game.coveredAt<1.7) kind='cover'
+    else if(event==='goodbye' && game.complete && game.coveredAt!=null && !this.options.still) kind='cover'
     else if(game.refuge && game.clock-game.offeredAt<1.7) kind='assist'
     else if(game.treating) kind='aid'
     else if(game.hold) kind=event
@@ -1578,7 +1590,21 @@ export class View {
     if(game.helpTime) action=game.helpTime
     if(kind==='aid' && game.signalTime) action=game.signalTime
     if(kind==='assist') action=game.signalTime?game.signalTime*1.7:game.clock-game.offeredAt
-    if(kind==='cover') action=game.clock-game.coveredAt
+    let grips
+    if(kind==='cover'){
+      action=game.clock-game.coveredAt
+      const friend=this.actors.get(game.tags.lee)?.obj
+      // Match the world lens so the fingers stay on the cloth.
+      const zoom=Math.tan(this.viewCamera.fov*Math.PI/360)/Math.tan(this.camera.fov*Math.PI/360)
+      this.camera.updateMatrixWorld()
+      if(friend) grips=[-1,1].map((hand,i)=>{
+        const point=(this.grips??=[new T.Vector3(),new T.Vector3()])[i]
+        this.camera.worldToLocal(friend.localToWorld(friend.userData.coat.grip(action,hand,point)))
+        point.x*=zoom
+        point.y*=zoom
+        return point
+      })
+    }
     if(kind==='statement') action=game.clock-game.statementAt
     const pass=game.signalTime|| (game.handoff?Math.min(1,game.clock-game.handoff.at):0)
     let dressing
@@ -1595,7 +1621,7 @@ export class View {
       palm.z=clamp(palm.z,-.74,-.31)
     }
     model.userData.pose({
-      time:t,action,pass,dressing,clasp:this.clasp,knock:game.knockMotion,lesson:game.lesson,kneelSide:game.kneelSide,
+      time:t,action,grips,pass,dressing,clasp:this.clasp,knock:game.knockMotion,lesson:game.lesson,kneelSide:game.farewellSide,
       unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),
       lift:game.flagLift||game.signalTime||0,walk:pose.walk,crouch:p.crouch,aim:p.aim,
       fire:p.fire,reload:pose.reload,sprint:p.sprint,swap:pose.swap,
@@ -1664,11 +1690,21 @@ export class View {
       p.pitch=-.32+.12*lower
     }
     if(event==='goodbye' && motion){
-      const focus={x:game.tags.lee.x,d:game.tags.lee.d+.79}
+      const lee=game.tags.lee,side=game.farewellSide
+      const age=game.coveredAt==null?0:game.clock-game.coveredAt
+      const lift=T.MathUtils.smoothstep(age,beats.reach,beats.open)
+      const picking=game.coveredAt==null?0:T.MathUtils.smoothstep(age,0,.45)*(1-lift)
+      const lean=T.MathUtils.smoothstep(age,beats.open,beats.draw)*(1-.6*T.MathUtils.smoothstep(age,beats.smooth,beats.rest))
+      // Look down for the coat, follow it up his chest, then meet his eyes.
+      const hem=T.MathUtils.smoothstep(age,beats.release,beats.tug)*(1-T.MathUtils.smoothstep(age,beats.spread,beats.rest))
+      const focus=bedside(lee,side*(.5*picking-.14*hem),T.MathUtils.lerp(-.78,-.12,picking)+.36*hem)
+      c.position.y-=.1*picking+.16*lean
+      c.position.x+=.2*lean*Math.sin(p.yaw)
+      c.position.z-=.2*lean*Math.cos(p.yaw)
       const angle=bearing(p,focus)-p.yaw
       const ease=1-Math.exp(-dt*5)
       p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
-      p.pitch+=(Math.atan2(.34-c.position.y,distance(p,focus))-p.pitch)*ease
+      p.pitch+=(Math.atan2(.28-c.position.y,Math.max(.25,distance(p,focus)-.2*lean))-p.pitch)*ease
     }
     if(motion && (this.index===0 && event==='meal'||event==='rest'&&game.wait>0)){
       const focus=event==='rest'?{x:-2,d:39.2}:{x:-.64,d:1.6}
