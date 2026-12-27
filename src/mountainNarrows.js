@@ -148,7 +148,8 @@ export const narrowsPhases=[
     },
     action(g){
       const {step,ropes:left}=g.now
-      if(!left.length || !['wait','call','advance','back'].includes(step) || !g.at(pegs,2.8)) return
+      // The line at the top tells him to wait until they come. So does this.
+      if(!left.length || step!=='advance' || !g.at(pegs,2.8)) return
       return {title:ropes.find(rope=>rope.id===left[0]).title,pull:left[0]}
     },
     use(g,{pull}){
