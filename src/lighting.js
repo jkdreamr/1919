@@ -747,7 +747,7 @@ export function lighting(renderer,camera){
         guardShades(scene)
         guarded=scene
       }
-      const {clock=0,sunlight=1,look=index,night=0}=scene.userData.air||{}
+      const {clock=0,sunlight=1,look=index,night=0,fill=0}=scene.userData.air||{}
       count++
       turn=(turn+1)%64
       const cut=last!==index || eyeWas.distanceToSquared(spare.setFromMatrixPosition(camera.matrixWorld))>9
@@ -774,7 +774,7 @@ export function lighting(renderer,camera){
       uniforms.sunDirection.value.subVectors(sun.position,sun.target.position).transformDirection(camera.matrixWorldInverse)
       uniforms.sunLight.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.intensity)
       uniforms.eyeHeight.value=camera.position.y+.015
-      uniforms.lampFill.value=index===2?.5:0
+      uniforms.lampFill.value=index===2?.5:fill*.8
       const {x,y}=light.airShape.value
       const thick=index===2?1:x*2.2+.004
       uniforms.dust.value.set(thick,index===2?26:46,y,light.airBase.value)

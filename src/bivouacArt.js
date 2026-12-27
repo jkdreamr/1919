@@ -272,10 +272,10 @@ export class OxCamp extends SetArt {
       const side=(n%2?1:-1)*.17,u=x+side*Math.cos(yaw)+.05*Math.sin(n*3.1),v=d-side*Math.sin(yaw)
       for(const s of [-1,1]) put(u+s*.036*Math.cos(yaw),v-s*.036*Math.sin(yaw),yaw+s*.12,.034,.076)
     }))
-    this.soles=lay(1400,pit(0x0c0c0e,0x8d9aa9,-.12),put=>{
+    this.soles=lay(1400,pit(0x0c0c0e,0x7c8897,-.12),put=>{
       for(let file=0;file<6;file++) along([[2+.5*file,15],[4+.6*file,27],[6+.6*file,44],[5+.6*file,62]],.7,(x,d,yaw,n)=>{
         const side=(n%2?1:-1)*.11
-        put(x+side*Math.cos(yaw)+.1*Math.sin(n*7+file),d-side*Math.sin(yaw)+.12*Math.sin(n*5+file*3),yaw+.1*side,.045,.13)
+        put(x+side*Math.cos(yaw)+.1*Math.sin(n*7+file),d-side*Math.sin(yaw)+.12*Math.sin(n*5+file*3),yaw+.1*side,.054,.13)
       })
     })
   }

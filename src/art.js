@@ -1254,7 +1254,7 @@ export class Art {
       const fill=new T.DirectionalLight(0xbdd1ec,.27)
       fill.position.set(3,3,5)
       scene.add(dome,fill)
-    }
+    }else scene.add(this.ambient=new T.AmbientLight(0xf0e2d0,0))
     this.quality=quality
     // Low and the first-person hands read the chapter grade from here.
     scene.userData.air={clock:0,look:index,evening:false,night:0,dawn:0,sunlight:1}
