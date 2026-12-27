@@ -666,7 +666,7 @@ const hearth={
       // He has heard that before. It takes him a moment.
       if(ops.elapsed('half',dt)<2.6) return false
       facts.sat=1
-      ops.seat(seat.x,seat.d,girl)
+      ops.seat={...seat,eye:1.04,fixed:true,face:girl}
       girl.still={x:hers.x,d:hers.d,face:'player',seated:true}
       ops.talk([J('이름이 뭐야?','What’s your name?'),
         C('말하면 잡아간댔어요. 적어 간댔어요.','Mama said if I tell, they’ll take us. They’ll write it down.'),

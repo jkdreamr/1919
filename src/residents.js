@@ -155,17 +155,6 @@ export function storyRoutines(game){
     route(t.lee,1.18,[[1.16,3.3,left,1.6],[1.67,2.54,Math.PI,1.2],[1.22,4.26,0,1.7]])
     route(t.scout,1.38,[[1,9,0,1.2],[.56,10.28,Math.PI,1.1],[1.28,8.28,Math.PI,1.6]])
   }
-  if(game.index===6){
-    const waiting=()=>game.stage===0 && !game.complete
-    route(t.officer,.88,[[-1.62,8.5,1.81,1],[-1.79,9.38,2.09,2],[-1.53,8.06,1.45,1.5]],waiting)
-    // Their steps are short. Keep adjacent stops distinct even with jitter.
-    route(t.bereaved,.64,[[.72,8.3,left,1.4],[.83,8.76,left,1.8],[.77,7.94,left,2.3]],waiting,.09)
-    route(t.toddler,.52,[[-.04,8.04,right,2],[.04,8.63,right,1.8],[-.16,8.34,right,1.3]],waiting,.09)
-    route(t.mentor,1.1,[[4.56,49,0,.8],[4.31,50.3,left,1.3],[4.21,48.22,0,1.1]],()=>game.stage===6)
-    route(t.survivor,.91,[[-1.65,10,Math.PI,1.7],[-1.23,11.11,0,1.4],[-1.46,9.58,right,1.8]])
-    route(t.child,.88,[[-.52,72.01,Math.PI,1.8],[-.57,71.54,left,1.7],[-1.17,71.81,left,1.6]])
-    route(t.woman,.84,[[-2.87,72.05,Math.PI,1.6],[-3.15,71.25,right,2.4],[-3.44,70.86,right,1.8]])
-  }
   return routines
 }
 

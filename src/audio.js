@@ -921,6 +921,13 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
         voice.noise(2800,2,.17,.09,.01,delay)
       }
       break
+    case 'namil':
+      // Two short, one long, through the teeth.
+      for(const [at,seconds,from,to] of [[0,.13,1480,1600],[.25,.13,1480,1600],[.52,.85,1620,1330]]){
+        voice.tone(from,seconds,.2,.02,to,at,'sine',9)
+        voice.noise(from,9,seconds*.8,.03,.02,at)
+      }
+      break
     case 'whistle':
       // Sustain the falling note past the initial volley.
       voice.noise(1860, 2.1, 0.43, 0.15, 0.051)
@@ -1476,7 +1483,7 @@ export class Sound {
     }
     // Reserve room for player feedback, even under a dense volley.
     const background = name === 'enemy' || name === 'ally' || name.startsWith('impact')
-    if (name !== 'whistle' && name !== 'signal' && this.mix.sources.size > (background ? 90 : 155)) return
+    if (name !== 'whistle' && name !== 'signal' && name !== 'namil' && this.mix.sources.size > (background ? 90 : 155)) return
     effect(this.mix, name, this.ctx.currentTime + flight, pan, Math.min(gain, 3), this, openBolt, metres)
   }
 

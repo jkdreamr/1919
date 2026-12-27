@@ -4,6 +4,8 @@ import {change,place,restoreThings,saveThings} from './objects.js'
 import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
 import {sentry} from './sentries.js'
 import {Household} from './households.js'
+import {Lesson} from './lesson.js'
+import {OxCart} from './oxcart.js'
 
 // How to write a chapter that isn't a list of waves.
 //
@@ -19,10 +21,14 @@ import {Household} from './households.js'
 //   ops.talk(lines) ops.chat(id,line) ops.once(id,lines)              ops.send(person,[[x,d],...],pace,{errand})
 //   ops.section(unit,spots) ops.breakOff(unit,exit)                   ops.put(id,kind,x,d,{look}) ops.set(id,'open')
 //   ops.join(key) single file behind the player                       ops.stealth=true + calm:true,round:[{x,d,yaw,wait}] sentries
+//   ops.cut('Title') → true once the screen is black: return it from update() and the next beat opens it again
+//   ops.tell(id,lines) → true when they have finished talking       ops.guide(person,path,pace) walks ahead and waits
+//   ops.prop(id,look,x,d,{y,yaw}) small things without collision    ops.write('보배') → true when the name is written
+//   ops.seat={x,d,eye} sits the player down                         game.held='bowl' shows what he carries
 // Families that leave a house together are in households.js, sentries in sentries.js, drawing in propArt.js.
 const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
-  'dummy','staged','chasing','elder','lift','small','name','partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
+  'guide','still','eating','onCart','strain','afraid','glad','dummy','staged','chasing','elder','lift','small','name','partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
 const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
 
 export class Operations {
@@ -37,6 +43,8 @@ export class Operations {
     this.goal=null
     this.title=this.hint=''
     this.stealth=false
+    this.decor=new Map()
+    if(this.facts.cart) this.cart=new OxCart(this,this.facts.cart)
     plan.things?.(this)
     restoreThings(game.field,saved?.things)
     plan.cast?.(this,!!saved)
@@ -83,6 +91,12 @@ export class Operations {
     if(!a) return
     Object.assign(a,{path:path.map(([x,d])=>point(x,d)),dest:null,waypoint:null,still:null,seated:false,headway:null},pace?{pace}:null,props)
   }
+  // Somebody showing the way walks ahead, looks back and waits.
+  guide(a,path,pace=2.5,props={}){this.send(a,path,pace,{guide:true,...props})}
+  // Stand, sit or work somewhere until told otherwise.
+  settle(a,x,d,{yaw=a.yaw,...rest}={}){
+    Object.assign(a,{path:null,dest:null,waypoint:null,guide:false,still:{x,d,yaw,...rest}})
+  }
   stay(a,x,d,yaw){
     Object.assign(a,{guardPoint:point(x,d),path:null,waypoint:null})
     if(yaw!==undefined && a.mind) a.mind.watch=yaw
@@ -114,12 +128,6 @@ export class Operations {
       const a=restoreActor(game,record)
       if(a && record.key) game.tags[record.key]=a
     }
-  }
-  // Sit down somewhere, facing somebody. The camera follows over a second.
-  seat(x,d,at){
-    const {game,p}=this
-    game.sit={x,d,at,since:this.clock}
-    game.seatStart={x:p.x,d:p.d,y:p.y,yaw:p.yaw,pitch:p.pitch}
   }
   record(){
     const {game}=this
@@ -216,8 +224,6 @@ export class Operations {
     this.candidates.push({id,at,label,time,why,hands,cost:cost+gap*(1.6-facing)})
     return false
   }
-  // A plan may slow the player down: a child on his back, water to the knee.
-  steer(input){return this.plan.steer?.(this,input)??input}
   press(){
     const action=this.game.action
     if(!action?.id || action.time) return false
@@ -253,6 +259,78 @@ export class Operations {
     this.held=game.helpTime=0
     this.active=false
     this.spent=true
+  }
+
+  // --- Quiet scenes -------------------------------------------------------
+  cut(title){
+    const {game}=this
+    game.curtain??={from:game.clock,title}
+    return game.clock-game.curtain.from>.85
+  }
+  tell(id,lines,urgent){
+    if(this.once(id)) this.talk(lines,urgent)
+    this.telling??={}
+    if(!this.telling[id]) this.telling[id]=[lines].flat().at(-1)
+    return !this.game.queue.includes(this.telling[id])
+  }
+  // Decoration that belongs to a moment: bowls, tracks, a book on a knee.
+  prop(id,look,x,d,more={}){
+    const known=this.decor.get(id)
+    if(known) return Object.assign(known,{look,x,d},more)
+    this.decor.set(id,{look,x,d,y:0,yaw:0,...more})
+  }
+  unprop(...ids){for(const id of ids) this.decor.delete(id)}
+  hitch(at){return this.cart=new OxCart(this,at)}
+  // Write somebody's name, stroke by stroke. True once it stands there.
+  write(name,strokes,title){
+    if(this.facts.said['wrote'+name]) return true
+    if(this.writing!==name){
+      this.writing=name
+      this.game.lesson=new Lesson(false,{paths:strokes,title,name})
+    }else if(!this.game.lesson){
+      this.writing=null
+      this.facts.said['wrote'+name]=1
+      return true
+    }
+    return false
+  }
+  // Nobody else moves the player's feet while he rides, sits or can't see.
+  steer(input){
+    const {game}=this
+    // A plan may slow him down: a child on his back, water to the knee.
+    input=this.plan.steer?.(this,input)??input
+    if(this.riding || game.curtain || this.gliding) return {...input,forward:0,right:0,jump:false,run:false,crouch:false,fire:false,aim:false}
+    if(!this.seat) return input
+    if((input.forward||input.right||input.jump) && !this.seat.fixed) this.seat=null
+    return {...input,forward:0,right:0,jump:false,run:false,crouch:false}
+  }
+  glide(x,d,seconds=.6){
+    const {p}=this
+    this.gliding={from:point(p.x,p.d),to:point(x,d),t:0,seconds}
+  }
+  posture(dt){
+    const {p,seat}=this
+    if(this.gliding){
+      const g=this.gliding
+      g.t=Math.min(1,g.t+dt/g.seconds)
+      const k=g.t*g.t*(3-2*g.t)
+      p.x=g.from.x+(g.to.x-g.from.x)*k
+      p.d=g.from.d+(g.to.d-g.from.d)*k
+      if(g.t===1) this.gliding=null
+    }else if(seat){
+      const k=1-Math.exp(-dt*5)
+      p.x+=(seat.x-p.x)*k
+      p.d+=(seat.d-p.d)*k
+      // Turn to whoever he sat down beside, then let him look around.
+      if(seat.face && (seat.turned=(seat.turned??0)+dt)<1.2){
+        const turn=bearing(p,seat.face)-p.yaw
+        p.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*k
+      }
+    }
+    if(this.riding) Object.assign(p,this.cart.beside(...this.riding))
+    const target=this.riding?-.1:seat?(seat.eye??1.05)-1.57:0
+    this.lift=(this.lift??target)+(target-(this.lift??target))*(1-Math.exp(-dt*5))
+    if(Math.abs(this.lift)>.004) p.y+=this.lift
   }
 
   // --- Moving people --------------------------------------------------------
@@ -297,6 +375,17 @@ export class Operations {
     }
     // The same person cannot stand at a corner forever. Give the route a
     // fresh start, then a step aside, then the next point on the way.
+    if(a.guide){
+      const lost=distance(a,this.p),ahead=distance(this.p,goal)>gap-1
+      a.waiting=ahead && lost>(a.waiting?4.6:8.5)
+      if(a.waiting){
+        a.walk=0
+        a.headway=null
+        const turn=Math.atan2(Math.sin(bearing(a,this.p)-a.yaw),Math.cos(bearing(a,this.p)-a.yaw))
+        a.yaw+=clamp(turn,-dt*3,dt*3)
+        return true
+      }
+    }
     const going=a.headway??={gap,at:this.clock,tries:0}
     if(gap<going.gap-.35) Object.assign(going,{gap,at:this.clock,tries:0})
     else if(this.clock-going.at>1.6){
@@ -313,7 +402,9 @@ export class Operations {
       if(going.tries>3 && !last) a.path.shift(),a.headway=null
     }
     if(!a.side) routePastPlayer(this.game,a,goal)
-    this.game.walk(a,goal,a.pace??(a.side<0?2.4:3.2),dt)
+    // Whoever leads never holds up somebody in a hurry.
+    const hurry=a.guide && !(distance(this.p,goal)>gap+2)?4.4:0
+    this.game.walk(a,goal,Math.max(hurry,a.pace??(a.side<0?2.4:3.2)),dt)
     if(a.captive) a.walk=Math.min(a.walk,.7)
     return true
   }
@@ -343,6 +434,7 @@ export class Operations {
   }
   rest(a,dt){
     a.aim=0
+    a.walk=0
     const {still}=a
     if(still.x!==undefined && distance(a,still)>.4){
       this.game.walk(a,still,2.6,dt)
@@ -445,6 +537,9 @@ export class Operations {
     this.fired=null
     this.held=0
     this.stealth=false
+    this.game.held=null
+    this.seat=null
+    this.decor.clear()
     if(!beat || !game.step.live) return
     const {event}=game.step
     this.title=game.step.title
@@ -454,17 +549,26 @@ export class Operations {
       beat.enter?.(this)
     }
     beat.resume?.(this)
+    const {curtain}=this.game
+    if(curtain) curtain.opens=this.clock+(curtain.title?2.6:.5)
   }
   update(dt,input){
     const {game}=this
     this.plan.always?.(this,dt,input)
     this.makeWay(input,dt)
-    for(const a of this.people) if(!a.side && a.hp && !a.hidden && a.path?.length && !a.post) this.stride(a,dt)
+    for(const a of this.people){
+      if(a.side || !a.hp || a.hidden || a.post) continue
+      if(a.path?.length) this.stride(a,dt)
+      else if(a.still && !a.down) this.rest(a,dt)
+    }
+    this.cart?.update(dt)
+    this.posture(dt)
+    if(game.curtain && this.clock>game.curtain.opens+.95) game.curtain=null
     for(const home of Object.values(this.homes)) home.update(dt)
     let suspicion=0
     for(const a of this.people) if(a.calm && a.hp && a.side<0) suspicion=Math.max(suspicion,a.notice||0)
     game.suspicion=suspicion>.12?suspicion:0
-    if(this.live && this.beat && !game.done){
+    if(this.live && this.beat && !game.done && !(game.curtain?.opens>this.clock)){
       if(this.beat.update(this,dt,input)){
         this.beat.leave?.(this)
         this.goal=null
