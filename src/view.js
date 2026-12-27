@@ -17,7 +17,6 @@ import {bearing,chestDrop,clamp,distance,random,rifleHeight,seatedDrop} from './
 import {countrysideLife} from './nature.js'
 import {atmosphere,flashTexture} from './atmosphere.js'
 import {deck} from './relief.js'
-import {register} from './mountains.js'
 import {fencePost} from './places.js'
 import {handProps,holdOf,propArt} from './props.js'
 import {Scarecrows} from './scarecrow.js'
@@ -2041,10 +2040,7 @@ export class View {
     if(this.orders){
       const runner=game.runner
       if(game.mountain){
-        this.orders.visible=game.stage===5 && !game.rosterSaved && !game.aidBurning
-        this.orders.position.set(register.x,this.field.ground(register)+.06,-register.d)
-        this.orders.rotation.y=-.3
-        this.orders.scale.setScalar(1.45)
+        this.orders.visible=false
         for(const fire of this.art.fires) fire.lit=fire.stage===5?game.aidBurning:game.stage>=fire.stage
       }else this.orders.visible=!!runner && !runner.hp
       if(this.orders.visible && !game.mountain){
