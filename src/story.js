@@ -357,7 +357,7 @@ export const chapters=[
 chapters[11]={
   name:'Gone to Get the Ox',part:'Chapter VI',date:'Spring 1920  ·  Manchuria',map:4,ground:'bivouac',
   stakes:'The cart went over at the crossroads, and the soldiers led Man-su’s ox away.',
-  context:'The company, the column and the ox are fictional. An ox was often the most valuable thing a farming family owned.',
+  context:'The company, the soldiers and the ox are fictional. An ox was often the most valuable thing a farming family owned.',
   start:[1.4,.6,-.25,-.06],intro:[],
   steps:[
     live('Help Seong-ho count','count'),
@@ -421,7 +421,7 @@ export const deeds={
   farmBoyLeft:'A farm boy let the ox go and took the blame with his hands free',
   namilFetched:'Nam-il came down the hill sitting on an ox',
   caseFetched:'He took the orders back while a clerk went on writing right beside them',
-  medicine:'The column’s medic slept on a bag of beans, and Ok-bun has his tin',
+  medicine:'The Japanese medic slept on a bag of beans, and Ok-bun has his tin',
   cleanAway:'They brought back the ox and nothing else',
   bootsTaken:'Dong-wook is wearing the boots of a boy who wrote home that he was warm',
   bootsBack:'Dong-wook gave a barefoot soldier his boots back, hole and all',

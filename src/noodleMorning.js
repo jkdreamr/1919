@@ -542,7 +542,7 @@ export const rush={
     return play(ops,'sum',dt,[
       [facts.first==='well'?D('말 열 마리, 셔츠 열 벌… 밥 먹을 손님이 열이네.','Ten horses, ten shirts… that’s ten customers.'):D('말이 열이면 사람도 열이고… 손님이 열이네.','Ten horses means ten men… that’s ten customers.'),J('빈 달구지 여섯.','Six empty carts.'),D('그건 손님 아니잖아.','Those aren’t customers.'),J('올 때는 안 비었대.','They won’t come back empty.')],
       .8,
-      [J('어디로 가는지만 모르네.','We only don’t know where they’re going.'),D('…내일 아침밥 당번 너지?','…Is breakfast your turn tomorrow?'),J('어제 내가 했잖아.','I did it yesterday.'),D('그랬나. 그럼 내일도 네가 잘하겠네.','Did you? Then you’ll be in practice.')]
+      [J('어디로 가는지만 모르네.','What we don’t know is where they’re going.'),D('…내일 아침밥 당번 너지?','…Is breakfast your turn tomorrow?'),J('어제 내가 했잖아.','I did it yesterday.'),D('그랬나. 그럼 내일도 네가 잘하겠네.','Did you? Then you’ll be in practice.')]
     ])
   },
   leave(ops){ops.game.held=null},

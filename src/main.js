@@ -558,7 +558,7 @@ function finishRaid(){
   const pair=both?(way||'You held the road')+'. Man-su and Deok-jae came home.':
     deokJae==='home'?'Deok-jae came home. Man-su didn’t.':manSu==='home'?'Man-su came home. Deok-jae didn’t.':'Man-su and Deok-jae never came home.'
   const scout=namIl==='lost'?namIlFell?'Nam-il died on the road.':'Nam-il was taken north.':namIl==='hurt'?'Nam-il limped in on Dong-wook’s arm.':'Nam-il walked in on his own feet.'
-  const paper=orders==='intercepted'?'The orders never reached the post.':'The post read the orders before you did.'
+  const paper=orders==='intercepted'?'The orders never reached the Japanese post.':'The Japanese post read the orders before you did.'
   const men=fallen.length?(fallen.length===1?'One rifleman':fallen.length+' riflemen')+' did not come home.':''
   screen('victory','<h2>The Stolen Orders</h2><p>'+pair+' '+scout+' '+paper+' '+men+'</p>'+
     '<h3>'+(west?'Nam-il':'The orders')+' first · '+formatTime(game.runTime)+
