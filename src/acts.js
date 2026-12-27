@@ -103,7 +103,7 @@ export const acts={
     s.right=mix([-.06+.085*cos(round),.5,.42+.07*sin(round)],[-.04,.66,.33],taste)
     s.left=[.24,.33,.36+.02*sin(t)]
     s.grip=[.9,.75]
-    s.props=[{kind:'cauldron',at:[0,0,.62]},{kind:'ladle',hand:'right',lean:blend(-.35,-1.1,taste)}]
+    s.props=[{kind:'cauldron',at:[0,0,.62]},{kind:'ladle',hand:'right',lean:blend(-.35,2.1,taste)}]
   }},
   // A long paddle in a camp kettle, worked with the back.
   stir:{still:1,sling:1,play(s,t){
@@ -163,7 +163,7 @@ export const acts={
     s.right=mix([-.07,.86,.4],[-.24,1.3,.17],up)
     s.left=[.07,.82,.42]
     s.grip=[.96,.7]
-    s.props=[{kind:'hammer',hand:'right',lean:blend(-1.45,.3,up)},{kind:'post',at:[0,0,.6]}]
+    s.props=[{kind:'hammer',hand:'right',lean:blend(1.4,-.35,up)},{kind:'post',at:[0,0,.6]}]
   }},
   // Lies on the back with the hands together and the face turned away.
   sleep:{still:1,lie:1,play(s,t,{phase=0}){
@@ -174,6 +174,23 @@ export const acts={
     s.left=[.05,.2,.175+.006*sin(t*1.5)]
     s.grip=[.4,.4]
   }},
+  // Holding something out in front, to look at it or to give it away.
+  hold:{play(s,t,{hip,held,moving=0,pace=0}){
+    const kind=held?.kind??held,sway=.012*moving*sin(2*pace)
+    const wide={roster:.15,letter:.075,handbill:.085,packet:.07,bowl:.075,jacket:.17,slate:.12,sack:.19,basket:.15,basin:.18}[kind]
+    s.nod=.16*(1-.6*moving)
+    if(wide){
+      const y=hip+(kind==='jacket'||wide>.16?.12:.2)+sway,z=kind==='jacket'||wide>.16?.33:.3
+      s.right=[-wide-.02,y,z]
+      s.left=[wide+.02,y,z]
+      s.grip=[.55,.55]
+      s.props=[{...(held.kind?held:{kind}),at:[0,y-(kind==='bowl'?.03:.01),z+.07],...['roster','letter','packet','handbill','slate'].includes(kind) && {turn:PI,tilt:.55}}]
+    }else{
+      s.right=[-.13,hip+.22+sway,.31]
+      s.grip=[.85,null]
+      s.props=[{...(held.kind?held:{kind}),hand:'right',lean:.35,roll:kind==='chalk'?.9:0}]
+    }
+  }},
   peel:{kneel:1,still:1,sling:1,play(s,t){
     const cut=turn(t,1.15),pull=smooth(cut,0,.6)*(1-smooth(cut,.7,1))
     s.bow=.24
@@ -182,7 +199,7 @@ export const acts={
     s.left=[.055,.42,.36]
     s.leftTurn=2*PI*Math.floor(t*1.15)*.13
     s.grip=[.9,.72]
-    s.props=[{kind:'radish',hand:'left',lean:1.45},{kind:'knife',hand:'right',lean:-1.2},{kind:'basket',at:[.02,0,.52]}]
+    s.props=[{kind:'radish',hand:'left',lean:1.2,roll:.3},{kind:'knife',hand:'right',lean:.25,roll:-1.35},{kind:'basket',at:[.02,0,.52]}]
   }},
   // Palms to the fire, then rubbed together, then breathed on.
   warm:{still:1,sling:1,play(s,t,{hip,phase=0}){

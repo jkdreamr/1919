@@ -7,6 +7,7 @@ import {heads,sculpt,scalp,SKIN,EYE,LASH,WATER} from './heads.js'
 import {addHand,crowdHand} from './handMesh.js'
 import {Coat,beats,gripStrength,tugStrength} from './coat.js'
 import {acts,direct} from './acts.js'
+import {holdOf,propMesh} from './props.js'
 import {bootDetails,coatRings,coatRoll,finish,greyWhiskers,looseHair,satchel,softCap,tailored} from './tailoring.js'
 
 const { sin, cos, PI } = Math
@@ -4628,6 +4629,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       direct(stage,act.name,time,{...act,phase,hip:blend(.84,seatedHip,sit),pace:pace??0,at:place(act.at),also:place(act.also)})
       duck*=1-busy
     }
+    root.userData.props=busy?stage.props:null
     wrap.z=bandage
     let pain=THREE.MathUtils.clamp(wound,0,1)
     let lowHit=0
@@ -6203,7 +6205,65 @@ function activityHands(kind,flag){
   return root
 }
 
+// Anything from props.js held out where Jun-seo can see it. The prop can
+// change under the same hands, for a name being added to the roster.
+function heldProp(kind){
+  const {root,material}=rig('Holding',true)
+  const plan=holdOf(kind)
+  const hand=side=>{
+    const pose=side<0?plan.left:plan.right
+    if(!pose) return null
+    const wrist=handShape(root,material,side,pose)
+    if(pose==='cup') mealGrip(wrist.getObjectByName('cup hand'),false)
+    return wrist
+  }
+  const left=hand(-1),right=hand(1),owner=plan.inHand?left??right:root
+  let prop,key
+  root.userData.show=spec=>{
+    const next=JSON.stringify(spec)
+    if(next===key) return
+    key=next
+    prop?.removeFromParent()
+    prop=propMesh(spec)
+    owner.add(prop)
+    if(plan.inHand){
+      prop.position.fromArray(plan.inHand)
+      prop.rotation.set(...plan.lie??[0,0,0])
+      prop.scale.setScalar(plan.scale??1)
+    }
+  }
+  const [x,y,z]=plan.eye
+  root.userData.pose=({time,lift=1,walk=0,pace=0,sprint=0,still})=>{
+    const sway=still?0:walk
+    const hang=1-smooth(lift,0,1)
+    const place=(object,dx,dy,dz)=>object.position.set(x+dx+.006*sway*sin(pace),
+      y+dy+(still?0:.0022*sin(time*1.9))-.007*sway*cos(2*pace)-.42*hang,z+dz+.06*hang)
+    if(plan.inHand){
+      place(owner,0,0,0)
+      owner.rotation.set(...plan[owner===left?'leftTurn':'rightTurn']??[0,0,0])
+      owner.rotation.x-=.5*hang
+      // It hangs from the hand and is always a little behind it.
+      if(plan.hang && !still){
+        const swing=sway*(1+1.1*sprint)
+        prop.rotation.set(.05*sin(time*1.9)+.17*swing*sin(2*pace-.9),.2*sin(time*.6),.035*sin(time*1.4)+.2*swing*sin(pace-.7))
+        prop.quaternion.premultiply(owner.quaternion.clone().invert())
+      }
+      return
+    }
+    place(root,0,0,0)
+    root.rotation.set(-.35*hang,.02*sin(time*.7)*Number(!still),0)
+    prop.rotation.x=plan.tilt
+    for(const [wrist,side] of [[left,-1],[right,1]]) if(wrist){
+      wrist.position.fromArray(plan[side<0?'leftAt':'rightAt'])
+      wrist.rotation.z=side*plan.roll
+      if(plan.left==='open') wrist.userData.flex(.35)
+    }
+  }
+  return root
+}
+
 export function hands(kind,flag) {
+  if(kind.startsWith('hold:')) return heldProp(kind.slice(5))
   if(['meal','papers','dispatch','fence','aid','slate','memory','flag','bury','answer','assist','company','cover','statement'].includes(kind)) return activityHands(kind,flag)
   const gift = kind === 'pouch', long = kind === 'long'
   const { root, material, variant } = rig(kind, true)

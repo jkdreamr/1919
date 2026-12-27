@@ -18,6 +18,8 @@ import {atmosphere,flashTexture} from './atmosphere.js'
 import {deck} from './relief.js'
 import {register} from './mountains.js'
 import {fencePost} from './mission.js'
+import {handProps,holdOf,propArt} from './props.js'
+import {Scarecrows} from './scarecrow.js'
 import {Lesson} from './lesson.js'
 import {burst,objectArt} from './objectArt.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,woundedFirst} from './staging.js'
@@ -497,6 +499,8 @@ export class View {
     this.props=[2,4,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art.glow.bind(this.art)):null
     // Missions place their objects after the map has been built.
     this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
+    this.small=propArt(this.scene,this.art,this.field)
+    this.scarecrows=new Scarecrows(this.scene)
     this.kneel=0
     this.lastShadow=-Infinity
     this.nature=this.field.districts?countrysideLife(this.scene,index,this.art.wind,this.tex):null
@@ -550,6 +554,7 @@ export class View {
     spray.setAttribute('color',this.tint.setUsage(T.DynamicDrawUsage))
     this.drops=new T.InstancedMesh(spray,new T.MeshBasicMaterial({...stainMaterial,vertexColors:true}),capacity)
     this.dropColors=[new T.Color(0x6d0406),new T.Color(0xb8120b)]
+    this.strawColors=[new T.Color(0xc9a95d),new T.Color(0xa27f3f)]
     for(const mesh of [this.pools,this.drops]){
       mesh.count=0
       mesh.frustumCulled=false
@@ -623,6 +628,20 @@ export class View {
     this.scars.count=Math.min(capacity,this.scars.count+1)
     this.nextScar=(this.nextScar+1)%capacity
     this.scars.instanceMatrix.needsUpdate=true
+  }
+  // What comes out of a coat with nobody in it.
+  stuffing(name,a){
+    if(name!=='hit') return
+    const rng=this.fxRandom,at={x:a.x,d:a.d,y:this.field.ground(a)+.95+rng()*.4}
+    this.scarecrows.jolt(a)
+    this.puff(at,0xc9b27c,.3,.3,.4,1.2,{opacity:.5})
+    this.puff(at,0x8d8672,.24,.24,.5,1.4,{opacity:.4})
+    const count=this.options.reduced?5:14
+    for(let i=0;i<count && this.effects.length<this.tint.count;i++){
+      const angle=a.yaw+Math.PI+(rng()-.5)*1.5,speed=.5+rng()*2.4
+      this.effects.push({...at,color:this.strawColors[i%2],rotation:rng()*6,size:.03+rng()*.05,life:.6+rng()*.6,age:0,
+        rise:.4+rng()*1.8,dx:Math.sin(angle)*speed,dz:-Math.cos(angle)*speed,angle})
+    }
   }
   impact(point,surface,direction,block){
     // Objects that can break keep their own marks.
@@ -734,6 +753,7 @@ export class View {
     }
   }
   effect(name,a,b){
+    if(a?.dummy) return this.stuffing(name,a)
     if(this.field?.elevation && a && ['impact','blast','shot','pistol','blood','hit'].includes(name)){
       const height=a.impact?.height??a.y??(name==='blast'?.46:1.16)
       a={...a,y:this.field.ground(a)+height}
@@ -1015,6 +1035,8 @@ export class View {
   prepareCast(game){
     this.preparing=true
     this.objects.sync(game.clock)
+    this.small.sync(game.clock)
+    this.scarecrows.sync(game.people,this.field,game.clock,true)
     const ready=game.index===0 || game.crowd?.length?this.prepareStreet(game):this.prepareBattle(game)
     if(!ready && !this.shadersQueued && this.art.skyReady){
       this.shadersQueued=true
@@ -1175,6 +1197,7 @@ export class View {
     }
     advanceHaul(this,game,dt)
     for(const a of woundedFirst([...game.people,...game.locals])){
+      if(a.dummy) continue
       const x=a.x-p.x,d=a.d-p.d
       const range=Math.hypot(x,d)
       // Include both banks during loading. The first turn at a bridge
@@ -1414,6 +1437,7 @@ export class View {
         const palm=obj.userData.palm(contact.side,touch.side<0 && game.panic===undefined?-.2:-.29,new T.Vector3())
         this.companion={side:touch.side,weight:touch.weight,palm:this.camera.worldToLocal(palm)}
       }
+      if(state.props || state.act?.name) handProps(state,obj,grasp?.act && obj.userData.props,state.act?.weight??0,game.clock)
       if(offer && obj.userData.receivingHand){
         obj.userData.receivingHand.localToWorld(offer.set(0,-.31,0))
         this.clasp=this.camera.worldToLocal(offer)
@@ -1562,7 +1586,18 @@ export class View {
     else if(event==='bury' && game.complete) kind='bury'
     else if(game.lesson) kind='slate'
     else if(game.showingSlate) kind='memory'
+    // A story prop takes both hands. The rifle comes back once it is put away.
     const pose=this.motion
+    const wanted=game.held && (game.held.kind??game.held)
+    if(wanted==='pouch' && !pose.lift) kind='pouch'
+    else if(wanted || pose.lift){
+      const dt=clamp(t-(pose.holdTime??t),0,.05)
+      const same=wanted && (!pose.lift || pose.holding===wanted)
+      if(same) Object.assign(pose,{holding:wanted,spec:game.held})
+      pose.lift=clamp((pose.lift??0)+(same?dt/.42:-dt/.26),0,1)
+      if(pose.lift && holdOf(pose.holding)) kind='hold:'+pose.holding
+    }
+    pose.holdTime=t
     if(kind==='long' || kind==='short'){
       if(pose.lastHeld!==kind && !game.swap) pose.redraw=game.clock
     }
@@ -1737,6 +1772,7 @@ export class View {
     }
     for(const [id,m] of Object.entries(this.models)) m.visible=id===kind
     const model=this.models[kind]
+    model.userData.show?.(pose.spec)
     if(kind==='pouch') model.position.set(game.sit?.116:0,game.sit?-.059:0,0)
     if(kind==='long'||kind==='short'){
       const free=this.options.still?0:(1-p.aim)*(1-pose.swap)
@@ -1836,7 +1872,7 @@ export class View {
       zoom,clasp:this.clasp,knock:game.knockMotion,lesson,kneelSide:game.farewellSide,
       breakfast:game.atBreakfast,sharing:game.atBreakfast && game.shareAt!=null?game.clock-game.shareAt:0,
       unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),
-      lift:game.flagLift||game.signalTime||0,walk:pose.walk,crouch:p.crouch,aim:p.aim,
+      lift:model.userData.show?pose.lift:game.flagLift||game.signalTime||0,walk:pose.walk,crouch:p.crouch,aim:p.aim,
       fire:p.fire,reload:pose.reload,sprint:p.sprint,swap:pose.swap,
       drawing:game.swap<.5,effort:p.effort,breathPhase:p.breath,
       redraw:pose.redraw?1-T.MathUtils.smoothstep(game.clock-pose.redraw,0,.24):0,
@@ -2034,6 +2070,8 @@ export class View {
     if(this.art.sun.shadow.needsUpdate) this.renderer.shadowMap.needsUpdate=true
     this.props?.update(game,dt,t)
     this.objects.sync(game.clock,this.warmBattle?null:p)
+    this.small.sync(game.clock)
+    this.scarecrows.sync(game.people,this.field,game.clock,this.options.still)
     this.people(game,t,dt)
     this.nature?.(game,t,dt,this.options.quality,this.warmBattle,this.actors)
     this.field.procession?.(game,t,dt)

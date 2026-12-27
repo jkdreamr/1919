@@ -20,7 +20,7 @@ const wanted=(state,a)=>{
   if(a.dragging) return 'drag'
   if(a.draggedBy) return 'dragged'
   if(held(a) || holding(a)) return null
-  const name=actOf(a)
+  const name=actOf(a)??(a.holding?'hold':null)
   if(!name || a.down>.3) return null
   return acts[name].still && state.walk>.2?null:name
 }
@@ -72,6 +72,7 @@ export function direction(view,game,state,a,dt){
   if(act?.name){
     const partner=a.dragging||a.draggedBy
     const walker=a.draggedBy?view.actors.get(a.draggedBy)??state:state
+    if(a.holding) act.held=a.holding
     if(a.draggedBy) act.low=walker.act?.low??0
     Object.assign(act,{moving:walker.walk,pace:walker.pace,at:null,also:null,sore:a.woundSide??1})
     if(act.name==='drag' && partner){
