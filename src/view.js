@@ -979,8 +979,8 @@ export class View {
     if(reserved) reserve.delete(reserved.userData.seed)
     // One body each: a seed that two people share must not lend one of them the other's.
     const prepared=distant?null:this.preparedModels.get(a.seed),part=castAs[a.key??a.tag]?a.key??a.tag:a.role
-    const free=prepared?.userData.dress===a.activity && prepared.userData.part===part && ![...this.actors.values()].some(e=>e.obj===prepared || e.alternate===prepared)
-    const obj=reserved || free && prepared || this.makeModel(a,distant)
+    const free=prepared && prepared.userData.dress===a.activity && prepared.userData.part===part && ![...this.actors.values()].some(e=>e.obj===prepared || e.alternate===prepared)
+    const obj=reserved || (free?prepared:this.makeModel(a,distant))
     // Ground contact is batched. This carries each body's resting place.
     const shade=new T.Object3D()
     let flag
@@ -1971,6 +1971,13 @@ export class View {
     this.focus+=(goal-this.focus)*(1-Math.exp(-dt*4))
     return this.focus
   }
+  // Eyes get used to a dark room, and to the yard again.
+  widen(p,dt){
+    const {ambient}=this.art,room=this.field.dim?.find(({x,d,w,l})=>Math.abs(p.x-x)<w/2 && Math.abs(p.d-d)<l/2)
+    if(!ambient) return
+    ambient.intensity+=((room?.fill??0)-ambient.intensity)*(dt?1-Math.exp(-dt*(room?2.2:3)):1)
+    this.scene.userData.air.fill=ambient.intensity
+  }
   render(game,t,dt,menu=false){
     const {p}=game,c=this.camera
     const pose=this.firstPersonMotion(game)
@@ -2090,6 +2097,7 @@ export class View {
     if(game.curtain) this.art.dated=false
     // Behind a black screen it can be another hour at once.
     if(game.curtain) this.art.dated=false
+    this.widen(p,dt)
     this.art.animate(t,p,dt,game.clock,evening,facts?.night??Number(facts?.hour==='night'),facts?.dawn??Number(facts?.hour==='dawn'))
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
