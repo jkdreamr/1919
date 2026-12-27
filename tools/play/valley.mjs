@@ -204,6 +204,17 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     const hen=ops.hens.left.reduce((x,y)=>away(x)<away(y)?x:y)
     if(a?.id?.startsWith('hen')) return tap(),true
     plan.go=hen
+    // Round the cart, when it stands between him and the hen.
+    if(!(ops.clock<bot.look)){
+      const held=bot.look>ops.clock-2 && away(bot.was)<.4 && away(hen)>1.5
+      bot.round=held?(bot.round??0)+1:0
+      bot.was={x:p.x,d:p.d}
+      bot.look=ops.clock+1
+    }
+    if(bot.round){
+      const to=Math.atan2(hen.x-p.x,hen.d-p.d),side=bot.round%4<2?2:-2
+      plan.go=at(p.x+side*Math.cos(to),p.d-side*Math.sin(to))
+    }
     plan.near=.8
     plan.face={x:hen.x,d:hen.d,y:.3}
     plan.run=!c.gentle
