@@ -59,7 +59,8 @@ export class Pilot {
       else if(distance(before,at)>1 && (watched(before) || watched(at))) note('jumped',a,at)
     }
     // He can't miss somebody he couldn't see a moment before.
-    for(const [a,at] of seen) if(!now.has(a) && watched(at) && watched(at,last)) note('vanished',a,at)
+    // Somebody lifted into another's arms is drawn there.
+    for(const [a,at] of seen) if(!now.has(a) && !a.inArms && watched(at) && watched(at,last)) note('vanished',a,at)
   }
   // Follow one plan until it is satisfied. Returns false on death or timeout.
   play(plan,until,limit=60){

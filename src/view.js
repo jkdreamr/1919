@@ -1517,7 +1517,7 @@ export class View {
       obj.userData.bareheaded?.(!!a.bare)
       obj.userData.pose({time:t,walk:state.walk*(grasp?.between?1-.5*grasp.carried:1),pace:state.pace,gait:state.gait,aim:state.aim,fire:a.fire,down:state.down,
         reload:loading?action:0,cycleBolt:loading?0:action,
-        riflePitch:state.riflePitch,rifleYaw,duck:a.duck,bandage,
+        riflePitch:state.riflePitch,rifleYaw,duck:a.duck||0,bandage,
         escort:a.support===1?a.supportWeight:grasp?.escort??0,carried:a.support===-1?a.supportWeight:grasp?.carried??0,
         supportSide:a.support||grasp?.supportSide,between:grasp?.between,propped:hauled?this.haul.weight:0,act:grasp?.act,
         casualty:a===game.tags.casualty || a===game.contact && game.front.prop==='aid' ||
