@@ -1324,7 +1324,7 @@ export class Mission extends Chapter {
         const a=this.tags['guard'+n%5]
         a.fire=1
         this.emit('enemy',a)
-        if(n===8) this.emit('cry',this.tags.printer)
+        if(n===8) this.emit('cry',this.tags.printer,{kind:'hit'})
       }
     }
     this.company?.update(dt,input)
