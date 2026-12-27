@@ -108,7 +108,7 @@ export class Raid extends Battle {
     if(stage<2) this.layTrap()
   }
   layTrap(){
-    this.enemy(runnerStart,'runner',{key:'runner',held:true})
+    this.enemy(runnerStart,'runner',{key:'runner',held:true,waits:true})
     this.enemy(point(13.3,42.6),'escort',{key:'escort0',held:true,guardPoint:point(35,35.4)})
     this.enemy(point(13.4,44.2),'escort',{key:'escort1',held:true,guardPoint:point(38.4,43)})
     marketPosts.forEach((pos,i)=>this.enemy(pos,'market',{key:'market'+i,held:true,guardPoint:pos,duck:i?.8:0}))

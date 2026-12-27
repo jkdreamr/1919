@@ -1,6 +1,7 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {inView} from './arrivals.js'
 import {findCover,hidingPlaces} from './cover.js'
+import {douse,takeLantern} from './dark.js'
 
 // What people shout, and what a section does together. Nobody here reads
 // anything a soldier on the ground could not have seen, heard or been told.
@@ -9,10 +10,10 @@ import {findCover,hidingPlaces} from './cover.js'
 // kind into a voice and a subtitle. Left and right are the player's own, so a
 // warning points at the side the danger will come from.
 //   either side  contact cover reload down lost clear
-//   enemy        heard flankLeft flankRight push fallback
+//   enemy        heard flankLeft flankRight push fallback light fooled where
 //   ally         ack cannot aid
 const again={contact:7,heard:7,cover:6,reload:5,down:4,lost:9,clear:12,flankLeft:4,flankRight:4,
-  push:7,fallback:12,ack:.5,cannot:1.2,aid:5}
+  push:7,light:9,fooled:3,where:8,fallback:12,ack:.5,cannot:1.2,aid:5}
 const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','aid'])
 
 export function bark(game,a,kind){
@@ -159,6 +160,7 @@ function sweep(game,unit,left,e,goal){
     a.mind.order=null
     a.mind.watchUntil=clock+14
   }
+  if(pair.length) takeLantern(game,pair)
   unit.hunters=pair
   return pair.length>0
 }
@@ -240,6 +242,7 @@ function think(game,unit){
     if(unit.phase!=='fight'){
       unit.flankAt=clock+pace.flank*.6
       unit.pushAt=clock+pace.push*.75
+      douse(left)
       for(const a of left) if(a.mind.order?.places) a.mind.order=null
     }
     unit.phase='fight'
@@ -267,8 +270,13 @@ function think(game,unit){
     if(sweep(game,unit,left,noise,'probe')) unit.phase='search'
     return
   }
-  if(unit.phase==='search' && !unit.hunters.some(a=>standing(a) && a.mind.order)){
+  if(unit.phase==='search' && unit.hunters.some(a=>standing(a) && a.mind.order)){
+    if(clock-unit.checkedAt>5) bark(game,unit.hunters.find(a=>standing(a) && a.mind.order),'where')
+    return
+  }
+  if(unit.phase==='search'){
     unit.phase='duty'
+    douse(left)
     bark(game,left[0],'clear')
     for(const a of left) Object.assign(a.mind,{evidence:null,cover:null,settled:false,up:false,watchUntil:0})
   }

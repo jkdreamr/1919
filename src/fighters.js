@@ -6,6 +6,7 @@ import {credence,observe} from './contacts.js'
 import {findCover} from './cover.js'
 import {leadTime} from './npcFire.js'
 import {campBeat} from './acting.js'
+import {inspect} from './dark.js'
 import {routePast} from './attention.js'
 import {bark,fallBack,gather,section,takeTurn,withhold} from './squads.js'
 
@@ -420,6 +421,7 @@ function carryOut(game,a,dt){
   const near=task.trail?2.4:.7
   const arrived=distance(a,place)<near && (!task.trail || field.visible(a,place,1.4,.8))
   if(arrived || travel(game,a,place,task.goal==='probe'?2.1:2.45,dt)==='blocked'){
+    if(arrived) inspect(game,a)
     task.lookUntil=clock+1+.5*m.roll()
     task.yaw=a.yaw
     m.decideAt=clock

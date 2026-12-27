@@ -555,6 +555,12 @@ export class Battle {
     if(thing) strike(this,thing,end,impact,shooter)
   }
   damage(a,amount,at=a,shooter) {
+    // Straw doesn't bleed.
+    if(a.dummy){
+      a.holes=(a.holes||0)+1
+      this.emit('cloth',a)
+      return
+    }
     if(a===this.p && this.difficulty==='story') amount*=.58
     // Someone the story still needs goes down wounded and stays alive.
     if(a.vital && a.downed) return

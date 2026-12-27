@@ -131,8 +131,11 @@ export function voiceOf(a){
   return allies[(a.seed??0)%allies.length]
 }
 
+// Calls that borrow the words of another until they get their own.
+const alike={fooled:'clear',where:'lost'}
 export function barkLine(a,kind){
-  const said=barks[voiceOf(a)][kind]
+  const lines=barks[voiceOf(a)]
+  const said=lines[kind]??lines[alike[kind]]
   if(!said) return
   // Take turns with the wording, starting from a different one per person.
   a.barkTurn=(a.barkTurn??a.seed??0)+1

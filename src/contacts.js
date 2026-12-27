@@ -1,4 +1,5 @@
 import {bearing,chestDrop,distance,duckDrop,point} from './field.js'
+import {isDark,lit,noticed,seeThrough} from './dark.js'
 import {trackContact} from './npcFire.js'
 import {bark,meeting} from './squads.js'
 
@@ -93,7 +94,7 @@ export function rouse(game,a,shooter){
   if(!shooter || distance(a,shooter)>45) return
   const group=a.unit
   for(const b of game.people){
-    if(!b.held || !b.hp || b.side!==a.side || b!==a && !(distance(a,b)<(group && b.unit===group?30:13))) continue
+    if(!b.held || b.waits || !b.hp || b.side!==a.side || b!==a && !(distance(a,b)<(group && b.unit===group?30:13))) continue
     b.held=false
     b.cooldown=Math.max(b.cooldown,.7+.3*(b.seed%3))
     b.duck=0
@@ -139,8 +140,10 @@ export function observe(game,a){
   if(clock>=m.glanceUntil) m.glance=null
   let best=Infinity
   let target=null
+  const dark=isDark(game)
   function consider(b){
-    if(!b.hp || b.hidden || b.downed || b.side!==-a.side) return
+    // A coat on a stick is a man until somebody walks up to it.
+    if(!b.hp || b.hidden || b.downed || b.side!==-a.side && !(b.dummy && a.side<0 && !b.known)) return
     const range=distance(a,b)
     // Men who have thrown the fight away are left to go.
     if(b.retreating && a.side>0 && range>13) return
@@ -155,7 +158,14 @@ export function observe(game,a){
     const facing=Math.cos(bearing(a,b)-a.yaw)
     if(!following && !alerted && facing<m.peripheral && range>1.6) return
     const quiet=b===p && p.crouch>.65 && p.speed<2
-    if(!following && !alerted && range>(quiet?19:34)) return
+    let reach=quiet?19:34
+    if(dark){
+      // At night it depends on the light that falls on him. Someone already
+      // seen is followed a little farther, and then he is gone.
+      reach=Math.max(2.6,reach*Math.min(1.35,.2+.8*lit(game,b,a)))
+      if(range>Math.max(5,reach*1.5)) return
+    }
+    if(!following && !alerted && range>reach) return
     if(b===p?!field.exposedPlayer(a,p):!field.visible(a,b,1.55-duckDrop(a),1.3-chestDrop(b))) return
     // Require a second look at an unannounced distant silhouette.
     if(!following && !alerted && range>21 && m.glance!==b){
@@ -212,6 +222,11 @@ export function observe(game,a){
     }
   }
   a.target=target
+  if(target?.dummy) seeThrough(game,a,target)
+  if(!target && a.side<0 && game.lures?.length && !a.hurry){
+    const bait=noticed(game,a)
+    if(bait) believe(m,'heard',bait,clock,.65)
+  }
   if(target){
     trackContact(game,a,target)
     m.lastSeen=point(target.x,target.d)
