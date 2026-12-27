@@ -163,6 +163,7 @@ function start(ops,id){
 // The way over: into the shallows, along the rope, up the far side.
 const trail=[[-.6,141.8],[-1.3,148],[-1.3,153],[-.6,159]]
 const exposed=(ops,a)=>ops.enemies.filter(b=>!b.calm && distance(a,b)<44 && !(b.mind?.pressure>.5) && ops.field.visible(b,a,1.5,1.05)).length
+const landing=(id,i)=>[parties[id].wait[0]*1.2+(i%2)*1.2,166+(i>>1)*1.2]
 function wade(ops,id,dt){
   const {facts,game,clock}=ops,list=members(ops,id),{pace}=parties[id]
   const seen=list.some(a=>a.d>136 && a.d<158 && exposed(ops,a)>1)
@@ -187,24 +188,23 @@ function wade(ops,id,dt){
   const held=facts.stuck && !(facts.dash>clock)
   let ahead=null
   for(const [i,a] of list.entries()){
-    if(held){
+    if(held && a.leg<trail.length){
       a.duckUntil=clock+.3
       a.walk=0
     }else if(!ahead || distance(a,ahead)>1.15 || a.d>ahead.d){
-      const [x,d]=a.leg<trail.length?trail[a.leg]:[parties[id].wait[0]+(i%2)*1.1,165.6+(i>>1)*1.1]
-      const goal=point(x,d)
+      if(a.leg>=trail.length) continue
+      const goal=point(...trail[a.leg])
       if(a.leg===0 && !game.field.visible(a,goal,.25,.25,.3)) game.walk(a,goal,pace*1.2,dt)
       else game.walk(a,goal,pace*(a.d>river.south && a.d<river.north?.86:1.25),dt)
-      if(distance(a,goal)<.55) a.leg++
+      if(distance(a,goal)<.55 && ++a.leg===trail.length) ops.send(a,[landing(id,i)],3)
     }
     ahead=a
   }
   // Near the far side somebody lets go of a hand.
   if(id==='last' && !facts.slipped) slip(ops,dt)
-  if(!list.every(a=>a.leg>trail.length || a.key==='child')) return
+  if(!list.every(a=>a.leg>=trail.length || a.key==='child')) return
   facts.over[id]='over'
   facts.stuck=0
-  for(const a of list) a.still={x:a.x,d:a.d,face:point(0,150)}
   if(id==='yuns') ops.talk([Y('아이고, 버선 다 젖었네.','Oh, now my socks are soaked.')])
   if(id==='pupils') ops.talk([P('선생님! 우리 건넜어요!','Teacher! We did cross!'),A('‘건넜습니다.’','“We have crossed.”')])
   if(id==='rice') ops.talk([R('쌀 안 젖었어!','The rice is dry!')])
@@ -240,7 +240,7 @@ function column(ops,unit,n,from,way,officer){
 function waves(ops,dt){
   const {facts,p}=ops,turns=facts.turns??0
   const since=ops.elapsed('battle',facts.held?dt:0)
-  const sent=facts.sent??={}
+  const sent=facts.columns??={}
   const due=(id,ready)=>!sent[id] && ready && (sent[id]=1)
   if(due('road',turns>0 && since>8 || since>30)){
     column(ops,'road',6,[0,84],[[0,99],[.4,112]])
@@ -273,7 +273,7 @@ function waves(ops,dt){
 // --- One short ----------------------------------------------------------------
 const roll=ops=>['bonggu','geumsun','buni','teacher','makdong','makmother','granny','bokrye','millgirl','miller','okbun','bereaved'].filter(name=>{
   const a=ops.who(name)
-  return a?.hp && !a.hidden && !(a.lift<-1) && a.d>155
+  return a?.hp && !a.hidden && !(a.lift<-1) && a.x>-12
 })
 const spots=[[-5.2,167.2],[-4.1,168.1],[-2.9,168.8],[-1.6,169.2],[-.3,169.4],[1,169.2],[2.3,168.7],[3.4,168],[4.4,167.1],[5.2,166],[-6,166.1],[5.6,164.7]]
 const numbers=[['하나','One'],['둘','Two'],['셋','Three'],['넷','Four'],['다섯','Five'],['여섯','Six'],['일곱','Seven'],['여덟','Eight'],['아홉','Nine'],['열','Ten'],
@@ -449,7 +449,7 @@ const back={
 // He stands in the hatch with the floor on his back.
 function hold(ops){
   const him=ops.who('mentor')
-  Object.assign(him,{staged:true,duck:.72,yaw:Math.PI,x:-10.55,d:46.7,walk:0,aim:0,hidden:false})
+  Object.assign(him,{side:0,staged:true,duck:.72,yaw:Math.PI,x:-10.55,d:46.7,walk:0,aim:0,hidden:false,still:{x:-10.55,d:46.7,yaw:Math.PI}})
 }
 const roof={
   enter(ops){
@@ -583,7 +583,7 @@ const run={
       game.emit('whistle',him?.hp?him:point(0,135))
     }
     if(p.d>126) ops.chat('rope',[has(ops,'namil')?N('여기다! 줄 잡아!','Over here! Grab the rope!'):O('여기야! 줄 잡아!','Over here! Grab the rope!')])
-    if(p.d<161) return false
+    if(p.d<159.6) return false
     for(const unit of ['night','hunt']) ops.breakOff(unit,point(0,60))
     return true
   },

@@ -3,6 +3,7 @@ import {routePastPlayer} from './attention.js'
 import {change,place,restoreThings,saveThings} from './objects.js'
 import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
 import {sentry} from './sentries.js'
+import {inView} from './arrivals.js'
 import {Household} from './households.js'
 import {Lesson} from './lesson.js'
 import {OxCart} from './oxcart.js'
@@ -420,7 +421,7 @@ export class Operations {
     // He only stops existing once nobody could still be watching him go.
     const {p}=this
     const range=distance(a,p)
-    a.unseen=range>25 && !this.field.visible(p,a,p.y,1.4) || range>62?(a.unseen??0)+dt:0
+    a.unseen=range>25 && !inView(this.game,a) || range>84?(a.unseen??0)+dt:0
     if(a.unseen>1.2) Object.assign(a,{fled:true,hidden:true,side:0,post:true,path:null,target:null,walk:0})
     return true
   }

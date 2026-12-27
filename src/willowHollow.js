@@ -256,9 +256,10 @@ const boots={
     Object.assign(men[3],{lantern:true})
     const last=ops.who('taesik')
     Object.assign(last,arrive(ops.game,[point(-.4,83)],{min:34})[0],{hidden:false})
+    // They stop at the well by the school before they come on.
     for(const [i,a] of [...men,last].entries()){
-      a.round=[{x:.4-i*.3,d:66+i*1.3},{x:-5.4,d:60+i*1.2},{x:-5.8+(i%2),d:50+i*1.1,wait:30}]
-      a.pace=quick?3.1:2.3
+      a.round=[{x:1.6-i*.5,d:71+i*1.1,wait:quick?0:13},{x:.4-i*.3,d:64+i*1.3,wait:quick?0:3},{x:-5.4,d:60+i*1.2},{x:-5.8+(i%2),d:50+i*1.1,wait:60}]
+      a.pace=quick?2.9:1.8
       a.wary=!!quick
     }
     ops.stay(ops.who('mentor'),-14.9,36,0)
@@ -274,7 +275,7 @@ const boots={
     const men=ops.every('patrol').filter(a=>a.hp && !a.fled)
     if(ops.tension) return caught(ops,dt)
     if(!facts.under){
-      ops.aim(crawlSpace(p)?places.hollow:entry,'Grain store','Hide them under the grain store',within(ops,entry,4)?'C to crouch':'They are slow. Go ahead and they will follow')
+      ops.aim(within(ops,entry,1.6)||crawlSpace(p)?places.hollow:entry,'Grain store','Hide them under the grain store',within(ops,entry,4)?'C to crouch':'They are slow. Go ahead and they will follow')
       if(crawlSpace(p) && p.d>47){
         facts.under=1
         if(facts.back) unload(ops,...seats.granny)
@@ -336,7 +337,7 @@ const boots={
         }
         if(ops.said('rats') && idle(ops)){
           facts.search=3
-          for(const [i,a] of men.entries()) walk(ops,a.key,[[-5.6,46],[-5.4,58],[.6,65],[2,92],[26,97+i*1.3],[52,100+i]],2.9)
+          for(const [i,a] of men.entries()) walk(ops,a.key,[[-5.6,46],[-5.4,58],[.6,65],[2,92],[26,97+i*1.3],[66,100+i]],2.9)
           him.still={x:-5.2,d:48.6,yaw:0}
           ops.save()
         }
@@ -676,6 +677,8 @@ const late={
     const line=['okbun','teacher','bonggu','geumsun','buni','bokrye','makdong','makmother','granny','child']
     line.forEach((name,i)=>walk(ops,name,[[2.2,68-(i%2)],[-1.2+(i%3)*.8,78],[-1.5+(i%3),93],[-1.8+(i%4)*.9,97.5-(i>>2)]],name==='granny'?2:2.5-i*.04))
     game.kind='short'
+    // The others have gone on to the next village on their paper.
+    for(const a of ops.every('patrol')) if(a.hp) Object.assign(a,{retreating:true,calm:false,staged:false,path:a.path??[point(66,104)]})
     // An officer and three men, on the far side of the wall the whole time.
     const men=ops.section('column',[[8.2,109.4],[9.6,108],[8.6,111.4]],{calm:true,staged:true})
     men.forEach((a,i)=>Object.assign(a,{key:'column'+i,yaw:-1.7,still:{x:a.x,d:a.d,face:mother}}))
@@ -704,24 +707,24 @@ const late={
         game.emit('shot',ops.who('officer'))
         lay(ops)
         // They don't look back. To them it was a door.
-        const out=[[14,112],[30,116],[58,118]]
+        const out=[[14,112],[30,116],[66,122]]
         for(const name of ['officer','column0','column1','column2']) walk(ops,name,out,2.6)
       }
       return false
     }
-    ops.aim(facts.dug>=3?her:distance(p,her)<7?grave:her,facts.dug>=3?'':'Sun-a’s mother',facts.stay?'Stay with her':'Go to her','')
+    ops.aim(facts.dug>=3?her:distance(p,her)<7?grave:her,facts.dug>=3?'':'Sun-a’s mother',facts.beside?'Stay with her':'Go to her','')
     if(distance(p,her)<5) ops.once('mama',[H('순아야. 엄마 여기 있어. 엄마 여기…','Sun-a. Mama’s here. Mama’s right…')])
-    if(ops.said('mama') && idle(ops) && !facts.stay){
+    if(ops.said('mama') && idle(ops) && !facts.beside){
       if(!facts.hurry){
         facts.hurry=1
         facts.dug=0
         ops.talk([S('…준서야. 강까지 오 분이다.','…Jun-seo. It’s five minutes to the river.'),H('제발 혼자 두지 마세요.','Please don’t leave her alone.')])
         return false
       }
-      facts.stay=1
+      facts.beside=1
       companions(ops)
     }
-    if(!facts.stay) return false
+    if(!facts.beside) return false
     // Nobody will say so, but he is allowed to walk on.
     if(p.d>120){
       if(!facts.dug || facts.dug<3) facts.walked=1
@@ -756,14 +759,14 @@ const late={
     const {facts}=ops,buried=facts.dug>=3
     for(const name of ['officer','column0','column1','column2']){
       const a=ops.who(name)
-      if(a?.hp) Object.assign(a,{retreating:true,calm:false,path:a.path??[point(58,118)]})
+      if(a?.hp) Object.assign(a,{retreating:true,calm:false,path:a.path??[point(66,122)]})
     }
     if(buried) return
     // Somebody stayed. It wasn't him.
     ops.who('makmother').still={x:mother.x+.9,d:mother.d+.6,face:grave}
   },
   skip(ops){
-    Object.assign(ops.facts,{voice:1,shot:1,stay:1,dug:3,hand:1})
+    Object.assign(ops.facts,{voice:1,shot:1,beside:1,dug:3,hand:1})
     ops.game.deeds.add('sunaBuried')
     ops.who('suna').hidden=true
     for(const [i,name] of ['okbun','teacher','bonggu','geumsun','buni','bokrye','makdong','makmother','granny','child','bereaved'].entries())

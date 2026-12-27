@@ -67,7 +67,8 @@ export class Visit extends Pilot {
       const watched=hot.some(a=>distance(a,p)<40 && game.field.visible(a,p,1.5,p.y-.3))
       if(watched && action.time>.8 && !this.bold) return plan
       if(action.time){
-        plan.interact=true
+        // Let go of the key before the next one, as a hand has to.
+        plan.interact=!ops?.spent
         plan.go=null
         plan.face=action.at
       }else if(this.lastTap===undefined || this.time-this.lastTap>.6){

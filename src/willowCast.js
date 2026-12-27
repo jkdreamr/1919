@@ -76,14 +76,33 @@ export function rest(ops,name,x,d,props={}){
 }
 export const walk=(ops,name,path,pace,props)=>ops.who(name)?.hp && ops.send(ops.who(name),path,pace,{staged:ops.who(name).side<0,...props})
 
-// Whoever he has on his back is out of sight, and their weight is not.
+// Whoever he carries goes round behind him first. After that they are out of
+// sight, and their weight is not.
 export function carry(ops,name){
   const a=ops.who(name),{game}=ops
   ops.leave(name)
-  Object.assign(a,{hidden:true,still:null,path:null})
+  Object.assign(a,{still:null,path:null,seated:false})
   ops.facts.back=name
+  if(ops.clock<.3) a.hidden=true
   ops.facts.hands=game.kind||'long'
   game.kind=''
+}
+export function shoulder(ops,dt){
+  const a=ops.who(ops.facts.back),{p}=ops
+  if(!a) return
+  if(!a.hidden){
+    const off=Math.atan2(Math.sin(bearing(p,a)-p.yaw),Math.cos(bearing(p,a)-p.yaw))
+    // Take the shorter way round.
+    const turn=p.yaw+off+(off<0?-1:1)*Math.min(1.1,Math.PI-Math.abs(off))
+    const goal=point(p.x+.62*Math.sin(turn),p.d+.62*Math.cos(turn)),gap=distance(a,goal)
+    const step=Math.min(gap,3.4*dt)
+    if(gap>.01) Object.assign(a,{x:a.x+(goal.x-a.x)/gap*step,d:a.d+(goal.d-a.d)/gap*step})
+    a.yaw=bearing(a,p)
+    a.walk=.5
+    if(Math.abs(off)>1.75 && gap<1.4) a.hidden=true
+    return
+  }
+  Object.assign(a,{x:p.x,d:p.d,walk:0})
 }
 export function unload(ops,x,d){
   const {facts,p,game}=ops,a=ops.who(facts.back)

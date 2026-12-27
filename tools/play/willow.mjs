@@ -2,16 +2,18 @@
 // still to listen, keep hold of a hand, look each of them in the face.
 import {distance,point} from '../../src/field.js'
 
-export function finalPlayer({tae='take',order=['pupils','yuns','rice'],dig=true,rude=false,hold=true}={}){
+export function finalPlayer({tae='take',order=['pupils','yuns','rice'],dig=true,rude=false,patient=false,hold=true}={}){
   return (game,me,plan)=>{
     const {ops,p}=game,{facts}=ops,event=game.step?.event,action=game.action
     const hot=ops.enemies.filter(a=>!a.calm && distance(a,p)<50).length
     const press=()=>{
       if(!action || hot) return false
-      if(action.time) Object.assign(plan,{interact:true,go:null,face:action.at})
+      if(action.time) Object.assign(plan,{interact:!ops.spent,go:null,face:action.at})
       else if(!(me.time-me.lastTap<.6)) plan.tap='KeyE',me.lastTap=me.time
       return true
     }
+    // Somebody who came for the story stops walking while people talk.
+    if(patient && game.queue.length && !hot && !ops.stealth) return Object.assign(plan,{go:null}) && true
     if(event==='listen'){
       plan.run=false
       // Walk a bit, stop, listen.
@@ -36,9 +38,14 @@ export function finalPlayer({tae='take',order=['pupils','yuns','rice'],dig=true,
     }
     if(event==='school'){
       if(p.x>9.4 && p.d>73) plan.crouch=true
-      if(action?.id?.startsWith('lift-')) return press()
+      const next=['bonggu','buni','geumsun'].find(name=>facts.shutter && !facts.saved.includes(name))
+      if(next && !facts.lift){
+        plan.go=point(12,74.2)
+        if(distance(p,plan.go)<.8) plan.face=ops.who(next)
+        if(action?.id?.startsWith('lift-')) return press()
+      }
     }
-    if(event==='late' && !dig && facts.stay) plan.go=point(0,123)
+    if(event==='late' && !dig && facts.beside) plan.go=point(0,123)
     if(event==='ford' && action?.id?.startsWith('send-')){
       const next=order.find(id=>facts.over?.[id]==='waiting')??'last'
       if(action.id==='send-'+next) return press()

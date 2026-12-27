@@ -1,4 +1,4 @@
-import {cast,voices} from './willowCast.js'
+import {cast,shoulder,voices} from './willowCast.js'
 import {village} from './willowHollow.js'
 import {waterside} from './willowFord.js'
 import {crawlSpace,places,river} from './settlement.js'
@@ -45,12 +45,8 @@ export const finalChapter={
     return pace===(input.pace??1)?input:{...input,pace}
   },
   always(ops,dt){
-    const {facts,p}=ops
     ops.follow(dt)
-    if(facts.back){
-      const a=ops.who(facts.back)
-      Object.assign(a,{x:p.x,d:p.d})
-    }
+    shoulder(ops,dt)
   },
   beats:{...village,...waterside}
 }
