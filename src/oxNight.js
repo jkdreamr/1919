@@ -892,7 +892,7 @@ const wake={
     const {facts}=ops
     ops.ox.hold()
     mark(ops,-1.6,89.2,0)
-    if(three(ops).includes('mansu')) goes(ops,'mansu',[[-6.6,88.8],[-13.8,82],[-18,70],[-16,58]],3.4)
+    if(three(ops).includes('mansu')) goes(ops,'mansu',[[-6.6,88.8],[-13.8,82],[-18,70],[-16,58],[-14.5,42],[-8,26],[.2,16.5],[.2,6.8]],3.6)
   },
   resume(ops){ops.ox.hold()},
   update(ops,dt){
@@ -1025,9 +1025,6 @@ const ride={
       }
     }
     seat(ops,dt)
-    // Man-su has gone down by the short way, and nobody sees him arrive.
-    const ahead=three(ops).includes('mansu') && ops.who('mansu')
-    if(ahead && r.s>20 && ahead.d>40 && !inView(game,ahead) && Math.cos(bearing(p,ahead)-p.yaw)<.2 && !inView(game,point(.2,6.8))) put(ops,'mansu',.2,6.8,0)
     shouts(ops,dt)
     chase(ops,dt)
     if(r.s<length-.4) return false
@@ -1449,7 +1446,9 @@ const home={
     ])
   },
   leave(ops){
+    const {facts}=ops
     ops.game.held=null
+    if(!facts.freed && !facts.case && !facts.box && facts.boots!==1) ops.game.deeds.add('cleanAway')
     done(ops,'oxHome')
   }
 }

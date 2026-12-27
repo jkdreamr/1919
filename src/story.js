@@ -399,6 +399,7 @@ export const deeds={
   namilFetched:'Nam-il came down the hill sitting on an ox',
   caseFetched:'He took the orders back from beside a hand that went on writing',
   medicine:'The column’s medic slept on a bag of beans, and Ok-bun has his tin',
+  cleanAway:'They took the ox and nothing else',
   bootsTaken:'Dong-wook is wearing the boots of a boy who wrote home that he was warm',
   bootsBack:'Dong-wook gave a barefoot soldier his boots back, hole and all',
   letterSaid:'He told a frightened soldier, in the soldier’s own words, that it was warm here',
