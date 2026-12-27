@@ -55,6 +55,8 @@ const listen=options=>{
   // Thirteen people crossed the river. He never counts himself.
   assert.ok(scene.count.some(line=>line.includes('…Twelve. We’re one short.')))
   assert.ok(scene.roof.some(line=>line.includes('…There. Thirteen.')))
+  // The count is what makes the player hurry. It has to be heard.
+  assert.ok(scene.roof.some(line=>/^Seong-ho\|.*\|…(Two|Four|Six|Eight)\.$/.test(line)),'he never counts')
   assert.ok(scene.roof.filter(line=>line.startsWith('Seong-ho|')).at(-1).endsWith('|Twenty.'),'the last thing he says')
   assert.ok(said('What comes after twenty?') && said('My name’s Mi-na'))
   assert.equal(run.game.tags.mentor.hp,0)

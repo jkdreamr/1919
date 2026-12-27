@@ -212,24 +212,25 @@ export const chapters=[
   {
     ground:'settlement',
     name:'The Forgotten',part:'Final chapter',date:'Late 1920  ·  Gando',
-    stakes:'Japanese troops hunting the independence army are burning Korean villages. Get the families out.',
+    stakes:'Dong-wook is dead. The people of Spring Hollow are safe across the river. But the next village on the soldiers’ list is Willow Hollow, which fed the company all winter. Bring everyone who is still there to the river.',
     context:'During the Gando massacre Japanese forces killed Korean civilians and destroyed homes and schools in Manchuria.',
     start:[0,-27,0,0],
     intro:[],
     steps:[
       live('See who is still in the village','descend'),
       live('Find whoever is left at Man-su’s house','listen'),
-      live('Get the Yuns out of the house','dishes'),
+      live('Get old Mrs Yun to leave her house','dishes'),
       live('Hide them under the grain store','boots'),
       live('Hear what Tae-sik wants','notebook'),
-      live('Get them out of the school','school'),
+      live('Get the children out of the school','school'),
       live('Take them to the river','late'),
       live('Get every family over the river','ford'),
       live('Count them again','count'),
-      live('Go back for them','back'),
+      live('Go back for Seong-ho and the girl','back'),
       live('Get her out from under the roof','roof'),
       live('Get her to the river','run'),
-      live('Carry her to the fire','hearth')
+      live('Carry her to the fire','hearth'),
+      live('Wake all the children','wake')
     ]
   },
   // The night after the raid, on the same ground. It has no card of its own.

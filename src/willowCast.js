@@ -28,13 +28,6 @@ export const deed=(ops,id)=>ops.game.deeds?.has(id)
 // Lines of somebody who may not have lived this long.
 export const only=(ops,name,...lines)=>ops.who(name)?.hp>0?lines:[]
 
-// Everybody from the village, in the order they are written into the book.
-export const names={
-  bonggu:['이봉구','Lee Bong-gu'],geumsun:['최금순','Choi Geum-sun'],buni:['강분이','Kang Bun-i'],teacher:['서승재','Seo Seung-jae'],
-  makdong:['윤갑수','Yun Gap-su'],makmother:['이순임','Lee Sun-im'],granny:['조말순','Jo Mal-sun'],bokrye:['김복례','Kim Bok-rye'],
-  miller:['장도식','Jang Do-sik'],millgirl:['장연이','Jang Yeon-i'],okbun:['임옥분','Im Ok-bun'],bereaved:['순아 어머니','Sun-a’s mother']
-}
-
 const people=[
   // The one who hid the rice, and the boy she sat on it.
   ['bokrye','woman',-8.7,17.5,{lift:-1.7,speed:2.7,seed:88}],
@@ -54,9 +47,9 @@ const people=[
 export function cast(ops){
   const {namIl,manSu,deokJae}=went(ops)
   const kin=(name,role,x,d,props)=>ops.cast(name,role,x,d,{watch:false,...props})
-  kin('mentor','mentor',-1.5,-29,{side:1,vital:true})
-  if(namIl!=='lost') kin('namil','ally',1.6,-29.8,{side:1,vital:true,seed:46})
-  if(deokJae==='home') kin('deokjae','ally',-.2,-31,{side:1,vital:true,seed:53})
+  kin('mentor','mentor',-1.2,-23.4,{side:1,vital:true})
+  if(namIl!=='lost') kin('namil','ally',1.4,-23,{side:1,vital:true,seed:46})
+  if(deokJae==='home') kin('deokjae','ally',.3,-21.6,{side:1,vital:true,seed:53})
   // His cart and what is left of his luck are already at the water.
   if(manSu==='home') kin('mansu','man',2.4,135.6,{still:{x:2.4,d:135.6,yaw:Math.PI,seated:true},seed:64})
   if(ops.game.valley?.savedFighter) kin('scout','ally',10.4,136,{side:1,vital:true,bandaged:true,still:{x:10.4,d:136,yaw:Math.PI}})
