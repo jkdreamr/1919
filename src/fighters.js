@@ -486,15 +486,26 @@ function holdCover(game,a,dt,threat){
 function shuffle(game,a,threat){
   const m=a.mind,{field}=game
   const yaw=bearing(a,threat)
-  for(const side of [m.favor,-m.favor]){
-    const pos=point(a.x+1.2*side*Math.cos(yaw),a.d-1.2*side*Math.sin(yaw))
+  for(const step of [1.2,-1.2,.55,-.55]){
+    const side=step*m.favor
+    const pos=point(a.x+side*Math.cos(yaw),a.d-side*Math.sin(yaw))
     if(!field.open(pos.x,pos.d,.37) || !firingCover(field,pos,threat,1.35) ||
       !field.visible(a,pos,.25,.25,.34) || crowding(game,a,pos)>.6) continue
     m.crawl=pos
     m.cover={...m.cover,x:pos.x,d:pos.d}
-    m.favor=side
+    m.favor=Math.sign(side)
     return
   }
+  // No room along this wall. After a few rounds from one spot they know
+  // where he is, so it is time for another wall.
+  m.cover.used=(m.cover.used||0)+1
+  if(m.cover.used>2 && a.side<0) quit(m,game.clock)
+}
+
+// Leave a place and don't come straight back to it.
+function quit(m,clock){
+  m.stale={x:m.cover.x,d:m.cover.d,until:clock+8}
+  leaveCover(m,clock)
 }
 
 function leaveCover(m,again){
@@ -544,7 +555,8 @@ function seekCover(game,a,threat,dt){
   if(clock<(m.coverAt||0) || a.fire>.5 || clock<m.boundAt+boundTime || clock<m.pinUntil) return false
   const gap=range(a,threat)
   if(gap<5.5) return false
-  if(firingCover(field,a,threat,1.35)){
+  const stale=m.stale?.until>clock?m.stale:null
+  if(!(stale && distance(a,stale)<1.4) && firingCover(field,a,threat,1.35)){
     m.cover={x:a.x,d:a.d,low:true,here:true}
     m.settled=m.up=true
     m.upAt=clock
@@ -573,7 +585,7 @@ function seekCover(game,a,threat,dt){
     {reach:a.vital?11:7,want:a.vital?26:20,keep:a.vital?11:8}
   if(post){options.within=post;options.inside=hostile?5:2.6}
   else if(!hostile){options.within=p;options.inside=a.escortSide?8:11}
-  options.clear=spot=>!occupied(game,a,spot,threat)
+  options.clear=spot=>!(stale && distance(stale,spot)<2) && !occupied(game,a,spot,threat)
   m.cover=findCover(game,a,{x:threat.x,d:threat.d,y:1.5},options)
   m.settled=m.up=false
   m.coverAt=clock+1.1+m.roll()
@@ -860,7 +872,7 @@ export function maneuver(game,a,dt){
     m.blockedUntil=clock+.48*m.tempo
     m.stepAt=clock
     // Somebody has settled in front of this wall. Give it up.
-    if(m.cover && m.settled && !(m.cover.blocked=!m.cover.blocked)) leaveCover(m,clock+1.5)
+    if(m.cover && m.settled && !(m.cover.blocked=!m.cover.blocked)) quit(m,clock)
   }
   const shifting=clock<m.blockedUntil
   if(looking && hostile && game.index>=4 && !post && range>7 && range<=16) tryBound(game,a)
