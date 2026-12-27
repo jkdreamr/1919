@@ -13,6 +13,7 @@ const root=pathToFileURL(resolve(args.find(a=>!a.includes('='))??new URL('../..'
 const {Battle}=await import(new URL('src/battle.js',root))
 const {Field,bearing,chestDrop,clamp,distance,random}=await import(new URL('src/field.js',root))
 const {spaceActors}=await import(new URL('src/spacing.js',root))
+const {Pilot}=await import(new URL('tools/play/headless.mjs',root))
 const levels=['story','resistance','veteran']
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const mean=list=>list.length?list.reduce((a,b)=>a+b,0)/list.length:NaN
@@ -153,6 +154,31 @@ function sheltered(difficulty,n,seed,allies=0){
     lost:game.people.filter(a=>a.side>0 && !a.hp).length,barks:count.barks}
 }
 
+// 3. The shared playtest pilot at middling skill against five rifles across
+// the yard, each beside a wall of his own. The pilot holds a wall as well,
+// stands to shoot and gets down to load.
+function duel(difficulty,seed,{n=5,skill=.55,allies=0,trace}={}){
+  Math.random=random(seed*419+n)
+  const spots=[[4,25.4],[-2,30.4],[-12.6,28.6],[6,35.4],[-8,36.4],[10.6,32.6],[3,38],[-4,39]].slice(0,n)
+  const {game,count}=make(yard(),difficulty,spots,[[-7,2.7],[7,3.7],[-1.6,.5]].slice(0,allies))
+  for(const a of game.people) a.seed+=seed*13
+  Object.assign(game,{queue:[],locals:[]})
+  Object.assign(game.p,{x:cover[0],d:cover[1]})
+  game.update=(dt,input)=>{game.tick(dt,input);spaceActors(game)}
+  const pilot=new Pilot(game,{skill,seed})
+  trace?.(game)
+  let time=0,aimed=0,busy=0
+  pilot.watch=()=>{
+    const left=game.alive.filter(a=>!a.retreating)
+    if(left.length<3) return
+    time++
+    aimed+=left.filter(a=>a.target===game.p).length
+    busy+=Number(left.some(a=>a.target===game.p))
+  }
+  const won=pilot.play({go:{x:cover[0],d:cover[1]},near:.6,fight:'halt',range:60,face:()=>({x:0,d:30})},()=>!game.fighting,120)
+  return {won:Number(won),time:game.clock,hits:count.hurt,shots:game.shots,aimed:aimed/Math.max(1,time),busy:busy/Math.max(1,time),barks:count.barks}
+}
+
 if(!only || only==='open'){
   console.log('Standing in the open. Seconds from being seen to dead, health lost after 5 s, hits per shot')
   for(const difficulty of levels) for(const n of [1,3,6]){
@@ -175,5 +201,29 @@ if(!only || only==='cover') for(const allies of [0,3]){
       show(mean(runs.map(r=>r.time)))+' s   hits taken '+show(mean(runs.map(r=>r.hits)))+
       (allies?'   player’s share of kills '+show(100*kills[0]/(kills[0]+kills[1]),0)+' %   companions lost '+show(mean(runs.map(r=>r.lost))):''),
       args.includes('barks=1')?JSON.stringify(barks):'')
+  }
+}
+if(only==='trace') duel(args.find(a=>a.startsWith('level='))?.slice(6)??'resistance',seeds,{trace(game){
+  const {emit}=game
+  const names=new Map(game.people.map((a,i)=>[a,'ABCDEFGH'[i]]))
+  let hp=100
+  const say=text=>console.log(game.clock.toFixed(2).padStart(6),text,' '.repeat(Math.max(0,34-text.length)),
+    game.people.map(a=>names.get(a)+(a.hp?':'+(a.mind?.goal??'')+(a.target===game.p?'!':''):'†')).join(' '))
+  game.emit=(name,a,b)=>{
+    if(name==='enemy') say(names.get(a)+' fires')
+    if(name==='bark') say(names.get(a)+' "'+b+'"')
+    if(name==='shot' || name==='fire') say('  he fires')
+    if(name==='hurt') say('  HIT '+game.p.hp+' hp')
+    if(name==='kill' || name==='hit') say('  '+name)
+    emit(name,a,b)
+  }
+}})
+if(!only || only==='duel') for(const allies of [0,3]){
+  console.log('The playtest pilot, skill 0.55, against five rifles at 25 to 40 m'+(allies?' with '+allies+' companions':''))
+  for(const difficulty of levels){
+    const runs=Array.from({length:seeds},(_,i)=>duel(difficulty,i+1,{allies}))
+    console.log(difficulty.padEnd(11),'won '+show(100*mean(runs.map(r=>r.won)),0).padStart(3)+' %   '+show(mean(runs.map(r=>r.time)))+
+      ' s   hits taken '+show(mean(runs.map(r=>r.hits)))+'   rounds fired '+show(mean(runs.map(r=>r.shots)),0)+
+      '   rifles on him '+show(mean(runs.map(r=>r.aimed)),2)+', at least one '+show(100*mean(runs.map(r=>r.busy)),0)+' % of the time')
   }
 }
