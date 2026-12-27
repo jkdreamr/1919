@@ -37,7 +37,7 @@ export class Pilot {
   lookAround(){
     const {game}=this,seen=this.shown,now=new Map()
     // His eyes are shut between two scenes.
-    if(game.ops?.cutting){
+    if(game.ops?.cutting || !game.ops && game.curtain && game.clock-game.curtain.from>.7){
       this.shown=null
       return
     }
