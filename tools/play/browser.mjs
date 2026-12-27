@@ -53,6 +53,22 @@ export async function open({url='http://localhost:5173/',width=960,height=540,fp
         else window.dispatchEvent(new MouseEvent('mouseup',{button,bubbles:true}))
       },
       // buttons:1 matches a drag, which the game accepts without pointer lock.
+      drive(game,options,dt){
+        const out=this.brain.think(game,dt)
+        const codes=[]
+        if(out.forward) codes.push(out.forward>0?'KeyW':'KeyS')
+        if(out.right) codes.push(out.right>0?'KeyD':'KeyA')
+        if(out.run) codes.push('ShiftLeft')
+        if(out.crouch) codes.push('KeyC')
+        if(out.jump) codes.push('Space')
+        if(out.interact) codes.push('KeyE')
+        this.hold(...codes)
+        for(const code of out.tap) this.tap(code)
+        const rate=.0022*options.sensitivity*(1-game.p.aim*.48)
+        if(out.dyaw||out.dpitch) this.look(out.dyaw/rate,-out.dpitch/rate)
+        if(out.aim!==!!this.aiming){this.mouse(2,out.aim);this.aiming=out.aim}
+        if(out.fire!==!!this.firing){this.mouse(0,out.fire);this.firing=out.fire}
+      },
       look(dx,dy){document.dispatchEvent(new MouseEvent('mousemove',{movementX:dx,movementY:dy,buttons:1,bubbles:true}))}
     }
   },{fps,settings,storage,seed})
@@ -65,6 +81,40 @@ export async function open({url='http://localhost:5173/',width=960,height=540,fp
       }
     },
     state:fn=>page.evaluate(fn),
+    // Let the shared Brain work the keyboard and mouse inside the page.
+    // plan is serialised, so give points and flags, or strings such as
+    // 'g=>g.marker' where the goal has to follow something that moves.
+    // Each frame is one step of the virtual clock. onFrame runs outside.
+    async play(plan,until,{limit=60,onFrame,skill}={}){
+      await page.evaluate(async({plan,skill})=>{
+        const {Brain}=await import('/tools/play/brain.mjs')
+        const live=value=>typeof value==='string' && value.includes('=>')?(0,eval)(value):value
+        const brain=window.play.brain??=new Brain({skill:skill??.55})
+        brain.set({...plan,go:live(plan.go),face:live(plan.face)})
+      },{plan,skill})
+      const frames=limit*fps
+      for(let i=0;i<frames;){
+        const batch=onFrame?1:6
+        const result=await page.evaluate(({until,batch,fps})=>{
+          const test=until?window.play.tests?.[until]??((window.play.tests??={})[until]=(0,eval)(until)):null
+          for(let i=0;i<batch;i++){
+            const {game,mode,options}=window.__1919
+            if(mode!=='play' || !game) return {mode}
+            window.play.drive(game,options,1/fps)
+            window.play.step()
+            const brain=window.play.brain
+            if(game.p.hp<=0) return {dead:true}
+            if(test?test(game,brain):brain.arrived) return {ok:true}
+            if(game.done) return {done:true}
+          }
+          return null
+        },{until:until?String(until):null,batch,fps})
+        i+=batch
+        if(onFrame) await onFrame()
+        if(result) return result
+      }
+      return {timeout:true}
+    },
     async until(fn,limit=60){
       const end=Date.now()+limit*1000
       while(Date.now()<end){

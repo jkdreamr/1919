@@ -166,7 +166,7 @@ export function fireRifle(game,a,calibration){
   if(shot.wildlife) fellAnimal(game,shot.wildlife.animal,end,shot.stop/720)
   if(!hit) return
   end.flight=shot.stop/720
-  if(hit===p) game.damage(p,game.index===2?10:11,a,a)
+  if(hit===p) game.damage(p,game.rifleWound,a,a)
   else if(hit.story){
     hit.stun=.45
     suppress(game,hit,1)

@@ -113,7 +113,8 @@ export function observe(game,a){
     }
   }
   for(const other of game.people) consider(other)
-  if(a.side<0) consider(p)
+  // A mission can keep the player unnoticed while they read the scene.
+  if(a.side<0 && !game.unseenBy?.(a)) consider(p)
   if(target!==a.target){
     if(!target) loseContact(game,a)
     if(a.side<0){

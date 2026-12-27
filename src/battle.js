@@ -512,6 +512,9 @@ export class Battle {
   }
   // Rounds from either side land here, so an enemy volley chews through the
   // same fence, lamp or cart wheel as the player's rifle.
+  // One rifle round. On Resistance a fifth hit in the open ends the run,
+  // so crossing a watched road without cover or smoke is a real decision.
+  get rifleWound(){return this.index===2?12:this.difficulty==='veteran'?25:20}
   sceneryHit(end,impact,shooter=this.p){
     this.emit('impact',end,impact)
     const thing=impact.block?.thing
