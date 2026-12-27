@@ -166,7 +166,10 @@ export class Hearing {
       case 'runnerWhistle':
         // The runner blows a brass whistle. Nam-il only has his teeth.
         return this.play(game.ops?.facts.night?'namil':name,a,{kind:'whistle'})
-      case 'rescued': case 'grief': return
+      case 'rescued': return
+      case 'grief':
+        // Nobody came. It goes out of him without a sound worth the name.
+        return this.utter(a,cries[throatOf(a)]?.breath,'breath')
       case 'fall':
         this.play(name,a,{flight})
         if(a.side) this.play('gear',a,{kind:'body',flight:flight+.31,scale:.8})
@@ -200,8 +203,8 @@ export class Hearing {
     if(name==='bar') this.play('creak',{x:at.x,d:at.d,y:.8},{kind:'thing',flight:.5})
   }
 
-  // Somebody is hit. Most of them only lose their breath. Four deaths in ten
-  // are heard, on either side, and never two screams on top of each other.
+  // Somebody is hit. Most of them only lose their breath. Four in ten of those
+  // who drop are heard, on either side, and never two screams on top of each other.
   // The ones that were held back make the next one likelier, so a long fight
   // comes out even without anybody being able to count along.
   cry(a,{kind,flight=0}){
@@ -217,8 +220,8 @@ export class Hearing {
       if(Math.random()<.5) this.utter(a,throat.hit,'hit',flight)
       return
     }
-    const side=kind==='down'?'down':a.side<0?'them':'us'
-    const owed=this.owed[side]=Math.min(1.6,(this.owed[side]??0)+(kind==='down'?.85:.4))
+    const side=a.side<0?'them':'us'
+    const owed=this.owed[side]=Math.min(1.6,(this.owed[side]??0)+.4)
     if(kind==='instant') return
     this.screams=this.screams.filter(s=>clock-s.at<1.6)
     if(Math.random()>=owed || this.screams.some(s=>distance(s,a)<25)) return this.utter(a,throat.breath,'breath',flight)
@@ -275,12 +278,6 @@ export class Hearing {
 
   bark(a,kind){
     const {sound,game}=this
-    // Whoever saw him drop does the shouting, not the man himself.
-    if(kind==='down' && a.downed){
-      a=game.people.filter(b=>b!==a && b.hp>0 && !b.downed && !b.hidden && b.side===a.side && distance(a,b)<20)
-        .sort((b,c)=>distance(a,b)-distance(a,c))[0]
-      if(!a) return
-    }
     const line=barkLine(a,kind)
     if(!line || game.caller===a && game.queue?.length) return
     const at=place(game.p,a)

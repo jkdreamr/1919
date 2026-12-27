@@ -22,7 +22,7 @@ for(let seed=1;seed<=+runs;seed++){
     const {kind}=rest[2],side=total[a.side<0?'them':'us']
     if(kind==='death'||kind==='words'&&!a.hp) side.cried++
     if(kind==='hit' && a!==game.p) side.grunts++
-    if(kind!=='breath') moments.push([time,kind==='death'?3:1])
+    if(kind!=='breath') moments.push([time,kind==='death'?rest[2].metres<28?4:2:1])
     return cry(id,a,...rest)
   }
   const run=playRaid({seed,way:['wall','yard','carry'][seed%3],side:seed%2?'west':'east',watch(g,{clock}){
@@ -35,7 +35,7 @@ for(let seed=1;seed<=+runs;seed++){
         if(name==='cry'){
           const side=total[a.side<0?'them':'us']
           if(b.kind==='hit') side.hit++
-          if(b.kind==='death'||b.kind==='instant') side.fell++
+          if(b.kind!=='hit') side.fell++
         }
         if(!['save','blood','street','wave','combat','nightfall','memory'].includes(name)) hearing.event(g,name,a,b)
         return emit.call(g,name,a,b)
@@ -50,7 +50,7 @@ for(let seed=1;seed<=+runs;seed++){
   }
 }
 for(const [side,{fell,cried,hit,grunts}] of Object.entries(total)){
-  console.log(side+': '+cried+' of '+fell+' deaths heard ('+Math.round(100*cried/(fell||1))+'%), '+grunts+' grunts for '+hit+' wounds')
+  console.log(side+': '+cried+' of '+fell+' who dropped were heard ('+Math.round(100*cried/(fell||1))+'%), '+grunts+' grunts for '+hit+' wounds')
 }
 if(file){
   const {from,calls}=best,states={}
