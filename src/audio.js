@@ -899,6 +899,21 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
       voice.tone(1145*pitch,.47,.064,.002,1142)
       voice.tone(1760*pitch,.32,.038,.002)
       break
+    case 'tap':
+      // Knuckles on a plastered wall, heard with the ear against it.
+      voice.noise(720 * pitch, 1.5, 0.05, 0.34, 0.002)
+      voice.tone(196 * pitch, 0.13, 0.3, 0.002, 151)
+      voice.tone(402 * pitch, 0.07, 0.1, 0.002, 371)
+      break
+    case 'brush':
+      voice.noise(2350 * pitch, 1.4, 0.34, 0.1, 0.05)
+      voice.noise(4600 * pitch, 2.2, 0.26, 0.05, 0.08, 0.03)
+      break
+    case 'slosh':
+      voice.noise(540 * pitch, 0.9, 0.34, 0.24, 0.09)
+      voice.noise(1450 * pitch, 1.3, 0.24, 0.13, 0.06, 0.07)
+      voice.noise(range(2100, 3300), 2.6, 0.07, 0.07, 0.004, range(0.14, 0.32))
+      break
     case 'door':
       latch(voice, 0, 315, 0.38)
       voice.tone(285 * pitch, 0.57, 0.063, 0.14, 391, 0.063, mix.bank.bow, 63)

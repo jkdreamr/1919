@@ -1,0 +1,115 @@
+import * as THREE from 'three'
+import {Batch,handShape,riceBowl,rig} from './cast.js'
+
+// What Jun-seo's hands do when they are not fighting: ladling, washing up,
+// laying grains, hauling a rope. `action` runs 0 to 1 while E is held.
+const smooth=THREE.MathUtils.smoothstep,{sin,cos,PI}=Math
+const wood=0x7a5636,dark=0x3d2b1f,hemp=0xb89b69
+
+const works={
+  // A pail on the left arm and a gourd dipper in the right hand.
+  ladle(root,material,left,right){
+    const pail=new Batch()
+    pail.loft(wood,[0,0,0],[[-.15,.112,.112],[-.1,.117,.117,0,0,dark],[-.085,.119,.119],[.045,.128,.128,0,0,dark],[.06,.13,.13],[.12,.134,.134],[.12,.12,.12],[.02,.112,.112]],18)
+    pail.oval(0xe7dcc2,0,.028,0,.112,.016,.112,18)
+    pail.line(dark,[-.13,.11,0],[-.115,.25,0],.007,.006,6)
+    pail.line(dark,[.13,.11,0],[.115,.25,0],.007,.006,6)
+    pail.line(dark,[-.115,.25,0],[.115,.25,0],.009,.009,8)
+    const tub=pail.mesh(left,material,'Pail',.075,-.27,-.025)
+    const gourd=new Batch()
+    gourd.line(0xa9793f,[0,.02,.02],[0,-.035,-.15],.008,.007,8)
+    gourd.loft(0xb78446,[0,-.05,-.19],[[-.035,.022,.022],[-.02,.047,.047],[.012,.055,.055],[.012,.049,.049],[-.012,.038,.038]],14)
+    const rice=new Batch()
+    rice.oval(0xf0e5cb,0,-.036,-.19,.045,.016,.045,12)
+    gourd.mesh(right,material,'Gourd',-.03,-.02,-.02)
+    const scoop=rice.mesh(right,material,'Rice',-.03,-.02,-.02)
+    root.userData.pose=({action=0,walk=0,pace=0})=>{
+      const swing=sin(pace)*walk
+      const dip=smooth(action,.02,.3)*(1-smooth(action,.34,.5)),give=smooth(action,.45,.72)*(1-smooth(action,.86,1))
+      left.position.set(-.29+.03*dip,-.2+.012*swing,-.44)
+      left.rotation.set(.04*swing,.1,-.05+.03*swing)
+      left.userData.flex?.(.9)
+      right.position.set(.27-.42*dip+.02*give,-.27-.02*dip+.07*give+.01*swing,-.42-.02*dip-.2*give)
+      right.rotation.set(.1-.75*dip+.3*give,.3*dip,-.12+.9*give)
+      scoop.visible=action>.3 && action<.74
+    }
+  },
+  // One bowl, a fist of straw and cold water.
+  wash(root,material,left,right){
+    const bowl=riceBowl(false,true).mesh(left,material,'Bowl',.1,.03,-.04)
+    bowl.rotation.set(.95,0,-.25)
+    const straw=new Batch()
+    for(let i=0;i<13;i++) straw.line(0xc3a259,[-.05+.004*i,.012*sin(i*2.3),-.055],[.03-.003*i,.014*cos(i*1.7),-.045],.0045,.003,5)
+    straw.mesh(right,material,'Straw',-.035,-.01,-.03)
+    root.userData.pose=({time=0,action=0})=>{
+      const enter=1-smooth(action,0,.05),turn=time*7.2,rinse=smooth(action,.9,.97)
+      left.position.set(-.13,-.2-.3*enter-.1*rinse,-.42)
+      left.rotation.set(.1+.25*rinse,-.1+.12*sin(turn*.31),.06*sin(turn*.5))
+      right.position.set(.035+.034*cos(turn)+.1*rinse,-.165-.3*enter+.022*sin(turn),-.45+.02*sin(turn))
+      right.rotation.set(-.35,.35,.35+.1*cos(turn))
+      right.userData.flex?.(.85)
+    }
+  },
+  // Pinching rice grains into a stroke.
+  lay(root,material,left,right){
+    left.visible=false
+    root.userData.pose=({action=0})=>{
+      const down=smooth(action,0,.22)*(1-smooth(action,.86,1)),step=action*5
+      const peck=Math.abs(sin(step*PI))
+      right.position.set(.2-.17*down+.05*action*down,-.42+.21*down+.022*peck,-.37-.1*down+.03*action)
+      right.rotation.set(-.62*down,.32,-.3)
+    }
+  },
+  // Both hands on a bar that will not move.
+  pull(root,material,left,right){
+    root.userData.pose=({action=0,time=0})=>{
+      const reach=smooth(action,0,.2),heave=reach*(.5-.5*cos(action*PI*5)),shake=.004*sin(time*43)*heave
+      for(const [side,hand] of [[-1,left],[1,right]]){
+        hand.position.set(side*(.13+.06*(1-reach))+shake,-.36+.29*reach+side*.05,-.36-.2*reach+.07*heave)
+        hand.rotation.set(-.12-.2*reach,-side*.2,-side*.6*reach)
+        hand.userData.flex?.(.95*reach)
+      }
+    }
+  },
+  // A rope coming in hand over hand.
+  haul(root,material,left,right){
+    const rope=new Batch()
+    for(let i=0;i<14;i++) rope.line(hemp,[.006*sin(i*1.9),.006*cos(i*1.9),-.14*i],[.006*sin(i*1.9+1.9),.006*cos(i*1.9+1.9),-.14*i-.14],.0125,.0125,7)
+    const line=rope.mesh(root,material,'Rope')
+    root.userData.pose=({action=0,crouch=0})=>{
+      const stroke=action*4%1,side=Math.floor(action*4)%2?-1:1
+      const pull=smooth(stroke,.1,.75),back=1-pull
+      for(const [s,hand] of [[-1,left],[1,right]]){
+        const mine=s===side
+        const along=mine?-.62+.3*pull:-.32-.3*pull
+        hand.position.set(s*.055+(mine?0:s*.09*sin(PI*pull)),-.19+(mine?0:.03*sin(PI*pull))-.05*crouch,along)
+        hand.rotation.set(-.2,-s*.32,-s*.95)
+        hand.userData.flex?.(mine?.95:.35+.6*back)
+      }
+      line.position.set(0,-.225-.05*crouch,-.05+.14*((action*4*2)%1))
+      line.rotation.x=.05
+    }
+  },
+  // Somebody small on his back. Her sleeves come round over his collar.
+  carry(root,material,left,right){
+    const arms=new Batch()
+    for(const s of [-1,1]){
+      arms.line(0xa8566a,[s*.3,-.24,-.1],[s*.075,-.3,-.35],.036,.03,10)
+      arms.oval(0xd9a07c,s*.052,-.305,-.372,.022,.02,.026,10)
+    }
+    const hug=arms.mesh(root,material,'Sleeves')
+    left.visible=right.visible=false
+    root.userData.pose=({walk=0,pace=0,time=0})=>{
+      hug.position.set(.004*sin(pace)*walk,-.008+.007*cos(2*pace)*walk+.002*sin(time*1.7),0)
+    }
+  }
+}
+export const isWork=kind=>Object.hasOwn(works,kind)
+export function workHands(kind){
+  const {root,material}=rig(kind,true)
+  const pose=kind==='lay'?'pinch':'grip'
+  const left=handShape(root,material,-1,pose),right=handShape(root,material,1,pose)
+  works[kind](root,material,left,right)
+  root.userData.pose({})
+  return root
+}

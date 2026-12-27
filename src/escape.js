@@ -362,8 +362,7 @@ export const escape={
   sight:24,
   shout:17,
   shotRange:60,
-  stages:[0,1,2,3,4,5,6],
-  poses:{6:[.4,34,0,0]},
+  poses:{door:[.4,34,0,0]},
   voices:{Printer:'cell1',Schoolmaster:'cell2',Prisoner:'cell0',Student:'cell4',Boatman:'cell5',Porter:'cell6',Guard:ops=>ops.enemies.find(a=>a.key!=='gateman')},
   light,
   things(ops){

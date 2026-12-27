@@ -18,6 +18,7 @@ import {Household} from './households.js'
 //   ops.aim(at,label,title,hint)      marker, objective and hint      ops.offer(id,at,label,{time}) → true when E was used
 //   ops.talk(lines) ops.chat(id,line) ops.once(id,lines)              ops.send(person,[[x,d],...],pace,{errand})
 //   ops.section(unit,spots) ops.breakOff(unit,exit)                   ops.put(id,kind,x,d,{look}) ops.set(id,'open')
+//   ops.cut={text} a step with `from:[x,d,yaw,pitch]` opens after a cut to black, with everybody placed by enter()
 //   ops.join(key) single file behind the player                       ops.stealth=true + calm:true,round:[{x,d,yaw,wait}] sentries
 // Families that leave a house together are in households.js, sentries in sentries.js, drawing in propArt.js.
 const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
@@ -37,6 +38,7 @@ export class Operations {
     this.goal=null
     this.title=this.hint=''
     this.stealth=false
+    this.cut=null
     plan.things?.(this)
     restoreThings(game.field,saved?.things)
     plan.cast?.(this,!!saved)
@@ -193,7 +195,8 @@ export class Operations {
   elapsed(id,dt=0){return this.facts.time[id]=(this.facts.time[id]??0)+dt}
 
   // Ask every frame. True on the frame the player has done it.
-  offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0}={}){
+  // `hands` names what the player's hands do, see hands() in cast.js.
+  offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0,hands}={}){
     if(this.fired===id){
       this.fired=null
       return true
@@ -207,7 +210,7 @@ export class Operations {
     const near=Math.max(0,1-.75/Math.max(gap,.76))
     const edge=point(p.x+(at.x-p.x)*near,p.d+(at.d-p.d)*near)
     if(!field.visible(p,edge,p.y-.3,height)) return false
-    this.candidates.push({id,at,label,time,why,cost:cost+gap*(1.6-facing)})
+    this.candidates.push({id,at,label,time,why,hands,cost:cost+gap*(1.6-facing)})
     return false
   }
   press(){
@@ -223,7 +226,7 @@ export class Operations {
     const {game}=this
     const best=this.candidates.sort((a,b)=>a.cost-b.cost)[0]
     this.candidates=[]
-    game.action=best?{id:best.id,title:best.label,time:best.time,why:best.why,at:best.at}:null
+    game.action=best?{id:best.id,title:best.label,time:best.time,why:best.why,at:best.at,hands:best.hands}:null
     if(!input.interact) this.spent=false
     const holding=best?.time && input.interact && !input.fire && !this.spent && !best.why
     if(!holding){
@@ -434,20 +437,48 @@ export class Operations {
     this.held=0
     this.stealth=false
     if(!beat || !game.step.live) return
-    const {event}=game.step
+    const fresh=this.facts.beat!==game.step.event
     this.title=game.step.title
     this.hint=''
-    if(this.facts.beat!==event){
-      this.facts.beat=event
+    // Hours have passed, or the scene is somewhere else. Close his eyes first,
+    // so nobody is seen changing places.
+    if(fresh && game.step.from){
+      this.cut=game.duskAt=this.clock
+      return
+    }
+    this.open(fresh)
+  }
+  open(fresh){
+    const {game,beat}=this
+    if(fresh){
+      this.facts.beat=game.step.event
       beat.enter?.(this)
     }
     beat.resume?.(this)
   }
+  land(){
+    const {game,p}=this,[x,d,yaw,pitch=0]=game.step.from
+    this.cut=null
+    Object.assign(p,{x,d,yaw,pitch,speed:0,slide:0,jump:0,vy:0,sprint:0,crouch:0})
+    game.queue.length=0
+    this.open(true)
+    this.save()
+  }
   update(dt,input){
     const {game}=this
+    if(this.cut!=null){
+      game.action=null
+      this.candidates=[]
+      if(this.clock-this.cut>=.75) this.land()
+      return
+    }
     this.plan.always?.(this,dt,input)
     this.makeWay(input,dt)
-    for(const a of this.people) if(!a.side && a.hp && !a.hidden && a.path?.length && !a.post) this.stride(a,dt)
+    for(const a of this.people){
+      if(a.side || !a.hp || a.hidden || a.post) continue
+      if(a.path?.length) this.stride(a,dt)
+      else if(a.still) this.rest(a,dt)
+    }
     for(const home of Object.values(this.homes)) home.update(dt)
     let suspicion=0
     for(const a of this.people) if(a.calm && a.hp && a.side<0) suspicion=Math.max(suspicion,a.notice||0)

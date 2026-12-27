@@ -133,34 +133,25 @@ export const chapters=[
   },
   {
     name:'The Prison',part:'Chapter II',date:'Spring 1919  ·  A colonial detention house',
-    stakes:'Min-jae is somewhere down this corridor. Find him before the guards return.',
+    stakes:'Somebody on the other side of the wall is knocking.',
     context:'Independence activists were imprisoned and tortured in institutions including Seodaemun Prison. This detention house and escape are fictional.',
-    start:[0,0,-.16,.02],
-    intro:['Prisoner|오늘이 며칠인지 아시오?|Do you know what day it is?','Jun-seo|아뇨. 밤인 줄 알았어요.|No. I thought it was night.'],
+    start:[-3.2,-.5,1.35,-.02],
+    intro:[
+      'Prisoner|이보게, 젊은이. 오늘이 며칠인가?|You there, young man. What day is it?',
+      'Jun-seo|장날에 잡혀 왔어요.|They took me on market day.',
+      'Prisoner|여기 있는 사람 다 장날에 잡혔네.|Everyone in here was taken on market day.',
+      'Prisoner|그래서, 그게 언젠가?|So. When was that?'
+    ],
     steps:[
-      {cell:'cell1',...go('Listen to the printer through the bars',-2.3,5,[
-        'Printer|활자를 골랐어요. 인쇄소에서. 그게 내 일이니까.|I set the type. At the print shop. It was my job.',
-        'Printer|누가 시켰느냐고 자꾸 물어요. 손을 이렇게 만들어 놓고.|They keep asking who put me up to it. Look what they did to my hands.'
-      ],'listen')},
-      {cell:'cell2',...go('Ask the schoolmaster about Min-jae',2.32,10,[
-        'Schoolmaster|고문이 끝나면 돌아와서 이름을 외워요.|When they bring us back from torture, we recite our names.',
-        'Schoolmaster|옆방에 있던 두 사람은 어제 처형됐어요.|The two men next door were executed yesterday.',
-        'Jun-seo|혹시 박민재라는 이름도 들으셨어요?|Did you hear the name Park Min-jae?',
-        'Schoolmaster|박민재라고 했소? 저 끝에 있소.|Park Min-jae, you said? Down there at the end.'
-      ],'knock')},
-      {cell:'cell3',...go('Follow the knocking to Min-jae’s cell',-2.06,15,[
-        'Jun-seo|민재야, 나야.|Min-jae. It’s me.',
-        'Min-jae|어머니한텐 장에 간다고 했어. 아직 기다리시겠지?|I told Mother I was going to market. Do you think she’s still waiting?',
-        'Jun-seo|기다리시지. 우리 같이 돌아가자.|Of course she is. Let’s go home together.',
-        'Min-jae|준서야, 나 너무 무서워.|Jun-seo, I’m so scared.',
-        'Min-jae|너까지 데려가는 게 아니었는데.|I wish I’d never taken you there.',
-        'Min-jae|내가 시켰다고 해. 약속해.|Tell them I made you come. Promise me.',
-        'Jun-seo|내가 간 거야. 내가.|I went. That was my choice.'
-      ],'answer')},
-      go('Find a way to open Min-jae’s cell',1.3,19,[
+      live('Work out how long you have been in here','night'),
+      live('Answer whoever is behind the wall','wall'),
+      {...live('Take the rice down to the last cell','bucket'),from:[-3.2,.35,1.5,-.04]},
+      {...live('Answer when they call your name','register'),from:[-3.2,.3,1.1,0]},
+      {...live('Wash up where Min-jae can hear you','bowls'),from:[-1,15.5,-.9,-.3]},
+      live('Get Min-jae’s door open','alarm',[
         'Guard|火事だ！ 応援を呼べ！|Fire! Get help!',
         'Min-jae|문이 안 열려. 그냥 가!|The door’s jammed. Go!'
-      ],'alarm'),
+      ]),
       go('Take the fallen guard’s sidearm',sidearm.x,sidearm.d,['Jun-seo|열쇠가 없어…|There’s no key…'],'arm'),
       live('Get past the guards','sweep',['Jun-seo|민재야? 대답 좀 해 봐.|Min-jae? Say something.']),
       go('Take the packet by the door',packetHook.x,packetHook.d,[
@@ -320,11 +311,14 @@ const numbered=[
   ['listen','knock','answer','alarm','arm','breakout','door'],
   ['search','report','homeward','meal','pouch','bury']
 ]
+// Scenes that have been replaced, and the one that now tells the same thing.
+const renamed={listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'}
 export function stageOf(save,index=save?.index){
   const steps=chapters[index]?.steps
   if(!steps || !save) return 0
   const event=save.step??(save.v?null:numbered[index]?.[save.stage])
-  const named=event?steps.findIndex(step=>step.event===event):-1
+  const find=name=>steps.findIndex(step=>step.event===name)
+  const named=event?Math.max(find(event),renamed[event]?find(renamed[event]):-1):-1
   if(named>=0) return named
   return steps[save.stage]?save.stage:-1
 }

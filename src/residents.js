@@ -43,7 +43,6 @@ export function storyRoutines(game){
       }
       const cell=game.index===2
       const showing=a===t.shop && game.showingSlate
-      const answering=cell && a===t.cell3 && game.objective?.event==='answer' && !game.complete
       const range=distance(game.p,a)
       const speaking=game.speaker===a || game.playerTalking && a.listeningUntil>game.clock
       if(a===t.father && game.at('fence') && range<6 && !game.complete){
@@ -64,7 +63,7 @@ export function storyRoutines(game){
       const greeting=offering || selling || expecting || game.handoff?.person===a || speaking || a===t.shop && game.lesson ||
         a===t.daughter && game.panic!==undefined
       if(game.speaker===a) a.listeningUntil=game.clock+4
-      if(greeting && !showing && !answering && range<4.8 && canSee(game,a,game.p)){
+      if(greeting && !showing && range<4.8 && canSee(game,a,game.p)){
         turn(a,bearing(a,game.p),dt)
         a.gaze=game.p
         deadline=0
@@ -81,20 +80,20 @@ export function storyRoutines(game){
         return
       }
       a.alarmed=false
-      const [x,d,yaw]=posts[answering?0:index]
-      const target=showing?{x:2.02,d:36.15}:{x,d:answering?d:d+offset}
+      const [x,d,yaw]=posts[index]
+      const target=showing?{x:2.02,d:36.15}:{x,d:d+offset}
       if(center){
         target.x+=center.x-posts[0][0]
         target.d+=center.d-posts[0][1]
       }
       const gap=distance(a,target)
       if(!deadline) deadline=game.clock+gap/pace+1.6
-      if(gap<.045 || !showing && !answering && game.clock>deadline){
-        const watch=(answering || a.wave || a.gaze===game.p || range<1.8) && canSee(game,a,game.p)
+      if(gap<.045 || !showing && game.clock>deadline){
+        const watch=(a.wave || a.gaze===game.p || range<1.8) && canSee(game,a,game.p)
         turn(a,showing?right:watch?bearing(a,game.p):yaw,dt)
         a.working=showing || !!a.activity && a.activity!=='play' && !watch && !a.copy && !game.pursuit && a.attention!=='rest'
         wait-=dt
-        if(!showing && !answering && wait<=0) nextPost()
+        if(!showing && wait<=0) nextPost()
         return
       }
       const heading=bearing(a,target)

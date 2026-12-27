@@ -1,7 +1,18 @@
 import {escape} from './escape.js'
+import {detention} from './detention.js'
+import {chapters,stageOf} from './story.js'
+
+// Two halves of one chapter share the map, the people and the checkpoint.
+const together=(first,second,rest)=>({...second,
+  voices:{...first.voices,...second.voices},
+  lines:{...first.lines,...second.lines},
+  things(ops){second.things?.(ops);first.things?.(ops)},
+  cast(ops,saved){second.cast?.(ops,saved);first.cast?.(ops,saved)},
+  always(ops,dt,input){second.always?.(ops,dt,input);first.always?.(ops,dt,input)},
+  beats:{...first.beats,...second.beats},...rest})
 
 // Chapters whose fights run as live operations.
-export const plans={2:escape}
+export const plans={2:together(detention,escape,{version:3})}
 
 // Checkpoints made before these operations existed counted different steps.
 // Send each one to the start of the scene it was standing in.
@@ -10,6 +21,7 @@ export function adapt(index,checkpoint){
   if(!plan || !checkpoint) return checkpoint
   if(checkpoint.plan===plan.version) return checkpoint
   const {field,plan:old,...rest}=checkpoint
-  const stage=plan.stages[checkpoint.stage]??0
-  return {...rest,stage,assumed:true,pose:plan.poses?.[stage]??checkpoint.pose}
+  const stage=Math.max(0,stageOf(checkpoint,index))
+  return {...rest,stage,assumed:true,pose:plan.poses?.[chapterStep(index,stage)]??checkpoint.pose}
 }
+const chapterStep=(index,stage)=>chapters[index].steps[stage]?.event

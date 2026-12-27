@@ -687,7 +687,7 @@ function assignment(index){
       const turnout=['You got the declaration through the gate.','One merchant has joined you.','Both merchants have joined you.'][game.invited.size]
       return turnout+' You left before Eun-ji woke. Find Min-jae and press E to hold his sleeve. He’ll lead you to the front of the march.'
     }
-    case 2: return 'The police seized you at the march. A guard left your cell unlatched. Ask the prisoners where they took Min-jae.'
+    case 2: return 'The police seized you both at the march. They put Min-jae somewhere else in the building. Your cell has a bed, a window and one wall that knocks.'
     case 3: return 'You escaped with a packet bearing Min-jae’s name. Min-jae never left. Now soldiers are burning villages that joined the marches. Find your family.'
     case 4: return 'No one is left at home, and the police still want you. You’ve crossed the border with Eun-ji’s pouch and Min-jae’s unopened packet. Join Choi Seong-ho’s company and protect Korean villages like yours.'
     case 5: return 'In spring, stolen orders helped your company escape a Japanese column. Now its wounded are cut off across the valley. Open a way through and bring them back to camp.'
@@ -800,7 +800,7 @@ function showBearers(){
 const storyLabels=[
   ['Breakfast','Eun-ji','Loose rail','Fields','Chalk stall','Min-jae','Village gate'],
   ['Min-jae','Front of the march','Printer','Daughter in blue','Min-jae'],
-  ['Printer','Schoolmaster','Min-jae’s cell','Cell door','Pistol','','Packet','','','Trees'],
+  ['','','','','','','Pistol','','Packet','','',''],
   ['Market','Shopkeeper','Home','Table','Red pouch','Burial site'],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
   [],
@@ -830,8 +830,6 @@ function storyHint(step){
     if(step.event==='patrol') return 'Walk to the red awning · Face the seller and press E'
     if(step.event==='papers') return 'Min-jae has news from Seoul · Press E at the blue awning'
   }
-  if(step.cell) return step.event==='answer'?'Face the bars on the left and hold E':
-    'Face the prisoner on the '+(step.x>0?'right':'left')+' and press E'
   if(step.approach) return 'Walk to the marker'
   if(!near) return 'Move close to the marker and press E'
   return ''

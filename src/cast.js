@@ -6,6 +6,7 @@ import {random} from './field.js'
 import {heads,sculpt,scalp,SKIN,EYE,LASH,WATER} from './heads.js'
 import {addHand,crowdHand} from './handMesh.js'
 import {Coat,beats,gripStrength,tugStrength} from './coat.js'
+import {isWork,workHands} from './workHands.js'
 import {bootDetails,coatRings,coatRoll,finish,greyWhiskers,looseHair,satchel,softCap,tailored} from './tailoring.js'
 
 const { sin, cos, PI } = Math
@@ -6149,7 +6150,9 @@ function activityHands(kind,flag){
   return root
 }
 
+export {Batch,handShape,riceBowl,rig}
 export function hands(kind,flag) {
+  if(isWork(kind)) return workHands(kind)
   if(['meal','papers','dispatch','fence','aid','slate','memory','flag','bury','answer','assist','company','cover','statement'].includes(kind)) return activityHands(kind,flag)
   const gift = kind === 'pouch', long = kind === 'long'
   const { root, material, variant } = rig(kind, true)

@@ -15,10 +15,9 @@ import {adapt,plans} from './campaignFights.js'
 
 const fall=(a,still=false)=>Object.assign(a,{hp:0,wound:1,down:still?1:0,side:0})
 const idle={aim:false,crouch:false,run:false,right:0,forward:0}
-const knocks=[.51,.78,1.24]
 const patrolSize=3
 // Exchanges that have to finish before the next objective or battle begins.
-const unhurried=new Set(['aid','escort','answer','report','rest','dispatch','defend','aftermath'])
+const unhurried=new Set(['aid','escort','report','rest','dispatch','defend','aftermath'])
 const guardFall=point(-1.03,22)
 const fenceFinish=point(-1.53,16)
 export const fencePost=point(-3.3,15.5)
@@ -174,7 +173,8 @@ export class Chapter extends Battle {
     this.queue.push(...lines)
   }
   dialogue(dt){
-    if(!this.queue.length) return
+    // Some things can't be said while somebody is listening.
+    if(!this.queue.length || this.ops?.hush && !this.playingLine) return
     if(this.loadingVoice && this.voiceWait<1.5) this.voiceWait+=dt
     else this.lineTime+=dt
     const [,original,line]=this.queue[0].split('|')
@@ -246,17 +246,13 @@ export class Mission extends Chapter {
   get busy(){ return this.wait>0||this.queue.length>0 }
   get marching(){ return this.index===1 && this.panic===undefined && (this.at('crackdown')||this.complete&&this.at('chant')) }
   get holdDuration(){
-    if(this.objective?.event==='answer') return 1.55
     if(this.objective?.event==='fence') return 1.15
     if(this.objective?.event==='aid') return .95
     return 0
   }
   get knockMotion(){
     if(this.bonus?.bell && this.helpTime) return Math.sin(this.helpTime*2*Math.PI)**4
-    if(this.objective?.event!=='answer'||this.complete) return 0
-    const time=this.hold||this.knockTime
-    const gap=Math.min(...knocks.map(beat=>Math.abs(time-beat)))
-    return Math.max(0,1-gap/.135)**2
+    return Math.max(0,1-Math.abs(this.clock-(this.ops?.knuckle??-9)-.03)/.12)**2
   }
   get escortBehind(){
     if(this.refuge) return distance(this.p,this.tags.elder)>4.5
@@ -317,14 +313,6 @@ export class Mission extends Chapter {
       if(target.event==='chant') return talkingTo(t.friend)
       if(target.event==='escort') return talkingTo(t.daughter)
       if(target.event==='arrest') return distance(p,t.friend)<4.5 && canSee(this,p,t.friend)
-    }
-    if(target.cell){
-      const prisoner=t[target.cell]
-      if(target.event==='answer'){
-        const bars=point(-2.54,target.d)
-        return !p.jump && !p.slide && distance(p,bars)<1.15 && facing(bars) && canSee(this,p,prisoner)
-      }
-      return talkingTo(prisoner)
     }
     if(target.event==='scouted' && distance(p,t.scout)>5) return false
     if(target.event==='statement' && distance(p,t.mentor)>5.5) return false
@@ -582,7 +570,6 @@ export class Mission extends Chapter {
     if(this.index===4 && this.queue[0]===this.chapter.steps[0].lines[2] &&
       distance(this.tags.scout,this.chapter.steps[1])<5) this.queue.shift()
     if(this.index===3 && this.queue[0]===stepOf(3,'report').lines[4]) this.emit('sobs',this.tags.shop)
-    if(this.index===2 && this.queue[0]===stepOf(2,'answer').lines.at(-3)) this.emit('breath')
     if(!this.complete) return
     const event=this.objective.event
     const remaining=this.queue.length
@@ -641,7 +628,6 @@ export class Mission extends Chapter {
       }
       this.emit('nightfall')
     }
-    if(this.objective.event==='answer') this.knockTime=0
     if(this.objective.event==='defend') this.event('return',false)
     if(this.carrying){
       this.gateStart=this.saved.pose
@@ -909,11 +895,6 @@ export class Mission extends Chapter {
     // If Jun-seo runs ahead, the returning scout interrupts the camp
     // introductions before Seong-ho can say the patrol is missing.
     if(step.event==='alarm' || step.event==='scouted') this.queue.splice(1)
-    if(step.cell){
-      const question=stepOf(2,'knock').lines.at(-2)
-      this.queue.splice(current===this.chapter.intro[0]||current===question?2:1)
-      if(step.event==='knock') return step.lines.slice(-2)
-    }
     if(this.index===0){
       const fields=stepOf(0,'fields'),market=stepOf(0,'patrol')
       if(step===fields){
@@ -1077,14 +1058,14 @@ export class Mission extends Chapter {
         this.company.arrest(restore)
         play('hurt')
         break
-      case 'knock': play('cry',t.cell4); break
       case 'alarm':
         play('blast',point(0,28))
         play('bell')
         t.guard.hidden=false
         if(restore) this.dropGuard(true)
         else{
-          Object.assign(t.guard,{x:-.6,d:29.5,wound:1})
+          // He was running for the door when it went up in front of him.
+          Object.assign(t.guard,{wound:1,path:null,still:null,seated:false,lantern:false},t.guard.d>24?null:point(-.6,29.5))
           move(t.guard,guardFall.x,guardFall.d,3.1)
           this.guardAt=this.clock
         }
@@ -1535,19 +1516,6 @@ export class Mission extends Chapter {
       this.walkAndTalk=true
       this.say(this.objective.lines.slice(0,1))
     }
-    if(this.objective.event==='answer'&&!this.complete){
-      const answering=input.interact&&this.near&&this.canInteract
-      const time=answering?this.hold:this.knockTime
-      if(knocks.some(beat=>time<beat && time+dt>=beat)){
-        this.emit('knock',answering?null:this.tags.cell3)
-      }
-      if(answering&&!input.still){
-        const target=this.objective
-        const ease=1-Math.exp(-dt*8)
-        this.field.move(this.p,(target.x-this.p.x)*ease,(target.d-this.p.d)*ease)
-      }
-      this.knockTime=answering?0:(time+dt)%4.8
-    }
     if(this.objective.event==='fence' && !this.complete && !this.fatherCalled &&
         distance(this.p,fencePost)<5 && canSee(this,this.p,this.tags.father)){
       this.fatherCalled=true
@@ -1762,7 +1730,7 @@ export class Mission extends Chapter {
   }
   get farewellSide(){return this.farewell && farewellSide(this)}
   get locked(){
-    return !!this.lesson||!!this.chalkPending||this.sit||this.complete&&(['road','goodbye'].includes(this.objective?.event)||
+    return !!this.lesson||!!this.chalkPending||this.sit||this.ops?.cut!=null||this.complete&&(['road','goodbye'].includes(this.objective?.event)||
       this.objective?.event==='rest' && (!this.destination || this.wait>0) ||
       this.atBreakfast && (this.wait>0 || this.queue.length>1) ||
       this.index===3&&['meal','pouch','bury'].includes(this.objective?.event)&&this.wait>0)
