@@ -39,7 +39,7 @@ export function settlement(art){
   const {house,wall,fence,jar,tree,boulder,fire,hearth,embers,timber,tone}=kit
   const {rng}=kit
   // How far his eyes open in each of the rooms somebody has to be recognised in.
-  field.dim=[{x:10.6,d:27,w:6.4,l:9,fill:.6},{x:-10.5,d:50,w:5.8,l:7.8,fill:.75},{...places.school,w:8,l:14,fill:.5}]
+  field.dim=[{x:10.6,d:27,w:6.4,l:9,fill:.6},{x:-10.5,d:50,w:5.8,l:7.8,fill:.5},{...places.school,w:8,l:14,fill:.5}]
   const shape=(...args)=>art?.shape(...args)
 
   // --- The way in, under the pines ---

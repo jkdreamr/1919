@@ -765,7 +765,7 @@ const roof={
         game.ammo.short=9
         // The way he came is gone. The boards on the other side have burnt through.
         ops.set('crawlEast','whole')
-        ops.set('crawlWest','broken')
+        ops.set('crawlWest','burnt')
         game.emit('blast',point(-9,49.8))
         ops.save()
       }
@@ -792,7 +792,7 @@ const roof={
     Object.assign(ops.facts,{has:1,spoke:1})
     Object.assign(ops.who('mentor'),{hp:0,down:1,vital:false})
     ops.set('hatchFall','whole')
-    ops.set('crawlWest','broken')
+    ops.set('crawlWest','burnt')
     carry(ops,'child')
     ops.game.kind='short'
   }

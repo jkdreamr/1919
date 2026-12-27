@@ -191,10 +191,10 @@ export const acts={
     s.bow=-.1
     s.crouch=.03
     s.nod=.08
-    s.right=[-.16+sway,.98+settle,.32]
-    s.left=[.17+sway,1+settle,.31]
+    s.right=[-.2+sway,.965+settle,.29]
+    s.left=[.21+sway,.985+settle,.28]
     s.grip=[.3,.3]
-    s.props=[{kind:'sack',at:[sway,1.02+settle,.37]}]
+    s.props=[{kind:'sack',at:[sway,1.005+settle,.31]}]
   }},
   hammer:{still:1,sling:1,play(s,t){
     // Four blows, then a look along the board.
@@ -397,5 +397,14 @@ const blank={bow:0,lean:0,twist:0,nod:0,look:0,crouch:0,kneel:0,trail:0,raise:0,
 export function direct(stage,name,time,context){
   Object.assign(stage,blank)
   acts[name].play(stage,time+(context.phase??0)*1.7,context)
+  // The figures above are a grown-up's. A child's chest is lower and his arms
+  // are shorter, but the bowl is the same bowl, so nothing gets narrower.
+  const {size=1,at}=context
+  if(size<.85 && !at){
+    const shrink=spot=>spot && [spot[0]*(.5+.5*size),spot[1]*size,spot[2]*(.3+.7*size)]
+    stage.right=shrink(stage.right)
+    stage.left=shrink(stage.left)
+    stage.props=stage.props?.map(prop=>prop.at?.[1]?{...prop,at:shrink(prop.at)}:prop)??null
+  }
   return stage
 }

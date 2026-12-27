@@ -615,6 +615,8 @@ const builders={
 
   // Logs between stakes with a row of crates on top.
   barricade(rig,thing,{rng,detail}){
+    if(thing.look==='rafters') return rafters(rig,thing,rng)
+    if(thing.look==='boards') return boards(rig,thing,rng)
     const L=Math.max(thing.w,thing.l),A=Math.min(thing.w,thing.l),h=thing.h??1.55
     const r=Math.min(.14,A/4.2)
     const base=Math.min(3,Math.floor(h*.55/(2*r)))
@@ -678,6 +680,37 @@ const builders={
     add(board(.4,.2,A*.62,rng,.01),placed(L*.18,h-.14,0),0x8d6a43)
     return {surface:'wood',marks:4}
   }
+}
+// What a burning roof lets go of. Nothing at all until then, and when it has
+// burnt through as well it lies flat enough to crawl over.
+function rafters(rig,thing,rng){
+  const L=Math.max(thing.w,thing.l),A=Math.min(thing.w,thing.l),h=thing.h??1
+  const char=[0x37302c,0x2a2523,0x4a3b30,0x40342c],count=Math.max(4,Math.round(L*2.6))
+  const drop=(surface,geometry,at,turn,color,delay)=>{
+    const joint=rig.joint(...at)
+    rig.add(joint,surface,geometry,placed(...at,...turn),color)
+    rig.land(joint,'broken',at,[at[0],at[1]+1.5,at[2]],[.3,0,.2],{size:[.001,.001,.001]})
+    rig.land(joint,'whole',at,at,[],{time:.42,delay,bounce:.05})
+    rig.land(joint,'burnt',at,[at[0]*1.08,.05+at[1]*.12,at[2]*1.5],[0,(rng()-.5)*.5,-turn[2]*.95],{time:.5,delay,hop:.03})
+  }
+  // Every one of them has an end on the ground and leans on the others.
+  for(let i=0;i<count;i++){
+    const thick=.12+.07*rng(),top=(h-thick)*(.45+.55*((i*3)%count)/(count-1)),side=i%2?1:-1,run=L*(.82+.16*rng())
+    drop('wood',board(Math.hypot(run,top),thick*.9,thick,rng,.03),[side*(L-run)/2,thick/2+top/2,((i+.5)/count-.5)*(A+.1)],[0,(rng()-.5)*.22,side*Math.atan2(top,run)],char[i%4],.05*i)
+  }
+  const heaps=Math.ceil(L/.8)
+  for(let i=0;i<heaps;i++) drop('cloth',sack(L/heaps*1.35,Math.min(.42,h*.42),A+.35+.3*rng(),rng),[((i+.5)/heaps-.5)*L*.9,Math.min(.17,h*.16),(rng()-.5)*.2],[0,rng()*.5,.2*(rng()-.5)],i%2?0x4b4130:0x5c4f38,.12+.05*i)
+  return {surface:'wood',marks:4}
+}
+// Planks nailed over a window from outside.
+function boards(rig,thing,rng){
+  const L=Math.max(thing.w,thing.l),h=thing.h??2,from=.95,count=Math.max(3,Math.round((h-from)/.25)),size=(h-from)/count
+  for(let i=0;i<count;i++){
+    const at=[0,from+(i+.5)*size,(i%2-.5)*.03],joint=rig.joint(...at)
+    rig.add(joint,'wood',board(L+.1+.15*rng(),size*(.8+.12*rng()),.032,rng),placed(...at,0,0,(rng()-.5)*.09),plank[Math.floor(rng()*plank.length)])
+    rig.land(joint,'broken',at,[(rng()-.5)*.7,.05+.03*i,(rng()<.8?-1:1)*(.45+.5*rng())],[Math.PI/2,0,(rng()-.5)*1.4],{time:.45+.1*rng(),delay:.03*i,hop:.16})
+  }
+  return {surface:'wood',marks:6}
 }
 // Something new to the rules still has to be seen before it has a shape.
 const shapeOf=thing=>builders[thing.kind]??((rig,{w=.6,l=.6,h=.8},{rng})=>{

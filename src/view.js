@@ -2199,7 +2199,7 @@ export class View {
     this.hud.environmentRotation.set(-c.rotation.x,this.scene.environmentRotation.y-c.rotation.y,-c.rotation.z,'XYZ')
     // The hands stand in the same sun, shade and sky as everyone else.
     this.key.intensity=this.art.sun.intensity
-    this.bounce.intensity=this.index===2?.86:0
+    this.bounce.intensity=this.index===2?.86:.9*(this.art.ambient?.intensity??0)
     if(this.warmBattle && game.index>=4) this.drawHands('short',game,t)
     if(!menu) this.held(game,t)
     this.warmBattle=false
