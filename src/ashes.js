@@ -3,7 +3,7 @@ import {canSee} from './attention.js'
 import {raise} from './sentries.js'
 import {cueOf,play} from './cues.js'
 import {setPage} from './book.js'
-import {basin,bed,board,notices,counter,desk,doorway,grave,knot,lesson,pouch,signs,step,table,tally} from './ashesPlaces.js'
+import {basin,bed,board,notices,counter,desk,doorway,grave,knot,lesson,pouch,step,table,tally} from './ashesPlaces.js'
 
 // Home, a month late. One way through the village, past every place where
 // something happened the day before market day, with the same people doing
@@ -20,7 +20,6 @@ const J=say('Jun-seo'),W=say('Old man'),Mi=say('Shopkeeper')
 const Do=say('Dol-i'),Su=say('Sun-deok'),Ma=say('Mak-dong')
 const T=say('Tae-sik'),I=say('Inspector'),R=say('Rice seller'),C=say('Cloth seller')
 
-const letters=['letterTrue','letterSoft']
 const had=(ops,...ids)=>ids.some(id=>ops.game.deeds.has(id))
 const near=(ops,at,range)=>distance(ops.p,at)<range
 const done=(ops,id)=>{
