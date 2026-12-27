@@ -780,7 +780,7 @@ function showBearers(){
 const storyLabels=[
   ['Breakfast','Eun-ji','Loose rail','Fields','Chalk stall','Min-jae','Village gate'],
   ['Min-jae','Front of the march','Printer','Daughter in blue','Min-jae'],
-  ['Printer','Schoolmaster','Min-jae’s cell','Cell door','Pistol','','Packet'],
+  ['Printer','Schoolmaster','Min-jae’s cell','Cell door','Pistol','','Packet','','','Trees'],
   ['Market','Shopkeeper','Home','Table','Red pouch','Burial site'],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
   [],
@@ -1002,6 +1002,10 @@ function hud(dt){
     task=game.complete?'':step.title
     hint=game.hint
   }
+  if(game.ops?.live){
+    label=game.ops.label??''
+    if(!(game.resultUntil>game.clock)) hint=game.ops.hint
+  }
   hudText('task',task)
   hudText('race',hint)
   $('race').hidden=!hint
@@ -1081,7 +1085,7 @@ function hud(dt){
   const prompt=actions[step.event]||step.title
   let action=game.near&&!waiting&&!step.approach?(game.holdDuration?'Hold E':'E')+'  ·  '+prompt:''
   if(game.canShare) action='E  ·  Share your rice with Mother'
-  if(game.mountain && game.action) action=(game.action.time?'Hold E':'E')+'  ·  '+game.action.title
+  if((game.mountain || game.ops) && game.action) action=(game.action.time?'Hold E':'E')+'  ·  '+game.action.title
   if(game.readingPacket){
     if(game.unfoldAt==null) action='E  ·  Open the packet'
     else if(game.clock-game.unfoldAt>=.8) action='E  ·  Rejoin the fight'

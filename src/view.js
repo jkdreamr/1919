@@ -8,6 +8,8 @@ import {canSee} from './attention.js'
 import {chest} from './company.js'
 import {campBeat,campActing} from './acting.js'
 import {build,alarmBell,sidearm} from './world.js'
+import {packetHook} from './prisonYard.js'
+import {PropArt,lightLamps} from './propArt.js'
 import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol,uploadCastTextures} from './cast.js'
 import {weaponShader} from './heldWeapons.js'
 import {bearing,chestDrop,clamp,distance,random,rifleHeight,seatedDrop} from './field.js'
@@ -474,7 +476,7 @@ export class View {
       this.packet=new T.Mesh(new T.BoxGeometry(.24,.17,.017),new T.MeshLambertMaterial({color:0xe2ca9a}))
       const band=new T.Mesh(new T.BoxGeometry(.034,.175,.02),new T.MeshLambertMaterial({color:0x952e19}))
       this.packet.add(band)
-      this.packet.position.set(0,1.34,-35.75)
+      this.packet.position.set(packetHook.x,1.34,-35.9)
       this.packet.rotation.z=.06
       this.scene.add(this.packet)
     }else this.sidearm=this.packet=null
@@ -488,6 +490,7 @@ export class View {
       this.pouchGlow=this.art.glow(1.8,.16,2.25,.79,0xffb171,.38)
       this.bury=burial(this.scene,this.tex)
     }
+    this.props=[2,4,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art.glow.bind(this.art)):null
     this.kneel=0
     this.lastShadow=-Infinity
     this.nature=this.field.districts?countrysideLife(this.scene,index,this.art.wind,this.tex):null
@@ -1949,13 +1952,8 @@ export class View {
     this.bell?.(game,c)
     if(this.sidearm){
       this.sidearm.visible=!game.kind && !game.tags?.guard?.hp && game.statementAt==null
-      this.packet.visible=game.statementAt==null
-      for(const {d,light,bulb,halo,pool} of this.art.lamps){
-        const lit=!game.brokenLamps?.has(d)
-        // Keep the light count stable to avoid recompiling every material.
-        light.intensity=lit?7:0
-        bulb.visible=halo.visible=pool.visible=lit
-      }
+      this.packet.visible=game.statementAt==null && !game.ops?.facts.packet
+      lightLamps(this.art.lamps,game)
     }
     if(this.orders){
       const runner=game.runner
@@ -1999,6 +1997,7 @@ export class View {
       this.drawHands('flag',game,t)
     }
     if(this.art.sun.shadow.needsUpdate) this.renderer.shadowMap.needsUpdate=true
+    this.props?.update(game,dt,t)
     this.people(game,t,dt)
     this.nature?.(game,t,dt,this.options.quality,this.warmBattle,this.actors)
     this.field.procession?.(game,t,dt)
