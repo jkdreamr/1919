@@ -147,8 +147,9 @@ function spoon(ops,dt){
   const {facts,game}=ops,gran=ops.who('granny'),at=gaze(ops)
   if(!queueTalks(ops)) ops.elapsed('granny',dt)
   if(gran.still) gran.still.face=at==='mat'?mat:at==='down'?point(-70,101.4):at
-  ops.aim(null,'','Fill her bowl when she isn’t looking',(facts.spoons??0)+' of 3 spoonfuls')
-  if(ops.clock<(ops.spoonAt??0) || !ops.offer('spoon',mat,'Slip her a spoonful',{reach:2.4,front:-1,height:.4,cost:-1})) return
+  const full=facts.spoons>2
+  ops.aim(null,'',full?'Eat your own':'Fill her bowl when she isn’t looking',full?'She hasn’t noticed':(facts.spoons??0)+' of 3 spoonfuls')
+  if(full || ops.clock<(ops.spoonAt??0) || !ops.offer('spoon',mat,'Slip her a spoonful',{reach:2.4,front:-1,height:.4,cost:-1})) return
   ops.spoonAt=ops.clock+.9
   if(at!=='mat'){
     facts.spoons=(facts.spoons??0)+1
