@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {reedClump,reedMaterial} from './reeds.js'
 import {thatchEdges,tileRows} from './roofs.js'
 import {groundMaterial} from './ground.js'
 import {barkMaterial,chamfered,clayMaterial,stoneMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial,pebbleMaterial,onggiMaterial,basketMaterial} from './surfaces.js'
@@ -973,10 +974,12 @@ export function textureSet(){
     map.anisotropy=/^ground|crag|rock_face|mud|dirt|ash/.test(name)?8:4
     map.colorSpace=T.SRGBColorSpace
     map.needsUpdate=true
-    const relief=loader.load('/surfaces/'+name+'_normal.webp')
-    relief.wrapS=relief.wrapT=T.RepeatWrapping
-    relief.anisotropy=2
-    map.userData.relief=relief
+    if(name!=='reed'){
+      const relief=loader.load('/surfaces/'+name+'_normal.webp')
+      relief.wrapS=relief.wrapT=T.RepeatWrapping
+      relief.anisotropy=2
+      map.userData.relief=relief
+    }
     const applyScan=image=>{
       // The first frame can upload the 256px fallback before the scan
       // decodes. WebGL's immutable storage must be reallocated at full size.
@@ -1019,7 +1022,7 @@ export function textureSet(){
     porcelain:'baekja',giwa:'giwa',straw:'rice_straw',linen:'rough_linen',cliff:'rock_face_03',crag:'crag',timber:'rough_wood',
     bark:'pine_bark',plaster:'clay_plaster',pineWood:'pine',zelkova:'zelkova_bark'}
   for(const name of ['charcoal','ground_loam','ground_packed','ground_stones','ground_turf','ground_burnt','ground_mud','ground_snow',
-    'spray_leaf','spray_pine','spray_blossom','spray_bare','meadow']) scans[name]=name
+    'spray_leaf','spray_pine','spray_blossom','spray_bare','meadow','reed']) scans[name]=name
   for(const [name,file] of Object.entries(scans)) Object.defineProperty(textures,name,{configurable:true,get(){
     const value=surface(file)
     Object.defineProperty(textures,name,{value,enumerable:true,writable:true})
@@ -1952,6 +1955,11 @@ export class Art {
     if(this.quality) for(const type of ['timber','plaster','foundation','brick']){
       near[type]=sawn
       distant[type]=geometries.box
+    }
+    if(Object.values(this.batches).some(({groups})=>groups.reed)){
+      geometries.reed=near.reed=reedClump(this.quality,!this.quality)
+      if(this.quality) distant.reed=reedClump(this.quality,true)
+      surfaces.reed=reedMaterial({quality:this.quality,map:this.tex.reed,wind:this.wind,wetness:this.wetness})
     }
     // Both LODs share the same skeleton, foliage placement and materials.
     // Release any geometry currently swapped out of the scene on chapter exit.

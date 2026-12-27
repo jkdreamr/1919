@@ -560,7 +560,7 @@ function meadow(scene,wind,index,textures){
   const spring=scene.userData.spring??{value:1},wetness={value:0}
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{wind,radius,spring,wetness,turned:{value:map?.userData.relief}})
-    shader.vertexShader='uniform float wind,radius;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader='uniform float wind,radius,spring;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 world=(instanceMatrix*vec4(position,1.)).xyz;
       float gust=sin(wind+world.x*.8+world.z*.51);
@@ -575,6 +575,10 @@ function meadow(scene,wind,index,textures){
       if(seed<.31) vMapUv.y=fract(vMapUv.y+.5);
       if(seed>.71) vMapUv.y=fract(vMapUv.y*2.)*.5+.5;
       transformed.y*=.78+.36*fract(seed*6.4+floor(uv.y*2.)*.37);
+      // A winter of snow has beaten the old growth down and sideways.
+      float beaten=(1.-spring)*(.35+.6*fract(seed*17.3));
+      transformed.xz+=normal.xz*position.y*beaten*.55;
+      transformed.y*=1.-.62*beaten;
       float range=distance(cameraPosition.xz,instanceMatrix[3].xz);
       float reach=length(instanceMatrix[1].xyz)<.25*length(instanceMatrix[0].xyz)?11.:radius;
       transformed.y-=1.22*smoothstep(reach-5.,reach,range);
@@ -591,7 +595,7 @@ function meadow(scene,wind,index,textures){
       vec4 leaf=texture2D(map,vMapUv);
       vec3 way=texture2D(turned,vMapUv).rgb;
       vec2 texels=fwidth(vMapUv)*1536.;
-      leaf.a*=1.+.3*max(0.,log2(max(texels.x,texels.y)));
+      leaf.a*=1.-.05*min(3.,max(0.,log2(max(texels.x,texels.y))));
       // Until the thaw every blade is last year's straw.
       float grey=dot(leaf.rgb,vec3(.35,.55,.1));
       leaf.rgb=mix(grey*vec3(1.42,1.08,.66),leaf.rgb,${burnt?'0.':'.25+.75*spring'});
@@ -685,6 +689,8 @@ function meadow(scene,wind,index,textures){
   let lastX,lastD,lastQuality
   return (field,p,quality,actors,dt)=>{
     prints.update(p,actors,dt)
+    // Nothing flowers until the thaw.
+    if(flowers) flowers.visible=spring.value>.6
     const cellX=Math.floor(p.x/8),cellD=Math.floor(p.d/8)
     if(lastX===cellX&&lastD===cellD&&lastQuality===quality) return
     // Only the antialiased renderer has multisample coverage for leaf edges.

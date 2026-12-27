@@ -4,6 +4,7 @@
 <meta charset="utf-8"><style>body{margin:0;background:#000}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
 <script type="module">
 import {View,reflectionMap} from '../../src/view.js'
+import {OxArt} from '../../src/oxcart.js'
 import '@fontsource/noto-serif-kr/400.css'
 const q=new URLSearchParams(location.search)
 let state=1919
@@ -22,12 +23,17 @@ window.bench={view,async load(index){
   if(q.get('noenv')==null&&options.quality) view.scene.environment=reflectionMap(view.art)
   return performance.now()-T0
 },
-frame(x,d,yaw=0,pitch=0,{y,fov=65,clock=20,night=0,evening=false,passes=4,season}={}){
+frame(x,d,yaw=0,pitch=0,{y,fov=65,clock=20,night=0,evening=false,passes=4,season,ox}={}){
   const f=this.field,c=view.camera,p={x,d,yaw,pitch,y:y??1.62,hp:100,pace:0,speed:0,aim:0,crouch:0}
-  const game={p,field:f,clock,people:[],index:this.index,stage:0,mountain:this.index==5,ops:{facts:{}},tags:{},past:()=>false,crowd:[],cast:[],...season}
+  const game={p,field:f,clock,people:[],locals:[],index:this.index,stage:0,mountain:this.index==5,ops:{facts:{}},tags:{},past:()=>false,crowd:[],cast:[],...season}
   c.fov=fov;c.updateProjectionMatrix()
   c.position.set(x,(y??1.62)+(f.ground?f.ground(p):0),-d);c.rotation.set(pitch,-yaw,0,'YXZ')
   view.art.animate(clock,p,.016,clock,evening,night,0)
+  if(ox){
+    // Man-su's cart, stood where asked.
+    const [ox0,ox1,oy]=ox,state={x:ox0,d:ox1,yaw:oy,ox:[ox0+2.55*Math.sin(oy),ox1+2.55*Math.cos(oy)],speed:0,rolled:.4,load:'straw'}
+    ;(this.wagon??=new OxArt(view.scene,view.art,options.quality)).update({state,ox:{x:state.ox[0],d:state.ox[1]}},f,clock,false)
+  }
   view.objects?.sync(clock,p);view.small?.sync(clock)
   view.actors=new Map()
   try{view.nature?.(game,clock,.016,options.quality,false,view.actors)}catch(e){console.log('nature '+e.stack)}
@@ -38,11 +44,12 @@ frame(x,d,yaw=0,pitch=0,{y,fov=65,clock=20,night=0,evening=false,passes=4,season
   const t=performance.now()
   // The lighting averages a few frames, so give it a few.
   for(let i=0;i<passes;i++){
+    if(i===passes-1) info.reset()
     view.daylight.update(p,c,i===0)
     if(options.quality) view.lighting.render(view.scene,this.index,view.art.sun,{still:true}); else{view.renderer.clear();view.renderer.render(view.scene,c)}
   }
   view.renderer.getContext().finish()
-  return {ms:Math.round(performance.now()-t),calls:Math.round(info.render.calls/passes),tris:Math.round(info.render.triangles/passes),tex:info.memory.textures,geo:info.memory.geometries,programs:info.programs.length}
+  return {ms:Math.round(performance.now()-t),calls:info.render.calls,tris:info.render.triangles,tex:info.memory.textures,geo:info.memory.geometries,programs:info.programs.length}
 }}
 document.title='ready'
 </script>

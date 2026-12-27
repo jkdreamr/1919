@@ -71,7 +71,7 @@ export function physical(quality,{key,uniforms={},defines={},head='',vertex='',b
   }
   return material
 }
-const uniformType=value=>value?.isTexture||value===null?'sampler2D':value?.isVector2?'vec2':
+const uniformType=value=>value?.isTexture||value==null?'sampler2D':value?.isVector2?'vec2':
   value?.isColor||value?.isVector3?'vec3':typeof value==='boolean'?'bool':'float'
 // The same varyings are declared for both stages.
 const fragmentHead=head=>head.replace(/attribute [^;]+;/g,'').replace(/\/\*vertex\*\/[\s\S]*?\/\*end\*\//g,'')
@@ -136,10 +136,10 @@ const boxGrain=`
 const indoors=index=>index===2?'1.':index===0||index===3?
   '(1.-smoothstep(3.75,3.95,abs(place.x)))*(1.-smoothstep(3.3,3.5,abs(place.z)))*(1.-smoothstep(2.6,3.1,place.y))':'0.'
 
-export function timberMaterial({quality,index,tex,wetness,rain,charred}){
-  const wet=index>2&&quality>0
+export function timberMaterial({quality,index,tex,wetness,rain,charred,moving=false}){
+  const wet=index>2&&quality>0&&!moving
   return physical(quality,{
-    key:'timber'+index,at:'grainAt.xy',
+    key:'timber'+index+moving,at:'grainAt.xy',
     uniforms:{
       pine:{value:tex.pineWood},pineShape:{value:tex.pineWood.userData.relief},
       aged:{value:tex.timber},agedShape:{value:tex.timber.userData.relief},
@@ -155,6 +155,13 @@ export function timberMaterial({quality,index,tex,wetness,rain,charred}){
       float planed=.011;
       ${boxGrain}
       float end=dot(facing,axis);
+      // A slab too broad to be one timber was nailed up from boards, and the
+      // short sides show boards too.
+      vec3 rest=spans*(vec3(1.)-axis);
+      if(end>.5&&max(rest.x,max(rest.y,rest.z))>.2){
+        axis=rest.x>=rest.y&&rest.x>=rest.z?vec3(1.,0.,0.):rest.y>=rest.z?vec3(0.,1.,0.):vec3(0.,0.,1.);
+        end=0.;
+      }
       vec3 across=end>.5?(axis.x>.5?vec3(0.,1.,0.):vec3(1.,0.,0.)):vec3(1.)-axis-facing;
       vec3 along=end>.5?vec3(1.)-axis-across:axis;
       grainAt=vec4(dot(bench,across),dot(bench,along),dot(extent,across),dot(extent,along));
@@ -172,7 +179,8 @@ export function timberMaterial({quality,index,tex,wetness,rain,charred}){
       vec3 place=worldAt();
       float inside=${indoors(index)};
       float near=length(vViewPosition);
-      vec3 cloud=texture2D(weathering,vec2(place.x+place.z,place.y*.6)*.31+beam.y).rgb;
+      // Stains run on from board to board, unless the whole thing drives off.
+      vec3 cloud=texture2D(weathering,${moving?'grainAt.xy*.31+beam.y*7.':'vec2(place.x+place.z,place.y*.6)*.31+beam.y'}).rgb;
       // Anything wider than a hand and a half was made up from boards.
       float wide=grainAt.z*2.;
       float boards=wide>.36&&beam.x<.5?floor(wide/.23+.5):1.;
@@ -186,12 +194,12 @@ export function timberMaterial({quality,index,tex,wetness,rain,charred}){
       float eaves=smoothstep(2.04,3.,place.y)*(1.-inside);
       float foot=1.-smoothstep(.08,.72,place.y+.4*(cloud.g-.5));
       // Rain and sun raise the grain and take the colour. Eaves protect it.
-      float age=(1.-inside)*clamp(.34+.8*(cloud.r-.42)+.3*foot+.42*max(0.,facingUp.y)-.35*eaves,0.,1.)+inside*.1*cloud.b;
+      float age=(1.-inside)*clamp(.5+.8*(cloud.r-.42)+.3*foot+.42*max(0.,facingUp.y)-.35*eaves,0.,1.)+inside*.1*cloud.b;
       vec3 wood=mix(sound,split,age*.82);
       float tone=dot(vColor,vec3(.3,.59,.11));
       // Limewash, lacquer and paint keep the colour they were given.
       float painted=max(smoothstep(3.8,7.,vColor.r/max(.004,vColor.g)),smoothstep(1.02,1.3,vColor.b/max(.004,vColor.r)));
-      vec3 stain=mix(tone*vec3(1.42,.94,.62),vColor,.42+.58*painted);
+      vec3 stain=mix(tone*vec3(1.3,.97,.7),vColor,.3+.7*painted);
       stain=mix(stain,tone*vec3(1.2,1.12,1.02)+.012,age*.72*(1.-painted));
       wood*=stain*(.82+.42*hash1(seed+1.7))*(.78+.5*cloud.g);
       vec2 rim=grainAt.zw-abs(grainAt.xy);
@@ -217,7 +225,7 @@ export function timberMaterial({quality,index,tex,wetness,rain,charred}){
         float turn=atan(heart.y,heart.x),r=length(heart)*(1.+.05*sin(turn*3.+beam.y*20.))+.006*cloud.r;
         float rings=.5+.5*sin(r*1100.);
         rings=mix(rings,.5,smoothstep(.3,1.4,fwidth(r*1100.)/3.14));
-        float check=abs(sin(turn*1.5+beam.y*40.+.9*sin(r*60.)))*r;
+        float check=abs(sin(turn*1.5+beam.y*40.+.35*sin(r*26.)))*r;
         float gap=(1.-smoothstep(.0008,.0034+fwidth(check),check))*smoothstep(.006,.03,r);
         wood=stain*(.52+.36*rings)*(.7+.5*cloud.b)*(1.-.8*gap);
         rough=.93;slope*=.25;cavity*=1.-.5*gap;
@@ -631,7 +639,7 @@ export const leafLight=`
         reflectedLight.directDiffuse+=lit*saturate(facing*.82+.18);
         // Light that has been through a leaf keeps its yellow and green.
         vec3 tinted=mix(vec3(1.),material.diffuseColor/max(.02,max(material.diffuseColor.r,material.diffuseColor.g)),.55);
-        reflectedLight.directDiffuse+=lit*tinted*thin*saturate(.25-facing*.95)*1.25;
+        reflectedLight.directDiffuse+=lit*tinted*thin*saturate(.25-facing*.95)*1.7;
         vec3 between=normalize(directLight.direction+geometryViewDir);
         reflectedLight.directDiffuse+=directLight.color*pow(saturate(dot(geometryNormal,between)),18.)*(.012+.05*wetness)*thin;
       }
@@ -680,9 +688,10 @@ export function foliageMaterial({quality,map,later,wind,spring,wetness,key}){
           if(open.a>leaf.a*.6){leaf=open;way=texture2D(laterTurned,vMapUv).rgb;}
         }
       #endif
-      // Small mips average leaves with air and would thin a far crown out.
+      // Small mips average leaves with air. The cut follows them up, so that a
+      // far crown lets as much sky through as a near one.
       vec2 step1=fwidth(vMapUv)*1536.;
-      leaf.a*=1.+.34*max(0.,log2(max(step1.x,step1.y)));
+      leaf.a*=1.-.07*min(3.,max(0.,log2(max(step1.x,step1.y))));
       diffuseColor*=leaf;
       thin=way.b;
     `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>

@@ -190,7 +190,7 @@ export class PropArt {
     if(game.ops) for(const f of this.art.fires) if(f.stage===undefined) f.lit=!(out && Math.hypot(f.x-out[0],f.d-out[1])<.5)
     this.carryLanterns(game,t)
     this.scatter(game,t)
-    if(game.ops?.cart) (this.wagon??=new OxArt(this.scene)).update(game.ops.cart,this.field,t,game.still)
+    if(game.ops?.cart) (this.wagon??=new OxArt(this.scene,this.art,this.art?.quality)).update(game.ops.cart,this.field,t,game.still)
   }
   scatter(game,t){
     const decor=game.ops?.decor

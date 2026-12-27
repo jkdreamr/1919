@@ -236,5 +236,30 @@ def grass():
             a,b=sp.paint();c.alpha_composite(a);h.alpha_composite(b)
         cells.append((c,h))
     save('meadow',cells,74)
-jobs=dict(grass=grass,leaf=leaves,blossom=blossom,pine=pine,bare=bare)
+def reed():
+    # Three plumes of common reed after the seed has flown: a nodding stalk with
+    # tiers of hair-fine branches that all hang to one side.
+    W,H=512,1024;sheet=Image.new('RGBA',(W*3,H),(0,0,0,0))
+    for page in range(3):
+        rng=np.random.default_rng(300+page);im=Image.new('RGBA',(W,H),(0,0,0,0));d=ImageDraw.Draw(im);todo=[]
+        axis=[(W*(.42+.1*np.sin(t*1.9)+.05*t),H*(.99-.93*t)) for t in np.linspace(0,1,60)]
+        for k in range(260):
+            t=.02+.9*rng.random()**1.1;x,y=axis[min(59,int(t*59))];side=1 if rng.random()<(.7,.62,.8)[page] else -1
+            size=(.16+.5*np.sin(np.pi*min(1,t*.8+.2))**.9)*(.5+.6*rng.random())*W*.72
+            todo.append((rng.random(),x,y,side,size,.35+.5*rng.random(),.5+.65*rng.random()))
+        for depth,x,y,side,size,out,sag in sorted(todo):
+            base=np.array([[140,120,98],[152,133,108],[128,107,90],[164,146,120]][rng.integers(4)],float)*(.6+.5*depth);px,py=x,y;M=20;wave=rng.random()*6
+            for i in range(M):
+                t=(i+1)/M;nx=x+side*size*out*(t+.25*t*t)+3*np.sin(wave+t*9);ny=y-size*(.95*t-sag*t**2.6);d.line([(px,py),(nx,ny)],fill=tuple(int(v) for v in base*.85)+(255,),width=2)
+                way=np.arctan2(ny-py,nx-px)
+                for _ in range(4 if i>2 else 1):
+                    a=way+rng.normal(0,.5);l=size*(.04+.06*rng.random())+7;tone=base*(.9+.42*rng.random());c=tuple(int(min(255,v)) for v in tone)
+                    ex,ey=nx+np.cos(a)*l,ny+np.sin(a)*l+l*.35;d.line([(nx,ny),(ex,ey)],fill=c+(255,),width=2)
+                    # Silk, thinner than a pixel at any distance.
+                    d.line([(nx,ny),(ex+rng.normal(0,5),ey+rng.normal(3,6))],fill=c+(120,),width=1)
+                px,py=nx,ny
+        d.line([(int(a),int(b)) for a,b in axis],fill=(150,128,92,255),width=5)
+        sheet.paste(im,(W*page,0))
+    sheet=bleed(sheet.resize((768,512),Image.LANCZOS),(140,120,98));sheet.save(OUT+'reed.webp',quality=74,alpha_quality=50,method=6,exact=True);print('reed',os.path.getsize(OUT+'reed.webp')//1024)
+jobs=dict(reed=reed,grass=grass,leaf=leaves,blossom=blossom,pine=pine,bare=bare)
 for n in sys.argv[2:] or jobs: jobs[n]()

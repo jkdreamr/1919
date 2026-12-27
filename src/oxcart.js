@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bearing,distance,point} from './field.js'
+import {hideMaterial,ox} from './ox.js'
+import {chamfered,timberMaterial} from './surfaces.js'
 
 // Man-su's cart and his ox. The ox walks a list of points and the cart
 // trails behind it on its shafts, so corners look the way they do on a road.
@@ -107,79 +109,64 @@ const move=(g,x,y,z,rx=0,ry=0,rz=0)=>g.applyMatrix4(new T.Matrix4().compose(new 
 const box=(x,y,z,w,h,l,color,rx=0,ry=0,rz=0)=>paint(move(new T.BoxGeometry(w,h,l),x,y,z,rx,ry,rz),color)
 const rod=(x,y,z,r,length,color,rx=0,ry=0,rz=0,top=r)=>paint(move(new T.CylinderGeometry(top,r,length,9),x,y,z,rx,ry,rz),color)
 
-const hide=(x,y,z)=>y<.62?0xc69a62:z>1.02 && y<1.02?0xd9b98a:y>1.18?0x9c6431:0xb07a42
-function ox(material){
+// Sawn boards are drawn with the village's own timber, everything turned or
+// twisted with the plain wood of the hand carts.
+function cart(material,boards){
   const root=new T.Group()
-  const torso=loft([
-    [1.05,-1.02,.02,.03,.03],[1.06,-.99,.17,.14,.2],[1.05,-.86,.27,.22,.33],[1.02,-.6,.32,.24,.36],
-    [.98,-.2,.35,.24,.4],[.98,.15,.35,.25,.42],[1.02,.45,.31,.27,.4],[1.06,.66,.25,.23,.36],[1.09,.8,.19,.17,.27]
-  ],hide,18)
-  const neck=loft([[1.08,.5,.25,.25,.4],[1.11,.72,.19,.2,.42],[1.16,.92,.15,.16,.34],[1.2,1.06,.13,.14,.24],[1.24,1.16,.11,.12,.15]],hide)
-  const body=new T.Mesh(mergeGeometries([torso,neck]),material)
-  const head=new T.Group()
-  head.position.set(0,1.24,1.1)
-  const skull=loft([[.02,-.06,.11,.11,.17],[.04,.05,.14,.11,.2],[.0,.18,.125,.1,.17],[-.06,.32,.1,.09,.12],[-.1,.42,.105,.085,.095],[-.12,.49,.085,.065,.07],[-.125,.515,.02,.02,.02]],
-    (x,y,z)=>z>.44?0x5b443a:z>.36?0xd9bd95:0xb07a42)
-  const parts=[skull]
-  for(const s of [-1,1]){
-    parts.push(paint(move(new T.SphereGeometry(.026,8,6),s*.127,.05,.13),0x17110d))
-    parts.push(rod(s*.13,.14,.02,.027,.2,0xcbbf9f,.35,0,-s*.95,.012))
-    parts.push(rod(s*.235,.225,.075,.013,.13,0x5d5243,.7,0,-s*.35,.004))
-    parts.push(paint(move(new T.SphereGeometry(1,8,6).scale(.1,.028,.055),s*.2,.03,-.02,0,s*.3,s*-.28),0xa06c3a))
-  }
-  parts.push(rod(0,-.13,.46,.055,.012,0x40332a,Math.PI/2,0,0))
-  head.add(new T.Mesh(mergeGeometries(parts),material))
-  const legs=[]
-  for(const [i,[x,z]] of [[.2,.5],[-.2,.5],[.21,-.74],[-.21,-.74]].entries()){
-    const hind=i>1
-    const upper=new T.Group(),lower=new T.Group()
-    upper.position.set(x,.86,z)
-    const thigh=move(loft([[0,-.2,.02,.03,.03],[0,-.16,.05,.06,.06],[0,.0,hind?.15:.13,hind?.25:.17,hind?.2:.15],[0,.2,hind?.105:.085,.13,.11],[0,.4,.052,.056,.056],[0,.47,.045,.05,.05]],0xa87440,10),0,.08,0,Math.PI/2)
-    const shank=move(loft([[0,-.02,.044,.048,.048],[0,.05,.048,.05,.05],[0,.22,.034,.036,.036],[0,.33,.046,.048,.048],[0,.34,.056,.066,.058],[0,.415,.062,.078,.062],[0,.42,.01,.01,.01]],(x,y,z)=>y<-.32?0x2c241f:0xc69a62,10),0,0,0,Math.PI/2)
-    lower.position.y=-.42
-    lower.add(new T.Mesh(shank,material))
-    upper.add(new T.Mesh(thigh,material),lower)
-    root.add(upper)
-    legs.push({upper,lower,hind,phase:[0,.5,.75,.25][i]*Math.PI*2})
-  }
-  const tail=new T.Mesh(mergeGeometries([rod(0,-.3,0,.02,.6,0xa87440,0,0,0,.028),paint(move(new T.SphereGeometry(1,7,6).scale(.04,.12,.04),0,-.66,0),0x4d3524)]),material)
-  tail.position.set(0,1.12,-1)
-  root.add(body,head,tail)
-  return {root,head,legs,tail}
-}
-function cart(material){
-  const root=new T.Group()
-  const oak=0x74543a,pale=0x8f6d4b,dark=0x51392a,iron=0x3b3a38
-  const parts=[]
-  for(let i=0;i<7;i++) parts.push(box(-.57+i*.19,.79,0,.18,.045,2.1,i%2?oak:pale))
-  for(const z of [-.85,0,.85]) parts.push(box(0,.73,z,1.36,.08,.1,dark))
+  const oak=0x74543a,pale=0x8f6d4b,dark=0x51392a,iron=0x3b3a38,rope=0xb69a69
+  const parts=[],planks=[]
+  const board=(...list)=>planks.push(list)
+  for(let i=0;i<7;i++) board(-.57+i*.19,.79+.004*Math.sin(i*4),0,.176,.045,2.08+.05*Math.sin(i*7),i%2?oak:pale)
+  for(const z of [-.85,0,.85]) board(0,.73,z,1.36,.08,.1,dark)
   for(const s of [-1,1]){
     // Long shafts reach forward to the yoke.
-    parts.push(box(s*.53,.78,1.15,.085,.09,4.1,dark,-.028))
-    parts.push(box(s*.64,1.13,0,.05,.05,2.05,oak))
-    for(const z of [-.95,-.48,0,.48,.95]) parts.push(box(s*.64,.96,z,.045,.36,.045,dark))
-    parts.push(box(s*.64,.98,0,.022,.13,2,pale))
+    board(s*.53,.78,1.15,.085,.09,4.1,dark,-.028)
+    board(s*.64,1.13,0,.05,.05,2.05,oak)
+    for(const z of [-.95,-.48,0,.48,.95]) board(s*.64,.96,z,.045,.36,.045,dark)
+    board(s*.64,.98,0,.022,.13,2,pale)
+    // Pegs through the rail and lashings where the shaft meets the bed.
+    for(const z of [-.95,-.48,0,.48,.95]) parts.push(rod(s*.64,1.13,z,.011,.085,pale,0,0,Math.PI/2))
+    for(let i=0;i<5;i++) parts.push(paint(move(new T.TorusGeometry(.07,.008,5,12),s*.53,.765,.93+i*.017,.08*Math.sin(i*3),0,.785),rope))
   }
-  parts.push(box(0,1,1,1.2,.13,.04,pale),box(0,1.14,1,1.3,.05,.05,oak))
+  board(0,1,1,1.2,.13,.04,pale)
+  board(0,1.14,1,1.3,.05,.05,oak)
   parts.push(rod(0,.6,0,.045,1.72,iron,0,0,Math.PI/2))
-  // The yoke rides in front of the shoulders with a rope under the neck.
-  parts.push(rod(0,1.42,3.1,.055,1.16,pale,0,0,Math.PI/2))
+  // The yoke is a bough that grew into a bow. It rides in front of the withers.
+  const bow=(points,r,color)=>paint(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),24,r,8),color)
+  parts.push(bow([[-.6,1.2,3.08],[-.42,1.34,3.1],[-.16,1.475,3.11],[0,1.5,3.11],[.16,1.475,3.11],[.42,1.34,3.1],[.6,1.2,3.08]],.046,pale))
   for(const s of [-1,1]){
-    parts.push(rod(s*.36,1.24,3.12,.02,.44,0xb69a69,0,0,s*.5))
-    parts.push(rod(s*.53,1.12,3.1,.017,.6,0xb69a69))
+    parts.push(bow([[s*.55,1.25,3.09],[s*.56,1.1,3.1],[s*.54,.95,3.12],[s*.53,.83,3.14]],.013,rope))
+    for(let i=0;i<4;i++) parts.push(paint(move(new T.TorusGeometry(.058,.011,5,12),s*(.52+i*.022),1.265-i*.017,3.09,0,Math.PI/2,s*.7),rope))
   }
-  const bed=new T.Mesh(mergeGeometries(parts),material)
+  // A rope under the throat keeps it down.
+  parts.push(bow([[-.4,1.35,3.1],[-.31,1.05,3.13],[-.16,.78,3.17],[0,.7,3.19],[.16,.78,3.17],[.31,1.05,3.13],[.4,1.35,3.1]],.014,rope))
+  const clean=list=>mergeGeometries(list.map(g=>{const n=g.index?g.toNonIndexed():g;for(const k of Object.keys(n.attributes)) if(!['position','normal','uv','color'].includes(k)) n.deleteAttribute(k);return n}))
+  root.add(new T.Mesh(clean(parts),material))
+  const bed=new T.InstancedMesh(boards.shape,boards.material,planks.length),pose=new T.Object3D()
+  planks.forEach(([x,y,z,w,h,l,color,rx=0],i)=>{
+    pose.position.set(x,y,z)
+    pose.rotation.set(rx,0,0)
+    pose.scale.set(w,h,l)
+    pose.updateMatrix()
+    bed.setMatrixAt(i,pose.matrix)
+    bed.setColorAt(i,tint.set(color))
+  })
+  root.add(bed)
   const wheels=[-1,1].map(s=>{
-    const list=[rod(0,0,0,.115,.24,dark,0,0,Math.PI/2)]
-    const rim=paint(new T.TorusGeometry(.565,.045,6,28).rotateY(Math.PI/2),oak)
-    const tyre=paint(new T.TorusGeometry(.605,.018,5,28).rotateY(Math.PI/2),iron)
-    list.push(rim,tyre)
-    for(let i=0;i<6;i++) list.push(move(box(0,0,0,.05,1.1,.06,pale),0,0,0,i*Math.PI/6))
-    const wheel=new T.Mesh(mergeGeometries(list.map(g=>{const n=g.index?g.toNonIndexed():g;for(const k of Object.keys(n.attributes)) if(!['position','normal','uv','color'].includes(k)) n.deleteAttribute(k);return n})),material)
+    const list=[rod(0,0,0,.115,.24,dark,0,0,Math.PI/2),rod(0,0,0,.075,.3,iron,0,0,Math.PI/2)]
+    const lap=(g,k)=>{const {uv}=g.attributes;for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*k,uv.getY(i)*.3);return g}
+    // Six felloes, square in section, inside a shrunk iron tyre.
+    for(let i=0;i<6;i++){
+      const rim=new T.TorusGeometry(.56,.06,4,8,Math.PI/3-.012).rotateZ(i*Math.PI/3)
+      list.push(paint(lap(rim,.8).rotateY(Math.PI/2),i%2?oak:0x6b4c33))
+    }
+    list.push(paint(new T.CylinderGeometry(.612,.612,.075,40,1,true).rotateZ(Math.PI/2),iron))
+    for(let i=0;i<12;i++) list.push(paint(new T.CylinderGeometry(.021,.027,.46,7).translate(0,.33,0).rotateX(i*Math.PI/6),i%3?pale:0x866443))
+    const wheel=new T.Mesh(clean(list),material)
     wheel.position.set(s*.8,.6,0)
     return wheel
   })
-  root.add(bed,...wheels)
+  root.add(...wheels)
   return {root,wheels}
 }
 // What it carries: straw to sit on, sacks of grain, or people's bedding.
@@ -225,10 +212,13 @@ function bales(material){
 }
 
 export class OxArt {
-  constructor(scene){
-    this.material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-    this.ox=ox(this.material)
-    this.cart=cart(this.material)
+  constructor(scene,art,quality=1){
+    const tex=art?.tex??{},wetness=art?.wetness??{value:0}
+    // The scan averages a mid brown. Lift it back so the tints hold.
+    const wood=tex.timber?{map:tex.timber,normalMap:tex.timber.userData.relief??null,color:new T.Color(1.6,1.6,1.6)}:{}
+    this.material=quality?new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.85,...wood}):new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:wood.map??null})
+    this.ox=ox(hideMaterial(quality,tex))
+    this.cart=cart(this.material,{shape:chamfered(),material:tex.pineWood?timberMaterial({quality,index:4,tex,wetness,moving:true}):this.material})
     this.loads={}
     this.root=new T.Group()
     this.root.add(this.ox.root,this.cart.root)
