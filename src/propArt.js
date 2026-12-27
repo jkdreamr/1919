@@ -186,8 +186,9 @@ export class PropArt {
       }
     }
     // A fire somebody has thrown a wet mat over.
-    const out=game.ops?.facts.doused
-    if(game.ops) for(const f of this.art.fires) if(f.stage===undefined) f.lit=!(out && Math.hypot(f.x-out[0],f.d-out[1])<.5)
+    // One with a stage waits until the story lights it: facts.burns[stage].
+    const {doused:out,burns}=game.ops?.facts??{}
+    if(game.ops) for(const f of this.art.fires) f.lit=f.stage===undefined?!(out && Math.hypot(f.x-out[0],f.d-out[1])<.5):!!burns?.[f.stage]
     this.carryLanterns(game,t)
     this.scatter(game,t)
     if(game.ops?.cart) (this.wagon??=new OxArt(this.scene)).update(game.ops.cart,this.field,t,game.still)
@@ -265,12 +266,13 @@ export function lightLamps(lamps,game){
   const lights=lamps.map(lamp=>lamp.light).filter(Boolean)
   const near=[...lamps].sort((a,b)=>distance(a,game.p)-distance(b,game.p))
   for(const lamp of lamps){
-    const lit=!game.brokenLamps?.has(lamp.d)
+    // One with a stage hangs dark until the story lights it.
+    const lit=!game.brokenLamps?.has(lamp.d) && (!lamp.stage || !!game.ops?.facts.burns?.[lamp.stage])
     lamp.bulb.visible=lamp.halo.visible=lamp.pool.visible=lit
   }
   for(const [i,light] of lights.entries()){
     const lamp=near[i]
     light.position.copy(lamp.bulb.position)
-    light.intensity=game.brokenLamps?.has(lamp.d)?0:7
+    light.intensity=lamp.bulb.visible?7:0
   }
 }
