@@ -38,11 +38,19 @@ export const rise=(x,d)=>{
 }
 const lane={west:-4.5,east:4.5}
 
+// The map it stands on belongs to October. Whatever grows here grows in June.
+const june=(art,grow)=>{
+  const index=art?.index
+  if(art) art.index=2
+  grow()
+  if(art) art.index=index
+}
 export function marketTown(art){
   const field=new Field(46,124,-46)
   field.town=true
   field.elevation=rise
   const kit=homestead(field,art,{seed:1920}),rng=random(6120)
+  const tree=(...at)=>june(art,()=>kit.tree(...at))
   const {timber,tone}=kit
   const box=(...a)=>art?.shape('box',...a),pole=(...a)=>art?.shape('pole',...a)
   const wall=(x,d,w,l,h,color=0xa58f6c,type='plaster')=>{
@@ -136,7 +144,7 @@ export function marketTown(art){
     art?.shape('granite',x,.1,d,s,.34,s*.72,0x9d978c,s)
   }
   art?.shape('water',-7.6,.012,21,4.6,.02,.35,0x4a5f63)
-  kit.tree(-11,16.4,1.5,false)
+  tree(-11,16.4,1.5,false)
   kit.house({x:-14.6,d:20.5,w:8,l:5.4,yaw:Math.PI/2})
   kit.fence(-13.6,25.6,-4.8,25.6,1.4)
   kit.wall(-13.6,11.6,-6.8,11.6,1.6)
@@ -161,8 +169,8 @@ export function marketTown(art){
   kit.wall(-4.9,48.4,-4.9,55,1.8)
   kit.wall(-4.9,55.2,4.9,55.2,2)
   // The street stops at somebody’s wall. Everything else goes round.
-  kit.tree(-2.2,57.4,1.35,false)
-  kit.tree(3.4,58.6,1.1,true)
+  tree(-2.2,57.4,1.35,false)
+  tree(3.4,58.6,1.1,true)
 
   // ---- East side --------------------------------------------------------------
   kit.wall(4.9,-13.2,4.9,-6.6,1.7)
@@ -208,10 +216,10 @@ export function marketTown(art){
 
   // ---- Outside --------------------------------------------------------------------
   for(const [x,d,s,pine] of [[-6,-22,1.5,false],[5.8,-25.4,1.3,false],[-8.4,-30,1.6,true],[8.8,-34,1.5,true],[-13,-38,1.7,true],[13,-19,1.3,true],[-15,-19,1.2,false],[16,-28,1.6,true],[4.6,-38.6,1.2,false],
-    [-5.2,-39,1.4,true],[-20,-8,1.5,true],[-21,12,1.4,true],[-20,30,1.6,true],[19,-4,1.5,true],[18,10,1.3,false],[20,24,1.5,true],[-13,52,1.4,true],[-16,62,1.7,true],[-9,66,1.3,false]]) kit.tree(x,d,s,pine)
+    [-5.2,-39,1.4,true],[-20,-8,1.5,true],[-21,12,1.4,true],[-20,30,1.6,true],[19,-4,1.5,true],[18,10,1.3,false],[20,24,1.5,true],[-13,52,1.4,true],[-16,62,1.7,true],[-9,66,1.3,false]]) tree(x,d,s,pine)
   for(const [x,d,s,pine] of [[-14,79,1.5,true],[-6,88,1.2,false],[19.5,83,1.2,true],[26,92,1.5,true],[-19,97,1.6,true],[2.2,106,1.7,true],[17.6,107,1.5,true],[-9,110,1.4,true],[30,106,1.6,true],[10.4,114,1.4,true],[-28,86,1.4,true],[34,78,1.5,true]]){
     field.block(x,d,.5,.5,4,false,'wood')
-    art?.tree(x,d,s,pine,false,rise(x,d))
+    june(art,()=>art?.tree(x,d,s,pine,false,rise(x,d)))
   }
   if(!art) return field
   // Barley either side of the road in, and up the slope behind the wall.
@@ -220,7 +228,7 @@ export function marketTown(art){
     if(Math.abs(x)<3.4) continue
     art.blade(x,d,.42+.4*rng(),true)
   }
-  ground(art)
+  june(art,()=>ground(art))
   return field
 }
 
