@@ -20,7 +20,7 @@ export const finalChapter={
   shotRange:60,
   // Where somebody stands who comes back from a checkpoint older than this plan.
   poses:{descend:[start.x,start.d,0,0],listen:[-1.6,-3,0,0],dishes:[-1.6,20,.9,0],boots:[5.6,27,-1.2,0],notebook:[-11,47.6,2.6,0],school:[-4.4,56,.4,0],
-    late:[1.6,72,0,0],ford:[0,122,0,0],count:[0,162.6,0,0],back:[0,161,Math.PI,0],roof:[-13.6,44.6,.9,0],run:[-11.4,44.6,.6,0],hearth:[0,163,0,0],wake:[-1.1,185.6,-1.2,0]},
+    late:[1.6,72,0,0],ford:[0,122,0,0],count:[0,162.6,0,0],back:[0,161,Math.PI,0],roof:[-13.6,44.6,.9,0],run:[-11.4,44.6,.6,0],hearth:[0,163,0,0],wake:[-1.1,185.6,-2.8,0]},
   voices,
   cast,
   things(ops){

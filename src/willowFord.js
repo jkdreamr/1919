@@ -1095,8 +1095,11 @@ const hearth={
 // He left one child asleep, once. Nobody is left asleep this time.
 const asleep=[['makdong',J('갑수야. 일어나.','Gap-su. Wake up.')],['buni',J('분이야.','Bun-i.')],['geumsun',J('금순아.','Geum-sun.')],['bonggu',J('봉구야.','Bong-gu.')],
   ['millgirl',J('연이야.','Yeon-i.')]]
+// What she has seen over there: men with lanterns, going along the far bank.
+const lanterns=[[-20.5,135],[-25,136],[-31,135]]
+const searching=ops=>lanterns.forEach(([x,d],i)=>ops.prop('search'+i,'light',x+1.4*Math.sin(ops.clock*.12+i*2),d,{y:1.05,size:2}))
 const wake={
-  from:[-1.1,185.6,-1.2,-.2],hour:'dawn',place:'Before dawn',
+  from:[-1.1,185.6,-2.8,-.05],hour:'dawn',place:'Before dawn',
   enter(ops){
     for(const [name,[x,d]] of Object.entries(ring)){
       const a=ops.who(name)
@@ -1113,11 +1116,12 @@ const wake={
   },
   update(ops,dt){
     const {facts,p}=ops,girl=ops.who('child')
+    searching(ops)
     if(!facts.leaving){
       facts.leaving=1
       const her=ops.who('okbun')
       her.pose=her.holding=null
-      her.still={x:-2.6,d:184.2,face:'player'}
+      her.still={x:-1.7,d:183,face:'player'}
       ops.talk([O('강 건너에 등불이 보여요. 지금 떠나야 돼요.','There are lanterns across the river. We have to leave now.'),
         O('애들은 곤히 자요. 그냥 업고 갈까요?','The children are fast asleep. Shall we just carry them?'),
         J('아니. 깨워야 돼. 한 명도 빼지 말고.','No. We wake them. Every single one.')])
