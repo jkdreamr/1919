@@ -7,13 +7,14 @@ import {order} from '../src/campaign.js'
 import {plans} from '../src/campaignFights.js'
 import {playPart} from '../tools/play/campaign.mjs'
 import {onlookers} from '../tools/play/onlookers.mjs'
+import {posed} from '../tools/play/posed.mjs'
 
 const asked=process.argv.slice(2).map(part=>isNaN(part)?part:+part)
 const raid={manSu:'home',deokJae:'home',namIl:'fighting',orders:'intercepted',losses:0}
 for(const part of asked.length?asked:order){
   if(typeof part==='number') assert.ok(plans[part] || part===5,'part '+part+' has no plan')
-  const eyes=onlookers()
-  const run=playPart(part,{carry:{raid,known:[]},seed:3,limit:3000,look:eyes.look})
+  const eyes=onlookers(),drawn=posed()
+  const run=playPart(part,{carry:{raid,known:[]},seed:3,limit:3000,look(g,t){eyes.look(g,t);drawn(g)}})
   const name=typeof part==='number'?chapters[part].name:part
   // What was said is subtitled in two languages, and neither is the other.
   for(const [,line] of run.lines){
