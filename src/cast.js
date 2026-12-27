@@ -482,6 +482,12 @@ function dressed(role, seed) {
   return style
 }
 
+// Forty years on, or simply forty years older: white at the temples, a little
+// shorter, a little bent.
+function aged(style){
+  return Object.assign(style,{grey:true,hair:0x9d968e,height:style.height*.955,incline:(style.incline||0)+.15,cant:style.cant||0})
+}
+
 // The sixteen original portraits share landmarks in a 232 x 292 mm UV frame.
 // Keep one texture for the entire cast, including across chapter changes.
 let portraitAtlas
@@ -2874,6 +2880,7 @@ function distantBody(style){
 export function distantActor(role,seed,activity){
   const {root,material,variant}=rig(role)
   const style=wardrobe(role,seed,activity)
+  if(activity==='elder') aged(style)
   const {height,build,skin,phase}=style
   const {coat,band}=distantDyes(style)
   root.userData.strideProfile=gaitProfile(style)
@@ -3566,6 +3573,7 @@ function printDeclaration(sheet){
 
 export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={value:0}, cache) {
   const style = wardrobe(role, seed, activity)
+  if(activity==='elder') aged(style)
   if(activity==='commander') style.armed=true
   if(activity==='daughter') style.coat=0x446c9b
   if(activity==='injured') style.hat=false

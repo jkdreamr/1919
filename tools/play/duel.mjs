@@ -157,7 +157,7 @@ function sheltered(difficulty,n,seed,allies=0){
 // 3. The shared playtest pilot at middling skill against five rifles across
 // the yard, each beside a wall of his own. The pilot holds a wall as well,
 // stands to shoot and gets down to load.
-function duel(difficulty,seed,{n=5,skill=.55,allies=0,trace}={}){
+function duel(difficulty,seed,{n=5,skill=.55,allies=0,warned=false,trace}={}){
   Math.random=random(seed*419+n)
   const spots=[[4,25.4],[-2,30.4],[-12.6,28.6],[6,35.4],[-8,36.4],[10.6,32.6],[3,38],[-4,39]].slice(0,n)
   const {game,count}=make(yard(),difficulty,spots,[[-7,2.7],[7,3.7],[-1.6,.5]].slice(0,allies))
@@ -167,6 +167,14 @@ function duel(difficulty,seed,{n=5,skill=.55,allies=0,trace}={}){
   game.update=(dt,input)=>{game.tick(dt,input);spaceActors(game)}
   const pilot=new Pilot(game,{skill,seed})
   trace?.(game)
+  // They know somebody is over there: he has fired once and got down.
+  if(warned){
+    game.p.pitch=.9
+    game.trigger()
+    for(let i=0;i<180;i++) game.update(1/60,{...still,crouch:true})
+    game.p.pitch=0
+    game.ammo.long=6
+  }
   let time=0,aimed=0,busy=0
   pilot.watch=()=>{
     const left=game.alive.filter(a=>!a.retreating)
@@ -203,7 +211,7 @@ if(!only || only==='cover') for(const allies of [0,3]){
       args.includes('barks=1')?JSON.stringify(barks):'')
   }
 }
-if(only==='trace') duel(args.find(a=>a.startsWith('level='))?.slice(6)??'resistance',seeds,{trace(game){
+if(only==='trace') duel(args.find(a=>a.startsWith('level='))?.slice(6)??'resistance',seeds,{warned:args.includes('warned=1'),trace(game){
   const {emit}=game
   const names=new Map(game.people.map((a,i)=>[a,'ABCDEFGH'[i]]))
   let hp=100
@@ -212,16 +220,15 @@ if(only==='trace') duel(args.find(a=>a.startsWith('level='))?.slice(6)??'resista
   game.emit=(name,a,b)=>{
     if(name==='enemy') say(names.get(a)+' fires')
     if(name==='bark') say(names.get(a)+' "'+b+'"')
-    if(name==='shot' || name==='fire') say('  he fires')
+    if(name==='shot') say('  he fires')
     if(name==='hurt') say('  HIT '+game.p.hp+' hp')
-    if(name==='kill' || name==='hit') say('  '+name)
     emit(name,a,b)
   }
 }})
-if(!only || only==='duel') for(const allies of [0,3]){
-  console.log('The playtest pilot, skill 0.55, against five rifles at 25 to 40 m'+(allies?' with '+allies+' companions':''))
+if(!only || only==='duel') for(const [allies,warned] of args.includes('quick=1')?[[0,true]]:[[0,false],[0,true],[3,true]]){
+  console.log('The playtest pilot, skill 0.55, against five rifles at 25 to 40 m'+(allies?' with '+allies+' companions':'')+(warned?', who have heard him':', taken by surprise'))
   for(const difficulty of levels){
-    const runs=Array.from({length:seeds},(_,i)=>duel(difficulty,i+1,{allies}))
+    const runs=Array.from({length:seeds},(_,i)=>duel(difficulty,i+1,{allies,warned}))
     console.log(difficulty.padEnd(11),'won '+show(100*mean(runs.map(r=>r.won)),0).padStart(3)+' %   '+show(mean(runs.map(r=>r.time)))+
       ' s   hits taken '+show(mean(runs.map(r=>r.hits)))+'   rounds fired '+show(mean(runs.map(r=>r.shots)),0)+
       '   rifles on him '+show(mean(runs.map(r=>r.aimed)),2)+', at least one '+show(100*mean(runs.map(r=>r.busy)),0)+' % of the time')

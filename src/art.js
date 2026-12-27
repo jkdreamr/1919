@@ -1602,7 +1602,7 @@ export class Art {
       const bounce=new T.PointLight(0xffe1bd,11.5,7)
       bounce.position.set(-.55,2.29,-.33)
       scene.add(bounce)
-      this.bounce=bounce
+      this.fills.push({light:bounce,power:11.5,moon:.02})
     }
     this.quality=quality
     // Directional skylight measured from the panorama. Shaded walls pick up

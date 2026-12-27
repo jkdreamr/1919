@@ -4,23 +4,26 @@ import './style.css'
 import {View} from './view.js'
 import {speechPose} from './acting.js'
 import {Vector3} from 'three'
-import {Mission,fencePost} from './mission.js'
+import {Mission} from './mission.js'
 import {Mountains} from './withdrawal.js'
 import {canSee} from './attention.js'
 import {Raid,raid} from './raid.js'
 import {raidSave,readRaidSave} from './raidSave.js'
-import {after,carried,mapOf,opening,titleOf,titles} from './campaign.js'
+import {after,carried,mapOf,opening,order,titleOf,titles} from './campaign.js'
+import {namesOf,openBook} from './book.js'
 import {Front,fronts,fastBonus,seriesTime,Breakthrough,breakthrough} from './front.js'
 import {prepareHands} from './handMesh.js'
 import {chapters,promise,stageOf,stepOf} from './story.js'
 import {historyEntries} from './history.js'
 import {distance,bearing,clamp} from './field.js'
 import {Sound} from './audio.js'
+import {Hearing} from './hearing.js'
+import {ahead,takeOf} from './takes.js'
+import {lines as raidLines} from './raidLines.js'
 import {paintMap,paintValley,destinations} from './map.js'
 import {streamX} from './relief.js'
 import {districtAt,riverX} from './districts.js'
 import {rainfall} from './nature.js'
-import recordings from './voiceMap.json' with {type:'json'}
 
 const $=id=>document.getElementById(id)
 const canvas=$('film'), menu=$('menu')
@@ -35,7 +38,7 @@ function store(key,data){
 }
 const savedOptions=read('settings')
 const options={...defaults,difficulty:'resistance',fov:65,guide:true,toggleAim:false,ultra:false,...savedOptions}
-const sound=new Sound()
+const sound=new Sound(),hearing=new Hearing(sound)
 let checkpoint=read('save')
 if(checkpoint?.opening) checkpoint=readRaidSave(checkpoint)
 else if(!chapters[checkpoint?.index] || stageOf(checkpoint)<0) checkpoint=null
@@ -382,7 +385,7 @@ function event(name,a,b){
   }
   if(name==='combat') return sound.combat(a)
   // a is the speaker, b the kind listed at the top of squads.js.
-  if(name==='bark') return
+  if(name==='bark') return hearing.event(game,name,a,b)
   if(name==='memory') return sound.scene(7)
   if(name==='street'){
     if(!game || mode!=='play') return
@@ -414,19 +417,7 @@ function event(name,a,b){
   if(name==='hurt'&&!options.reduced) injury()
   view.effect(name,a,b)
   if(name==='blood'||name==='nightfall') return
-  const p=game?.p
-  const pan=p&&a&&a!==p?Math.sin(bearing(p,a)-p.yaw):0
-  // A hit lands on Jun-seo. Keep the direction of the incoming shot,
-  // but do not attenuate his own injury by the distance to the shooter.
-  const metres=p&&a&&name!=='hurt'?distance(p,a):0
-  const gain=clamp(12/(metres+3),.24,1)
-  // The arrest impact lands on the first syllable of the officer's order.
-  const arrest=name==='hurt' && !a && game?.objective?.event==='arrest'
-  const effect=name==='impact' && b?.surface?'impact-'+b.surface:name
-  const openBolt=game?.kind==='long' && game.ammo.long===0
-  const flight=name==='nearMiss' && b?distance(a,b)/720:b?.flight??a?.flight??0
-  sound.play(effect,pan,arrest?.22:gain,openBolt,metres,flight)
-  if(name==='fall'&&!b?.animal&&Math.random()<.18) sound.play('call',pan,.24*gain,false,metres,flight)
+  hearing.event(game,name,a,b)
 }
 function formatTime(t){
   return Math.floor(t/60)+'∶'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10)%10
@@ -483,7 +474,7 @@ function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,ir
   game.series=series
   game.difficulty=options.difficulty
   if(front===raid){
-    for(const [id] of Object.values(recordings)) if(String(id).startsWith('raid-')) sound.cacheLine(id)
+    sound.warm(Object.values(raidLines).map(line=>takeOf(line)?.[0]))
   }
   if(opening){
     game.campaign=true
@@ -624,11 +615,11 @@ function start(index,save,invited,destination){
   sound.stopLine()
   sound.combat(false)
   if(!save?.stage){
-    for(const line of chapters[index].intro) sound.cacheLine(recordings[line.split('|')[1]]?.[0])
+    for(const line of chapters[index].intro.slice(0,4)) sound.cacheLine(takeOf(line)?.[0])
   }
   // In-progress saves made on the old pass retain their original geography.
   const mountain=index===5 && (!save || save.mountain)
-  const field=view.load(mapOf(index),mountain?'mountains':false)
+  const field=view.load(mapOf(index),mountain?'mountains':chapters[index].ground??false)
   if(field.scenery?.ready){
     field.scenery.loading=true
     const finish=()=>{field.scenery.loading=false}
@@ -642,14 +633,15 @@ function start(index,save,invited,destination){
   prepareScene()
   capture()
 }
-function speakerMix(actor){
+function speakerMix(actor,line=game.lastLine){
   if(!actor) return [0,1]
   const range=distance(game.p,actor)
-  const pan=Math.sin(bearing(game.p,actor)-game.p.yaw)*.5
+  // Beside him a voice is nearly in the middle. Across a field it has a place.
+  const pan=Math.sin(bearing(game.p,actor)-game.p.yaw)*(.45+.4*clamp((range-2)/14,0,1))
   if(game.front===raid) return [pan,clamp(12/(range+4),.45,1)]
   // Projected orders carry across the square. Ordinary conversation fades
   // as Jun-seo walks away, with extra attenuation through walls.
-  const shout=actor===game.tags.guard4 || actor===game.tags.officer || actor===game.tags.lookout ||
+  const shout=/[!！]/.test(line?.split('|')[1]) || actor===game.tags.guard4 || actor===game.tags.officer || actor===game.tags.lookout ||
     game.index===2 && actor===game.tags.guard
   const reach=shout?32:14
   const clear=canSee(game,game.p,actor) || actor.down && game.field.visible(game.p,actor,game.p.y,.45)
@@ -678,9 +670,8 @@ function subtitle(line){
   game.playerTalking=speaker==='Jun-seo'
   game.speaker=active
   game.chanting=speaker==='Crowd'
-  if(changed) sound.speak(recordings[original]?.[0],...speakerMix(active))
-  const next=game.queue[1]||game.objective?.lines?.[0]
-  sound.cacheLine(recordings[next?.split('|')[1]]?.[0])
+  if(changed) sound.speak(takeOf(line)?.[0],...speakerMix(active,line))
+  for(const id of ahead(game)) sound.cacheLine(id)
   $('dialogue').hidden=!visible
   $('speaker').textContent=game.index===3 && speaker==='Eun-ji'?'Eun-ji (memory)':speaker
   $('spoken').hidden=options.subtitles!==2
@@ -698,8 +689,18 @@ function interlude(part,carry){
   sound.combat(false)
   const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15]}
   const reading=references[part].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
-  screen('interlude','<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+c.context+'</p>'+
-    btn('Continue','next')+'<div class="reading">'+reading+'</div>','chapter')
+  // The page he has just written, beside the one about to begin.
+  const done=order.indexOf(part)-1
+  const names=[...order[done]===7?namesOf('raid',carry):[],...namesOf(order[done],carry)]
+  screen('interlude',(names.length?'<canvas class="book" role="img" aria-label="Names in Jun-seo’s book"></canvas><div>':'<div>')+'<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+c.context+'</p>'+
+    btn('Continue','next')+'<div class="reading">'+reading+'</div></div>','chapter')
+  const canvas=menu.querySelector('.book')
+  if(canvas){
+    const draw=openBook(canvas,names,{seed:done+3,still:options.still})
+    const from=performance.now()
+    const frame=()=>{if(canvas.isConnected && !draw((performance.now()-from)/1000-.9)) requestAnimationFrame(frame)}
+    frame()
+  }
   nextPage=()=>part==='raid'?resumeRaid(carry):start(part,opening(part,carry),carry.known,carry.destination)
 }
 function memorial(i){
@@ -715,7 +716,7 @@ function memory(){
   screen('memory')
   sound.scene(7)
   const answer=promise[checkpoint.destination]||promise.home
-  sound.cacheLine(recordings[answer.split('|')[1]][0])
+  sound.cacheLine(takeOf(answer)?.[0])
   game=new Mission(view.load(0),0,()=>{})
   Object.assign(game.p,{y:1.04,pitch:-.045,yaw:-.15})
   for(const a of [game.tags.mother,game.tags.sister]) a.yaw=bearing(a,game.p)
@@ -790,7 +791,7 @@ function showBearers(){
   return 'Optional · Hold left mouse beside marked marchers to send them back · '+guided+'/3'
 }
 const storyLabels=[
-  ['Breakfast','Eun-ji','Loose rail','Fields','Chalk stall','Min-jae','Village gate'],
+  {meal:'Breakfast',walk:'Eun-ji',fields:'Fields',patrol:'Chalk stall',papers:'Min-jae',gate:'Village gate'},
   ['Min-jae','Front of the march','Printer','Daughter in blue','Min-jae'],
   ['','','','','','','Pistol','','Packet','','',''],
   [],
@@ -817,7 +818,6 @@ function storyHint(step){
   }
   if(index===0){
     if(step.event==='walk') return 'Follow Eun-ji outside and face her to start the race'
-    if(step.event==='fence') return 'Face the loose rail beside Father and hold E'
     if(step.approach && distance(p,tags.sister)>=5.5) return 'Wait for Eun-ji to catch up'
     if(step.event==='patrol') return 'Walk to the red awning · Face the seller and press E'
     if(step.event==='papers') return 'Min-jae has news from Seoul · Press E at the blue awning'
@@ -851,13 +851,14 @@ function hud(dt){
   const lookout=patrol?.find(a=>game.field.visible(p,a,p.y,1.3))||patrol?.[0]
   const post=game.roadHold!=null && game.round===2?game.chapter.steps[3]:null
   const tactical=lookout||game.runner||game.bonus||game.firingPosition||post
-  const objective=step.event==='fence'?fencePost:step.event==='chant'?game.tags.friend:step
-  const target=game.front?game.escapePoint||game.marker:game.escortBehind?companion:step.waves?tactical||game.target:objective
+  const objective=step.event==='chant'?game.tags.friend:step
+  const target=game.front?game.escapePoint||game.marker:game.escortBehind?companion:step.live && game.ops && !game.ops.goal?null:step.waves?tactical||game.target:objective
   const waiting=!game.canInteract
   const guidedStep=!game.front && !game.mountain && !step.waves && !waiting
   let label=game.front===raid?game.guideLabel:''
   if(guidedStep){
-    label=game.refuge?'Lanterns':storyLabels[game.index]?.[game.stage]
+    const labels=storyLabels[game.index]
+    label=game.refuge?'Lanterns':labels?.[game.stage]??labels?.[step.event]
     if(game.escortBehind) label=game.refuge?'Injured man':'Daughter'
   }
   let task=waiting?'':step.title
@@ -1099,7 +1100,7 @@ function hud(dt){
   if(game.orderUntil>game.clock) heading+='   ·   '+game.orderStatus
   hudText('heading',game.mountain && game.stage===9?'':heading)
   const actions={meal:game.index===0?'Eat breakfast':'Look at the bowls',walk:'Race Eun-ji',
-    fence:'Tie the fence',aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
+aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
     chant:'March with Min-jae',crackdown:'Chant for independence',gate:'Leave the village',arrest:'Ask Min-jae for help',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
   const prompt=actions[step.event]||step.title
   let action=game.near&&!waiting&&!step.approach?(game.holdDuration?'Hold E':'E')+'  ·  '+prompt:''
@@ -1205,6 +1206,7 @@ function tick(dt){
     if(game.front) game.runTime+=dt*step/elapsedGame
     game.update(step,input)
   }
+  hearing.follow(game,elapsedGame)
   if(game.campaign && !game.done && game.checkpoints!==checkpoints) saveOpening()
   hud(dt)
   if(game.p.hp<=0){

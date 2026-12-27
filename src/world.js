@@ -8,6 +8,8 @@ import {mountainArt} from './mountainArt.js'
 import {multitude} from './multitude.js'
 import {prisonDoors,prisonYard,yardLamps} from './prisonYard.js'
 import {familyYard,declarations} from './keepsakes.js'
+import {settlement} from './settlement.js'
+import {homecoming} from './homecoming.js'
 import {places} from './places.js'
 import {countryside,halfSize,coveredRoof,marketStand,doorstep} from './districts.js'
 
@@ -48,6 +50,8 @@ export function build(index, art, barricades=false) {
     if(art) mountainArt(art,battlefield.scenery)
     return battlefield
   }
+  if(index===6 && barricades==='settlement') return settlement(art)
+  if(index===0 && barricades==='liberation') return homecoming(build(0,art),art)
   const prison=index===2, home=index===0||index===3, street=index===1
   const burnt=index===3||index===6, forest=index===4||index===5
   const field=prison?new Field(23,95):new Field(halfSize,32+halfSize,32-halfSize)
@@ -968,6 +972,13 @@ export function build(index, art, barricades=false) {
         field.block(6,d,1.5,1.5,.34)
       }
     }
+  }
+  if(index===4){
+    // The schoolmaster's house, at the end of the southern lane.
+    house(-94,-21,5.8,8)
+    fire(-86.6,-18.4,.55)
+    field.block(-86.6,-18.4,1.1,1.1,.34)
+    if(art) hearth(art,-86.6,-18.4)
   }
   if(street && art) declarations(art,sheets)
   // Drawn only once the view passes it the mission each frame.

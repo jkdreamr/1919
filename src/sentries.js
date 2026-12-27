@@ -1,4 +1,5 @@
 import {bearing,clamp,distance,point} from './field.js'
+import {inspect,noticed} from './dark.js'
 
 // Soldiers who do not know yet. A sentry walks his round, looks where he is
 // walking, turns toward a noise and goes to see. What he knows comes from his
@@ -116,6 +117,12 @@ export function sentry(ops,a,dt){
   // A mate on the ground needs no explanation.
   if(clock>(a.glanceAt??0)){
     a.glanceAt=clock+.4
+    const bait=noticed(game,a)
+    if(bait) look(ops,a,bait,7+distance(a,bait)/1.4)
+    if(inspect(game,a)){
+      a.curious=null
+      a.wary=true
+    }
     const body=ops.people.find(b=>b!==a && b.role==='enemy' && !b.hp && !b.fled && !b.noted && distance(a,b)<(a.lantern?11:7) &&
       Math.cos(bearing(a,b)-a.yaw)>.2 && field.visible(a,b,1.5,.4))
     if(body && !body.noted){

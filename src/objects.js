@@ -1,3 +1,4 @@
+import {lure} from './dark.js'
 import {clamp,distance} from './field.js'
 
 // Physical things that can change during a mission. Each one keeps a single
@@ -53,9 +54,10 @@ const kinds={
     solid:({state,y=1.7,w=.3,l=.3})=>[state==='broken'?null:{x:0,d:0,w,l,h:y+.25,base:y-.25}],
     struck:()=>'broken'
   },
+  // Absent until somebody builds it, or fells it, in front of the player.
   barricade:{
     hp:3,surface:'wood',
-    solid:({state,w,l,h=1.55})=>[state==='broken'?null:{x:0,d:0,w,l,h}],
+    solid:({state,w,l,h=1.55,vaultable=false})=>[state==='whole'?{x:0,d:0,w,l,h,vaultable}:null],
     struck:thing=>{if(thing.hp<=0) return 'broken'}
   }
 }
@@ -122,6 +124,8 @@ export function change(game,thing,state,cause){
   // Everyone re-reads the way ahead instead of walking at the old opening.
   for(const a of game.people) a.waypoint=null
   game.emit('object',thing,{from,to:state,cause})
+  // Hinges and breaking things carry at night. Soldiers go to see about it.
+  if(cause===game.p) lure(game,thing.kind==='gate'?'door':'thrown',thing)
   return true
 }
 

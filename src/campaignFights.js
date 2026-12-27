@@ -1,5 +1,8 @@
 import {escape} from './escape.js'
 import {nightMove} from './nightMove.js'
+import {finalChapter} from './finalChapter.js'
+import {epilogue} from './epilogue.js'
+import {manchuria} from './manchuria.js'
 import {village} from './village.js'
 import {detention} from './detention.js'
 import {ashes} from './ashes.js'
@@ -15,7 +18,7 @@ const together=(first,second,rest)=>({...second,
   beats:{...first.beats,...second.beats},...rest})
 
 // Chapters whose fights run as live operations.
-export const plans={0:village,2:together(detention,escape,{version:3}),3:ashes,7:nightMove}
+export const plans={0:village,2:together(detention,escape,{version:3}),3:ashes,4:manchuria,7:nightMove,6:finalChapter,8:epilogue}
 
 // Checkpoints made before these operations existed counted different steps.
 // Send each one to the start of the scene it was standing in.
