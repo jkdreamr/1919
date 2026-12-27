@@ -14,6 +14,7 @@ import {narrowsPhases} from './mountainNarrows.js'
 import {crossingPhases} from './mountainCrossing.js'
 import {partingPhases} from './mountainParting.js'
 import {tags as riflemen} from './riflemen.js'
+import {called} from './squadNames.js'
 import recordings from './voiceMap.json' with {type:'json'}
 
 // One day and a night on the way north, told as named phases on ground nobody
@@ -38,7 +39,7 @@ const works=[
   // Knocked down behind the last man. The gap stops everybody.
   {id:'gap',kind:'barricade',look:'gap',x:30,d:226,w:9,l:5.4,h:.5,hp:Infinity}
 ]
-const skies={rainy:{night:0,dawn:0},dusk:{night:.42,dawn:0},night:{night:1,dawn:0},predawn:{night:.72,dawn:.45},dawn:{night:.1,dawn:.8},evening:{night:.36,dawn:.1},morning:{night:0,dawn:.42}}
+const skies={rainy:{night:0,dawn:0},dusk:{night:.42,dawn:0},night:{night:.88,dawn:0},predawn:{night:.72,dawn:.45},dawn:{night:.1,dawn:.8},evening:{night:.36,dawn:.1},morning:{night:0,dawn:.42}}
 export const fighters=['lee','mentor','lookout','haeSu','giTae','chilBok','sunDal']
 export const guests=['manSu','deokJae','namIl']
 
@@ -165,8 +166,13 @@ export class Mountains extends Chapter {
   }
   next(){this.enter(phases[this.stage+1].id)}
   get age(){return this.clock-this.now.began}
+  // Nobody holds a rifle in the face of somebody he is talking to.
+  get slung(){
+    const {slung}=this.phase
+    return !!(typeof slung==='function'?slung(this):slung)
+  }
   armed(){
-    if(this.quiet || this.now.empty) this.kind=''
+    if(this.quiet || this.now.empty || this.slung) this.kind=''
     else if(!this.kind) this.kind='long'
   }
   // Bleeding, or with somebody aiming at him from close by, is no place to
@@ -198,6 +204,7 @@ export class Mountains extends Chapter {
       const a=this.add(record.role,record.x,record.d,record.side)
       Object.assign(a,record)
       if(a.tag) this.tags[a.tag]=a
+      if(called[a.tag]) a.name=called[a.tag]
       if(!a.hp) a.down=1
       a.cooldown=2.6+Math.random()*1.4
     }
@@ -256,6 +263,8 @@ export class Mountains extends Chapter {
   person(tag,role,x,d,side=0,props={}){
     const {tags}=this
     if(!this.people.includes(tags[tag])) tags[tag]=this.spawnAt(role,x,d,side,{tag,story:true,...props})
+    // Whoever he looks at is somebody he knows by name.
+    if(called[tag]) tags[tag].name=called[tag]
     return tags[tag]
   }
   // Move someone while the screen is dark, or where nobody could have seen it.
@@ -411,6 +420,7 @@ export class Mountains extends Chapter {
   think(){
     if(this.owed && !this.cornered) this.checkpoint()
     this.friends()
+    this.armed()
     this.describe()
     dress(this)
     this.nextThink=this.clock+.15

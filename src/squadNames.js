@@ -16,11 +16,11 @@ const names=[
 // Whoever the story already calls by name keeps that one.
 const known={lee:'Dong-wook',mentor:'Seong-ho'}
 // The company, by what the chapters call them.
-export const called={lee:'Dong-wook',manSu:'Man-su',sunDal:'Sun-dal',deokJae:'Deok-jae',haeSu:'Hae-su',namIl:'Nam-il',giTae:'Gi-tae',lookout:'Baek',chilBok:'Chil-bok'}
+export const called={lee:'Dong-wook',mentor:'Seong-ho',manSu:'Man-su',sunDal:'Sun-dal',deokJae:'Deok-jae',haeSu:'Hae-su',namIl:'Nam-il',giTae:'Gi-tae',lookout:'Baek',chilBok:'Chil-bok'}
 export const unnamed=a=>a.side>0 && !a.name && !a.story && !known[a.role]
 
 export function nameOf(game,a){
-  if(!unnamed(a)) return {en:a.name??known[a.role]??called[a.tag]}
+  if(!unnamed(a)) return {en:a.name??known[a.role]}
   if(a.who==null){
     // Nobody in this fight shares a name, nor takes one from the dead.
     const used=new Set(game.people.map(b=>b.who))

@@ -238,7 +238,7 @@ export const crossingPhases=[
         return g.mark(point(29,226),n>1?n+' timbers between the children and the far bank':'One more. This one takes two','Pull them out, or keep the road quiet while Dong-wook does')
       }
       const hurt=(step==='cross'||step==='shield') && !now.shooter && fallen(g)
-      if(hurt) return g.mark(tags[hurt],called[hurt]+' is down '+(tags[hurt].x>25.5?'on the bridge':'on the near side'),'Get over there, or cover Seong-ho while he goes')
+      if(hurt) return g.mark(tags[hurt],tags[hurt].name+' is down '+(tags[hurt].x>25.5?'on the bridge':'on the near side'),'Get over there, or cover Seong-ho while he goes')
       if(step==='cross') return g.mark(frozen?tags.dol:point(23.4,221.8),frozen?'Dol has stopped on the bridge':'Keep the road shut until they’re over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='shield') return g.mark(g.now.shooter && tags.marksman?.hp?tags.marksman:tags.lee,g.now.shooter?'Get that rifle off them':'Bring them over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='last') return g.mark(point(41.2,230),'They’re over. Your turn')
@@ -522,6 +522,11 @@ export const crossingPhases=[
         const rest=[[34,226],[38.6,226],[41.2,234],[41,243]]
         for(const [i,b] of [dol,chilBok,lee].entries()) if(b?.hp) Object.assign(b,{pinned:false,staged:false,dest:null,path:rest.map(([x,d])=>[x+(d>240?i*1.2:0),d]),speed:2.5,pause:clock+i*.5})
         g.talk('wet')
+      }
+      // Once he is over he stays over. Knocked down on the way, he sets out again.
+      if(now.freed && lee.hp && !lee.downed && !lee.path && !lee.guardPoint){
+        if(lee.x>37.5) lee.guardPoint=point(lee.x,lee.d)
+        else g.sendOff('lee',over.filter(([x])=>x>lee.x+1),{speed:2.5})
       }
       if(now.freed && order(g).every(tag=>now.crossed.includes(tag)) && lee.x>37.5) g.step('last')
     }
