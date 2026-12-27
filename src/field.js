@@ -204,7 +204,7 @@ export class Field {
     const nearby=[]
     for(let dx=-1;dx<=1;dx++) for(let dd=-1;dd<=1;dd++){
       const candidate=point(Math.round(a.x)+dx,Math.round(a.d)+dd)
-      if(this.open(candidate.x,candidate.d,.39) && this.visible(a,candidate,.2,.2,.339)){
+      if(this.open(candidate.x,candidate.d,.39) && this.visible(a,candidate,.1,.1,.339)){
         nearby.push(candidate)
       }
     }
@@ -212,12 +212,13 @@ export class Field {
   }
   // Cache a flood from each moving destination for everyone following it.
   route(a,b) {
-    if(this.visible(a,b,.25,.25,.339)) return b
+    // Low enough to notice a river, which is only a hand's breadth high.
+    if(this.visible(a,b,.1,.1,.339)) return b
     const dest=this.nearest(Math.round(b.x),Math.round(b.d))
     const key=(x,d)=>d*2048+x
     let goal=key(dest.x,dest.d)
     let alternatives
-    if(this.open(b.x,b.d) && !this.visible(b,dest,.2,.2,.339)){
+    if(this.open(b.x,b.d) && !this.visible(b,dest,.1,.1,.339)){
       // A corner can split the visible tiles into disconnected regions.
       // Seed one reverse search with every clear approach to this endpoint.
       alternatives=this.reachableTiles(b)
@@ -252,7 +253,7 @@ export class Field {
     for(let i=0;i<6;i++){
       const q=next.get(key(p.x,p.d))
       if(!q) break
-      if(!this.visible(a,q,.2,.2,.339)){
+      if(!this.visible(a,q,.1,.1,.339)){
         // When a corner cuts off the very first step, two equally short
         // routes may join behind it. Pick the one heading toward the goal.
         if(i===0) for(const tile of nearby){
