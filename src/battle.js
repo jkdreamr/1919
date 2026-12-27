@@ -627,7 +627,7 @@ export class Battle {
     const moving=Math.hypot(input.forward,input.right)
     const angle=p.yaw+Math.atan2(input.right,input.forward)
     const helping=this.treating
-    const jumpPressed=input.jump&&!this.jumpHeld&&!this.locked&&!helping
+    const jumpPressed=input.jump&&!this.jumpHeld&&!this.locked&&!helping&&!this.hauling
     this.jumpHeld=input.jump
     if(jumpPressed && !p.jump && !p.slide && !input.crouch){
       const to=this.vaultLanding(angle)
@@ -651,17 +651,19 @@ export class Battle {
     this.wasCrouched=input.crouch
     if(this.locked) p.speed=p.slide=0
     p.slide=Math.max(0,p.slide-dt)
-    const low=!!(input.crouch||p.slide||helping)
+    const low=!this.hauling && !!(input.crouch||p.slide||helping)
     const shooting=props[this.kind] && (input.fire || this.buffered>0)
     // Running is something the legs do. Leaning on a wall with the keys held
     // is an intention, and nobody should see, hear or aim at a sprint.
-    const running=!!input.run&&!input.aim&&!shooting&&!low&&moving>0&&!this.stalled
+    const running=!!input.run&&!this.hauling&&!input.aim&&!shooting&&!low&&moving>0&&!this.stalled
     const smooth=1-Math.exp(-dt*14)
     p.sprint+=(Number(running)-p.sprint)*(running?1-Math.exp(-dt*9):smooth)
     // Accelerate into a slide instead of dropping the head on the first tick.
     const crouchRate=p.slide?Math.min(21,3+200*(.55-p.slide-dt*.5)):11
     p.crouch+=(Number(low)-p.crouch)*(1-Math.exp(-dt*crouchRate))
-    const speed=moving?(3.25+(2.65+(this.sprintBonus||0))*p.sprint-1.6*p.crouch-1.1*p.aim)*(input.pace??1):0
+    // A man's weight on your shoulder sets the pace, whatever the keys say.
+    const speed=!moving?0:this.hauling?this.haulSpeed:
+      (3.25+(2.65+(this.sprintBonus||0))*p.sprint-1.6*p.crouch-1.1*p.aim)*(input.pace??1)
     // Blend horizontal velocity so a strafe reversal passes through a
     // weight transfer. Keep mouse aim and the direction of a vault direct.
     const airborne=p.jump>0
