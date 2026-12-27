@@ -296,14 +296,7 @@ menu.addEventListener('input',e=>{
   if(key==='scale'||key==='quality') view.resize()
   if(e.target.type==='range') e.target.previousElementSibling.textContent=settingValue(key)
   if(key==='quality' && view.art){
-    const sun=view.art.sun
-    sun.castShadow=options.quality>0
-    const size=options.ultra?4096:options.quality===2?2048:1536
-    sun.shadow.mapSize.set(size,size)
-    sun.shadow.map?.dispose()
-    sun.shadow.map=null
-    sun.shadow.needsUpdate=view.renderer.shadowMap.needsUpdate=true
-    view.art.quality=options.ultra?3:options.quality
+    view.relight()
     view.scene.traverse(o=>{
       if(o.material) o.material.needsUpdate=true
     })
