@@ -7,7 +7,7 @@ import {findCover} from './cover.js'
 import {leadTime} from './npcFire.js'
 import {campBeat} from './acting.js'
 import {routePast} from './attention.js'
-import {bark,fallBack,section,takeTurn,withhold} from './squads.js'
+import {bark,fallBack,gather,section,takeTurn,withhold} from './squads.js'
 
 const training={
   story:{spread:1.08,bead:.9,steady:.84,lead:.34,cycle:.85,reaction:1,voice:6,flank:.35},
@@ -245,9 +245,16 @@ function regroup(game,a,dt,center){
   const {clock,field,p}=game
   const m=a.mind
   const hostile=a.side<0
+  const calling=hostile && a.hurry
   if(distance(a,center)>3.8){
-    game.walk(a,center,hostile?2.2:3.7,dt)
+    game.walk(a,center,calling||(hostile?2.2:3.7),dt)
     m.step=null
+    return
+  }
+  if(calling){
+    a.duck=Math.min(1,(a.duck||0)+dt*6)
+    turnTo(a,bearing(a,a.tip),dt,4)
+    gather(game,a)
     return
   }
   if(clock>=m.stepAt){
@@ -835,6 +842,16 @@ export function maneuver(game,a,dt){
       a.waypoint=null
       m.decideAt=clock
     }
+  }
+  // Somebody running to where he was called doesn't stop to trade shots, unless
+  // they are aimed at him or he has run into the enemy. The last few steps
+  // into the lee of a house are always worth it.
+  if(hostile && a.hurry && (distance(a,m.rally)<9?!(target && distance(a,target)<7):
+      clock-(m.shotAtAt??-9)>3 && !(target && distance(a,target)<26))){
+    regroup(game,a,dt,m.rally)
+    leaveCover(m,clock)
+    m.goal='run'
+    return false
   }
   const retreat=clock<m.retreatUntil
   const threat=e?.kind==='saw' && fresh?e:target??(fresh?e:null)

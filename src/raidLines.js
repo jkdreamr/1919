@@ -38,6 +38,7 @@ export const lines={
   scout:'Nam-il|동욱아! 여기야! 시장 쪽이야!|Dong-wook! Over here! By the market!',
   fork:'Dong-wook|남일이가 서쪽에 잡혀 있어! 동쪽엔 명령서 든 전령이고!|They’ve got Nam-il, west! And the runner with the orders is east!',
   whistle:'Dong-wook|호루라기 들려? 전령이 들판 문에서 쉬고 있어!|Hear that whistle? The runner’s stopped at the field gate!',
+  patrol:'Dong-wook|서쪽 길에서 더 온다!|More coming in from the west road!',
   marched:'Dong-wook|남일이를 끌고 간다! 북쪽 초소로!|They’re dragging Nam-il off! To the north post!',
   untied:'Nam-il|살았다. 전령 못 봤어? 시장 뒤로 질러가면 앞지를 수 있어!|I owe you. Where’s the runner? There’s a way behind the market. We can get ahead of him!',
   bruised:'Nam-il|갈비가… 괜찮아. 걸을 수 있어.|My ribs… It’s fine. I can walk.',

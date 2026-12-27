@@ -63,6 +63,39 @@ export function withhold(game,a){
   return clock<(e.struck==null?e.at+3.4:e.struck+1.5)
 }
 
+// A bell, a whistle, a runner: these men have been told to go to a place and
+// what they will find there. They run, and look around once they arrive.
+export function summon(game,men,spot,{speed=3.9,at=spot}={}){
+  for(const a of men){
+    Object.assign(a,{rally:point(spot.x,spot.d),hurry:speed,tip:point(at.x,at.d),guardPoint:null,held:false,waypoint:null})
+    if(a.mind) a.mind.rally=a.rally
+  }
+}
+
+// Down behind the last wall until everybody is up. Then all of them go at
+// once, each for a wall of his own that looks onto the place.
+export function gather(game,a){
+  const {clock}=game
+  const {members}=a.mind.unit
+  a.mind.gatherAt??=clock
+  const ready=members.filter(b=>b.hp>0 && !b.fled && b.mind?.gatherAt)
+  if(clock-a.mind.gatherAt<4 && members.some(b=>b.hp>0 && !b.fled && b.hurry && !ready.includes(b))) return
+  const taken=[]
+  for(const b of ready){
+    const range=distance(b,b.tip)
+    // They know where to look.
+    Object.assign(b.mind,{gatherAt:null,watchUntil:clock+14,sound:b.tip,alertUntil:clock+7,
+      evidence:{kind:'told',x:b.tip.x,d:b.tip.d,t:clock,confidence:.85}})
+    b.hurry=0
+    const cover=range>12 && findCover(game,b,b.tip,{reach:18,closer:range-1,want:clamp(range-9,10,16),keep:7.5,looks:18,
+      clear:s=>!taken.some(other=>distance(other,s)<1.7)})
+    if(!cover) continue
+    taken.push(cover)
+    order(b,{goal:'push',x:cover.x,d:cover.d,cover,until:clock+7})
+  }
+  if(taken.length) bark(game,ready[0],'push')
+}
+
 // Men who arrive together belong together. A mission can name a section with
 // a.unit. Otherwise it is whoever stood near when they were first set moving.
 function enlist(game,a){
@@ -207,7 +240,7 @@ function think(game,unit){
     if(unit.phase!=='fight'){
       unit.flankAt=clock+pace.flank*.6
       unit.pushAt=clock+pace.push*.75
-      for(const a of left) if(a.mind.order && a.mind.order.goal!=='flank') a.mind.order=null
+      for(const a of left) if(a.mind.order?.places) a.mind.order=null
     }
     unit.phase='fight'
     unit.seenAt=unit.checkedAt=clock

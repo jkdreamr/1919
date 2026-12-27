@@ -1,6 +1,6 @@
 import {attention,onDuty} from './attention.js'
 import {arrive} from './arrivals.js'
-import {underFire} from './contacts.js'
+import {rouse,underFire} from './contacts.js'
 import {maneuver,recruit,yieldLane} from './fighters.js'
 import {fireRifle} from './npcFire.js'
 import {strike} from './objects.js'
@@ -525,7 +525,7 @@ export class Battle {
     if(!length) return
     const dy=end.y+field.rise(p,end)-p.y
     for(const a of this.alive){
-      if(!a.mind || a===hit || a.hidden) continue
+      if(!a.mind && !a.held || a===hit || a.hidden) continue
       const t=((a.x-p.x)*dx+(a.d-p.d)*dd)/length
       if(t<=0 || t>=1) continue
       const x=p.x+dx*t,d=p.d+dd*t
@@ -537,6 +537,8 @@ export class Battle {
       if(miss>=1.6) continue
       const pass=point(x,d)
       if(!field.visible(pass,a,height-field.rise(p,pass),chest)) continue
+      if(a.held) rouse(this,a,p)
+      if(!a.mind) continue
       a.mind.pressure=Math.min(1,a.mind.pressure+.77*(1-miss/2.6))
       underFire(this,a,p)
       a.mind.stepAt=this.clock
@@ -563,6 +565,7 @@ export class Battle {
       return
     }
     a.stun=.26
+    rouse(this,a,shooter)
     if(a.mind){
       a.mind.pressure=1
       a.mind.stepAt=this.clock

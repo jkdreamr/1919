@@ -86,6 +86,21 @@ function audible(game,a,b,range){
   return true
 }
 
+// Men a mission keeps waiting (a.held) are still men. A round past the ear,
+// or a mate falling beside them, brings the whole group into the fight.
+export function rouse(game,a,shooter){
+  // Rounds that come down from across the valley are somebody else's fight.
+  if(!shooter || distance(a,shooter)>45) return
+  const group=a.unit
+  for(const b of game.people){
+    if(!b.held || !b.hp || b.side!==a.side || b!==a && !(distance(a,b)<(group && b.unit===group?30:13))) continue
+    b.held=false
+    b.cooldown=Math.max(b.cooldown,.7+.3*(b.seed%3))
+    b.duck=0
+    b.yaw=bearing(b,shooter)
+  }
+}
+
 // A round went past. The crack and the thump behind it say roughly where it
 // came from, and that somebody there means him.
 export function underFire(game,a,shooter){
@@ -132,8 +147,11 @@ export function observe(game,a){
     const ordered=game.ordered===b && m.ordered===b || a.command?.target===b && a.command.until>clock
     const following=b===a.target || ordered
     const heard=!following && audible(game,a,b,range)
-    if(range>38) return
-    const alerted=(heard || clock<m.alertUntil) && distance(b,m.sound)<4
+    const alerted=(heard || clock<m.alertUntil) && distance(b,m.sound)<4+range*.02
+    // Past forty metres a man is only seen by somebody who knows where to look.
+    if(range>(alerted || following?62:38)) return
+    // On the way to a place he was sent to, only what is right in front of him.
+    if(a.hurry && b!==p && range>11) return
     const facing=Math.cos(bearing(a,b)-a.yaw)
     if(!following && !alerted && facing<m.peripheral && range>1.6) return
     const quiet=b===p && p.crouch>.65 && p.speed<2
@@ -151,7 +169,9 @@ export function observe(game,a){
     const aid=m.support && b.target===m.support?7:0
     // Nobody singles out the man the story needs.
     const spare=b.vital?8:0
-    const priority=range+threat+spare+(b===p?claim:0)-aid-(b===a.target?2.1:0)-b.fire*3-(b===p?1+m.bold:0)+m.roll()*1.6-(ordered?65:0)
+    // Sent to stop somebody at a certain place, they look for him there.
+    const wanted=a.tip && distance(b,a.tip)<7?8:0
+    const priority=range+threat+spare+(b===p?claim:0)-aid-(b===a.target?2.1:0)-b.fire*3-(b===p?1+m.bold:0)+m.roll()*1.6-(ordered?65:0)-wanted
     if(priority<best){
       best=priority
       target=b
