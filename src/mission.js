@@ -1,6 +1,6 @@
 import {farewellSide,kneelBeside} from './coat.js'
 import {Battle} from './battle.js'
-import {Company,followSpot} from './company.js'
+import {Company,faced,followSpot} from './company.js'
 import {neighborhood,storyRoutines} from './residents.js'
 import {canSee,reachedPoint,routePastPlayer,withinReach} from './attention.js'
 import {patrol} from './patrol.js'
@@ -233,19 +233,6 @@ export class Mission extends Chapter {
     if(this.vault || this.helpTime || this.rearPatrol || this.bonus && this.pending===1 && this.holding.length) return false
     return super.reinforcing(dt)
   }
-  get travelRestriction(){
-    if(this.panic!==undefined) return 'Follow the escape route on foot.'
-    if(this.ops?.live) return 'Stay with your people until this is over.'
-    if(this.fighting) return 'Travel resumes after the battle.'
-    if(this.carrying) return 'Deliver the papers on foot.'
-    if(this.race) return 'Finish the race with Eun-ji first.'
-    if(this.pursuit>0 || this.suspicion>0) return 'Close the map and wait for the police alert to clear.'
-    if(this.vault!=null) return 'Finish the vault before travelling.'
-    if(this.queue.length) return 'Close the map to finish the conversation.'
-    if(this.wait>0 || this.locked) return 'Close the map to finish this scene.'
-    return ''
-  }
-  get travelBlocked(){ return !!this.travelRestriction }
   get near(){
     const target=this.objective
     if(!target||target.waves||target.live||distance(this.p,target)>=2.75) return false
@@ -329,28 +316,6 @@ export class Mission extends Chapter {
     guard.post??=point(guard.x,guard.d)
     guard.waypoint=null
     guard.returning=false
-  }
-  travel(key){
-    const region=this.field.districts?.get(key)
-    if(!region||this.travelBlocked) return
-    this.company?.leave()
-    const destination=key?region:this.objective
-    const home=!key && destination.d<4 && [0,3].includes(this.index)
-    const shops=region.kind==='market'||region.name==='Potters’ Row'
-    const office=region.kind==='office'
-    let pos=this.field.nearest(destination.x,destination.d-(office?14:4))
-    if(home) pos=point(0,-1.66)
-    if(shops) pos=this.field.nearest(region.x+7.4,region.d-.5)
-    let focus=destination
-    if(region.kind==='market') focus=point(region.x+9.5,region.d+5.1)
-    if(region.name==='Potters’ Row') focus=point(region.x+8,region.d+6.8)
-    Object.assign(this.p,pos,{yaw:bearing(pos,focus),pitch:home?-.2:office?.16:0,y:1.55,vy:0,jump:0,speed:0,slide:0})
-    for(const a of this.people){
-      if(a.hp && (a.side===1 || (this.follow && a===this.tags.sister))){
-        const offset=a===this.tags.mentor?-1.6:1.6
-        Object.assign(a,this.field.nearest(pos.x+offset,pos.d-1),{waypoint:null,dest:null})
-      }
-    }
   }
   // Continuing a late checkpoint used to leave the squad at the chapter
   // entrance, sometimes too far away to provide covering fire.
@@ -517,7 +482,6 @@ export class Mission extends Chapter {
       this.gateStart=this.saved.pose
       // A checkpoint already carrying merchant credit can finish the story,
       // but a timed run needs both deliveries in one uninterrupted trip.
-      if(!this.invited.size) this.deliveryStart=this.clock
     }
     this.ops?.enter()
     this.emit('save',this.saved)
@@ -864,9 +828,6 @@ export class Mission extends Chapter {
         break
       case 'gate':
         this.carrying=false
-        if(!restore && this.invited.size===2 && this.deliveryStart!=null){
-          this.emit('delivery',this.clock-this.deliveryStart)
-        }
         break
       case 'chant':
         move(t.friend,-.55,24,2.25)
@@ -1224,8 +1185,8 @@ export class Mission extends Chapter {
           }else friend.dest=null
         }else{
           this.pickupSpot=null
-          friend.dest=followSpot(this,friend,-1.15,-.95)
-          friend.speed=clamp(distance(friend,friend.dest)*2,2.4,6)
+          friend.dest=faced(this.p,friend)?null:followSpot(this,friend,-1.15,-.95)
+          if(friend.dest) friend.speed=clamp(distance(friend,friend.dest)*2,2.4,6)
         }
       }else if(this.objective.event==='gate' && this.complete && !t.friend.routineCenter){
         t.friend.routineCenter=point(t.friend.x,t.friend.d)
@@ -1246,8 +1207,8 @@ export class Mission extends Chapter {
       }else if(this.follow){
         const s=t.sister
         s.wave=Math.max(0,s.wave-dt)
-        s.dest=this.at('fence') && this.raceResult?fenceFinish:followSpot(this,s,1.32,2.1)
-        s.speed=clamp(distance(s,s.dest)*2,2.8,6)
+        s.dest=this.at('fence') && this.raceResult?fenceFinish:faced(this.p,s)?null:followSpot(this,s,1.32,2.1)
+        if(s.dest) s.speed=clamp(distance(s,s.dest)*2,2.8,6)
       }
     }
     if(this.complete && this.objective.event==='rest'){

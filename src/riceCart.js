@@ -290,7 +290,8 @@ export const flight={
     }
     if((facts.up || facts.waitUp>9) && ready || facts.waitUp>22 || facts.child) facts.off=1
     const slow=facts.child===1&&!facts.fetching||facts.child===2?.62:facts.child===1?.7:1
-    const barred=guard(ops).length && facts.front && cart.d>cut[1]-17
+    // They step out and stand in front of her, and an ox won't walk over a man.
+    const barred=guard(ops).length && facts.front && (cart.d>cut[1]-17 || facts.off && !cart.moving && cart.d>cut[1]-30)
     cart.state.pace=facts.off && !barred?trot*slow:0
     if(facts.off && !cart.moving && !cart.state.path?.length && cart.d<cut[1]) cart.go(road.filter(([,d])=>d>cart.ox.d+1),trot)
     bales(ops,dt)
@@ -301,6 +302,11 @@ export const flight={
       else ops.todo=null
     }else ops.todo=null
     errand(ops,dt)
+    // The two in the trees wait where they were sent to.
+    for(const key of ['mentor','rifle1']){
+      const a=ops.who(key)
+      if(!a.side && !a.path && !a.still) ops.settle(a,a.x,a.d,{face:'player'})
+    }
     // --- Where the road goes between two walls.
     if(!facts.front && cart.d>cut[1]-46){
       facts.front=1
@@ -312,7 +318,7 @@ export const flight={
     // He has walked round them through the trees, as slow old men do.
     if(barred && (facts.held=(facts.held??0)+dt)>level(ops,9,15,20) && !ops.who('mentor').path && !facts.flanked){
       facts.flanked=1
-      for(const key of ['mentor','rifle1']) Object.assign(ops.who(key),{side:1,brave:false})
+      for(const key of ['mentor','rifle1']) Object.assign(ops.who(key),{side:1,brave:false,still:null})
       ops.talk([S('뒤가 비었네. 가게!','They never look behind them. Go!')],true)
     }
     if(facts.flanked && (facts.held+=dt)>level(ops,16,26,34)) ops.breakOff('cut',point(-20,300))

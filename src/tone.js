@@ -81,12 +81,13 @@ export const gradeShader=`
 `
 
 // The pupil: how many stops to open or close for this much light. It never
-// makes up the whole difference, so a dark room still looks dark.
+// makes up the whole difference, so a dark room still looks dark, but a room
+// with no light in it at all can be made out after a moment.
 export const eyeAdaptation=`
   const float gradeKey[${grades.length}]=float[${grades.length}](${grades.map(g=>g.key.toFixed(3)).join(',')});
   float adaptation(float metered,int chapter){
     float short_=gradeKey[chapter]-metered;
-    return clamp(short_*(short_>0.?.62:.55),-1.5,2.1);
+    return clamp(short_*(short_>0.?.62:.55)+.5*max(0.,short_-2.),-1.5,3.6);
   }
 `
 

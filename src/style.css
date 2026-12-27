@@ -521,12 +521,6 @@ main.map{padding:3vh 3vw;justify-content:center;background:#0e0f0eeb}
 .map article{display:flex;align-items:center;gap:4vw}
 .atlas{position:relative;width:min(87vh,65vw);box-shadow:0 6px 42px #0009}
 .atlas canvas{display:block;width:100%}
-.atlas button{position:absolute;width:12px;height:12px;border:2px solid #f6dfac;border-radius:50%;background:#772a1b;transform:translate(-50%,-50%)}
-.atlas button span{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);padding:2px 5px;white-space:nowrap;color:#ffefd1;background:#291e18eb;font:600 clamp(13px,1.8vh,19px) var(--serif)}
-.atlas .centre span{bottom:auto;top:14px}
-.atlas .east span{left:6px;transform:none}
-.atlas .west span{right:6px;left:auto;transform:none}
-.atlas button:enabled:is(:hover,:focus-visible) span{color:#fff;background:#8f3327}
 .map .legend{max-width:23vw;font:500 clamp(17px,2.5vh,25px)/1.32 var(--serif)}
 .legend h2{font-weight:600;text-wrap:balance;line-height:1.06}
 .legend small{color:var(--gold)}

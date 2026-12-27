@@ -268,6 +268,47 @@ export const acts={
     s.left=mix(mix(palms(1),rubbed(1),rub),mouth(1),blow)
     s.grip=[.12+.4*blow,.12+.4*blow]
     s.palms=1-rub
+  }},
+  // Out of a river in winter: arms wrapped round himself, and he shakes.
+  shiver:{play(s,t,{hip,phase=0,moving=0}){
+    const shake=.006*sin((t+phase)*41)*(.4+.6*sometimes(t+phase*2,4.7,2.6,.5))
+    s.bow=.13
+    s.nod=.17
+    s.lean=.015*sin((t+phase)*.9)*(1-moving)
+    s.right=[.13+shake,hip+.31,.2]
+    s.left=[-.12+shake,hip+.24,.235]
+    s.grip=[.6,.6]
+  }},
+  // A wet hem, twisted until it stops dripping, and then the next piece.
+  wring:{still:1,sling:1,play(s,t){
+    const one=turn(t,.32),pull=smooth(one,.12,.5)*(1-smooth(one,.78,.95))
+    s.bow=.46
+    s.nod=.26
+    s.twist=.12*pull
+    s.right=[-.09-.07*pull,.6+.06*pull,.36]
+    s.left=[.09+.07*pull,.6-.05*pull,.38]
+    s.grip=[.95,.95]
+  }},
+  // Counting by hand, one small head after another.
+  pat:{still:1,sling:1,play(s,t){
+    const head=Math.floor(turn(t,.22)*3),down=smooth(turn(t,.66),.1,.45)*(1-smooth(turn(t,.66),.75,1))
+    s.bow=.24
+    s.nod=.28
+    s.look=.16*(head-1)
+    s.right=[-.05+.17*(head-1),1.2-.1*down,.47]
+    s.left=[.17,.98,.3]
+    s.grip=[.15,.3]
+  }},
+  // Along a rope that runs on his left, hand over hand, against the current.
+  cling:{sling:1,play(s,t,{moving=0,pace=0}){
+    const step=.13*moving*sin(pace)
+    s.bow=.2
+    s.lean=.07
+    s.crouch=.04
+    s.nod=.1
+    s.left=[.5,1.09,.3+step]
+    s.right=[.36,1.07,.3-step]
+    s.grip=[.95,.95]
   }}
 }
 

@@ -51,7 +51,6 @@ export class Mountains extends Chapter {
     this.difficulty=difficulty
     this.canInteract=true
     this.walkAndTalk=true
-    this.travelBlocked=true
     this.supplies=caches.map(()=>true)
     this.reserve={long:difficulty==='veteran'?30:difficulty==='story'?72:48,short:27}
     this.dark=0
@@ -428,7 +427,7 @@ export class Mountains extends Chapter {
     if(own) own.id=this.phase.id+':'+own.title
     if(own || this.quiet || this.phase.calm) return own
     const {p}=this
-    const hurt=['giTae','sunDal','chilBok','lookout','haeSu','namIl','mentor'].find(tag=>this.tags[tag]?.downed && this.beside(this.tags[tag],2))
+    const hurt=['lee','giTae','sunDal','chilBok','lookout','haeSu','namIl','mentor'].find(tag=>this.tags[tag]?.downed && this.beside(this.tags[tag],2))
     if(hurt) return {title:'Get him back on his feet',time:1.8,raise:hurt,patient:hurt}
     const cache=caches.findIndex((a,i)=>this.supplies[i] && distance(a,p)<2.5)
     if(cache>=0) return {title:'Take cartridges',cache}
@@ -581,13 +580,15 @@ export class Mountains extends Chapter {
       return
     }
     if(this.clock-a.lastMoved<=2) return
-    for(const side of Math.random()<.5?[1,-1]:[-1,1]){
-      const yaw=bearing(a,a.dest??this.p)
-      const around=point(a.x+1.5*side*Math.cos(yaw)+.7*Math.sin(yaw),a.d-1.5*side*Math.sin(yaw)+.7*Math.cos(yaw))
+    // Ahead and to one side, then straight across, then a step back first.
+    const yaw=bearing(a,a.dest??this.p),first=Math.random()<.5?1:-1
+    for(const turn of [1.13,1.7,2.3]) for(const side of [first,-first]){
+      const around=point(a.x+1.65*Math.sin(yaw+side*turn),a.d+1.65*Math.cos(yaw+side*turn))
       if(distance(around,this.p)<.9 || !this.field.open(around.x,around.d) || !this.field.visible(a,around,.2,.2,.34)) continue
       a.waypoint=around
       a.pathTime=this.clock+1.4
-      break
+      a.lastMoved=this.clock
+      return
     }
     a.lastMoved=this.clock
   }

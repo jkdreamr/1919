@@ -354,7 +354,7 @@ export function buildings(art,plan){
     return m
   }
   const t=art.tex,cloth=surface(t.linen,0xffffff,{side:T.DoubleSide}),straw=surface(t.straw,0xffffff,{side:T.DoubleSide,roughness:1})
-  const materials={timber:surface(t.timber,0xffffff),plaster:surface(t.plaster,0xffffff,{roughness:1}),stone:surface(t.foundation,0xd8d2ca,{roughness:.95}),
+  const materials={timber:surface(t.timber,new T.Color(1.4,1.4,1.4)),plaster:surface(t.plaster,new T.Color(1.35,1.35,1.35),{roughness:1}),stone:surface(t.foundation,0xf4ecdf,{roughness:.95}),
     straw,rope:straw,cloth,bark:surface(t.bark,new T.Color(1.35,1.4,1.3)),paper:surface(t.linen,0xffffff),
     jar:surface(t.grain,0xffffff,{roughness:.24}),dried:surface(t.grain,0xffffff,{roughness:.5})}
   const group=new T.Group()

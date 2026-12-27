@@ -21,7 +21,7 @@ import {Sound} from './audio.js'
 import {Hearing} from './hearing.js'
 import {ahead,takeOf} from './takes.js'
 import {lines as raidLines} from './raidLines.js'
-import {paintMap,paintValley,destinations} from './map.js'
+import {paintMap,paintValley} from './map.js'
 import {streamX} from './relief.js'
 import {districtAt,riverX} from './districts.js'
 import {rainfall} from './nature.js'
@@ -64,6 +64,8 @@ let nextPage=null,press=false,aim=false
 let advancing
 // Once somebody has turned a few lines himself, the reminder goes away.
 let turned=read('turned')||0
+// The same goes for the map. The name of a place shows as he walks into it.
+let mapped=read('mapped')||0,place,placeAt=0
 const keys=new Set()
 function settings(){
   if(game) game.difficulty=options.difficulty
@@ -127,11 +129,10 @@ function home(){
     '<aside><strong>Adults 21+</strong> &nbsp; Graphic violence, torture themes, massacres and the death of a child.<br>Fictional characters and missions inspired by historical events.'+
     (persistent?'':'<br>Storage unavailable. Progress lasts for this visit.')+'</aside>','home')
 }
-const chapterScenes={0:'village',1:'march',2:'prison',3:'ashes',4:'camp',raid:'rear',5:'dispatch',6:'end'}
 function chapterMenu(){
-  const entries=titles.map(({level,part,name})=>{
+  const entries=titles.map(({level,part,name,scene})=>{
     const current=checkpoint && (checkpoint.opening?level==='raid' && checkpoint.part==='rest':checkpoint.index===level||level==='raid' && [7,11].includes(checkpoint.index))
-    return btn('<img src="/scenes/'+chapterScenes[level]+'.webp" alt="">'+
+    return btn('<img src="/scenes/'+scene+'.webp" alt="">'+
       '<small>'+part+'</small><span>'+name+'</span>'+(current?'<em>Saved</em>':''),'level'+level)
   })
   screen('chapters','<h2>Chapter Selection</h2><p>Starting a chapter replaces your checkpoint.</p>'+
@@ -186,6 +187,7 @@ function capture(){
   }catch{fallback()}
 }
 function page(name){
+  if(name==='map' && mode==='play' && mapped<2) store('mapped',++mapped)
   if(name==='map' && mode==='play' && game.mountain && !game.locked){
     pausedFrom={mode,elapsed}
     sound.pause(true)
@@ -198,16 +200,11 @@ function page(name){
   if(name==='map' && mode==='play' && game.field.districts && !game.locked && !game.front){
     pausedFrom={mode,elapsed}
     sound.pause(true)
-    const hint=game.travelRestriction||'Choose a destination to travel.'
-    screen('map','<div class="atlas"><canvas id="region"></canvas>'+destinations(game)+'</div>'+
-      '<div class="legend"><h2>'+game.chapter.name+'</h2><p>'+game.objective.title+'</p><p>'+hint+'</p>'+
-      '<small>North ↑ &nbsp; · &nbsp; 1,088 m across</small>'+btn('Back · M','resume')+'</div>','map')
+    screen('map','<div class="atlas"><canvas id="region"></canvas></div>'+
+      '<div class="legend"><h2>'+game.chapter.name+'</h2><p>'+(game.objective.title??'')+'</p>'+
+      '<small>North ↑ &nbsp; · &nbsp; Red ring: where you are needed</small>'+btn('Back · M','resume')+'</div>','map')
     paintMap($('region'),game)
     return
-  }
-  if(name.startsWith('travel')&&mode==='map'){
-    game.travel(Number(name.slice(6)))
-    return page('resume')
   }
   if(name==='home') return home()
   if(name==='back') return pausedFrom?pauseMenu():home()
@@ -365,15 +362,6 @@ function showIncoming(){
   })
 }
 function event(name,a,b){
-  if(name==='delivery'){
-    const previous=read('deliveryBest')
-    const record=!previous||a<previous
-    if(record) store('deliveryBest',a)
-    game.raceResult='Both copies delivered · '+formatTime(a)+(record?' · New best':' · Best '+formatTime(previous))
-    game.resultUntil=game.clock+4
-    sound.play('ready')
-    return
-  }
   if(name==='save'){
     checkpoint=a
     store('save',a)
@@ -678,7 +666,8 @@ function subtitle(line){
   if(changed) sound.speak(takeOf(line)?.[0],...speakerMix(active,line))
   for(const id of ahead(game)) sound.cacheLine(id)
   $('dialogue').hidden=!visible
-  $('speaker').textContent=speaker
+  // The recordings know her by her trade, everybody else by her name.
+  $('speaker').textContent=speaker==='Shopkeeper'?'Mi-ja':speaker
   $('spoken').hidden=options.subtitles!==2
   $('spoken').textContent=original||''
   $('caption').textContent=en||''
@@ -987,9 +976,7 @@ function hud(dt){
     hint='Taking the declaration'
   }
   if(game.carrying && !waiting){
-    let optional=game.invited.size===2?'Both copies delivered · Reach the gate':'Optional · E to give a copy to sellers in gold  '+game.invited.size+'/2'
-    if(game.deliveryStart!=null) optional+='   ·   '+formatTime(game.clock-game.deliveryStart)
-    hint=(game.clock-game.receivedAt<.8?'Hiding the copies':'Copies tucked away')+'   ·   '+optional
+    hint=game.invited.size===2?'Both sellers have a copy':'Two sellers would take a copy · '+game.invited.size+' of 2'
     const lure=game.tags.post.diversion
     if(game.pursuit) hint='Police checking the stall · Move on to the gate'
     else if(game.papersVisible) hint='Passing a copy'
@@ -1022,9 +1009,10 @@ function hud(dt){
   $('race').hidden=!hint
   $('race').classList.toggle('timed',countdown!==null)
   if(countdown!==null) $('race').style.setProperty('--left',countdown)
-  $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||game.travelBlocked
+  $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||!!game.front
   if(game.mountain){
     hudText('mapHint','M  Valley map')
+    if(mapped>1) $('mapHint').hidden=true
     sound.rain=rainfall(5,game.clock)
     const delta=streamX(p.d)-p.x
     sound.river=Math.max(0,1-Math.abs(delta)/16)
@@ -1033,8 +1021,10 @@ function hud(dt){
   const district=districtAt(game.field,p)
   sound.house(game.inHouse)
   if(district){
-    const label=district.name?district.name+'   ·   M Map':'M Map'
-    if($('mapHint').textContent!==label) $('mapHint').textContent=label
+    const label=[district.name,mapped<2 && 'M Map'].filter(Boolean).join('   ·   ')
+    if(place!==label) place=label,placeAt=game.clock
+    if(!label || Math.abs(game.clock-placeAt)>6) $('mapHint').hidden=true
+    else if($('mapHint').textContent!==label) $('mapHint').textContent=label
     sound.district=district.kind
     sound.rain=rainfall(game.index,game.clock)
     sound.river=Math.max(0,1-Math.abs(p.x-riverX)/20)
@@ -1058,7 +1048,8 @@ function hud(dt){
     if(!edge && label && options.guide){
       const pos=markerPosition.set(target.x,game.field.ground(target)+2.4,-target.d).project(view.camera)
       marker.style.left=clamp(50+pos.x*50,13,87)+'%'
-      marker.style.top=clamp(50-pos.y*50,26,39)+'%'
+      // Never across the line of help at the top.
+      marker.style.top=clamp(50-pos.y*50,hint?31:26,39)+'%'
       marker.dataset.label=label+' · '+Math.max(1,Math.round(distance(p,target)))+' m'
       // Close enough to look them in the face. Get out of the way.
       if(distance(p,target)<3.2 && Math.abs(angle)<.7) marker.hidden=true

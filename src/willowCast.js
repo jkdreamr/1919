@@ -47,7 +47,7 @@ const people=[
   ['teacher','man',14.7,79.6,{speed:2.6,seed:52}],
   ['bereaved','woman',places.mother.x,places.mother.d,{speed:2.5,seed:97}],
   ['suna','child',places.mother.x-.7,places.mother.d-.3,{small:true,seed:21}],
-  ['miller','man',places.dugout.x-.4,places.dugout.d,{lift:-1.8,speed:2.4,elder:true,seed:71}],
+  ['miller','man',places.dugout.x-.4,places.dugout.d,{lift:-1.8,holding:'lantern',speed:2.4,elder:true,seed:71}],
   ['millgirl','child',places.dugout.x+.5,places.dugout.d+.2,{lift:-1.8,speed:2.8,seed:18}]
 ]
 export function cast(ops){
@@ -72,7 +72,19 @@ export function rest(ops,name,x,d,props={}){
   const a=ops.who(name)
   if(!a?.hp) return
   Object.assign(a,{still:{x,d,...props},path:null,guardPoint:null,dest:null,waypoint:null,headway:null})
-  if(ops.clock<.3) Object.assign(a,{x,d,yaw:props.yaw??bearing(a,props.face==='player'||!props.face?ops.p:props.face),lift:0})
+  if(ops.clock<.3) Object.assign(a,{x,d,yaw:props.yaw??bearing(a,(typeof props.face==='string'?ops.who(props.face):props.face)??ops.p),lift:0})
+}
+// Set light to a place. It is still burning when he comes back to a save.
+export const light=(ops,...stages)=>{
+  const burns=ops.facts.burns??={}
+  for(const stage of stages) burns[stage]=1
+}
+// The same, with something to do there. at: where, pose and holding: his hands.
+export function settleAs(ops,name,{at:[x,d],pose=null,holding=null,...props}){
+  const a=ops.who(name)
+  if(!a?.hp) return
+  rest(ops,name,x,d,props)
+  Object.assign(a,{pose,holding})
 }
 export const walk=(ops,name,path,pace,props)=>ops.who(name)?.hp && ops.send(ops.who(name),path,pace,{staged:ops.who(name).side<0,...props})
 
