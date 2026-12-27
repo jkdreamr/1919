@@ -376,6 +376,9 @@ const outfits={
   halmoni:{coat:0xd8cfba,bottom:0x716a66,trim:0x5a4a4a,hair:0xb8b3ab,height:.872,build:.94,face:18,grey:true},
   // Up before anybody else, with her hair not yet done.
   unpinned:{loose:true,hair:0x0e0b0d,coat:0xf4eee0,bottom:0xd9d3c4,trim:0xe6dfce},
+  // Three days after a birth: her hair is down, and the dark red ribbon says
+  // whose wife and mother she is.
+  delivered:{loose:true,hair:0x120d10,coat:0xd9b09c,bottom:0x51636b,trim:0x6b2438},
   boy:{skirt:false,coat:0xd2c7ab,bottom:0x8f8268,height:.66,hair:0x1c1a1c},
   // The same boy in a grown man’s jacket.
   jacket:{skirt:false,coat:0x605f5e,bottom:0x8f8268,height:.66,build:1.22,hair:0x1c1a1c},
@@ -4430,8 +4433,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         // Teeth and the lining fall into the shade of the lips, and the lower
         // row, which only shows its edge, most of all.
         bool teeth=portraitUV.x>1.18;
-        float inside=(teeth?mix(.16,.42,smoothstep(.057,.062,headPoint.y)):.3)*(.3+.7*smoothstep(.05,.5,expression.y));
-        diffuseColor.rgb*=inside*smoothstep(.055,.095,headPoint.z)*(teeth?vec3(1.,.8,.55):vec3(1.));
+        float inside=(teeth?mix(.34,1.2,smoothstep(.057,.062,headPoint.y)):.78)*(.34+.66*smoothstep(.04,.36,expression.y));
+        diffuseColor.rgb*=inside*smoothstep(.045,.088,headPoint.z)*(teeth?vec3(1.,.9,.74):vec3(1.2,.74,.7));
       }else if(portraitUV.x>.93 && portraitUV.x<.95){
         // Taper the lash roots along the existing strip. Fade the strands
         // before their spacing falls below a pixel.
@@ -4579,7 +4582,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         float tangentDot=dot(along,halfDir)+.12*(hairDensity-1.);
         float sheen=pow(saturate(1.-tangentDot*tangentDot),14.)*saturate(dot(normal,halfDir));
         outgoingLight*=.48+.34*hairDensity;
-        outgoingLight+=hairDensity*(sheen*(.034+.018*dampness)+rim*.012)*vec3(.89,.87,.81);
+        // Hair has no light of its own: by the moon it is black.
+        vec3 falls=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)/max(diffuseColor.rgb,vec3(.012));
+        outgoingLight+=hairDensity*(sheen*(.034+.018*dampness)+rim*.012)*min(5.*mix(vec3(dot(falls,vec3(.33))),falls,.45),vec3(1.));
       }else if(portraitUV.x>1.5 && portraitUV.x<2.5){
         vec2 p=cornea+normal.xy*.24-viewDir.xy*.26+sight*2.;
         float pixel=clamp(fwidth(p.x),.012,.75);
@@ -4929,7 +4934,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         float tangentDot=dot(along,halfDir)+.12*(hairDensity-1.);
         float sheen=pow(saturate(1.-tangentDot*tangentDot),14.)*saturate(dot(normal,halfDir));
         outgoingLight*=.48+.34*hairDensity;
-        outgoingLight+=hairDensity*(sheen*(.034+.018*dampness)+rim*.012)*vec3(.89,.87,.81);
+        // Hair has no light of its own: by the moon it is black.
+        vec3 falls=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)/max(diffuseColor.rgb,vec3(.012));
+        outgoingLight+=hairDensity*(sheen*(.034+.018*dampness)+rim*.012)*min(5.*mix(vec3(dot(falls,vec3(.33))),falls,.45),vec3(1.));
       }else if(portraitUV.x>1.5 && portraitUV.x<2.5){
         vec2 p=cornea+normal.xy*.24-viewDir.xy*.26+sight*2.;
         float pixel=clamp(fwidth(p.x),.012,.75);

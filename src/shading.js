@@ -278,6 +278,9 @@ function patch(){
       return behind*.115;
     }
   `
+  // A flame behind paper or glass is a hand's breadth wide, not a point. Up
+  // close a white sleeve stays cloth. From two metres on nothing changes.
+  swap('lights_pars_begin','1.0 / max( pow( lightDistance, decayExponent ), 0.01 )','1.12 / ( pow( lightDistance, decayExponent ) + .38 )')
   swap('lights_fragment_begin','IncidentLight directLight;',`IncidentLight directLight;
     vec3 worldAt=(worldFromView*vec4(geometryPosition,1.)).xyz;
     vec3 worldFacing=normalize(mat3(worldFromView)*geometryNormal);
