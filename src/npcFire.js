@@ -1,4 +1,5 @@
 import {chestDrop,clamp,distance,duckDrop,point,rifleHeight} from './field.js'
+import {bark} from './squads.js'
 import {animalHit,fellAnimal} from './animalHits.js'
 
 const ground=(field,pos)=>field.elevation?.(pos.x,pos.d)??0
@@ -143,6 +144,7 @@ export function fireRifle(game,a,calibration){
   if(--m.rounds===0){
     m.rounds=5
     m.reloadUntil=clock+1.9*m.tempo
+    bark(game,a,'reload')
     a.cooldown=Math.max(a.cooldown,m.reloadUntil-clock+.7)
   }
   m.stepAt=clock+.13

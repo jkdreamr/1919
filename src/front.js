@@ -255,7 +255,8 @@ export class Front extends Battle {
   get coverNeeded(){
     return this.retreat?Math.max(0,2-(this.hits-this.rescueHits)):0
   }
-  get retreating(){
+  // The wounded man limping back. He follows no squad orders on the way.
+  get evacuee(){
     return this.retreat && this.contact
   }
   ai(a,dt){
