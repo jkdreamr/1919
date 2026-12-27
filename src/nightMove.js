@@ -635,6 +635,9 @@ function jar(ops){
 
 // ---- Seven: the lantern ----------------------------------------------------------
 const guards=ops=>ops.enemies.filter(a=>a.unit==='bridge')
+// There may be shooting on the other bank all night. What counts is whether
+// any of them is after him.
+const hunted=ops=>ops.tension && ops.enemies.some(a=>!a.calm && (a.target===ops.p || distance(a,ops.p)<28))
 const bait={
   enter(ops){
     const {facts}=ops
@@ -709,7 +712,7 @@ const bait={
         ops.save()
       }
     }else{
-      ops.aim(shrine,'Shrine','Cross over and come round in the dark',ops.tension?'Lose them on the far bank':p.x<100?'Over the bridge':'Down the far bank, out of the lantern')
+      ops.aim(shrine,'Shrine','Cross over and come round in the dark',hunted(ops)?'Lose them on the far bank':p.x<100?'Over the bridge':'Down the far bank, out of the lantern')
       // They spend their first rounds on the lamp.
       const at=ops.elapsed('shots',dt)
       string(ops,dt)
@@ -724,7 +727,7 @@ const bait={
     relief(ops,dt)
     marker(ops)
     settle(ops,9)
-    if(p.x<112 || distance(p,shrine)>9 || ops.tension) return false
+    if(p.x<112 || distance(p,shrine)>9 || hunted(ops)) return false
     return !!facts.over || ops.elapsed('late',dt)>10
   }
 }
