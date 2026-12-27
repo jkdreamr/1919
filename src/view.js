@@ -20,6 +20,7 @@ import {MountainStage} from './mountainStage.js'
 import {fencePost} from './places.js'
 import {handProps,holdOf,propArt} from './props.js'
 import {Scarecrows} from './scarecrow.js'
+import {NightCamp,moment} from './nightCamp.js'
 import {Lesson} from './lesson.js'
 import {burst,objectArt} from './objectArt.js'
 import {SetArt} from './setArt.js'
@@ -310,6 +311,12 @@ function advanceStride(state,a,dt){
   state.pace+=2*Math.PI*Math.min(cycles,dt*2)
 }
 
+// People the player has to know again at twenty metres, whatever role a
+// chapter gives them.
+const castAs={taesik:{role:'clerk'},okbun:{activity:'printer'},gran:{activity:'gran'}}
+const recognise=({tags})=>{for(const name in castAs) if(tags?.[name]) tags[name].tag??=name}
+const backLoad=kind=>[{kind,back:kind==='press'?[0,.21,-.2]:[0,.16,-.24]},{kind:'harness',back:[0,0,0]}]
+
 export class View {
   constructor(canvas,settings){
     this.options=settings
@@ -469,6 +476,7 @@ export class View {
     this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
     this.small=propArt(this.scene,this.art,this.field)
     this.scarecrows=new Scarecrows(this.scene)
+    this.camp=null
     this.kneel=0
     this.lastShadow=-Infinity
     this.nature=this.field.districts?countrysideLife(this.scene,index,this.art.wind,this.tex):null
@@ -600,7 +608,8 @@ export class View {
   }
   // What comes out of a coat with nobody in it.
   stuffing(name,a){
-    if(name!=='hit') return
+    if(name==='cloth') moment(this,name,a)
+    else if(name!=='hit') return
     const rng=this.fxRandom,at={x:a.x,d:a.d,y:this.field.ground(a)+.95+rng()*.4}
     this.scarecrows.jolt(a)
     this.puff(at,0xc9b27c,.3,.3,.4,1.2,{opacity:.5})
@@ -723,6 +732,7 @@ export class View {
   }
   effect(name,a,b){
     if(a?.dummy) return this.stuffing(name,a)
+    if(moment(this,name,a)) return
     if(this.field?.elevation && a && ['impact','blast','shot','pistol','blood','hit'].includes(name)){
       const height=a.impact?.height??a.y??(name==='blast'?.46:1.16)
       a={...a,y:this.field.ground(a)+height}
@@ -790,9 +800,15 @@ export class View {
       }
       const jet=new T.Vector3(Math.sin(a.yaw)*Math.cos(a.pitch),Math.sin(a.pitch),-Math.cos(a.yaw)*Math.cos(a.pitch))
       const scale=name==='shot'?1:.73
-      const opacity=this.options.still?.08:.24-.1*a.aim
+      const opacity=this.options.still?.08:.32-.15*a.aim
       puff(at,0xcac6ba,.36*scale,.54,.47,.61,{opacity,jet,speed:2.8})
       puff(at,0xb6b9ba,.21*scale,.32,.39,.95,{opacity,jet,speed:6.4})
+      puff(at,0xd9d5c9,.13*scale,.95,.34,.42,{opacity:opacity*.8,jet,speed:.9})
+      // Powder light on whatever is close. Brightest at night.
+      if(!this.options.still && !this.options.reduced){
+        this.burstLight.position.set(at.x,at.y,-at.d)
+        this.burstLight.intensity=(name==='shot'?20:11)*(1+1.6*(this.art.night?.value??0))
+      }
     }
   }
   mountainEffects(game){
@@ -920,9 +936,11 @@ export class View {
     }
   }
   makeModel(a,distant){
-    const look=a.elder?'elder':a.activity
-    const obj=distant?distantActor(a.role,a.seed,look):
-      actor(a.role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness,this.preparing?this.castBuffers:null)
+    const known=castAs[a.key??a.tag]
+    const role=known?.role??a.role
+    const look=known?.activity??(a.elder?'elder':a.activity)
+    const obj=distant?distantActor(role,a.seed,look):
+      actor(role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness,this.preparing?this.castBuffers:null)
     if(a.small) obj.scale.multiplyScalar(.73)
     obj.userData.dress=a.activity
     actorLight(obj,this.options,this.index)
@@ -930,7 +948,7 @@ export class View {
     return obj
   }
   actorParts(a,distant){
-    const reinforcement=a.seed>=this.firstReserve && !a.ambient && !a.activity && !distant
+    const reinforcement=a.seed>=this.firstReserve && !a.ambient && !a.activity && !distant && !castAs[a.key??a.tag]
     const reserve=reinforcement?this.reserves.get(a.role):null
     // A fast delivery can cancel an entire wave and shift the remaining
     // spawn numbers. Reuse a model of the same role in that case.
@@ -994,8 +1012,31 @@ export class View {
     this.render(game,time,0)
     this.objects.seal()
   }
+  // His own lantern, and otherwise the lamp nearest to him. Borrowed from the
+  // people carrying one, so that the number of lights never changes.
+  carryLight(game,dt){
+    if(game.index===7) (this.camp??=new NightCamp(this.scene,this.art,this.field)).sync(game,dt,this.options.still)
+    const light=this.props?.lights.at(-1)
+    if(!light) return
+    const {p}=game,mine=this.motion?.holding==='lantern'?this.motion.lift??0:0
+    light.distance=mine?12:8.5
+    const beat=this.options.still?1:.94+.05*Math.sin(game.clock*8.7)+.03*Math.sin(game.clock*21)
+    if(mine){
+      const swing=this.options.still?0:.09*p.walk*Math.sin(p.pace-.7)
+      const x=.3+swing,z=.5
+      light.position.set(p.x+x*Math.cos(p.yaw)+z*Math.sin(p.yaw),this.field.ground(p)+p.y-.38-.25*(1-mine),-(p.d-x*Math.sin(p.yaw)+z*Math.cos(p.yaw)))
+      light.intensity=15*mine*beat
+    }else if(!light.intensity){
+      const lamp=this.camp?.nearest(p)
+      if(!lamp || lamp.range>30) return
+      light.position.set(lamp.x,this.field.ground(lamp)+lamp.y,-lamp.d)
+      light.intensity=11*lamp.power*beat
+    }
+  }
   prepareCast(game){
     this.preparing=true
+    recognise(game)
+    this.carryLight(game,0)
     this.objects.sync(game.clock)
     this.small.sync(game.clock)
     this.scarecrows.sync(game.people,this.field,game.clock,true)
@@ -1139,6 +1180,7 @@ export class View {
   }
   people(game,t,dt){
     const {p}=game
+    recognise(game)
     const beat=campBeat(game)
     this.clasp=null
     this.companion=null
@@ -1403,7 +1445,10 @@ export class View {
         const palm=obj.userData.palm(contact.side,touch.side<0 && game.panic===undefined?-.2:-.29,new T.Vector3())
         this.companion={side:touch.side,weight:touch.weight,palm:this.camera.worldToLocal(palm)}
       }
-      if(state.props || state.act?.name) handProps(state,obj,grasp?.act && obj.userData.props,state.act?.weight??0,game.clock)
+      if(state.props || state.act?.name || a.load){
+        const list=grasp?.act && obj.userData.props||[]
+        handProps(state,obj,a.load?[...list,...backLoad(a.load)]:list,state.act?.weight??0,game.clock)
+      }
       if(offer && obj.userData.receivingHand){
         obj.userData.receivingHand.localToWorld(offer.set(0,-.31,0))
         this.clasp=this.camera.worldToLocal(offer)
@@ -1538,7 +1583,8 @@ export class View {
     const event=game.objective?.event
     const meal=game.complete && (event==='rest'||game.index===0&&event==='meal')
     let kind=game.kind
-    if(game.held) kind=game.held.kind??game.held
+    const wanted=game.held && (game.held.kind??game.held)
+    if(wanted) kind=holdOf(wanted)?game.kind:wanted
     else if(game.signalTime && !game.canWhistle) kind=game.front.prop
     else if(game.helpTime) kind=game.action?.hands??(game.bonus?.bell?'answer':'aid')
     else if(game.clock-(game.ops?.knuckle??-9)<1.2) kind='answer'
@@ -1554,9 +1600,7 @@ export class View {
     else if(game.lesson) kind='slate'
     // A story prop takes both hands. The rifle comes back once it is put away.
     const pose=this.motion
-    const wanted=game.held && (game.held.kind??game.held)
-    if(wanted==='pouch' && !pose.lift) kind='pouch'
-    else if(wanted || pose.lift){
+    if(holdOf(wanted) || pose.lift){
       const dt=clamp(t-(pose.holdTime??t),0,.05)
       const same=wanted && (!pose.lift || pose.holding===wanted)
       if(same) Object.assign(pose,{holding:wanted,spec:game.held})
@@ -1854,14 +1898,15 @@ export class View {
     })
     if(model.userData.flash){
       const flash=model.userData.flash
-      const pulse=Math.max(0,(p.fire-.68)/.32)
+      // Timed from the shot, so a slow frame cannot swallow the flash.
+      const pulse=p.shotKind===kind?clamp(1.3-(game.clock-p.shotAt)/.042,0,1):0
       flash.visible=pulse>0 || this.warmBattle
       flash.material.rotation=this.flashAngle??0
       flash.material.opacity=pulse*(.4+.6*pulse)*(this.options.still?.14:.86)
       // The pistol muzzle is much closer to the eye. Compensate for that
       // and for the narrower field of view through the iron sights.
-      const size=kind==='short'?.14-.014*p.aim:.244-.059*p.aim
-      flash.scale.setScalar(size*(1.16-.16*pulse))
+      const size=kind==='short'?.17-.02*p.aim:.36-.1*p.aim
+      flash.scale.setScalar(size*(1.3-.3*pulse))
     }
     if(this.key.castShadow) this.renderer.shadowMap.needsUpdate=true
     this.renderer.clearDepth()
@@ -1970,7 +2015,12 @@ export class View {
     }
     c.position.y+=this.field.ground(p)
     this.viewCamera.fov=65-22*p.aim+motion*4*p.sprint
-    c.fov=this.viewCamera.fov+((this.options.fov??65)-65)*(1-p.aim)
+    // A rifle shot shoves the head back a finger's breadth. The point of aim
+    // stays where the mouse put it.
+    const since=game.clock-(p.shotAt??-9),blow=(p.shotKind==='long'?1:.45)*motion
+    const shove=since<0?0:blow*Math.exp(-since*11)*(1-Math.exp(-since*95))
+    c.fov=this.viewCamera.fov+((this.options.fov??65)-65)*(1-p.aim)+2.1*shove
+    c.rotation.z+=.011*shove*Math.sin(22*since+game.shots*2.4)
     c.updateProjectionMatrix()
     this.viewCamera.updateProjectionMatrix()
     // The cut to dusk also applies to a restored checkpoint and the return
@@ -2027,7 +2077,9 @@ export class View {
       this.drawHands('flag',game,t)
     }
     if(this.art.sun.shadow.needsUpdate) this.renderer.shadowMap.needsUpdate=true
+    this.player=p
     this.props?.update(game,dt,t)
+    this.carryLight(game,dt)
     this.sets?.update(game)
     this.season?.update(game,p,dt,this.options.still)
     this.objects.sync(game.clock,this.warmBattle?null:p)
