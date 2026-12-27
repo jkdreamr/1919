@@ -1567,6 +1567,7 @@ export class Art {
     if(index===2) floor.userData.localTexture=true
     floor.receiveShadow=true
     scene.add(floor)
+    this.floor=floor
     if(index!==2){
       this.sky=sky(index,scene,this.evening,this.night,this.dawn)
       scene.add(this.sky)
@@ -1624,14 +1625,14 @@ export class Art {
       this.shape('gravel',x,-.014,d,w,w*(loose?.46:.24),l,[0xa2967f,0xc7b393,0x8d7e6f][i%3],yaw)
     }
   }
-  blade(x,d,h,crop=false){
+  blade(x,d,h,crop=false,floor=0){
     const {positions,colors,indices}=this.grass
     const start=positions.length/3
     const angle=this.rng()*Math.PI*2
     const dx=Math.cos(angle),dz=Math.sin(angle)
     const spread=.5+.5*Math.sin(x*73+d*91)
     const width=.0031+.0043*spread
-    const base=crop?.077:-.022
+    const base=floor+(crop?.077:-.022)
     const reach=h*(.16+spread*.48)
     const mid=h*.61+base
     positions.push(
@@ -1826,6 +1827,19 @@ export class Art {
       const angle=Math.cos((i+.5)*Math.PI/10)
       this.shape('box',x,y-.64*Math.sin((i+.5)*Math.PI/10),d+i+.5,.027,.027,1.04,0x201923,0,-.2*angle)
     }
+  }
+  // A hillside instead of a plain. The grid is fine underfoot and coarse at the horizon.
+  terrain(height){
+    const {floor}=this,shape=new T.PlaneGeometry(1200,1200,200,230),{position,uv}=shape.attributes
+    const spread=u=>600*(.11*u+.89*u**7)
+    for(let i=0;i<position.count;i++){
+      const x=spread(position.getX(i)/600),d=35+spread(position.getY(i)/600)+25
+      position.setXYZ(i,x,d-35,height(x,d))
+      uv.setXY(i,(x/1200+.5)*285,((d-35)/1200+.5)*285)
+    }
+    shape.computeVertexNormals()
+    floor.geometry.dispose()
+    floor.geometry=shape
   }
   glow(x,y,d,size,color,opacity){
     const obj=new T.Sprite(new T.SpriteMaterial({map:this.tex.glow,color,opacity,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}))
