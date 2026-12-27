@@ -11,10 +11,11 @@ import {eunji} from './lesson.js'
 //   printerFreed socks letterTrue letterSoft letterHeld
 //   dolSafe grandmotherSafe haeSuHome chilBokHome
 //   notebookTaken taesikShot taesikLeft millSafe
+//   washersSafe typeSaved chalkShared yunsOut
 const line=who=>(ko,en)=>who+'|'+ko+'|'+en
 const J=line('Jun-seo'),Y=line('Yeong-i'),D=line('Dol'),O=line('Ok-bun'),L=line('Printer'),B=line('Min-jae’s mother'),
   M=line('Mi-ja'),W=line('Old woman'),F=line('Dae-hyun'),N=line('Mi-na'),S=line('Bong-gu’s son'),C=line('Children'),
-  U=line('Sun-deok'),K=line('Mak-dong'),R=line('Dol-i')
+  U=line('Sun-deok'),K=line('Mak-dong'),R=line('Dol-i'),Z=line('Washerwoman')
 const deed=(ops,...ids)=>ids.some(id=>ops.game.deeds?.has(id))
 const idle=ops=>!ops.game.queue.length
 const south=Math.PI,north=0
@@ -51,6 +52,9 @@ export function roster(ops){
     add('정해수','Jeong Hae-su','lost',us)
   add('장연이','Jang Yeon-i',deed(ops,'millSafe')?'away':'lost',deed(ops,'millSafe')?
     N('작년에 딸 낳았어요.','She had a little girl last year.'):us)
+  // Two children from Willow Hollow, and what each of them took from him.
+  if(deed(ops,'chalkShared')) add('강분이','Kang Bun-i','away',N('용정에서 선생님 해요. 분필은 꼭 반으로 잘라 쓴대요.','She’s a teacher in Yongjeong. She still breaks every piece of chalk in half.'))
+  if(deed(ops,'yunsOut')) add('윤갑수','Yun Gap-su','away',N('의원 차렸대요. 누가 와도 발부터 본대요.','He’s a doctor now. Whoever comes in, he looks at their feet first.'))
   // There are two of them, and always were.
   deed(ops,'dolSafe')?add('돌이','Dol','here',D('네!','Here!'),R('네!','Here!'),Y('둘이에요?','There are two?')):
     add('돌이','Dol','lost',R('…그건 제가 할게요. 이름이 같으니까.','…I’ll take that one. It’s my name too.'),R('네!','Here!'))
@@ -85,6 +89,7 @@ function cast(ops){
   add('minmother','woman',-5.4,38.8,{elder:true,seed:205,still:{x:-5.4,d:38.8,yaw:Math.PI/2,seated:true}})
   add('mija','woman',street.shop.x,street.shop.d,{elder:true,seed:191,still:{...street.shop,face:'player'}})
   add('tmother','woman',street.bench.x,street.bench.d,{elder:true,seed:133,still:{...street.bench,yaw:-.7,seated:true}})
+  if(deed(ops,'washersSafe')) add('washer','woman',-2.9,30.8,{elder:true,seed:183,seated:true,pose:'wash',still:{x:-2.9,d:30.8,yaw:.9,seated:true}})
   add('father','father',street.father.x,street.father.d,{elder:true,still:{...street.father,yaw:south}})
   add('mina','woman',27,24.5,{seed:14,still:{x:27,d:24.5,face:'player'}})
   for(const [i,name] of ['boy','pupil0','pupil1','pupil2','pupil3'].entries()){
@@ -215,7 +220,7 @@ const beats={
       if(!facts.asked){
         if(range<4.6 && idle(ops)){
           facts.asked=1
-          ops.talk([O('다 박았어요. 한 자도 안 빼고.','It’s all printed. Every last name.'),O('한 글자가 누웠어요. 찾아봐요.','One letter’s lying down. See if you can find it.')])
+          ops.talk([...deed(ops,'typeSaved')?[O('그날 빼낸 활자예요. 하나도 안 잃어버렸어요.','It’s the type we got out that day. I never lost a piece.')]:[],O('다 박았어요. 한 자도 안 빼고.','It’s all printed. Every last name.'),O('한 글자가 누웠어요. 찾아봐요.','One letter’s lying down. See if you can find it.')])
         }
         return false
       }
@@ -368,7 +373,8 @@ const beats={
   asked:{
     enter(ops){ops.guide(ops.who('girl'),[[.2,24],[-.2,17],[-.7,15]],3)},
     update(ops,dt){
-      const {p,facts,game}=ops,her=ops.who('tmother')
+      const {p,facts,game}=ops,her=ops.who('tmother'),washer=ops.who('washer')
+      if(washer && near(ops,washer,4.4) && p.d>27.5 && idle(ops)) ops.once('flag',[Z('이거? 주재소 깃발. 천이 좋더라고.','This? It’s the police station’s flag. It’s good cloth.'),J('뭐 하시게요?','What’s it going to be?'),Z('기저귀.','Diapers.')])
       ops.aim(facts.answered?point(-.2,17):facts.asking?her:point(.9,25.4),facts.asking&&!facts.answered?'Old woman':'','Go home','')
       if(near(ops,her,4.4) && idle(ops) && p.d<29) ops.once('asks',[W('그 책 말이다. 우리 태식이도 있나?','That book of yours. Is my Tae-sik in it?'),W('강태식. 글씨 잘 쓰는 애.','Kang Tae-sik. The one with the nice handwriting.')])
       // A checkpoint in the middle of her answer would lose the rest of it.
@@ -621,7 +627,7 @@ export const epilogue={
   own:true,
   reserves:0,
   voices:{'Yeong-i':'girl',Dol:'dol','Ok-bun':'okbun',Printer:'printer','Min-jae’s mother':'minmother','Mi-ja':'mija','Old woman':'tmother',
-    'Dae-hyun':'father','Mi-na':'mina','Bong-gu’s son':'boy',Children:'pupil1','Sun-deok':'sundeok','Mak-dong':'makdong','Dol-i':'doli'},
+    'Dae-hyun':'father','Mi-na':'mina','Bong-gu’s son':'boy',Children:'pupil1',Washerwoman:'washer','Sun-deok':'sundeok','Mak-dong':'makdong','Dol-i':'doli'},
   cast,
   things(ops){
     ops.put('homeGate','gate',0,street.gate.d,{w:2.4,l:.2,state:'open'})
