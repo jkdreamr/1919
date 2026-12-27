@@ -686,9 +686,11 @@ export const epilogue={
   steer(ops,input){return {...input,pace:(input.pace??1)*.86}},
   always(ops,dt){
     const {field,facts,clock}=ops
-    // She gets down from her platform first. Nobody can walk through it.
+    // She sits up on her platform, and gets down before she walks anywhere.
     const mother=ops.who('minmother'),{platform}=street
-    if(mother.path && Math.abs(mother.x-platform.x)<1.7 && mother.d<39.6) mother.d+=dt*1.3
+    const up=Math.abs(mother.x-platform.x)<1.7 && mother.d<39.6
+    if(up && mother.path) mother.d+=dt*1.3
+    mother.lift=up?.42*Math.min(1,(39.6-mother.d)/.5):0
     for(const name of facts.gone??[]){
       const a=ops.who(name),[x,d]=yard[name]
       if(a && !a.path && a.still?.x!==x) a.still={x,d,face:street.slate,seated:sits.has(name)}

@@ -229,7 +229,7 @@ const cells={
       }
       if(!facts.tried && ops.offer('his',his,'Unlock Min-jae’s cell',{time:1.4,reach:1.9})){
         facts.tried=1
-        ops.game.emit('wood',his)
+        ops.set('cellW3','open',p)
         ops.save()
       }
       // The schoolmaster has been looking across at that cell the whole time.
