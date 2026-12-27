@@ -1,6 +1,6 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {canSee,routePastPlayer} from './attention.js'
-import {followSpot} from './company.js'
+import {faced,followSpot} from './company.js'
 import {change,place,restoreThings,saveThings} from './objects.js'
 import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
 import {sentry} from './sentries.js'
@@ -529,9 +529,7 @@ export class Operations {
     if(!a?.hp) return
     a.guided=true
     a.path=null
-    // Looked at from close by, he looks back instead of stepping to the side.
-    const {p}=this,faced=distance(a,p)<2.4 && (p.speed||0)<.8 && Math.cos(bearing(p,a)-p.yaw)>.8
-    a.dest=faced?null:followSpot(this.game,a,x,d)
+    a.dest=faced(this.p,a)?null:followSpot(this.game,a,x,d)
     if(a.dest) a.speed=clamp(distance(a,a.dest)*2,2.4,6)
     if(!a.walk && canSee(this.game,a,this.p)) a.yaw=bearing(a,this.p)
   }
