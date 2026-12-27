@@ -1,7 +1,7 @@
 // A visitor who hears people out, and who answers a wall the way it asked.
 import {timing} from '../../src/rhythm.js'
 
-export function listener({pick='S',own='SSL',brothers='SLS',wrong=false,dead=true,more}={}){
+export function listener({pick='S',own='SSL',brothers='SLS',wrong=false,dead=true,clumsy=false,more}={}){
   let queue=[],calledAt=null
   const done=new Map()
   return (game,bot,plan)=>{
@@ -28,6 +28,17 @@ export function listener({pick='S',own='SSL',brothers='SLS',wrong=false,dead=tru
       if(!ops.facts.called) return true
       calledAt??=bot.time
       if(bot.time-calledAt>2 && bot.time-calledAt<2.3) plan.tap='KeyE'
+      return true
+    }
+    // Nothing changes hands while the guard is looking, unless the hands are clumsy.
+    if(!clumsy && ops?.eyed && (action?.id==='nail' || action?.title==='Slip him the white rice')){
+      plan.go=null
+      plan.interact=false
+      return true
+    }
+    if(action?.id==='drop'){
+      if(!clumsy) plan.tap='KeyE'
+      plan.go=null
       return true
     }
     if(action?.id==='wash') return
