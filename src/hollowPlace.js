@@ -42,7 +42,7 @@ export const doors=[['granDoor',hollow.granDoor],['potDoor',hollow.potDoor],['we
 
 // Roofs, in the order in which the men with the oil get to them.
 const roofs=[[8.4,-122],[-8.6,-123],[-9.2,-111.6],[8.8,-108.2],[-9.6,-101],[8.6,-97.8],[9,-86.8],[-9.4,-79],[8.8,-74.8],[-9.2,-66.4],[10.2,-66.6]]
-export const lamps={wed:{x:8.6,d:-96.2,y:.95},farm:{x:7.9,d:-73.5,y:.95}}
+export const lamps={wed:{x:8.6,d:-96.2,y:.95},farm:{x:7.9,d:-73.5,y:.95},birth:{x:-8.7,d:-78.1,y:.27}}
 
 export function springHollow(field,art){
   const kit=homestead(field,art,{seed:411})
@@ -142,6 +142,8 @@ export function springHollow(field,art){
 
   // --- The house with the rope across its gate ---
   room(birth,{quilts:4,low:true})
+  shape('pottery',lamps.birth.x,.03,lamps.birth.d,.44,.24,.44,0x5a4334)
+  for(let i=0;i<7;i++) shape('rock',lamps.birth.x+.1*Math.cos(i*.9)*(i%2+.4),.225,lamps.birth.d+.1*Math.sin(i*.9)*(i%2+.4),.07,.04,.06,i%3?0x4a4540:0xc4582a,i)
   for(const d of [-80.4,-77.6]){
     shape('pole',-3.2,1.05,d,.17,2.1,.17,0x6b4c33)
     field.block(-3.2,d,.24,.24,2.1,false,'wood')
@@ -153,7 +155,7 @@ export function springHollow(field,art){
   spring(hollow.spring.x,hollow.spring.d)
   tree(-5,-96,1.7,false)
   tree(-13.6,-90,1.5,false)
-  boulder(-12.2,-93.8,2.1,1.5)
+  boulder(-12.2,-93.8,2.1,1.6)
 
   // --- Where the lane lets go ---
   // One long flat stone, set on edge to keep the rain out of the lane.
@@ -195,7 +197,7 @@ export function springHollow(field,art){
     field.block(x,d,2.1,2.1,.5,true)
     for(let row=0;row<2;row++) for(let i=0;i<13;i++){
       const a=(i+row*.5)*.4833
-      shape('rock',x+.95*Math.cos(a),.14+row*.24,d+.95*Math.sin(a),.52,.3,.4,0x7d786f,-a)
+      shape('cobble',x+.95*Math.cos(a),.13+row*.23,d+.95*Math.sin(a),.53,.36,.44,0x7d786f,-a+.4*Math.sin(i*2.3+row))
     }
     shape('water',x,.36,d,1.5,.05,1.5,0x40545a)
     // It runs over at one side and away under the wall.

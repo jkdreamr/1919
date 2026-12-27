@@ -109,29 +109,36 @@ const works={
   // A short hoe, and ground that has been trodden for thirty years.
   hoe(root,material,left,right){
     const tool=new Batch()
-    tool.line(wood,[0,.3,.12],[0,-.44,-.3],.016,.018,9)
-    tool.line(dark,[0,-.44,-.3],[0,-.47,-.36],.02,.014,8)
-    tool.box(0x55534f,0,-.53,-.375,.13,.17,.016)
+    tool.line(wood,[0,0,.1],[0,.008,-.84],.0165,.0185,9)
+    tool.line(dark,[0,.008,-.82],[0,-.05,-.88],.022,.013,8)
+    tool.box(0x55534f,0,-.12,-.89,.125,.16,.013)
     const shaft=tool.mesh(root,material,'Hoe')
-    root.userData.pose=({action=0})=>{
-      const beat=action*3%1,up=action>0&&action<1?smooth(beat,0,.5)*(1-smooth(beat,.55,.72)):0
-      shaft.position.set(.05,-.12+.24*up,-.38+.05*up)
-      shaft.rotation.set(-.25+.75*up,0,.1)
-      right.position.set(.05+.02,-.06+.24*up,-.35+.16*up)
-      left.position.set(.03,-.3+.2*up,-.47-.02*up)
-      right.rotation.set(-.5+.7*up,-.3,-.9)
-      left.rotation.set(-.5+.7*up,.3,.9)
-      left.userData.flex?.(.95)
-      right.userData.flex?.(.95)
+    root.userData.pose=({action=0,crouch=0})=>{
+      const beat=action*3%1,up=action>0&&action<1?smooth(beat,.04,.5)*(1-smooth(beat,.55,.7)):0
+      const lean=-.46+.86*up,x=.07,y=-.25+.05*up-.03*crouch,z=-.2-.05*up
+      shaft.position.set(x,y,z)
+      shaft.rotation.x=lean
+      for(const [side,hand,along] of [[1,right,.12],[-1,left,.45]]){
+        hand.position.set(x+side*.012,y+along*sin(lean),z-along*cos(lean))
+        hand.rotation.set(lean-.05,-side*.32,-side*.95)
+        hand.userData.flex?.(.95)
+      }
     }
   },
-  // The end of a door, one fist at each edge.
+  // The near end of a door, one fist at each edge, arms straight.
   bear(root,material,left,right){
+    const door=new Batch()
+    door.box(wood,0,0,0,.6,.045,.06)
+    for(const s of [-1,1]) door.box(wood,s*.275,-.012,-.42,.05,.04,.8)
+    door.box(0x9d9078,0,-.022,-.42,.5,.01,.8)
+    const end=door.mesh(root,material,'Door')
     root.userData.pose=({action=0,walk=0,pace=0,crouch=0})=>{
-      const sway=.012*walk*sin(pace),lift=action>0&&action<1?.09*sin(PI*action):0
+      const sway=.01*walk*sin(pace),lift=action>0&&action<1?.08*sin(PI*action):0
+      end.position.set(sway*.6,-.4+lift+.02*crouch+.006*walk*cos(2*pace),-.47)
+      end.rotation.set(-.03,0,sway*.8)
       for(const [s,hand] of [[-1,left],[1,right]]){
-        hand.position.set(s*.335,-.33+lift+s*sway+.03*crouch,-.5+.008*walk*cos(2*pace))
-        hand.rotation.set(-.12,-s*.12,s*.22)
+        hand.position.set(end.position.x+s*.285,end.position.y+.008+s*sway*.2,-.475)
+        hand.rotation.set(-.2,-s*.2,-s*.5)
         hand.userData.flex?.(.93)
       }
     }
