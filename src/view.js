@@ -968,6 +968,7 @@ export class View {
       actor(role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness,this.preparing?this.castBuffers:null)
     if(a.small) obj.scale.multiplyScalar(.73)
     obj.userData.dress=a.activity
+    obj.userData.part=known?a.key??a.tag:a.role
     actorLight(obj,this.options,this.index)
     this.scene.add(obj)
     return obj
@@ -979,8 +980,10 @@ export class View {
     // spawn numbers. Reuse a model of the same role in that case.
     const reserved=reserve?.get(a.seed) || reserve?.values().next().value
     if(reserved) reserve.delete(reserved.userData.seed)
-    const prepared=distant?null:this.preparedModels.get(a.seed)
-    const obj=reserved || (prepared?.userData.dress===a.activity && prepared) || this.makeModel(a,distant)
+    // One body each: a seed that two people share must not lend one of them the other's.
+    const prepared=distant?null:this.preparedModels.get(a.seed),part=castAs[a.key??a.tag]?a.key??a.tag:a.role
+    const free=prepared?.userData.dress===a.activity && prepared.userData.part===part && ![...this.actors.values()].some(e=>e.obj===prepared || e.alternate===prepared)
+    const obj=reserved || free && prepared || this.makeModel(a,distant)
     // Ground contact is batched. This carries each body's resting place.
     const shade=new T.Object3D()
     let flag
@@ -996,7 +999,10 @@ export class View {
     return {obj,shade,flag}
   }
   addActor(a,distant){
-    a.seed??=this.actors.size+7
+    if(a.seed==null){
+      a.seed=this.actors.size+7
+      while(this.preparedModels.has(a.seed)) a.seed++
+    }
     const {obj,shade,flag}=this.replayCast.get(a.seed) || this.actorParts(a,distant)
     const gait={index:this.index,speed:0,length:0,run:0,forward:1,across:0,dx:0,dz:0,turn:0,spin:0,bank:0}
     const entry={obj,shade,flag,distant,dress:a.activity,x:a.x,d:a.d,yaw:a.yaw,pace:obj.userData.strideProfile.phase,walk:a.walk||0,gait}
@@ -1305,11 +1311,15 @@ export class View {
         const near=this.options.quality>1?1.6:1
         obj.userData.level(range<9*near?0:range<18*near?1:range<34*near?2:3)
       }else obj.userData.level?.(Number(range>3.6))
-      const act=distant&&!obj.userData.far?null:advanceAct(state,a,dt)
+      // Whoever sat down or took something up while nobody was looking has long
+      // been at it.
+      const fresh=Math.abs(game.clock-(state.seenAt??-9))>.3
+      state.seenAt=game.clock
+      const act=distant&&!obj.userData.far?null:advanceAct(state,a,fresh?0:dt)
       const seated=kneeling?T.MathUtils.smoothstep(game.roadTime,.42,1.24):Math.max(Number(!!a.seated),act?seatOf(state):0)
       const {gait}=state
       gait.sit??=seated
-      if(kneeling || dt>.18) gait.sit=seated,gait.sinking=0
+      if(kneeling || dt>.18 || fresh) gait.sit=seated,gait.sinking=0
       else{
         // Gather speed, then settle. Someone walking off gets up sooner.
         const pull=a.walk?12:a.seated?6.2:7
@@ -1339,7 +1349,7 @@ export class View {
       const addressing=range<7 && (waiting && a.attention==='signal' || talking && !a.wave) && canLookAt(p)
       const focus=acting ? acting.focus && distance(a,acting.focus)<7 && canSee(game,a,acting.focus) && acting.focus :
         partner || (addressing?p:gaze)
-      const looking=focus && a.hp && (!a.side||!game.fighting) && !a.seated
+      const looking=focus && a.hp && (!a.side||!game.fighting) && (!a.seated || game.ops && (talking || gaze))
       const scan=a.hp&&!a.working&&!a.aim&&!a.fire&&!a.partner&&!a.alarmed?a.scan||0:0
       const delta=looking?state.yaw-bearing(a,focus):scan-state.gait.bank*2.5
       const arc=acting?.focus?1.04:.72
@@ -1477,7 +1487,7 @@ export class View {
         holdingPaper:a===game.tags.friend?game.receivedAt==null:a.copy,copyDepth:clamp(range-.64,.22,.51),
         carryingFlag:!!flag && game.panic===undefined && a.hp>0,
         knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,
-        accept,offeredHand:offer,touching:contact||arrest,
+        accept,offeredHand:offer,touching:contact||arrest,unarmed:!!a.unarmed,
         farewell,
         serving:a===game.tags.mother && !game.sharedRice,flinch:clamp((a.stun||0)/.26,0,1)})
       if(hauled){

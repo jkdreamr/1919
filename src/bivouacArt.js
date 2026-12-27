@@ -3,7 +3,8 @@ import {SetArt} from './setArt.js'
 import {hideMaterial,ox as figure} from './oxBody.js'
 import {clamp,distance,point} from './field.js'
 import {climate} from './nature.js'
-import {barrier,boots,cows,height,hooves,hurdles,medic,onRun,rubs,supper,tents} from './bivouacPlaces.js'
+import {restingRifle} from './cast.js'
+import {arms,barrier,bed,boots,cows,height,hooves,hurdles,medic,naps,onRun,rubs,streamX,straws,supper,tents} from './bivouacPlaces.js'
 
 // Nureongi, two of her colleagues, the captain's lamp-lit tent and everything
 // that hangs, stands or leans in the way between it and the gully.
@@ -131,13 +132,119 @@ export class OxCamp extends SetArt {
     scene.add(this.halter)
     this.lodge()
     this.prints()
+    this.stacks()
+    this.bedding()
+    this.brook()
+    this.covers=['deokjae',...Object.keys(naps)].map(id=>({id,at:naps[id]??bed,mesh:this.blanket(id==='deokjae'?0x6a5140:0x6d6a55)}))
+  }
+  // Nobody holds a rifle at a fire. Three and three, leaning on each other.
+  stacks(){
+    for(const [k,at] of arms.entries()) for(let i=0;i<3;i++){
+      const a=k+i*2*Math.PI/3,root=new T.Group(),rifle=restingRifle()
+      rifle.rotation.x=-.19
+      root.add(rifle)
+      root.position.set(at.x+.23*Math.sin(a),height(at.x,at.d),-at.d+.23*Math.cos(a))
+      root.rotation.y=a
+      this.scene.add(root)
+    }
+  }
+  // Straw, as a low mound with loose stalks lying every way on top of it.
+  bedding(){
+    const stalk=new T.BoxGeometry(.0075,.005,.32,1,1,3),{position}=stalk.attributes
+    for(let i=0;i<position.count;i++) position.setY(i,position.getY(i)-.35*position.getZ(i)**2)
+    const list=straws(),count=list.reduce((sum,{l,w,h})=>sum+Math.round(l*w*(170+900*h)),0)
+    const mesh=new T.InstancedMesh(stalk,new T.MeshLambertMaterial(),count),m=new T.Matrix4(),q=new T.Quaternion(),turn=new T.Quaternion(),size=new T.Vector3(),tone=new T.Color()
+    const mound=new T.SphereGeometry(1,20,9,0,Math.PI*2,0,Math.PI/2),under=new T.MeshLambertMaterial({color:0x7d6636})
+    let n=0,seed=77
+    const rng=()=>(seed=seed*16807%2147483647)/2147483647
+    for(const {x,d,yaw,l,w,h} of list){
+      const s=Math.sin(yaw),c=Math.cos(yaw),flat=h<.1,below=new T.Mesh(mound,under)
+      below.position.set(x,height(x,d)-.02,-d)
+      below.rotation.y=-yaw
+      below.scale.set(w*(flat?.42:.5),h*.86,l*(flat?.42:.5))
+      below.receiveShadow=true
+      this.scene.add(below)
+      for(let i=Math.round(l*w*(170+900*h));i>0;i--){
+        const a=rng()*7,r=Math.sqrt(rng())*(rng()<.12?1.25:1),u=Math.cos(a)*r*w/2,v=Math.sin(a)*r*l/2
+        const px=x+v*s+u*c,pd=d+v*c-u*s,rise=h*Math.sqrt(Math.max(0,1-r*r))
+        q.setFromAxisAngle(up,rng()*6.3).multiply(turn.setFromAxisAngle(size.set(1,0,0),(rng()-.5)*(flat?.35:1.1)))
+        mesh.setMatrixAt(n,m.compose(from.set(px,height(px,pd)+rise+.012+.03*rng(),-pd),q,size.set(1,1,.6+.9*rng())))
+        mesh.setColorAt(n++,tone.set(rng()<.3?0xd9bd78:rng()<.5?0xa98a4a:0xc4a45c).multiplyScalar(.75+.35*rng()))
+      }
+    }
+    mesh.count=n
+    mesh.frustumCulled=false
+    mesh.receiveShadow=true
+    this.scene.add(mesh)
+  }
+  // The stream has not frozen. It is a black thing that the moon breaks on.
+  brook(){
+    const rows=120,first=57,last=110.5,at=[],uv=[],index=[]
+    for(let i=0;i<=rows;i++){
+      const d=first+(last-first)*i/rows,x=streamX(d),y=height(x,d)+.13
+      for(const s of [-1,1]){
+        at.push(x+s*1.12,y,-d)
+        uv.push(s,d)
+      }
+      if(i) index.push(2*i-2,2*i-1,2*i,2*i-1,2*i+1,2*i)
+    }
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(at,3))
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    g.setIndex(index)
+    g.computeVertexNormals()
+    this.flow={value:0}
+    const water=new T.MeshStandardMaterial({color:0x0b131b,roughness:.16,metalness:.05,transparent:true,depthWrite:false,side:T.DoubleSide})
+    water.onBeforeCompile=shader=>{
+      shader.uniforms.flow=this.flow
+      shader.vertexShader='varying vec2 bank;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbank=uv;')
+      shader.fragmentShader='uniform float flow;\nvarying vec2 bank;\n'+shader.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+        {
+          vec2 w=vec2(bank.x*1.12,bank.y+flow*.9);
+          float a=w.y*7.+2.2*sin(w.x*3.1+w.y*1.3),b=w.y*17.-w.x*9.+1.6*sin(w.y*3.7+flow);
+          vec3 ripple=vec3(.16*cos(b)+.1*sin(a*.6),0.,.2*cos(a)+.12*sin(b*1.3));
+          normal=normalize(normal+(viewMatrix*vec4(ripple,0.)).xyz);
+        }`).replace('#include <opaque_fragment>',`#include <opaque_fragment>
+        gl_FragColor.a=.93*(1.-smoothstep(.62,1.,abs(bank.x)+.1*sin(bank.y*4.1)+.06*sin(bank.y*9.7)));`)
+    }
+    const mesh=new T.Mesh(g,water)
+    mesh.receiveShadow=true
+    this.scene.add(mesh)
+  }
+  // Wool over somebody's legs, from the belt to the shins.
+  blanket(color){
+    const g=new T.PlaneGeometry(1,1,18,16),{position}=g.attributes,colors=new Float32Array(position.count*3),tone=new T.Color()
+    g.rotateX(-Math.PI/2)
+    for(let i=0;i<position.count;i++){
+      const u=position.getX(i)*2,v=position.getZ(i)*2,x=u*.5,z=v*.6
+      const body=.265*Math.sqrt(Math.max(0,1-(x/.33)**2))*(1-.16*v*v),fold=.012*Math.sin(x*23+z*7)+.009*Math.sin(z*19-x*8)
+      position.setXYZ(i,x+.03*Math.sin(z*6),Math.max(.035,body)+fold,z+.025*Math.sin(x*9))
+      tone.set(color).multiplyScalar((Math.abs(v)>.72&&Math.abs(v)<.84?.55:1)*(.9+.12*Math.sin(x*61)*Math.sin(z*57))).toArray(colors,i*3)
+    }
+    g.setAttribute('color',new T.BufferAttribute(colors,3))
+    g.computeVertexNormals()
+    const mesh=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+    mesh.castShadow=mesh.receiveShadow=true
+    this.scene.add(mesh)
+    return mesh
   }
   // Two halves of a hoof where she walked, and boots up the road. Low to the
   // ground they stand out. Standing up, in the dark, it is all just mud.
   prints(){
-    const half=new T.CircleGeometry(1,9)
-    half.rotateX(-Math.PI/2)
-    const mark=color=>new T.MeshBasicMaterial({color,transparent:true,opacity:.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
+    // A hole with a pushed-up lip that fades into the ground round it.
+    const pit=(hole,lip,toe)=>{
+      const g=new T.RingGeometry(0,1.7,14,7).rotateX(-Math.PI/2),{position}=g.attributes,tones=[],a=new T.Color(hole),b=new T.Color(lip)
+      for(let i=0;i<position.count;i++){
+        const x=position.getX(i),z=position.getZ(i),r=Math.hypot(x,z)
+        position.setX(i,x*(1+toe*z))
+        // The snow goes ahead of the foot, so the lip is at the toe. All round it would look like writing.
+        const up=T.MathUtils.smoothstep(r,.78,1.15),ahead=T.MathUtils.smoothstep(-z/(r||1),.1,.9)
+        tones.push(...a.clone().lerp(b,up).toArray(),(1-(1-.42*ahead)*up)*(1-T.MathUtils.smoothstep(r,1.05,1.7)))
+      }
+      g.setAttribute('color',new T.Float32BufferAttribute(tones,4))
+      return g
+    }
+    const mark=()=>new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
     const along=(path,step,put)=>{
       let n=0
       for(let i=1;i<path.length;i++){
@@ -145,8 +252,8 @@ export class OxCamp extends SetArt {
         for(let s=0;s<long;s+=step) put(ax+(bx-ax)*s/long,ad+(bd-ad)*s/long,yaw,n++)
       }
     }
-    const lay=(count,color,list)=>{
-      const mesh=new T.InstancedMesh(half,mark(color),count),m=new T.Matrix4(),q=new T.Quaternion(),size=new T.Vector3(),flat=new T.Quaternion()
+    const lay=(count,shape,list)=>{
+      const mesh=new T.InstancedMesh(shape,mark(),count),m=new T.Matrix4(),q=new T.Quaternion(),size=new T.Vector3(),flat=new T.Quaternion()
       let i=0
       const e=.12
       list((x,d,yaw,w,l)=>{
@@ -161,12 +268,11 @@ export class OxCamp extends SetArt {
       this.scene.add(mesh)
       return mesh
     }
-    // Hers go deep and hold water, and the water holds the moon.
-    this.hooves=lay(900,0x9db0c4,put=>along(hooves,.42,(x,d,yaw,n)=>{
+    this.hooves=lay(900,pit(0x0b0e14,0x9aaabd,.24),put=>along(hooves,.42,(x,d,yaw,n)=>{
       const side=(n%2?1:-1)*.17,u=x+side*Math.cos(yaw)+.05*Math.sin(n*3.1),v=d-side*Math.sin(yaw)
-      for(const s of [-1,1]) put(u+s*.034*Math.cos(yaw),v-s*.034*Math.sin(yaw),yaw+s*.12,.034,.078)
+      for(const s of [-1,1]) put(u+s*.036*Math.cos(yaw),v-s*.036*Math.sin(yaw),yaw+s*.12,.034,.076)
     }))
-    this.soles=lay(1400,0x0c0a08,put=>{
+    this.soles=lay(1400,pit(0x0c0c0e,0x8d9aa9,-.12),put=>{
       for(let file=0;file<6;file++) along([[2+.5*file,15],[4+.6*file,27],[6+.6*file,44],[5+.6*file,62]],.7,(x,d,yaw,n)=>{
         const side=(n%2?1:-1)*.11
         put(x+side*Math.cos(yaw)+.1*Math.sin(n*7+file),d-side*Math.sin(yaw)+.12*Math.sin(n*5+file*3),yaw+.1*side,.045,.13)
@@ -257,9 +363,21 @@ export class OxCamp extends SetArt {
     raised+=((f.gate?1.15:0)-raised)*(1-Math.exp(-dt*5))
     super.update(game)
     const searching=['tracks','school'].includes(game.objective?.event)
+    this.flow.value=t
     for(const mesh of [this.hooves,this.soles]){
+      const seen=mesh.visible
       mesh.visible=searching
-      mesh.material.opacity+=((mesh===this.hooves?p.crouch>.5?.7:.26:p.crouch>.5?.8:.4)-mesh.material.opacity)*(1-Math.exp(-dt*3))
+      const [low,high]=mesh===this.hooves?[.95,.5]:[.7,.4],want=p.crouch>.5?low:high
+      mesh.material.opacity+=(want-mesh.material.opacity)*(seen?1-Math.exp(-dt*3):1)
+    }
+    for(const {id,at,mesh} of this.covers){
+      // Thrown off, it lies where it fell.
+      const a=game.ops?.who(id),under=a?.pose==='sleep' && !a.hidden,s=Math.sin(at.yaw),c=Math.cos(at.yaw)
+      const x=at.x-.62*s,d=at.d-.62*c
+      mesh.visible=!!a && distance(p,at)<40
+      mesh.scale.y=under?1:.16
+      mesh.position.set(x+(under?0:.5*c),this.field.ground({x,d})+.015,-d+(under?0:.5*s))
+      mesh.rotation.y=Math.PI-at.yaw
     }
     const state=f.ox??game.ops?.ox?.state
     this.ox.root.visible=!!state

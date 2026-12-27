@@ -4869,8 +4869,10 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     acting,lookYaw=0,lookPitch=0,eyeTarget,listening=false,speaking=false,pace,gait,eating=false,serving=false,flinch=0,copy=false,
     holdingPaper=true,copyDepth=.51,
     carryingFlag=false,knock=0,accept=0,offeredHand,touching=null,farewell,call=0,waiting=false,resting=false,alert=false,alive=true,
-    escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide,between=false,propped=0,act=null
+    escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide,between=false,propped=0,act=null,unarmed=false
   } = {}) => {
+    // His rifle is leaning against something, and he has both hands to himself.
+    const armed=style.armed && !unarmed
     const fall = down * down * (3 - 2 * down)
     // Work, care and rescue come as stage directions in metres (acts.js).
     const busy=act?smooth(act.weight,0,1):0
@@ -5378,7 +5380,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       toChest.multiplyMatrices(body.matrix,torso.matrix).invert()
     }
     if (prop) {
-      prop.visible=meal<.14 && (!down || casualty)
+      prop.visible=!unarmed && meal<.14 && (!down || casualty)
       // Aim in the pelvis frame so the barrel doesn't follow the turned
       // shoulders. Rotate about the buttplate instead of the trigger.
       const lag=stride*sin(cycle-.62)
@@ -5889,6 +5891,15 @@ class WeaponBatch extends Batch {
     super.box(...args)
     for(let i=first;i<this.corners.length;i+=6) this.faces.push(i)
   }
+}
+
+// A rifle nobody is holding, standing on its butt. Lean the group.
+export function restingRifle(){
+  const root=new THREE.Group(),material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.12})
+  const {prop}=fieldRifle(root,material)
+  prop.rotation.x=PI/2
+  prop.position.y=buttZ
+  return root
 }
 
 export function droppedPistol(scene){

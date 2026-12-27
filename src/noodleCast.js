@@ -39,11 +39,13 @@ export function behind(ops){
   const c=at(ops)
   ops.seat={x:c.x,d:c.d-.3,eye:1.57,fixed:true}
 }
+// Whose line it is.
+export const speaking=ops=>ops.voice(ops.game.queue[0]?.split('|')[0])
 // Whoever he is being talked to by, over the counter.
 export const talker=ops=>{
-  const {pitch,set}=ops.facts,a=ops.game.speaker
+  const {pitch,set}=ops.facts
   if(quiet(ops) || !set || !pitch || !ops.seat) return ops.heard=null
-  const c=at(ops),here=a=>a && a.d>c.d+.8 && distance(a,c)<3.6
+  const c=at(ops),a=speaking(ops),here=a=>a && a.d>c.d+.8 && distance(a,c)<3.6
   if(here(a)) ops.heard=a
   return here(ops.heard)?ops.heard:null
 }

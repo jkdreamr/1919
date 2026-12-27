@@ -1,6 +1,6 @@
 import {Field,random} from './field.js'
 import {hearth,supplyCases} from './camp.js'
-import {barrier,cows,fireAt,height,heap,hurdles,kitchen,lamps,lures,onRun,run,stopAt,streamX,tents,wagon} from './bivouacPlaces.js'
+import {arms,barrier,bench,cows,fireAt,height,hurdles,kitchen,lamps,lures,onRun,plank,run,stopAt,streamX,tents,wagon} from './bivouacPlaces.js'
 
 // A hillside at night: the gully with one small fire at the bottom, the road
 // up, and fifty men asleep at the top of it beside a stream.
@@ -37,14 +37,22 @@ export function bivouac(art){
     hearth(kit,fireAt.x,fireAt.d)
     // What is left of the cart, stacked to burn.
     for(let i=0;i<6;i++) timber(-4.6+.1*(i%3),.08+.09*Math.floor(i/3),6.6+.2*(i%3),.13,.08,1.9,i%2?0x8f6d4b:0x74543a,.16*Math.sin(i*2))
+    timber(bench.x,.1,bench.d,.29,.19,2.3,0x74543a,-bench.yaw)
+    timber(plank.x,.1,plank.d,.27,.19,2.1,0x8a6846,-plank.yaw)
+    // An armful at the feeder's elbow.
+    for(let i=0;i<7;i++) pole(-1.02+.05*Math.sin(i*2.2),.04+.05*Math.floor(i/3),5.02+.06*(i%3),.045,.62,.045,i%2?0x5a4230:0x6b4e36,.5+.2*Math.sin(i),Math.PI/2)
   }
+  for(const at of arms) field.block(at.x,at.d,.5,.5,1.1,false,'wood')
 
   // ---- The road and the slope ----
   const near=(x,d,r)=>run.some(q=>Math.abs(q.x-x)<r && Math.abs(q.d-d)<r)
   const walls=[[-11.5,74,8,.7],[9.4,75.6,9,.7],[-10.6,61,9,.7],[-2.2,58.6,5,.7],[15,50,7,.7],[-17,49,8,.7],[8.4,41.6,8,.7],[-17.6,36,9,.7],[10.6,33.6,5,.7],[-8,25.6,6,.7],[13.6,23,6,.7]]
   for(const [x,d,w,l] of walls) if(!near(x,d,1)){
     field.block(x,d,w,l,.72,true)
-    for(let i=0;i<w*3.2;i++) shape('cobble',x-w/2+(i+.5)/3.2+.1*rng(),.16+.3*(i%2),d+(rng()-.5)*.24,.46+.2*rng(),.34,.42,0x7f796d,rng()*6)
+    // Laid dry: three courses, the big ones at the bottom, and nothing to see through.
+    shape('box',x,.26,d,w-.3,.56,.3,0x4f4a42)
+    for(const [y,size] of [[.13,.56],[.38,.47],[.61,.4]]) for(let u=-w/2+.2*rng();u<w/2;u+=size*(.62+.2*rng()))
+      shape('cobble',u+x,y+.03*rng(),d+(rng()-.5)*.1,size*(.95+.3*rng()),size*(.62+.14*rng()),.5+.12*rng(),rng()<.5?0x7f796d:0x6d675c,.5*(rng()-.5),0,.3*(rng()-.5))
   }
   for(let i=0;i<46;i++){
     const s=i%2?1:-1,x=s*(15+rng()*25),d=6+rng()*112
@@ -65,7 +73,7 @@ export function bivouac(art){
   if(art) for(let d=61;d<108.6;d+=.42){
     for(const s of [-1,1]){
       const w=.2+.5*rng()**2
-      shape('cobble',streamX(d)+s*(1.25+.6*rng()),-.08,d,w,w*.62,w*.9,0x6d6a64,rng()*6)
+      shape('cobble',streamX(d)+s*(.72+.5*rng()),.02-.2*w,d,w,w*.62,w*.9,0x6d6a64,rng()*6)
     }
     if(rng()<.5) blade(streamX(d)+(rng()<.5?-1:1)*(2.1+rng()),d,.3+.5*rng())
   }
@@ -123,10 +131,8 @@ export function bivouac(art){
   }
   pole(-13,1.02,113.2,.03,8.4,.03,0xb69a69,0,0,Math.PI/2)
   if(art){
-    for(let i=0;i<90;i++) shape('stalk',heap.x+(rng()-.5)*1.4,.05+.34*rng()*(1-Math.abs(rng()-.5)),heap.d+(rng()-.5)*1.1,.12,.03,.7,0xc2a45e,rng()*6)
     for(const at of lures){
       if(at.look==='grass') for(let i=0;i<230;i++){const a=rng()*7,r=.75*Math.sqrt(rng());blade(at.x+r*Math.cos(a),at.d+r*Math.sin(a),.2+.34*rng())}
-      if(at.look==='hay') for(let i=0;i<70;i++) shape('stalk',at.x+(rng()-.5)*.9,.05+.42*rng(),at.d+(rng()-.5)*.8,.14,.03,.6,0xbfa566,rng()*6)
       if(at.look==='water'){
         for(const s of [-1,1]) timber(at.x+s*.3,.27,at.d,.06,.42,1.5,wood)
         for(const s of [-1,1]) timber(at.x,.27,at.d+s*.74,.6,.42,.06,wood)

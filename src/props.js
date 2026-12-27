@@ -537,6 +537,12 @@ export const builders={
     for(let i=0;i<4;i++) s.rod([0,.1,0],[.03*cos(i*1.6),.17+.01*i,.03*sin(i*1.6)],.004,0x6d8b45,.002,6)
     return {tool:true}
   },
+  // Firewood, as thick as a thumb, with the bark still on it.
+  stick(s){
+    s.rod([0,-.16,0],[.012,.2,.004],.0125,grainy(dark),.0115,7).rod([.012,.2,.004],[-.006,.47,.012],.0115,grainy(dark),.007,7)
+    s.rod([.01,.24,.004],[.07,.33,.01],.006,grainy(wood),.003,6)
+    return {tool:true}
+  },
   axe(s){
     s.rod([0,-.12,0],[0,.52,0],.015,grainy(pale),.013)
     s.box(.02,.07,.12,0x54565a,0,.49,.05).box(.008,.095,.03,0xa4a8aa,0,.49,.115)
