@@ -202,7 +202,7 @@ const wake={
     Object.assign(ops.who('lee'),point(-1.3,-128.4))
     // What stands on the ridge, and what they have come to do about it.
     ops.talk([D('열한 집이다. 다 잔다.','Eleven houses. All asleep.'),J('종을 치면 한 번에 깨는데요.','One bell would wake them all.'),
-      D('저기도 깨지. …능선 봐.','And them. …Look up at the ridge.')])
+      D('저기도 깨지. …능선 봐.','It would wake them too. …Look up at the ridge.')])
   },
   resume(ops){
     sling(ops)
@@ -240,7 +240,7 @@ function gran(ops,dt){
     ops.set('granDoor','open')
     still(ops,'gran',6.3,-122)
     ops.talk([G('왜 이제 오냐.','You took your time.'),J('…안 주무셨어요?','…You were awake?'),
-      G('밤에 까마귀가 운다. 누가 깨웠겠냐.','Crows, in the middle of the night. Somebody got them up.'),
+      G('밤에 까마귀가 운다. 누가 깨웠겠냐.','Crows calling in the middle of the night. Somebody woke them.'),
       J('할머니, 지금 나가셔야 돼요.','Grandmother, you have to leave. Now.'),G('간장은.','And my soy sauce?')],true)
     ops.save()
     return
@@ -264,7 +264,7 @@ function gran(ops,dt){
       [G('한 단지는 너희가 다 먹었지. 이건 말 안 한 거다.','You boys ate the other jar. This is the one I never mentioned.'),
         G('옆집 독쟁이는 귀가 먹었어. 창문에 끈이 있다.','The potter next door is deaf. There’s a string at his window.'),J('끈이요?','A string?'),G('당겨 보면 안다. 나오면 입부터 막고.','Pull it and see. Then hush him, quick. He’s loud.')],
       [G('그 옆은 새로 혼인한 집이다. 불부터 켤 게다. 못 켜게 해.','Next to him they’re just married. They’ll reach for the lamp. Don’t let them.'),
-        G('돌이는 호랑이 얘기를 너무 많이 들었어. 손을 보여 줘라.','And Dol’s heard too many tiger stories. Show him your hand.')],
+        G('돌이는 호랑이 얘기를 너무 많이 들었어. 손을 보여 줘라.','And there’s a boy, Dol, who’s heard too many tiger stories. Show him your hand.')],
       [J('할머니, 이거 돌이에요?','Grandmother, is this a rock?'),G('그게 간장이다.','That’s the soy sauce.')]
     ][dug])
     facts.told=dug+1
@@ -419,7 +419,7 @@ function weds(ops,dt){
     }
     if(ops.offer('leaveClock',point(5.3,-99.2),'Have them leave it on the step',{reach:2.4,front:.55,height:.6})){
       facts.clock='left'
-      ops.talk([U('…밥은 줘 놨어요. 이레는 갈 거예요.','…I wound it yesterday. It’ll run all week.'),R('빈집에서요?','For nobody?')])
+      ops.talk([U('…밥은 줘 놨어요. 이레는 갈 거예요.','…I wound it yesterday. It’ll run all week.'),R('빈집에서요?','In an empty house?')])
       return
     }
     if(linger<26 && near(ops,groom,7) || !quiet(ops)) return
@@ -470,7 +470,7 @@ function dol(ops,dt){
     const n=knock(ops,door,'dol',3)
     if(n===1) ops.talk([B('누구세요.','Who is it?'),J('준서라고 해. 나와야 돼.','My name’s Jun-seo. You have to come out.'),
       B('엄마가 아무한테도 열어 주지 말랬어요.','Mother said don’t open to anybody.'),...facts.told>1?[]:[J('급한 일이야.','It’s important.')]],true)
-    if(n===2) ops.talk([B('호랑이도 그렇게 말했어요.','That’s what the tiger said.')],true)
+    if(n===2) ops.talk([B('호랑이도 그렇게 말했어요.','That’s what the tiger said in the story.')],true)
     const knocks=facts.knocks?.dol??0
     if(knocks>=(facts.told>1?1:2) && (quiet(ops) || knocks>4)){
       facts.dolAsks=1
@@ -485,7 +485,7 @@ function dol(ops,dt){
     game.emit('paper',hollow.pane)
     return
   }
-  if(!play(ops,'fingers',dt,[[B('하나, 둘, 셋, 넷, 다섯.','One, two, three, four, five.'),B('…털은 없네.','…No fur.'),B('근데 왜 하얘요? 호랑이도 하얗게 칠했는데.','Why’s it white, though? The tiger painted his white.')],
+  if(!play(ops,'fingers',dt,[[B('하나, 둘, 셋, 넷, 다섯.','One, two, three, four, five.'),B('…털은 없네.','…No fur.'),B('근데 왜 하얘요? 호랑이도 하얗게 칠했는데.','Why’s it white, though? The tiger in the story painted his white.')],
     [J('분필이야.','That’s chalk.'),B('분필이 뭔데요.','What’s chalk?'),J('나오면 보여 줄게.','Come out and I’ll show you.')]])) return
   facts.dolOut=1
   facts.hen=1
@@ -505,7 +505,7 @@ function ghost(ops,dt){
       facts.leeBack=1
       facts.side=8
       ops.send(lee,[[-3.4,-91.2],[.6,-88.4],[2.9,-87.6]],3.6,{errand:true})
-      ops.talk([J('엄마는?','Where’s your mother?'),B('샘에요. 백 세면 온댔는데 지금 사백이에요.','At the spring. She said she’d be back by a hundred. I’m on four hundred.')])
+      ops.talk([J('엄마는?','Where’s your mother?'),B('샘에요. 백 세면 온댔는데 지금 사백이에요.','At the spring. She said to count to a hundred and she’d be back. I’m on four hundred.')])
     }
     if(lee.path?.length) return
     still(ops,'lee',2.9,-87.6)
@@ -519,8 +519,8 @@ function ghost(ops,dt){
   if(!boy.path?.length && !boy.still) still(ops,'dol',-7.2,-91.9,{face:mother})
   if(!near(ops,mother,4.6)) return
   mother.still={x:-8.1,d:-92.6,face:boy}
-  if(!play(ops,'four hundred',dt,[[B('사백서른둘.','Four hundred and thirty-two.'),T('…미안. 물이 늦게 고여서.','…I’m sorry. The water was slow.')],
-    [J('누구 주실 물이에요?','Who’s the water for?'),T('애 아버지요. 첫물이라야 돼서.','His father. It has to be the first of the day.'),J('언제 오시는데요?','When does he get back?'),T('재작년에요.','The year before last.')],.9,
+  if(!play(ops,'four hundred',dt,[[B('사백서른둘.','Four hundred and thirty-two.'),T('…미안. 물이 늦게 고여서.','…I’m sorry. The water was slow to fill.')],
+    [J('누구 주실 물이에요?','Who’s the water for?'),T('애 아버지요. 첫물이라야 돼서.','His father. It has to be the first of the day.'),J('언제 오시는데요?','When was he due back?'),T('재작년에요.','The year before last.')],.9,
     [J('…지금 떠나셔야 돼요.','…You have to leave now.'),T('그릇은 두고 갈게요. 누가 마시겠죠.','I’ll leave the bowl. Somebody will drink it.')]])) return
   facts.mother=1
   for(const [id,x,d] of [['boymother',-1.2,-89],['dol',-.4,-88]]){
@@ -620,7 +620,7 @@ const carry={
     if(!granny.path?.length && !facts.rope) granny.still={x:-1.3,d:-81.4,face:hollow.rope}
     if(!facts.rope){
       ops.aim(hollow.rope,'Straw rope','Take down the rope','A baby was born here')
-      if(!play(ops,'taboo',dt,[[D('난 못 들어가.','I can’t go in there.'),J('왜요?','Why not?'),D('금줄이잖아. 애 난 지 사흘 됐대. 부정 타.','There’s a rope up. The baby’s three days old. We’d carry bad luck in.')],
+      if(!play(ops,'taboo',dt,[[D('난 못 들어가.','I can’t go in there.'),J('왜요?','Why not?'),D('금줄이잖아. 애 난 지 사흘 됐대. 부정 타.','That rope means there’s a new baby. Three days old. We’d carry bad luck in.')],
         [G('내가 건 거다. 손이 없으니 네가 풀어라.','I hung that. My hands are full, so you take it down.'),G('버리지는 말고.','And don’t throw it away.')]])) return false
       if(!ops.offer('untie',hollow.rope,'Untie the rope',{time:1.8,reach:2.2,height:1.3,hands:'fence'})) return false
       facts.rope=1
@@ -644,7 +644,7 @@ const carry={
     if(!granny.path?.length && !facts.offDoor) still(ops,'gran',-5.2,-80.8,{face:her})
     if(!facts.offDoor){
       ops.aim(front(hollow.birthDoor),'The door','Get her out','')
-      if(!play(ops,'birth',dt,[[W('살살요. 방금 잠들었어요.','Softly. She’s only just gone off.'),J('나가셔야 돼요.','You have to come with us.'),W('못 걸어요. 아직.','I can’t walk. Not yet.')],
+      if(!play(ops,'birth',dt,[[W('살살요. 방금 잠들었어요.','Softly. She’s only just fallen asleep.'),J('나가셔야 돼요.','You have to come with us.'),W('못 걸어요. 아직.','I can’t walk. Not yet.')],
         [D('업으면 되지.','I’ll take her on my back.'),G('사흘 된 산모를 업긴 뭘 업어.','Three days after a birth? You will not.'),J('…문이요.','…The door.'),D('문이 왜.','What about it?')]])) return false
       ops.chat('pins',[J('떼면 돼요. 한 높이에서만 빠져요.','It lifts off. But only at one height.')])
       if(!ops.offer('pins',hollow.birthDoor,facts.caught>2?'Lift the door together':'Lift the door · Let go when it’s free',{time:1.5,until:facts.caught>2?undefined:.6,reach:2.2,height:1.1,hands:'bear'})) return false
@@ -681,7 +681,7 @@ const carry={
       facts.lashed=1
       game.held=null
       game.emit('cloth',her)
-      ops.talk([J('두 번 감고, 한 번은 네 쪽으로.','Twice around, and once toward yourself.'),W('…그거 금줄 아니에요?','…Isn’t that the rope from the gate?'),G('하던 일 마저 하는 거지.','It’s only finishing its job.')])
+      ops.talk([J('두 번 감고, 한 번은 네 쪽으로.','Twice around, then once toward you.'),W('…그거 금줄 아니에요?','…Isn’t that the rope from the gate?'),G('하던 일 마저 하는 거지.','It’s only finishing its job.')])
       granny.still=null
       ops.send(granny,[[-3,-79],[-.4,-77],...out.slice(2),mouthSpots.gran],1.9,{errand:true})
       for(const id of ['boymother','dol']) onward(ops,id,2.2)
@@ -811,7 +811,7 @@ function leaveNow(ops,dt){
     facts.released=1
     ops.hands=lee.pose=null
     still(ops,'lee',facts.front.x-1.3,facts.front.d+.9)
-    ops.talk([U('이제 제가 들게요. 힘은 있어요.','Let me take that end. I’ve got the arms for it.')],true)
+    ops.talk([U('이제 제가 들게요. 힘은 있어요.','Let me take that end. I’m strong enough.')],true)
     ops.save()
     return false
   }
@@ -836,7 +836,7 @@ function leaveNow(ops,dt){
     facts.whistled=1
     game.emit('runnerWhistle',point(2,44))
     const him=game.raid?.namIl
-    ops.talk(him==='fighting'||him===undefined?[D('남일이다. …왔다.','That’s Nam-il. …They’re here.')]:[D('휘파람이다. …왔다.','That’s the whistle. …They’re here.')],true)
+    ops.talk(him==='fighting'||him===undefined?[D('남일이다. …왔다.','That’s Nam-il’s whistle. …They’re here.')]:[D('휘파람이다. …왔다.','That’s the whistle. …They’re here.')],true)
     goAhead(ops)
     sling(ops,false)
     ops.save()
