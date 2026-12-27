@@ -436,13 +436,13 @@ export const hollowPhases=[
         return g.talk(g.deeds.has('billsDown')?'cats':'headache')
       }
       if(clock-now.heardOut<6 || g.queue.some(line=>/^(Officer|Tae-sik)/.test(line)) || !g.once('clerkGoes')) return
-      // He takes two of them back down with him. The third still has the top
-      // of the draw to look at.
+      // He takes two of them back down with him. The third still has the foot
+      // of the draw to look at. Low, and he sees nobody on the way across.
       Object.assign(officer,{path:[[7.4,92.4],[7.2,83],[0,72],[-2.6,65],[1.6,60]],waitFor:false,leaves:true,pause:clock+1.6,rapt:0})
       Object.assign(taesik,{path:[[8.4,91.6],[8.2,82],[.8,71],[-3.4,64],[.6,59]],leaves:true,pause:clock+2.6})
       const patrol=g.unit('patrol').filter(a=>a.calm).sort((a,b)=>b.d-a.d)
       for(const [i,a] of patrol.entries()) Object.assign(a,{
-        pause:clock+(i?1.5+i:9),rapt:i?0:clock+9,waitFor:false,speed:1.25,...i?{beat:null,leaves:true,path:[[7.4,93],[7.2,83],[0,72],[-2.6,65],[1.6+i,60]]}:{path:[[-1,94.4,2],[2.4,95,1.5],[-3.4,91.8,2.6]]}})
+        pause:clock+(i?1.5+i:9),rapt:clock+(i?14:9),waitFor:false,speed:1.25,...i?{beat:null,leaves:true,path:[[7.4,93],[7.2,83],[0,72],[-2.6,65],[1.6+i,60]]}:{path:[[-1,89.6,2],[2.4,90.2,1.5],[-3.4,87.8,2.6]]}})
       g.talk('lower')
       this.after(g)
     },

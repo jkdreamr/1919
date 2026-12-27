@@ -242,7 +242,7 @@ export class MountainStage{
     }
     for(const z of [-2.22,0,2.22]) beam(.24,1.55,.24,0,.775,z,0,0x8a6449)
     // They come off from the top, two at a time.
-    this.logs=Array.from({length:6},(_,i)=>beam(.26,.21,4.94,0,.13+.25*i,0,.011*Math.sin(i),[0x8f6a4d,0x7d5a42,0x9b7656][i%3]))
+    this.boards=Array.from({length:6},(_,i)=>beam(.26,.21,4.94,0,.13+.25*i,0,.011*Math.sin(i),[0x8f6a4d,0x7d5a42,0x9b7656][i%3]))
     this.braces=[-1,1].map(sign=>beam(.08,.15,2.54,-.16,.77,sign*1.13,sign*.5,0xc59a67))
     gate.position.set(deck.x,deck.height,-deck.d)
     this.root.add(gate)
@@ -274,7 +274,7 @@ export class MountainStage{
     this.braces[1].visible=left>1
     // Over the rail and away with the current. The last two go down with the
     // posts, below.
-    this.logs.forEach((mesh,i)=>{
+    this.boards.forEach((mesh,i)=>{
       const pair=2-Math.floor(i/2),gone=pair<3-left && pair<2
       if(!gone){
         mesh.position.set(0,.13+.25*i,0)
