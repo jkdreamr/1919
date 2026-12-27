@@ -15,11 +15,30 @@ export function woundedFirst(people){
   return [...people].sort((a,b)=>Number(!!held(b))-Number(!!held(a)))
 }
 
+// What fright does to people is up to the person. Nobody is in step.
+const little=a=>a.role==='child'||a.role==='sister'||a.small
+const nerve=a=>Math.abs(Math.sin((a.seed||1)*7.13))
+// A grown-up with a child tucked in beside her bends over the child instead.
+export function shelter(people){
+  const down=people.filter(a=>a.fright?.arrived && a.afraid && a.hp)
+  for(const a of down) a.fright.shelters=!little(a) && down.some(b=>little(b) && distance(a,b)<1.2)
+}
+function scared(state,a){
+  const {fright}=a
+  if(!fright || !a.afraid || fright.up!==undefined) return null
+  if(!fright.arrived) return state.walk>.35?'dash':null
+  if(little(a)) return nerve(a)<.55?'ears':'cower'
+  if(fright.shelters) return 'shield'
+  return nerve(a)<.24?'ears':'cower'
+}
+
 const wanted=(state,a)=>{
   if(!a.hp) return null
   if(a.dragging) return 'drag'
   if(a.draggedBy) return 'dragged'
   if(held(a) || holding(a)) return null
+  const fear=a.down>.3?null:scared(state,a)
+  if(fear) return fear
   const kind=a.holding?.kind??a.holding
   const name=actOf(a)??(a.still?.low && !a.path?.length?'hide':null)??({notebook:'note',megaphone:'announce'}[kind]??(kind?'hold':null))
   if(!name || a.down>.3) return null
@@ -32,7 +51,7 @@ export function advanceAct(state,a,dt){
   const act=state.act??={name,weight:Number(!!name),low:0,fresh:true}
   if(!dt || dt>.18){
     if(act.name!==name) Object.assign(act,{name,weight:Number(!!name)})
-  }else if(act.name===name) act.weight=Math.min(1,act.weight+dt/.42)
+  }else if(act.name===name) act.weight=Math.min(1,act.weight+dt/(name==='dash'?.2:.42))
   else{
     act.weight=Math.max(0,act.weight-dt/.3)
     if(!act.weight) act.name=name
