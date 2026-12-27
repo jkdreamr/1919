@@ -6,7 +6,8 @@ import {build} from '../src/world.js'
 import {chapters} from '../src/story.js'
 import {campBeat,campActing,speechPose} from '../src/acting.js'
 import {actor} from '../src/cast.js'
-import {Vector3} from 'three'
+import {View} from '../src/view.js'
+import {Object3D,PerspectiveCamera,Vector3} from 'three'
 import recordings from '../src/voiceMap.json' with {type:'json'}
 
 // Simulate a busy renderer. The audio clock runs during the first draw
@@ -139,10 +140,45 @@ for(const shoe of rig.getObjectsByProperty('name','Shoe')){
   assert.ok(Math.abs(sole.y+.015-field.elevation(sole.x,-sole.z))<.005)
 }
 camp.say(camp.chapter.steps[2].lines)
-camp.lineTime=.5
+// A last sighting may still draw the squad up the road after the kill.
+Object.assign(lee.mind,{search:{x:0,d:12},seenUntil:camp.clock+3})
+for(let i=0;i<30;i++) camp.update(1/60)
+assert.deepEqual([lee.x,lee.d],start.slice(2))
+const post=lee.command={x:lee.x,d:lee.d,until:camp.clock+15}
+lee.mind.lastSeen=lee.mind.search
+camp.update(1/60)
+assert.equal(lee.mind.post,post)
+assert.equal(lee.aim,0)
+assert.deepEqual([lee.x,lee.d],start.slice(2))
 const acting=campActing(camp,lee,campBeat(camp))
 for(let i=60;i<120;i++) rig.userData.pose({gait,field,time:i/60,pace:0,acting})
 assert.ok(grasp().z>.4)
+// Use the renderer's actual pose inputs. A final shot used to hold the
+// rifle at eye level for the first second of the hands line.
+const view=Object.assign(Object.create(View.prototype),{
+  index:4,field:camp.field,camera:new PerspectiveCamera(),options:{quality:1},
+  actors:new Map(),replayCast:new Map(),art:{},ground:{update(){}},
+  actorParts:a=>({obj:a===lee?rig:actor(a.role,a.seed,a.activity),shade:new Object3D()})
+})
+camp.people=[lee]
+camp.locals=[{role:'man',seed:10,ambient:true,hp:100,side:0,x:0,d:5,yaw:0,walk:0}]
+camp.speaker=lee
+camp.lineTime=0
+lee.shotAt=camp.clock
+lee.mind.reloadUntil=camp.clock+2
+for(let i=0;i<=40;i++){
+  camp.lineTime=i/60
+  camp.clock=lee.shotAt+camp.lineTime
+  lee.fire=Math.max(0,1-6*camp.lineTime)
+  view.people(camp,camp.clock,1/60)
+}
+assert.ok(grasp().distanceTo(new Vector3(.134,.365,.446))<.04)
+const muzzle=rig.getObjectByName('Tip').getWorldPosition(new Vector3())
+assert.ok(jacket.worldToLocal(muzzle).y<.2)
+// Ambient residents have no wound field when they switch to a close rig.
+const resident=view.actors.get(camp.locals[0]).obj
+assert.ok(Number.isFinite(resident.getObjectByName('Jacket').rotation.x))
+resident.userData.dispose()
 rig.userData.dispose()
 
 // Padding and pauses cannot advance the vowel sequence.

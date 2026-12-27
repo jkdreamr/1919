@@ -136,7 +136,10 @@ export class Raid extends Battle {
         this.clock>=this.supportReady || !this.supportReady?'Z for covering fire · Reach the fallen runner':'Pick up the packet · Watch the road behind you'
       return this.alarm?'The post was warned · Reinforcements incoming':'Stop him before he reaches the north post'
     }
-    if(this.stage===5 && !this.resolved) return 'Stop the marked soldiers · '+this.callers.filter(a=>a.hp).length+' left · '+(this.signalAt-this.clock).toFixed(1)+' s'
+    if(this.stage===5 && !this.resolved){
+      if(this.pinned) return 'Signal delayed · Keep them pinned until the rear guard crosses'
+      return 'Stop or pin the marked soldiers · '+this.callers.filter(a=>a.hp).length+' left · '+(this.signalAt-this.clock).toFixed(1)+' s'
+    }
     if(this.stage===5) return 'Rear guard across · '+this.column.filter(a=>a.clear).length+' / 3 · Cover the road'
     if(this.stage===6) return 'Get through the pickets · Leave the pursuit behind'
     return 'Keep moving · Aim at an enemy and press X for squad fire'
@@ -149,6 +152,10 @@ export class Raid extends Battle {
   // player who took a shortcut. Stagger entries along the road shoulder.
   patrol(center,dx,dd,count){
     const group=[]
+    let rally=junction
+    if(this.stage===0 || this.stage===6) rally=tents
+    if(this.stage===5) rally=bellApproach
+    if(this.onAssignment && this.post) rally=this.side<0?market:fields
     for(let i=0;i<count;i++){
       const lane=(i%4-1.5)*1.75+(Math.random()-.5)*.7
       let pos
@@ -161,12 +168,12 @@ export class Raid extends Battle {
       }
       if(!pos) continue
       const guard=this.add('enemy',pos.x,pos.d,-1)
-      guard.yaw=bearing(guard,this.p)
+      guard.rally=rally
+      guard.yaw=bearing(guard,rally)
       guard.cooldown+=.5+i*.08
       if(this.stage===0) guard.cooldown=Math.max(guard.cooldown,4+i*.16)
       group.push(guard)
     }
-    this.report=point(this.p.x,this.p.d)
     if(group.length && this.clock>0) this.emit('patrol',group[0])
     return group
   }
@@ -202,7 +209,7 @@ export class Raid extends Battle {
         break
       }
       case 6:
-        this.patrol(point(0,24),0,-1,8)
+        this.patrol(point(0,24),0,-1,this.stopped?4:8)
         this.coverFire(5)
         break
     }
@@ -333,19 +340,22 @@ export class Raid extends Battle {
         this.advanceStage()
       }
     }else if(this.stage===5){
+      const clear=this.column.every(a=>a.clear)
       if(!this.resolved){
-        this.stopped=this.callers.every(a=>!a.hp)
-        if(!this.stopped && this.clock<this.signalAt) return
+        const caller=this.callers.find(a=>a.hp && a.stun<=0 && !(a.mind?.pressure>.42))
+        this.pinned=!caller && this.callers.some(a=>a.hp)
+        this.stopped=!caller && (!this.pinned || clear)
+        if(!this.stopped && (!caller || this.clock<this.signalAt)) return
         this.resolved=true
         if(!this.stopped){
-          this.emit('signal',this.callers.find(a=>a.hp))
+          this.emit('signal',caller)
           this.patrol(point(0,30),0,-1,6)
         }
         this.tell(this.stopped?'Signal stopped · Cover the retreat':'Enemy patrol coming up the south road')
       }
-      if(this.column.every(a=>a.clear)){
+      if(clear){
         this.advanceStage()
-        this.tell('Rear guard clear · Take the orders south')
+        this.tell(this.stopped?'Signal stopped · Only a half patrol guards the south road':'Rear guard clear · Take the orders south')
       }
     }else if(this.stage===6){
       if(!this.pursued && this.p.d<22){

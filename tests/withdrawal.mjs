@@ -31,6 +31,29 @@ reach(point(0,8))
 Object.assign(game.tags.lookout,point(-1,8))
 game.update(1/30,idle)
 assert.equal(game.stage,2)
+const forkSave=save
+for(const hz of [24,60,120]){
+  const push=resume(forkSave)
+  // Isolate the order after the player has cleared the patrol. A live
+  // enemy can correctly halt the advance even under covering fire.
+  for(const enemy of push.alive) enemy.hp=0
+  for(const line of [point(-30,37),point(-32,51)]){
+    Object.assign(push.p,line,{yaw:0})
+    const fighter=push.tags.lee
+    Object.assign(fighter,{x:line.x+1,d:line.d+7})
+    push.rally(true)
+    push.update(1/hz,idle)
+    assert.equal(push.stage,2)
+    assert.ok(push.lineHeld>0)
+    Object.assign(fighter,{x:line.x+1,d:line.d})
+    push.rally(false)
+    assert.ok(fighter.command.advance)
+    const relay=push.relay
+    for(let i=0;i<8*hz && push.stage===2 && push.relay===relay;i++) push.update(1/hz,idle)
+    assert.ok(push.relay && push.stage===(line.d===37?2:3))
+    assert.ok(fighter.d>=line.d+6)
+  }
+}
 reach(point(-30,37))
 game.lineHeld=23.99
 game.update(1/30,idle)
@@ -98,7 +121,7 @@ assert.ok(game.rosterSaved && game.stage===6)
 const blocked=save
 // With a full battlefield, the bridge orders redirect existing soldiers.
 assert.equal(game.people.length,beforeLastPair.roster.length)
-assert.equal(game.alive.filter(a=>a.section==='bank').length,4)
+assert.equal(game.alive.filter(a=>a.section==='bank').length,game.signal?4:3)
 assert.equal(game.field.open(30,105),false)
 reach(point(25,105))
 for(let n=0;n<3;n++){
@@ -166,6 +189,24 @@ assert.ok(game.done)
 const next=new Mission(build(6),6,event,{stage:0,valley:game.valley})
 assert.deepEqual(next.saved.valley,game.valley)
 
+// Rescuing the last pair cuts off the runner if he hasn't reached the
+// bridge yet. A retry must not let him slip through the roadblock.
+for(const hz of [24,60,120]){
+  const late=structuredClone(beforeLastPair)
+  late.state.signal=false
+  late.state.runnerStarted=true
+  Object.assign(late.roster[late.tags.runner],{hp:100,x:-7,d:108})
+  game=resume(late)
+  reach(game.sections[0])
+  use()
+  assert.equal(game.stage,6)
+  assert.ok(!game.signal)
+  game=resume(save)
+  for(let i=0;i<hz;i++) game.update(1/hz,idle)
+  assert.ok(!game.signal)
+  assert.match(game.hint,/Signal cut off/)
+}
+
 // Test each route from the same quiet valley. Let the runner through on
 // the direct route and stop him before the flank run.
 for(const [difficulty,size,window] of [['story',3,26],['resistance',4,21],['veteran',5,16]]){
@@ -174,12 +215,26 @@ for(const [difficulty,size,window] of [['story',3,26],['resistance',4,21],['vete
     start.state.signal=false
     start.state.nextRaid=start.state.clock+90
     for(const a of start.roster) if(a.side<0) a.hp=0
-    if(!flank) start.roster[start.tags.runner].hp=100
+    if(!flank){
+      start.state.runnerStarted=true
+      Object.assign(start.roster[start.tags.runner],{hp:100,x:29,d:105})
+    }
     game=resume(start,difficulty)
+    if(!flank){
+      game.tags.runner.stun=.5
+      game.update(1/30,idle)
+      assert.ok(!game.signal)
+      game.tags.runner.stun=0
+      game.update(1/30,idle)
+      assert.ok(game.signal)
+      // Isolate the bridge sections from the earlier alarm patrol.
+      game.nextRaid=game.clock+90
+    }
     reach(game.sections[0])
     use()
     game=resume(save,difficulty)
     assert.equal(game.stage,6)
+    assert.equal(!!game.signal,!flank)
     const bank=game.alive.filter(a=>a.section==='bank')
     assert.equal(bank.length,flank?size-1:size)
     assert.ok(bank.every(a=>a.guardPoint.x>30 && !game.field.visible(game.p,a,game.p.y,1.7)))

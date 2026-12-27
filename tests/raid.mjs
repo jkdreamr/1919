@@ -155,6 +155,21 @@ for(const side of [-1,1]) for(const hz of [24,60,120]){
   assert.equal(game.stage,5)
   checkpoint()
   assert.equal(game.callers.length,3)
+  const pinned=new Raid(field,()=>{},5,game.checkpointTime,game.splits)
+  pinned.clock=pinned.signalAt
+  for(const a of pinned.callers) a.stun=1
+  pinned.update(dt,idle)
+  assert.ok(pinned.pinned && !pinned.resolved)
+  assert.match(pinned.hint,/Signal delayed/)
+  if(side<0){
+    pinned.callers[1].stun=0
+    pinned.update(dt,idle)
+    assert.ok(pinned.resolved && !pinned.stopped)
+  }else{
+    for(const a of pinned.column) a.clear=true
+    pinned.update(dt,idle)
+    assert.ok(pinned.stopped && pinned.stage===6)
+  }
   if(side>0) for(const a of game.callers) a.hp=0
   else game.clock=game.signalAt
   game.update(dt,idle)
@@ -166,6 +181,7 @@ for(const side of [-1,1]) for(const hz of [24,60,120]){
   assert.ok(game.column.every(a=>a.d<39))
   assert.equal(game.stage,6)
   checkpoint()
+  assert.equal(game.alive.length,game.stopped?4:8)
   approach(game,{x:3,d:4})
   game.update(dt,idle)
   assert.ok(!game.done)

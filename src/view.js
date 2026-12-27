@@ -1,9 +1,11 @@
 import * as T from 'three'
+import {beats,bedside} from './coat.js'
 import {Art,textureSet} from './art.js'
 import {lighting} from './lighting.js'
 import {actorLight,grounding} from './grounding.js'
 import {districtKey} from './districts.js'
 import {canSee} from './attention.js'
+import {chest} from './company.js'
 import {campBeat,campActing} from './acting.js'
 import {build,alarmBell,sidearm} from './world.js'
 import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol} from './cast.js'
@@ -14,6 +16,9 @@ import {atmosphere,flashTexture} from './atmosphere.js'
 import {deck} from './relief.js'
 import {register} from './mountains.js'
 import {fencePost} from './mission.js'
+import {Lesson} from './lesson.js'
+
+const blankSlate=new Lesson()
 
 function timberGate(scene,tex){
   const gate=new T.Group()
@@ -35,6 +40,7 @@ function timberGate(scene,tex){
 }
 
 const impacts={
+  water:{chips:[0xb1d6df,0xe1eae6],dust:0xc6e2e2,sparks:0,count:24,force:2.3,width:.009,stretch:2.8},
   glass:{chips:[0xe1f7ff,0x95b5c2],dust:0xdde5e6,sparks:0,count:16,force:2.5,width:.018,stretch:2.4},
   canvas:{chips:[0xf1dfb9,0x725238],dust:0xddc69d,sparks:0,count:6,force:1.5,width:.007,stretch:4.6},
   wood:{chips:[0xe6b575,0x996039],dust:0xd7b277,sparks:0,count:14,force:3.1,width:.011,stretch:5},
@@ -335,6 +341,7 @@ export class View {
     r.shadowMap.autoUpdate=false
     this.tex=textureSet()
     this.camera=new T.PerspectiveCamera(65,1,.035,220)
+    this.chalkTarget=new T.Vector3()
     this.lighting=lighting(r,this.camera)
     this.viewCamera=new T.PerspectiveCamera(65,1,.01,8)
     this.hud=new T.Scene()
@@ -610,11 +617,11 @@ export class View {
   }
   impact(point,surface,direction){
     if(surface==='wood' && direction) this.scarWood(point,direction)
-    const at={x:point.x,d:point.d,y:Math.max(.045,point.y??.12)}
+    const at={x:point.x,d:point.d,y:Math.max(this.field.ground(point)+.025,point.y??.12)}
     const {count,force,dust,sparks}=impacts[surface]
     // Scenery ejects towards the shooter. A low grazing strike throws
     // loose earth up and along the path of the round instead.
-    const ground=surface==='soil'||at.y<.06
+    const ground=surface==='soil'||surface==='water'||at.y-this.field.ground(at)<.06
     const jet=new T.Vector3(0,1,0)
     if(direction){
       jet.set(-direction.x,-direction.y,direction.d).normalize()
@@ -624,7 +631,10 @@ export class View {
     const puff=this.puff
     const opacity=this.options.still?.32:.68
     if(sparks) puff(at,0xffbb65,surface==='metal'?.32:.16,.077,0,0,{glow:true,opacity:.82})
-    if(surface==='soil'){
+    if(surface==='water'){
+      puff(at,dust,.17,.23,.38,.7,{opacity,jet,speed:6.1})
+      puff(at,0xdef4fb,.41,.34,.14,1.4,{opacity:opacity*.55})
+    }else if(surface==='soil'){
       // A narrow, dark spout breaks through a lower skirt of fine dust.
       puff(at,0x63452b,.26,.43,.2,1.1,{opacity,jet,speed:7.6})
       puff(at,dust,.41,.65,.31,1.5,{opacity,jet,speed:3.2})
@@ -643,6 +653,7 @@ export class View {
   scatter(at,count,force,flame=false,surface,jet){
     const rng=this.fxRandom
     const material=impacts[surface]
+    const floor=surface==='water'?at.y:this.field.ground(at)
     if(this.options.quality===0) count=Math.ceil(count*.58)
     if(this.options.still) count=Math.ceil(count*.25)
     for(let i=0;i<count && this.fragments.length<this.shards.instanceMatrix.count;i++){
@@ -670,7 +681,7 @@ export class View {
       }
       this.fragments.push({
         x:at.x,y:at.y??.22,z:-at.d,dx,dz,vy,age:0,life,flame,glow,angle,color,
-        size,stretch:material?.stretch??1.65,glass:surface==='glass'
+        size,floor,stretch:material?.stretch??1.65,glass:surface==='glass'
       })
     }
   }
@@ -681,7 +692,7 @@ export class View {
       f.age+=dt
       f.vy-=dt*(f.flame?.5:11)
       f.y+=f.vy*dt
-      if(f.age>=f.life||f.y<0) continue
+      if(f.age>=f.life||f.y<f.floor) continue
       f.x+=dt*(f.dx+(f.flame?.41+.21*Math.sin(7*f.age+f.angle):0))
       f.z+=dt*f.dz
       const size=f.size*(1-(f.age/f.life)**2)
@@ -861,8 +872,9 @@ export class View {
       if(this.options.reduced) break
       e.age+=dt
       e.rise-=dt*10
-      if(e.y<.02 && e.size>.134) this.stain(e,e.size*1.14,e.angle)
-      if(e.age>=e.life || e.y<.02) continue
+      const floor=this.field.ground(e)+.02
+      if(e.y<floor && e.size>.134) this.stain(e,e.size*1.14,e.angle)
+      if(e.age>=e.life || e.y<floor) continue
       e.x+=e.dx*dt
       e.d-=e.dz*dt
       e.y+=e.rise*dt
@@ -1073,10 +1085,10 @@ export class View {
     const until=performance.now()+28
     for(const a of game.people){
       if(this.actors.has(a)) continue
-      const marcher=game.crowd.includes(a)
-      const entry=this.addActor(a,marcher)
+      const alternate=game.crowd.includes(a) || (game.index===1 && a.role==='enemy')
+      const entry=this.addActor(a,alternate)
       entry.obj.visible=entry.shade.visible=false
-      if(marcher){
+      if(alternate){
         entry.alternate=this.makeModel(a,false)
         entry.alternate.visible=false
       }
@@ -1121,15 +1133,17 @@ export class View {
     const {p}=game
     const beat=campBeat(game)
     this.clasp=null
+    this.companion=null
+    const touch=game.company?.touch
     const fighting=game.fighting
     const forwardX=Math.sin(p.yaw),forwardD=Math.cos(p.yaw)
     const halfFov=Math.atan(Math.tan(this.camera.fov*Math.PI/360)*this.camera.aspect)
     const cone=Math.cos(halfFov+.12)
-    const detailRadius=this.index===1?(this.options.ultra?11:[6,8,9][this.options.quality]):
+    const detailRadius=this.index===1?(this.options.ultra?10:[4,5.5,7][this.options.quality]):
       this.options.ultra?27:[6,10,19][this.options.quality]
     // Include the first row on the initial draw so that all the clothing
     // shadow shaders compile while the chapter card is still on screen.
-    const shadowRadius=this.index===1?(this.options.ultra?9:6):this.options.ultra?23:this.options.quality===2?14:7
+    const shadowRadius=this.index===1?(this.options.ultra?7:[0,3.5,5][this.options.quality]):this.options.ultra?23:this.options.quality===2?14:7
     const treating=game.treating
     const applied=treating?T.MathUtils.smoothstep(game.aidProgress,.70,.76):0
     for(const [a,entry] of this.actors){
@@ -1139,10 +1153,10 @@ export class View {
     for(const a of [...game.people,...game.locals]){
       const x=a.x-p.x,d=a.d-p.d
       const range=Math.hypot(x,d)
-      const inView=range<9 || x*forwardX+d*forwardD>range*cone-3
+      const inView=range<shadowRadius || x*forwardX+d*forwardD>range*cone-2
       // Stay inside the closest separation allowed by spaceActors, including
       // shoulder-supported fighters passing the player on the mountain road.
-      const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=.59||!a.hp||a.side<0)
+      const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=.59||!a.hp||a.side<0||a===game.tags.lee&&game.farewellSide)
       const entry=this.actors.get(a)
       if(!visible){
         a.headOffset=null
@@ -1152,10 +1166,14 @@ export class View {
       const conversing=game.exchange && (a===game.exchange.a || a===game.exchange.b)
       // Preserve the full rescue and fall poses. Both rifle rigs have a
       // muzzle socket so distant patrols can fire along the same sightline.
-      const simplify=game.mountain ? a.hp && !a.down && !a.wound && !a.support && !a.seated :
-        !a.side && a.role!=='enemy' && !a.small && !a.story
-      const radius=game.mountain?detailRadius+6+8*p.aim:detailRadius
-      const distant=!!simplify && !conversing && a!==game.speaker &&
+      const police=game.index===1 && a.role==='enemy'
+      const simplify=game.mountain || police ? a.hp && !a.down && !a.wound && !a.support && !a.seated :
+        !a.side && a.role!=='enemy' && !a.small && !a.story && !a.down && !a.stumble
+      // Stagger the procession by person so a row does not switch rigs
+      // and upload all its detailed faces on the same frame.
+      const radius=game.mountain?detailRadius+6+8*p.aim:
+        a.march?detailRadius+(a.seed*7%11)*.12:detailRadius
+      const distant=!!simplify && !conversing && a!==game.speaker && a!==touch?.person &&
         range>radius+(entry&&!entry.distant?2:0)
       if(game.mountain && entry && !entry.alternate && entry.distant!==distant){
         entry.alternate=this.actorParts(a,distant).obj
@@ -1221,14 +1239,21 @@ export class View {
       const eyeLevel=(['sister','child'].includes(a.role)?1.13:1.54)-(eating?.5:0)
       const tracking=a.hp && (a.target===p || a.pursuing && a.seesPlayer || a.fire && a.shotTarget?.part)
       let lookPitch=0
+      let eyeTarget=looking && focus===p && !a.side && !a.down ? this.camera.position : null
+      if(eyeTarget && game.lesson?.finale && a===game.tags.child){
+        // Follow the chalk across the board instead of holding eye contact.
+        const across=game.lesson.count<3?-.09:.09
+        eyeTarget=this.chalkTarget.set(across,-.15,-.49).applyQuaternion(this.camera.quaternion).add(eyeTarget)
+      }
       if(tracking){
         lookPitch=clamp(Math.atan2(eyeLevel-p.y-this.field.rise(a,p),range),-.36,.46)
       }else if(looking){
-        const targetHeight=focus===p?this.camera.position.y:
+        const targetHeight=focus===p?(eyeTarget??this.camera.position).y:
           this.field.ground(focus)+(['sister','child'].includes(focus.role)?1.13:1.54)-(eating?.5:0)
         lookPitch=clamp(Math.atan2(ground+eyeLevel-targetHeight,distance(a,focus)),-.31,.31)
       }
-      const grieving=a.activity==='mourn'||(a===game.tags.bereaved && a.seated) || (game.index===3 && a===game.tags.shop)
+      const grieving=a.activity==='mourn'||(a===game.tags.bereaved && a.seated) || (game.index===3 && a===game.tags.shop) ||
+        (a===game.tags.mentor && game.farewellSide && game.coveredAt!=null)
       const frightened=a.alarmed||(a.activity==='escape' && (!!a.dest||game.fighting&&!a.seated)) ||
         (game.index===0 && game.pursuit>0 && a.role!=='enemy' && !a.ambient && range<21) ||
         (game.index===2 && a===game.tags.cell3) ||
@@ -1247,18 +1272,36 @@ export class View {
       const sinceSignal=game.clock-a.signalAt
       const rally=a.flag && a.signalAt!=null
       const call=waiting && (a.attention==='signal'||game.signalTime>0)
-      const gesture=call || sinceSignal<.85 || rally && Math.sin(t*1.8+a.seed)>.38
+      const gesture=call || sinceSignal<.85 || game.company?.beckon?.person===a || rally && Math.sin(t*1.8+a.seed)>.38
       state.call=(state.call||0)*(1-ease)+Number(!!gesture)*ease
       state.aim=T.MathUtils.lerp(state.aim??a.aim??0,a.aim??0,1-Math.exp(-dt*(a.fire?28:11)))
       const sight=tracking && (a.fire && a.shotTarget || game.field.exposedPlayer(a,p,rifleHeight))
-      const pitch=tracking?clamp(Math.atan2((sight?.y??p.y)-rifleHeight+this.field.rise(a,sight||p),range),-.55,.46):
-        a.target?.duck?Math.atan2(-chestDrop(a.target),distance(a,a.target)):0
-      state.riflePitch=T.MathUtils.lerp(state.riflePitch??pitch,pitch,1-Math.exp(-dt*(a.fire?45:15)))
+      const mark=sight || a.target
+      const elevation=mark?(sight?.y??1.23-chestDrop(mark))+this.field.rise(a,mark)-rifleHeight:0
+      const pitch=mark?clamp(Math.atan2(elevation,distance(a,mark)),-.55,.46):0
+      const discharge=a.fire>0 && a.shotPitch!=null
+      state.riflePitch=discharge?clamp(a.shotPitch,-.62,.55):
+        T.MathUtils.lerp(state.riflePitch??pitch,pitch,1-Math.exp(-dt*15))
+      const deltaYaw=discharge?state.yaw-a.shotYaw:0
+      const rifleYaw=clamp(Math.atan2(Math.sin(deltaYaw),Math.cos(deltaYaw)),-.32,.32)*T.MathUtils.smoothstep(a.fire,0,.55)
       const sinceShot=game.clock-(a.shotAt??-10)
-      const handling=a.hp && a.side && a.mind && sinceShot>.15
-      const reload=handling && a.mind.reloadUntil>a.shotAt
-        ? clamp((sinceShot-.15)/(a.mind.reloadUntil-a.shotAt-.15),0,1) : 0
-      const cycleBolt=handling && !reload?clamp((sinceShot-.15)/(.67*a.mind.tempo),0,1):0
+      // Once the road clears, settle the rifle before showing the hand.
+      // Finish a movement already underway without starting a fresh clip
+      // or replaying the action if the player skips this line.
+      if(acting && beat==='hands' && a.shotAt!=null && state.lastShot!==a.shotAt){
+        state.lastShot=a.shotAt
+        state.lowerAt=game.clock
+      }
+      const lowering=state.lastShot!=null && state.lastShot===a.shotAt
+      const handling=a.hp && a.side && a.mind && sinceShot>.15 &&
+        (!lowering || state.lowerAt-a.shotAt>.15)
+      const loading=handling && a.mind.reloadUntil>a.shotAt
+      let action=0
+      if(handling){
+        const duration=loading?a.mind.reloadUntil-a.shotAt-.15:.67*a.mind.tempo
+        action=clamp((sinceShot-.15)/duration,0,1)
+        if(lowering) action=T.MathUtils.lerp(action,1,T.MathUtils.smoothstep(game.clock-state.lowerAt,0,.2))
+      }
       const assist=a===game.tags.elder && game.refuge ? game.clock-game.offeredAt : 0
       const accept=assist>0 && assist<1.7 ? Math.sin(Math.PI*assist/1.7) : 0
       // Meet halfway between the two rigs. Keep the reach in front of
@@ -1268,7 +1311,21 @@ export class View {
         offer=state.offer??=new T.Vector3()
         this.camera.localToWorld(offer.set(.008,-.17,-clamp(range*.46,.32,.63)))
       }
+      const contact=touch?.person===a ? this.touchPoint(game,state,a,touch,ground) : null
+      const arrest=a===game.tags.guard3 && game.company?.seizedAt!=null?
+        this.arrestGrip(game,state):null
       const bandage=a.bandaged?1:a===treating?applied:0
+      let farewell
+      if(a===game.tags.lee && a.down>.5 && game.farewellSide){
+        farewell=state.farewell??={}
+        farewell.side=game.farewellSide
+        farewell.age=game.coveredAt==null?null:game.clock-game.coveredAt+(this.options.still?99:0)
+        farewell.ground??=(x,z)=>{
+          const s=Math.sin(obj.rotation.y),c=Math.cos(obj.rotation.y)
+          return this.field.ground({x:obj.position.x+x*c+z*s,d:-(obj.position.z-x*s+z*c)})-obj.position.y
+        }
+      }
+      if(farewell && a.hp) eyeTarget=this.camera.position
       let copy=0
       if(a===game.tags.friend && game.objective?.event==='papers' && game.complete){
         copy=T.MathUtils.smoothstep(game.interactionTime,0,.45)
@@ -1277,25 +1334,30 @@ export class View {
         copy=T.MathUtils.smoothstep(elapsed,.19,.53)*(1-T.MathUtils.smoothstep(elapsed,.65,1))
       }
       obj.userData.pose({time:t,walk:state.walk,pace:state.pace,gait:state.gait,aim:state.aim,fire:a.fire,down:a.down,
-        reload,cycleBolt,riflePitch:state.riflePitch,duck:a.duck,bandage,
+        reload:loading?action:0,cycleBolt:loading?0:action,
+        riflePitch:state.riflePitch,rifleYaw,duck:a.duck,bandage,
         escort:a.support===1?a.supportWeight:0,carried:a.support===-1?a.supportWeight:0,
         supportSide:a.support,
         casualty:a===game.tags.casualty || a===game.contact && game.front.prop==='aid' ||
           game.mountain && a===game.tags.lee && game.stage<9,
-        wound:this.options.reduced?0:a.wound*(a.impact?1:1-bandage),impact:a.impact,field:game.field,wave:rally?state.call:a.wave,
+        wound:this.options.reduced?0:(a.wound??0)*(a.impact?1:1-bandage),impact:a.impact,field:game.field,wave:rally?state.call:a.wave,
         call:rally?0:state.call,waiting,resting:a.attention==='rest',alert:a.attention==='alert',
         seated,
         alive:!!a.hp,mouth:talking?game.mouth:a.chatter||0,
         speechPose:talking?game.speechPose:null,
-        eyeTarget:looking && focus===p && !a.side && !a.down ? this.camera.position : null,
+        eyeTarget,
         acting,lookYaw,lookPitch,listening:acting?!talking:!!partner&&!a.chatter&&(!a.ambient||partner===a.neighbor),speaking:talking||!!a.chatter,
         mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,copy,
         holdingPaper:a===game.tags.friend || a.copy,copyDepth:clamp(range-.64,.22,.51),
         carryingFlag:!!flag && game.panic===undefined && a.hp>0,
         knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,
-        accept,offeredHand:offer,
-        cover:a===game.tags.lee && game.coveredAt!=null?T.MathUtils.smoothstep(game.clock-game.coveredAt,.28,1.32):0,
+        accept,offeredHand:offer,touching:contact||arrest,
+        farewell,
         serving:a===game.tags.mother && !game.sharedRice,flinch:clamp((a.stun||0)/.26,0,1)})
+      if(contact && obj.userData.palm){
+        const palm=obj.userData.palm(contact.side,touch.side<0 && game.panic===undefined?-.2:-.29,new T.Vector3())
+        this.companion={side:touch.side,weight:touch.weight,palm:this.camera.worldToLocal(palm)}
+      }
       if(offer && obj.userData.receivingHand){
         obj.userData.receivingHand.localToWorld(offer.set(0,-.31,0))
         this.clasp=this.camera.worldToLocal(offer)
@@ -1337,7 +1399,7 @@ export class View {
     const still=this.options.still
     if(this.motion?.player!==p){
       this.motion={player:p,clock:game.clock,slide:0,walk:p.walk,tuck:0,reload:0,
-        wall:0,breath:0,effort:0,redraw:0,turn:0,pitch:0}
+        wall:0,redraw:0,turn:0,pitch:0}
     }
     const pose=this.motion
     const dt=Math.max(0,game.clock-pose.clock)
@@ -1366,9 +1428,6 @@ export class View {
     const follow=1-Math.exp(-dt*(rifle?27:38))
     pose.turn=still?0:T.MathUtils.lerp(pose.turn,p.turnLag,follow)
     pose.pitch=still?0:T.MathUtils.lerp(pose.pitch,p.pitchLag,follow)
-    const exertion=Math.max(p.sprint*p.walk,clamp(1-p.hp/65,0,1))
-    pose.effort=T.MathUtils.lerp(pose.effort,exertion,1-Math.exp(-dt*(exertion>pose.effort?1.8:.57)))
-    pose.breath+=dt*(2.19+2.46*pose.effort)
     // Probe along the bore at shoulder level. A corner close to the
     // barrel draws the stock back before the camera reaches the wall.
     let wall=0
@@ -1437,7 +1496,7 @@ export class View {
     else if(meal) kind='meal'
     else if(event==='fence' && game.complete) kind='fence'
     else if(game.statementAt!=null) kind='statement'
-    else if(event==='goodbye' && game.clock-game.coveredAt<1.7) kind='cover'
+    else if(event==='goodbye' && game.complete && game.coveredAt!=null && !this.options.still) kind='cover'
     else if(game.refuge && game.clock-game.offeredAt<1.7) kind='assist'
     else if(game.treating) kind='aid'
     else if(game.hold) kind=event
@@ -1452,8 +1511,51 @@ export class View {
     }
     pose.lastHeld=kind
     if(kind) this.drawHands(kind,game,t)
+    if(this.companion) this.drawHands('company',game,t)
   }
-  drawHands(kind,game,t){
+  arrestGrip(game,state){
+    // The officer keeps the trigger hand on his rifle. Reach for the
+    // near side of Min-jae's jacket as he backs away down the street.
+    const friend=this.actors.get(game.tags.friend)
+    if(!friend?.obj.visible || !friend.obj.userData.shoulder) return null
+    const gap=distance(friend,state)
+    if(gap>=1.05) return null
+    const grip=state.arrest??={side:1,target:new T.Vector3()}
+    const elapsed=game.company.torn-game.company.seizedAt
+    grip.weight=T.MathUtils.smoothstep(elapsed,0,.21)*(1-T.MathUtils.smoothstep(gap,.8,1.05))
+    // Use the moving sleeve itself. The officer can approach from behind
+    // the player or from the gateway on the other side of the street.
+    const across=(state.x-friend.x)*Math.cos(friend.yaw)-(state.d-friend.d)*Math.sin(friend.yaw)
+    grip.sleeve??=across>0?-1:1
+    friend.obj.userData.shoulder(grip.sleeve,grip.target)
+    const angle=bearing(state,friend)
+    grip.target.x-=.045*Math.sin(angle)
+    grip.target.z+=.045*Math.cos(angle)
+    return grip
+  }
+  // Meet between the two bodies. Lead with the arm nearest to the player
+  // and keep using it until that arm would have to cross the chest.
+  touchPoint(game,state,a,touch,ground){
+    const {p}=game
+    const gap=distance(a,p),turn=bearing(a,p)-state.yaw
+    const across=-Math.sin(turn)
+    if(!state.contact || Math.abs(across)>.35) state.contactSide=across<0?-1:1
+    const contact=state.contact??={target:new T.Vector3()}
+    contact.side=state.contactSide
+    contact.weight=T.MathUtils.smoothstep(touch.weight,0,1)
+    const along=gap?Math.min(.72,gap*.56)/gap:0
+    const small=['sister','child'].includes(a.role)
+    if(a.down>.3){
+      // Reach for her hand above her own shoulder, wherever she fell.
+      const body=chest(a),near=Math.min(1,.4/(distance(body,p)||1))
+      contact.target.set(body.x+(p.x-body.x)*near,ground+.42+.7*(1-a.down),-(body.d+(p.d-body.d)*near))
+      return contact
+    }
+    const height=small?1.14:1.22
+    contact.target.set(p.x+(a.x-p.x)*along,ground+height+(p.jump||0),-(p.d+(a.d-p.d)*along))
+    return contact
+  }
+  drawHands(kind,game,t,lesson=game.lesson){
     const {p}=game
     const pose=this.motion
     this.hardship.value=this.index
@@ -1605,7 +1707,21 @@ export class View {
     if(game.helpTime) action=game.helpTime
     if(kind==='aid' && game.signalTime) action=game.signalTime
     if(kind==='assist') action=game.signalTime?game.signalTime*1.7:game.clock-game.offeredAt
-    if(kind==='cover') action=game.clock-game.coveredAt
+    let grips
+    if(kind==='cover'){
+      action=game.clock-game.coveredAt
+      const friend=this.actors.get(game.tags.lee)?.obj
+      // Match the world lens so the fingers stay on the cloth.
+      const zoom=Math.tan(this.viewCamera.fov*Math.PI/360)/Math.tan(this.camera.fov*Math.PI/360)
+      this.camera.updateMatrixWorld()
+      if(friend) grips=[-1,1].map((hand,i)=>{
+        const point=(this.grips??=[new T.Vector3(),new T.Vector3()])[i]
+        this.camera.worldToLocal(friend.localToWorld(friend.userData.coat.grip(action,hand,point)))
+        point.x*=zoom
+        point.y*=zoom
+        return point
+      })
+    }
     if(kind==='statement') action=game.clock-game.statementAt
     const pass=game.signalTime|| (game.handoff?Math.min(1,game.clock-game.handoff.at):0)
     let dressing
@@ -1633,12 +1749,13 @@ export class View {
     }
     model.userData.pose({
       knot,received:game.receivedAt==null?null:game.clock-game.receivedAt,
-      time:t,action,pass,dressing,clasp:this.clasp,knock:game.knockMotion,lesson:game.lesson,kneelSide:game.kneelSide,
+      time:t,action,grips,pass,dressing,companion:this.companion,
+      zoom:Math.tan(this.viewCamera.fov*Math.PI/360)/Math.tan(this.camera.fov*Math.PI/360),clasp:this.clasp,knock:game.knockMotion,lesson,kneelSide:game.farewellSide,
       breakfast:game.atBreakfast,sharing:game.atBreakfast && game.shareAt!=null?game.clock-game.shareAt:0,
       unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),
       lift:game.flagLift||game.signalTime||0,walk:pose.walk,crouch:p.crouch,aim:p.aim,
       fire:p.fire,reload:pose.reload,sprint:p.sprint,swap:pose.swap,
-      drawing:game.swap<.5,effort:pose.effort,breathPhase:pose.breath,
+      drawing:game.swap<.5,effort:p.effort,breathPhase:p.breath,
       redraw:pose.redraw?1-T.MathUtils.smoothstep(game.clock-pose.redraw,0,.24):0,
       vault:game.vault?game.vault.time/game.vault.duration:0,palm,
       roundCount:6-game.ammo.long,empty:game.ammo[kind]===0,
@@ -1676,6 +1793,14 @@ export class View {
     const helping=game.treating
     const tying=!!game.hold && game.objective?.event==='fence'
     this.binding?.(game)
+    const lifting=game.company?.lift?.person
+    if(lifting && motion){
+      const body=chest(lifting)
+      const angle=bearing(p,body)-p.yaw
+      const ease=1-Math.exp(-dt*7)
+      p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
+      p.pitch+=(Math.atan2(.62-c.position.y+this.field.ground(p),Math.max(.45,distance(p,body)))+.1-p.pitch)*ease
+    }
     const ringing=game.bonus?.bell && game.helpTime
     if((tying && game.hold<.75 || ringing) && motion){
       const post=ringing?alarmBell:fencePost
@@ -1692,7 +1817,7 @@ export class View {
       p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
       p.pitch+=((offering?-.24:-.12)-p.pitch)*ease
     }
-    const low=event==='meal'||event==='bury'||event==='pouch'||event==='rest'||event==='goodbye'
+    const low=event==='meal'||event==='bury'||event==='pouch'||event==='rest'||event==='goodbye'||!!lifting
     this.kneel+=(Number(low)-this.kneel)*(1-Math.exp(-dt*3))
     c.position.set(p.x,p.y+bob-.068*pose.landing*sway-.52*this.kneel*motion*(1-p.crouch),-p.d)
     if(event==='road'){
@@ -1703,11 +1828,21 @@ export class View {
       p.pitch=-.32+.12*lower
     }
     if(event==='goodbye' && motion){
-      const focus={x:game.tags.lee.x,d:game.tags.lee.d+.79}
+      const lee=game.tags.lee,side=game.farewellSide
+      const age=game.coveredAt==null?0:game.clock-game.coveredAt
+      const lift=T.MathUtils.smoothstep(age,beats.reach,beats.open)
+      const picking=game.coveredAt==null?0:T.MathUtils.smoothstep(age,0,.45)*(1-lift)
+      const lean=T.MathUtils.smoothstep(age,beats.open,beats.draw)*(1-.6*T.MathUtils.smoothstep(age,beats.smooth,beats.rest))
+      // Look down for the coat, follow it up his chest, then meet his eyes.
+      const hem=T.MathUtils.smoothstep(age,beats.release,beats.tug)*(1-T.MathUtils.smoothstep(age,beats.spread,beats.rest))
+      const focus=bedside(lee,side*(.5*picking-.14*hem),T.MathUtils.lerp(-.78,-.12,picking)+.36*hem)
+      c.position.y-=.1*picking+.16*lean
+      c.position.x+=.2*lean*Math.sin(p.yaw)
+      c.position.z-=.2*lean*Math.cos(p.yaw)
       const angle=bearing(p,focus)-p.yaw
       const ease=1-Math.exp(-dt*5)
       p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
-      p.pitch+=(Math.atan2(.34-c.position.y,distance(p,focus))-p.pitch)*ease
+      p.pitch+=(Math.atan2(.28-c.position.y,Math.max(.25,distance(p,focus)-.2*lean))-p.pitch)*ease
     }
     if(motion && (game.atBreakfast && game.interactionTime<.52 || event==='rest'&&game.wait>0)){
       const focus=event==='rest'?{x:-2,d:39.2}:{x:-.64,d:1.6}
@@ -1733,7 +1868,8 @@ export class View {
     // Let the shoulder absorb most of the impact. A hit should read even
     // at low frame rates without shaking the sights across the target.
     const impact=this.shake*motion
-    c.rotation.set(p.pitch+game.kick*motion+.42*impact*Math.sin(38*t),-p.yaw,roll+.15*impact,'YXZ')
+    c.rotation.set(p.pitch+p.sightLift+game.kick*motion+.42*impact*Math.sin(38*t),
+      -p.yaw-p.sightDrift,roll+.15*impact,'YXZ')
     if(helping && motion){
       // Look down to dress the wound and return to the player's aim before firing.
       const phase=game.aidProgress
@@ -1801,7 +1937,13 @@ export class View {
     }
     // Draw underneath the first world frame so the flag and hands compile
     // during loading without appearing before the player collects them.
-    if(this.warmBattle && this.index===0 && !game.carrying) this.drawHands('papers',game,t)
+    if(this.warmBattle && this.index===0){
+      if(!game.stage) this.drawHands('meal',game,t)
+      if(game.stage<=2) this.drawHands('fence',game,t)
+      if(game.stage<=4) this.drawHands('slate',game,t,blankSlate)
+      if(!game.carrying) this.drawHands('papers',game,t)
+    }
+    if(!menu && game.company && !this.models.company) this.drawHands('company',game,t)
     if(!menu && game.crowd?.length && game.stage===0 && !this.models.flag){
       this.drawHands('flag',game,t)
     }

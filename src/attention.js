@@ -1,4 +1,6 @@
 import weights from './residentWeights.json' with {type:'json'}
+import strideWeights from './strideWeights.json' with {type:'json'}
+import {strideCost} from './stride.js'
 import {bearing,clamp,distance,duckDrop,random} from './field.js'
 
 // The network was trained on synthetic street encounters. Work routes and
@@ -69,9 +71,39 @@ function passing(a,game){
   const ahead=dx*Math.sin(yaw)+dd*Math.cos(yaw)
   const lateral=dx*Math.cos(yaw)-dd*Math.sin(yaw)
   const lead=Math.min(4.2,.85+p.speed*.72)
-  if(ahead<.15 || ahead>lead || Math.abs(lateral)>1 || !canSee(game,a,p)) return
+  if(ahead<-.65 || ahead>lead || Math.abs(lateral)>1.2 || !canSee(game,a,p)) return
   const urgency=clamp(1.5-ahead/lead,0,1)
-  return {yaw,lateral,urgency:urgency*(1-.5*Math.abs(lateral))}
+  return {yaw,lateral,ahead,urgency:urgency*(1-.5*Math.abs(lateral))}
+}
+
+// Compare continuing along the route with two reachable shoulders. In
+// the player's moving frame the player stays fixed for the next .65 s.
+function passingSide(a,game,people,path){
+  const {field,p}=game
+  const {yaw,lateral}=path
+  const vx=Math.sin(yaw),vd=Math.cos(yaw)
+  function risk(x,d){
+    const relative={x:x-.65*p.speed*vx,d:d-.65*p.speed*vd}
+    return strideCost(strideWeights.civilian,a,relative,p)
+  }
+  const stride=.65*a.walk
+  let best=risk(a.x+stride*Math.sin(a.yaw),a.d+stride*Math.cos(a.yaw))
+  let side=0
+  const prefer=Math.sign(lateral) || (a.seed%2?1:-1)
+  for(const sign of [prefer,-prefer]){
+    const offset=clamp(sign*1.08-lateral,-1.2,1.2)
+    const x=a.x+vd*offset,d=a.d-vx*offset
+    const cost=risk(x,d)+.12+.18*Math.abs(offset)
+    if(cost>=best) continue
+    const dest={x,d}
+    if(!field.open(x,d) || !field.visible(a,dest,.23,.23,.339)) continue
+    const occupied=b=>b!==a && b.hp && !b.hidden &&
+      distance(b,dest)<.77 && canSee(game,a,b)
+    if(people.some(occupied) || game.people.some(occupied)) continue
+    best=cost
+    side=sign
+  }
+  return side
 }
 
 // An occupied destination is reachable from beside the player on the
@@ -155,7 +187,6 @@ function consider(a,people,game,path){
     a.curiosity,a.diligence,recent,rng(),1,voice,request,engaged,stress])
   a.attention=choice==='signal'&&!request?'work':choice
   a.gaze=null
-  a.stepAside=0
   a.nextDecision=clock+.48+.72*rng()
   a.scan=(rng()-.5)*(stress?1.48:.75)
   if(choice==='listen' && voice) a.gaze=speaker
@@ -169,8 +200,6 @@ function consider(a,people,game,path){
     a.lastBreak=clock
     a.nextDecision+=.6
   }else if(choice==='yield' && crossing){
-    a.stepAside=Math.sign(path.lateral)||1
-    a.pathYaw=path.yaw
     a.gaze=p
     a.nextDecision=clock+.42
   }else if(choice==='neighbor' && neighbor) a.gaze=a.neighbor
@@ -190,6 +219,7 @@ export function attention(game,people,dt){
     if(!a.hp || a.hidden || a.seated || a.down || a.partner || a.alarmed || a.post || distance(a,p)>45){
       a.gaze=null
       a.stepAside=0
+      a.passUntil=0
       continue
     }
     if(a.dest && !a.side) routePastPlayer(game,a,a.dest)
@@ -200,6 +230,7 @@ export function attention(game,people,dt){
       a.lastBreak=clock-rng()*17
       a.lookedAt=clock-5
       a.nextDecision=clock
+      a.passUntil=clock
     }
     const path=passing(a,game)
     const approaching=path && path.urgency>.55 && !a.stepAside && clock-a.lastDecision>.17
@@ -211,10 +242,23 @@ export function attention(game,people,dt){
     if(!a.ambient) continue
     if(a.attention==='rest' && !a.walk) a.working=false
     if(a.gaze && distance(a,a.gaze)<6) a.partner=a.gaze
-    const offset=path?a.stepAside*dt*1.45:0
-    if(offset){
-      game.field.move(a,offset*Math.cos(a.pathYaw),-offset*Math.sin(a.pathYaw))
-      a.walk=Math.max(.47,a.walk)
+    if(!path){
+      a.stepAside=0
+      a.passUntil=0
+      continue
+    }
+    if(clock>=a.passUntil || Math.cos(path.yaw-a.pathYaw)<.8){
+      a.stepAside=path.ahead>0?passingSide(a,game,people,path):0
+      a.pathYaw=path.yaw
+      a.passUntil=clock+(a.stepAside?.65:.16)
+    }
+    if(a.stepAside){
+      // Hold the shoulder until the player has cleared it. Otherwise a
+      // work route can pull us across their last half-stride.
+      if(path.ahead<.85) a.passUntil=Math.max(a.passUntil,clock+.16)
+      const offset=clamp(1.08*a.stepAside-path.lateral,-dt*1.9,dt*1.9)
+      game.field.move(a,offset*Math.cos(path.yaw),-offset*Math.sin(path.yaw))
+      if(Math.abs(offset)>.001) a.walk=Math.max(.47,a.walk)
     }
   }
 }

@@ -228,13 +228,14 @@ export class Front extends Battle {
       if(whistle){
         this.whistled=true
         this.coverFire(4)
-        this.report={x:this.p.x,d:this.p.d}
+        const whistleAt={x:this.p.x,d:this.p.d}
         // The pair breaks away from the next wave to investigate the sound.
         this.wave[0]-=2
         for(const lane of [9,10.6]){
           const entry=this.reinforcement(lane*side,Math.max(this.objective.alley,this.p.d+12),1)
           const guard=this.add('enemy',entry.x,entry.d,-1)
-          guard.yaw=bearing(guard,this.p)
+          guard.rally=whistleAt
+          guard.yaw=bearing(guard,whistleAt)
           guard.cooldown+=1
         }
       }

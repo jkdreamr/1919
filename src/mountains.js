@@ -2,7 +2,7 @@
 // renderer draws from the same lists, so a wall is never seen without
 // stopping a round, and the simulation can run without a canvas.
 import {Field,random} from './field.js'
-import {bounds,deck,groundHeight,mountainHeight,ridgeX,streamX,streamHalfWidth} from './relief.js'
+import {bounds,deck,groundHeight,mountainHeight,ridgeX,streamX,streamHalfWidth,waterHeight} from './relief.js'
 
 export const places={
   forest:{x:0,d:-32},messenger:{x:-10,d:-9},command:{x:0,d:8},
@@ -114,6 +114,13 @@ const props=[
 export function mountains(){
   const field=new Field(bounds.width,bounds.end,bounds.start)
   field.elevation=mountainHeight
+  // Only shots break the surface. Feet still follow the submerged bed.
+  const inStream=(x,d)=>Math.abs(x-streamX(d))<streamHalfWidth(d)+2.3
+  field.shotSurface=(x,d)=>inStream(x,d)?Math.max(waterHeight(d),mountainHeight(x,d)):mountainHeight(x,d)
+  field.groundMaterial=(x,d)=>{
+    if(Math.abs(x-deck.x)<=deck.halfLength && Math.abs(d-deck.d)<=deck.halfWidth) return 'wood'
+    return inStream(x,d) && waterHeight(d)>mountainHeight(x,d)?'water':'soil'
+  }
   const rng=random(192010)
   const plan={field,places,supplies,houses:[],walls:[],breastworks:[],bluffs:[],boulders:[],logs:[],crates:[],props:[],trees:[],stumps:[],elder:{x:.4,d:56.4}}
   field.scenery=plan

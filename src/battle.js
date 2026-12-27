@@ -42,7 +42,8 @@ export class Battle {
     this.emit=emit
     this.people=[]
     this.p={...person('player',0,0,1),cooldown:0,yaw:0,pitch:0,y:1.57,vy:0,jump:0,sprint:0,crouch:0,
-      pace:0,speed:0,lean:0,slide:0,landing:0,cover:0,turnLag:0,pitchLag:0}
+      pace:0,speed:0,lean:0,slide:0,landing:0,cover:0,turnLag:0,pitchLag:0,
+      breath:0,effort:0,sightLift:0,sightDrift:0}
     this.clock=0
     this.steps=0
     this.shots=0
@@ -93,7 +94,6 @@ export class Battle {
     this.coverFire(5)
     this.supportReady=this.clock+(this.difficulty==='story'?12:this.difficulty==='veteran'?32:21)
     this.emit('whistle')
-    this.report=point(this.p.x,this.p.d)
   }
   get squad(){
     return this.people.filter(a=>a.side===1 && a.hp && !a.hidden && !a.shelter &&
@@ -109,7 +109,7 @@ export class Battle {
       const offset=(i%2?1:-1)*(1.45+Math.floor(i/2)*1.25)
       const x=p.x+Math.sin(p.yaw)*reach+Math.cos(p.yaw)*offset
       const d=p.d+Math.cos(p.yaw)*reach-Math.sin(p.yaw)*offset
-      a.command={...this.field.nearest(x,d),until:clock+(hold?15:9)}
+      a.command={...this.field.nearest(x,d),until:clock+(hold?15:9),advance:!hold}
       a.waypoint=null
     }
     this.orderStatus=hold?'Squad holding here':'Squad advancing'
@@ -123,8 +123,8 @@ export class Battle {
       const range=distance(p,enemy)
       const height=1.35-chestDrop(enemy)
       if(enemy.hidden || range>36 || !this.field.visible(p,enemy,p.y,height)) continue
-      const angle=bearing(p,enemy)-p.yaw
-      const vertical=Math.atan2(height-p.y+this.field.rise(p,enemy),range)-p.pitch
+      const angle=bearing(p,enemy)-p.yaw-p.sightDrift
+      const vertical=Math.atan2(height-p.y+this.field.rise(p,enemy),range)-p.pitch-p.sightLift
       const error=Math.hypot(Math.atan2(Math.sin(angle),Math.cos(angle)),vertical*.6)
       if(error<best){
         best=error
@@ -172,7 +172,6 @@ export class Battle {
     this.orderStatus=side<0?'Flanking left · Cover him':'Flanking right · Cover him'
     this.orderUntil=clock+2
     this.emit('whistle')
-    this.report=point(p.x,p.d)
   }
   directFire(){
     if(this.index<4 || !this.fighting || this.handsBusy || this.ordered) return
@@ -199,7 +198,6 @@ export class Battle {
     this.orderUntil=this.fireUntil=this.clock+4
     this.orderStatus=responding===1?'One rifle on target':responding+' rifles on target'
     this.emit('whistle')
-    this.report=point(p.x,p.d)
   }
   coverFire(seconds){
     const squad=this.people.filter(a=>a.side===1 && a.hp)
@@ -216,6 +214,7 @@ export class Battle {
   begin(step,continuous=false) {
     this.wave=step.waves.slice()
     this.line=step.d
+    this.patrolObjective=point(0,this.p.d)
     this.advance=this.line>=this.p.d?1:-1
     this.pending=this.wave.length
     this.elapsed=0
@@ -269,7 +268,7 @@ export class Battle {
     return this.field.nearest(x,d)
   }
   spawn(firstShotDelay=0,positions,rearCount=0) {
-    this.report=point(this.p.x,this.p.d)
+    const rally=this.patrolObjective??point(0,this.p.d)
     const count=this.wave.shift()
     this.pending--
     this.round++
@@ -295,7 +294,8 @@ export class Battle {
       // Let the call come from the unexpected flank on a split wave.
       if(!caller || (rear || !rearCount) && distance(a,this.p)<distance(caller,this.p)) caller=a
       a.cooldown+=firstShotDelay+(rear?1.5:0)
-      a.yaw=bearing(a,this.p)
+      a.rally=rally
+      a.yaw=bearing(a,rally)
     }
     if(this.index>2) this.emit('blast',point(this.round%2?5:-5,entry-2*forward))
     this.emit('wave',this.round,caller)
@@ -393,10 +393,12 @@ export class Battle {
   fire(){
     const p=this.p, spec=props[this.kind]
     if(!spec||p.cooldown>0||this.reload||this.swap||this.handsBusy||p.hp<=0) return
+    // A tapped trigger stays buffered while the stock comes up from a sprint.
+    if(p.sprint>.2) return
     if(!this.ammo[this.kind]) return this.refill()
     this.buffered=0
-    const pitch=p.pitch
-    const vx=Math.sin(p.yaw)*Math.cos(pitch),vd=Math.cos(p.yaw)*Math.cos(pitch),vy=Math.sin(pitch)
+    const pitch=p.pitch+p.sightLift,yaw=p.yaw+p.sightDrift
+    const vx=Math.sin(yaw)*Math.cos(pitch),vd=Math.cos(yaw)*Math.cos(pitch),vy=Math.sin(pitch)
     const max=vy<0 && !this.field.elevation?Math.min(90,-p.y/vy):90
     const impact={surface:this.index===2?'stone':'soil'}
     const obstruction=this.field.ray(p.x,p.d,p.y,vx,vd,vy,max,0,impact)
@@ -418,16 +420,20 @@ export class Battle {
       if(t<=0||t>obstruction||h<0) continue
       const dx=p.x+vx*t-a.x,dd=p.d+vd*t-a.d
       const offset=Math.hypot(dx,dd)
-      const assist=this.difficulty==='veteran'?.22:this.difficulty==='story'?.5:.4
-      if(offset>=assist+Math.min(.22,t*.007)) continue
-      // Keep forgiving aim in the open. At a corner the nearest point
-      // on the soldier must still be reachable past the edge of the wall.
       const top=a.headOffset?a.headOffset.y+.135:heightOf(a)
-      if(h>top+.055) continue
+      const radius=h>top-.22?.12:.21
+      // A sighted Veteran shot must intersect the posed head or torso.
+      // Keep the wider hip-fire tolerance while the sights come up.
+      const veteran=this.difficulty==='veteran'
+      const story=this.difficulty==='story'
+      const tolerance=(veteran?.22:story?.5:.4)+Math.min(.22,t*.007)
+      const aim=story?0:clamp(p.aim/.95,0,1)
+      const margin=(tolerance-radius)*(1-aim*(veteran?1:.75))
+      if(offset>radius+margin || h>top+.055*(1-aim)) continue
+      if(veteran && aim===1 && h>top-.22) continue
       // A nearer soldier beside the sights must not steal a direct hit.
       const onBody=h<=top-.22 && offset<=.21
       if(direct && !onBody || direct===onBody && t>=range) continue
-      const radius=h>top-.22?.12:.21
       const scale=offset>radius?radius/offset:1
       const point={x:a.x+dx*scale,d:a.d+dd*scale,y:Math.min(top,h)}
       if(this.field.ray(p.x,p.d,p.y,point.x-p.x,point.d-p.d,point.y-p.y+rise,1)<1) continue
@@ -449,30 +455,50 @@ export class Battle {
     p.cooldown=spec.delay
     p.fire=1
     p.shotAt=this.clock
+    p.shotOrigin=point(p.x,p.d)
     p.shotKind=this.kind
     this.shots++
     const brace=1-.29*p.aim-.16*p.crouch-.21*p.cover*p.aim
     p.brace=brace
     this.kick=0
     this.warnBystanders(p,end)
-    this.report=point(p.x,p.d)
-    for(const a of this.alive){
-      const along=(a.x-p.x)*vx+(a.d-p.d)*vd
-      if(!a.mind || along<0 || along>range+1) continue
-      const miss=Math.abs((a.x-p.x)*vd-(a.d-p.d)*vx)
-      if(miss<1.6 && Math.abs(p.y+vy*along-this.field.rise(p,a)-1.3)<1.4){
-        a.mind.pressure=Math.min(1,a.mind.pressure+.65)
-        a.mind.stepAt=this.clock
-      }
-    }
+    this.suppressAlong(end,hit)
     this.emit(this.kind==='long'?'shot':'pistol',p,end)
+    const flight=range/(this.kind==='long'?720:330)
     if(hit){
       this.hits++
+      end.flight=flight
       this.damage(hit,headshot?props.long.damage:spec.damage,end,p)
-      this.emit('hit',hit)
-      if(!hit.hp) this.emit('resolve',hit)
-    } else if(range<90) this.sceneryHit(end,impact)
+      this.emit('hit',hit,{flight})
+      if(!hit.hp) this.emit('resolve',hit,{flight})
+    } else if(range<90){
+      impact.flight=flight
+      this.sceneryHit(end,impact)
+    }
     if(!this.ammo[this.kind] && this.index===2 && !this.alive.length) p.cooldown=.5
+  }
+  suppressAlong(end,hit){
+    const {field,p}=this
+    const dx=end.x-p.x,dd=end.d-p.d
+    const length=dx*dx+dd*dd
+    if(!length) return
+    const dy=end.y+field.rise(p,end)-p.y
+    for(const a of this.alive){
+      if(!a.mind || a===hit || a.hidden) continue
+      const t=((a.x-p.x)*dx+(a.d-p.d)*dd)/length
+      if(t<=0 || t>=1) continue
+      const x=p.x+dx*t,d=p.d+dd*t
+      const lateral=(a.x-x)**2+(a.d-d)**2
+      if(lateral>=1.6**2) continue
+      const height=p.y+dy*t
+      const chest=rifleHeight-chestDrop(a)
+      const miss=Math.sqrt(lateral+(height-field.rise(p,a)-chest)**2)
+      if(miss>=1.6) continue
+      const pass=point(x,d)
+      if(!field.visible(pass,a,height-field.rise(p,pass),chest)) continue
+      a.mind.pressure=Math.min(1,a.mind.pressure+.77*(1-miss/2.6))
+      a.mind.stepAt=this.clock
+    }
   }
   sceneryHit(end,impact){
     this.emit('impact',end,impact)
@@ -482,7 +508,7 @@ export class Battle {
     a.hp=Math.max(0,a.hp-amount)
     if(a===this.p){
       this.sinceHit=0
-      this.emit('hurt',at)
+      this.emit('hurt',at,shooter?{flight:distance(shooter,a)/720}:undefined)
       return
     }
     a.stun=.26
@@ -503,7 +529,7 @@ export class Battle {
         mate.mind.pressure=Math.min(1,mate.mind.pressure+.52)
         mate.mind.stepAt=this.clock+.16*mate.mind.tempo
       }
-      this.emit('fall',a)
+      this.emit('fall',a,{flight:at.flight})
       a.marked=true
     }
   }
@@ -554,6 +580,7 @@ export class Battle {
     const fall=Math.max(0,2*t-1)
     p.y=1.57+p.jump+(vault.eye-1.57)*rise*rise*(3-2*rise)-.56*p.crouch*fall*fall*(3-2*fall)
     p.walk=0
+    p.sprint=0
     if(t===1){
       p.landing=1
       this.vault=null
@@ -608,13 +635,14 @@ export class Battle {
     if(this.locked) p.speed=p.slide=0
     p.slide=Math.max(0,p.slide-dt)
     const low=!!(input.crouch||p.slide||helping)
-    const running=!!input.run&&!input.aim&&!low&&moving>0
+    const shooting=props[this.kind] && (input.fire || this.buffered>0)
+    const running=!!input.run&&!input.aim&&!shooting&&!low&&moving>0
     const smooth=1-Math.exp(-dt*14)
     p.sprint+=(Number(running)-p.sprint)*smooth
     // Accelerate into a slide instead of dropping the head on the first tick.
     const crouchRate=p.slide?Math.min(21,3+200*(.55-p.slide-dt*.5)):11
     p.crouch+=(Number(low)-p.crouch)*(1-Math.exp(-dt*crouchRate))
-    const speed=moving?3.25+(2.65+(this.sprintBonus||0))*p.sprint-1.6*p.crouch-1.1*p.aim:0
+    const speed=moving?(3.25+(2.65+(this.sprintBonus||0))*p.sprint-1.6*p.crouch-1.1*p.aim)*(input.pace??1):0
     // Blend horizontal velocity so a strafe reversal passes through a
     // weight transfer. Keep mouse aim and the direction of a vault direct.
     const airborne=p.jump>0
@@ -676,6 +704,18 @@ export class Battle {
       this.emit(this.index===2?'stone':this.inHouse?'wood':'step')
     }
   }
+  // Advance breathing on the simulation clock. The camera and shot use
+  // the same small deviations, so steadying the sights steadies the shot.
+  steadyAim(dt,still){
+    const p=this.p
+    const exertion=Math.max(p.sprint*p.walk,clamp(1-p.hp/65,0,1))
+    p.effort+=(exertion-p.effort)*(1-Math.exp(-dt*(exertion>p.effort?1.8:.57)))
+    p.breath+=dt*(2.19+2.46*p.effort)
+    const weight=still?0:p.aim*(1-.36*p.crouch-.3*p.cover)*(this.kind==='long'?1:1.25)
+    const rise=.00085+.0023*p.effort
+    p.sightLift=weight*(rise*Math.sin(p.breath)-.002*p.walk*Math.cos(2*p.pace))
+    p.sightDrift=weight*(.6*rise*Math.sin(.67*p.breath)+.0016*p.walk*Math.sin(p.pace))
+  }
   tick(dt,input){
     const p=this.p
     this.clock+=dt
@@ -724,6 +764,7 @@ export class Battle {
     p.pitchLag=clamp(p.pitchLag*settle+tilt,-.12,.12)
     p.aim+=(Number(!!input.aim&&!this.reload&&!this.swap&&!this.handsBusy&&!!props[this.kind])-p.aim)*smooth
     this.movePlayer(dt,input)
+    this.steadyAim(dt,input.still)
     // Resume the interrupted motion when the hands return to the weapon.
     if(this.swap && !this.handsBusy){
       this.swap=Math.max(0,this.swap-dt*2)

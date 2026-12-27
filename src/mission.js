@@ -1,4 +1,6 @@
+import {farewellSide,kneelBeside} from './coat.js'
 import {Battle} from './battle.js'
+import {Company} from './company.js'
 import {neighborhood,storyRoutines} from './residents.js'
 import {canSee,reachedPoint,routePastPlayer,withinReach} from './attention.js'
 import {patrol} from './patrol.js'
@@ -188,6 +190,7 @@ export class Mission extends Chapter {
         if(Array.isArray(checkpoint?.guided) && checkpoint.guided.includes(i)) this.shelterMarcher(i,true)
       }
     }
+    if(index<2) this.company=new Company(this,checkpoint?.helped)
     this.routines=storyRoutines(this)
     this.locals=neighborhood(this,.2)
     for(const step of this.chapter.steps.slice(0,this.stage)) this.event(step.event,true)
@@ -342,6 +345,7 @@ export class Mission extends Chapter {
     if(this.orders) save.orders=true
     if(this.brokenLamps?.size) save.brokenLamps=[...this.brokenLamps]
     if(this.bearers) save.guided=signalRows.filter(i=>this.crowd[i].shelter)
+    if(this.company?.helped.size) save.helped=[...this.company.helped]
     if(this.race){
       const {x,d}=this.tags.sister
       save.race={x,d,elapsed:this.clock-this.raceStart}
@@ -385,6 +389,7 @@ export class Mission extends Chapter {
   travel(key){
     const region=this.field.districts?.get(key)
     if(!region||this.travelBlocked) return
+    this.company?.leave()
     const destination=key?region:this.objective
     const home=!key && destination.d<4 && [0,3].includes(this.index)
     const shops=region.kind==='market'||region.name==='Potters’ Row'
@@ -849,6 +854,7 @@ export class Mission extends Chapter {
       this.emit('save',{...this.saved,pose:this.gateStart})
       return
     }
+    if(this.company?.press()) return
     if(!this.near||!this.canInteract||this.holdDuration) return
     if(this.objective.event==='rescue'){
       this.say(this.objective.lines)
@@ -1029,6 +1035,7 @@ export class Mission extends Chapter {
         move(t.friend,-.52,51,4)
         // The line sweeps into the crowd, leaving the road behind it open.
         for(const [i,[x,d]] of [[-2,31],[-1,31],[-2.7,36],[-1.6,40],[2.8,44.5]].entries()) move(t['guard'+i],x,d)
+        this.company.scatter(restore)
         play('enemy',t.guard0)
         play('panic',t.printer)
         if(!restore){
@@ -1051,6 +1058,7 @@ export class Mission extends Chapter {
         this.escorting=false
         move(t.guard4,this.p.x+.55,this.p.d+.8,3)
         move(t.guard3,t.friend.x-.8,t.friend.d+.5,3.6)
+        this.company.arrest(restore)
         play('hurt')
         break
       case 'knock': play('cry',t.cell4); break
@@ -1141,7 +1149,7 @@ export class Mission extends Chapter {
         if(restore){
           fall(t.lee,true)
           this.coveredAt=-2
-        }else this.kneelSide=this.p.x<t.lee.x?-1:1
+        }
         break
       case 'road':
         if(restore){
@@ -1190,12 +1198,15 @@ export class Mission extends Chapter {
         move(t.child,-.52,72.01,2.55)
         move(t.woman,-2.87,72.05,2.23)
         break
-      case 'remember':
+      case 'remember':{
         this.kind='pouch'
         this.sit=true
-        Object.assign(this.p,{x:-.97,d:69.78})
+        const {x,d,y,yaw,pitch}=this.p
+        this.seatStart={x,d,y,yaw,pitch}
+        t.woman.partner=t.child
         play('memory')
         break
+      }
     }
   }
   dropGuard(restore=false){
@@ -1432,9 +1443,7 @@ export class Mission extends Chapter {
         }
       }
       if(this.objective.event==='goodbye' && !input.still){
-        const friend=this.tags.lee
-        const ease=1-Math.exp(-dt*4)
-        this.field.move(this.p,(friend.x+this.kneelSide*.98-this.p.x)*ease,(friend.d+.63-this.p.d)*ease)
+        kneelBeside(this,dt)
       }
       if(this.atBreakfast && this.interactionTime>=1.65 && !this.bite){
         this.bite=true
@@ -1467,6 +1476,7 @@ export class Mission extends Chapter {
       }
     }
     if(this.bonus) this.advanceBonus(dt,input)
+    if(this.company && !this.locked) input=this.company.steer(input)
     super.tick(dt,this.locked?idle:input)
     if(this.roadHold!=null && this.round>=2) this.holdRoad(dt)
     if(this.rearPatrol) this.updateRearPatrol()
@@ -1525,9 +1535,17 @@ export class Mission extends Chapter {
       if(this.hold>=this.holdDuration) this.finish()
     }else this.hold=0
     if(this.sit){
-      this.p.y=1.04
-      this.p.yaw=bearing(this.p,this.tags.child)
-      this.p.pitch=-.13
+      const from=this.seatStart
+      const t=input.still?1:Math.min(1,this.interactionTime/.92)
+      const step=1-(1-t)**3
+      const lower=t*t*(3-2*t)
+      const p=this.p
+      p.x=from.x+(-.97-from.x)*step
+      p.d=from.d+(69.78-from.d)*step
+      p.y=from.y+(1.04-from.y)*lower
+      const turn=bearing(p,this.tags.child)-from.yaw
+      p.yaw=from.yaw+Math.atan2(Math.sin(turn),Math.cos(turn))*step
+      p.pitch=from.pitch+(-.13-from.pitch)*lower
     }
     if(this.index===0){
       const t=this.tags
@@ -1580,6 +1598,8 @@ export class Mission extends Chapter {
         t.friend.dest=null
       }
       if(this.race){
+        // She eases up if he falls behind and digs in when he passes her.
+        t.sister.speed=clamp(3.65+.55*(this.p.d-t.sister.d),3.15,5.1)
         const playerAtFence=distance(this.p,this.chapter.steps[2])<2.75
         if(playerAtFence || distance(t.sister,fenceFinish)<.65){
           this.race=false
@@ -1684,6 +1704,7 @@ export class Mission extends Chapter {
         if(n===8) this.emit('cry',this.tags.printer)
       }
     }
+    this.company?.update(dt,input)
     this.dialogue(dt)
     this.wait=Math.max(0,this.wait-dt)
     if(!this.complete&&this.objective.waves&&!this.fighting) this.finish()
@@ -1713,6 +1734,7 @@ export class Mission extends Chapter {
       else this.done=true
     }
   }
+  get farewellSide(){return this.farewell && farewellSide(this)}
   get locked(){
     return !!this.lesson||this.sit||this.complete&&(['road','goodbye'].includes(this.objective?.event)||
       this.objective?.event==='rest' && (!this.destination || this.wait>0) ||

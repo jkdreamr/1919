@@ -393,6 +393,8 @@ function perform(a,game,dt){
     a.x=x
     a.d=d
     a.refuge=null
+    a.stepAside=0
+    a.passUntil=game.clock
   }
   // Run along the worker's known clear lane, then crouch and look back.
   const range=distance(a,game.p)
@@ -419,9 +421,11 @@ function perform(a,game,dt){
   const gap=Math.hypot(x-a.x,d-a.d)
   const oldX=a.x,oldD=a.d
   a.seated=alarm && gap<(a.seated?1.2:.52)
-  if(!returningToView && !a.seated){
-    const yielding=a.stepAside && game.clock<a.nextDecision
-    const limit=dt*(alarm?3.25+a.phase:yielding ? .6 : a.activity==='play' ? 3.6 : 2.1)
+  // A sidestep owns the feet until the player passes. Don't pull the
+  // resident back to work between frames or turn them away mid-stride.
+  const yielding=!alarm && a.stepAside && game.clock<a.passUntil
+  if(!returningToView && !a.seated && !yielding){
+    const limit=dt*(alarm?3.25+a.phase:a.activity==='play' ? 3.6 : 2.1)
     const follow=Math.min(1,limit/Math.max(.001,gap))
     game.field.move(a,(x-a.x)*follow,(d-a.d)*follow)
   }
@@ -429,6 +433,7 @@ function perform(a,game,dt){
   let yaw=returning?bearing(end,start):bearing(start,end)
   const catchingUp=!returningToView && gap>.5
   if(a.seated) yaw=canSee(game,a,a.threat)?bearing(a,a.threat):a.yaw
+  else if(yielding) yaw=a.pathYaw+Math.PI
   else if(alarm || catchingUp || detour && !atWork) yaw=bearing(a,{x,d})
   else if(atWork){
     if(a.neighbor && (!returning || a.activity==='play') && canSee(game,a,a.neighbor)) yaw=bearing(a,a.neighbor)
@@ -440,7 +445,7 @@ function perform(a,game,dt){
   a.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(dt*8,1)
   const speed=Math.hypot(a.x-oldX,a.d-oldD)/dt
   a.walk=speed<.05?0:Math.min(1,speed*.78)
-  a.working=atWork&&!alarm&&!catchingUp&&!a.walk
+  a.working=atWork&&!alarm&&!yielding&&!catchingUp&&!a.walk
   a.alarmed=alarm
   a.visiting=a.working&&!returning
 }

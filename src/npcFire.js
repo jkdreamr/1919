@@ -1,4 +1,4 @@
-import {chestDrop,clamp,distance,duckDrop,rifleHeight} from './field.js'
+import {chestDrop,clamp,distance,duckDrop,point,rifleHeight} from './field.js'
 
 const ground=(field,pos)=>field.elevation?.(pos.x,pos.d)??0
 
@@ -114,7 +114,8 @@ export function fireRifle(game,a,calibration){
     m.stepAt=clock
     return
   }
-  const shot=trace(game,a,aim(game,a,sight,range,calibration))
+  const line=aim(game,a,sight,range,calibration)
+  const shot=trace(game,a,line)
   const {hit,end}=shot
   if(hit && hit.side!==-a.side){
     // A crossing civilian or squadmate blocks the actual barrel line.
@@ -123,8 +124,13 @@ export function fireRifle(game,a,calibration){
     return
   }
   a.shotTarget=sight
+  // Hold the firing direction through the flash, even if the target moves
+  // or falls before the next rendered frame.
+  a.shotYaw=Math.atan2(line.x-a.x,line.d-a.d)
+  a.shotPitch=Math.atan2(line.y-ground(field,a)-rifleHeight,distance(a,line))
   a.fire=1
   a.shotAt=clock
+  a.shotOrigin=point(a.x,a.d)
   const hostile=a.side<0
   a.cooldown=hostile?(1.35+m.roll()*1.4)*m.skill.cycle:1.2+m.roll()
   if(!hostile && game.covering) a.cooldown=.78*m.tempo+.32
@@ -136,7 +142,10 @@ export function fireRifle(game,a,calibration){
   m.stepAt=clock+.13
   game.emit(hostile?'enemy':'ally',a,end)
   game.warnBystanders(a,end)
-  if(shot.impact) game.emit('impact',end,shot.impact)
+  if(shot.impact){
+    shot.impact.flight=shot.stop/720
+    game.emit('impact',end,shot.impact)
+  }
   for(const {actor,t,miss,h} of shot.passes){
     if(t>=shot.stop) continue
     const pass=shot.at(t)
@@ -149,7 +158,8 @@ export function fireRifle(game,a,calibration){
     suppress(game,actor,.56*(1-miss/1.2))
   }
   if(!hit) return
-  if(hit===p) game.damage(p,game.index===2?10:11,a)
+  end.flight=shot.stop/720
+  if(hit===p) game.damage(p,game.index===2?10:11,a,a)
   else if(hit.story){
     hit.stun=.45
     suppress(game,hit,1)

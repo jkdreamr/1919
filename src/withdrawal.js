@@ -1,3 +1,4 @@
+import {farewellSide,kneelBeside} from './coat.js'
 import {Chapter} from './mission.js'
 import {courier} from './story.js'
 import {bearing,clamp,distance,point} from './field.js'
@@ -152,6 +153,7 @@ export class Mountains extends Chapter {
     spaceActors(this)
   }
   get objective(){return this.goal}
+  get farewellSide(){return this.stage===9 && farewellSide(this)}
   get near(){return this.action!=null}
   get holdDuration(){return this.action?.time||1}
   get treating(){return this.hold && this.action?.patient}
@@ -220,14 +222,13 @@ export class Mountains extends Chapter {
         break
       case 2:{
         const lane=this.route??lanes.indexOf(this.choose(lanes))
-        if(this.relay){
-          goal=mark(relaySites[lane],legs[lane])
-          hint='Lead the rifles through · '+Math.ceil(18-this.lineHeld)+' s to open the route'
-          break
+        goal=this.relay?mark(relaySites[lane],legs[lane]):mark(lanes[lane],'Open a route through the '+names[lane].toLowerCase())
+        if(this.route==null) hint='West · Ridge     /     Road · Supplies     /     East · Shallows'
+        else if(distance(p,goal)>=9) hint='Move within 9 m to cover the crossing'
+        else{
+          hint='Hold '+Math.ceil((this.relay?18:24)-this.lineHeld)+' s'
+          if(this.squad.length) hint+=' or aim north and press V to push a rifle 6 m past the marker'
         }
-        goal=mark(lanes[lane],'Open a route through the '+names[lane].toLowerCase())
-        hint=this.route==null?'West · Ridge     /     Road · Supplies     /     East · Shallows':
-          'Hold within 9 m · '+Math.ceil(24-this.lineHeld)+' s · V sends rifles ahead'
         break
       }
       case 3:{
@@ -238,7 +239,10 @@ export class Mountains extends Chapter {
         hint=stations.map((s,i)=>this.posts[i]?'✓ '+['Ridge','Farm','Ford'][i]:['West · Scout','Centre · Patients','East · Ford'][i]).join('    ')
         if(this.assaults[index] && this.progress[index]<1){
           goal=mark(next,['Silence the ridge patrol','Cover the farmhouse evacuation','Drive the patrol back from the ford'][index])
-          hint='Stay within 14 m · '+Math.floor(this.progress[index]*100)+'% clear · Suppress the patrol or flank its post'
+          const flank=defences[index]
+          const direction=['N','NE','E','SE','S','SW','W','NW'][Math.round(bearing(p,flank)*4/Math.PI+8)%8]
+          const gap=Math.ceil(distance(p,flank))
+          hint='Hold within 14 m · '+Math.floor(this.progress[index]*100)+'% clear · Or take the post '+direction+' '+gap+' m (M)'
         }
         if(this.deadline) hint+='    '+Math.max(0,Math.ceil(this.deadline-this.clock))+' s to save the last party'
         break
@@ -268,7 +272,7 @@ export class Mountains extends Chapter {
       case 6:{
         const hits=3-this.lineHeld
         goal=mark(bridge,'Break the roadblock at the timber crossing')
-        hint=(this.signal?'East bank alerted':'Runner stopped')+' · Shoot the braces ('+hits+' '+(hits===1?'hit':'hits')+') or hold E'
+        hint=(this.signal?'East bank alerted':'Signal cut off · Fewer guards')+' · Shoot the braces ('+hits+' '+(hits===1?'hit':'hits')+') or hold E'
         break
       }
       case 7:{
@@ -506,7 +510,11 @@ export class Mountains extends Chapter {
           this.checkpoint()
           break
         }
-        if(this.tags.runner.hp && !this.signal) this.signalCrossing()
+        // Once the road is cut, a late runner can only defend the draw.
+        if(this.tags.runner.hp && !this.signal){
+          this.tags.runner.guardPoint=draw
+          this.tags.runner.waypoint=null
+        }
         this.call(5,mentor)
         this.cutOff=true
         this.raiseSmoke(point(0,80))
@@ -522,7 +530,6 @@ export class Mountains extends Chapter {
         this.complete=this.locked=true
         this.describe()
         this.say(this.chapter.steps[8].lines)
-        lee.watch=true
         break
     }
   }
@@ -717,8 +724,18 @@ export class Mountains extends Chapter {
     }
     // From the roadblock on, the column's progress drives all reinforcements.
     if(clock<this.nextRaid || this.stage<2 || this.stage>=6) return
-    const convoy=this.evacuating.find(a=>a.released&&!a.arrived)
-    const target=convoy && this.raidNumber%2?convoy:p
+    // Sections sweep fixed chokepoints. Individual soldiers have to spot
+    // the column or hear a local call before pursuing a moving target.
+    const lane=this.route??1
+    let target
+    if(this.stage===2) target=(this.relay?relaySites:lanes)[lane]
+    if(this.stage===3){
+      const remaining=defences.filter((_,i)=>!this.posts[i])
+      target=remaining[this.raidNumber%remaining.length]
+    }
+    if(this.stage===4) target=this.raidNumber%2?fork:lanes[lane]
+    if(this.stage===5) target=this.signal?bridge:draw
+    if(!target) return
     const count=this.sectionSize-1
     const reserve=this.alive.filter(a=>a.flanking && distance(a,target)>50 && !a.target)
     for(const a of reserve.slice(0,count)){
@@ -817,7 +834,7 @@ export class Mountains extends Chapter {
       this.escortWounded(a,dt)
       return
     }
-    if(a===this.tags.runner && this.runnerStarted && !this.signal){
+    if(this.stage===5 && a===this.tags.runner && this.runnerStarted && !this.signal){
       if(a.stun<=0) this.walk(a,bridge,4.35,dt)
       return
     }
@@ -881,6 +898,15 @@ export class Mountains extends Chapter {
         this.emit('combat',this.inCombat)
       }
     }
+    if(stage===5 && t.runner.hp && !this.signal){
+      if(!this.runnerStarted && distance(p,draw)<40){
+        this.runnerStarted=true
+        t.runner.waypoint=null
+        t.runner.target=null
+        this.emit('patrol',t.runner)
+      }
+      if(this.runnerStarted && t.runner.stun<=0 && distance(t.runner,bridge)<2) this.signalCrossing()
+    }
     if(input.interact && !input.fire && !this.vault && this.action?.time){
       const now=this.interaction()
       if(now?.title===this.action.title && now.patient===this.action.patient && now.pair===this.action.pair && now.lost===this.action.lost){
@@ -910,7 +936,17 @@ export class Mountains extends Chapter {
         // pins a patrol buys the column room to pass without a wipeout.
         this.contested=!this.covering && this.people.some(a=>a.side<0 && a.hp &&
           distance(a,position)<9 && !(a.mind?.pressure>.24) && this.field.visible(a,position))
-        if(!this.contested) this.lineHeld+=dt
+        // Only an active advance order can secure the far side early.
+        if(!this.contested){
+          this.lineHeld+=dt
+          const pushed=this.squad.some(a=>a.command?.advance && a.command.until>this.clock &&
+            a.command.d>=position.d+6 && a.d>=position.d+6 && Math.abs(a.x-position.x)<9 &&
+            a.stun<=0 && (a.mind?.pressure??0)<=.42)
+          if(pushed){
+            this.lineHeld=this.relay?18:24
+            this.noticeFor(this.relay?'Rifles through · Reach the wounded':'First line clear · Move up with the rifles')
+          }
+        }
         if(this.clock>=(this.nextPush??0)){
           const patrol=this.alive.filter(a=>a!==t.runner && distance(a,position)<27)
           if(patrol.length){
@@ -963,14 +999,6 @@ export class Mountains extends Chapter {
       this.raiseSmoke(register)
       if(!this.rosterSaved && stage===5) this.noticeFor('The register burned · Bring the wounded home')
     }
-    if(stage===5 && t.runner.hp && !this.signal){
-      if(!this.runnerStarted && distance(p,draw)<40){
-        this.runnerStarted=true
-        t.runner.waypoint=null
-        this.emit('patrol',t.runner)
-      }
-      if(this.runnerStarted && distance(t.runner,bridge)<2) this.signalCrossing()
-    }
     if(stage===7){
       const last=this.evacuating.slice(9)
       if(this.counterattack==='pincer' && this.clock>=this.reserveAt){
@@ -1010,6 +1038,11 @@ export class Mountains extends Chapter {
     if(stage===8 && !this.leeStranded && !t.lee.down && distance(p,camp)<6){
       if(distance(camp,t.lee)<5 && distance(camp,t.mentor)<8) this.aftermath()
     }
+    if(stage===9 && !t.mentor.dest){
+      const turn=bearing(t.mentor,t.lee)-t.mentor.yaw
+      t.mentor.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*3))
+    }
+    if(stage===9 && this.complete && !input.still) kneelBeside(this,dt)
     if(stage===9 && this.complete && !this.queue.length) this.done=true
   }
   searchFinished(){

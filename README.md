@@ -58,7 +58,7 @@ In a firefight, press H to hold, V to advance, Z to request covering fire or X t
 
 Use F to advance dialogue or hold it to skip an exchange. Pause with P or Escape. Settings includes field of view, toggle aim, mouse sensitivity and subtitle language.
 
-**Story** reduces incoming damage and gives you more time for rescues. **Resistance** is the default. **Veteran** shortens enemy reaction times, delays recovery and limits your starting rifle reserves in the valley. Covering fire recharges in 12, 21 or 32 seconds respectively.
+**Story** reduces incoming damage and gives you more time for rescues. **Resistance** is the default and tightens aim assistance as you raise the sights. **Veteran** removes aim assistance at full aim, shortens enemy reaction times, delays recovery and limits your starting rifle reserves in the valley. Covering fire recharges in 12, 21 or 32 seconds respectively.
 
 From the Manchurian camp onward, press Q to switch between rifle and pistol, even during a reload. With one round left, the ammo display shows how many rounds the other weapon has ready. A direct pistol hit to the head can stop a soldier in one shot. Two body hits do the same.
 
@@ -66,13 +66,13 @@ Hold C facing a low crate to duck behind it. Keep C held and aim with right mous
 
 Move with WASD and hold Shift to sprint. Press Space to jump or vault a low fence or single crate. In The Broken Line and The Rear Guard, the F prompt shows how many opponents remain. Press F to start the next wave early and refill focus. Any remaining opponents stay in the fight. The victory screen shows your time and result for each leg.
 
-At breakfast, press E to eat. You can look around the table and press E again when Eun-ji speaks to offer Mother some rice. Jun-seo shares it himself if you wait. Meet Eun-ji outside, press E to race her and sprint toward Father. Face the loose rail and hold E to tie it. At the chalkboard, follow the gold strokes with S and D or hold E for help. You can keep walking during ordinary conversations. Tap F for the next line or hold F to skip the exchange. In the procession, hold left mouse near the three marked marchers to signal them to turn back.
+At breakfast, press E to eat. You can look around the table and press E again when Eun-ji speaks to offer Mother some rice. Jun-seo shares it himself if you wait. Meet Eun-ji outside, press E to race her and sprint toward Father. Face the loose rail and hold E to tie it. At the chalkboard, follow the gold strokes with S and D or hold E for help. You can keep walking during ordinary conversations. Once the fence is tied, press E near Eun-ji to take her hand and E again to let go. Tag one of the children in the lane with E, then stay out of reach for eight seconds or run clear of the lane. Tap F for the next line or hold F to skip the exchange. In the procession, hold left mouse near the three marked marchers to signal them to turn back.
 
 In campaign battles, press G when prompted to bring in the next wave early and refill focus. Surviving enemies stay in the fight. If you have squadmates, they give you five seconds of covering fire.
 
 Hold C close to a low crate to duck and hold right mouse to peek. Watch for **Exposed** when an enemy can still see you. Moving closer to the planks and away from the ends can hide your head and shoulders. A soldier approaching the crate can see farther over it. Keep holding fire during a vault to shoot when you land.
 
-Press E to pass a copy to each merchant in gold. If police can see you, hold C during the exchange to keep it low. An obvious handoff draws police to the stall and prevents the sellers from distracting the sentry until the search ends. The people you reach join the procession. Hold the left mouse button during the march to raise the Taegeukgi. When the crackdown starts, watch the danger indicator and get out of the line of fire.
+Press E to pass a copy to each merchant in gold. If police can see you, hold C during the exchange to keep it low. An obvious handoff draws police to the stall and prevents the sellers from distracting the sentry until the search ends. The people you reach join the procession. Hold the left mouse button during the march to raise the Taegeukgi. Press E near Min-jae to hold his sleeve and he leads you through the crowd while you signal with your other hand. Walk away or press E to let go. When the crackdown starts, watch the danger indicator and get out of the line of fire. Two marchers fall in the road. Hold E beside each one to pull them up. The police hesitate for a moment and the woman goes to sit with the printer. When an officer takes hold of Min-jae, hold E to keep your grip.
 
 At supper with the resistance, press 1 or 2 to send a courier. Your choice changes what you learn in the mountains and what Jun-seo says by the fire. In the mountain battles, look for the campfire crossing and a wounded fighter. Completing either optional objective cancels the remaining waves in that encounter.
 
@@ -84,7 +84,9 @@ In Chapter IV, intercept the runner before he calls in two patrols. Reach his pa
 
 In **Chapter V · The Mountains Remember**, press M for the valley map. Pick a route through the ridge, village or ford, then choose who to reach first. The scout brings rifles, the farmhouse supplies dressings and cartridges, and the ferrymen show you a shortcut. Look for the register before the aid post burns. The two isolated pairs can leave in either order.
 
-Shoot the timber braces three times or hold E at the roadblock. Suppress the patrols to get the column across. Question marks on the map mark missing groups. Hold E nearby to rally them or head back to camp to end the search. Bind Dong-wook’s wound and stay within 12 metres to help him keep moving. The next chapter remembers who reached shelter and whether you saved the register.
+At each crossing, hold within 9 metres of the marker or aim north and press V to send the squad ahead. Suppress the patrol until a rifleman moves 6 metres beyond the marker to open the route early. At a rescue, take the patrol post marked on the map to clear the way faster.
+
+Shoot the timber braces three times or hold E at the roadblock. Cover the wounded or flank the east bank and hold E behind the log wall to cut off reinforcements. Question marks on the map mark missing groups. Hold E nearby to rally them or head back to camp to end the search. Bind Dong-wook’s wound and stay within 12 metres to help him keep moving. The next chapter remembers who reached shelter and whether you saved the register.
 
 At the lanterns in Chapter VI, move between the west and east courtyards. Hit a soldier from the marked side to send each family across early and refill focus. Get all three families through early to avoid the last wave.
 

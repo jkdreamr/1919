@@ -416,13 +416,15 @@ function event(name,a,b){
   view.effect(name,a,b)
   if(name==='blood'||name==='nightfall') return
   const p=game?.p
-  const pan=p&&a?Math.sin(bearing(p,a)-p.yaw):0
-  const gain=p&&a?clamp(12/(distance(p,a)+3),.24,1):1
+  const pan=p&&a&&a!==p?Math.sin(bearing(p,a)-p.yaw):0
+  const metres=p&&a?distance(p,a):0
+  const gain=clamp(12/(metres+3),.24,1)
   // The arrest impact lands on the first syllable of the officer's order.
   const arrest=name==='hurt' && !a && game?.objective?.event==='arrest'
   const effect=name==='impact' && b?.surface?'impact-'+b.surface:name
   const openBolt=game?.kind==='long' && game.ammo.long===0
-  sound.play(effect,pan,arrest?.22:gain,openBolt)
+  const flight=name==='nearMiss' && b?distance(a,b)/720:b?.flight??0
+  sound.play(effect,pan,arrest?.22:gain,openBolt,metres,flight)
   if(name==='fall'&&Math.random()<.18) sound.play('call',pan,.24*gain)
 }
 function formatTime(t){
@@ -430,11 +432,22 @@ function formatTime(t){
 }
 // Compile the opening view behind the chapter card. Dialogue, movement
 // and scored time start together on the first playable frame.
-let firstDraw
+let firstDraw,openingFence,submittedAt
+function openingPending(){
+  if(!openingFence) return false
+  const gl=view.renderer.getContext()
+  // Poll once per animation frame without stalling input or the browser.
+  if(performance.now()-submittedAt<1200 && gl.clientWaitSync(openingFence,0,0)===gl.TIMEOUT_EXPIRED) return true
+  gl.deleteSync(openingFence)
+  openingFence=null
+  return false
+}
 function market(afterRaid=false){
   start(0,{stage:5,pose:[0,38.5,-.49,0]},[],undefined,afterRaid)
 }
 function prepareScene(){
+  if(openingFence) view.renderer.getContext().deleteSync(openingFence)
+  openingFence=null
   firstDraw=false
   let place='Loading',title=game.chapter.name,brief=''
   if(game.opening && !game.stage){
@@ -787,7 +800,7 @@ function hud(dt){
   if(game.front===raid){
     task=game.objectiveTitle
     hint=game.hint
-    if(game.stage===5 && !game.resolved) countdown=(game.signalAt-game.clock)/game.signalWindow
+    if(game.stage===5 && !game.resolved) countdown=Math.max(0,game.signalAt-game.clock)/game.signalWindow
   }else if(game.front===breakthrough){
     const needed=game.hitsNeeded
     task=needed?'Land '+needed+(needed===1?' more hit':' hits'):'Sprint to the flag'
@@ -918,6 +931,7 @@ function hud(dt){
     hint=game.invited.size===2?'Both merchants came to march with you':'The '+(game.invited.has('cloth')?'cloth':'rice')+' seller came to march with you'
   }
   hint=showBearers()||hint
+  if(!waiting && !game.pursuit && !(game.resultUntil>game.clock) && game.company?.hint) hint=game.company.hint
   if(game.lesson){
     task=game.lesson.finale?'Teach Mi-na to write her name':'Write Mi-ja’s name with Eun-ji'
     const key=game.lesson.next
@@ -996,7 +1010,7 @@ function hud(dt){
   hudText('heading',game.mountain && game.stage===9?'':heading)
   const actions={meal:game.index===0?'Eat breakfast':'Look at the bowls',walk:'Race Eun-ji',
     fence:'Tie the fence',aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
-    gate:'Leave the village',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
+    gate:'Leave the village',arrest:'Go to Min-jae',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
   const prompt=actions[step.event]||step.title
   let action=game.near&&!waiting&&!step.approach?(game.holdDuration?'Hold E':'E')+'  ·  '+prompt:''
   if(game.canShare) action='E  ·  Share your rice with Mother'
@@ -1005,6 +1019,8 @@ function hud(dt){
     if(game.unfoldAt==null) action='E  ·  Open the packet'
     else if(game.clock-game.unfoldAt>=.8) action='E  ·  Rejoin the fight'
   }
+  const contact=game.company?.offer
+  if(!action && contact) action=(contact.hold?'Hold E':'E')+'  ·  '+contact.label
   $('advance').hidden=!!game.front || game.fighting || !!game.lesson || !!game.choosing ||
     !(game.queue.length || game.complete && game.wait>0)
   const recipient=game.recipient
@@ -1040,7 +1056,7 @@ function hud(dt){
       actionNode.replaceChildren(badge,' '+instruction)
     }else actionNode.textContent=action
   }
-  const progress=game.signalTime||game.helpTime||(game.hold?game.hold/game.holdDuration:0)
+  const progress=game.signalTime||game.helpTime||game.company?.progress||(game.hold?game.hold/game.holdDuration:0)
   $('progress').hidden=!progress
   if(progress) $('progress').style.transform='translateX(-50%) scaleX('+progress+')'
   const armed=['long','short'].includes(game.kind)
@@ -1192,6 +1208,7 @@ window.addEventListener('resize',()=>view.resize())
 let graphicsLost=false
 let ready=false
 canvas.addEventListener('webglcontextlost',()=>{
+  openingFence=null
   graphicsLost=true
   menu.inert=true
   pause()
@@ -1220,11 +1237,15 @@ function frame(now){
       const ready=elapsed>0 && view.prepareCast(game)
       if(ready && !waiting){
         view.drawOpening(game,time)
+        const gl=view.renderer.getContext()
+        openingFence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+        submittedAt=performance.now()
         firstDraw=true
       }
       elapsed+=dt
       return requestAnimationFrame(frame)
     }
+    if(openingPending()) return requestAnimationFrame(frame)
     screen('play')
     dt=0
   }

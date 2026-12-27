@@ -83,17 +83,18 @@ export class Field {
   ray(x,d,y,vx,vd,vy,max=100,pad=0,impact) {
     if(this.elevation && !pad){
       y+=this.elevation(x,d)
+      const surface=impact && this.shotSurface || this.elevation
       const increment=1/Math.max(.001,Math.hypot(vx,vd))
       for(let t=Math.min(increment,max);t>0;t=Math.min(t+increment,max)){
-        if(y+vy*t<this.elevation(x+vx*t,d+vd*t)){
+        if(y+vy*t<surface(x+vx*t,d+vd*t)){
           let lo=Math.max(0,t-increment),hi=t
           for(let i=0;i<6;i++){
             const mid=(lo+hi)/2
-            if(y+vy*mid<this.elevation(x+vx*mid,d+vd*mid)) hi=mid
+            if(y+vy*mid<surface(x+vx*mid,d+vd*mid)) hi=mid
             else lo=mid
           }
           max=hi
-          if(impact) impact.surface='soil'
+          if(impact) impact.surface=this.groundMaterial?.(x+vx*hi,d+vd*hi)??'soil'
           break
         }
         if(t>=max) break

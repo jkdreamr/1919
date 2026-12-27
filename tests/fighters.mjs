@@ -3,6 +3,20 @@ import {Battle} from '../src/battle.js'
 import {distance,Field,rifleHeight} from '../src/field.js'
 
 const dt=1/60
+{
+  const field=new Field()
+  const battle=new Battle(field,4,()=>{})
+  const guard=battle.add('enemy',.77,10,-1)
+  battle.ai(guard,dt)
+  const wall=field.block(.4,10,.15,2)
+  battle.fire()
+  assert.equal(guard.mind.pressure,0)
+  wall.destroyed=true
+  battle.p.cooldown=0
+  battle.fire()
+  assert.ok(guard.mind.pressure>.42)
+  assert.equal(guard.hp,100)
+}
 function ready(field=new Field()){
   const events=[]
   const game=new Battle(field,4,(...args)=>events.push(args))
@@ -109,7 +123,6 @@ for(const hz of [24,60,120]){
     a.cooldown=8
     a.yaw=a===scout?Math.PI:0
   }
-  game.report={x:0,d:0}
   advance(game,.16)
   assert.equal(scout.target,game.p)
   assert.equal(near.target,null)
@@ -128,10 +141,11 @@ for(const hz of [24,60,120]){
   const game=new Battle(field,4,()=>{})
   const guard=game.add('enemy',0,10,-1)
   guard.yaw=0
-  game.p.shotAt=0
+  game.fire()
+  game.p.x=2.6
   advance(game,.1)
   const sound={...guard.mind.sound}
-  assert.ok(distance(sound,game.p)<1.5)
+  assert.ok(distance(sound,{x:0,d:0})<1.5)
   assert.equal(guard.target,null)
   game.p.x=2
   advance(game,.45)

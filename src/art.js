@@ -2512,19 +2512,27 @@ export class Art {
     const sunlight=this.index===5?.86+.3*Math.sin(clock*.11+.6)+.12*Math.sin(clock*.047):1
     this.sun.intensity=looks[this.index][6]*(1-.28*this.wetness.value)*sunlight
     Object.assign(this.scene.userData.air,{clock:t,evening,sunlight:sunlight*(1-.3*this.wetness.value)})
-    const range=[57,94,120,150][this.quality]
-    const near=[18,31,45,58][this.quality]
-    for(const plate of this.signs){
-      plate.visible=Math.hypot(p.x-plate.position.x,p.d+plate.position.z)<near+11
-    }
     if(this.blades) this.blades.visible=Math.abs(p.x)<40 && p.d>-45 && p.d<120 && (this.quality>0||p.d>2)
-    const trimRange=[16,22,28,36][this.quality]
-    for(const {x,d,detail,trim,group,lod} of this.tiles){
-      const dist=(x-p.x)**2+(d-p.d)**2
-      group.visible=dist<(trim?trimRange:detail?near:range)**2
-      if(group.visible && lod.length){
-        const close=dist<([39,39,46,62][this.quality])**2
-        for(const item of lod) item.mesh.geometry=close?item.near:item.far
+    // District visibility depends only on position and quality. Revisit
+    // the static tiles once per step instead of on every camera turn.
+    if(this.tileQuality!==this.quality || (p.x-this.tileX)**2+(p.d-this.tileD)**2>.16){
+      this.tileX=p.x
+      this.tileD=p.d
+      this.tileQuality=this.quality
+      const range=[57,94,120,150][this.quality]
+      const near=[18,31,45,58][this.quality]
+      const trimRange=[16,22,28,36][this.quality]
+      const treeRange=[39,39,46,62][this.quality]
+      for(const plate of this.signs){
+        plate.visible=Math.hypot(p.x-plate.position.x,p.d+plate.position.z)<near+11
+      }
+      for(const {x,d,detail,trim,group,lod} of this.tiles){
+        const dist=(x-p.x)**2+(d-p.d)**2
+        group.visible=dist<(trim?trimRange:detail?near:range)**2
+        if(group.visible && lod.length){
+          const close=dist<treeRange**2
+          for(const item of lod) item.mesh.geometry=close?item.near:item.far
+        }
       }
     }
     this.sky?.position.set(p.x,p.y,-p.d)

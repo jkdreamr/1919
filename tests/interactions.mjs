@@ -443,6 +443,12 @@ for(const hz of [24,60,120]){
   }
   Object.assign(defense.p,{x:-1,d:70})
   defense.interact()
+  const startY=defense.p.y
+  for(let i=0;i<hz/2;i++) defense.update(1/hz,idle)
+  assert.ok(defense.p.y>1.04 && defense.p.y<startY)
+  for(let i=0;i<hz/2;i++) defense.update(1/hz,idle)
+  assert.equal(defense.p.y,1.04)
+  assert.equal(woman.partner,child)
   defense.skipExchange()
   assert.ok(defense.lesson.finale)
   for(const key of 'SDDSSSD') defense.trace(key)

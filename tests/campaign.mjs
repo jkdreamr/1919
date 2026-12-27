@@ -1185,7 +1185,7 @@ for(const hz of [24,60,120]){
   const guard=game.add('enemy',0,8,-1)
   guard.yaw=0
   guard.cooldown=0
-  game.report={x:0,d:14}
+  guard.rally={x:0,d:14}
   game.tick(1/hz,idle)
   assert.equal(guard.target,null)
   const crossing=game.add('man',0,4)

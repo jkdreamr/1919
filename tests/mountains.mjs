@@ -7,6 +7,14 @@ const field=build(5,null,'mountains')
 const {places,supplies}=field.scenery
 const at=([x,d])=>({x,d})
 
+for(const [x,d,surface] of [[30,75,'water'],[deck.x,deck.d,'wood'],[-30,37,'soil']]){
+  const impact={}
+  const drop=field.ray(x,d,1.57,0,0,-1,5,0,impact)
+  assert.equal(impact.surface,surface)
+  const expected=surface==='water'?mountainHeight(x,d)+1.57-waterHeight(d):1.57
+  assert.ok(Math.abs(drop-expected)<.08)
+}
+
 // The original pass and the camp barricades keep their own maps.
 for(const layout of [undefined,false,true]){
   const pass=build(5,null,layout)

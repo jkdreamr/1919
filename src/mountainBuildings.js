@@ -334,7 +334,7 @@ export function buildings(art,plan){
   for(let k=0;k<9;k++) kit.box('paper',Math.cos(k*.7)*.86,1.13,Math.sin(k*.7)*.86,.09,.3,.01,0xd9d2c0,-k*.7+1.57)
 
   const surface=(map,colour,extra={})=>{
-    const m=new T.MeshStandardMaterial({map,normalMap:map.userData.relief,color:colour,roughness:.88,vertexColors:true,...extra})
+    const m=new T.MeshStandardMaterial({map,normalMap:map.userData.relief??null,color:colour,roughness:.88,vertexColors:true,...extra})
     m.normalScale.setScalar(1.15)
     m.onBeforeCompile=shader=>{
       shader.uniforms.weathering={value:art.tex.weathering};shader.uniforms.wetness=art.wetness

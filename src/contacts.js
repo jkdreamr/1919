@@ -44,17 +44,19 @@ function audible(game,a,b,range){
   const {clock,p}=game
   const m=a.mind
   const shot=clock-b.shotAt<.58
+  const origin=shot && b.shotOrigin || b
+  if(shot) range=distance(a,origin)
   const movement=b===p?b.speed*(1-b.crouch*.92):b.walk*2
   const radius=shot?38:movement*1.65
   if(range>radius || !shot && clock<m.footstepAt) return false
-  if(range>radius*.54 && !game.field.visible(a,b,1.55,1.4)) return false
+  if(range>radius*.54 && !game.field.visible(a,origin,1.55,1.4)) return false
   // A gunshot is one clue. It cannot follow the shooter around a wall.
   if(shot && b.shotAt<=m.heardAt) return false
   if(!shot && m.alertUntil>clock+1.4) return false
   if(shot) m.heardAt=b.shotAt
   else m.footstepAt=clock+.72
   const error=range*(shot?.075:.16)
-  m.sound=point(b.x+error*(2*m.roll()-1),b.d+error*(2*m.roll()-1))
+  m.sound=point(origin.x+error*(2*m.roll()-1),origin.d+error*(2*m.roll()-1))
   m.alertUntil=clock+(shot?3.8:1.5)
   return true
 }
@@ -83,11 +85,11 @@ export function observe(game,a){
   function consider(b){
     if(!b.hp || b.hidden || b.side!==-a.side) return
     const range=distance(a,b)
-    if(range>38) return
     const ordered=game.ordered===b && m.ordered===b || a.command?.target===b && a.command.until>clock
     const following=b===a.target || ordered
     const heard=!following && audible(game,a,b,range)
-    const alerted=heard || clock<m.alertUntil && distance(b,m.sound)<4
+    if(range>38) return
+    const alerted=(heard || clock<m.alertUntil) && distance(b,m.sound)<4
     const facing=Math.cos(bearing(a,b)-a.yaw)
     if(!following && !alerted && facing<m.peripheral && range>1.6) return
     const quiet=b===p && p.crouch>.65 && p.speed<2

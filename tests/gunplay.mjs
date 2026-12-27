@@ -4,14 +4,73 @@ import {Vector3} from 'three'
 import {Battle} from '../src/battle.js'
 import {Field} from '../src/field.js'
 import {prepareHands} from '../src/handMesh.js'
-import {hands} from '../src/cast.js'
+import {actor,distantActor,hands} from '../src/cast.js'
 import {rifleSight,pistolSight} from '../src/heldWeapons.js'
 import {View} from '../src/view.js'
 
 const idle={right:0,forward:0}
 const makeBattle=()=>new Battle(new Field(),4,()=>{})
+for(const kind of ['long','short']){
+  const events=[]
+  const battle=new Battle(new Field(),4,(...args)=>events.push(args))
+  battle.difficulty='veteran'
+  battle.kind=kind
+  battle.p.aim=1
+  const soldier=battle.add('enemy',.25,24,-1)
+  battle.p.pitch=Math.atan2(1.22-battle.p.y,24)
+  battle.fire()
+  assert.equal(soldier.hp,100,'Sights clear of the sleeve must miss')
+  soldier.x=0
+  battle.p.cooldown=0
+  battle.fire()
+  assert.ok(soldier.hp<100)
+  const flight=events.find(([name])=>name==='hit')[2].flight
+  assert.ok(Math.abs(flight-Math.hypot(24,.35)/(kind==='long'?720:330))<1e-6)
+
+  const sighted=makeBattle()
+  sighted.kind=kind
+  sighted.difficulty='veteran'
+  const p=sighted.p
+  p.aim=1
+  p.breath=Math.PI/2
+  sighted.steadyAim(0,false)
+  const lift=p.sightLift
+  p.effort=1
+  sighted.steadyAim(0,false)
+  assert.ok(p.sightLift>lift && p.sightDrift>0)
+  const target=sighted.add('enemy',0,60,-1)
+  target.headOffset={x:.18,y:1.61,d:0}
+  p.pitch=Math.atan2(1.61-p.y,60)-p.sightLift
+  p.yaw=Math.atan2(.18,60)-p.sightDrift
+  const ally=sighted.add('ally',.09,30,1)
+  sighted.fire()
+  assert.equal(sighted.shots,0)
+  ally.x=2
+  const cover=sighted.field.block(0,30,3,1,2)
+  sighted.fire()
+  assert.equal(target.hp,100)
+  cover.destroyed=true
+  p.cooldown=0
+  sighted.fire()
+  assert.equal(target.hp,0,'A shot through the moving sights meets the posed head')
+  sighted.steadyAim(0,true)
+  assert.ok(!p.sightDrift && !p.sightLift)
+}
 for(const hz of [24,60,120]){
   for(const kind of ['long','short']){
+    let raised
+    const sprint=new Battle(new Field(),4,name=>{
+      if(name==='shot'||name==='pistol') raised=sprint.p.sprint
+    })
+    sprint.kind=kind
+    const running={forward:1,right:0,run:true}
+    for(let i=0;i<hz;i++) sprint.tick(1/hz,running)
+    sprint.trigger()
+    assert.equal(sprint.shots,0)
+    for(let i=0;i<hz*.15;i++) sprint.tick(1/hz,running)
+    assert.equal(sprint.shots,1)
+    assert.ok(raised<=.2)
+    assert.ok(sprint.p.sprint>raised)
     const game=makeBattle()
     game.kind=kind
     game.p.pitch=.12
@@ -34,6 +93,18 @@ for(const hz of [24,60,120]){
 }
 
 prepareHands(readFileSync(new URL('../public/hands.bin',import.meta.url)).buffer)
+for(const rig of [actor('enemy',9),distantActor('enemy',9)]){
+  rig.rotation.y=Math.PI
+  for(const slope of [-.26,.26]){
+    for(let i=0;i<=32;i++){
+      rig.userData.pose({time:i/60,pace:0,aim:1,riflePitch:slope,rifleYaw:-.15,fire:Number(i===32)})
+    }
+    rig.updateMatrixWorld(true)
+    const bore=new Vector3(0,0,-1).transformDirection(rig.userData.tip.matrixWorld)
+    assert.ok(Math.abs(Math.asin(bore.y)-slope)<.035)
+    assert.ok(Math.abs(Math.atan2(bore.x,-bore.z)-.15)<.035)
+  }
+}
 const rifle=hands('long'),pistol=hands('short')
 for(const [root,height,rear,front] of [[rifle,rifleSight,.207,.645],[pistol,pistolSight,.102,.304]]){
   const item=root.userData.tip.parent
