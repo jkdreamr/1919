@@ -617,7 +617,7 @@ function start(index,save,invited,destination,afterRaid=false){
   }
   // In-progress saves made on the old pass retain their original geography.
   const mountain=index===5 && (!save || save.mountain)
-  const field=view.load(index,mountain?'mountains':false)
+  const field=view.load(index,mountain?'mountains':index===6?'settlement':false)
   if(field.scenery?.ready){
     field.scenery.loading=true
     const finish=()=>{field.scenery.loading=false}

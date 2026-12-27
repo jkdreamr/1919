@@ -8,6 +8,7 @@ import {mountainArt} from './mountainArt.js'
 import {multitude} from './multitude.js'
 import {prisonDoors,prisonYard,yardLamps} from './prisonYard.js'
 import {familyYard,declarations} from './keepsakes.js'
+import {settlement} from './settlement.js'
 import {countryside,halfSize,coveredRoof,marketStand,doorstep} from './districts.js'
 
 export const alarmBell=point(-4.8,57)
@@ -47,6 +48,7 @@ export function build(index, art, barricades=false) {
     if(art) mountainArt(art,battlefield.scenery)
     return battlefield
   }
+  if(index===6 && barricades==='settlement') return settlement(art)
   const prison=index===2, home=index===0||index===3, street=index===1
   const burnt=index===3||index===6, forest=index===4||index===5
   const field=prison?new Field(23,95):new Field(halfSize,32+halfSize,32-halfSize)
