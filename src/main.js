@@ -836,6 +836,16 @@ function hud(dt){
     black.style.opacity=clamp((.75-Math.abs(age-.75))/.5,0,1)
     if(age>=1.5) game.duskAt=null
   }
+  if(game.curtain){
+    const {from,opens,title}=game.curtain,black=$('black')
+    const closed=opens==null || game.clock<opens
+    black.style.transition='none'
+    black.style.opacity=clamp(closed?(game.clock-from)/.7:1-(game.clock-opens)/.9,0,1)
+    black.textContent=title??''
+  }else if($('black').textContent){
+    $('black').textContent=''
+    $('black').style.opacity=0
+  }
   const companion=game.refuge?game.tags.elder:game.tags.daughter
   const patrol=game.rearPatrol?.filter(a=>a.hp)
   const lookout=patrol?.find(a=>game.field.visible(p,a,p.y,1.3))||patrol?.[0]
@@ -1000,10 +1010,10 @@ function hud(dt){
   }
   if(game.company?.offer?.kind==='lift') hint='Optional · Help a fallen marcher to delay the next volley'
   if(game.lesson){
-    task=game.lesson.finale?'Teach Mi-na to write her name':'Write Mi-ja’s name with Eun-ji'
+    task=game.lesson.title??(game.lesson.finale?'Teach Mi-na to write her name':'Write Mi-ja’s name with Eun-ji')
     const key=game.lesson.next
     hint=key?(key==='D'?'D  →':'S  ↓')+'   ·   Trace the gold stroke   ·   Hold E for help':
-      (game.lesson.finale?'미나  ·  Mi-na':'미자  ·  Mi-ja')
+      game.lesson.name??(game.lesson.finale?'미나  ·  Mi-na':'미자  ·  Mi-ja')
   }
   if(game.mountain){
     task=game.complete?'':step.title
@@ -1056,6 +1066,8 @@ function hud(dt){
       marker.style.left=clamp(50+pos.x*50,13,87)+'%'
       marker.style.top=clamp(50-pos.y*50,26,39)+'%'
       marker.dataset.label=label+' · '+Math.max(1,Math.round(distance(p,target)))+' m'
+      // Close enough to look them in the face. Get out of the way.
+      if(distance(p,target)<3.2 && Math.abs(angle)<.7) marker.hidden=true
     }
     if(game.front===raid){
       heading=(game.stage+1)+' / '+raid.steps.length

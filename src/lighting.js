@@ -14,7 +14,9 @@ const air=[
   {haze:[.007,.17,14,.6],tint:[.5,.58,.62],glow:[1.05,.82,.52],beam:[1.,.78,.47],rays:.27},
   {haze:[.0098,.13,13,.74],tint:[.42,.455,.465],glow:[.95,.82,.64],beam:[1.,.88,.68],rays:.25},
   {haze:[.012,.23,8,.66],tint:[.19,.197,.212],glow:[.42,.34,.31],beam:[.6,.5,.44],rays:.07},
-  {haze:[.012,.2,8,.6],tint:[.075,.085,.12],glow:[.3,.16,.095],beam:[.5,.28,.18],rays:.05}
+  {haze:[.012,.2,8,.6],tint:[.075,.085,.12],glow:[.3,.16,.095],beam:[.5,.28,.18],rays:.05},
+  {haze:[.009,.2,12,.5],tint:[.02,.028,.046],glow:[.075,.1,.16],beam:[.34,.46,.75],rays:.2},
+  {haze:[.012,.2,12,.62],tint:[.15,.17,.225],glow:[.6,.29,.2],beam:[.9,.5,.32],rays:.12}
 ]
 
 const fullscreen=`
@@ -374,15 +376,22 @@ export function lighting(renderer,camera){
     beamTint:{value:new T.Vector3()}
   }
   let last=-1,lastClock=0,guarded=null
-  // Later passes only ever see one of the two air settings at a time.
-  function setAir(index,evening){
-    const {haze,tint,glow,beam,rays}=air[evening?7:index]
-    uniforms.haze.value.fromArray(haze)
-    uniforms.hazeTint.value.fromArray(tint)
-    uniforms.hazeGlow.value.fromArray(glow)
-    uniforms.beamTint.value.fromArray(beam)
-    uniforms.rayPower.value=rays
-    uniforms.chapter.value=evening?7:index
+  // Every pass sees one air at a time. Dusk and dawn arrive by degrees, so
+  // the haze follows them while the grade changes over halfway.
+  const lit=new T.Vector3(),thick=new T.Vector4()
+  function setAir(index,{look=index,night=0,dawn=0}){
+    const day=air[look===7?7:index]
+    const blend=(target,name,v)=>{
+      target.fromArray(day[name])
+      if(night) target.lerp(v.fromArray(air[8][name]),night)
+      if(dawn) target.lerp(v.fromArray(air[9][name]),dawn)
+    }
+    blend(uniforms.haze.value,'haze',thick)
+    blend(uniforms.hazeTint.value,'tint',lit)
+    blend(uniforms.hazeGlow.value,'glow',lit)
+    blend(uniforms.beamTint.value,'beam',lit)
+    uniforms.rayPower.value=day.rays+(air[8].rays-day.rays)*night+(air[9].rays-day.rays)*dawn
+    uniforms.chapter.value=look
   }
   const visibility=new FullScreenQuad(new T.ShaderMaterial({
     depthTest:false,depthWrite:false,toneMapped:false,uniforms,
@@ -652,8 +661,8 @@ export function lighting(renderer,camera){
       renderer.setRenderTarget(target)
       renderer.clear()
       renderer.render(scene,camera)
-      const {clock=0,evening=false,sunlight=1}=scene.userData.air||{}
-      setAir(index,evening)
+      const {clock=0,sunlight=1}=scene.userData.air||{}
+      setAir(index,scene.userData.air||{})
       uniforms.clock.value=clock
       uniforms.sunPower.value=sunlight
       uniforms.sunWorld.value.subVectors(sun.position,sun.target.position).normalize()

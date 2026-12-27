@@ -10,6 +10,7 @@ import {campFinishes} from './camp.js'
 import {ashfall} from './ashfall.js'
 import {dampMasonry,shaftCards,sharedFloorLight} from './moonlight.js'
 import {skyProbes} from './skyProbes.js'
+import {daylight} from './tone.js'
 
 export const looks=[
   // zenith, horizon, mist, ground, sun, sky light, sun strength, density
@@ -21,6 +22,7 @@ export const looks=[
   ['#3b5065','#c7cfcb',0x94a6a8,0x847e72,0xffe1c1,0xdbe3ef,2.15,.023],
   ['#333846','#9b9892',0x838483,0x514d48,0xd0c5bc,0xc5cce2,.83,.037]
 ]
+const tone=new T.Color()
 function canvas(w,h,draw){
   const c=document.createElement('canvas')
   c.width=w
@@ -51,14 +53,7 @@ function noise(seed,scale=1){
 }
 // Keep the dome in the scene even while its panorama is in flight. A flat
 // clear colour behind fully fogged scenery would outline every distant roof.
-// Later hours of the same day. light scales the sun and sky, and exposure
-// moves to the grade the last lesson was lit for.
-const hours={
-  dusk:{fog:0x626878,sun:0xffb482,light:1},
-  night:{fog:0x0b0e17,sun:0x8ea6d8,light:.13},
-  dawn:{fog:0x59637a,sun:0xc7cfe6,light:.36}
-}
-function sky(index,scene,evening,dim){
+function sky(index,scene,evening,night,dawn){
   const sphere=new T.SphereGeometry(175,96,48,Math.PI/2)
   const uv=sphere.attributes.uv
   for(let i=0;i<uv.count;i++) uv.setY(i,Math.max(0,2*uv.getY(i)-1))
@@ -77,11 +72,11 @@ function sky(index,scene,evening,dim){
   }
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
-      panorama,evening,dim,zenith:{value:scene.background},mist:{value:scene.fog.color}
+      panorama,evening,night,dawn,zenith:{value:scene.background},mist:{value:scene.fog.color}
     })
     shader.fragmentShader=`
       uniform vec3 zenith,mist;
-      uniform float panorama,dim;
+      uniform float panorama,night,dawn;
       uniform bool evening;
     `+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
@@ -94,7 +89,30 @@ function sky(index,scene,evening,dim){
         float glow=exp(-dot(offset,offset));
         skyColor*=vec3(.49,.55,.68);
         skyColor+=vec3(.24,.091,.035)*glow*smoothstep(.05,.22,height);
-        skyColor=mix(mist,skyColor*dim,smoothstep(.045,.17,height));
+        skyColor=mix(mist,skyColor,smoothstep(.045,.17,height));
+      }
+      if(night>0. || dawn>0.){
+        float cloud=dot(skyColor,vec3(.33));
+        vec3 dark=mix(vec3(.024,.034,.058),vec3(.004,.0075,.019),smoothstep(.02,.6,height));
+        dark+=vec3(.05,.07,.12)*pow(cloud,2.2)*.42;
+        // A gibbous moon stands where the key light comes from.
+        vec2 at=(vMapUv-vec2(.5,.262))*vec2(1.,.25)*96.;
+        float reach=length(at*vec2(1.,1.));
+        float disc=1.-smoothstep(.62,.7,reach);
+        dark+=vec3(.8,.86,.95)*disc*(.86+.2*sin(at.x*7.+at.y*3.)*sin(at.y*9.));
+        dark+=vec3(.11,.14,.2)*exp(-reach*.42)+vec3(.035,.045,.07)*exp(-reach*.09);
+        // Stars, thinned by cloud and by the glow around the moon.
+        vec2 grid=vMapUv*vec2(620.,150.);
+        vec2 cell=floor(grid);
+        vec3 roll=fract(sin(vec3(dot(cell,vec2(12.99,78.23)),dot(cell,vec2(39.35,11.13)),dot(cell,vec2(73.16,52.24))))*43758.55);
+        float star=step(.955,roll.x)*(1.-smoothstep(.05,.2+.1*roll.z,length(fract(grid)-.3-.4*roll.yz)));
+        dark+=vec3(.72,.8,1.)*star*(.25+.75*roll.y)*smoothstep(.1,.42,height)*(1.-smoothstep(.36,.75,cloud))*(1.-exp(-reach*.2));
+        skyColor=mix(skyColor,dark,smoothstep(.0,1.,night));
+        // First light comes up red behind the ridge before anything else has colour.
+        vec2 low=(vMapUv-vec2(.5,.06))*vec2(3.4,7.);
+        vec3 early=mix(vec3(.2,.235,.33),vec3(.075,.11,.2),smoothstep(.04,.6,height));
+        early+=vec3(.72,.27,.13)*exp(-dot(low,low))+early*cloud*.5;
+        skyColor=mix(skyColor,early,dawn);
       }
       diffuseColor.rgb=skyColor;
     `)
@@ -1374,7 +1392,10 @@ export class Art {
     this.signs=[]
     this.wind={value:0}
     this.evening={value:false}
-    this.dim={value:1}
+    // How dark it is, 0 to 1, and how far the next day has come.
+    this.night={value:0}
+    this.dawn={value:0}
+    this.fills=[]
     this.batches={}
     this.grass={positions:[],colors:[],indices:[]}
     this.bladeTint=new T.Color()
@@ -1549,18 +1570,20 @@ export class Art {
     floor.receiveShadow=true
     scene.add(floor)
     if(index!==2){
-      this.sky=sky(index,scene,this.evening,this.dim)
+      this.sky=sky(index,scene,this.evening,this.night,this.dawn)
       scene.add(this.sky)
       this.road()
     }
     // The clear-sky chapters have a cooler, more directional sky fill.
     // Keep warm reflected earth light on downward facing surfaces.
     const clear=index===0||index===1||index===4
-    scene.add(new T.HemisphereLight(ambient,index===2?0x4b3832:0x795c49,[.2,.26,.95,.44,.3,.3,.42][index]))
+    const dome=new T.HemisphereLight(ambient,index===2?0x4b3832:0x795c49,[.2,.26,.95,.44,.3,.3,.42][index])
+    scene.add(dome)
     const fill=new T.DirectionalLight(index===2?0xbdd1ec:0xe0edff,index===0?.34:index===2?.27:.39)
     if(clear) fill.position.set(6,4,2)
     else fill.position.set(3,3,5)
     scene.add(fill)
+    this.fills.push({light:dome,power:dome.intensity,moon:.62},{light:fill,power:fill.intensity,moon:.1})
     const light=new T.DirectionalLight(sun,strength)
     const altitude=[.38,.636,0,.17,.353,.405,.307][index]
     const angle=this.sky?.rotation.y
@@ -1588,11 +1611,12 @@ export class Art {
       const probe=new T.LightProbe(undefined,[.4,.52,0,.62,.58,.72,.56][index])
       probe.sh.fromArray(skyProbes[index])
       scene.add(probe)
+      this.fills.push({light:probe,power:probe.intensity,moon:.055})
     }
     // Low and the first-person hands read the chapter grade from here.
-    scene.userData.air={clock:0,evening:false,sunlight:1}
+    scene.userData.air={clock:0,look:index,evening:false,night:0,dawn:0,sunlight:1}
     scene.onBeforeRender=renderer=>{
-      renderer.toneMappingExposure=(this.evening.value?7:index)+.5
+      renderer.toneMappingExposure=scene.userData.air.look+.5
     }
   }
   road(){
@@ -1898,6 +1922,7 @@ export class Art {
     }
     paper.customProgramCacheKey=()=>'paper'+this.index
     paper.onBeforeCompile=shader=>{
+      shader.uniforms.dayLeft=daylight
       if(charred) shader.uniforms.firewear={value:this.tex.firewear}
       shader.vertexShader=streetExterior+'varying vec3 screen;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
         #include <uv_vertex>
@@ -1911,7 +1936,7 @@ export class Art {
           vBumpMapUv=vMapUv;
         #endif
       `)
-      shader.fragmentShader='varying vec3 screen; uniform sampler2D firewear;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      shader.fragmentShader='varying vec3 screen; uniform float dayLeft; uniform sampler2D firewear;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
         // An occasional patched pane and the shadow of a brace behind it.
         float stain=sin(screen.y*13.+screen.z*61.)*.31+sin(screen.x*25.+screen.z*12.)*.16;
         float shade=1.-smoothstep(.028,.113,abs(screen.y-screen.z*.41-screen.x*.33));
@@ -1920,7 +1945,7 @@ export class Art {
         float occlusion=mix(.67,1.,fade)*(.78+.22*screen.z)-.14*shade-.12*mend;
         // Transmitted daylight through the thin paper between the slats.
         float daylight=smoothstep(.23,.76,diffuseColor.r);
-        outgoingLight+=diffuseColor.rgb*daylight*${this.index===0?'.255':this.index===1?'.105':'.045'};
+        outgoingLight+=diffuseColor.rgb*dayLeft*daylight*${this.index===0?'.255':this.index===1?'.105':'.045'};
         ${charred?`
           // Hanji burns away before the heavier lattice and meeting stiles.
           // Keep an opaque, soot-dark backing at the existing collision plane.
@@ -1991,7 +2016,8 @@ export class Art {
           `}
         `)
         if(cloth) return
-        shader.fragmentShader=shader.fragmentShader
+        shader.uniforms.dayLeft=daylight
+        shader.fragmentShader='uniform float dayLeft;\n'+shader.fragmentShader
           .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')
           .replace('#include <map_fragment>',`
             #include <map_fragment>
@@ -2000,7 +2026,7 @@ export class Art {
           .replace('#include <opaque_fragment>',`
             float skyLight=${trailing?'vMapUv.y':'fract(vMapUv.y*2.)'};
             float transmission=pow(max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction)),4.);
-            outgoingLight+=diffuseColor.rgb*(.07+.15*skyLight+transmission*(.14+.39*skyLight));
+            outgoingLight+=diffuseColor.rgb*dayLeft*(.07+.15*skyLight+transmission*(.14+.39*skyLight));
             #include <opaque_fragment>
           `)
       }
@@ -2366,10 +2392,11 @@ export class Art {
     }
     const pane=new T.MeshPhongMaterial({map:this.tex.grain,specular:0x55585c,shininess:86})
     pane.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      shader.uniforms.dayLeft=daylight
+      shader.fragmentShader='uniform float dayLeft;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
         float highlight=smoothstep(-.15,.49,ray.y+.28*vMapUv.y-.13);
-        outgoingLight+=vec3(.069,.086,.108)*highlight;
+        outgoingLight+=vec3(.069,.086,.108)*highlight*dayLeft;
         #include <opaque_fragment>
       `)
     }
@@ -2404,7 +2431,10 @@ export class Art {
       blossom,oldBlossom:blossom,oldPine:pine,oldPineBark:bark,
       shade,furrow:bed,gravel:chips,water,linen:fabric,leaves,pine,bowl,bark,pineBark:bark,oldBark:bark,oldLeaves:leaves,timber,plaster,granite,cobble:granite
     }
-    if(this.index===4) campFinishes(geometries,surfaces,this.tex)
+    if(this.index===4){
+      campFinishes(geometries,surfaces,this.tex)
+      for(const type of ['leaves','oldLeaves']) if(surfaces[type]) surfaces[type].userData.leaf=true
+    }
     // Thin details already sit on a casting roof, façade or piece of furniture.
     const sheltered=new Set([paper,pane,paint,fruit,rice,broth,kimchi,porcelain,brass,fish,quilt,bowl,slate,herb,scroll,woven])
     if(this.index===2){
@@ -2508,32 +2538,41 @@ export class Art {
   get skyReady(){
     return !this.sky || !!this.sky.material.map.image
   }
-  setHour(hour){
-    const look=hours[hour]
-    this.hour=hour
-    this.evening.value=!!look
-    this.dim.value=look?.light??1
-    this.scene.fog.color.setHex(look?look.fog:looks[this.index][2])
-    this.sun.color.setHex(look?look.sun:looks[this.index][4])
-    this.ambient??=[]
-    if(!this.ambient.length) this.scene.traverse(light=>{
-      if(light.isLight && light!==this.sun && !light.isPointLight) this.ambient.push([light,light.intensity])
-    })
-    for(const [light,strength] of this.ambient) light.intensity=strength*this.dim.value
-    if(this.bounce) this.bounce.intensity=hour==='night'||hour==='dawn'?0:11.5
-    this.brightness??=this.scene.environmentIntensity
-    this.scene.environmentIntensity=this.brightness*this.dim.value
+  // Dusk comes on slowly enough to be noticed late. A cut or a reload snaps.
+  darken(night,dawn,dt){
+    const step=this.dated?dt*.03:2
+    const to=(uniform,target)=>{uniform.value+=T.MathUtils.clamp(target-uniform.value,-step,step)}
+    to(this.night,night)
+    to(this.dawn,dawn)
+    this.dated=true
+    const look=looks[this.index]
+    const dark=this.night.value,early=this.dawn.value
+    if(dark===this.shaded && early===this.lit) return
+    this.shaded=dark
+    this.lit=early
+    const mix=(color,day,moon,morning)=>color.setHex(day).lerp(tone.setHex(moon),dark).lerp(tone.setHex(morning),early)
+    mix(this.scene.fog.color,look[2],0x141c2b,0x6d7286)
+    this.scene.fog.density=look[7]*(1-.2*dark+.35*early)
+    mix(this.sun.color,look[4],0xa8c0ff,0xffa274)
+    for(const {light,power,moon} of this.fills) light.intensity=power*(1+(moon-1)*dark)*(1-.45*early)
+    this.moonlight=(1+(.13-1)*dark)*(1-.72*early)
+    daylight.value=(1-.93*dark)*(1-.6*early)
   }
-  animate(t,p,dt,clock,hour=null){
-    if(this.hour!==hour) this.setHour(hour)
-    const evening=this.evening.value
+  animate(t,p,dt,clock,evening=false,night=0,dawn=0){
+    this.darken(night,dawn,dt)
+    if(this.evening.value!==evening){
+      this.evening.value=evening
+      this.scene.fog.color.setHex(evening?0x626878:looks[this.index][2])
+      this.sun.color.setHex(evening?0xffb482:looks[this.index][4])
+    }
     this.ripple.value=t
     this.screenReflections.value=this.quality>0
     this.wetness.value=rainfall(this.index,clock)
     // Breaks in the cloud cross the pass slowly enough to read as weather.
     const sunlight=this.index===5?.86+.3*Math.sin(clock*.11+.6)+.12*Math.sin(clock*.047):1
-    this.sun.intensity=looks[this.index][6]*(1-.28*this.wetness.value)*sunlight*this.dim.value
-    Object.assign(this.scene.userData.air,{clock:t,evening,sunlight:sunlight*(1-.3*this.wetness.value)})
+    this.sun.intensity=looks[this.index][6]*(1-.28*this.wetness.value)*sunlight*this.moonlight
+    const look=this.dawn.value>.5?9:this.night.value>.5?8:evening?7:this.index
+    Object.assign(this.scene.userData.air,{clock:t,look,night:this.night.value,dawn:this.dawn.value,evening,sunlight:sunlight*(1-.3*this.wetness.value)})
     if(this.blades) this.blades.visible=Math.abs(p.x)<40 && p.d>-45 && p.d<120 && (this.quality>0||p.d>2)
     // District visibility depends only on position and quality. Revisit
     // the static tiles once per step instead of on every camera turn.

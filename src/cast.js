@@ -7,6 +7,8 @@ import {heads,sculpt,scalp,SKIN,EYE,LASH,WATER} from './heads.js'
 import {addHand,crowdHand} from './handMesh.js'
 import {Coat,beats,gripStrength,tugStrength} from './coat.js'
 import {isWork,workHands} from './workHands.js'
+import {acts,direct} from './acts.js'
+import {holdOf,propMesh} from './props.js'
 import {bootDetails,coatRings,coatRoll,finish,greyWhiskers,looseHair,satchel,softCap,tailored} from './tailoring.js'
 
 const { sin, cos, PI } = Math
@@ -4578,10 +4580,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   if(activity==='injured') root.userData.receivingHand=limbs[0].lower
   root.userData.flagHand=limbs[1].lower
   root.userData.shoulder=(side,out)=>limbs[side<0?0:1].upper.localToWorld(out.set(0,-.055,0))
+  root.userData.armpit=(side,out)=>torso.localToWorld(out.set(side*.15,.36,-.05))
   root.userData.palm=(side,y,out)=>limbs[side<0?0:1].lower.localToWorld(out.set(0,y,0))
   const target = v(), direction = v(), bend = v()
   const rotation = new THREE.Quaternion()
   const sightLine=armed?new THREE.Euler(0,0,0,'YXZ'):null
+  const stage={},floor=new THREE.Matrix4(),toChest=new THREE.Matrix4()
   const motion=bodyMotion(phase)
   let mount=0
   let helping=0,supported=0,limp=0
@@ -4614,9 +4618,19 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     acting,lookYaw=0,lookPitch=0,eyeTarget,listening=false,speaking=false,pace,gait,eating=false,serving=false,flinch=0,copy=false,
     holdingPaper=true,copyDepth=.51,
     carryingFlag=false,knock=0,accept=0,offeredHand,touching=null,farewell,call=0,waiting=false,resting=false,alert=false,alive=true,
-    escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide
+    escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide,between=false,propped=0,act=null
   } = {}) => {
     const fall = down * down * (3 - 2 * down)
+    // Work, care and rescue come as stage directions in metres (acts.js).
+    const busy=act?smooth(act.weight,0,1):0
+    if(busy){
+      root.updateMatrix()
+      floor.copy(root.matrix).invert()
+      const place=point=>point && point.applyMatrix4(floor).toArray()
+      direct(stage,act.name,time,{...act,phase,hip:blend(.84,seatedHip,sit),pace:pace??0,at:place(act.at),also:place(act.also)})
+      duck*=1-busy
+    }
+    root.userData.props=busy?stage.props:null
     wrap.z=bandage
     let pain=THREE.MathUtils.clamp(wound,0,1)
     let lowHit=0
@@ -4682,6 +4696,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const reset=frameTime<0 || frameTime>=.18 || gait!==motion.gait
     motion.gait=gait
     const breath=advanceBody(motion,gait,time,elapsed,reset,stride,sprint,fear)*live
+    const slung=busy*Number(!!acts[act?.name]?.sling)
     // Shoulder support between two adults about half a metre apart.
     // supportSide points at the other actor in this actor's local frame.
     const assistEase=reset?1:1-Math.exp(-elapsed*9)
@@ -4743,7 +4758,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const stroke=hoe?smooth(workCycle,0,.84):0
     const bow=hoe ? .14+.27*stroke :
       tending ? .35+.58*workCycle : reachForward ? .16*workCycle : 0
-    const bendAtWaist=(injured?.14+.035*breath:work*bow)+.088*wince+.105*carry+.163*supportedWalk
+    const bendAtWaist=(injured?.14+.035*breath:work*bow)+.088*wince+.105*carry+.163*supportedWalk*(1-propped)
     const neckRate=acting?(role==='mentor'?3.9:6.7):6
     turn+=(lookYaw-turn)*(1-Math.exp(-elapsed*neckRate))
     if(attending) shoulderTurn=blend(shoulderTurn,acting?turn:0,reset?1:1-Math.exp(-elapsed*3.7))
@@ -4820,7 +4835,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         mount+=clamp(change,-(2.1+showHands)*elapsed,(engaged?8:2.45)*elapsed)
       }else mount=requested
     }
-    const raise = (armed?mount:aim) * live*(1-paired)
+    const raise = (armed?mount:aim) * live*(1-paired)*(1-slung)
     const brace=armed?smooth(raise,.08,.69)*(1-sit):0
     const cheekWeld=armed?smooth(raise,.39,.94)*(1-.95*handling)*(1-sit):0
     const contact=Math.max(Math.min(1,listen+handTalk),signal,raise)
@@ -4843,7 +4858,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const crouch=(impact && impact.height<.9?.23:.157)*collapse+.035*pain*live+(armed?.49:.37)*duck+.056*lowHit
       +stance*(.023+.035*brace+.014*absorb)+.013*brace*stride
       +.029*pivot+.04*Math.abs(check)+.04*Math.abs(lateral)
-      +.047*wince+.05*carry+.076*supportedWalk
+      +.047*wince+.05*carry+.076*supportedWalk*(1-propped)+(busy?busy*stage.crouch:0)
     const transfer=(.034+.005*bias-.019*sprint)*stride*sin(cycle-1.53)*(1-pivot)
       +.036*motion.support*standing-.023*lateral-.023*soreSide*guard+.017*partnerSide*carry
     const stepping=gait && alive && !fall && sit<.001
@@ -4864,6 +4879,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const depth=folding ? -.34*(1-smooth(folding,.18,.75)) : -.34*fall
     body.position.set(height*(transfer+shift),height*pelvis+ground,height*depth)
     if(folding) riseLegs(limbs,folding,body,pelvis,depth,transfer+shift,build)
+    // The hips ride along the ground ahead of the trailing boots.
+    if(busy && stage.trail) body.position.z=blend(body.position.z,-.57*height,busy)
     const counterSwing=stride*sin(cycle-.24+.44*sprint)*(1-.72*paired)
     const lean=(.061+.013*bias)*stride+.17*sprint+.097*pain*live+.067*guard+.22*collapse
       +.17*check+.06*effort+.055*pivot
@@ -4871,7 +4888,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       +.41*shoulderTurn*standing*(1-brace)
       +.52*swivel-.13*lateral*(1-brace)
     const roll=.031*counterSwing-.27*transfer-.24*lateral
-      +soreSide*(.054*guard+.092*wince)-partnerSide*(.071*carry+.091*supportedWalk)
+      +soreSide*(.054*guard+.092*wince)-partnerSide*(.071*carry+.091*supportedWalk*Number(!between))
     torso.rotation.set(
       slump*live+lean+.019*loading*stride+(.011+effort*.026)*breath+grief*.23+tremor+bendAtWaist+.075*emphasis-.34*flinch*(1-1.7*lowHit),
       twist+emphasis*.11+.13*recoil*sin(phase)+.19*work*workSide, roll+.012*breath+shift+.09*fall*sin(phase)+.17*flinch+.067*pain*live
@@ -4917,6 +4934,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       torso.rotation.y-=brace*(.39-.1*stride-.19*loadingRound+.021*bias)+.043*absorb
       torso.rotation.z+=brace*.072-.048*handling+.035*absorb
     }
+    if(busy){
+      torso.rotation.x+=busy*(stage.bow+stage.raise)
+      torso.rotation.y+=busy*stage.twist
+      torso.rotation.z+=busy*stage.lean
+    }
     hemSwing.z=sit
     if(armed || role==='friend'){
       const tug=.039*counterSwing-.067*check-.072*swivel-.021*shoulderTurn
@@ -4960,7 +4982,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       head.rotation.y=blend(head.rotation.y,farewell.side*(.34-.12*watching+.1*resigned),settling)
       head.rotation.z+=settling*farewell.side*.06*resigned
     }
-    head.rotation.x+=.122*wince+.235*supportedWalk-.047*carry+.28*recoil*Number(recovering)
+    if(busy){
+      head.rotation.x+=busy*(stage.nod-.2*stage.raise)
+      head.rotation.y+=busy*stage.look
+    }
+    head.rotation.x+=.122*wince+.235*supportedWalk*(between?1.5-propped:1)-.047*carry+.28*recoil*Number(recovering)
     head.rotation.y+=partnerSide*(.27*carry-.13*supportedWalk)
     head.rotation.z+=partnerSide*(.127*carry-.19*supportedWalk)
     if(activity==='read') head.rotation.x+=.42*work
@@ -5001,7 +5027,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     let vertical=.142*blend(tilt-lookPitch,pitchError,attend)+glanceY-lower+upward*attend
     // The heading from the feet misses at arm's length, especially when
     // seated or leaning over a wound. Solve from between the posed eyes.
-    const lock=eyeTarget && !armed && !copy ? (1-bite)*(1-work)*(1-grief)*(1-duck) : 0
+    const lock=eyeTarget && !armed && !copy ? (1-bite)*(1-work)*(1-grief)*(1-duck)*(1-busy) : 0
     if(lock || Math.abs(neckYaw)+Math.abs(neckPitch)>.0001){
       let yaw=0,pitch=0
       if(lock){
@@ -5077,6 +5103,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     // Let the trigger hand take the rifle's weight before releasing the
     // fore-end. Combat, injury and a seated meal take both hands back.
     const freeHand=Math.max(strap,showHands)*standing*(1-brace)*(1-paired)*(1-duck)
+    if(busy){
+      // Fix the hands to the ground, whatever the back is doing.
+      body.updateMatrix()
+      torso.updateMatrix()
+      toChest.multiplyMatrices(body.matrix,torso.matrix).invert()
+    }
     if (prop) {
       prop.visible=meal<.14 && (!down || casualty)
       // Aim in the pelvis frame so the barrel doesn't follow the turned
@@ -5103,12 +5135,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         .077+.072*loadingRound-.03*kick)
       prop.position.lerp(target,brace)
       prop.position.sub(target.set(0,0,buttZ).applyQuaternion(prop.quaternion))
-      if(paired){
+      const back=Math.max(paired,slung)
+      if(back){
         // Sling the rifle along the outer edge of the pack, leaving the
         // inside shoulder and both hands free to bear the other person.
         rotation.setFromEuler(sightLine.set(1.35,0,-partnerSide*.08))
-        prop.quaternion.slerp(rotation,paired)
-        prop.position.lerp(target.set(-partnerSide*.217,.248,-.165),paired)
+        prop.quaternion.slerp(rotation,back)
+        prop.position.lerp(target.set(-partnerSide*.217,.248,-.165),back)
       }
       if(casualty && fall){
         // Rest across the belt until the fighter has a hand on the stock.
@@ -5302,7 +5335,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
             rounds.position.y-=.05
           }
         }
-        let hold=live*(1-paired)*(side<0?1-handTalk*(1-raise)*(1-Math.max(strap,showHands)):1)
+        let hold=live*(1-paired)*(1-slung)*(side<0?1-handTalk*(1-raise)*(1-Math.max(strap,showHands)):1)
         if(casualty && fall) hold=1-smooth(fall,.56,side<0?1:.89)
         if(rise && side>0) hold=smooth(rise,0,.18)
         const flare=side<0?.72+brace*(.75-.53*handling):.39-.34*brace
@@ -5329,6 +5362,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           // would pull the wrist down through the escort on each limp.
           target.set(side*.641,.98/height-pelvis,-.131).applyQuaternion(rotation.copy(torso.quaternion).invert())
           reach(upper,lower,target,side,carry,direction,bend,rotation,.63,-.45)
+          target.set((side*.677-transfer-shift)/build,1.15/height-pelvis,.175)
+            .applyQuaternion(rotation.copy(torso.quaternion).invert())
+          reach(upper,lower,target,side,supportedWalk,direction,bend,rotation,.34,.64)
+        }else if(between){
+          // Carried by two, the other arm hangs over the second man.
           target.set((side*.677-transfer-shift)/build,1.15/height-pelvis,.175)
             .applyQuaternion(rotation.copy(torso.quaternion).invert())
           reach(upper,lower,target,side,supportedWalk,direction,bend,rotation,.34,.64)
@@ -5414,6 +5452,24 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       if(activity==='read') grip=.59
       if(paired) grip=blend(grip,side===partnerSide?.31:.64,paired)
       if(meal>.01) grip=blend(grip,side>0?.97:.47,meal)
+      if(busy){
+        const wrist=side<0?stage.right:stage.left
+        if(wrist){
+          target.fromArray(wrist)
+          if(!stage.chest) target.applyMatrix4(toChest)
+          reach(upper,lower,target,side,busy,direction,bend,rotation,stage.trail?.9:.5,stage.kneel>.5||stage.trail?-.5:-1)
+          if(stage.palms) lower.rotateY(side*1.35*stage.palms*busy)
+          grip=blend(grip,stage.grip?.[side<0?0:1]??grip,busy)
+        }
+        if(stage.trail){
+          // The good leg is loose. The hurt one is held a little bent.
+          // Both heels stay on the ground they are pulled across.
+          const hurt=side===stage.sore
+          leg.rotation.x+=busy*(hurt?-.33:.11)
+          shin.rotation.x+=busy*(hurt?1.02:.02)
+          foot.rotation.x+=busy*(hurt?-.2:.1)
+        }
+      }
       if(touching?.side===side){
         torso.worldToLocal(target.copy(touching.target))
         reach(upper,lower,target,side,touching.weight,direction,bend,rotation)
@@ -6150,9 +6206,67 @@ function activityHands(kind,flag){
   return root
 }
 
+// Anything from props.js held out where Jun-seo can see it. The prop can
+// change under the same hands, for a name being added to the roster.
+function heldProp(kind){
+  const {root,material}=rig('Holding',true)
+  const plan=holdOf(kind)
+  const hand=side=>{
+    const pose=side<0?plan.left:plan.right
+    if(!pose) return null
+    const wrist=handShape(root,material,side,pose)
+    if(pose==='cup') mealGrip(wrist.getObjectByName('cup hand'),false)
+    return wrist
+  }
+  const left=hand(-1),right=hand(1),owner=plan.inHand?left??right:root
+  let prop,key
+  root.userData.show=spec=>{
+    const next=JSON.stringify(spec)
+    if(next===key) return
+    key=next
+    prop?.removeFromParent()
+    prop=propMesh(spec)
+    owner.add(prop)
+    if(plan.inHand){
+      prop.position.fromArray(plan.inHand)
+      prop.rotation.set(...plan.lie??[0,0,0])
+      prop.scale.setScalar(plan.scale??1)
+    }
+  }
+  const [x,y,z]=plan.eye
+  root.userData.pose=({time,lift=1,walk=0,pace=0,sprint=0,still})=>{
+    const sway=still?0:walk
+    const hang=1-smooth(lift,0,1)
+    const place=(object,dx,dy,dz)=>object.position.set(x+dx+.006*sway*sin(pace),
+      y+dy+(still?0:.0022*sin(time*1.9))-.007*sway*cos(2*pace)-.42*hang,z+dz+.06*hang)
+    if(plan.inHand){
+      place(owner,0,0,0)
+      owner.rotation.set(...plan[owner===left?'leftTurn':'rightTurn']??[0,0,0])
+      owner.rotation.x-=.5*hang
+      // It hangs from the hand and is always a little behind it.
+      if(plan.hang && !still){
+        const swing=sway*(1+1.1*sprint)
+        prop.rotation.set(.05*sin(time*1.9)+.17*swing*sin(2*pace-.9),.2*sin(time*.6),.035*sin(time*1.4)+.2*swing*sin(pace-.7))
+        prop.quaternion.premultiply(owner.quaternion.clone().invert())
+      }
+      return
+    }
+    place(root,0,0,0)
+    root.rotation.set(-.35*hang,.02*sin(time*.7)*Number(!still),0)
+    prop.rotation.x=plan.tilt
+    for(const [wrist,side] of [[left,-1],[right,1]]) if(wrist){
+      wrist.position.fromArray(plan[side<0?'leftAt':'rightAt'])
+      wrist.rotation.z=side*plan.roll
+      if(plan.left==='open') wrist.userData.flex(.35)
+    }
+  }
+  return root
+}
+
 export {Batch,handShape,riceBowl,rig}
 export function hands(kind,flag) {
   if(isWork(kind)) return workHands(kind)
+  if(kind.startsWith('hold:')) return heldProp(kind.slice(5))
   if(['meal','papers','dispatch','fence','aid','slate','memory','flag','bury','answer','assist','company','cover','statement'].includes(kind)) return activityHands(kind,flag)
   const gift = kind === 'pouch', long = kind === 'long'
   const { root, material, variant } = rig(kind, true)
