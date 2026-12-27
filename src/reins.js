@@ -25,7 +25,7 @@ export class Reins {
     for(const side of [-1,1]){
       // The hand on that side comes back to the ribs, the other one gives.
       const pull=Math.max(0,side*tug),give=Math.max(0,-side*tug)
-      const at=plan[side<0?'leftAt':'rightAt']=[side*(rest+.05*pull-.03*give),.035*give-.045*pull,.13*pull-.09*give]
+      const at=plan[side<0?'leftAt':'rightAt']=[side*(rest+.05*pull-.03*give),.02*give+.015*pull,.06*pull-.06*give]
       const end=view.models['hold:reins']?.getObjectByName('reins')?.children[side<0?0:1]
       end?.position.fromArray(at)
       if(end) end.rotation.z=side*plan.roll

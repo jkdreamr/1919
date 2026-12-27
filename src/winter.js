@@ -9,7 +9,8 @@ import {S,D,J,N,M,K,fire,west,south,ahead,face,hush,lines,names,near,put,saved,s
 // ---- One: Man-su's cart ----------------------------------------------------
 const seat=[.12,-.5]
 // Soft places under the snow: how far along the road, and which side of it.
-const holes=[[97,.9],[87,-1],[77,.8],[66,-.1],[55,1],[45,-.9]]
+// None of them is on the bridge.
+const holes=[[89,.9],[81.5,-1],[74,.8],[66,-.1],[55,1],[45,-.9]]
 const calls=[
   K('오른쪽! 구덩이요!','On the right! A hole!'),
   K('왼쪽이요!','Left side!'),

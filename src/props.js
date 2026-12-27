@@ -776,7 +776,7 @@ export const holds={
   jar:{left:'open',right:'open',eye:[0,-.445,-.41],tilt:.12,leftAt:[-.205,.235,.03],rightAt:[.205,.2,.04],roll:.55},
   lantern:{right:'grip',eye:[.24,.0,-.52],inHand:[0,0,-.025],lie:[0,0,0],scale:.86,hang:true},
   rope:{left:'grip',right:'grip',eye:[0,-.13,-.42],tilt:1.25,leftAt:[-.105,-.11,.03],rightAt:[.137,-.01,.03],roll:.5},
-  reins:{left:'grip',right:'grip',eye:[0,-.215,-.45],tilt:0,leftAt:[-.15,0,0],rightAt:[.15,0,0],roll:.45},
+  reins:{left:'grip',right:'grip',eye:[0,-.19,-.46],tilt:0,leftAt:[-.15,0,0],rightAt:[.15,0,0],roll:.45},
   jacket:{left:'open',right:'open',eye:[0,-.215,-.45],tilt:.4,leftAt:[-.185,.035,.09],rightAt:[.185,.035,.09],roll:.4},
   tool:{right:'grip',eye:[.17,-.24,-.42],inHand:[0,0,-.025],lie:[-.25,0,0],rightTurn:[0,0,-.12]},
   // Under the left arm, points first.

@@ -93,6 +93,9 @@ export const ankle={
   update(ops,dt){
     hearth(ops,ops.facts.taken?2:3)
     const now=ops.facts.at?.ankle??0
+    // The rifles are still in the straw, and all that is wrong with him is his foot.
+    Object.assign(ops.who('namil'),{unarmed:true,wound:0})
+    ops.who('lee').unarmed=!ops.facts.caught
     if(now>0 && now<6) ops.seat??={...kneeling}
     else if(now>=6 && ops.seat?.fixed) ops.seat.fixed=false
     const over=steps(ops,'ankle',foot,dt)
@@ -235,6 +238,7 @@ export const watch={
     Object.assign(ops.facts,{night:1,snowing:0,doused:null})
     stage(ops,{mentor:[beside.x,beside.d,1.9,{seated:true}],namil:[-88.8,-20.2,.3,{seated:true}],lee:[-88.3,-17.6,2.2,{seated:true,pose:'sleep'}],
       ...lit(ops)?{elder:[-90.2,-22.4,1.2,{seated:true}]}:{}},[wall.x,wall.d,1.45,-.02])
+    for(const key of ['namil','lee']) ops.who(key).unarmed=false
     ops.cast('cow','man',-44.5,-62,{side:0,hidden:false,seed:23,far:90,still:null})
     for(const [i,d] of [-62,-65,-68].entries()) ops.cast('lamp'+i,'enemy',-44,d,{side:-1,unit:'lamps',staged:true,calm:true,far:90,yaw:0})
     ops.cast('okbun','woman',-46,-52,{side:0,hidden:false,seed:27,far:90,name:'Ok-bun',still:null})
