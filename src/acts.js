@@ -53,6 +53,55 @@ export const acts={
     s.grip=jar?[.3,.3]:[.15,.2]
     if(jar) s.props=[{kind:'jar',at:[0,0,.52]}]
   }},
+  // Down on the knees with the forehead almost on the ground and both arms
+  // over the head. The hands of a body like this are given from the chest.
+  cower:{kneel:1,still:1,sling:1,play(s,t,{phase=0}){
+    const peek=sometimes(t,7.4,1.5,.5),breath=sin(t*5.6),jump=sometimes(t,2.9,.32,.08)
+    s.chest=1
+    s.bow=1.12+.1*sin(phase*3)-.3*peek+.022*breath+.05*jump
+    s.lean=.05*sin(phase*2)
+    s.nod=.42-.72*peek+.1*jump
+    s.look=.42*peek*(sin(phase*5+t*.13)>0?1:-1)
+    const lift=.05*peek-.012*breath
+    s.right=[-.06,.735-lift,.03+.1*peek]
+    s.left=[.05,.69-lift,.055+.1*peek]
+    s.grip=[.42,.36]
+  }},
+  // Hands flat over both ears and the eyes shut.
+  ears:{kneel:1,still:1,sling:1,play(s,t,{phase=0}){
+    const rock=sin(t*2.1),breath=sin(t*6.4)
+    s.chest=1
+    s.bow=.66+.05*rock+.018*breath
+    s.lean=.03*sin(t*1.3+phase)
+    s.nod=.5+.03*rock
+    s.right=[-.125,.655,.06]
+    s.left=[.125,.65,.06]
+    s.grip=[.1,.1]
+  }},
+  // Round somebody smaller, with her own back to the noise.
+  shield:{kneel:1,still:1,sling:1,play(s,t,{phase=0}){
+    const back=sometimes(t,5.7,1.3,.35),breath=sin(t*5)
+    s.chest=1
+    s.bow=.62+.02*breath-.08*back
+    s.twist=.12*back
+    s.nod=.4-.42*back
+    s.look=.8*back*(sin(phase*4)>0?1:-1)
+    s.right=[-.1,.18+.008*breath,.36]
+    s.left=[.07,.3+.008*breath,.33]
+    s.grip=[.4,.4]
+  }},
+  // Running bent over, with one arm across the head as if that would help.
+  dash:{play(s,t,{moving=0,pace=0,phase=0}){
+    const left=sin(phase*7)>0,trip=sometimes(t,2.6,.5,.12)*moving
+    s.chest=1
+    s.bow=.5+.16*trip+.03*sin(2*pace)
+    s.crouch=.075+.05*trip
+    s.lean=.05*sin(pace)
+    s.nod=-.06+.2*trip
+    s.look=.5*sometimes(t,3.1,.6,.18)*(left?1:-1)
+    s[left?'left':'right']=[(left?1:-1)*.035,.73+.02*sin(2*pace),.05]
+    s.grip=[.4,.4]
+  }},
   // Come here, now. The whole arm goes over and pulls in to the chest.
   wave:{play(s,t){
     const swing=turn(t,1.5),over=swing<.42?smooth(swing,0,.42):1-smooth(swing,.42,1)
