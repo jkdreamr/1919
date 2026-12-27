@@ -456,7 +456,7 @@ const interpret={
         if(game.queue.length>1) return false
         ops.aim(given,'Desk','Take back what is yours','')
         if(!facts.slid){facts.slid=1;game.emit('chalk',given)}
-        if(!ops.offer('chalk',given,'Take the chalk',{height:.8,front:.2})) return ops.elapsed('slow',dt)>16 && !!(facts.chalk=1)
+        if(!ops.offer('chalk',given,'Take the chalk',{height:1.05,front:.2})) return ops.elapsed('slow',dt)>16 && !!(facts.chalk=1)
         facts.chalk=1
         game.emit('chalk',given)
       },
@@ -546,7 +546,7 @@ function rest(ops,dt){
     return
   }
   if(ops.active && ops.holding==='dead') brush(ops,dt)
-  if(ops.offer('down',point(desk.x-.55,41.86),'Put the brush down',{height:.8,front:.93})) return void game.emit('wood',desk)
+  if(ops.offer('down',point(desk.x-.55,41.86),'Put the brush down',{height:1.05,front:.93})) return void game.emit('wood',desk)
   if(ops.elapsed('blank',dt)>9) ops.chat('blank',I('書け。','Write.'))
   return ops.facts.time.blank>22
 }

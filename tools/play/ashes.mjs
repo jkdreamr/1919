@@ -65,6 +65,11 @@ export const act=choices=>`(g,b)=>{
     plan.near=.45
     if(!ops.active && away(plan.go)>.5) return false
   }
+  // Close enough to reach. Stop pushing against the counter and look at it.
+  if(goal && away(goal)<1.75 && (a || g.clock%4<2.6)){
+    plan.go=null
+    plan.face={...goal,y:1}
+  }
   if(!a || a.why) return false
   if(goal && away(goal)>2.6) return false
   const no=a.id==='bill' && !will.salt || a.id==='teach' && !will.lesson || a.id==='socks' && !will.socks || a.id==='tear' && !will.notice

@@ -119,7 +119,7 @@ const shop={
       ()=>{
         if(!quiet(ops)) return false
         ops.aim(counter.bowl,'Soup','Do as Mi-ja says','')
-        if(!ops.offer('soup',counter.bowl,'Take the bowl',{height:.8,front:.2})) return false
+        if(!ops.offer('soup',counter.bowl,'Take the bowl',{height:1.05,front:.2})) return false
         facts.soup=1
         game.emit('ceramic',counter.bowl)
         ops.aim(null,'','Ask Mi-ja about home','')
@@ -136,7 +136,7 @@ const shop={
         // What Min-jae went to market for. It takes three syllables.
         ops.aim(counter.ledger,'Ledger','Settle Min-jae’s errand, or say nothing','')
         const time=ops.elapsed('bill',dt)
-        if(ops.offer('bill',counter.ledger,'Put the salt on Min-jae’s account',{time:4.2,height:.8,front:.5,hands:'write'})){
+        if(ops.offer('bill',counter.ledger,'Put the salt on Min-jae’s account',{time:4.2,height:1.05,front:.5,hands:'write'})){
           facts.bill=1
           facts.signed=3
           done(ops,'salt')
@@ -166,7 +166,7 @@ const shop={
         if(!quiet(ops)) return false
         ops.aim(counter.ledger,'Scrap of paper','Read what she copied','')
         facts.scrap=1
-        if(!ops.offer('scrap',counter.ledger,'Read it',{height:.8,front:.2})) return ops.elapsed('scrap',dt)>22
+        if(!ops.offer('scrap',counter.ledger,'Read it',{height:1.05,front:.2})) return ops.elapsed('scrap',dt)>22
         game.emit('paper',counter.ledger)
       },
       ()=>{ops.aim(null,'','Hear Mi-ja out','')},
@@ -184,7 +184,7 @@ const shop={
         if(!quiet(ops)) return false
         facts.sewn=1
         ops.aim(counter.socks,'Padded socks','Take them for her, or leave them','')
-        if(ops.offer('socks',counter.socks,'Take the socks',{height:.8,front:.35})){
+        if(ops.offer('socks',counter.socks,'Take the socks',{height:1.05,front:.35})){
           facts.took=1
           game.emit('cloth',counter.socks)
           done(ops,'socks')
@@ -273,7 +273,7 @@ const schoolyard={
         if(!quiet(ops)) return false
         ops.aim(lesson,'Wall','Teach the class, or send them home','')
         const {active,holding,held}=ops
-        if(ops.offer('teach',lesson,'Write the round one',{time:3.2,height:.8,front:.3,hands:'write'})){
+        if(ops.offer('teach',lesson,'Write the round one',{time:3.2,height:1.05,front:.3,hands:'write'})){
           facts.taught=1
           facts.round=4
           game.emit('chalk',lesson)
