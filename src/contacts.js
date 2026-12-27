@@ -1,5 +1,6 @@
 import {bearing,chestDrop,distance,duckDrop,point} from './field.js'
 import {isDark,lit,noticed,seeThrough} from './dark.js'
+import {recruit} from './fighters.js'
 import {trackContact} from './npcFire.js'
 import {bark,meeting} from './squads.js'
 
@@ -246,4 +247,24 @@ export function observe(game,a){
     }
   }
   m.decideAt=clock+(.19+.14*m.roll())*m.tempo
+}
+
+// A man marching along a road looks where he is going. He notices the people
+// in front of him, and the friend who falls beside him. From then on he knows
+// about where they are, and he fights.
+export function meets(game,a,range=42){
+  const {clock,p,people,field}=game
+  if(a.peerAt>clock) return false
+  a.peerAt=clock+.3
+  const near=[p,...people].filter(b=>(b===p || b.side>0 && !b.downed && !b.hidden) && b.hp>0 && distance(a,b)<range+20)
+    .sort((b,c)=>distance(a,b)-distance(a,c))
+  const seen=near.find(b=>distance(a,b)<range && field.visible(a,b,1.5,1.2))
+  const hit=a.hp<100 || people.some(b=>b.side<0 && b!==a && (b.downed || !b.hp) && b.down<1 && distance(a,b)<12)
+  const who=seen??(hit?near[0]:null)
+  if(!who) return hit
+  const m=a.mind??=recruit(a)
+  m.sound=point(who.x,who.d)
+  m.alertUntil=clock+6
+  believe(m,seen?'saw':'heard',m.sound,clock,.9)
+  return true
 }

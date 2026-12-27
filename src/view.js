@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {tended} from './clearings.js'
 import {beats,bedside} from './coat.js'
 import {Art,textureSet} from './art.js'
 import './shading.js'
@@ -31,11 +32,14 @@ import {burst,objectArt} from './objectArt.js'
 import {SetArt} from './setArt.js'
 import {RiverArt} from './riverArt.js'
 import {OxCamp} from './bivouacArt.js'
+import {NoodleArt} from './noodleArt.js'
 import {sets} from './sets.js'
 import {grave} from './ashesPlaces.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,woundedFirst} from './staging.js'
 
 const blankSlate=new Lesson()
+// Places on the open map that bring their own furniture.
+const elsewhere=['river','bivouac','town']
 
 const impacts={
   water:{chips:[0xb1d6df,0xe1eae6],dust:0xc6e2e2,sparks:0,count:24,force:2.3,width:.009,stretch:2.8},
@@ -89,7 +93,7 @@ function warningBell(scene,tex){
   frame.position.set(alarmBell.x,0,-alarmBell.d)
   frame.rotation.y=.68
   scene.add(frame)
-  const wood=new T.MeshLambertMaterial({map:tex.timber,color:0x795442})
+  const wood=new T.MeshLambertMaterial({map:tex.timber,color:new T.Color(0x795442).multiplyScalar(1.45)})
   const metal=new T.MeshPhongMaterial({color:0x856438,specular:0x877258,shininess:19})
   const rim=new T.MeshPhongMaterial({color:0xb48242,specular:0xfad192})
   function part(parent,geometry,material,x,y,z){
@@ -181,7 +185,7 @@ function fenceBinding(scene){
 
 // Earth goes in by the handful. Ashes says how much of it so far.
 function burial(scene,tex){
-  const soil=new T.MeshLambertMaterial({map:tex.forest,color:0xae8872})
+  const soil=new T.MeshLambertMaterial({map:tex.ground_loam,color:0xffe9d2})
   const mound=new T.Mesh(new T.IcosahedronGeometry(1,4),soil)
   const clumps=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),soil,144)
   const lump=new T.Object3D()
@@ -211,7 +215,7 @@ function burial(scene,tex){
 
 // The dome contains only the upper hemisphere. Give polished surfaces
 // a dark ground return below the horizon and a filtered sky above it.
-function reflectionMap(art){
+export function reflectionMap(art){
   const canvas=document.createElement('canvas')
   canvas.width=512
   canvas.height=256
@@ -447,13 +451,13 @@ export class View {
     // building on the entire map when only local actors and lights move.
     this.scene.matrixWorldAutoUpdate=false
     this.trail=null
-    this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality)
+    this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality,barricades)
     this.field=build(index,this.art,barricades)
     climate.rain=null
-    this.valley=this.field.elevation && barricades!=='bivouac'?new MountainStage(this):null
+    this.valley=this.field.elevation && barricades!=='bivouac' && !this.field.town?new MountainStage(this):null
     this.nextPlume=this.nextBreath=0
     this.art.finish()
-    this.bell=index===4 && !['river','bivouac'].includes(barricades)?warningBell(this.scene,this.tex):null
+    this.bell=index===4 && !elsewhere.includes(barricades)?warningBell(this.scene,this.tex):null
     if(index===4){
       this.orders=new T.Mesh(new T.BoxGeometry(.24,.016,.16),new T.MeshLambertMaterial({color:0xe6d4a7}))
       const seal=new T.Mesh(new T.BoxGeometry(.038,.004,.04),new T.MeshLambertMaterial({color:0x92331d}))
@@ -483,7 +487,7 @@ export class View {
       this.pouchGlow=this.art.glow(1.8,.16,2.25,.79,0xffb171,.38)
       this.bury=burial(this.scene,this.tex)
     }
-    this.sets=['river','bivouac'].includes(barricades)?null:sets[index]?new SetArt(this.scene,this.tex,sets[index]):null
+    this.sets=elsewhere.includes(barricades)?null:sets[index]?new SetArt(this.scene,this.tex,sets[index]):null
     this.props=[0,1,2,4,5,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
     // Missions place their objects after the map has been built.
     this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
@@ -500,6 +504,7 @@ export class View {
     // The ice goes in after the snow has been laid, so that it stays bare.
     if(barricades==='river') this.sets=new RiverArt(this.scene,this.tex)
     if(barricades==='bivouac') this.sets=new OxCamp(this.scene,this.tex,this.field)
+    if(barricades==='town') this.sets=new NoodleArt(this.scene,this.tex,this.field,this.art)
     this.art.snow=this.season?.snow
     this.relight()
     const {scene}=this
@@ -879,7 +884,7 @@ export class View {
     this.smokeTime-=dt
     if(this.smokeTime<=0){
       this.smokeTime=this.options.quality===0?.58:.29
-      for(const s of this.art.steam) puff(s,0xffefd5,.31,1.56,.35,.16,{ambient:true,opacity:.48})
+      for(const s of this.art.steam) puff(s,0xffefd5,s.size??.31,s.life??1.56,.35,.16,{ambient:true,opacity:s.opacity??.48})
       if(p) for(const chimney of this.art.chimneys){
         if(distance(p,chimney)<43) puff(chimney,0xb3ada2,1.6,4.2,.65,.79,{ambient:true,opacity:.54})
       }
@@ -1049,9 +1054,10 @@ export class View {
     }
   }
   // Nothing grows on a floor, or where people walk from the door to the lane.
-  swept(game){
-    const {field}=this
-    if(this.yard?.of!==field) this.yard=Object.assign(Object.create(field),{of:field,open:(x,d,r)=>!field.tidy(x,d) && field.open(x,d,r)})
+  swept(game,now){
+    const {field}=this,{clearings}=this.art
+    if(this.yard?.of!==field) this.yard=tended(field,clearings)
+    clearings.look(game,now)
     return Object.assign(Object.create(game),{field:this.yard})
   }
   prepareCast(game){
@@ -2068,6 +2074,8 @@ export class View {
     const evening=facts?.hour==='dusk' || this.index===6 && (game.objective?.event==='remember'||!!game.sit)
     // Hours pass behind a black screen.
     if(game.curtain) this.art.dated=false
+    // Behind a black screen it can be another hour at once.
+    if(game.curtain) this.art.dated=false
     this.art.animate(t,p,dt,game.clock,evening,facts?.night??Number(facts?.hour==='night'),facts?.dawn??Number(facts?.hour==='dawn'))
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
@@ -2123,7 +2131,7 @@ export class View {
     this.small.sync(game.clock)
     this.scarecrows.sync(game.people,this.field,game.clock,this.options.still)
     this.people(game,t,dt)
-    this.nature?.(this.field.tidy?this.swept(game):game,t,dt,this.options.quality,this.warmBattle,this.actors)
+    this.nature?.(this.swept(game,t),t,dt,this.options.quality,this.warmBattle,this.actors)
     this.field.procession?.(game,t,dt)
     if(game.mountain){
       this.valley.update(game,t,dt)

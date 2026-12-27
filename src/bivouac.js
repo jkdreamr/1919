@@ -117,11 +117,11 @@ export function bivouac(art){
   }
   // The wagon stands behind the picket rope with everybody's luggage on it.
   field.block(wagon.x,wagon.d,2.4,1.5,1.5,false,'wood')
-  for(const [x,d] of [[-17.2,113.2],[-9.6,113.2]]){
+  for(const [x,d] of [[-17.2,113.2],[-8.8,113.2]]){
     field.block(x,d,.14,.14,1.2,false,'wood')
     pole(x,.55,d,.12,1.2,.12,beam)
   }
-  pole(-13.4,1.02,113.2,.03,7.6,.03,0xb69a69,0,0,Math.PI/2)
+  pole(-13,1.02,113.2,.03,8.4,.03,0xb69a69,0,0,Math.PI/2)
   if(art){
     for(let i=0;i<90;i++) shape('stalk',heap.x+(rng()-.5)*1.4,.05+.34*rng()*(1-Math.abs(rng()-.5)),heap.d+(rng()-.5)*1.1,.12,.03,.7,0xc2a45e,rng()*6)
     for(const at of lures){

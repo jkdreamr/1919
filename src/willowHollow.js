@@ -2,7 +2,7 @@ import {arrive} from './arrivals.js'
 import {clamp,distance,point} from './field.js'
 import {crawlSpace,places} from './settlement.js'
 import {raise} from './sentries.js'
-import {carry,deed,has,idle,only,rest,say,unload,walk,went,whereabouts,within} from './willowCast.js'
+import {carry,deed,has,idle,light,only,rest,say,settleAs,unload,walk,went,whereabouts,within} from './willowCast.js'
 
 // The village half of the last chapter: finding whoever the paper forgot,
 // getting an old woman to leave a clean kitchen, lying still under a floor,
@@ -245,7 +245,8 @@ const dishes={
 
 // Under the grain store. The one thing that will give them away is a child.
 const entry=places.crawl
-const seats={bokrye:[-9.2,52.4],makdong:[-10.4,52.6],makmother:[-9.1,50.2],granny:[-10.6,51.2]}
+// Where each of them sits under the floor, and which way they look.
+const seats={bokrye:[-9.2,52.4,2.6],makdong:[-10.4,52.6,2.95],makmother:[-9.1,50.2,-2.5],granny:[-10.6,51.2,3.5]}
 const boots={
   enter(ops){
     const {facts}=ops,quick=facts.loud
@@ -283,7 +284,7 @@ const boots={
         if(facts.back) unload(ops,...seats.granny)
         for(const [name,at] of Object.entries(seats)){
           ops.leave(name)
-          Object.assign(ops.who(name),{still:{x:at[0],d:at[1],yaw:2.2,seated:true},path:null,speed:3.4})
+          Object.assign(ops.who(name),{still:{x:at[0],d:at[1],yaw:at[2],seated:true},path:null,speed:3.4})
         }
         ops.talk([B('누가 있어요.','There’s somebody in here.'),J('…괜찮아. 우리도 숨으러 왔어.','…It’s all right. We’re hiding too.')])
         ops.save()
@@ -331,6 +332,10 @@ const boots={
       }
       if(search===2 && !him.path){
         him.still={x:-11,d:45.2,face:'player',seated:true}
+        // The lantern is down on the ground in front of him. It lights them,
+        // and it lights his face.
+        light(ops,'hatch')
+        ops.prop('hatch','lantern',-10.45,45.75)
         const look=ops.elapsed('look',dt)
         // He sees them. All of them, one after the other.
         if(look>3.4 && ops.once('rats',[T('…鼠だけです。','…Only rats.'),Z('次は学校だ。帳簿ごと焼け。','The school next. Burn it, books and all.'),
@@ -339,6 +344,8 @@ const boots={
         }
         if(ops.said('rats') && idle(ops)){
           facts.search=3
+          facts.burns.hatch=0
+          ops.unprop('hatch')
           for(const [i,a] of men.entries()) walk(ops,a.key,[[-5.6,46],[-5.4,58],[.6,65],[2,92],[26,97+i*1.3],[66,100+i]],2.9)
           him.still={x:-5.2,d:48.6,yaw:0}
           ops.save()
@@ -414,11 +421,11 @@ const notebook={
     const {game}=ops
     game.kind='short'
     game.ammo.short=9
-    lightSchool(ops,.4)
+    light(ops,'school')
   },
   resume(ops){
     ops.stealth=true
-    lightSchool(ops,.4)
+    light(ops,'school')
   },
   update(ops,dt,input){
     const {facts,p,game}=ops,him=ops.who('taesik'),gap=distance(p,him)
@@ -479,10 +486,6 @@ const notebook={
     Object.assign(ops.who('taesik'),{side:0,staged:false})
   }
 }
-function lightSchool(ops,much=1){
-  const fires=ops.field.flames?.school??[]
-  fires.forEach((fire,i)=>{fire.lit=i<Math.ceil(fires.length*much)})
-}
 
 // The door is barred from outside, and then there is no door.
 const inside=p=>p.x>8.2 && p.x<15.9 && p.d>73.2 && p.d<86.9
@@ -493,7 +496,7 @@ const school={
     ops.facts.saved=[]
   },
   resume(ops){
-    lightSchool(ops)
+    light(ops,'school')
     if(ops.facts.beam) ops.set('schoolBeam','whole')
     // Nobody wakes up again in smoke that kills in seconds.
     ops.facts.time.smoke=Math.min(ops.facts.time.smoke??0,12)
@@ -503,7 +506,7 @@ const school={
     const room=inside(p),low=room && p.y>1.2?'C to keep low':''
     if(!facts.fire){
       facts.fire=1
-      lightSchool(ops)
+      light(ops,'school')
       game.kind=''
       if(facts.answer!=='shot') ops.once('smoke',[S('저 연기, 학교다.','That smoke. It’s the school.')])
     }
@@ -534,8 +537,7 @@ const school={
         facts.beam=1
         facts.time.wait=0
         ops.set('schoolBeam','whole')
-        const more=ops.field.flames?.beam?.[0]
-        if(more) more.lit=true
+        light(ops,'schoolFloor')
         game.emit('blast',point(8.8,77.4))
         ops.talk([Q('문이…!','The door!'),J('문은 틀렸어. 창문!','Forget the door. The window!')],true)
         pupils.forEach((name,i)=>rest(ops,name,11.1+i*.95,75.1+(i%2)*.5,{face:sill}))
@@ -699,9 +701,16 @@ function parkFamilies(ops){
     rest(ops,name,x,d,{face:places.school,seated:name==='granny'})
   }
 }
+// Behind the school. What each of them brought out is what they had in their
+// hands, and they still have it when they get to the river.
+const yard={
+  teacher:{at:[9.2,70.2],holding:'slate',face:'player'},geumsun:{at:[10.1,69.3],pose:'shiver',face:'teacher'},
+  bonggu:{at:[8.1,69.5],face:'teacher'},buni:{at:[8.5,68.3],pose:'shiver',face:'teacher'},okbun:{at:[11.2,70.1],holding:'basket',face:point(9.4,69.4)},
+  bokrye:{at:[4.2,70.2],pose:'carry',face:point(8.4,69.2)},makmother:{at:[6,69.7],pose:'pat',face:'makdong'},makdong:{at:[5.4,69],holding:'bowl',face:point(9,70)},
+  granny:{at:[6.9,68],seated:true,face:'makmother'},child:{at:[3.5,69.1],face:'player'}
+}
 function gather(ops){
-  const spots={teacher:[9.2,70.2],bonggu:[8.4,69],geumsun:[7.6,70.2],buni:[7.9,68],okbun:[10.6,69],bokrye:[4.4,70],makdong:[5.4,69.6],makmother:[6.3,68.4],granny:[5.6,67.6],child:[3.6,69.2]}
-  for(const [name,[x,d]] of Object.entries(spots)) rest(ops,name,x,d,{face:name==='teacher'?'player':point(9.2,70.2),seated:name==='granny'})
+  for(const [name,spot] of Object.entries(yard)) settleAs(ops,name,spot)
 }
 
 // Heard over a wall, and then it is quiet. He is late, as he was before.
@@ -721,6 +730,8 @@ const late={
   enter(ops){
     const {game}=ops
     const line=['okbun','teacher','bonggu','geumsun','buni','bokrye','makdong','makmother','granny','child']
+    // Whatever they carried out of the houses goes with them.
+    for(const name of ['makmother','okbun']) ops.who(name).pose=null
     line.forEach((name,i)=>walk(ops,name,[[2.2,68-(i%2)],[-1.2+(i%3)*.8,78],[-1.5+(i%3),93],[-1.8+(i%4)*.9,97.5-(i>>2)]],name==='granny'?2:2.5-i*.04))
     game.kind='short'
     // The others have gone on to the next village on their paper.
@@ -780,7 +791,6 @@ const late={
       if(facts.dug===3){
         // Everybody has turned away by the time she is laid down.
         child.hidden=true
-        ops.field.flames&&(ops.field.mound=true)
         game.emit('soil',grave)
         game.deeds.add('sunaBuried')
         ops.save()

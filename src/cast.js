@@ -368,6 +368,8 @@ const resistanceCoats = [
 const outfits={
   // A tiger hunter from the hills: farm jacket, headcloth, no uniform at all.
   hunter:{coat:0xa3957a,trim:0xe9dfc8,tunic:false,wrap:true,whiskers:24,grey:true,hair:0x5d5752,puttees:0xc2b497,portrait:15},
+  // An apron’s worth of town clothes on two men who own none.
+  vendor:{coat:0xcfc4a8,trim:0x4e5a5e,armed:false,tunic:false,wrap:true,cap:undefined,puttees:0xa79a7f},
   porter:{coat:0x97866a,trim:0x5c4b3b,tunic:false,wrap:true,puttees:0x6e6049},
   halmoni:{coat:0xd8cfba,bottom:0x716a66,trim:0x5a4a4a,hair:0xb8b3ab,height:.872,build:.94},
   boy:{skirt:false,coat:0xd2c7ab,bottom:0x8f8268,height:.66,hair:0x1c1a1c},
@@ -6297,7 +6299,7 @@ function heldProp(kind){
       return
     }
     place(root,0,0,0)
-    root.rotation.set(-.35*hang,.02*sin(time*.7)*Number(!still),0)
+    root.rotation.set(-.35*hang,.02*sin(time*.7)*Number(!still),plan.list??0)
     prop.rotation.x=plan.tilt
     for(const [wrist,side] of [[left,-1],[right,1]]) if(wrist){
       wrist.position.fromArray(plan[side<0?'leftAt':'rightAt'])

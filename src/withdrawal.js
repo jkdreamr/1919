@@ -13,6 +13,8 @@ import {hollowPhases} from './mountainHollow.js'
 import {narrowsPhases} from './mountainNarrows.js'
 import {crossingPhases} from './mountainCrossing.js'
 import {partingPhases} from './mountainParting.js'
+import {tags as riflemen} from './riflemen.js'
+import {called} from './squadNames.js'
 import recordings from './voiceMap.json' with {type:'json'}
 
 // One day and a night on the way north, told as named phases on ground nobody
@@ -24,7 +26,7 @@ const order=new Map(phases.map((phase,i)=>[phase.id,i]))
 
 const actorKeys=['tag','role','side','x','d','hp','yaw','down','wound','hidden','story','vital','downed','guardPoint','rally','exit',
   'unit','retreating','fled','activity','seed','escortSide','bandaged','seated','dest','speed','watch','support','supportWeight',
-  'name','calm','beat','training','heel','watching','bowl','shot','lantern','path','waitFor','leaves','looted','borne','bears','lying','look','perch','held','waits']
+  'name','calm','beat','training','heel','watching','bowl','shot','lantern','path','waitFor','leaves','looted','blood','who','spent','borne','bears','lying','look','perch','held','waits']
 
 // Everything on the way that can be built, felled or broken. Collision, sight,
 // bullets, routes and the art all read the same state.
@@ -37,7 +39,7 @@ const works=[
   // Knocked down behind the last man. The gap stops everybody.
   {id:'gap',kind:'barricade',look:'gap',x:30,d:226,w:9,l:5.4,h:.5,hp:Infinity}
 ]
-const skies={rainy:{night:0,dawn:0},dusk:{night:.42,dawn:0},night:{night:1,dawn:0},predawn:{night:.72,dawn:.45},dawn:{night:.1,dawn:.8},evening:{night:.36,dawn:.1},morning:{night:0,dawn:.42}}
+const skies={rainy:{night:0,dawn:0},dusk:{night:.42,dawn:0},night:{night:.88,dawn:0},predawn:{night:.72,dawn:.45},dawn:{night:.1,dawn:.8},evening:{night:.36,dawn:.1},morning:{night:0,dawn:.42}}
 export const fighters=['lee','mentor','lookout','haeSu','giTae','chilBok','sunDal']
 export const guests=['manSu','deokJae','namIl']
 
@@ -51,7 +53,6 @@ export class Mountains extends Chapter {
     this.difficulty=difficulty
     this.canInteract=true
     this.walkAndTalk=true
-    this.travelBlocked=true
     this.supplies=caches.map(()=>true)
     this.reserve={long:difficulty==='veteran'?30:difficulty==='story'?72:48,short:27}
     this.dark=0
@@ -165,8 +166,13 @@ export class Mountains extends Chapter {
   }
   next(){this.enter(phases[this.stage+1].id)}
   get age(){return this.clock-this.now.began}
+  // Nobody holds a rifle in the face of somebody he is talking to.
+  get slung(){
+    const {slung}=this.phase
+    return !!(typeof slung==='function'?slung(this):slung)
+  }
   armed(){
-    if(this.quiet || this.now.empty) this.kind=''
+    if(this.quiet || this.now.empty || this.slung) this.kind=''
     else if(!this.kind) this.kind='long'
   }
   // Bleeding, or with somebody aiming at him from close by, is no place to
@@ -198,6 +204,7 @@ export class Mountains extends Chapter {
       const a=this.add(record.role,record.x,record.d,record.side)
       Object.assign(a,record)
       if(a.tag) this.tags[a.tag]=a
+      if(called[a.tag]) a.name=called[a.tag]
       if(!a.hp) a.down=1
       a.cooldown=2.6+Math.random()*1.4
     }
@@ -256,6 +263,8 @@ export class Mountains extends Chapter {
   person(tag,role,x,d,side=0,props={}){
     const {tags}=this
     if(!this.people.includes(tags[tag])) tags[tag]=this.spawnAt(role,x,d,side,{tag,story:true,...props})
+    // Whoever he looks at is somebody he knows by name.
+    if(called[tag]) tags[tag].name=called[tag]
     return tags[tag]
   }
   // Move someone while the screen is dark, or where nobody could have seen it.
@@ -411,6 +420,7 @@ export class Mountains extends Chapter {
   think(){
     if(this.owed && !this.cornered) this.checkpoint()
     this.friends()
+    this.armed()
     this.describe()
     dress(this)
     this.nextThink=this.clock+.15
@@ -428,7 +438,7 @@ export class Mountains extends Chapter {
     if(own) own.id=this.phase.id+':'+own.title
     if(own || this.quiet || this.phase.calm) return own
     const {p}=this
-    const hurt=['giTae','sunDal','chilBok','lookout','haeSu','namIl','mentor'].find(tag=>this.tags[tag]?.downed && this.beside(this.tags[tag],2))
+    const hurt=['lee','giTae','sunDal','chilBok','lookout','haeSu','namIl','mentor',...riflemen].find(tag=>this.tags[tag]?.downed && this.beside(this.tags[tag],2))
     if(hurt) return {title:'Get him back on his feet',time:1.8,raise:hurt,patient:hurt}
     const cache=caches.findIndex((a,i)=>this.supplies[i] && distance(a,p)<2.5)
     if(cache>=0) return {title:'Take cartridges',cache}
@@ -581,13 +591,15 @@ export class Mountains extends Chapter {
       return
     }
     if(this.clock-a.lastMoved<=2) return
-    for(const side of Math.random()<.5?[1,-1]:[-1,1]){
-      const yaw=bearing(a,a.dest??this.p)
-      const around=point(a.x+1.5*side*Math.cos(yaw)+.7*Math.sin(yaw),a.d-1.5*side*Math.sin(yaw)+.7*Math.cos(yaw))
+    // Ahead and to one side, then straight across, then a step back first.
+    const yaw=bearing(a,a.dest??this.p),first=Math.random()<.5?1:-1
+    for(const turn of [1.13,1.7,2.3]) for(const side of [first,-first]){
+      const around=point(a.x+1.65*Math.sin(yaw+side*turn),a.d+1.65*Math.cos(yaw+side*turn))
       if(distance(around,this.p)<.9 || !this.field.open(around.x,around.d) || !this.field.visible(a,around,.2,.2,.34)) continue
       a.waypoint=around
       a.pathTime=this.clock+1.4
-      break
+      a.lastMoved=this.clock
+      return
     }
     a.lastMoved=this.clock
   }

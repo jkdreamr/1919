@@ -63,7 +63,7 @@ export class Raid extends Battle {
     this.locals=[]
     this.talk=[]
     this.callUntil=0
-    this.canInteract=this.travelBlocked=true
+    this.canInteract=true
     this.shots=this.splits.at(-1)?.shots||0
     this.hits=this.splits.at(-1)?.hits||0
     this.checkpoints=0

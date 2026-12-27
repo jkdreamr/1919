@@ -2,6 +2,7 @@ import {bearing,clamp,distance,point} from './field.js'
 import {inView} from './arrivals.js'
 import {findCover,hidingPlaces} from './cover.js'
 import {douse,takeLantern} from './dark.js'
+import {nameOf} from './squadNames.js'
 import {fetch} from './wounded.js'
 
 // What people shout, and what a section does together. Nobody here reads
@@ -10,12 +11,14 @@ import {fetch} from './wounded.js'
 // emit('bark',actor,kind) is the only outlet. The mission or the HUD turns a
 // kind into a voice and a subtitle. Left and right are the player's own, so a
 // warning points at the side the danger will come from.
-//   either side  contact cover reload down lost clear
+//   either side  contact cover reload down lost clear aid
 //   enemy        heard flankLeft flankRight push fallback light fooled where
-//   ally         ack cannot aid
+//   bystander    stare bump gun shot
+//   ally         ack cannot noshot empty pinned
 const again={contact:7,heard:7,cover:6,reload:5,down:4,lost:9,clear:12,flankLeft:4,flankRight:4,
-  push:7,light:9,fooled:3,where:8,fallback:12,ack:.5,cannot:1.2,aid:5}
-const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','aid'])
+  push:7,light:9,fooled:3,where:8,fallback:12,ack:.5,cannot:1.2,noshot:1.2,empty:1.2,pinned:1.2,aid:5,
+  stare:14,bump:3,gun:3,shot:25}
+const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','noshot','empty','pinned','aid'])
 
 export function bark(game,a,kind){
   if(!a?.hp || a.hidden || distance(a,game.p)>48) return false
@@ -32,6 +35,20 @@ export function bark(game,a,kind){
   a.barked={kind,at:clock}
   game.emit('bark',a,kind)
   return true
+}
+
+// An order gets an answer. Whoever it was meant for says that he is going, or
+// what keeps him, and the player can read it too.
+const excuses={pinned:'Pinned down',empty:'Loading',noshot:'No clear shot',cannot:'No way through'}
+export function hindrance(game,a){
+  const m=a.mind
+  if(m?.pressure>.62) return 'pinned'
+  if(m && game.clock<m.reloadUntil) return 'empty'
+}
+export function refuse(game,a,why){
+  bark(game,a,why)
+  game.orderUntil=game.clock+2.2
+  game.orderStatus=(nameOf(game,a).en??'Rifleman')+' · '+excuses[why]
 }
 
 // Seconds of waiting before a section tries something, by difficulty.

@@ -3,6 +3,7 @@ import {random} from './field.js'
 import {bounds,groundHeight,streamHalfWidth,streamX} from './relief.js'
 import {groundCover,landscapeHeight} from './mountainGround.js'
 import {trailDistance} from './mountains.js'
+import {opens} from './surfaces.js'
 
 const up=new T.Vector3(0,1,0)
 const {lerp}=T.MathUtils
@@ -163,6 +164,7 @@ function leafMaterial(art,map,{ground=false}={}){
     `}
   `
   material.onBeforeCompile=shader=>{
+    opens(shader)
     Object.assign(shader.uniforms,{wind:art.wind,reach,barkMap:{value:art.tex.bark},barkRelief:{value:art.tex.bark.userData.relief},wetness:art.wetness})
     shader.vertexShader=`uniform float wind,reach; varying vec2 vWood; ${ground?'attribute vec2 tile;':''}\n`+shader.vertexShader
       .replace('#include <uv_vertex>',`#include <uv_vertex>\nvWood=uv; ${ground?'vMapUv=(tile+vec2(.01)+uv*.98)/4.;':''}`)

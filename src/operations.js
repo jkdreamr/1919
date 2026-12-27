@@ -1,12 +1,14 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {canSee,routePastPlayer} from './attention.js'
-import {followSpot} from './company.js'
+import {meets} from './contacts.js'
+import {faced,followSpot} from './company.js'
 import {change,place,restoreThings,saveThings} from './objects.js'
 import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
 import {sentry} from './sentries.js'
 import {inView} from './arrivals.js'
 import {takeFright} from './bystanders.js'
 import {Household} from './households.js'
+import {manners} from './manners.js'
 import {Lesson} from './lesson.js'
 import {OxCart} from './oxcart.js'
 
@@ -96,6 +98,7 @@ export class Operations {
   // Walk a list of points. Used by everyone who is going somewhere on purpose.
   send(a,path,pace,props={}){
     if(!a) return
+    if(path.length) this.field.stand(point(...path.at(-1)))
     Object.assign(a,{path:path.map(([x,d])=>point(x,d)),dest:null,waypoint:null,still:null,seated:false,headway:null},pace?{pace}:null,props)
   }
   // Somebody showing the way walks ahead, looks back and waits.
@@ -217,6 +220,7 @@ export class Operations {
   }
   aim(at,label,title,hint){
     this.goal=at?point(at.x,at.d):null
+    if(at && at.hp==null) this.field.stand(at)
     this.mark=this.regard=null
     this.label=label
     if(title!==undefined) this.title=title
@@ -242,6 +246,7 @@ export class Operations {
       return true
     }
     const {game,p,field}=this
+    if(at.hp==null) field.stand(at)
     if(game.complete || p.jump || p.slide || game.vault || at.hidden) return false
     const gap=distance(p,at)
     const facing=gap<.45?1:Math.cos(bearing(p,at)-p.yaw)
@@ -413,6 +418,11 @@ export class Operations {
   }
   // Soldiers on an errand keep going until somebody gives them a reason to stop.
   march(a,dt){
+    // A wary one gets off the road when it starts, and comes on by himself.
+    if(a.errand==='wary' && meets(this.game,a)){
+      Object.assign(a,{path:null,errand:null})
+      return false
+    }
     if(a.errand && a.target?.hp && distance(a,a.target)<(a.errand==='bold'?9:24)) return false
     return this.stride(a,dt)
   }
@@ -545,9 +555,7 @@ export class Operations {
     if(!a?.hp) return
     a.guided=true
     a.path=null
-    // Looked at from close by, he looks back instead of stepping to the side.
-    const {p}=this,faced=distance(a,p)<2.4 && (p.speed||0)<.8 && Math.cos(bearing(p,a)-p.yaw)>.8
-    a.dest=faced?null:followSpot(this.game,a,x,d)
+    a.dest=faced(this.p,a)?null:followSpot(this.game,a,x,d)
     if(a.dest) a.speed=clamp(distance(a,a.dest)*2,2.4,6)
     if(!a.walk && canSee(this.game,a,this.p)) a.yaw=bearing(a,this.p)
   }
@@ -654,7 +662,8 @@ export class Operations {
     this.cutting=false
     this.facts.beat=game.step.event
     if(beat.from){
-      const [x,d,yaw,pitch=0]=beat.from
+      // Where a scene opens may depend on where the last one was put down.
+      const [x,d,yaw,pitch=0]=typeof beat.from==='function'?beat.from(this):beat.from
       game.company?.leave()
       Object.assign(this.p,{x,d,yaw,pitch,speed:0,sprint:0,walk:0,slide:0,jump:0,vy:0,crouch:0})
     }
@@ -685,7 +694,7 @@ export class Operations {
     this.makeWay(input,dt)
     for(const a of this.people){
       if(a.side || !a.hp || a.hidden || a.post) continue
-      if(takeFright(game,a,dt)) continue
+      if(takeFright(game,a,dt) || manners(game,a,dt)) continue
       if(a.beside && this.cart) this.keepUp(a,dt)
       else if(a.path?.length) this.stride(a,dt)
       // Whoever leaves the scene is only gone once nobody can see him.

@@ -4,6 +4,8 @@ import {halt,march} from './march.js'
 import {elders} from './mountainHollow.js'
 import {cairn,extra,hearth,jar} from './mountainPlaces.js'
 import {writeName} from './rosterNames.js'
+import {farbank} from './mountainCrossing.js'
+import {newlyLost,standing} from './riflemen.js'
 
 // Down the far side with one arm round Dong-wook, and the morning after.
 const down=[[41,243],[36,253],[27,261],[18.6,264.6],[10,272],[3,281],[-1.6,290],[.6,297.4]]
@@ -34,7 +36,7 @@ export const partingPhases=[
       const {tags,now}=g
       for(const a of g.hostile) g.breakOff([a],[18,190])
       for(const tag of ['manSu','lookout']) if(tags[tag]?.bears) g.unbear(tag)
-      Object.assign(tags.lee,{dest:g.field.nearest(bench.x,bench.d),path:null,guardPoint:null,speed:1.7,vital:true,downed:false,hp:60})
+      Object.assign(tags.lee,{dest:g.field.nearest(bench.x,bench.d),path:null,guardPoint:null,speed:1.7,vital:true,downed:false,down:0,hp:60})
       for(const [i,tag] of everyone.entries()){
         const a=tags[tag]
         if(!a?.hp) continue
@@ -45,6 +47,9 @@ export const partingPhases=[
       if(tags.manSu) g.bear('manSu','grandmother')
       if(tags.giTae?.hp && g.log.dressed!=='giTae') g.bear('lookout','giTae')
       now.rests=0
+      // The riflemen stay and watch the water until dark.
+      for(const [i,a] of standing(g).entries()) g.post(a.tag,...farbank[i],{look:-1.9})
+      if(newlyLost(g).length) g.talk('stayed')
       g.talk('shoelace')
       g.step('shoe')
     },
@@ -90,7 +95,7 @@ export const partingPhases=[
       if(now.step==='shoe'){
         if(!g.queue.length && !mentor.path && g.once('mentorGoes')) g.sendOff('mentor',[...down.slice(1,6),...behindHut],{speed:2,leaves:true,pause:g.clock+1})
         // Somebody may already be sitting on his stone. Any stone will do.
-        if(lee.dest && !lee.path && !now.did.includes('knotHolds') && (distance(lee,lee.dest)<1.4 || g.since>13 && distance(lee,bench)<7)) lee.dest=null
+        if(lee.dest && !lee.path && !now.did.includes('knotHolds') && (distance(lee,lee.dest)<1.4 || g.since>13 && distance(lee,bench)<7 || g.since>24)) lee.dest=null
         if(!lee.dest && !lee.path && !g.queue.length && !now.did.includes('knotHolds')){
           lee.seated=true
           if(g.since>5 && distance(p,lee)<4.5 && g.once('knotHolds')){
@@ -163,6 +168,7 @@ export const partingPhases=[
         else if(!a.borne) Object.assign(a,{path:a.path?.length?a.path:[[-3.4,307],[-9,308.4]],pause:0,speed:Math.max(a.speed??0,2.7),leaves:true})
         if(a.hidden && a.bears) g.tags[a.bears].hidden=true
       }
+      for(const a of standing(g)) a.hidden=!g.watched(a)
       if(g.log.lee!=='gone') Object.assign(lee,{down:1,lying:true,bandaged:true,vital:false,hp:60,support:0,dest:null,yaw:-1.3,seated:false})
       g.complete=false
       g.coveredAt=null

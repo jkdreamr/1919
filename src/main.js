@@ -21,7 +21,7 @@ import {Sound} from './audio.js'
 import {Hearing} from './hearing.js'
 import {ahead,takeOf} from './takes.js'
 import {lines as raidLines} from './raidLines.js'
-import {paintMap,paintValley,destinations} from './map.js'
+import {paintMap,paintValley} from './map.js'
 import {streamX} from './relief.js'
 import {districtAt,riverX} from './districts.js'
 import {rainfall} from './nature.js'
@@ -64,6 +64,8 @@ let nextPage=null,press=false,aim=false
 let advancing
 // Once somebody has turned a few lines himself, the reminder goes away.
 let turned=read('turned')||0
+// The same goes for the map. The name of a place shows as he walks into it.
+let mapped=read('mapped')||0,place,placeAt=0
 const keys=new Set()
 function settings(){
   if(game) game.difficulty=options.difficulty
@@ -112,7 +114,7 @@ function home(){
   sound.combat(false)
   sound.stopLine()
   game=null
-  const saved=checkpoint?.opening?{part:checkpoint.part==='rest'?'Chapter V':'Spring 1920',name:raid.name}:checkpoint && chapters[checkpoint.index]
+  const saved=checkpoint?.opening?{part:checkpoint.part==='rest'?'Chapter VI':'Spring 1920',name:raid.name}:checkpoint && chapters[checkpoint.index]
   const resume=saved?btn('Continue<small>'+saved.part+' · '+saved.name+'</small>','continue'):''
   const petals=Array.from({length:13},(_,i)=>
     '<i style="--x:'+(42+i*23%63)+'vw;--duration:'+(13+i%7)+'s;--delay:-'+(i*3.7)+'s"></i>'
@@ -127,11 +129,10 @@ function home(){
     '<aside><strong>Adults 21+</strong> &nbsp; Graphic violence, torture themes, massacres and the death of a child.<br>Fictional characters and missions inspired by historical events.'+
     (persistent?'':'<br>Storage unavailable. Progress lasts for this visit.')+'</aside>','home')
 }
-const chapterScenes={0:'village',1:'march',2:'prison',3:'ashes',4:'camp',raid:'rear',5:'dispatch',6:'end'}
 function chapterMenu(){
-  const entries=titles.map(({level,part,name})=>{
+  const entries=titles.map(({level,part,name,scene})=>{
     const current=checkpoint && (checkpoint.opening?level==='raid' && checkpoint.part==='rest':checkpoint.index===level||level==='raid' && [7,11].includes(checkpoint.index))
-    return btn('<img src="/scenes/'+chapterScenes[level]+'.webp" alt="">'+
+    return btn('<img src="/scenes/'+scene+'.webp" alt="">'+
       '<small>'+part+'</small><span>'+name+'</span>'+(current?'<em>Saved</em>':''),'level'+level)
   })
   screen('chapters','<h2>Chapter Selection</h2><p>Starting a chapter replaces your checkpoint.</p>'+
@@ -186,6 +187,7 @@ function capture(){
   }catch{fallback()}
 }
 function page(name){
+  if(name==='map' && mode==='play' && mapped<2) store('mapped',++mapped)
   if(name==='map' && mode==='play' && game.mountain && !game.locked){
     pausedFrom={mode,elapsed}
     sound.pause(true)
@@ -198,16 +200,11 @@ function page(name){
   if(name==='map' && mode==='play' && game.field.districts && !game.locked && !game.front){
     pausedFrom={mode,elapsed}
     sound.pause(true)
-    const hint=game.travelRestriction||'Choose a destination to travel.'
-    screen('map','<div class="atlas"><canvas id="region"></canvas>'+destinations(game)+'</div>'+
-      '<div class="legend"><h2>'+game.chapter.name+'</h2><p>'+game.objective.title+'</p><p>'+hint+'</p>'+
-      '<small>North ↑ &nbsp; · &nbsp; 1,088 m across</small>'+btn('Back · M','resume')+'</div>','map')
+    screen('map','<div class="atlas"><canvas id="region"></canvas></div>'+
+      '<div class="legend"><h2>'+game.chapter.name+'</h2><p>'+(game.objective.title??'')+'</p>'+
+      '<small>North ↑ &nbsp; · &nbsp; Red ring: where you are needed</small>'+btn('Back · M','resume')+'</div>','map')
     paintMap($('region'),game)
     return
-  }
-  if(name.startsWith('travel')&&mode==='map'){
-    game.travel(Number(name.slice(6)))
-    return page('resume')
   }
   if(name==='home') return home()
   if(name==='back') return pausedFrom?pauseMenu():home()
@@ -365,15 +362,6 @@ function showIncoming(){
   })
 }
 function event(name,a,b){
-  if(name==='delivery'){
-    const previous=read('deliveryBest')
-    const record=!previous||a<previous
-    if(record) store('deliveryBest',a)
-    game.raceResult='Both copies delivered · '+formatTime(a)+(record?' · New best':' · Best '+formatTime(previous))
-    game.resultUntil=game.clock+4
-    sound.play('ready')
-    return
-  }
   if(name==='save'){
     checkpoint=a
     store('save',a)
@@ -678,7 +666,8 @@ function subtitle(line){
   if(changed) sound.speak(takeOf(line)?.[0],...speakerMix(active,line))
   for(const id of ahead(game)) sound.cacheLine(id)
   $('dialogue').hidden=!visible
-  $('speaker').textContent=speaker
+  // The recordings know her by her trade, everybody else by her name.
+  $('speaker').textContent=speaker==='Shopkeeper'?'Mi-ja':speaker
   $('spoken').hidden=options.subtitles!==2
   $('spoken').textContent=original||''
   $('caption').textContent=en||''
@@ -692,7 +681,7 @@ function interlude(part,carry){
   sound.stopLine()
   const c=titleOf(part)
   sound.combat(false)
-  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[],9:[]}
+  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[],9:[],10:[]}
   const reading=references[part].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
   // The page he has just written, beside the one about to begin.
   const done=order.indexOf(part)-1
@@ -759,7 +748,7 @@ function hudLabel(node,value){
 // Whoever in the squad the player is looking at, close enough to know him.
 function facedFriend(){
   const {p}=game
-  return game.people.find(a=>a.side>0 && a.hp && !a.hidden && !a.down && distance(a,p)<9 && Math.abs(Math.sin(bearing(p,a)-p.yaw))*distance(a,p)<.4 && Math.cos(bearing(p,a)-p.yaw)>0)
+  return game.people.find(a=>a.side>0 && a.hp && !a.hidden && !a.down && nameOf(game,a).en && distance(a,p)>1.6 && distance(a,p)<9 && Math.abs(Math.sin(bearing(p,a)-p.yaw))*distance(a,p)<.4 && Math.cos(bearing(p,a)-p.yaw)>0)
 }
 function showBearers(){
   const guides=$('guides')
@@ -779,11 +768,15 @@ function showBearers(){
     if(!game.marching && !lying && (!bearer.hp || !game.field.visible(game.p,bearer,game.p.y,1.4))) continue
     const pos=markerPosition.set(bearer.x,game.field.ground(bearer)+(lying?.85:2.02),-bearer.d).project(view.camera)
     marker.className=lying?'hurt':bearer===looked?'who':''
-    marker.dataset.name=lying||bearer===looked?nameOf(game,bearer).en:''
-    marker.hidden=!!bearer.shelter || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95
+    marker.dataset.name=lying||bearer===looked?nameOf(game,bearer).en??'':''
+    // The gold marker has said his name already. Face to face, it would be
+    // printed across his eyes.
+    const said=!!marker.dataset.name && !$('mark').hidden && $('mark').dataset.label?.startsWith(marker.dataset.name)
+    marker.hidden=!!bearer.shelter || said || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95 || bearer===looked && pos.y>.46
     if(marker.hidden) continue
     marker.style.left=(50+pos.x*50)+'%'
-    marker.style.top=clamp(50-pos.y*50,27,88)+'%'
+    // Below the line of help, wherever his head is.
+    marker.style.top=clamp(50-pos.y*50,$('race').hidden?27:31,88)+'%'
   }
   if(!game.marching) return ''
   if(guided===game.bearers.length) return 'All three marchers turned back'
@@ -987,9 +980,7 @@ function hud(dt){
     hint='Taking the declaration'
   }
   if(game.carrying && !waiting){
-    let optional=game.invited.size===2?'Both copies delivered · Reach the gate':'Optional · E to give a copy to sellers in gold  '+game.invited.size+'/2'
-    if(game.deliveryStart!=null) optional+='   ·   '+formatTime(game.clock-game.deliveryStart)
-    hint=(game.clock-game.receivedAt<.8?'Hiding the copies':'Copies tucked away')+'   ·   '+optional
+    hint=game.invited.size===2?'Both sellers have a copy':'Two sellers would take a copy · '+game.invited.size+' of 2'
     const lure=game.tags.post.diversion
     if(game.pursuit) hint='Police checking the stall · Move on to the gate'
     else if(game.papersVisible) hint='Passing a copy'
@@ -1022,9 +1013,10 @@ function hud(dt){
   $('race').hidden=!hint
   $('race').classList.toggle('timed',countdown!==null)
   if(countdown!==null) $('race').style.setProperty('--left',countdown)
-  $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||game.travelBlocked
+  $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||!!game.front
   if(game.mountain){
     hudText('mapHint','M  Valley map')
+    if(mapped>1) $('mapHint').hidden=true
     sound.rain=rainfall(5,game.clock)
     const delta=streamX(p.d)-p.x
     sound.river=Math.max(0,1-Math.abs(delta)/16)
@@ -1033,8 +1025,10 @@ function hud(dt){
   const district=districtAt(game.field,p)
   sound.house(game.inHouse)
   if(district){
-    const label=district.name?district.name+'   ·   M Map':'M Map'
-    if($('mapHint').textContent!==label) $('mapHint').textContent=label
+    const label=[district.name,mapped<2 && 'M Map'].filter(Boolean).join('   ·   ')
+    if(place!==label) place=label,placeAt=game.clock
+    if(!label || Math.abs(game.clock-placeAt)>6) $('mapHint').hidden=true
+    else if($('mapHint').textContent!==label) $('mapHint').textContent=label
     sound.district=district.kind
     sound.rain=rainfall(game.index,game.clock)
     sound.river=Math.max(0,1-Math.abs(p.x-riverX)/20)
@@ -1058,18 +1052,22 @@ function hud(dt){
     if(!edge && label && options.guide){
       const pos=markerPosition.set(target.x,game.field.ground(target)+2.4,-target.d).project(view.camera)
       marker.style.left=clamp(50+pos.x*50,13,87)+'%'
-      marker.style.top=clamp(50-pos.y*50,26,39)+'%'
+      // Never across the line of help at the top.
+      marker.style.top=clamp(50-pos.y*50,hint?31:26,39)+'%'
       marker.dataset.label=label+' · '+Math.max(1,Math.round(distance(p,target)))+' m'
       // Close enough to look them in the face. Get out of the way.
       if(distance(p,target)<3.2 && Math.abs(angle)<.7) marker.hidden=true
     }
+    // Nothing to do but listen to him: no sign on his forehead either.
+    if(step.title==='' && !edge && distance(p,target)<3.2) marker.hidden=true
     if(game.front===raid){
       heading=(game.stage+1)+' / '+raid.steps.length
       if(!named && (edge || !game.guideLabel || !options.guide)) heading+='   ·   '+Math.round(distance(p,target))+' m'
       if(game.losses) heading+='   ·   '+game.losses+' lost'
     }else if(!step.waves||game.front?.relay||game.front===breakthrough||game.front&&!game.fighting){
       const goal=game.front===breakthrough?game.contact:target
-      if(!marker.dataset.label) heading=Math.round(distance(p,goal))+' m'
+      // Metres to something nobody has named, or to somebody he is talking to, say nothing.
+      if(!marker.dataset.label && task && distance(p,goal)>3.2) heading=Math.round(distance(p,goal))+' m'
     }
     else{
       if(!heading && game.front) heading='Patrol '+game.round+' of '+game.rounds
@@ -1147,7 +1145,7 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
   }
   $('focus').hidden=!game.arcade||!armed||!game.fighting
   if(!$('focus').hidden){
-    $('focus').classList.toggle('slow',game.slow)
+    $('focus').classList.toggle('slow',!!game.slow)
     $('focus').style.setProperty('--energy',game.focus)
     const label=game.quickUntil>game.clock?'Quick reload · Focus boost':
       game.slow?'Focus':game.focus<.32?'Catching breath':'Aim + Shift  ·  Slow time'
@@ -1167,7 +1165,7 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
   $('drops').hidden=options.reduced
   $('injury').style.opacity=(100-p.hp)/130+Math.max(0,.85-game.sinceHit)
   $('fallback').hidden=!!document.pointerLockElement
-  $('dialogue').classList.toggle('meal',game.complete && (step.event==='rest'||game.index===0&&step.event==='meal'))
+  $('dialogue').classList.toggle('meal',!!game.complete && (step.event==='rest'||game.index===0&&step.event==='meal'))
   subtitle(game.queue[0])
 }
 const down=code=>Number(keys.has(code))
@@ -1344,6 +1342,11 @@ if(import.meta.env.DEV) window.__1919={
   get game(){return game},get mode(){return mode},get view(){return view},sound,options,
   skip:()=>false
 }
+// The ` key writes over everybody's head what is going on inside it.
+if(import.meta.env.DEV) import('./overlay.js').then(({overlay})=>{
+  const toggle=overlay(()=>window.__1919)
+  addEventListener('keydown',e=>{if(e.code==='Backquote' && !e.repeat) toggle()})
+})
 async function launch(){
   const response=await fetch('/hands.bin?v=2')
   if(!response.ok) throw Error('Missing hand models')

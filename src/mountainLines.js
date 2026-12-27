@@ -143,6 +143,7 @@ export const scenes={
   // ---- the hour before light
   before:['Seong-ho|두 가지는 할 시간이 있다. 뭐부터 하겠나?|We’ve time for two of these. Which first?',
     'Hae-su|제 자리는 흙이 얕습니다. 괜찮습니다, 저는 작아서.|The earth’s thin where I am. It’s all right. I’m small.'],
+  hill:['Seong-ho|고개에 세워 둔 애들이 내려오네. 밤새 떨었을 거야.|Here come the three I left up on the hill. They’ll have shivered all night.'],
   morning:['Dong-wook|은지는 아침에 잘 일어났어?|Was Eun-ji any good at getting up?','Jun-seo|나보다 먼저.|Earlier than me.',
     'Dong-wook|그럼 그날은 왜…|Then why, that day…','Jun-seo|그쪽 들어.|Lift your end.'],
   twigs:['Dong-wook|손이 왜 이러냐. 나뭇가지도 이렇겐 안 떨어.|Look at my hands. Twigs shake less than this.',
@@ -202,6 +203,8 @@ export const scenes={
   candles:['Chil-bok|지금 낮이오, 밤이오?|Is it day or night?','Jun-seo|낮입니다.|Day.','Chil-bok|거참. 촛값은 굳었네.|Well. That’s candles saved.'],
   yourHand:['Seong-ho|자네가 적게.|You write it.','Jun-seo|대장님 글씨가 낫잖아요.|Your writing’s better than mine.',
     'Seong-ho|이 손으론 못 써. …정해수. 스물하나. 종성 사람.|Not with this hand. …Jeong Hae-su. Twenty-one. From Jongseong.'],
+  countThem:['Seong-ho|하나, 둘, 셋…|One, two, three…'],
+  riflemen:['Seong-ho|총 든 애들도 다 못 왔어. 이름은 내가 아네.|Not all the riflemen made it either. I know their names.'],
   allHere:['Seong-ho|하나, 둘, 셋… 다 왔다.|One, two, three… Everyone’s here.','Dong-wook|진짜요? 다시 세 보세요.|Really? Count again.'],
   notYet:['Hae-su|저는 아직 거기 안 적혔습니다. 글을 몰라서.|I’m not in that book yet. I can’t write.','Seong-ho|자네가 적어 주게. 난 손이 이래서.|You do it for him. My hand’s no use.'],
   long:['Hae-su|그게 접니까? 생각보다 기네요.|That’s me? It’s longer than I thought.'],
@@ -258,6 +261,7 @@ export const scenes={
   flood:['Baek|이 물은 내일까지 못 건너오.|Nobody crosses that water before tomorrow.','Villager|…다리야 또 놓으면 되지.|…Well. A bridge can be built again.'],
 
   // ---- down the far side
+  stayed:['Seong-ho|저쪽에 두고 온 애들은 내가 적겠네.|The boys we left on that bank, I’ll write in myself.'],
   shoelace:['Seong-ho|하나, 둘, 셋… 됐다. 고개 너머에 숯막이 있다.|One, two, three… Good. There’s a charcoal burner’s hut past the saddle.',
     'Dong-wook|신발 끈 좀 보고 갈게. 먼저들 가.|Let me see to my shoe. You all go ahead.'],
   knotHolds:['Jun-seo|안 풀린다니까.|I told you. It doesn’t come undone.','Dong-wook|그러게. 안 풀렸네.|So it doesn’t.'],

@@ -78,6 +78,7 @@ export class Front extends Battle {
   constructor(field,front,emit,stage=0,elapsed=0,splits=[]){
     super(field,front.index,emit)
     this.front=this.chapter=front
+    for(const step of front.steps) for(const at of [step,step.flank,step.shelter]) if(at) field.stand(at)
     this.stage=stage
     this.runTime=elapsed
     this.splits=splits.slice(0,stage)
@@ -85,7 +86,6 @@ export class Front extends Battle {
     this.locals=[]
     this.queue=[]
     this.canInteract=true
-    this.travelBlocked=true
     const previous=front.steps[stage-1]
     const last=this.splits.at(-1)?.flanked?previous.flank:previous
     const [x,d]=last?[last.x,last.d]:front.start

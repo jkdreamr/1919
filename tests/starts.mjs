@@ -7,6 +7,7 @@ import {mapOf,order} from '../src/campaign.js'
 import {Mission} from '../src/mission.js'
 import {Mountains} from '../src/withdrawal.js'
 import {build} from '../src/world.js'
+import {namesOf} from '../src/book.js'
 
 const idle={forward:0,right:0,run:false,crouch:false,aim:false}
 const failed=[]
@@ -26,4 +27,11 @@ for(const part of order.filter(part=>typeof part==='number' && (!process.argv[2]
   }
 }
 assert.deepEqual(failed,[])
+// From the prison on, there is a page in the book after every part, whatever
+// the player did. The ox has one only if she came home.
+for(const part of [2,3,9,4,'raid',7,10,5,6]) for(const known of [[],['yunsOut','haeSuHome','chilBokHome','oxHome','dolSafe']]){
+  const names=namesOf(part,{known})
+  assert.ok(names.length>1,'an empty page after '+part)
+  for(const [name,state] of names) assert.ok(/^[가-힣 ]+$/.test(name) && ['here','gone','blank'].includes(state),part+': '+name+' '+state)
+}
 console.log(count+' openings ok')

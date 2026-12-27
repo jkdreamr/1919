@@ -1,6 +1,9 @@
+import {meets} from './contacts.js'
 import {distance,point} from './field.js'
 import {march} from './march.js'
 import {elders,villagers} from './mountainHollow.js'
+import {muster,standing} from './riflemen.js'
+import {called} from './squadNames.js'
 
 // Along the crest with the column on the valley road below, both of them on
 // the way to the only bridge. Then everybody has to get over it.
@@ -13,7 +16,11 @@ const waiting=[[-6.6,220.4],[-8,218.8],[-9.4,221],[-7.2,223],[-8.8,223.8],[-10.6
 const over=[[9,222],[18,224.6],[22,226],[38.6,226],[41.2,234],[41,244]]
 const perch=point(14.4,206.8)
 const size=(g,story,resistance,veteran)=>({story,veteran}[g.difficulty]??resistance)
-const called={manSu:'Man-su',sunDal:'Sun-dal',deokJae:'Deok-jae',haeSu:'Hae-su',namIl:'Nam-il',giTae:'Gi-tae',lookout:'Baek',chilBok:'Chil-bok'}
+// The riflemen lie down with the others first. Then they hold the road.
+const behind=[[-5.8,216],[-2.4,215.9],[-7.2,216.4]]
+const roadside=[[16.4,218.8],[8.2,217.9],[13.2,221.9]]
+// Behind the earth on the far side, out of everybody's way.
+export const farbank=[[39.2,221.5],[41,221.4],[42.6,222]]
 const lamed=g=>g.log.dressed!=='giTae'
 
 const halt=i=>{
@@ -33,14 +40,19 @@ function release(g,unit,n,round=false){
 const beams=g=>g.things.timbers.state==='whole'?Math.ceil(g.things.timbers.hp/3):0
 const byGate=(a,r)=>Math.abs(a.d-226)<2.9 && Math.abs(a.x-30)<r
 
-// Nobody drops a bridge with a friend on it.
-const allOver=g=>{
-  const {mentor}=g.tags
-  return !mentor?.hp || mentor.x>37
+// Nobody runs on up a road that is being shot at. He gets down, answers, and
+// comes on from one bit of cover to the next.
+function deploy(g){
+  for(const a of g.hostile) if(a.path && !a.held && !(a.pause>g.clock) && meets(g,a)) a.path=null
 }
 
+// Nobody drops a bridge with a friend on it.
+const late=g=>['mentor','lee'].find(tag=>g.tags[tag]?.hp && g.tags[tag].x<37)
+// For a rifleman who isn't on it yet they wait only so long.
+const allOver=g=>!late(g) && !standing(g).some(a=>a.x<35.6 && (g.now.step!=='drop' || g.since<14 || a.x>24.5))
+
 // Somebody who set out and is lying on the way.
-const fallen=g=>order(g).find(tag=>g.now.sent?.includes(tag) && !g.now.crossed.includes(tag) && g.tags[tag].downed)
+const fallen=g=>['lee',...order(g)].find(tag=>g.tags[tag].downed && (tag==='lee' || g.now.sent?.includes(tag) && !g.now.crossed.includes(tag)))
 
 function picket(g){
   const posts=[[19.6,223.4,-1.4],[20.6,228,-1.7],[26,225.4,-1.57],[34.6,226.6,-1.57]]
@@ -69,7 +81,8 @@ export const crossingPhases=[
       // Whoever wasn't bandaged leans on somebody all the way.
       if(tags.manSu) g.bear('manSu','grandmother')
       march(g,crest,{lookout:[7.4,-.6],mentor:[3,.9],lee:[-1.8,1.2],grandmother:[-3.4,-.6],...tags.manSu&&{manSu:[-3.4,-.6]},dol:[-4.8,.7],
-        ...!lamed(g)&&{giTae:[-6.4,-.5]},sunDal:[-7.8,.6],chilBok:[-9.2,-.3],...tags.haeSu?.hp&&{haeSu:[-10.6,.5]},...tags.deokJae&&{deokJae:[-8.8,.6]},...tags.namIl&&{namIl:[9.4,.6]}})
+        ...!lamed(g)&&{giTae:[-6.4,-.5]},sunDal:[-7.8,.6],chilBok:[-9.2,-.3],...tags.haeSu?.hp&&{haeSu:[-10.6,.5]},...tags.deokJae&&{deokJae:[-8.8,.6]},...tags.namIl&&{namIl:[9.4,.6]},
+        rifle0:[9.4,-.6],rifle1:[-12,.5],rifle2:[-13.4,-.4]})
       const at=[[21.4,107],[22.8,107.4]]
       g.soldiers(Array.from({length:12},(_,i)=>[at[i%2][0],at[i%2][1]-Math.floor(i/2)*1.7]),i=>({calm:true,held:true,speed:1.36,unit:i<6?'road':'tail',
         waitFor:true,waits:true,path:halt(i),exit:point(20,120)}))
@@ -201,13 +214,14 @@ export const crossingPhases=[
       const back={grandmother:[-7.4,219.6],dol:[-6,220],chilBok:[-5.4,218.8],sunDal:[-8.6,217.4],giTae:[-6.4,217.4],lookout:[-3.4,217.2],manSu:[-9.6,218],deokJae:[-7.6,217]}
       for(const [tag,[x,d]] of Object.entries(back)) if(tags[tag]) g.post(tag,x,d,{guardPoint:null,speed:2.4})
       g.post('mentor',-3.8,215.8)
+      for(const [i,a] of muster(g,behind).entries()) g.post(a.tag,...behind[i])
       // He can't see to shoot. He keeps down with the families.
       if(tags.chilBok) Object.assign(tags.chilBok,{side:0})
       Object.assign(tags.lee,{dest:null,guardPoint:null,escortSide:1})
       now.ease=false
       now.waiting=true
       // “More behind.” These are the ones behind.
-      const men=size(g,3,7,9)
+      const men=size(g,3,9,11)
       g.soldiers(Array.from({length:men},(_,i)=>[20.4+(i%2)*1.2,124-Math.floor(i/2)*1.7]),i=>({calm:true,held:true,waits:true,unit:'rear',training:i?undefined:'officer',exit:point(20,104)}))
       if(g.log.lure && tags.namIl?.hp){
         g.post('namIl',7.6,211.4,{guardPoint:null,speed:4})
@@ -224,11 +238,11 @@ export const crossingPhases=[
         return g.mark(point(29,226),n>1?n+' timbers between the children and the far bank':'One more. This one takes two','Pull them out, or keep the road quiet while Dong-wook does')
       }
       const hurt=(step==='cross'||step==='shield') && !now.shooter && fallen(g)
-      if(hurt) return g.mark(tags[hurt],called[hurt]+' is down on the near side','Get over there, or cover Seong-ho while he goes')
+      if(hurt) return g.mark(tags[hurt],tags[hurt].name+' is down '+(tags[hurt].x>25.5?'on the bridge':'on the near side'),'Get over there, or cover Seong-ho while he goes')
       if(step==='cross') return g.mark(frozen?tags.dol:point(23.4,221.8),frozen?'Dol has stopped on the bridge':'Keep the road shut until they’re over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='shield') return g.mark(g.now.shooter && tags.marksman?.hp?tags.marksman:tags.lee,g.now.shooter?'Get that rifle off them':'Bring them over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='last') return g.mark(point(41.2,230),'They’re over. Your turn')
-      if(things.gap.state!=='whole') return g.mark(point(39.8,226.6),'Drop the bridge behind you',allOver(g)?'':'Not yet. Seong-ho is still on it')
+      if(things.gap.state!=='whole') return g.mark(point(39.8,226.6),'Drop the bridge behind you',allOver(g)?'':'Not yet. '+(late(g)==='lee'?'Dong-wook is':late(g)?'Seong-ho is':'Our own men are')+' still on it')
       g.mark(point(41,243.4),'Go after them')
     },
     action(g){
@@ -375,9 +389,11 @@ export const crossingPhases=[
           now.waiting=false
           g.step('timbers')
           if(things.timbers.state==='whole') g.shout('boards')
+          for(const a of standing(g)) g.post(a.tag,...roadside[a.tag.at(-1)])
           g.checkpoint()
         }
       }
+      if(now.step!=='picket') deploy(g)
       if(now.step==='timbers') this.clearing(g)
       if(now.step==='timbers' && things.timbers.state!=='whole'){
         now.total=order(g).length
@@ -390,6 +406,7 @@ export const crossingPhases=[
       if(['cross','shield','last'].includes(now.step)){
         if(now.step==='cross' && g.once('column')){
           release(g,'road',size(g,2,3,4))
+          release(g,'rear',size(g,0,2,2))
           now.roadAt=clock+5
         }
         // The second party comes from two sides at once.
@@ -417,7 +434,6 @@ export const crossingPhases=[
           g.log.holed=true
           g.talk('potHit')
         }
-        for(const a of g.hostile) if(a.path && !(a.pause>clock) && distance(a,p)<34 && g.field.visible(a,p,1.5,1.2)) a.path=null
         this.file(g)
       }
       // The boy has Chil-bok by the hand. Halfway, he looks down.
@@ -444,13 +460,23 @@ export const crossingPhases=[
             if(mentor.downed) g.revive(mentor,60)
             g.sendOff('mentor',[[24,226],[39.4,226],[41,233],[40.4,243]],{speed:4.4})
           }
+          for(const [i,a] of standing(g).entries()){
+            if(a.downed) g.revive(a,60)
+            g.sendOff(a.tag,[[22,226],[38.8,226]],{speed:3.8,pause:clock+i*.7})
+          }
         }
         if(p.x>37.6 && p.d>222){
           g.shout('wedge')
           g.step('drop')
         }
       }
+      // Whoever is hit on the last few steps is pulled up and pushed on.
+      if(['last','drop'].includes(now.step)) for(const a of [lee,mentor]) if(a?.hp && a.downed && clock-(a.downedAt??0)>3){
+        g.revive(a,60)
+        g.sendOff(a.tag,over.filter(([x,d])=>x>a.x+1 || d>a.d+3 && d>230),{speed:3})
+      }
       if(now.step==='drop'){
+        for(const [i,a] of standing(g).entries()) if(a.x>34 && !a.path && !a.guardPoint) g.post(a.tag,...farbank[i])
         if(now.dropped && clock-now.dropped>9 || p.d>238) g.breakOff(enemies,[18,190])
         if(now.dropped && g.at([41,243],5)) g.next()
       }
@@ -496,6 +522,11 @@ export const crossingPhases=[
         const rest=[[34,226],[38.6,226],[41.2,234],[41,243]]
         for(const [i,b] of [dol,chilBok,lee].entries()) if(b?.hp) Object.assign(b,{pinned:false,staged:false,dest:null,path:rest.map(([x,d])=>[x+(d>240?i*1.2:0),d]),speed:2.5,pause:clock+i*.5})
         g.talk('wet')
+      }
+      // Once he is over he stays over. Knocked down on the way, he sets out again.
+      if(now.freed && lee.hp && !lee.downed && !lee.path && !lee.guardPoint){
+        if(lee.x>37.5) lee.guardPoint=point(lee.x,lee.d)
+        else g.sendOff('lee',over.filter(([x])=>x>lee.x+1),{speed:2.5})
       }
       if(now.freed && order(g).every(tag=>now.crossed.includes(tag)) && lee.x>37.5) g.step('last')
     }

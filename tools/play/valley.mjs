@@ -1,4 +1,4 @@
-// Plays the winter and spring of Chapter IV with the shared Visit, no renderer.
+// Plays the winter and spring of Chapter V with the shared Visit, no renderer.
 //   node tools/play/valley.mjs [seed] [first|hurry|careless] [v]
 //   env: DIFF, SKILL, RELOAD=1, FROM=save.json, CHOICES='{"praise":true}', LIMIT
 import assert from 'node:assert/strict'
