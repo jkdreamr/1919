@@ -222,7 +222,7 @@ export const narrowsPhases=[
       if(now.step==='wait'){
         now.shots??=g.shots
         if(!g.queue.length && Math.max(...enemies.map(a=>a.d))>86 && g.once('still')) g.talk('still')
-        if(enemies.every(a=>!a.path?.length || a.unit==='rear') && !g.queue.length){
+        if([...g.unit('first'),...g.unit('second')].every(a=>!a.path?.length) && !g.queue.length){
           g.step('call')
           const {sign,scuffed,joke}=g.log
           g.talk(!sign || scuffed?'callNobody':sign==='jun'?'callJun':'callLee',joke==='cats'?'callCats':joke?'callHeadache':'callAgain','callA')

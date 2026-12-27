@@ -962,7 +962,7 @@ const surfaces = new Set(['step', 'wood', 'stone', 'ash', 'grass', 'water', 'scr
 
 const own = new Set(['click', 'breath', 'inhale', 'exhale', 'hurt', 'nearMiss', 'crack'])
 // Anything a player might want to turn towards.
-const landmarks = new Set(['runnerWhistle', 'namil', 'namilShort', 'namilCall', 'plunge', 'tockLow', 'tockHigh', 'drip', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
+const landmarks = new Set(['runnerWhistle', 'namil', 'namilShort', 'namilCall', 'plunge', 'tockLow', 'tockHigh', 'drip', 'oxbell', 'low', 'hum', 'humFar', 'crunch', 'snort', 'slap', 'gallop', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
   'splinter', 'collapse', 'rubble', 'call', 'step', 'wood', 'stone', 'ash', 'grass', 'water', 'scrape', 'knock', 'door', 'pottery', 'signal'])
 
 function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, where) {
@@ -1446,6 +1446,46 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       voice.tone(1900,.36,.16,.002,380,.09)
       voice.echo(.5)
       break
+    case 'oxbell':
+      // A small brass bell on a large animal. It never rings the same twice.
+      for(const [at,k] of [[0,1],[range(.13,.2),range(.96,1.05)]]){
+        const f=640*k*pitch
+        voice.tone(f,.55,.2,.002,f*.995,at)
+        voice.tone(f*2.71,.3,.09,.001,f*2.7,at)
+        voice.noise(2600,2,.03,.13,.001,at)
+      }
+      voice.echo(.34)
+      break
+    case 'crunch':
+      // Roasted beans, and teeth made for grass.
+      for(let i=0;i<5;i++) voice.noise(range(700,1500),1.4,.05,range(.16,.3),.002,i*range(.17,.21))
+      take(voice,'leaves',.2,.7,.04)
+      break
+    case 'snort':
+      voice.noise(340*pitch,.8,.42,.42,.03)
+      voice.noise(900*pitch,1.1,.3,.16,.05,.03)
+      break
+    case 'slap':
+      voice.noise(1900,.8,.035,.6,.001)
+      voice.noise(620,.9,.07,.34,.001)
+      voice.echo(.16)
+      break
+    case 'gallop':
+      for(const at of [0,.11,.24]) voice.noise(range(120,170),.9,.09,.5,.002,at),voice.noise(800,1,.03,.1,.001,at)
+      break
+    case 'hum':
+    case 'humFar': {
+      // Man-su's tune. Eight notes, and the sixth is wrong. She likes it wrong.
+      const far=name==='humFar',base=far?196:174
+      for(const [i,[step,at,long]] of [[0,0,.34],[4,.36,.34],[7,.72,.62],[4,1.4,.3],[7,1.72,.3],[8.4,2.04,.66],[4,2.76,.34],[0,3.12,.8]].entries()){
+        if(!far && at>1.6) break
+        const f=base*2**(step/12)
+        voice.tone(f,long,far?.16:.13,.05,f*(i===5?.985:1),at,mix.bank.flute)
+        voice.tone(f*2,long*.8,far?.05:.03,.06,f*2,at)
+      }
+      if(far) voice.echo(.8)
+      break
+    }
     case 'tockLow':
       // A stone on a thick lid.
       voice.noise(720,2.2,.05,.34,.001)

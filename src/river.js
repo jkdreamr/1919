@@ -441,8 +441,9 @@ function search(ops,dt){
 const flatten=(ops,names,on)=>{
   for(const name of names){
     const a=ops.who(name)
-    if(on) Object.assign(a,{pose:'sleep',going:false})
-    else if(a.pose==='sleep') a.pose=null
+    // Somebody who is still taking a step can't be lying down.
+    if(on) Object.assign(a,{pose:'sleep',going:false,walk:0,still:{x:a.x,d:a.d,yaw:a.yaw}})
+    else if(a.pose==='sleep') Object.assign(a,{pose:null,still:null})
   }
 }
 const lampSpots=way.slice(7,10)
@@ -600,7 +601,8 @@ const fallen={
         return false
       }
       if(facts.way==='haul'){
-        ops.aim(dol,'Dol-i','Haul him in','Hold E and drag yourself back, then again')
+        // Once the rope is in his hands he needs no arrow to it.
+        ops.aim(ops.active||facts.heaves?null:dol,'Dol-i','Haul him in','Hold E and drag yourself back, then again')
         if(low && ops.offer('haul',hole,'Again',{time:1.35,reach:ops.active?6.4:4.8,front:.3,height:.2,pull:true,hands:'pull'})) heave(ops)
         if(facts.heaves>2) out(ops)
         return false

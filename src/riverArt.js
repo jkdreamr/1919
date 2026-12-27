@@ -264,14 +264,14 @@ export class RiverArt extends SetArt {
     const waist=a=>[a.x,(a.lift<-.5?.12:a.pose==='sleep'?.16:.86),a.d]
     const ends=event=>!ops||f.home||during(game,'parting')
     if(ops && him && !ends()){
-      const mine=[p.x+.22*Math.sin(p.yaw),p.crouch>.6?.2:.72,p.d+.22*Math.cos(p.yaw)]
+      const mine=[p.x+.22*Math.sin(p.yaw),p.crouch>.6?.12:.62,p.d+.22*Math.cos(p.yaw)]
       if(!f.rope) links.push([[edge.x-.9,.02,edge.d-1.4],[edge.x+.7,.02,edge.d-1]])
       else{
         // Whoever goes first, the rope goes the same way round.
         const line=[{at:mine},...(f.tossed?[him,...f.carried?[]:[dol],old]:[dol,old]).map(a=>({at:waist(a),a}))]
         const tied=a=>a===him || a===dol && f.dolTied || a===old && f.oldTied
         line.forEach((end,i)=>{if(i && tied(end.a)) links.push([line[i-1].at,end.at])})
-        if(!f.tossed && distance(p,him)<9) links.push([mine,waist(him)])
+        if(!f.tossed && distance(p,him)<9 && distance(p,him)>1.6) links.push([mine,waist(him)])
       }
     }
     let n=0

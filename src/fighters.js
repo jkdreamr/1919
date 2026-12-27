@@ -712,7 +712,11 @@ function holdPost(game,a,dt){
   const {clock}=game
   const {mind:m,target}=a
   // The wall he is shooting from is his post while there is somebody to shoot at.
-  if(m.cover && target && distance(m.cover,m.post)<2.9) return false
+  // With his head down he sees nobody, so what he saw a moment ago counts too.
+  const lately=m.evidence?.kind==='saw' && clock-m.evidence.t<7
+  if(m.cover && (target || lately) && distance(m.cover,m.post)<2.9) return false
+  // Nobody left to hide from. He gets up and looks round.
+  if(m.cover && !target) leaveCover(m,clock)
   const gap=distance(a,m.post)
   // Allow space to shoot around an obstruction before returning to
   // the exact mark. Sentries can use cover along their perimeter.

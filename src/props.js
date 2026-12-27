@@ -144,6 +144,14 @@ export const builders={
   knot(s,{r=.05,turn=0}){
     knot(s,at(0,0,0,0,turn),r)
   },
+  // As much as a hand can hold.
+  straw(s){
+    for(let i=0;i<26;i++){
+      const a=i*2.4,r=.004+.0055*Math.sqrt(i),x=r*cos(a),z=r*sin(a)
+      s.rod([x,-.09-.03*sin(i*1.7),z],[x*3.4+.01*sin(i),.12+.05*cos(i*2.3),z*3.4],.0016,i%3?0xc9a45c:0xb18b48)
+    }
+    return {grip:[0,0,0],tool:true}
+  },
   // Wrists tied in front.
   cord(s){
     for(const y of [-.014,0,.014]) s.rope([...Array(10)].map((_,i)=>[.062*cos(i/10*2*PI),y+.004*sin(i),.034*sin(i/10*2*PI)]),.0052,0xa98a58,true)
