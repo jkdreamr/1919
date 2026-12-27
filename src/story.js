@@ -388,7 +388,7 @@ export const deeds={
   bootsBack:'Dong-wook gave a barefoot soldier his boots back, hole and all',
   letterSaid:'He told a frightened soldier, in the soldier’s own words, that it was warm here',
   thirdOx:'A sentry counted three oxen, and one of them was a friend',
-  oxHome:'Seong-ho counted the ox home, number twenty-three',
+  oxHome:'They fetched Man-su’s ox back out of the soldiers’ camp',
   letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s jacket',
   springHollow:'Spring Hollow was empty before the soldiers reached it',
   chilSeong:'Heo Chil-seong left his lamp and his field, and had two hens written down, not three',

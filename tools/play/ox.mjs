@@ -77,6 +77,7 @@ const hands=choices=>`(g,b)=>{
     }
     if(facts.brush===1){
       plan.near=1.4
+      if(facts.ear) plan.go=null
       return false
     }
     // Beans before the grass, the tune when she has stopped listening.

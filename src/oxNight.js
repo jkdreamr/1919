@@ -639,7 +639,9 @@ const lead={
     }
     if(facts.brush===1){
       const read=outcome(ops).orders!=='intercepted'
-      ops.aim(rubs,'Captain’s tent','Listen at the captain’s tent','')
+      // Once he is there, what he should look at is the lit tent and the two shadows on it.
+      if(!facts.ear && distance(rubs,game.p)<2.8) facts.ear=1
+      ops.aim(facts.ear?{...desk,y:1.3}:rubs,'Captain’s tent',facts.ear?'Keep still and listen':'Listen at the captain’s tent','')
       if(play(ops,'brush',dt,[
         .6,
         [D('잠깐. 저 천막에 불이 켜져 있어.','Wait. There’s a light on in that tent.'),J('대장 천막이에요. 들어 볼게요.','That’s their captain’s. Let me listen.')], // voice: whisper
