@@ -808,7 +808,7 @@ export class Mountains extends Chapter {
   ai(a,dt){
     // Finish pushing off the ground before taking a step or raising a rifle.
     if(a.bandaged && a.down){
-      a.down=Math.max(0,a.down-dt*1.4)
+      a.down=Math.max(0,a.down-dt*.85)
       return
     }
     if(this.stage===9){

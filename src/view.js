@@ -1207,8 +1207,18 @@ export class View {
       }
       const kneeling=a===game.tags.bereaved && a.seated
       const seated=kneeling?T.MathUtils.smoothstep(game.roadTime,.42,1.24):Number(!!a.seated)
-      state.gait.sit??=seated
-      state.gait.sit+=(seated-state.gait.sit)*(1-Math.exp(-dt*6))
+      const {gait}=state
+      gait.sit??=seated
+      if(kneeling || dt>.18) gait.sit=seated,gait.sinking=0
+      else{
+        // Gather speed, then settle. Someone walking off gets up sooner.
+        const pull=a.walk?12:a.seated?6.2:7
+        const gap=gait.sit-seated,ease=Math.exp(-pull*dt)
+        const push=((gait.sinking??0)+pull*gap)*dt
+        gait.sit=clamp(seated+(gap+push)*ease,0,1)
+        gait.sinking=((gait.sinking??0)-pull*push)*ease
+        if(Math.abs(gait.sit-seated)<.002) gait.sit=seated,gait.sinking=0
+      }
       advanceStride(state,a,dt)
       const ground=this.field.ground(state)
       obj.position.set(state.x,ground,-state.d)

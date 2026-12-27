@@ -4865,6 +4865,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     torso.rotation.x+=.042*concern+.057*showHands-.031*startle
     torso.rotation.z+=.049*strap-.027*clutch
     torso.rotation.x+=.56*pushUp
+    // Bring the chest over the feet while the hips travel.
+    const poised=4*sit*(1-sit)*live
+    torso.rotation.x+=.46*poised
     if(sinking){
       // The chest curls over the buckling knees before it goes over.
       const buckle=smooth(sinking,.3,.66)-smooth(sinking,.72,1)
