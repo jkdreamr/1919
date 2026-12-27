@@ -922,7 +922,8 @@ export const river={
   },
   cast(ops,saved){
     ops.game.kind=''
-    const person=(id,role,x,d,props)=>ops.cast(id,role,x,d,{side:0,guided:true,fixed:true,watch:false,...props})
+    // Where they wait at the start is only true at the start.
+    const person=(id,role,x,d,{still,...props})=>ops.cast(id,role,x,d,{side:0,guided:true,fixed:true,watch:false,...props,...still && !(saved && 'namil oldman dol sundeok'.includes(id)) && {still}})
     person('namil','ally',-8.7,10.4,{name:'Nam-il',seed:13,vital:true,still:{x:-8.7,d:10.4,yaw:2.6}})
     person('oldman','man',-10.5,10.5,{seed:141,elder:true,still:{x:-10.5,d:10.5,yaw:1.2}})
     person('dol','child',-9.6,11.1,{seed:12,still:{x:-9.6,d:11.1,yaw:2.2}})
