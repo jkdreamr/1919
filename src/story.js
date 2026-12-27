@@ -1,7 +1,10 @@
 import {sidearm} from './world.js'
+import {packetHook} from './prisonYard.js'
 
 const go=(title,x,d,lines,event)=>({title,x,d,lines,event})
 const approach=(...args)=>({...go(...args),approach:true})
+// Runs in src/operations.js. The step only names it and closes it.
+const live=(title,event,lines=[])=>({title,event,lines,live:true})
 const fight=(title,d,waves,lines,event)=>({title,d,waves,lines,event})
 const roadDefense=(...args)=>({...fight(...args),columns:true})
 
@@ -159,11 +162,13 @@ export const chapters=[
         'Min-jae|문이 안 열려. 그냥 가!|The door’s jammed. Go!'
       ],'alarm'),
       go('Take the fallen guard’s sidearm',sidearm.x,sidearm.d,['Jun-seo|열쇠가 없어…|There’s no key…'],'arm'),
-      fight('Fight your way out of the prison',30,[2,2],['Jun-seo|민재야? 대답 좀 해 봐.|Min-jae? Say something.']),
-      go('Take the packet at the exit',0,35.75,[
-        'Jun-seo|박민재… 왜 네 이름이 여기 있어?|Park Min-jae… What’s your name doing here?',
-        'Jun-seo|집에 가야 해. 식구들이 기다려.|I have to get home. They’re waiting for me.'
-      ],'door')
+      live('Get past the guards','sweep',['Jun-seo|민재야? 대답 좀 해 봐.|Min-jae? Say something.']),
+      go('Take the packet by the door',packetHook.x,packetHook.d,[
+        'Jun-seo|박민재… 왜 네 이름이 여기 있어?|Park Min-jae… What’s your name doing here?'
+      ],'door'),
+      live('Find a way out to the yard','cells'),
+      live('Get over to the other side of the wall','yard'),
+      approach('Reach the trees',6,85,['Jun-seo|집에 가야 해. 식구들이 기다려.|I have to get home. They’re waiting for me.'],'over')
     ]
   },
   {

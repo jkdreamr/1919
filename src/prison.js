@@ -137,7 +137,7 @@ function limewash(textures){
       diffuseColor.rgb*=(.58+.42*stain.b+.36*chip.g)*(1.-.42*wet-.45*base);
       float frame=abs(wallPoint.x)-1.03;
       float shadow=1.-smoothstep(.0,.36,max(frame,y-2.69));
-      if(wallPoint.z < -35.97) diffuseColor.rgb*=1.-.76*shadow;
+      if(wallPoint.z < -35.97 && wallPoint.z > -36.24) diffuseColor.rgb*=1.-.76*shadow;
     `)
   }
   return wall
@@ -183,49 +183,14 @@ function highWindows(textures){
   return pane
 }
 
-// Vary the grain from board to board and darken the contact edges under
-// the door fittings. A polished arc follows the swing of the ring pull.
-function wornBoards(timber){
-  const compile=timber.onBeforeCompile
-  timber.customProgramCacheKey=()=>'prisonOak'
-  timber.onBeforeCompile=shader=>{
-    compile(shader)
-    const varying='varying vec3 boardPoint;\n'
-    shader.vertexShader=varying+shader.vertexShader.replace('#include <color_vertex>',`
-      #include <color_vertex>
-      boardPoint=(instanceMatrix*vec4(position,1.)).xyz;
-      if(instanceMatrix[3].z < -35.78) vMapUv.y+=instanceMatrix[3].x*2.12;
-    `)
-    shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      if(boardPoint.z < -35.778){
-        vec2 panel=boardPoint.xy;
-        float braces=min(abs(panel.y-.302),min(abs(panel.y-1.975),abs(panel.y-2.348)))-.053;
-        vec2 grille=abs(panel-vec2(0.,1.737))-vec2(.325,.125);
-        vec2 lock=abs(panel-vec2(.722,1.097))-vec2(.195,.15);
-        float gap=min(min(braces,.935-abs(panel.x)),min(max(grille.x,grille.y),max(lock.x,lock.y)));
-        float contact=smoothstep(-.008,.065,gap);
-        float pull=length(panel-vec2(.425,1.148));
-        float arc=1.-smoothstep(.012,.046,abs(pull-.16));
-        float wear=texture2D(weathering,panel*3.2).r;
-        float rub=arc*smoothstep(.16,.64,wear)*(1.-smoothstep(1.01,1.13,panel.y));
-        diffuseColor.rgb*=.34+.66*contact;
-        diffuseColor.rgb+=vec3(.12,.068,.023)*rub;
-      }
-    `)
-  }
-}
-
 export function prisonFinishes(geometries,surfaces,textures,canvas){
-  wornBoards(surfaces.timber)
   const iron=forgedIron(textures)
   geometries.cellWall=geometries.cellIron=geometries.cellGlass=geometries.box
   geometries.cellPin=new T.CylinderGeometry(.5,.5,1,10)
   geometries.cellBar=new T.CylinderGeometry(.5,.5,1,10,1,true)
   geometries.cellStud=new T.IcosahedronGeometry(.5)
-  geometries.cellPull=new T.TorusGeometry(.43,.064,8,24)
   geometries.cellNumber=new T.PlaneGeometry()
-  surfaces.cellIron=surfaces.cellPin=surfaces.cellBar=surfaces.cellStud=surfaces.cellPull=iron
+  surfaces.cellIron=surfaces.cellPin=surfaces.cellBar=surfaces.cellStud=iron
   surfaces.cellWall=limewash(textures)
   surfaces.cellGlass=highWindows(textures)
   surfaces.cellNumber=cellNumbers(canvas)
