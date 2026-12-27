@@ -322,15 +322,14 @@ chapters[11]={
   context:'The company, the soldiers and the ox are fictional. An ox was often the most valuable thing a farming family owned.',
   start:[1.4,.6,-.25,-.06],intro:[],
   steps:[
-    live('Help Seong-ho count','count'),
-    live('Learn to lead an ox','school'),
-    live('Find which way they led the ox','tracks'),
+    live('Get ready to bring the ox back','count'),
+    live('Follow the ox’s hoofprints','tracks'),
     live('Follow the stream up to their camp','ditch'),
-    live('Get Man-su’s ox off the picket line','lines'),
+    live('Untie Man-su’s ox without waking anybody','lines'),
     live('Lead the ox out through the tents','lead'),
     live('Get your breath back','wake'),
-    live('Hold on','ride'),
-    live('Come home','home')
+    live('Hold on and ride home','ride'),
+    live('Bring the ox home','home')
   ]
 }
 
@@ -426,7 +425,7 @@ const renamed={
 const halfway={
   4:['roster','range','lure','packet','light','hens','register','lane','flight'],
   7:['grove'],
-  11:['school','tracks','ditch','lines','lead','wake','ride','home']
+  11:['tracks','ditch','lines','lead','wake','ride','home']
 }
 export function stageOf(save,index=save?.index){
   const steps=chapters[index]?.steps
