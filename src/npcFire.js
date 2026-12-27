@@ -207,6 +207,7 @@ function discharge(game,a,line,shot){
   a.shotAt=clock
   a.shotOrigin=point(a.x,a.d)
   const hostile=a.side<0
+  ;(game.gunfire??={})[hostile?-1:1]={x:a.x,d:a.d,at:clock}
   a.cooldown=(1.2+m.roll()*1.05)*m.skill.cycle
   if(!hostile && game.covering) a.cooldown=.78*m.tempo+.32
   if(hostile){
