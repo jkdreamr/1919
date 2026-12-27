@@ -396,7 +396,7 @@ select:hover{border-color:var(--gold)}
 #guides div{position:absolute;width:13px;height:13px;border:solid #ffe296;border-width:0 3px 3px 0;transform:translate(-50%,-100%) rotate(45deg);filter:drop-shadow(0 2px 2px #281901)}
 #guides .hurt{border-color:#ff8d73}
 #guides .who{border-color:transparent}
-#guides [data-name]::after{content:attr(data-name);position:absolute;right:50%;bottom:50%;padding:0 0 13px;white-space:nowrap;font-size:13px;color:#fff3dc;text-shadow:0 1px 3px #000b;transform:rotate(-45deg);transform-origin:100% 100%}
+#guides [data-name]::after{content:attr(data-name);position:absolute;left:50%;top:50%;white-space:nowrap;font-size:13px;color:#fff3dc;text-shadow:0 1px 3px #000b;transform:rotate(-45deg) translate(-50%,-32px);transform-origin:0 0}
 #action{
   position:relative;isolation:isolate;
   max-width:90vw;width:max-content;text-align:center;text-wrap:balance;
