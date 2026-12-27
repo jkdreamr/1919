@@ -20,7 +20,7 @@ export function idle(part,{seed=1,carry={raid:{manSu:'home',deokJae:'home',namIl
     beat.time+=dt
     const {p,ops}=g
     // Danger, a held key, a load, a seat on a moving cart: all of that is something.
-    const busy=ops?.active || ops?.stealth || ops?.carrying || g.suspicion>.05 || g.fighting || g.helpTime>0 || p.speed>.4 || p.reload ||
+    const busy=ops?.active || ops?.stealth || ops?.carrying || g.suspicion>.05 || g.fighting || g.helpTime>0 || g.hold>0 || p.speed>.4 || p.reload ||
       g.people?.some(a=>a.side<0 && a.hp && !a.hidden && !a.calm && !a.retreating && distance(a,p)<45)
     if(busy || !g.queue.length || from && (from.event!==event || distance(p,from)>1.2)) return close(g,time)
     beat.still+=dt

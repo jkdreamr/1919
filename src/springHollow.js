@@ -552,7 +552,7 @@ function ghost(ops,dt){
   const filling=facts.filling??0
   ops.aim(mother,'The spring',filling?'Fill the bowl for her':'Go and see what is at the spring','')
   mother.still={x:-8.1,d:-92.6,face:hollow.spring,low:true}
-  mother.holding=filling===1?null:'bowl'
+  mother.holding=filling===1?null:{kind:'bowl',empty:true}
   if(!near(ops,mother,4.6)) return void(game.held=null)
   // It drips. Four hands get there sooner than two.
   if(!filling && quiet(ops) && ops.once('slow')){
@@ -562,7 +562,7 @@ function ghost(ops,dt){
   if(filling===1){
     const full=ops.offer('fill',mother,'Hold the bowl under the drip',{time:6.5,reach:2.6,height:.7,kneel:.35})
     if(ops.holding==='fill' && !ops.said('whose') && game.queue.length<2) ops.once('whose',[J('누구 주실 물이에요?','Who’s the water for?'),T('애 아버지요. 첫물이라야 돼서.','His father. It has to be the first of the day.'),J('언제 오시는데요?','When was he due back?'),T('재작년에요.','The year before last.')])
-    game.held=full?null:'bowl'
+    game.held=full?null:{kind:'bowl',empty:true}
     if(full) facts.filling=2
     return
   }
