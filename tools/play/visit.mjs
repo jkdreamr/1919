@@ -7,10 +7,15 @@ import {bearing,distance,point} from '../../src/field.js'
 
 const enemies=game=>game.people.filter(a=>a.side===-1 && a.hp>0 && !a.hidden && !a.retreating)
 
+// The near side of a thing, so that the thing itself doesn't hide it.
+const short=(p,at)=>{
+  const range=distance(p,at),k=Math.max(0,range-.8)/range
+  return point(p.x+(at.x-p.x)*k,p.d+(at.d-p.d)*k)
+}
 export class Visit extends Pilot {
-  constructor(game,{hurry=false,seed=1,skill=.45,choose,hz=30,bold=false}={}){
+  constructor(game,{hurry=false,seed=1,skill=.45,choose,hz=30,bold=false,sloppy=false}={}){
     super(game,{seed,skill,hz})
-    Object.assign(this,{hurry,choose,bold,pace:seed*3,acted:new Map(),log:[]})
+    Object.assign(this,{hurry,choose,bold,sloppy,pace:seed*3,acted:new Map(),log:[]})
   }
   // Somewhere close that nobody can see right now.
   refuge(){
@@ -41,6 +46,11 @@ export class Visit extends Pilot {
     plan.go=ops && step.live && !ops.goal?null:goal
     // Stand at the thing and look at it, the way anyone reads a prompt.
     if(ops?.goal) plan.face=goal
+    if(ops?.mark && step.live && distance(p,ops.mark)<16 && game.field.visible(p,short(p,ops.mark),p.y,.5)) Object.assign(plan,{go:null,shoot:game.wait>0||game.queue.length&&!this.hurry?null:ops.mark})
+    // A chore at a time, the nearest first, as somebody would who looks round.
+    const chore=!this.sloppy && ops?.todo?.length && ops.todo.reduce((a,b)=>distance(a,p)<distance(b,p)?a:b)
+    if(chore) Object.assign(plan,{go:chore,face:{x:chore.x,d:chore.d,y:.4},near:.9})
+    else if(ops?.seat && step.live) plan.go=null,plan.face=ops.seat.eyes??plan.face
     const custom=this.choose?.(game,this,plan)
     if(custom===true) return plan
     if(danger && !(game.panic!==undefined)){

@@ -6,6 +6,7 @@ import {sentry} from './sentries.js'
 import {Household} from './households.js'
 import {Lesson} from './lesson.js'
 import {OxCart} from './oxcart.js'
+import {inView} from './arrivals.js'
 
 // How to write a chapter that isn't a list of waves.
 //
@@ -28,7 +29,7 @@ import {OxCart} from './oxcart.js'
 // Families that leave a house together are in households.js, sentries in sentries.js, drawing in propArt.js.
 const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
-  'guide','still','eating','onCart','strain','afraid','glad','dummy','staged','chasing','elder','name','partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
+  'guide','still','beside','leaving','pose','holding','eating','onCart','strain','afraid','glad','dummy','staged','chasing','elder','name','partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
 const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
 
 export class Operations {
@@ -93,6 +94,13 @@ export class Operations {
   }
   // Somebody showing the way walks ahead, looks back and waits.
   guide(a,path,pace=2.5,props={}){this.send(a,path,pace,{guide:true,...props})}
+  // Walk next to the cart: metres to the right of it and ahead of its axle.
+  keepUp(a,dt){
+    const at=this.cart.beside(...a.beside),gap=distance(a,at)
+    a.seated=false
+    if(gap>.25) this.game.walk(a,at,clamp(gap*2.4,.4,3.6),dt)
+    if(gap<.6) a.yaw+=clamp(Math.atan2(Math.sin(this.cart.yaw-a.yaw),Math.cos(this.cart.yaw-a.yaw)),-dt*3,dt*3)
+  }
   // Stand, sit or work somewhere until told otherwise.
   settle(a,x,d,{yaw=a.yaw,...rest}={}){
     Object.assign(a,{path:null,dest:null,waypoint:null,guide:false,still:{x,d,yaw,...rest}})
@@ -200,6 +208,7 @@ export class Operations {
   }
   aim(at,label,title,hint){
     this.goal=at?point(at.x,at.d):null
+    this.mark=null
     this.label=label
     if(title!==undefined) this.title=title
     this.hint=hint??''
@@ -262,6 +271,7 @@ export class Operations {
   // --- Quiet scenes -------------------------------------------------------
   cut(title){
     const {game}=this
+    if(game.queue.length && !game.curtain) return false
     game.curtain??={from:game.clock,title}
     return game.clock-game.curtain.from>.85
   }
@@ -280,11 +290,11 @@ export class Operations {
   unprop(...ids){for(const id of ids) this.decor.delete(id)}
   hitch(at){return this.cart=new OxCart(this,at)}
   // Write somebody's name, stroke by stroke. True once it stands there.
-  write(name,strokes,title){
+  write(name,strokes,title,more){
     if(this.facts.said['wrote'+name]) return true
     if(this.writing!==name){
       this.writing=name
-      this.game.lesson=new Lesson(false,{paths:strokes,title,name})
+      this.game.lesson=new Lesson(false,{paths:strokes,title,name,...more})
     }else if(!this.game.lesson){
       this.writing=null
       this.facts.said['wrote'+name]=1
@@ -530,6 +540,7 @@ export class Operations {
     this.stealth=false
     this.game.held=null
     this.seat=null
+    this.todo=null
     this.decor.clear()
     if(!beat || !game.step.live) return
     const {event}=game.step
@@ -549,7 +560,10 @@ export class Operations {
     this.makeWay(input,dt)
     for(const a of this.people){
       if(a.side || !a.hp || a.hidden || a.post) continue
-      if(a.path?.length) this.stride(a,dt)
+      if(a.beside && this.cart) this.keepUp(a,dt)
+      else if(a.path?.length) this.stride(a,dt)
+      // Whoever leaves the scene is only gone once nobody can see him.
+      else if(a.leaving && !inView(game,a)) Object.assign(a,{hidden:true,leaving:false,still:null})
       else if(a.still && !a.down) this.rest(a,dt)
     }
     this.cart?.update(dt)
