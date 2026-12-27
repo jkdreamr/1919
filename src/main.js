@@ -9,7 +9,8 @@ import {Mountains} from './withdrawal.js'
 import {canSee} from './attention.js'
 import {Raid,raid} from './raid.js'
 import {raidSave,readRaidSave} from './raidSave.js'
-import {after,carried,mapOf,opening,titleOf,titles} from './campaign.js'
+import {after,carried,mapOf,opening,order,titleOf,titles} from './campaign.js'
+import {namesOf,openBook} from './book.js'
 import {Front,fronts,fastBonus,seriesTime,Breakthrough,breakthrough} from './front.js'
 import {prepareHands} from './handMesh.js'
 import {chapters,promise,stageOf,stepOf} from './story.js'
@@ -698,8 +699,18 @@ function interlude(part,carry){
   sound.combat(false)
   const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15]}
   const reading=references[part].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
-  screen('interlude','<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+c.context+'</p>'+
-    btn('Continue','next')+'<div class="reading">'+reading+'</div>','chapter')
+  // The page he has just written, beside the one about to begin.
+  const done=order.indexOf(part)-1
+  const names=[...order[done]===7?namesOf('raid',carry):[],...namesOf(order[done],carry)]
+  screen('interlude',(names.length?'<canvas class="book" role="img" aria-label="Names in Jun-seo’s book"></canvas><div>':'<div>')+'<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+c.context+'</p>'+
+    btn('Continue','next')+'<div class="reading">'+reading+'</div></div>','chapter')
+  const canvas=menu.querySelector('.book')
+  if(canvas){
+    const draw=openBook(canvas,names,{seed:done+3,still:options.still})
+    const from=performance.now()
+    const frame=()=>{if(canvas.isConnected && !draw((performance.now()-from)/1000-.9)) requestAnimationFrame(frame)}
+    frame()
+  }
   nextPage=()=>part==='raid'?resumeRaid(carry):start(part,opening(part,carry),carry.known,carry.destination)
 }
 function memorial(i){
