@@ -2,13 +2,15 @@
 // two parts offer is taken both ways, and what people say has to fit it.
 import assert from 'node:assert/strict'
 import {playWillow} from '../tools/play/willow.mjs'
-import {settlement} from '../src/settlement.js'
+import {crawlSpace,settlement} from '../src/settlement.js'
 
 const listen=options=>{
   const heard=new Set(),scene={},burning={}
-  let counted=null
+  let counted=null,above=0
   const run=playWillow({...options,watch(g){
     const line=g.queue[0],event=g.objective?.event
+    // The boards are a metre up. From above them there is nothing to see.
+    if(g.ops && crawlSpace(g.p) && g.p.d>46.8 && g.p.y>1) above+=1/60
     burning[event]??=Object.keys(g.ops?.facts.burns??{})
     if(event==='count' && g.ops.facts.gaveBook) counted??=g.people.filter(a=>a.hp && !a.hidden && !a.path && a.d>158 && a.side>=0 && a.still && a.key!=='mentor')
       .map(({key,x,d,pose,holding,still})=>({key,x,d,does:pose??holding??(still.seated?'sits':'stands')}))
@@ -20,14 +22,15 @@ const listen=options=>{
   const label=JSON.stringify(options),lines=[...heard]
   assert.ok(run.game.done,label+' stopped at '+run.stuck)
   assert.deepEqual(run.conjured.map(c=>c.what+' '+c.who+' '+c.range),[],label)
-  return {run,game:run.game,label,scene,burning,counted,deeds:run.game.deeds,said:text=>lines.some(line=>line.includes(text)),
+  return {run,game:run.game,label,scene,burning,counted,above,deeds:run.game.deeds,said:text=>lines.some(line=>line.includes(text)),
     spoke:name=>lines.some(line=>line.startsWith(name+'|'))}
 }
 
 // --- Willow Hollow ---------------------------------------------------------
 {
   // Somebody who listens, takes the notebook and goes to the mill.
-  const {deeds,said,scene,run,burning,counted}=listen({seed:1,part:'final',raid:'home',deeds:['letterHeld'],reload:true})
+  const {deeds,said,scene,run,burning,counted,above}=listen({seed:1,part:'final',raid:'home',deeds:['letterHeld'],reload:true})
+  assert.ok(above<.5,'looked over the floor of the grain store for '+above.toFixed(1)+' s')
   // The school stands until they set light to it, and so does the store.
   const fires=[]
   settlement(new Proxy({fires,lamps:[{}]},{get:(all,key)=>all[key]??(()=>{})}))

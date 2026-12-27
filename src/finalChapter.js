@@ -11,6 +11,7 @@ setPage(6,({known})=>[['이봉구','here'],['조말순','here'],['순아','gone'
 
 // The last chapter: who is still in Willow Hollow, and who goes back.
 const {schoolDoor,schoolWindow,start}=places
+const onElbows=p=>crawlSpace(p) || Math.abs(p.x-places.crawl.x)<1.1 && p.d>44.9 && p.d<=46.2 && Math.cos(p.yaw)>.4
 export const finalChapter={
   version:1,
   own:true,
@@ -44,7 +45,10 @@ export const finalChapter={
     if(a?.lantern && distance(a,p)<7) value=Math.max(value,1)
     return value
   },
+  // One metre from the ground to the boards. He goes in on his elbows, and
+  // nobody stands up in there.
   steer(ops,input){
+    if(onElbows(ops.p) && !input.crouch) input={...input,crouch:true}
     const {p,facts}=ops
     let pace=input.pace??1
     if(facts.back) pace*=facts.back==='granny'?.8:.94
@@ -52,6 +56,7 @@ export const finalChapter={
     return pace===(input.pace??1)?input:{...input,pace}
   },
   always(ops,dt){
+    ops.flat=onElbows(ops.p) && ops.p.crouch>.5
     ops.follow(dt)
     shoulder(ops,dt)
     // He passes it again on the way back.

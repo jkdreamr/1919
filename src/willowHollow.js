@@ -245,7 +245,8 @@ const dishes={
 
 // Under the grain store. The one thing that will give them away is a child.
 const entry=places.crawl
-const seats={bokrye:[-9.2,52.4],makdong:[-10.4,52.6],makmother:[-9.1,50.2],granny:[-10.6,51.2]}
+// Where each of them sits under the floor, and which way they look.
+const seats={bokrye:[-9.2,52.4,2.6],makdong:[-10.4,52.6,2.95],makmother:[-9.1,50.2,-2.5],granny:[-10.6,51.2,3.5]}
 const boots={
   enter(ops){
     const {facts}=ops,quick=facts.loud
@@ -283,7 +284,7 @@ const boots={
         if(facts.back) unload(ops,...seats.granny)
         for(const [name,at] of Object.entries(seats)){
           ops.leave(name)
-          Object.assign(ops.who(name),{still:{x:at[0],d:at[1],yaw:2.2,seated:true},path:null,speed:3.4})
+          Object.assign(ops.who(name),{still:{x:at[0],d:at[1],yaw:at[2],seated:true},path:null,speed:3.4})
         }
         ops.talk([B('누가 있어요.','There’s somebody in here.'),J('…괜찮아. 우리도 숨으러 왔어.','…It’s all right. We’re hiding too.')])
         ops.save()
