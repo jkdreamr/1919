@@ -34,10 +34,8 @@ const beams=g=>g.things.timbers.state==='whole'?Math.ceil(g.things.timbers.hp/3)
 const byGate=(a,r)=>Math.abs(a.d-226)<2.9 && Math.abs(a.x-30)<r
 
 // Nobody drops a bridge with a friend on it.
-const allOver=g=>{
-  const {mentor}=g.tags
-  return !mentor?.hp || mentor.x>37
-}
+const late=g=>['mentor','lee'].find(tag=>g.tags[tag]?.hp && g.tags[tag].x<37)
+const allOver=g=>!late(g)
 
 // Somebody who set out and is lying on the way.
 const fallen=g=>order(g).find(tag=>g.now.sent?.includes(tag) && !g.now.crossed.includes(tag) && g.tags[tag].downed)
@@ -228,7 +226,7 @@ export const crossingPhases=[
       if(step==='cross') return g.mark(frozen?tags.dol:point(23.4,221.8),frozen?'Dol has stopped on the bridge':'Keep the road shut until they’re over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='shield') return g.mark(g.now.shooter && tags.marksman?.hp?tags.marksman:tags.lee,g.now.shooter?'Get that rifle off them':'Bring them over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='last') return g.mark(point(41.2,230),'They’re over. Your turn')
-      if(things.gap.state!=='whole') return g.mark(point(39.8,226.6),'Drop the bridge behind you',allOver(g)?'':'Not yet. Seong-ho is still on it')
+      if(things.gap.state!=='whole') return g.mark(point(39.8,226.6),'Drop the bridge behind you',allOver(g)?'':'Not yet. '+(late(g)==='lee'?'Dong-wook':'Seong-ho')+' is still on it')
       g.mark(point(41,243.4),'Go after them')
     },
     action(g){
@@ -449,6 +447,11 @@ export const crossingPhases=[
           g.shout('wedge')
           g.step('drop')
         }
+      }
+      // Whoever is hit on the last few steps is pulled up and pushed on.
+      if(['last','drop'].includes(now.step)) for(const a of [lee,mentor]) if(a?.hp && a.downed && clock-(a.downedAt??0)>3){
+        g.revive(a,60)
+        g.sendOff(a.tag,over.filter(([x,d])=>x>a.x+1 || d>a.d+3 && d>230),{speed:3})
       }
       if(now.step==='drop'){
         if(now.dropped && clock-now.dropped>9 || p.d>238) g.breakOff(enemies,[18,190])

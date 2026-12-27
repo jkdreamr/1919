@@ -34,7 +34,7 @@ export const partingPhases=[
       const {tags,now}=g
       for(const a of g.hostile) g.breakOff([a],[18,190])
       for(const tag of ['manSu','lookout']) if(tags[tag]?.bears) g.unbear(tag)
-      Object.assign(tags.lee,{dest:g.field.nearest(bench.x,bench.d),path:null,guardPoint:null,speed:1.7,vital:true,downed:false,hp:60})
+      Object.assign(tags.lee,{dest:g.field.nearest(bench.x,bench.d),path:null,guardPoint:null,speed:1.7,vital:true,downed:false,down:0,hp:60})
       for(const [i,tag] of everyone.entries()){
         const a=tags[tag]
         if(!a?.hp) continue
