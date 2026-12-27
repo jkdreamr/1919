@@ -14,6 +14,17 @@ const mina=[...strokes.slice(0,4),
   ['S',340,74,340,190,463,190],
   ...strokes.slice(6)]
 
+// 은지. The ring is drawn the way it is taught, from the top and to the left.
+const ring=(x,y,r)=>Array.from({length:17},(_,i)=>[Math.round(x-r*Math.sin(i*Math.PI/8)),Math.round(y-r*Math.cos(i*Math.PI/8))]).flat()
+export const eunji=[
+  ['S',...ring(160,64,34)],
+  ['D',66,132,254,132],
+  ['S',92,166,92,234,232,234],
+  ['D',342,74,470,74,454,122,414,172,346,214],
+  ['D',426,150,482,206],
+  ['S',548,42,548,240]
+]
+
 export class Lesson {
   // custom: {paths,title,name} writes somebody else's name on the same slate.
   constructor(finale=false,custom){
