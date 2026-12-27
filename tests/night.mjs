@@ -12,15 +12,19 @@ import {chapters} from '../src/story.js'
 import {Mission} from '../src/mission.js'
 
 const play=options=>{
-  const heard=new Set(),track=[],label=JSON.stringify({...options,from:!!options.from})
-  let second=-1
+  // One step a second, and five clocks that start apart: where a step begins
+  // and ends decides by itself whether it counts as walked twice.
+  const heard=new Set(),clocks=[0,.2,.4,.6,.8].map(late=>({late,second:-1,track:[]})),label=JSON.stringify({...options,from:!!options.from})
   const run=playNight({...options,watch(g,run){
     if(g.queue[0]) heard.add(g.queue[0])
-    if(Math.floor(run.clock)!==second && ['hollow','doors','carry'].includes(g.objective?.event)) second=Math.floor(run.clock),track.push({x:g.p.x,d:g.p.d})
+    if(['hollow','doors','carry'].includes(g.objective?.event)) for(const c of clocks){
+      const second=Math.floor(run.clock+c.late)
+      if(second!==c.second) c.second=second,c.track.push({x:g.p.x,d:g.p.d})
+    }
   }})
   assert.ok(options.until || run.game.done,label+' stopped at '+run.game.objective?.event)
   assert.deepEqual(run.conjured.map(c=>c.what+' '+c.who+' '+c.range+' m, step '+c.stage),[],label)
-  return {...run,label,track,facts:run.game.ops?.facts,deeds:run.game.deeds,
+  return {...run,label,tracks:clocks.map(c=>c.track),facts:run.game.ops?.facts,deeds:run.game.deeds,
     said:text=>[...heard].some(line=>line.includes(text)),spoke:name=>[...heard].some(line=>line.startsWith(name+'|'))}
 }
 const only=(run,list)=>{for(const [name,on] of Object.entries(list)) assert.equal(run.deeds.has(name),!!on,run.label+' '+name)}
@@ -36,8 +40,8 @@ assert.ok(kind.said('It’s two hens') && kind.said('I’m small') && !kind.said
 const village=['hollow','doors','carry'].reduce((sum,id)=>sum+kind.per[id],0)
 assert.ok(village>180 && village<420,'the village took '+village.toFixed(0)+' s')
 // In at the last gate with empty hands and out with a door is all he walks twice.
-const back=retraced(kind.track)
-assert.ok(back.share<.06,'walked the village twice over: '+JSON.stringify(back))
+const back=kind.tracks.map(track=>retraced(track).share),twice=back.reduce((a,b)=>a+b)/back.length
+assert.ok(twice<.06,'walked the village twice over: '+back)
 for(const save of kind.saves) spots[JSON.parse(save).step]??=save
 
 // --- A soldier out cold watches nobody ---

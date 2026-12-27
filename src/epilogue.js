@@ -317,7 +317,9 @@ const beats={
             J('남의 이름은 하나도 안 적었어요.','He didn’t write down one name but his own.')])
           return false
         }
-        if(ops.offer('sit',street.place,knows?'Sit in Min-jae’s place':'Sit down beside his place',{reach:2.6,height:.5,front:.1,cost:1.25})){
+        if(ops.offer('sit',street.place,knows?'Sit in Min-jae’s place':'Sit down beside his place',{reach:2.6,height:.5,front:.1,
+          // Looking at the empty place is choosing it.
+          cost:Math.cos(bearing(p,her)-p.yaw)>Math.cos(bearing(p,street.place)-p.yaw)?1.25:0})){
           facts.sat=1
           if(!knows && !facts.told) ops.talk([J('장이 멀어요.','It’s a long way to market.'),B('그러게. 멀더라.','So it is.')])
         }

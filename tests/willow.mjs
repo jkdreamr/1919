@@ -85,11 +85,11 @@ const listen=options=>{
 const kind=['lesson','kite','magpies','pig','salt','socks','letterHeld','letterTrue','printerFreed','dolSafe','grandmotherSafe','haeSuHome','notebookTaken','millSafe','washersSafe','typeSaved','chalkShared','yunsOut']
 {
   const {said,spoke,scene}=listen({seed:1,part:'home',destination:'father',raid:'home',deeds:kind,reload:true})
-  assert.ok(said('This is him paying it back') && said('What terrible handwriting') && said('I’m crossing. That out'))
-  assert.ok(spoke('Printer') && spoke('Chan') && said('The soy sauce grandmother') && said('There are people alive because of it'))
   // Everybody he helped has something of their own to say, once.
-  assert.ok(said('police station’s flag') && said('never lost a piece') && said('breaks every piece of chalk') && said('at their feet first'))
-  assert.ok(said('It’s the rice cake') && said('Magpies put them in') && said('I got your message'))
+  for(const [did,line] of Object.entries({printerFreed:'He got you out of prison',dolSafe:'I’m the boy who counted the lanterns',typeSaved:'never lost a piece',salt:'you brought me salt that spring',
+    letterHeld:'I can read it myself now',socks:'The socks. Fit. Just right',letterTrue:'Not one mistake in it',notebookTaken:'his notebook saved people’s lives',haeSuHome:'He has his mill back',
+    millSafe:'She had a little girl last year',chalkShared:'She still has that piece of chalk',yunsOut:'He’s a doctor now',lesson:'It’s the rice cake'})) assert.ok(said(line),did)
+  assert.ok(spoke('Printer') && spoke('Chan') && said('They still have the cart') && said('I got your message'))
   assert.ok(scene.names.at(-1).startsWith('Jun-seo|…네.') && scene.write.at(-1).includes('Here!'))
 }
 {
@@ -101,6 +101,6 @@ const kind=['lesson','kite','magpies','pig','salt','socks','letterHeld','letterT
 {
   // Nothing remembered from before, and in no mood to talk about it.
   const {said}=listen({seed:3,part:'home',destination:undefined,raid:undefined,deeds:[],pages:false,answer:false})
-  assert.ok(!said('In another book') && !said('What terrible handwriting') && said('It’s a long way to market'))
+  assert.ok(!said('you brought me salt that spring') && !said('his notebook saved people’s lives') && said('It’s a long way to market'))
 }
 console.log('willow ok')

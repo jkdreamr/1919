@@ -129,7 +129,7 @@ const list={
     for(const {id,x,d,look,spec} of left) id===facts.load?ops.unprop(id):ops.prop(id,look,x,d,{spec})
     if(!facts.open){
       ops.aim(him,'Seong-ho','Read the list aloud','')
-      if(distance(ops.p,him)<7) ops.chat('aloud',[S('놈들한테서 가져온 명단이다. 크게 읽어라. 다들 들어야 한다.','This is the list we took from them. Read it aloud, for everyone.')])
+      if(distance(ops.p,him)<7) ops.chat('aloud',[S('놈들한테서 뺏은 명단이다. 크게 읽어라.','This is the list we took from them. Read it aloud.')])
       if(ops.offer('read',him,'Take the papers',{time:.5,reach:2.6,height:.7})){
         facts.open=1
         game.emit('paper')
@@ -157,8 +157,8 @@ const list={
       if(game.queue.length || !ops.offer('last',him,'Read the last line',{reach:3,height:.7})) return false
       facts.bottom=1
       ops.talk([J('…“전부 태울 것.”','…“Burn all of it.”'),
-        S('우리가 다녀간 걸 알았으니 새벽까지 안 기다린다. 제일 가까운 데가 샘골이다.','They know we were in their camp. They won’t wait for dawn. The nearest village is Spring Hollow.'),
-        S('우리가 먼저 가서 다 데리고 나온다. 먹을 것부터 실어라.','We’ll get everybody out before that. Load some food for them.')])
+        S('우리가 다녀간 걸 안다. 새벽까지 안 기다릴 거다. 샘골부터 온다.','They know we were there. They won’t wait for dawn now. They’ll go to Spring Hollow first.'),
+        S('우리가 먼저 간다. 먹을 것부터 실어라.','We’ll get there before them. Load some food.')])
       // He gets up for this, and so does everybody else as soon as he has said it.
       face(ops,'mentor',-2.4,5,'player')
       return false
@@ -927,14 +927,14 @@ const stories={
   copy(ops){
     const {facts}=ops
     return [[J('버들골, 감나무골, 샘골… 다 옮겨 적었어요.','Willow Hollow, Persimmon Hill, Spring Hollow… That’s all of them copied.'),
-      ...!facts.woke?[]:facts.farmer==='came'?[H('닭은 두 마리다.','It’s two hens.'),J('두 마리요. 고쳤어요.','Two. I’ve changed it.')]:
+      ...!facts.woke?[]:facts.farmer==='came'?[H('닭은 두 마리다.','It’s two hens.'),J('고쳤어요.','I’ve changed it.')]:
         [J('…“샘골, 허칠성. 닭 세 마리.”','…“Spring Hollow, Heo Chil-seong. Three hens.”'),...ops.who('gran').hp?[G('…그 영감 이름이 칠성이었냐.','…So his name was Chil-seong.'),G('사십 년을 옆에 살았는데.','Forty years next door.')]:[T('…그 할아버지, 이름이 있었네요.','…He had a name, then.')]],
       S('같은 걸 보고 썼는데 다르구나.','The same names. But it doesn’t read the same, does it?')]]
   },
   // The best handwriting in the class.
   hand:()=>[[J('…이 글씨, 알아요. 우리 반 태식이가 썼어요.','…I know this handwriting. Tae-sik from my class wrote this.')]],
   // The next thing they need, and the reason for the pot of noodles in June.
-  burn:()=>[[S('같은 종이가 다른 부대에도 갔을 거다.','The other units will be carrying the same list.'),
+  burn:()=>[[S('같은 종이가 더 있을 거다.','There’ll be more copies of it.'),
     S('마을은 알아도 날짜를 모른다. 다음엔 그걸 먼저 알아내자.','We know which villages. Next time we must find out which day.')]]
 }
 const says=(ops,id)=>(ops.facts.spoken??=[]).push(id) && 1
