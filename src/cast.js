@@ -1506,6 +1506,12 @@ function sculptedHead(style) {
       if(browAxis>=0) packed[i*4+3]=heads.brow[i*3+browAxis]
       else if(tag[i]===EYE) packed[i*4+3]=paint[i*3]*127/255
     }
+    // How near the cards are to the edge of the forehead, where hair thins out.
+    if(name==='lid' && cut && cut!=='fringe') for(let i=cards;i<cards+locksOf.count;i++){
+      const x=positions[i*3]*1000,y=positions[i*3+1]*1000-150,z=positions[i*3+2]*1000,az=Math.atan2(x,z)
+      const over=Math.atan2(y,Math.hypot(x,z))-skull.hairline(az)
+      packed[i*4+3]=127*(1-smooth(over,-.16,.07))*(1-smooth(Math.abs(az),1.05,1.3))
+    }
     if(name==='jaw') for(const [start,size,root] of jawRoots){
       for(let i=start;i<start+size;i++) for(let k=0;k<3;k++) packed[i*4+k]=source[root*3+k]
     }
@@ -4119,6 +4125,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       uniform mat4 neckRest;
       varying vec2 portraitUV;
       varying vec3 headPoint,combed;
+      varying float thinning;
     `+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       // Deltas are in millimetres. Eating can open the jaw independently
@@ -4153,10 +4160,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       vec3 flow=mix(vec3(0.,-1.,-.25),vec3(0.,-.1,-1.),smoothstep(.19,.25,position.y));
       combed=normalMatrix*(flow-normal*dot(flow,normal));
       if(uv.x>1.5 && uv.x<2.5) headPoint.z=lid.w-.55*max(0.,blink);
+      thinning=uv.x>15.?lid.w:0.;
     `)
     shader.fragmentShader=`
       varying vec2 portraitUV;
       varying vec3 headPoint,combed;
+      varying float thinning;
       uniform sampler2D hairs;
       uniform bool hairsReady;
       uniform float brim;
@@ -4220,6 +4229,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         float broad=smoothstep(.0008,.004,fwidth(place.x));
         float cut=mix(.42,.3+.32*grainAt(gl_FragCoord.xy),broad);
         if(strand.a<cut+.4*(1.-smoothstep(.1,.45,abs(dot(normalize(vNormal),normalize(vViewPosition)))))) discard;
+        if(thinning>.02){
+          // Over the forehead every hair ends somewhere else.
+          float lane=place.x*1700.;
+          float ends=mix(grainAt(vec2(floor(lane),3.)),grainAt(gl_FragCoord.xy),.2+.8*smoothstep(.35,1.1,fwidth(lane)));
+          if(thinning>.06+.94*ends) discard;
+        }
         hairDensity=mix(strand.g*strand.g*2.,1.,.25+.3*broad);
         diffuseColor.rgb*=clamp(hairDensity,.25,1.9);
       }else if(portraitUV.x>5.5){
@@ -4295,7 +4310,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         // row, which only shows its edge, most of all.
         bool teeth=portraitUV.x>1.18;
         float inside=(teeth?mix(.16,.42,smoothstep(.057,.062,headPoint.y)):.3)*(.3+.7*smoothstep(.05,.5,expression.y));
-        diffuseColor.rgb*=inside*smoothstep(.055,.095,headPoint.z)*(teeth?vec3(1.,.88,.7):vec3(1.));
+        diffuseColor.rgb*=inside*smoothstep(.055,.095,headPoint.z)*(teeth?vec3(1.,.8,.55):vec3(1.));
       }else if(portraitUV.x>.93 && portraitUV.x<.95){
         // Taper the lash roots along the existing strip. Fade the strands
         // before their spacing falls below a pixel.
@@ -4840,15 +4855,17 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     cast.customProgramCacheKey=()=>'head'
     cast.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{expression:{value:expression},articulation:{value:articulation},neckRest:{value:neckRest},hairs:{value:hairTexture()},hairsReady:hairReady})
-      shader.vertexShader='attribute vec4 jaw; uniform vec4 expression,articulation; uniform mat4 neckRest; varying vec2 hairUV; varying float low;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.vertexShader='attribute vec4 jaw,lid; uniform vec4 expression,articulation; uniform mat4 neckRest; varying vec2 hairUV; varying float low,thinning;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         hairUV=uv;
         low=position.y;
+        thinning=uv.x>15.?lid.w:0.;
         // An open mouth takes its shadow down with it.
         transformed+=jaw.xyz*.0296*(expression.y+(1.-smoothstep(.028,.05,position.y))*(articulation.z-min(articulation.z,expression.y)));
         if(uv.x < -1.) transformed=mix(transformed,(neckRest*vec4(transformed,1.)).xyz,1.-smoothstep(-.095,.004,position.y+.18*min(0.,position.z+.05)));
       `)
-      shader.fragmentShader='uniform sampler2D hairs; uniform bool hairsReady; varying vec2 hairUV; varying float low;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      shader.fragmentShader='uniform sampler2D hairs; uniform bool hairsReady; varying vec2 hairUV; varying float low,thinning;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        if(thinning>.4) discard;
         if(low< -.06) discard; // where it dissolves into the chest
         if(hairUV.x>15. && hairsReady && texture2D(hairs,(hairUV-vec2(20.,0.))/vec2(3.,2.)).a<.4) discard;
         if(hairUV.x>5. && hairUV.x<5.5) discard;
