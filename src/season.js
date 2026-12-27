@@ -8,7 +8,7 @@ import {climate} from './nature.js'
 export class Season {
   constructor(scene){
     this.snow={value:0}
-    this.spring={value:0}
+    this.spring=scene.userData.spring??{value:0}
     const seen=new Set()
     scene.traverse(node=>{
       for(const m of [node.material].flat()){

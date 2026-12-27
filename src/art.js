@@ -1,9 +1,12 @@
 import * as T from 'three'
+import {tileRows} from './roofs.js'
+import {groundMaterial} from './ground.js'
+import {barkMaterial,chamfered,clayMaterial,stoneMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial} from './surfaces.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {coverGranite} from './coverGranite.js'
 import {random} from './field.js'
 import {paintSlate,strokes} from './lesson.js'
-import {passCliffs,rainfall,rainCover,rainSurface} from './nature.js'
+import {passCliffs,rainfall,rainCover} from './nature.js'
 import {spacing} from './districts.js'
 import {prisonFloor,prisonFinishes} from './prison.js'
 import {campFinishes} from './camp.js'
@@ -227,160 +230,6 @@ function paperWindow(){
   }).catch(()=>{}) // Leave the lattice bare if the font fails to load.
   map.anisotropy=4
   return map
-}
-
-// World alignment keeps the courses continuous over returns and buttresses.
-function masonry(map,scale){
-  const material=new T.MeshLambertMaterial({map,normalMap:map.userData.relief})
-  material.normalScale.setScalar(.74)
-  material.customProgramCacheKey=()=>'masonry'+scale
-  material.onBeforeCompile=shader=>{
-    shader.vertexShader='varying float heightAboveSoil;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
-      #include <uv_vertex>
-      vec3 wall=(instanceMatrix*vec4(position,1.)).xyz;
-      heightAboveSoil=wall.y;
-      vec2 course=abs(normal.y)>.5?wall.xz:vec2(wall.x+wall.z,wall.y*1.32);
-      vNormalMapUv=vMapUv=course*${scale};
-    `)
-    shader.fragmentShader='varying float heightAboveSoil;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      #include <map_fragment>
-      float damp=1.-smoothstep(.03,.47,heightAboveSoil-.16*texture2D(map,vMapUv*.53).g);
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.51,.47,.37),damp);
-    `)
-  }
-  return material
-}
-
-// Four different sprays per atlas. The twig starts at the middle of the
-// bottom edge, so its foot can be pinned to a real branch on the tree.
-function branches(pine,bare=false,bloom=false){
-  const rng=random(pine?613:843)
-  const atlas=canvas(1024,1024,ctx=>{
-    ctx.lineCap='round'
-    function stroke(x,y,u,v,width,color){
-      ctx.strokeStyle=color
-      ctx.lineWidth=width
-      ctx.beginPath()
-      ctx.moveTo(x,y)
-      ctx.lineTo(u,v)
-      ctx.stroke()
-    }
-    const colors=['#e1efb4','#a0be80','#fff0a9','#657657','#c3deac','#fffae3']
-    function leaf(x,y,angle){
-      const dx=Math.sin(angle),dy=-Math.cos(angle)
-      const length=9+rng()*17,width=2.4+rng()*6.3
-      const u=x+length*dx,v=y+length*dy
-      const mx=x+length*.37*dx,my=y+length*.37*dy
-      ctx.fillStyle=colors[Math.floor(rng()*colors.length)]
-      ctx.beginPath()
-      ctx.moveTo(x,y)
-      ctx.quadraticCurveTo(mx+width*dy,my-width*dx,u,v)
-      ctx.quadraticCurveTo(mx-width*dy*1.38,my+width*dx*1.38,x,y)
-      ctx.fill()
-      stroke(x,y,u-dx*3,v-dy*3,.8,'#fff5cc91')
-    }
-    function blossom(x,y){
-      const angle=rng()*6.28,r=3.2+rng()*5.7
-      const tint=['#fffef9','#ffdeda','#edada6','#fff9ed','#ca807e'][Math.floor(rng()*5)]
-      ctx.fillStyle=tint
-      ctx.beginPath()
-      for(let p=0;p<5;p++){
-        const a=angle+p*1.257
-        const u=x+r*.61*Math.cos(a),v=y+r*.61*Math.sin(a)
-        ctx.moveTo(u,v)
-        ctx.ellipse(u,v,r*.72,r*.47,a,0,Math.PI*2)
-      }
-      ctx.fill()
-      ctx.fillStyle='#ca7257'
-      ctx.beginPath()
-      ctx.arc(x,y,r*.32,0,Math.PI*2)
-      ctx.fill()
-    }
-    // Needles grow all around each short shoot. Deeper, older needles
-    // form its shaded core with finer new growth catching the light.
-    function needles(x,y,a){
-      const size=.53+rng()*.6
-      const sunny=rng()<.53
-      const highlight=sunny?'#fffbb4':'#b9d59d'
-      for(const color of ['#4c5645',sunny?'#cee598':'#879f79',highlight]){
-        ctx.strokeStyle=color
-        ctx.lineWidth=color===highlight?1.36:2.38
-        ctx.beginPath()
-        for(let n=0;n<14;n++){
-          const t=rng()
-          const u=x+Math.sin(a)*t*24,v=y-Math.cos(a)*t*24
-          const dir=a+(rng()-.5)*(3.8-1.42*t)
-          const len=(11+rng()*21)*size
-          ctx.moveTo(u,v)
-          ctx.lineTo(u+Math.sin(dir)*len,v-Math.cos(dir)*len)
-        }
-        ctx.stroke()
-      }
-    }
-    function spray(x,y,angle){
-      if(bare) return
-      // The gaps between the buds expose the forks when backlit.
-      if(bloom&&rng()<.38) return
-      const sides=pine?1:2
-      for(let k=-sides;k<=sides;k++){
-        const a=angle+k*(pine?.96:.62)+rng()*.48-.24
-        const length=13+rng()*21
-        const u=x+Math.sin(a)*length,v=y-Math.cos(a)*length
-        stroke(x,y,u,v,1.5,'#81754e')
-        if(bloom){
-          for(let j=0;j<4;j++){
-            const t=.27+j*.24
-            blossom(x+(u-x)*t+rng()*15-8,y+(v-y)*t+rng()*17-9)
-          }
-        }else if(pine){
-          needles(x+(u-x)*.46,y+(v-y)*.46,a)
-        }else{
-          for(let j=0;j<6;j++){
-            const t=.18+j*.15
-            leaf(x+(u-x)*t,y+(v-y)*t,a+(j%2?1:-1)*(.54+rng()*.88))
-          }
-          leaf(u,v,a)
-        }
-      }
-    }
-    function twig(x,y,u,v,depth){
-      // Keep clearance for the outer needles, staggering the tips instead
-      // of packing them along the same circular edge.
-      const radius=Math.hypot(u-256,v-250)
-      if(radius>135+37*rng()) return
-      stroke(x,y,u,v,depth*1.11+1.12,bare?'#c7b6a2':'#715740')
-      if(!depth||radius>118+rng()*23){
-        spray(u,v,Math.atan2(u-x,y-v))
-        return
-      }
-      for(let k=-1;k<=1;k++){
-        const a=Math.atan2(u-x,y-v)+k*(.64+rng()*.73)+rng()*.59-.3
-        const len=(depth===2?39:22)*(1+rng()*.82)
-        const tx=u+Math.sin(a)*len,ty=v-Math.cos(a)*len
-        twig(u,v,tx,ty,depth-1)
-      }
-    }
-    for(let panel=0;panel<4;panel++){
-      ctx.save()
-      ctx.translate(panel%2*512,Math.floor(panel/2)*512)
-      const lean=rng()*63-31
-      let x=256,y=508
-      for(let i=0;i<5;i++){
-        const u=x+lean/5+rng()*19-9,v=y-(i===0?95:44)-rng()*13
-        stroke(x,y,u,v,10-1.54*i,'#694e39')
-        for(const side of [-1,1]){
-          const spread=34+rng()*(i===4?31:77)
-          twig(u,v,u+side*spread,v-22-rng()*55,2)
-        }
-        x=u
-        y=v
-      }
-      twig(x,y,x+lean,y-60,2)
-      ctx.restore()
-    }
-  })
-  atlas.anisotropy=2
-  return atlas
 }
 
 // Arching ferns and trailing vines share a cutout on the pass ledges.
@@ -783,43 +632,6 @@ function roofEdge(straw){
   return geo
 }
 
-function roofing(map,thatched,wear){
-  const material=new T.MeshLambertMaterial({map,normalMap:map.userData.relief,side:T.DoubleSide})
-  material.customProgramCacheKey=()=>(thatched?'straw':'tile')+(wear?'Street':'')
-  material.onBeforeCompile=shader=>{
-    if(wear) shader.uniforms.weathering={value:wear}
-    const stain=wear?'varying vec3 roofPatch;\n':''
-    shader.vertexShader=streetExterior+stain+'attribute float endSlope; varying vec2 slope;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
-      #include <uv_vertex>
-      vec2 span=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));
-      ${wear?`
-        vec2 origin=instanceMatrix[3].xz;
-        roofPatch=vec3((origin+position.xz*span)*.143,float(streetExterior()));
-      `:''}
-      if(endSlope>.5) span=span.yx;
-      slope=uv;
-      vMapUv=uv*vec2(span.x,length(vec2(span.y*.48,length(instanceMatrix[1].xyz))))*.51;
-      ${wear?'vMapUv.x+=roofPatch.z*floor(fract(origin.x*2.79)*8.)*.125;':''}
-      vNormalMapUv=vMapUv;
-    `)
-    shader.fragmentShader=stain+'uniform sampler2D weathering; varying vec2 slope;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      #include <map_fragment>
-      float weather=texture2D(map,vMapUv*.32).g;
-      float fringe=1.-smoothstep(-.046,.024,slope.y+.034*weather);
-      diffuseColor.rgb*=.8+.37*weather;
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.48,.42,.39),fringe);
-      ${wear?`
-        // Damp courses collect darker patches and pale grey-green lichen.
-        vec3 stain=texture2D(weathering,roofPatch.xy).rgb;
-        float bloom=smoothstep(.66,.79,stain.r+.27*(weather-.5)+.18*stain.g);
-        vec3 tint=mix(vec3(.64+.8*stain.b),vec3(1.22,1.35,1.02),bloom);
-        diffuseColor.rgb*=mix(vec3(1.),tint,roofPatch.z);
-      `:''}
-    `)
-  }
-  return material
-}
-
 // A single piece of hemp stretched over two spars, with a loose front hem.
 function awning(shortCorner=false){
   const mesh=new T.PlaneGeometry(1,1,32,5)
@@ -1201,7 +1013,7 @@ export function textureSet(){
     // Start with the procedural surface while the local scan decodes.
     const map=new T.Texture(grain.image)
     map.wrapS=map.wrapT=T.RepeatWrapping
-    map.anisotropy=['wet_mud','ash_ground','crag','dirt_floor','rock_face_03'].includes(name)?8:4
+    map.anisotropy=/^ground|crag|rock_face|mud|dirt|ash/.test(name)?8:4
     map.colorSpace=T.SRGBColorSpace
     map.needsUpdate=true
     const relief=loader.load('/surfaces/'+name+'_normal.webp')
@@ -1245,10 +1057,15 @@ export function textureSet(){
     slate:loader.load('/surfaces/slate.webp'),fish:surface('pollock'),mat:surface('sedge'),ink:loader.load('/surfaces/ink.webp'),
     broth:surface('jjigae'),rice:surface('barley'),quilt:surface('nubi'),porcelain:surface('baekja'),
     giwa:surface('giwa'),straw:surface('rice_straw'),paint:dancheong(),
-    paper:paperWindow(),pine:branches(true),leaves:branches(false),
-    twigs:branches(false,true),weathering:weathering(),linen:surface('rough_linen'),cliff:surface('rock_face_03'),grass:surface('sparse_grass'),
-    path:surface('dirt_floor'),mud:surface('wet_mud'),ash:surface('ash_ground'),crag:surface('crag'),gravel:surface('brown_mud_dry'),forest:surface('mud_forest'),
-    timber:surface('rough_wood'),bark:surface('pine_bark'),plaster:surface('clay_plaster')}
+    paper:paperWindow(),weathering:weathering(),linen:surface('rough_linen'),cliff:surface('rock_face_03'),crag:surface('crag'),
+    timber:surface('rough_wood'),bark:surface('pine_bark'),plaster:surface('clay_plaster'),
+    pineWood:surface('pine'),zelkova:surface('zelkova_bark')}
+  // Each chapter sends only for the ground it stands on.
+  for(const name of ['charcoal','ground_loam','ground_packed','ground_stones','ground_turf','ground_burnt','ground_mud','ground_snow',
+    'spray_leaf','spray_pine','spray_blossom','spray_bare','meadow']){
+    let map
+    Object.defineProperty(textures,name,{get:()=>map??=surface(name)})
+  }
   // Linear masks: chipped earth over laths, smoke and tears, checked charcoal.
   const firewear=loader.load('/surfaces/firewear.webp')
   firewear.wrapS=firewear.wrapT=T.RepeatWrapping
@@ -1406,163 +1223,14 @@ export class Art {
     const floorShape=index===2?new T.PlaneGeometry(13,44):new T.PlaneGeometry(1200,1200,32,32)
     const uv=floorShape.attributes.uv
     for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*285,uv.getY(i)*285)
-    // Burnt soil after the raids, trodden mud in the mountains. Both scans
-    // carry roughness in alpha, which drives the wet and dusty highlights.
-    const scorched=index===3||index===6
-    const track=index>=4&&!scorched?textures.mud:textures.path
-    const earth=new T.MeshPhongMaterial({
-      map:scorched?textures.ash:index>=4?textures.forest:textures.gravel,
-      color:scorched?[,,,0x9b948c,,,0x68645f][index]:ground,specular:0x6a6a6a,shininess:26
-    })
-    earth.defines={TERRAIN_CHAPTER:index}
-    earth.normalMap=earth.map.userData.relief
-    earth.normalScale.setScalar(1.48)
     this.wetness={value:0}
     this.ripple={value:0}
     this.screenReflections={value:quality>0}
     if(index>=3) scene.userData.rainCover=rainCover()
-    earth.onBeforeCompile=shader=>{
-      shader.uniforms.weathering={value:textures.weathering}
-      shader.uniforms.track={value:track}
-      shader.uniforms.rutNormal={value:track.userData.relief}
-      shader.uniforms.grassMat={value:textures.grass}
-      shader.uniforms.grassNormal={value:textures.grass.userData.relief}
-      shader.uniforms.scatter={value:textures.scatter}
-      shader.uniforms.wetness=this.wetness
-      shader.fragmentShader='uniform float wetness;\nuniform sampler2D rutNormal,grassMat,grassNormal,weathering,scatter;\n'+shader.fragmentShader
-      shader.fragmentShader=shader.fragmentShader.replace('#include <specularmap_fragment>',`
-        float specularStrength=gloss;
-      `).replace('#include <normal_fragment_maps>',`
-        vec3 soilN=texture2D(normalMap,soilUV).xyz;
-        vec3 trackN=texture2D(rutNormal,pathUV).xyz;
-        vec3 mapN=mix(soilN,trackN,worn)*2.-1.;
-        mapN=mix(mapN,texture2D(grassNormal,turfUV).xyz*2.-1.,turf*.84);
-        mapN.xy*=normalScale;
-        mapN.xy+=grooveNormal;
-        normal=normalize(tbn*mapN);
-      `)
-      shader.fragmentShader='uniform sampler2D track;\n'+shader.fragmentShader
-      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-        vec2 metres=(vMapUv-142.5)*4.210526+vec2(0.,35.);
-        vec3 broad=texture2D(weathering,metres*.039).rgb;
-        vec3 grit=texture2D(weathering,metres*.34).rgb-.5;
-        vec2 warp=(broad.gb-.5)*.095;
-        vec2 soilUV=vMapUv+warp;
-        vec2 pathUV=vMapUv*1.33-warp;
-        vec4 soilScan=texture2D(map,soilUV);
-        vec4 trackScan=texture2D(track,pathUV);
-        vec3 soil=soilScan.rgb,packed=trackScan.rgb;
-
-        // District centres are at (i, j + .5) in grid units. The story
-        // district has a single north-south lane. Taper its side roads.
-        const float grid=${spacing.toFixed(1)};
-        vec2 road=(fract(metres/grid+vec2(.5,0.))-.5)*grid;
-        float sideRoad=1.-(1.-smoothstep(.43,.54,abs(metres.x)/grid))
-          *(1.-smoothstep(.43,.5,abs(metres.y/grid-.5)));
-        // Carts wander together. Small-scale washouts eat into the banks,
-        // but the wheel spacing stays steady even in broken ground.
-        vec2 bend=.34*sin(metres.yx*.205)+.18*sin(metres.yx*.431);
-        vec2 line=road-bend*${index>=4?'1.':'.37'}+(broad.rg-.5)*.35+grit.gb*.052;
-        float width=min(abs(line.x),abs(line.y)+5.*(1.-sideRoad));
-        float brokenEdge=width+1.06*grit.r+.91*(soil.r-.48)+1.24*(broad.g-.5);
-        float verge=smoothstep(1.04,2.95,brokenEdge);
-        vec2 trackDist=abs(line)-.79-.044*grit.r;
-        vec2 tracks=(1.-smoothstep(.015,.14+.067*grit.b,abs(trackDist)))*vec2(1.,sideRoad);
-        float pressed=smoothstep(.19,.67,broad.b+grit.b*.83+.37*(packed.r-.72));
-        float rut=max(tracks.x,tracks.y)*(.12+.88*pressed);
-        vec2 grooveNormal=-.52*tracks*pressed*sign(line)*clamp(trackDist*23.,-1.,1.);
-        float crown=(1.-smoothstep(.11,.55,width+.22*grit.g))*smoothstep(.29,.7,broad.r+.72*grit.r);
-        float wear=.8+.61*grit.g+.61*(broad.r-.5)+.3*rut-.35*crown;
-        float worn=(1.-verge)*clamp(wear,.14,.99);
-        vec3 loose=soil*mix(vec3(.42,.36,.31),vec3(1.08,.97,.87),broad.b);
-        // Dark compacted earth, with dry dust catching along the rut edges.
-        vec2 shoulder=smoothstep(.06,.14,abs(trackDist))*(1.-smoothstep(.14,.26,abs(trackDist)));
-        float dust=max(shoulder.x,shoulder.y*sideRoad)*max(0.,grit.r+.3)*pressed;
-        diffuseColor.rgb*=mix(loose,packed,worn)*(1.-.52*rut+.81*dust);
-        diffuseColor.rgb*=.62+.79*broad.g+grit.b*.62;
-        vec2 turfUV=soilUV*1.34+vec2(.23,.59);
-        float grassEdge=verge+.71*(broad.r-.5)+.83*grit.g+.82*(soil.g-.5);
-        float turf=smoothstep(.34,.92,grassEdge)*smoothstep(.16,.61,broad.g+.71*grit.r);
-        turf=max(turf,.48*crown)*(1.-rut);
-        #if TERRAIN_CHAPTER == 2 || TERRAIN_CHAPTER == 3 || TERRAIN_CHAPTER == 6
-          turf=0.;
-        #endif
-        vec3 meadow=texture2D(grassMat,turfUV).rgb;
-        meadow*=mix(vec3(.41,.57,.38),vec3(1.41,1.28,.89),broad.b+.52*grit.b);
-        #if TERRAIN_CHAPTER == 4
-          meadow*=vec3(1.39,.94,.71);
-        #endif
-        diffuseColor.rgb=mix(diffuseColor.rgb,meadow,turf*.85);
-
-        // Leaves collect beyond the wheel paths. Use a different repeat
-        // and a slow warp to keep these drifts out of phase with the soil.
-        #if TERRAIN_CHAPTER != 2
-        vec4 litter=texture2D(scatter,metres*.277+warp*.55);
-        float bank=smoothstep(1.02,1.75,brokenEdge);
-        float drift=smoothstep(.12,.66,broad.r+.89*grit.b);
-        float cover=(.17+.71*bank+.47*crown)*(.42+.89*drift)*(1.-rut);
-        #if TERRAIN_CHAPTER == 4
-          litter.rgb*=.79;
-        #elif TERRAIN_CHAPTER == 6 || TERRAIN_CHAPTER == 3
-          litter.rgb=vec3(.16,.15,.14)*dot(litter.rgb,vec3(.3,.6,.1));
-        #else
-          litter.rgb=mix(litter.rgb,vec3(dot(litter.rgb,vec3(.3,.6,.1))),.49)*.64;
-          cover*=.72;
-        #endif
-        diffuseColor.rgb=mix(diffuseColor.rgb,litter.rgb,litter.a*min(1.,cover));
-        #endif
-        float polish=1.-(mix(soilScan.a,trackScan.a,worn)-.4)/.6;
-        #if TERRAIN_CHAPTER == 3 || TERRAIN_CHAPTER == 6
-          // Pale ash lies in drifts away from the feet. Rain and traffic
-          // grind it into the char, leaving black tracks through grey ground.
-          float settled=smoothstep(.36,.68,broad.r+.62*grit.g+.3*verge-.55*rut);
-          diffuseColor.rgb*=mix(vec3(.42,.4,.39),vec3(1.34,1.33,1.31),settled*(1.-.55*worn));
-        #endif
-        float gloss=(.02+.2*polish+.05*rut)*(1.-.8*turf)*(1.+3.2*wetness);
-      `)
-      if(index<3) return
-      shader.uniforms.wetness=this.wetness
-      shader.uniforms.ripple=this.ripple
-      shader.uniforms.evening=this.evening
-      shader.uniforms.screenReflections=this.screenReflections
-      Object.assign(shader.uniforms,scene.userData.rainCover.uniforms)
-      shader.fragmentShader=rainSurface+`
-        uniform float ripple;
-        uniform bool evening,screenReflections;
-      `+shader.fragmentShader
-      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-        // Mud collects water in the ruts. The sky is brightest at grazing angles.
-        float basin=.57*broad.b+.43*broad.r+.39*grit.g+.24*(soil.r-.48);
-        float distanceToEye=length(vViewPosition);
-        float sheltered=rainShadow(metres*vec2(1.,-1.)+.16*grit.rg,.01)*(1.-smoothstep(9.,12.,distanceToEye));
-        float pool=smoothstep(.56,.69,basin+.32*rut-.46*turf-.13*crown-.09*verge)*wetness*(1.-sheltered);
-        float sheen=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
-        // Scatter impacts anew each cycle. A dark trough follows the crest,
-        // breaking up both the sky highlight and reflected silhouettes.
-        vec2 patchUV=metres*1.88;
-        vec2 seed=textureLod(weathering,floor(patchUV)*.073,0.).rb;
-        float cycle=ripple*(.72+.63*seed.x)+dot(seed,vec2(4.343,8.181));
-        float age=fract(cycle);
-        vec2 offset=fract(seed*6.17+floor(cycle)*vec2(.75488,.56984))-.5;
-        float radius=length(fract(patchUV)-.5-offset*.39);
-        float widthRing=clamp(fwidth(radius),.014,.064);
-        float crest=radius-.279*sqrt(age);
-        float wave=1.-smoothstep(.0,widthRing,abs(crest));
-        float trough=1.-smoothstep(.0,widthRing,abs(crest+.034));
-        float fade=(1.-age)*(1.-smoothstep(5.,11.,distanceToEye));
-        float ring=wave*fade;
-        outgoingLight*=1.-.23*wetness*(1.-.78*sheltered);
-        float reflection=pow(max(0.,1.-abs(dot(normalize(vNormal),normalize(vViewPosition)))),2.);
-        vec3 skyTint=${index===3||index===6?'vec3(.18,.175,.19)':'vec3(.31,.36,.4)'};
-        if(evening) skyTint=vec3(.12,.134,.18);
-        outgoingLight=mix(outgoingLight,skyTint,pool*(.37*reflection+.22*sheen+.39*ring));
-        outgoingLight*=1.-pool*.36*trough*fade;
-        #include <opaque_fragment>
-        // Only the offscreen lighting pass reads reflection weight from
-        // alpha. Low draws straight to the canvas and needs opaque ground.
-        if(screenReflections) gl_FragColor.a=1.-pool*(.28+.54*reflection)*(1.-.67*ring);
-      `)
-    }
+    const earth=index===2?null:groundMaterial({
+      index,quality,textures,spacing,wetness:this.wetness,ripple:this.ripple,evening:this.evening,
+      screenReflections:this.screenReflections,rain:scene.userData.rainCover
+    })
     const floor=new T.Mesh(floorShape,index===2?sharedFloorLight(prisonFloor(textures),this.painted={value:quality?0:1}):earth)
     floor.rotation.x=-Math.PI/2
     floor.position.set(0,-.015,index===2?-17:-35)
@@ -1714,12 +1382,12 @@ export class Art {
     const depth=size*(.69+rng()*.56)
     const height=Math.max(street?1.21:0,size*(.84+rng()*.36))
     const bark=burnt?0x574b45:pine?0x99684b:0x928371
-    const tones=pine?[0x596f4b,0x708858,0x486957,0x5c7951]:
-      autumn?[0xbe7936,0xc2542d,0xd89e43,0x99502f]:
-      bloom?[0xf8bfb4,0xffdfd3,0xfff1e9,0xf2d3cc]:
-      [0x9fbd72,0x79a563,0xa5b051,0x658b54]
+    const tones=pine?[0xe8ecd8,0xfff8dc,0xd4e4dc,0xe4f0d2]:
+      bloom?[0xfff2ee,0xffffff,0xfffaf2,0xf8ece8]:
+      autumn?[0xfff4e4,0xf0ead8,0xffffff,0xe4dcd0]:
+      [0xf6ffd8,0xe2f4cc,0xfff4c0,0xd6e6c8]
     const spreading=!pine && rng()>.48
-    const leaves=burnt?0x514f40:tones[Math.floor(rng()*tones.length)]
+    const leaves=burnt?0x8a7c70:tones[Math.floor(rng()*tones.length)]
     const pitch=(rng()-.5)*(street?.13:.26)
     const flowering=bloom&&!burnt
     let wood=spreading?'oldBark':'bark'
@@ -1967,12 +1635,10 @@ export class Art {
         #include <opaque_fragment>
       `)
     }
-    const brick=masonry(this.tex.brick,.52)
-    const foundation=masonry(this.tex.foundation,.47)
     const awningCloth=canopyFabric(this.tex.linen)
     const shade=new T.MeshBasicMaterial({map:this.tex.glow,transparent:true,color:0x18110b,opacity:.67,depthWrite:false})
     const chips=new T.MeshLambertMaterial({vertexColors:true})
-    const bed=new T.MeshLambertMaterial(charred?{map:this.tex.ash,color:0x6f6a65}:{map:this.tex.forest})
+    const bed=new T.MeshLambertMaterial(charred?{map:this.tex.ground_burnt,color:new T.Color(2.4,2.3,2.2)}:{map:this.tex.ground_loam,color:new T.Color(2.6,2.7,2.9)})
     bed.onBeforeCompile=shader=>{
       shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
         #include <uv_vertex>
@@ -1988,14 +1654,19 @@ export class Art {
         diffuseColor.rgb*=.88+.55*texture2D(map,vMapUv*vec2(.14,.8)+drift).rgb;
       `)
     }
+    // Trees in the camp stand bare until the thaw, when Season opens the buds.
+    const winter=this.index===4,burnt=this.index===3||this.index===6
+    this.scene.userData.spring={value:winter?0:1}
+    const spray=(name,later)=>foliageMaterial({quality:this.quality,map:this.tex['spray_'+name],later:later&&this.tex['spray_'+later],
+      wind:this.wind,daylight,spring:this.scene.userData.spring,wetness:this.wetness,key:name})
+    const leaves=burnt?spray('bare'):winter?spray('bare','leaf'):spray('leaf')
+    const pine=burnt?leaves:spray('pine')
+    const blossom=this.index<=1?spray('blossom'):leaves
     const foliage=map=>new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.225,alphaToCoverage:this.quality>0})
-    const burnt=this.index===3||this.index===6
-    const leaves=foliage(burnt?this.tex.twigs:this.tex.leaves),pine=foliage(burnt?this.tex.twigs:this.tex.pine)
-    const blossom=this.index<=1?foliage(this.tex.blossoms??=branches(false,false,true)):leaves
     const vines=this.index===5&&this.quality?foliage(this.tex.vines??=cliffPlants()):null
-    const spray=vines?trailingSpray():null
+    const trailer=vines?trailingSpray():null
     const fabric=new T.MeshLambertMaterial({map:this.tex.linen,side:T.DoubleSide,color:0xffffff})
-    for(const material of new Set([leaves,pine,blossom,fabric,vines])){
+    for(const material of [fabric,vines]){
       if(!material) continue
       const cloth=material===fabric
       const trailing=material===vines
@@ -2068,159 +1739,14 @@ export class Art {
       `)
     }
     const quilt=ware(this.tex.quilt,9,0x1b1511)
-    // Project each face in metres, with the grain running along the long axis.
-    const timber=new T.MeshPhongMaterial({map:this.tex.timber,specular:0x6a6a6a,shininess:24})
-    const plaster=new T.MeshPhongMaterial({map:this.tex.plaster,specular:0x6a6a6a,shininess:9})
-    if(this.index<2 || charred) plaster.defines={STREET_PLASTER:1}
-    timber.onBeforeCompile=plaster.onBeforeCompile=shader=>{
-      shader.uniforms.weathering={value:this.tex.weathering}
-      shader.uniforms.firewear={value:this.tex.firewear}
-      const wear='varying float wallHeight; varying vec4 faceUv;\n#ifdef STREET_PLASTER\nvarying vec3 clay;\n#endif\n'
-      shader.vertexShader=streetExterior+wear+shader.vertexShader
-      shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
-        #include <uv_vertex>
-        wallHeight=(instanceMatrix*vec4(position,1.)).y;
-        vec3 spans=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
-        vec2 face=abs(normal.y)>.5 ? spans.xz : (abs(normal.x)>.5 ? spans.zy : spans.xy);
-        faceUv=vec4(uv,face);
-        vec2 local=uv*face;
-        vMapUv=(face.x>face.y ? local.yx : local)*.62+instanceMatrix[3].xz*.17;
-        #ifdef STREET_PLASTER
-          clay=vec3(local+instanceMatrix[3].xz,float(streetExterior()));
-        #endif
-      `)
-      shader.fragmentShader=wear+'uniform sampler2D weathering,firewear;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-        #include <map_fragment>
-        float mottling=texture2D(map,vMapUv*.37).g;
-        #ifdef WOOD_GRAIN
-          float grain=texture2D(map,vMapUv*vec2(2.6,1.32)).g;
-          diffuseColor.rgb*=.70+.89*grain+.35*mottling;
-        #endif
-        float base=1.-smoothstep(.19,.98,wallHeight-.46*mottling);
-        float eaves=smoothstep(2.04,3.,wallHeight);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.52,.45,.33),base);
-        diffuseColor.rgb*=1.-.36*eaves;
-        // Old planed surfaces catch a thin worn edge on the raised grain.
-        vec2 edgeDistance=min(faceUv.xy,1.-faceUv.xy)*faceUv.zw;
-        float dist=min(edgeDistance.x,edgeDistance.y);
-        float bevel=1.-smoothstep(.001,.005+.007*mottling,dist);
-        float chip=smoothstep(.17,.59,mottling)*bevel;
-        diffuseColor.rgb+=vec3(.078,.057,.034)*chip;
-        #ifdef STREET_PLASTER
-          // Rain washes the clay under the cap. Coarser earth shows through
-          // worn limewash around the sill and over the fieldstone footing.
-          vec3 wash=texture2D(weathering,clay.xy*.42).rgb;
-          vec3 wear=texture2D(firewear,clay.xy*.34).rgb;
-          float run=texture2D(weathering,clay.xy*vec2(1.7,.17)).g;
-          float underCap=1.-smoothstep(.22,.89,faceUv.w*(1.-faceUv.y)+.27*(wash.g-.5));
-          float splash=1.-smoothstep(.41,1.32,wallHeight+.53*(wash.b-.5));
-          float seep=underCap*smoothstep(.42,.82,run+.19*wash.r);
-          float chipMask=.66*wash.r+.28*mottling+.23*splash+.16*seep;
-          vec3 clayTint=mix(vec3(1.08,1.09,1.12),vec3(.66,.44,.28),smoothstep(.75,.82,chipMask));
-          clayTint*=.83+.36*wash.g-.39*seep-.23*splash*run;
-          float flake=1.-smoothstep(.38,.65,wear.r);
-          vec3 earth=mix(vec3(1.),vec3(.78,.55,.38),flake)*(.27+1.1*wear.r);
-          clayTint*=mix(vec3(1.),earth,${charred?'1.':'.47'});
-          ${charred?`
-            // Smoke pools under the missing roof, rain carries it down the wall.
-            float soot=smoothstep(.53,.96,wear.g+.41*eaves+.22*run-.11*wash.b);
-            clayTint*=mix(vec3(1.18,1.22,1.29),vec3(.077,.091,.107),soot);
-            clayTint*=1.-wetness*(.11+.24*seep);
-          `:''}
-          diffuseColor.rgb*=mix(vec3(1.),clayTint,clay.z);
-        #endif
-        ${charred?`
-          float smoke=texture2D(map,vMapUv*vec2(1.79,.21)).r;
-          float scorch=smoothstep(.18,.43,mottling*.47+smoke*.46+.22*eaves);
-          vec3 carbon=mix(vec3(1.),vec3(.32,.326,.342),scorch);
-          #ifdef WOOD_GRAIN
-            // streetFinishes gives the ashy frames a neutral tint. Keep the
-            // warm colour of other timber, including bullet cover and props.
-            float ash=1.-step(.0001,abs(vColor.r-vColor.b)+abs(vColor.r-vColor.g));
-            vec3 coal=texture2D(firewear,vMapUv*vec2(1.83,.84)).rgb;
-            float split=smoothstep(.22,.76,coal.b);
-            float burnt=smoothstep(.27,.91,coal.g+.26*eaves+.22*scorch);
-            vec3 patina=mix(vec3(1.,.61,.37),vec3(.36,.385,.421),burnt);
-            patina*=(.4+1.12*split+.46*bevel)*(1.-.54*eaves);
-            diffuseColor.rgb*=mix(carbon,patina,ash);
-          #else
-            diffuseColor.rgb*=mix(carbon,vec3(1.),clay.z);
-          #endif
-        `:''}
-      `)
-      // Hand-rubbed grain keeps a dull sheen. Rain adds a film over it.
-      shader.fragmentShader=shader.fragmentShader.replace('#include <specularmap_fragment>',`
-        #ifdef WOOD_GRAIN
-          float specularStrength=(.1+.42*grain*grain+.5*chip)*(1.-.6*base)${this.index<3?'':'*(1.+1.6*wetness)'};
-        #else
-          float specularStrength=.12*mottling;
-        #endif
-      `)
-      if(this.index<3) return
-      shader.uniforms.wetness=this.wetness
-      Object.assign(shader.uniforms,this.scene.userData.rainCover.uniforms)
-      shader.fragmentShader=rainSurface+'uniform float wetness;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-        #ifdef WOOD_GRAIN
-          vec3 board=cameraPosition-vViewPosition*mat3(viewMatrix);
-          float up=max(0.,(normalize(vNormal)*mat3(viewMatrix)).y);
-          vec3 stain=texture2D(weathering,board.xz*.91).rgb;
-          float sheltered=rainShadow(board.xz+.23*(stain.rg-.5),board.y+.075);
-          float film=wetness*(1.-smoothstep(9.,12.,length(vViewPosition)))*(1.-smoothstep(.12,1.,sheltered));
-          // Dark pores below a broken sky reflection. Raised fibres and
-          // end grain interrupt the water film on planks and crate lids.
-          float coat=smoothstep(.43,.98,stain.b+.46*grain-.31*chip);
-          float grazing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-          outgoingLight*=1.-film*(.12+.24*up);
-          vec3 overcast=${this.index===3||this.index===6?'vec3(.18,.175,.19)':'vec3(.31,.36,.4)'};
-          outgoingLight=mix(outgoingLight,overcast,film*up*(.17+.83*coat)*(.035+.46*grazing*grazing));
-          ${charred?`
-            outgoingLight+=overcast*ash*wetness*split*coat*(.014+.31*grazing*grazing);
-          `:''}
-        #endif
-        #include <opaque_fragment>
-      `)
+    const finish={
+      quality:this.quality,index:this.index,tex:this.tex,charred,
+      wetness:this.wetness,evening:this.evening,rain:this.scene.userData.rainCover
     }
-    timber.defines={WOOD_GRAIN:1}
-    const bark=new T.MeshLambertMaterial({map:this.tex.bark})
-    bark.onBeforeCompile=shader=>{
-      shader.uniforms.weathering={value:this.tex.weathering}
-      shader.uniforms.wetness=this.wetness
-      shader.uniforms.evening=this.evening
-      shader.vertexShader='varying vec3 barkPoint;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
-        #include <uv_vertex>
-        barkPoint=position+vec3(instanceMatrix[3].x,0.,instanceMatrix[3].z);
-        vMapUv=uv+instanceMatrix[3].xz*.35;
-      `)
-      shader.fragmentShader=`
-        varying vec3 barkPoint;
-        uniform sampler2D weathering;
-        uniform float wetness;
-        uniform bool evening;
-      `+shader.fragmentShader.replace('#include <map_fragment>',`
-        #include <map_fragment>
-        float groove=texture2D(map,vMapUv*vec2(1.9,1.25)).r;
-        vec2 local=vec2(barkPoint.x+barkPoint.z,barkPoint.y);
-        vec3 mottling=texture2D(weathering,local*.94).rgb;
-        float root=1.-smoothstep(.02,.43,barkPoint.y);
-        float moss=smoothstep(.66,.93,mottling.g+.34*root+.29*(groove-.5));
-        float lichen=smoothstep(.71,.79,mottling.r+.24*(groove-.5));
-        diffuseColor.rgb*=.28+groove*1.42+.37*mottling.b;
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.29,.194),lichen*.77);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.57,.84,.34),moss);
-        diffuseColor.rgb*=1.-.55*root-.18*wetness;
-      `).replace('#include <opaque_fragment>',`
-        if(evening){
-          // Wet branches catch the last skylight at glancing angles.
-          vec3 eye=normalize(vViewPosition);
-          float grazing=1.-clamp(dot(normal,eye),0.,1.);
-          float up=dot(reflect(-eye,normal),viewMatrix[1].xyz);
-          float sheen=(.085+.48*wetness)*grazing*grazing;
-          outgoingLight+=vec3(.09,.11,.16)*sheen*smoothstep(-.4,.6,up);
-        }
-        #include <opaque_fragment>
-      `)
-    }
-    geometries.timber=geometries.plaster=geometries.box
+    const timber=timberMaterial(finish),plaster=clayMaterial(finish)
+    const bark=barkMaterial(finish,this.tex.zelkova,false),pineBark=barkMaterial(finish,this.tex.bark,true)
+    const sawn=this.quality?chamfered():geometries.box
+    for(const type of ['timber','plaster','foundation','brick']) geometries[type]=sawn
     // The stone is projected in world space. Weld the UV seams before
     // deforming the rock so the ridge normals continue across facets.
     const rockShape=new T.IcosahedronGeometry(.5,this.quality>=2?4:3)
@@ -2254,7 +1780,7 @@ export class Art {
     }
     granite.onBeforeCompile=shader=>{
       shader.uniforms.weathering={value:this.tex.weathering}
-      shader.uniforms.lichen={value:this.tex.grass}
+      shader.uniforms.lichen={value:this.tex.ground_turf}
       shader.uniforms.fracture={value:this.tex.fracture}
       shader.uniforms.crag={value:this.tex.crag}
       shader.uniforms.cragNormal={value:this.tex.crag.userData.relief}
@@ -2365,9 +1891,9 @@ export class Art {
         #include <opaque_fragment>
       `)
     }
-    for(const surface of [timber,plaster,bark,granite,bed]){
+    for(const surface of [granite,bed]){
       surface.normalMap=surface.map.userData.relief
-      surface.normalScale.setScalar(surface===granite?1.45:surface===bark?1.24:surface===timber?1.03:.72)
+      surface.normalScale.setScalar(surface===granite?1.45:.72)
       const project=surface.onBeforeCompile
       surface.customProgramCacheKey=()=>project.toString()
       surface.onBeforeCompile=shader=>{
@@ -2377,7 +1903,10 @@ export class Art {
       }
     }
     const wear=this.index<2?this.tex.weathering:null
-    const tile=roofing(this.tex.giwa,false,wear),thatch=roofing(this.tex.straw,true,wear)
+    const coverTiles=this.quality>1?tileMaterial(finish,true):null
+    const tile=tileMaterial(finish),thatch=thatchMaterial(finish)
+    const foundation=stoneMaterial(finish,this.tex.foundation,{scale:'.42',mean:'.47,.442,.394',bump:1.35})
+    const brick=stoneMaterial(finish,this.tex.brick,{scale:'.52',mean:'.439,.206,.154',mortar:1,bump:1})
     const pottery=marketWare(this.tex.grain,true,this.index<2)
     const basket=marketWare(this.tex.grain,false)
     const fruit=new T.MeshPhongMaterial({map:this.tex.grain,specular:0x262014,shininess:12})
@@ -2428,12 +1957,11 @@ export class Art {
       tent:awningCloth,tentEnd:awningCloth,fish,herb,slate,scroll,mat:woven,brass,ring:brass,
       porcelain,bottle:porcelain,broth,scallion:bowl,kimchi,rice,quilt,lid:pottery,
       paint,pane,fruit,pottery,basket,foundation,awning:awningCloth,shortAwning:awningCloth,window:paper,brick,tile,thatch,
-      blossom,oldBlossom:blossom,oldPine:pine,oldPineBark:bark,
-      shade,furrow:bed,gravel:chips,water,linen:fabric,leaves,pine,bowl,bark,pineBark:bark,oldBark:bark,oldLeaves:leaves,timber,plaster,granite,cobble:granite
+      blossom,oldBlossom:blossom,oldPine:pine,oldPineBark:pineBark,
+      shade,furrow:bed,gravel:chips,water,linen:fabric,leaves,pine,bowl,bark,pineBark,oldBark:bark,oldLeaves:leaves,timber,plaster,granite,cobble:granite
     }
     if(this.index===4){
       campFinishes(geometries,surfaces,this.tex)
-      for(const type of ['leaves','oldLeaves']) if(surfaces[type]) surfaces[type].userData.leaf=true
     }
     // Thin details already sit on a casting roof, façade or piece of furniture.
     const sheltered=new Set([paper,pane,paint,fruit,rice,broth,kimchi,porcelain,brass,fish,quilt,bowl,slate,herb,scroll,woven])
@@ -2459,10 +1987,16 @@ export class Art {
       parent.add(m)
       return m
     }
+    // Far off, the planed edges are thinner than a pixel.
+    const near={...trees}
+    if(this.quality) for(const type of ['timber','plaster','foundation','brick']){
+      near[type]=sawn
+      distant[type]=geometries.box
+    }
     // Both LODs share the same skeleton, foliage placement and materials.
     // Release any geometry currently swapped out of the scene on chapter exit.
     if(this.quality) bark.addEventListener('dispose',()=>{
-      const detached=new Set([...Object.values(trees),...Object.values(distant)])
+      const detached=new Set([...Object.values(near),...Object.values(distant)])
       for(const tile of this.tiles) for(const item of tile.lod) detached.delete(item.mesh.geometry)
       for(const g of detached) g.dispose()
     })
@@ -2481,14 +2015,20 @@ export class Art {
         if(name==='timber') this.timber.push({mesh,x,d,radius:detail?9:20})
         const shelter=name==='campCanvas'?'tent':name==='coverGranite'?'granite':name
         this.scene.userData.rainCover?.add(shelter,mesh,x,d)
-        if(distant[name]) lod.push({mesh,near:trees[name],far:distant[name]})
+        if(distant[name]) lod.push({mesh,near:near[name],far:distant[name]})
+        if(name==='tile'&&this.quality>1){
+          const rows=new T.Mesh(tileRows(items),coverTiles)
+          rows.receiveShadow=true
+          group.add(rows)
+          lod.push({mesh:rows,near:rows.geometry})
+        }
       }
       if(cliffs){
         const wall=new T.Mesh(passCliffs(cliffs,Math.min(2,this.quality)),granite)
         wall.castShadow=wall.receiveShadow=true
         group.add(wall)
         if(vines){
-          const cover=batch(spray,vines,ledgePlants(wall.geometry.attributes),false,group)
+          const cover=batch(trailer,vines,ledgePlants(wall.geometry.attributes),false,group)
           if(cover) cover.receiveShadow=true
         }
       }
@@ -2592,7 +2132,11 @@ export class Art {
         group.visible=dist<(trim?trimRange:detail?near:range)**2
         if(group.visible && lod.length){
           const close=dist<treeRange**2
-          for(const item of lod) item.mesh.geometry=close?item.near:item.far
+          for(const item of lod){
+            // Pieces without a distant shape are only there up close.
+            if(item.far) item.mesh.geometry=close?item.near:item.far
+            else item.mesh.visible=close
+          }
         }
       }
     }

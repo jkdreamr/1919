@@ -109,7 +109,7 @@ export class PropArt {
   constructor(scene,field,tex,art){
     Object.assign(this,{scene,field,things:new Map(),shared:new Map(),lanterns:[]})
     this.glow=art.glow.bind(art)
-    this.wood=new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null})
+    this.wood=new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null,color:new T.Color(1.45,1.45,1.45)})
     this.metal=new T.MeshPhongMaterial({vertexColors:true,specular:0x55504a,shininess:26})
     // Two lanterns can throw light at once. The rest only show their flame.
     this.lights=[0,1].map(()=>{

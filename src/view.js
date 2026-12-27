@@ -30,8 +30,8 @@ const blankSlate=new Lesson()
 
 function timberGate(scene,tex){
   const gate=new T.Group()
-  const wood=new T.MeshLambertMaterial({map:tex.timber,color:0x855338})
-  const pale=new T.MeshLambertMaterial({map:tex.timber,color:0xd4a56a})
+  const wood=new T.MeshLambertMaterial({map:tex.timber,color:new T.Color(0x855338).multiplyScalar(1.45)})
+  const pale=new T.MeshLambertMaterial({map:tex.timber,color:new T.Color(0xd4a56a).multiplyScalar(1.45)})
   function beam(w,h,l,y,z,tilt=0,brace=false){
     const mesh=new T.Mesh(new T.BoxGeometry(w,h,l),brace?pale:wood)
     mesh.position.set(brace?-.16:0,y,z)
@@ -99,7 +99,7 @@ function warningBell(scene,tex){
   frame.position.set(alarmBell.x,0,-alarmBell.d)
   frame.rotation.y=.68
   scene.add(frame)
-  const wood=new T.MeshLambertMaterial({map:tex.timber,color:0x795442})
+  const wood=new T.MeshLambertMaterial({map:tex.timber,color:new T.Color(0x795442).multiplyScalar(1.45)})
   const metal=new T.MeshPhongMaterial({color:0x856438,specular:0x877258,shininess:19})
   const rim=new T.MeshPhongMaterial({color:0xb48242,specular:0xfad192})
   function part(parent,geometry,material,x,y,z){
@@ -192,7 +192,7 @@ function fenceBinding(scene){
 function burial(scene,tex){
   const group=new T.Group()
   const bowls=familyBowls()
-  const soil=new T.MeshLambertMaterial({map:tex.forest,color:0xae8872})
+  const soil=new T.MeshLambertMaterial({map:tex.ground_loam,color:0xffe9d2})
   const mound=new T.Mesh(new T.IcosahedronGeometry(1,4),soil)
   const clumps=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),soil,144)
   const lump=new T.Object3D()
@@ -234,7 +234,7 @@ function burial(scene,tex){
 
 // The dome contains only the upper hemisphere. Give polished surfaces
 // a dark ground return below the horizon and a filtered sky above it.
-function reflectionMap(art){
+export function reflectionMap(art){
   const canvas=document.createElement('canvas')
   canvas.width=512
   canvas.height=256

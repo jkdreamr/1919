@@ -3,6 +3,8 @@ import {ImprovedNoise} from 'three/addons/math/ImprovedNoise.js'
 import {random,clamp} from './field.js'
 import {daylight} from './tone.js'
 import {districtAt,riverX} from './districts.js'
+import {leafLight} from './surfaces.js'
+import {turf} from './turf.js'
 
 // The pass supplies successive sections of each buttress from the foot up.
 // Skin them together, keeping the shoulder under the trees. Inward cuts
@@ -450,52 +452,6 @@ function nearPlants(scene,wind,{positions,normals,colors,indices},flowering){
   return mesh
 }
 
-// Fronds arch out of a dark rosette. Paint opposing, tapered leaflets along
-// the local tangent so even the drooping outer stems have a light edge.
-function bracken(ctx){
-  const rand=random(8192)
-  for(let i=-3;i<=3;i++){
-    const reach=i*71+rand()*24-12
-    const lift=372-21*i*i+rand()*46
-    const bend=Math.abs(reach)*.97
-    const x=249+rand()*18-9
-    const shade=ctx.createLinearGradient(0,505,0,505-lift)
-    shade.addColorStop(0,'#42391e')
-    shade.addColorStop(.4,i%2?'#8d9d51':'#92ac67')
-    shade.addColorStop(1,i%2?'#f5dd91':'#dbeea6')
-    ctx.strokeStyle=shade
-    ctx.lineWidth=3.6
-    ctx.beginPath()
-    ctx.moveTo(x,505)
-    ctx.quadraticCurveTo(x+.18*reach,505-.5*lift-bend,x+reach,505-lift)
-    ctx.stroke()
-    for(let j=0;j<21;j++){
-      const t=.19+j*.039
-      const u=x+reach*t*(.36+.64*t),v=505-lift*t-2*bend*t*(1-t)
-      const angle=Math.atan2(2*bend*(2*t-1)-lift,reach*(.36+1.28*t))
-      const length=(24+23*Math.sin(t*3.8))*(1-.72*t*t)
-      for(const side of [-1,1]){
-        ctx.save()
-        ctx.translate(u,v)
-        ctx.rotate(angle+side*(1.24-.55*t+rand()*.12))
-        ctx.fillStyle=shade
-        ctx.beginPath()
-        ctx.moveTo(-2,0)
-        ctx.quadraticCurveTo(.48*length,-11,length,-4)
-        ctx.quadraticCurveTo(.51*length,6,-2,0)
-        ctx.fill()
-        ctx.strokeStyle=side===1?'#fdf1a977':'#42382155'
-        ctx.lineWidth=1.6
-        ctx.beginPath()
-        ctx.moveTo(0,0)
-        ctx.lineTo(length,-4)
-        ctx.stroke()
-        ctx.restore()
-      }
-    }
-  }
-}
-
 // A moving 16 m patch records footfalls at 8 samples per metre. Keep the
 // old impressions in world space while the player moves across the grid.
 function trampledGround(){
@@ -566,111 +522,15 @@ function trampledGround(){
 }
 
 // Reuse the same buffers as the player crosses the district grid.
-function meadow(scene,wind,index){
+function meadow(scene,wind,index,textures){
   // The district simulation can run headlessly, without a rendering surface.
   if(typeof document==='undefined') return ()=>{}
   const burnt=index===3||index===6
   const flowers=burnt?null:wildflowers(scene,wind)
   const fine=burnt?null:sedges(scene,wind)
-  // Each curved strip carries several clumps, with room between their roots.
-  // Paint at leaf scale once, keeping the same mesh and draw call for every field.
-  const sheet=document.createElement('canvas')
-  sheet.width=sheet.height=1024
-  const ctx=sheet.getContext('2d')
   const rng=random(982)
-  function tuft(rootX,rootY,length,lean){
-    const green=['#c3cb8e','#fbebb1','#889f68','#d5e5ae','#fffde2']
-    for(let i=0;i<27;i++){
-      const x=rootX+(rng()-.5)*38
-      const fan=rng()*2-1
-      const bend=fan*134+lean
-      const h=length*(.36+rng()*.65)*(1-.29*fan*fan)
-      const width=1.94+rng()*2.94
-      const tipY=rootY-h+(39+rng()*70)*fan*fan
-      const shade=ctx.createLinearGradient(0,rootY,0,tipY)
-      shade.addColorStop(0,'#4c412a')
-      shade.addColorStop(.48,green[Math.floor(rng()*green.length)])
-      shade.addColorStop(1,rng()>.69?'#ffe8aa':'#eaefca')
-      ctx.fillStyle=shade
-      ctx.beginPath()
-      ctx.moveTo(x-width,rootY)
-      ctx.bezierCurveTo(x-width+fan*13,rootY-h*.54,x+.53*bend-width,rootY-h,x+bend,tipY)
-      ctx.bezierCurveTo(x+.53*bend+width,rootY-h,x+width+fan*13,rootY-h*.54,x+width,rootY)
-      ctx.fill()
-      if(width>2.1){
-        ctx.strokeStyle='#fffac387'
-        ctx.lineWidth=.83
-        ctx.beginPath()
-        ctx.moveTo(x,rootY-h*.09)
-        ctx.bezierCurveTo(x+fan*13,rootY-h*.54,x+.53*bend,rootY-h,x+bend,tipY)
-        ctx.stroke()
-      }
-    }
-  }
-  function seedHead(x,y,h,lean){
-    ctx.strokeStyle='#e9dab0'
-    ctx.lineWidth=2.6
-    ctx.beginPath()
-    ctx.moveTo(x,y)
-    ctx.quadraticCurveTo(x+lean*.15,y-h*.61,x+lean,y-h)
-    ctx.stroke()
-    for(let i=0;i<18;i++){
-      const t=i/18
-      const spread=(1-t)*5*(i%2?1:-1)
-      ctx.fillStyle=i%3?'#faebbb':'#ceb375'
-      ctx.beginPath()
-      ctx.ellipse(x+lean*(.77+.23*t)+spread,y-h+(1-t)*57,1.6,6+rng()*6,lean*.004+spread*.075,0,Math.PI*2)
-      ctx.fill()
-    }
-  }
-  function herb(x,y){
-    for(let i=0;i<6;i++){
-      const dx=45*(i-2.5),h=126+rng()*137
-      ctx.strokeStyle='#acb077'
-      ctx.lineWidth=3
-      ctx.beginPath()
-      ctx.moveTo(x,y)
-      ctx.lineTo(x+dx,y-h)
-      ctx.stroke()
-      for(let k=1;k<8;k++){
-        const u=x+dx*k/8,v=y-h*k/8
-        const w=(k%2?1:-1)*(58-k*3),rise=16+rng()*32
-        ctx.fillStyle=k%3?'#9fae76':'#e0e9b2'
-        ctx.beginPath()
-        ctx.moveTo(u,v)
-        ctx.quadraticCurveTo(u+w,v-rise*.15,u+w,v-rise)
-        ctx.quadraticCurveTo(u+w*.21,v-rise,u,v)
-        ctx.fill()
-        ctx.strokeStyle='#eff8b58a'
-        ctx.lineWidth=1.2
-        ctx.beginPath()
-        ctx.moveTo(u,v)
-        ctx.lineTo(u+w,v-rise)
-        ctx.stroke()
-      }
-    }
-  }
-  for(let i=0;i<4;i++){
-    ctx.save()
-    ctx.translate(i%2*512,Math.floor(i/2)*512)
-    if(i===3&&!burnt){
-      bracken(ctx)
-      ctx.restore()
-      continue
-    }
-    tuft(164,504,202+rng()*122,-14)
-    if(!burnt && i===1) herb(302,502)
-    else tuft(342,505,192+rng()*180,12)
-    tuft(245,506,280+rng()*104,21)
-    tuft(283,506,128+rng()*71,17)
-    if((i===2||i===0) && !burnt){
-      for(let j=0;j<3;j++) seedHead(123+j*92,501,309+rng()*155,rng()*112-56)
-    }
-    ctx.restore()
-  }
-  const map=new T.CanvasTexture(sheet)
-  map.colorSpace=T.SRGBColorSpace
-  map.anisotropy=2
+  // Each curved strip carries several clumps, with room between their roots.
+  const map=textures.meadow
   const blades=new T.BufferGeometry()
   const positions=[],uv=[],normals=[],indices=[]
   for(let k=0;k<4;k++){
@@ -695,11 +555,10 @@ function meadow(scene,wind,index){
   blades.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   blades.setIndex(indices)
   const radius={value:24}
-  const mat=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.21})
+  const mat=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.3})
+  const spring=scene.userData.spring??{value:1},wetness={value:0}
   mat.onBeforeCompile=shader=>{
-    shader.uniforms.wind=wind
-    shader.uniforms.radius=radius
-    shader.uniforms.dayLeft=daylight
+    Object.assign(shader.uniforms,{wind,radius,spring,wetness,turned:{value:map?.userData.relief}})
     shader.vertexShader='uniform float wind,radius;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 world=(instanceMatrix*vec4(position,1.)).xyz;
@@ -719,21 +578,27 @@ function meadow(scene,wind,index){
       float reach=length(instanceMatrix[1].xyz)<.25*length(instanceMatrix[0].xyz)?11.:radius;
       transformed.y-=1.22*smoothstep(reach-5.,reach,range);
       #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
-        vColor.rgb*=.22+1.41*position.y;
+        vColor.rgb*=.55+.6*position.y;
       #endif
     `)
-    shader.fragmentShader='uniform float dayLeft;\n'+shader.fragmentShader
-      .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')
-      .replace('#include <map_fragment>',`
-        #include <map_fragment>
-        // Recover leaf colour lost to clear texels in the smaller mip levels.
-        diffuseColor.rgb/=max(.47,diffuseColor.a);
-      `)
-      .replace('#include <opaque_fragment>',`
-        float backlit=pow(max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction)),4.);
-        outgoingLight+=diffuseColor.rgb*mix(vec3(.5,.62,.8),vec3(1.18,1.,.67),dayLeft)*(.12+.76*backlit)*dayLeft;
-        #include <opaque_fragment>
-      `)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_lambert_pars_fragment>',`
+      #include <lights_lambert_pars_fragment>
+      uniform float spring,wetness;
+      uniform sampler2D turned;
+      ${leafLight}
+    `).replace('#include <map_fragment>',`
+      vec4 leaf=texture2D(map,vMapUv);
+      vec3 way=texture2D(turned,vMapUv).rgb;
+      vec2 texels=fwidth(vMapUv)*1536.;
+      leaf.a*=1.+.3*max(0.,log2(max(texels.x,texels.y)));
+      // Until the thaw every blade is last year's straw.
+      float grey=dot(leaf.rgb,vec3(.35,.55,.1));
+      leaf.rgb=mix(grey*vec3(1.42,1.08,.66),leaf.rgb,${burnt?'0.':'.25+.75*spring'});
+      diffuseColor*=leaf;
+      thin=way.b;
+    `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+      normal=normalize(vNormal+vec3(way.rg*2.-1.,0.)*.8);
+    `)
   }
   const grass=new T.InstancedMesh(blades,mat,6200)
   const prints=trampledGround()
@@ -805,8 +670,8 @@ function meadow(scene,wind,index){
       transform.scale.set(width,height*size,width)
       transform.updateMatrix()
       const dry=rand()+patch*.29>(index===4?.4:.9)
-      const green=index===4?0x94915a:0x72895a
-      tint.setHex(burnt?0x695648:dry?0xb69c65:green)
+      const green=index===4?0xe2d6b2:0xe4efc8
+      tint.setHex(burnt?0x5c4f46:dry?0xffe2b4:green)
       tint.multiplyScalar(.59+.42*rand())
       const dist=(x-cellX*8-4)**2+(d-cellD*8-4)**2
       const reach=height*size<.25*width?11:radius.value
@@ -855,9 +720,9 @@ function meadow(scene,wind,index){
         transform.scale.set(spread,height*size,spread)
         transform.updateMatrix()
         const strip=Math.cos(x*.8+d*.23)+Math.sin(x*.32-d*.79)
-        const green=index===4?0xa49b5f:index===5?0x6d8a57:0x779850
-        const straw=index===4?0xc69859:0xba9f5c
-        tint.setHex(burnt?0x806c56:crop?0xe5bb64:rng()+strip*.31>.32?green:straw)
+        const green=index===4?0xe2d6b2:index===5?0xd8e8c8:0xe8f4d2
+        const straw=index===4?0xffdcaa:0xffe6b8
+        tint.setHex(burnt?0x5c4f46:crop?0xffe0a0:rng()+strip*.31>.32?green:straw)
         tint.multiplyScalar(.66+rng()*.65)
         // Include a half-cell diagonal so plants finish fading before the
         // grid moves. Consume the usual cell RNG even for culled clumps.
@@ -914,7 +779,7 @@ import {animalMotion} from './animalMotion.js'
 import {animalRig} from './animalRig.js'
 
 export function countrysideLife(scene,index,wind,textures={grain:null,glow:null}){
-  const grow=meadow(scene,wind,index)
+  const grow=meadow(scene,wind,index,textures),sward=turf(scene,index,wind,textures)
   const weather=shower(scene,index)
   const pieces=new T.InstancedMesh(new T.IcosahedronGeometry(.5,1),new T.MeshLambertMaterial(),27)
   pieces.frustumCulled=false
@@ -940,6 +805,7 @@ export function countrysideLife(scene,index,wind,textures={grain:null,glow:null}
     const {p,field}=game
     weather(game,quality)
     grow(field,p,quality,actors,dt)
+    sward(field,p,quality)
     pieces.count=0
     shade.count=0
     const tile=districtAt(field,p)
