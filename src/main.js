@@ -10,7 +10,7 @@ import {canSee} from './attention.js'
 import {Raid,raid} from './raid.js'
 import {Front,fronts,fastBonus,seriesTime,Breakthrough,breakthrough} from './front.js'
 import {prepareHands} from './handMesh.js'
-import {chapters,promise,raidMemory} from './story.js'
+import {chapters,promise,raidMemory,stageOf,stepOf} from './story.js'
 import {historyEntries} from './history.js'
 import {distance,bearing,clamp} from './field.js'
 import {Sound} from './audio.js'
@@ -38,7 +38,7 @@ let checkpoint=read('save')
 if(checkpoint?.opening){
   if(!raid.steps[checkpoint.stage] || !Array.isArray(checkpoint.splits) ||
      checkpoint.splits.length!==checkpoint.stage) checkpoint=null
-}else if(!chapters[checkpoint?.index]?.steps[checkpoint.stage]) checkpoint=null
+}else if(!chapters[checkpoint?.index] || stageOf(checkpoint)<0) checkpoint=null
 let view
 try{
   if(!savedOptions){
@@ -704,7 +704,7 @@ function interlude(index){
   const reading=references[index].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
   screen('interlude','<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+assignment(index)+'</p><p>'+c.context+'</p>'+
     btn('Continue','next')+'<div class="reading">'+reading+'</div>','chapter')
-  nextPage=()=>start(index,index===6 && game.valley?{index,stage:0,valley:game.valley}:null,[...game.invited],game.destination)
+  nextPage=()=>start(index,index===6 && game.valley?{index,stage:0,valley:game.valley}:null,game.remembered,game.destination)
 }
 function memorial(i){
   sound.scene(8)
@@ -787,7 +787,7 @@ const storyLabels=[
   ['Mother','Shelter','','Ruins','','Injured man','','Survivor','Child']
 ]
 function storyHint(step){
-  const {index,stage,near,company,tags,p}=game
+  const {index,near,company,tags,p}=game
   if(game.escortBehind) return 'Wait for them or walk back to the marker'
   if(index===1){
     if(step.event==='chant'){
@@ -810,8 +810,8 @@ function storyHint(step){
     if(step.event==='patrol') return 'Walk to the red awning · Face the seller and press E'
     if(step.event==='papers') return 'Min-jae has news from Seoul · Press E at the blue awning'
   }
-  if(index===2 && stage<3) return step.event==='answer'?'Face the bars on the left and hold E':
-    'Face the prisoner on the '+(stage?'right':'left')+' and press E'
+  if(step.cell) return step.event==='answer'?'Face the bars on the left and hold E':
+    'Face the prisoner on the '+(step.x>0?'right':'left')+' and press E'
   if(step.approach) return 'Walk to the marker'
   if(!near) return 'Move close to the marker and press E'
   return ''
@@ -1320,7 +1320,7 @@ function frame(now){
   elapsed+=dt
   if(mode==='play') tick(dt)
   else if(mode==='memory'){
-    subtitle(chapters[0].steps[3].lines[0])
+    subtitle(stepOf(0,'fields').lines[0])
     $('black').style.opacity=elapsed>5?1:0
     if(elapsed>6.2) returnToFire()
   }else if(mode==='return'){
