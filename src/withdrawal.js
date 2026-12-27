@@ -428,7 +428,7 @@ export class Mountains extends Chapter {
     if(own) own.id=this.phase.id+':'+own.title
     if(own || this.quiet || this.phase.calm) return own
     const {p}=this
-    const hurt=['giTae','sunDal','chilBok','lookout','haeSu','namIl','mentor'].find(tag=>this.tags[tag]?.downed && this.beside(this.tags[tag],2))
+    const hurt=['lee','giTae','sunDal','chilBok','lookout','haeSu','namIl','mentor'].find(tag=>this.tags[tag]?.downed && this.beside(this.tags[tag],2))
     if(hurt) return {title:'Get him back on his feet',time:1.8,raise:hurt,patient:hurt}
     const cache=caches.findIndex((a,i)=>this.supplies[i] && distance(a,p)<2.5)
     if(cache>=0) return {title:'Take cartridges',cache}
