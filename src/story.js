@@ -255,22 +255,22 @@ export const chapters=[
   },
   {
     name:'Next Time',part:'Epilogue',date:'August 1945  ·  Home',map:0,ground:'liberation',
-    stakes:'',
+    stakes:'Twenty-six years later. Japan has lost the war and Korea is free. You are going home, with what your friends asked you to carry.',
     context:'Korea was liberated on August 15, 1945. The village and everyone in it are fictional.',
     start:[.4,70,Math.PI,0],
     intro:[],
     steps:[
       live('Walk home','arrive'),
-      live('Hang up the sign','sign'),
-      live('See what Ok-bun has printed','print'),
-      live('Say hello to Min-jae’s mother','table'),
-      live('Go and see Mi-ja’s sign','letter'),
-      live('Go home','asked'),
-      live('Go home','gate'),
-      live('Do the dishes','dishes'),
-      live('Walk Yeong-i to school','path'),
-      live('Read them the names','names'),
-      live('Write her name','write')
+      live('Hang up Dong-wook’s shop sign, as you promised','sign'),
+      live('See what Ok-bun, the printer’s daughter, has printed','print'),
+      live('Bring Min-jae’s mother her salt','table'),
+      live('Go and see Mi-ja at her shop','letter'),
+      live('Go home to Father','asked'),
+      live('Go home to Father','gate'),
+      live('Do the dishes, as you promised Eun-ji','dishes'),
+      live('Walk to school with Yeong-i','path'),
+      live('Read the names in your book to the class','names'),
+      live('Write Eun-ji’s name on the board','write')
     ]
   },
   {
