@@ -50,23 +50,23 @@ const party=ops=>{
 const find=[
   ops=>{
     const at=point(-20.6,-21.4)
-    ops.aim(at,'Footprints','Find out why Nam-il hasn’t whistled','')
+    ops.aim(at,'Footprints','Find Nam-il. Follow his footprints','')
     return ops.offer('one',at,'Look at the prints',{reach:3,front:.2,height:.4})
   },
-  lines('one',S('뭐가 보이나?','What do you see?'),J('한 사람이요. 앞꿈치가 깊어요. 뛰었습니다.','One man. Deep at the toes. He was running.'),
-    D('저 형이? 밥 먹으래도 안 뛰는데.','Nam-il? He doesn’t run for dinner.')),
+  lines('one',S('뭐가 보이나?','What do you see?'),J('한 사람이요. 앞꿈치가 깊어요. 뛰었습니다.','One man. Deep at the toes. He was running.')),
   ops=>{
     const at=point(-27.4,-29.4)
-    ops.aim(at,'More prints','Find out what he was running from','')
+    ops.aim(at,'More prints','See who was chasing Nam-il','')
     return ops.offer('two',at,'Look at the prints',{reach:3,front:.2,height:.4})
   },
-  lines('two',J('못 박은 신발이 따라왔어요. 넷.','Boots with nails in the soles came after him. Four men.'),D('우리 중에 못 박은 신발 신는 부자 있어?','Is anybody in our company rich enough for boots like that?'),S('없네.','Nobody.')),
+  lines('two',J('못 박은 신발이 따라왔어요. 넷.','Boots with nails in the soles came after him. Four men.'),S('일본 군인들이네.','Japanese soldiers.')),
   ops=>{
     const at=point(-33.6,-37.8)
-    ops.aim(at,'Trampled snow','Find out what he was running from','')
+    ops.aim(at,'Trampled snow','See who was chasing Nam-il','')
     return ops.offer('three',at,'Look at the snow',{reach:3,front:.2,height:.4})
   },
-  lines('three',J('여기서 넘어졌어요. 그 뒤로는 한쪽 발만 찍혔고.','He fell here. After this there’s only one foot.')),
+  lines('three',J('여기서 넘어졌어요. 그 뒤로는 한쪽 발만 찍혔고.','He fell here. After this there’s only one foot.'),
+    S('다쳤군. 지금부터는 조용히 가세.','He’s hurt. From here on, quietly.')),
   saved,
   (ops,dt)=>{
     // No marker. He can be heard, and the drag of one foot shows the way.
@@ -77,18 +77,18 @@ const find=[
       const side=Math.sin(bearing(ops.p,lee)-ops.p.yaw),front=Math.cos(bearing(ops.p,lee)-ops.p.yaw)
       ops.notice('Two short whistles · '+(front>.8?'ahead':side<0?'to the left':'to the right'),2.4)
     }
-    if(t>2.6) ops.chat('missing',[D('둘… 긴 게 없는데?','Two short… Where’s the long one?'),S('쉿.','Shh.')])
-    ops.aim(t>34?lee:null,'Whistle','Follow the whistle','He whistles every few seconds')
+    if(t>2.6) ops.chat('missing',[D('남일이 형이다. 그런데 짧게 두 번뿐이네.','That’s Nam-il. But it’s only the two short ones.')])
+    ops.aim(t>34?lee:null,'Whistle','Follow Nam-il’s whistle','He whistles every few seconds')
     return near(ops,'namil',3.4) && ops.field.visible(ops.p,ops.who('namil'),1.2,.7)
   },
-  lines('found',N('두 번만 불면 오지 말라는 거잖아!','Two short and no long means stay away!'),D('그걸 언제 말했는데!','When did you ever tell us that?'),N('지금!','Now!')),
+  lines('found',N('두 번만 불면 오지 말라는 거잖아!','Two short and no long means stay away!')),
   ops=>{
     ops.aim(ops.who('namil'),'Nam-il','See what is wrong with his foot','')
     return ops.offer('ankle',ops.who('namil'),'Look at his ankle',{time:.9,reach:2.3,height:.6})
   },
-  lines('ankle',J('발목은요.','Your ankle.'),N('안 아파. 금만 갔어.','It doesn’t hurt. It’s only cracked.')),
+  lines('ankle',N('안 아파. 금만 갔어.','It doesn’t hurt. It’s only cracked.')),
   ops=>ops.tell('elder',[N('나보다 저 너머 봐라. 넷이 노인 하나를 붙들고 있어. 날 숨겨 준 양반이야.','Never mind me. Look over there. Four of them have got the old man who hid me.'),
-    ...teacher(ops)?[N('옥에서 나온 선생이라던데. 말끝마다 고쳐 줘.','A schoolmaster, out of some prison. Corrects every word you say.'),J('…서 선생님.','…Mr Seo. My schoolmaster.')]:[]]),
+    ...teacher(ops)?[N('감옥에서 나온 선생이라던데.','He says he’s a schoolmaster, just out of prison.'),J('…서 선생님이에요. 저를 가르치셨어요.','…That’s Mr Seo. He taught me at school.')]:[]]),
 ]
 export const tracks={
   enter(ops){
@@ -147,8 +147,7 @@ function gather(ops){
   }
   if(him.still && men.every(([a])=>!a.staged)) ops.facts.stood=1
 }
-const asking=(ops)=>teacher(ops)?[C('この足跡は誰だ！','Whose tracks are these!'),says('Schoolmaster')('「誰だ」ではなく「どなたですか」。三年で習うことだ。','Not “whose”. “May I ask whose.” You learn that in third year.'),
-  C('何だと。','What did you say?')]:[C('この足跡は誰だ！','Whose tracks are these!'),says('Old man')('소금? 소금 없어.','Salt? I haven’t any salt.'),C('足跡だ！ 足！','Tracks! Feet!'),says('Old man')('글쎄, 없다니까.','I told you, we’re out.')]
+const asking=(ops)=>teacher(ops)?[C('この足跡は誰だ！','Whose tracks are these!'),says('Schoolmaster')('「誰だ」ではなく「どなたですか」。三年で習うことだ。','Not “whose”. “May I ask whose.” You learn that in third year.')]:[C('この足跡は誰だ！','Whose tracks are these!'),says('Old man')('내 발자국이오. 여긴 나밖에 안 살아요.','They’re mine. Nobody lives here but me.')]
 const held=ops=>ops.standing('snow')
 const whistle=(ops,dt)=>{
   // Everybody looks where a whistle comes from. The trick is not to be there.
@@ -163,13 +162,12 @@ const whistle=(ops,dt)=>{
   }
   ops.facts.called=(ops.facts.called??0)+1
   if(ops.facts.called===1) ops.talk([C('…口笛？ 見て来い。','…A whistle? Go and look.')],true)
-  else if(ops.facts.called===3) ops.talk([C('また鳥か。','That bird again?')],true)
 }
 const fetch=[
   ops=>{
-    ops.once('split',[S('동욱이. 업게.','Dong-wook. On your back.'),N('업히느니 여기 눕는다.','I’d sooner lie down here than be carried.'),D('그럼 누울 데까지만 업혀.','Then I’ll only carry you to somewhere you can lie down.'),
-      N('야, 글 쓰는 놈. 저것들은 길게 한 번 불면 다 그쪽을 봐. 불고, 거기 있지 마.','You, the one who can write. One long note, and they’ll all look that way. Blow it. Then don’t be there.')])
-    for(const [key,path,pace] of [['lee',[[-52,-55.5],[-64,-60],[-80,-54],[-86.4,-38],[-86.5,-29],[-87.6,-24]],1.75],['namil',[[-51,-54.6],[-63,-59.2],[-79,-53.4],[-86,-37],[-86.2,-28],[-88.2,-17.6]],1.75]]){
+    if(!ops.tell('split',[N('길게 한 번 불면 저놈들이 다 그쪽을 봐. 불고, 거기 있지 마.','Whistle one long note, and they’ll all look that way. Then don’t be there.'),
+      S('동욱이, 남일이를 업고 저 노인 집으로 가게. 노인은 우리가 데려가겠네.','Dong-wook, carry Nam-il to the old man’s house. We’ll bring the old man.')]) && ops.game.queue.length>1) return false
+    for(const [key,path,pace] of [['lee',[[-52,-55.5],[-64,-60],[-80,-54],[-86.4,-38],[-86.5,-29],[-87.6,-24]],2.1],['namil',[[-51,-54.6],[-63,-59.2],[-79,-53.4],[-86,-37],[-86.2,-28],[-88.2,-17.6]],2.1]]){
       Object.assign(ops.who(key),{side:0,still:null,seated:false})
       ops.send(ops.who(key),path,pace)
     }
@@ -202,11 +200,11 @@ const fetch=[
         Object.assign(him,{hidden:true,still:null})
         for(const a of men) Object.assign(a,{fled:true,hidden:true,side:0,post:true})
         facts.taken=1
-        ops.talk([S('…하나가 모자라네. 가세. 여기 서 있으면 다 모자라져.','…We’re one short. Come. If we stand here, we’ll all be missing.')])
+        ops.talk([S('…늦었네. 데려갔어. 그 집으로 가세.','…We’re too late. They’ve taken him. We’ll go to his house.')])
         return true
       }
     }else{
-      ops.aim(yard.gate,'His gate','Bring him home before they miss him',facts.alarm?'Lose them among the walls':'Keep a wall between you and them')
+      ops.aim(yard.gate,'His gate','Take the old man home before they miss him',facts.alarm?'Lose them among the walls':'Keep a wall between you and them')
       if(!facts.missed2 && men.some(a=>a.calm && !a.curious && distance(a,him)>5) && ops.elapsed('gone',dt)>5){
         facts.missed2=1
         ops.talk([C('…爺さんがいないぞ！','…The old man’s gone!')])
@@ -311,26 +309,26 @@ const inspection=[
     if(n>want){
       doubt(ops)
       ops.talk([G('椀が'+['','一','二','三','四','五'][n]+'つあるな。','I count '+['','one','two','three','four','five'][n]+' bowls.'),D('제가 좀 많이 먹어요.','I’m a big eater.')])
-    }else if(n<want) ops.talk([G('それで椀が'+['','一','二'][n||1]+'つか。','And '+(n===1?'one bowl':'two bowls')+'?'),D('돌려 가며 먹어요. 식구끼리.','We take turns with them. We’re family.')])
+    }else if(n<want) ops.talk([G('それで椀が'+['','一','二'][n||1]+'つか。','And '+(n===1?'one bowl':'two bowls')+'?'),D('돌려 가며 먹어요.','We take turns, sir.')])
     else ops.talk([G('…ふん。数は合う。','…Hm. The number’s right.')])
     return true
   },
   hush('counted',.5),
   ops=>!ops.facts.shots || ops.tell('shots',[G('銃声がした。聞いたな。','There was shooting. You heard it.'),
-    ...ops.facts.taken?[D('저희 집 문이 원래 그래요.','Our door always sounds like that, sir.')]:teacher(ops)?[says('Schoolmaster')('雪で竹が折れたのでしょう。','Bamboo, I expect. It snaps under snow.'),C('この辺に竹はありません。','There’s no bamboo round here, Sergeant.')]:
-      [says('Old man')('뭐?','What?'),G('銃声だ！','Shooting!'),says('Old man')('아, 들어오게. 들어왔구먼.','Ah, come in. You’re in.')],
+    ...ops.facts.taken?[D('못 들었습니다.','We heard nothing, sir.')]:teacher(ops)?[says('Schoolmaster')('雪で竹が折れたのでしょう。','Bamboo, I expect. It snaps under snow.')]:
+      [says('Old man')('귀가 어두워서… 아무것도 못 들었소.','I don’t hear well. I heard nothing.')],
     ...ops.facts.struck?[G('頭はどうした。','What happened to your head?'),D('얼음에요. 문 앞이 얼었어요.','The ice, sir. By the gate.')]:[]]),
   ops=>{
     const left=['step','path'].filter(id=>!clean(ops,id)).length
     if(!left) return true
     doubt(ops,left===2?1:.5)
-    ops.talk([C('軍曹、足跡がたくさんあります。','Sergeant. There are a lot of footprints here.'),D('제가 왔다 갔다 했어요. 여러 번.','That was me. Back and forth. Many times.')])
+    ops.talk([C('軍曹、足跡がたくさんあります。','Sergeant. There are a lot of footprints here.'),D('제가 왔다 갔다 했어요.','That was me, sir, going back and forth.')])
     return true
   },
   ops=>{
     if(clean(ops,'shoe')) return true
     doubt(ops)
-    ops.talk([G('片方だけの靴か。誰のだ。','One shoe. Whose is it?'),D('제 거요. 발이 하나라서. 아니, 둘이요.','Mine. I’ve only got the one foot. No. Two.')])
+    ops.talk([G('片方だけの靴か。誰のだ。','One shoe. Whose is it?'),D('제 거요. 한 짝을 잃어버렸어요.','Mine, sir. I lost the other one.')])
     return true
   },
   hush('shoe',.4),
@@ -363,10 +361,10 @@ const inspection=[
   ops=>ops.facts.caught || ops.tell('sneeze',[C('…今、何か動いたか。','…Did something just move?')]),
   (ops,dt)=>{
     if(ops.facts.caught) return true
-    ops.aim(null,'','Do something. Not much.','')
+    ops.aim(null,'','Make a noise, so they don’t hear Nam-il','')
     if(ops.elapsed('hold',dt)<4 && !ops.offer('cough',ahead(ops),'Cough',{reach:3,front:-1})) return false
     ops.game.emit('breath')
-    if(ops.elapsed('hold')<4) ops.talk([J('콜록. 콜록콜록.','Cough. Cough, cough.'),D('에취!','Achoo!'),G('病人だらけだ。うつるぞ。離れろ。','They’re all sick. You’ll catch it. Come away.')])
+    if(ops.elapsed('hold')<4) ops.talk([J('콜록. 콜록콜록.','Cough. Cough, cough.'),G('病人だらけだ。うつるぞ。離れろ。','They’re all sick. You’ll catch it. Come away.')])
     else ops.talk([D('에취! …감기예요. 온 식구가.','Achoo! …It’s a cold. The whole family’s got it.'),G('…離れろ。うつるぞ。','…Come away. You’ll catch it.')])
     return true
   },
@@ -376,26 +374,26 @@ const hideout=[
   (ops,dt)=>{
     const {facts}=ops
     facts.bowls??=5
-    ops.once('soon',[...facts.taken?[S('저 집은 비었네. 주인이 못 왔으니.','His house is empty. He isn’t coming back to it.')]:
-      [elder(ops,['죽이 끓고 있소. 탔겠지만.','There’s porridge on. Burnt by now, I expect.'],['죽 올려놨는데. 탔겠네.','I left porridge on. It’ll be burnt.'])],
-      S('저들이 발자국을 따라올 걸세. 여기 우리가 없었던 걸로 하세.','They’ll follow the tracks here. Let’s make it look as if we never came.')])
+    ops.once('soon',[...facts.taken?[D('주인은 끌려갔어. 우리가 이 집 식구인 척해야 돼.','They took the owner. We have to pretend we live here.')]:[],
+      // Whoever is with him says it. Dong-wook may still be on the way with Nam-il.
+      near(ops,'lee',12)?D('군인들이 발자국을 따라올 거야. 우리가 온 흔적을 다 치우자.','The soldiers will follow our tracks. Let’s hide every sign of us.'):
+        S('저들이 발자국을 따라올 걸세. 여기 우리가 없었던 걸로 하세.','They’ll follow the tracks here. Let’s make it look as if we never came.')])
     const at=ops.elapsed('tidy',dt),left=time(ops)-at
     // Whoever sits down first is ready for them.
     if(facts.sat && left>28) facts.time['hide:tidy']=time(ops)-28
-    if(at>5) ops.chat('bowls',[facts.taken?D('두 사람 앉아 있는데 사발이 다섯이면 이상하잖아.','Two people at a table with five bowls. That looks odd, doesn’t it?'):
-      elder(ops,['셋이 먹는 상에 사발이 다섯이오. 산수가 안 맞소.','Three at the table and five bowls. The arithmetic is wrong.'],['셋이 먹는데 사발이 다섯이네.','Three of us eating, and five bowls out.'])])
+    if(at>5 && near(ops,facts.taken?'lee':'elder',9)) ops.chat('bowls',[facts.taken?D('우리 둘인데 사발이 다섯이야.','There are two of us, and five bowls out.'):
+      elder(ops,['셋이 앉는 상에 사발이 다섯이오.','Three of us at the table, and five bowls out.'],['셋이 먹는데 사발이 다섯이네.','Three of us eating, and five bowls out.'])])
     if(at>26) ops.chat('shoe',[N('내 신발 한 짝 어디 갔냐.','Where’s my other shoe?')])
     const todo=mess.filter(id=>!clean(ops,id))
     const extra=facts.bowls>sitters(ops)
     // Where the things are that give them away. Story counts them aloud.
     ops.todo=[...extra?[yard.mat]:[],...todo.map(id=>({step:sweep.step,path:sweep.path,rifles,shoe,straw:yard.straw})[id])]
-    ops.aim(yard.mat,'Table','Make it look as if nobody came',left<25?'They are on the road · Sit down when you are ready':ops.game.difficulty==='story'?ops.todo.length?ops.todo.length+(ops.todo.length>1?' things':' thing')+' would give you away':'Sit down and eat':'What would you notice?')
+    ops.aim(yard.mat,'Table','Hide every sign of the company',left<25?'They are on the road · Sit down when you are ready':ops.game.difficulty==='story'?ops.todo.length?ops.todo.length+(ops.todo.length>1?' things':' thing')+' would give you away':'Sit down and eat':'What would a soldier notice?')
     for(const id of ['step','path']) if(!clean(ops,id) && ops.offer('sweep'+id,sweep[id],'Sweep over the footprints',{time:1.5,reach:2.1,height:.3})) tidy(ops,id)
     if(!clean(ops,'rifles') && ops.offer('rifles',rifles,'Push the rifles into the straw',{time:1.4,reach:2.1})) tidy(ops,'rifles')
     if(!clean(ops,'shoe') && ops.offer('shoe',shoe,'Pick up the shoe',{reach:1.8,height:.4})) tidy(ops,'shoe')
     if(!clean(ops,'straw') && distance(ops.who('namil'),point(-90.3,-15.5))<1.4 && ops.offer('straw',yard.straw,'Heap the straw over Nam-il',{time:1.6,reach:2.2,height:.8})){
       tidy(ops,'straw')
-      ops.talk([N('간지러워.','It tickles.')])
     }
     if(facts.bowls>0 && ops.offer('bowl',yard.mat,'Take a bowl off the table',{reach:1.7,height:.4,cost:.5})){
       facts.bowls--
@@ -404,7 +402,7 @@ const hideout=[
     if(left<26 && !facts.party){
       facts.party=1
       searchers(ops)
-      ops.talk([S('길에 나타났네. 나는 집 뒤에 있겠소.'.replace('있겠소','있겠네'),'They’re on the road. I’ll be behind the house.')],true)
+      ops.talk([S('길에 나타났네. 나는 집 뒤에 있겠네.','They’re on the road. I’ll be behind the house.')],true)
       ops.send(ops.who('mentor'),[[-84.4,-16.4],[-84.3,-13],[-92,-12.6]],3.2)
     }
     if(ops.offer('sit',seat,'Sit down and eat',{reach:1.9,front:0,height:.4,cost:ops.todo.length?1.2:-1})) facts.sat=1
