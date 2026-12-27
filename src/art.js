@@ -1748,8 +1748,7 @@ export class Art {
     // Street trees lean out from under the eaves, with roots fixed in place.
     if(tree && Math.abs(x)<6) obj.matrix.elements[4]=-Math.sign(x)*h*(.277+.05*Math.cos(d+x))
     const trim=trimmings.has(type)
-    const gateBoard=this.index===2 && type==='timber' && d>35.6
-    const detail=!gateBoard && (litter||(!tree&&Math.max(w,l,h)<1) || (type==='cone' && h<2.6) ||
+    const detail=(litter||(!tree&&Math.max(w,l,h)<1) || (type==='cone' && h<2.6) ||
       ((type==='box'||type==='timber') && Math.min(w,h,l)<.095) || (type==='pole' && w<.18))
     const size=trim?16:detail?12:32
     const tileX=Math.floor(x/size),tileD=Math.floor(d/size)
@@ -1826,17 +1825,18 @@ export class Art {
     return obj
   }
   lamp(x,y,d,color){
-    const light=new T.PointLight(color,7,7)
-    light.position.set(x,y,-d)
-    this.scene.add(light)
+    // Six lights serve every lamp. See lightLamps().
+    const light=(this.lamps?.length??0)<6?new T.PointLight(color,7,7):null
+    light?.position.set(x,y,-d)
+    if(light) this.scene.add(light)
     const halo=this.glow(x,y,d,.74,color,.42)
     const pool=this.glow(x,y-.17,d,2.25,color,.14)
     const bulb=new T.Mesh(new T.SphereGeometry(.079,16,10),new T.MeshBasicMaterial({color:0xffedb2}))
     bulb.scale.y=1.29
-    bulb.position.copy(light.position)
+    bulb.position.set(x,y,-d)
     this.scene.add(bulb)
     this.lamps??=[]
-    this.lamps.push({d,light,bulb,halo,pool})
+    this.lamps.push({x,d,light,bulb,halo,pool})
   }
   finish(){
     const charred=this.index===3||this.index===6

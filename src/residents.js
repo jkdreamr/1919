@@ -31,7 +31,7 @@ export function storyRoutines(game){
       a.working=false
       const returning=a.dest && (a.dest===a.routineCenter || a===t.mentor && game.stage===6)
       if(returning && reachedPoint(game,a,a.dest,.25)) a.dest=null
-      if(!a.hp || a.hidden || a.side || a.dest || a.seated || game.sit || ready && !ready()) return
+      if(!a.hp || a.hidden || a.side || a.dest || a.seated || a.guided || game.sit || ready && !ready()) return
       if(game.complete && game.objective?.event==='rest') return
       if(a===t.daughter && game.escorting) return
       if(center!==a.routineCenter){

@@ -1,6 +1,7 @@
 import {Battle} from './battle.js'
+import {arrive} from './arrivals.js'
 import {canSee,reachedPoint,routePastPlayer} from './attention.js'
-import {bearing,distance} from './field.js'
+import {bearing,distance,point} from './field.js'
 import {spaceActors} from './spacing.js'
 
 // Each objective has its own rally point and a separate encounter line.
@@ -17,7 +18,7 @@ export const fronts=[
     ]
   },{
     index:5,name:'The Night Dispatch',start:[0,72],action:'Pass the dispatch',prop:'dispatch',
-    brief:'Hold E beside each runner within 14 seconds. An early delivery stops the next wave and gives your squad five seconds to cover the escape.',
+    brief:'Hold E beside each runner within 14 seconds. An early delivery sends the second patrol home and gives your squad five seconds to cover the escape.',
     finish:'All three runners got through with the orders.',
     steps:[
       {title:'Find the ridge runner',x:-4,d:55,line:51,waves:[8,6]},
@@ -26,7 +27,7 @@ export const fronts=[
     ]
   },{
     index:6,name:'The Lantern Road',start:[0,0],action:'Call the family out',prop:'assist',
-    brief:'Thin the patrol first. Hold E beside the family or face them across the road and hold E to whistle. The whistle draws two guards and signals four seconds of squad fire. Reach shelter together to stop the next wave.',
+    brief:'Thin the patrol first. Hold E beside the family or face them across the road and hold E to whistle. The whistle draws two guards and signals four seconds of squad fire. Reach shelter together before the second patrol comes.',
     finish:'All six villagers made it to shelter.',
     steps:[
       {title:'Find the gatehouse family',x:3.4,d:14,line:21,waves:[7,7],shelter:{x:-5.5,d:1.85},alley:22.5},
@@ -35,7 +36,7 @@ export const fronts=[
     ]
   },{
     index:4,name:'The Rear Guard',start:[0,72],action:'Help the fighter up',prop:'aid',
-    brief:'Hold E to revive each wounded fighter. Two hits during his retreat let him run for cover. Get him clear before the third wave to lose the pursuit.',
+    brief:'Hold E to revive each wounded fighter. Two hits during his retreat let him run for cover. Get him clear before the third patrol to lose the pursuit.',
     finish:'The rear guard has reached the tents.',
     steps:[
       {title:'Find the scout by the ridge',x:-3,d:57,line:47,waves:[5,5,6]},
@@ -97,6 +98,8 @@ export class Front extends Battle {
       // Keep a close pair on the run while the outer two hold the road.
       if((front===breakthrough || this.objective.shelter) && Math.abs(offset)<2) ally.escortSide=Math.sign(offset)
     }
+    this.hosts=[]
+    for(let i=this.stage;i<front.steps.length;i++) this.host(i)
     this.startStage()
   }
   get objective(){return this.front.steps[this.stage]}
@@ -122,31 +125,38 @@ export class Front extends Battle {
   get handoffWindow(){return this.objective.par+Number(this.vaultBonus)+(this.relayHits>=2?1.5:0)}
   get timeLeft(){return this.handoffWindow-(this.runTime-this.checkpointTime)}
   get chain(){return this.splits.at(-1)?.chain||0}
-  get canPush(){
-    return this.signaled && !this.retreat && this.pending>0 && this.index===4 && !this.vault &&
-      this.p.hp>0 && (this.respite>0 || this.alive.length<=2)
-  }
-  push(){
-    if(!this.canPush) return
-    this.spawn()
-    this.earlyWaves++
-    this.focus=1
-    this.pushUntil=this.clock+1.4
-    this.emit('ready')
-  }
+  get breathing(){return this.objective.shelter && !this.signaled?4.5:.6}
   get escapePoint(){return this.pending && this.shelter}
   get atShelter(){
     return this.shelter && !this.vault && distance(this.p,this.shelter)<2.6 &&
       this.field.visible(this.p,this.shelter,this.p.y,1.1)
   }
+  // Whoever is waiting farther up the road is there from the start.
+  host(stage){
+    if(this.hosts[stage]) return this.hosts[stage]
+    const {front,field,index}=this,{x,d,flank:side}=front.steps[stage]
+    const spot=field.nearest(x,d),aid=front.prop==='aid'
+    const back=bearing(spot,point(...front.start))
+    const contact=this.add(aid?'ally':index===6?'woman':'man',spot.x,spot.d)
+    Object.assign(contact,{yaw:back,story:true,flag:front.prop==='flag'},aid && {down:1,wound:1})
+    const host=this.hosts[stage]={contact,family:[],flank:null}
+    if(side){
+      host.flank=this.add('man',side.x,side.d)
+      Object.assign(host.flank,{yaw:bearing(host.flank,point(...front.start)),story:true,flag:true})
+    }
+    if(index===6){
+      const second=field.nearest(spot.x,spot.d+1.2)
+      host.family=[contact,this.add('man',second.x,second.d)]
+      for(const person of host.family) person.activity='escape'
+      host.family[1].neighbor=contact
+    }
+    return host
+  }
   startStage(){
     // A checkpoint starts with the same momentum earned on the previous leg.
     this.sprintBonus=this.chain*.48
-    this.earlyWaves=0
-    this.pushUntil=0
     this.signaled=false
     this.signalTime=0
-    this.family=[]
     this.shelter=null
     this.whistled=false
     this.retreat=null
@@ -156,23 +166,10 @@ export class Front extends Battle {
     this.checkpointTime=this.runTime
     this.deadline=this.index===5&&!this.front.relay?this.clock+14:null
     this.vaultBonus=false
-    const {x,d,line,waves}=this.objective
-    const spot=this.field.nearest(x,d)
-    const aid=this.front.prop==='aid'
-    this.contact=this.add(aid?'ally':this.index===6?'woman':'man',spot.x,spot.d)
-    Object.assign(this.contact,{yaw:bearing(spot,this.p),story:true,flag:this.front.prop==='flag'})
-    if(this.objective.flank){
-      const {x,d}=this.objective.flank
-      this.flank=this.add('man',x,d)
-      Object.assign(this.flank,{yaw:bearing(this.flank,this.p),story:true,flag:true})
-    }
-    if(aid) Object.assign(this.contact,{down:1,wound:1,yaw:this.p.yaw+Math.PI})
-    if(this.index===6){
-      const second=this.field.nearest(spot.x,spot.d+1.2)
-      this.family=[this.contact,this.add('man',second.x,second.d)]
-      for(const person of this.family) person.activity='escape'
-      this.family[1].neighbor=this.contact
-    }
+    const {line,waves}=this.objective
+    Object.assign(this,this.host(this.stage))
+    if(this.flank) this.flank.yaw=bearing(this.flank,this.p)
+    this.contact.yaw=this.front.prop==='aid'?this.p.yaw+Math.PI:bearing(this.contact,this.p)
     this.begin({d:line,waves},this.front.relay || this.front===breakthrough)
     spaceActors(this)
   }
@@ -186,7 +183,7 @@ export class Front extends Battle {
       this.flank=null
     }
     this.signaled=true
-    this.signalTime=0
+    this.signalTime=this.breather=0
     if(whistle) this.emit('whistle')
     else this.emit(this.objective.shelter?'beckon':'bell',this.contact)
     const {x,d}=this.contact
@@ -208,9 +205,12 @@ export class Front extends Battle {
       this.rescueHits=this.hits
       this.focus=1
     }else if(this.index===4){
-      for(const offset of [-1,1]){
-        const pos=this.flanked && offset<0?this.objective:this.field.nearest(x+offset,d-2)
-        this.add('ally',pos.x,pos.d,1)
+      // The flag brings two more rifles up the road. They have to run for it.
+      const spots=[-1,1].map(offset=>this.flanked && offset<0?this.objective:this.field.nearest(x+offset,d-2))
+      for(const [i,pos] of arrive(this,spots.map(({x})=>({x,d:this.p.d-16})),{min:12}).entries()){
+        const ally=this.add('ally',pos.x,pos.d,1)
+        ally.rally=spots[i]
+        ally.yaw=bearing(ally,spots[i])
       }
       if(this.flanked) this.coverFire(6)
     }else if(this.index===5){
@@ -230,8 +230,9 @@ export class Front extends Battle {
         const whistleAt={x:this.p.x,d:this.p.d}
         // The pair breaks away from the next wave to investigate the sound.
         this.wave[0]-=2
-        for(const lane of [9,10.6]){
-          const entry=this.reinforcement(lane*side,Math.max(this.objective.alley,this.p.d+12),1)
+        this.groupSize=2
+        const lanes=[9,10.6].map(lane=>this.reinforcement(lane*side,Math.max(this.objective.alley,this.p.d+12),1))
+        for(const entry of arrive(this,lanes)){
           const guard=this.add('enemy',entry.x,entry.d,-1)
           guard.rally=whistleAt
           guard.yaw=bearing(guard,whistleAt)
@@ -255,7 +256,8 @@ export class Front extends Battle {
   get coverNeeded(){
     return this.retreat?Math.max(0,2-(this.hits-this.rescueHits)):0
   }
-  get retreating(){
+  // The wounded man limping back. He follows no squad orders on the way.
+  get evacuee(){
     return this.retreat && this.contact
   }
   ai(a,dt){
@@ -328,7 +330,7 @@ export class Front extends Battle {
     if(this.escapePoint && this.atShelter) this.shortenEncounter()
     if(this.retreat || this.fighting && !this.front.relay) return
     const seconds=this.runTime-this.checkpointTime
-    const early=this.front.relay?this.timeLeft>=0:this.earlyWaves>0 || this.rounds===1 || this.extracted || this.flanked
+    const early=this.front.relay?this.timeLeft>=0:seconds<=20+14*this.rounds || this.rounds===1 || this.extracted || this.flanked
     const split={seconds,early}
     if(this.flanked) split.flanked=true
     if(this.extracted) split.extracted=true

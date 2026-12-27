@@ -1,4 +1,5 @@
 import {attention,onDuty} from './attention.js'
+import {arrive} from './arrivals.js'
 import {maneuver,recruit,yieldLane} from './fighters.js'
 import {fireRifle} from './npcFire.js'
 import {strike} from './objects.js'
@@ -70,12 +71,17 @@ export class Battle {
     this.people.push(a)
     return a
   }
-  get alive(){return this.people.filter(a=>a.side===-1&&a.hp>0)}
+  get alive(){return this.people.filter(a=>a.side===-1&&a.hp>0&&!a.fled)}
+  // Every enemy still on the field has broken and is leaving it.
+  get retreating(){
+    const left=this.alive
+    return left.length>0 && left.every(a=>a.retreating)
+  }
   get inHouse(){
     const {x,d}=this.p
     return (this.index===0 || this.index===3) && Math.abs(x)<4 && d>-2.85 && d<3.55
   }
-  get fighting(){return this.pending>0||this.people.some(a=>a.side===-1 && a.hp>0)}
+  get fighting(){return this.pending>0||this.people.some(a=>a.side===-1 && a.hp>0 && !a.retreating && !a.fled)}
   get handsBusy(){return !!(this.vault || this.signalTime || this.helpTime || this.hold)}
   canAid(person){
     const {p}=this
@@ -99,7 +105,7 @@ export class Battle {
   }
   get squad(){
     return this.people.filter(a=>a.side===1 && a.hp && !a.hidden && !a.shelter &&
-      !a.down && a!==this.retreating && distance(this.p,a)<24 && !a.guardPoint)
+      !a.down && a!==this.evacuee && distance(this.p,a)<24 && !a.guardPoint)
   }
   rally(hold){
     if(this.index<4 || this.handsBusy) return
@@ -184,7 +190,7 @@ export class Battle {
     if(!chosen) return
     let responding=0
     for(const a of this.people){
-      if(a.side!==1 || !a.hp || a.hidden || a.shelter || a===this.retreating || distance(a,p)>15) continue
+      if(a.side!==1 || !a.hp || a.hidden || a.shelter || a===this.evacuee || distance(a,p)>15) continue
       if(a===this.flanker && a.command?.target?.hp && a.command.target!==chosen) continue
       if(distance(a,chosen)>30 || !this.field.visible(a,chosen,1.55,1.3-chestDrop(chosen))) continue
       a.mind??=recruit(a)
@@ -256,6 +262,22 @@ export class Battle {
     if(!this.focusDelay) this.focus=Math.min(1,this.focus+dt*.18)
     return dt
   }
+  // The next men set out while the last of this group still hold the road, and
+  // sooner if the fight drags. Nobody waits to be asked.
+  reinforcing(dt){
+    const left=this.holding.length
+    this.lull=(this.lull||0)+dt
+    // Whatever the player is in the middle of at an empty road, he gets a
+    // few seconds to finish.
+    this.breather=left?0:(this.breather||0)+dt
+    if(!left) return this.breather>this.breathing
+    const patience={story:Infinity,resistance:52,veteran:36}[this.difficulty]??52
+    return left<=Math.floor(this.groupSize*.34) || this.lull>patience && left<this.groupSize*.75
+  }
+  // The enemies still in the fight. Men who are running for it don't count.
+  get holding(){return this.alive.filter(a=>!a.retreating && !a.held)}
+  get arrivalRange(){return 13}
+  get breathing(){return .6}
   reinforcement(x,d,forward){
     // Keep a patrol on its approach even when the player has pushed
     // through the original line. Look past obstructions along the road.
@@ -275,12 +297,18 @@ export class Battle {
     this.pending--
     this.round++
     this.respite=0
+    this.lull=this.breather=0
+    this.groupSize=count
     const span=this.index===2?2.3:9
+    // The first men of a chapter are already on the ground when it opens.
+    // Anyone after that has to walk in from out of sight.
+    const walking=this.clock>.5
     const reinforcements=this.index>=4 && this.round>1 && !positions
     const gap=(this.line-this.p.d)*this.advance
     const forward=gap<=-10?-this.advance:this.advance
     const entry=reinforcements && Math.abs(gap)<10?this.p.d+10*forward:this.line
     let caller
+    const places=[]
     for(let i=0;i<count;i++) {
       const rear=i<rearCount
       const rank=rear?i:i-rearCount
@@ -291,7 +319,10 @@ export class Battle {
       // Leave room for the first stride before the patrol becomes visible.
       const line=rear?this.p.d+13.4*direction:entry
       const d=line+direction*(Math.random()*5+i%2*2)
-      const pos=positions?.[i] || (reinforcements?this.reinforcement(x,d,direction):this.field.nearest(x,d))
+      places.push(positions?.[i] || (reinforcements?this.reinforcement(x,d,direction):this.field.nearest(x,d)))
+    }
+    for(const [i,pos] of (walking?arrive(this,places,{min:this.arrivalRange}):places).entries()){
+      const rear=i<rearCount
       const a=this.add('enemy',pos.x,pos.d,-1)
       // Let the call come from the unexpected flank on a split wave.
       if(!caller || (rear || !rearCount) && distance(a,this.p)<distance(caller,this.p)) caller=a
@@ -299,7 +330,6 @@ export class Battle {
       a.rally=rally
       a.yaw=bearing(a,rally)
     }
-    if(this.index>2) this.emit('blast',point(this.round%2?5:-5,entry-2*forward))
     this.emit('wave',this.round,caller)
   }
   switch(){
@@ -522,7 +552,9 @@ export class Battle {
   }
   damage(a,amount,at=a,shooter) {
     if(a===this.p && this.difficulty==='story') amount*=.58
-    a.hp=Math.max(0,a.hp-amount)
+    // Someone the story still needs goes down wounded and stays alive.
+    if(a.vital && a.downed) return
+    a.hp=Math.max(a.vital?1:0,a.hp-amount)
     if(a===this.p){
       this.sinceHit=0
       this.emit('hurt',at,shooter?{flight:distance(shooter,a)/720}:undefined)
@@ -534,6 +566,10 @@ export class Battle {
       a.mind.stepAt=this.clock
     }
     a.wound=1
+    if(a.vital && a.hp<=1){
+      Object.assign(a,{downed:true,downedAt:this.clock,target:null,waypoint:null})
+      this.emit('bark',a,'down')
+    }
     if(shooter){
       const yaw=bearing(shooter,a)
       const lateral=(at.x-a.x)*Math.cos(a.yaw)-(at.d-a.d)*Math.sin(a.yaw)
@@ -549,6 +585,11 @@ export class Battle {
       this.emit('fall',a,{flight:at.flight})
       a.marked=true
     }
+  }
+  // Someone has reached a downed companion, or the shooting is long over.
+  revive(a,hp=45){
+    if(!a.downed) return
+    Object.assign(a,{downed:false,rising:true,bandaged:true,hp:Math.max(a.hp,hp),cooldown:Math.max(a.cooldown,1.6)})
   }
   walk(a,dest,speed,dt){
     if(distance(a,dest)<.18) return
@@ -627,7 +668,7 @@ export class Battle {
     const moving=Math.hypot(input.forward,input.right)
     const angle=p.yaw+Math.atan2(input.right,input.forward)
     const helping=this.treating
-    const jumpPressed=input.jump&&!this.jumpHeld&&!this.locked&&!helping
+    const jumpPressed=input.jump&&!this.jumpHeld&&!this.locked&&!helping&&!this.hauling
     this.jumpHeld=input.jump
     if(jumpPressed && !p.jump && !p.slide && !input.crouch){
       const to=this.vaultLanding(angle)
@@ -651,17 +692,19 @@ export class Battle {
     this.wasCrouched=input.crouch
     if(this.locked) p.speed=p.slide=0
     p.slide=Math.max(0,p.slide-dt)
-    const low=!!(input.crouch||p.slide||helping)
+    const low=!this.hauling && !!(input.crouch||p.slide||helping)
     const shooting=props[this.kind] && (input.fire || this.buffered>0)
     // Running is something the legs do. Leaning on a wall with the keys held
     // is an intention, and nobody should see, hear or aim at a sprint.
-    const running=!!input.run&&!input.aim&&!shooting&&!low&&moving>0&&!this.stalled
+    const running=!!input.run&&!this.hauling&&!input.aim&&!shooting&&!low&&moving>0&&!this.stalled
     const smooth=1-Math.exp(-dt*14)
     p.sprint+=(Number(running)-p.sprint)*(running?1-Math.exp(-dt*9):smooth)
     // Accelerate into a slide instead of dropping the head on the first tick.
     const crouchRate=p.slide?Math.min(21,3+200*(.55-p.slide-dt*.5)):11
     p.crouch+=(Number(low)-p.crouch)*(1-Math.exp(-dt*crouchRate))
-    const speed=moving?(3.25+(2.65+(this.sprintBonus||0))*p.sprint-1.6*p.crouch-1.1*p.aim)*(input.pace??1):0
+    // A man's weight on your shoulder sets the pace, whatever the keys say.
+    const speed=!moving?0:this.hauling?this.haulSpeed:
+      (3.25+(2.65+(this.sprintBonus||0))*p.sprint-1.6*p.crouch-1.1*p.aim)*(input.pace??1)
     // Blend horizontal velocity so a strafe reversal passes through a
     // weight transfer. Keep mouse aim and the direction of a vault direct.
     const airborne=p.jump>0
@@ -805,12 +848,7 @@ export class Battle {
     if(input.fire || this.buffered>0) this.fire()
     this.buffered=Math.max(0,this.buffered-dt)
     this.elapsed+=dt
-    if(this.pending && !this.alive.length){
-      // Give the player a predictable break once the whole wave is clear.
-      if(!this.respite) this.respite=this.index===6?4.5:2.4
-      this.respite-=dt
-      if(this.respite<=0) this.spawn()
-    }
+    if(this.pending && this.reinforcing(dt)) this.spawn()
     attention(this,this.people,dt)
     for(const a of this.people) {
       a.fire=Math.max(0,a.fire-dt*6)
@@ -820,7 +858,11 @@ export class Battle {
       a.aim=0
       if(!a.hp) {
         a.down=Math.min(1,a.down+dt*1.8)
-      } else if(a.side) this.ai(a,dt)
+      }else if(a.downed) a.down=Math.min(1,a.down+dt*1.8)
+      else if(a.rising){
+        a.down=Math.max(0,a.down-dt*.9)
+        a.rising=a.down>0
+      }else if(a.side) this.ai(a,dt)
       else if(a.post) continue
       else if(a.dest && distance(a,a.dest)>=.18){
         a.station=null

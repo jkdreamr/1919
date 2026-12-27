@@ -15,7 +15,7 @@ const kinds={
   // until the wheel goes, then the bed drops and only covers someone lying down.
   cart:{
     hp:16,surface:'wood',
-    solid:({state,w,l})=>[{x:0,d:0,w,l,h:state==='broken'?.72:1.24,vaultable:state==='broken'}],
+    solid:({state,w,l})=>[{x:0,d:0,w,l,h:state==='broken'?.55:1.24,vaultable:state==='broken'}],
     struck:thing=>{if(thing.hp<=0) return 'broken'}
   },
   // A plank gate, barred on one side. Open, the leaf lies back along the wall.
@@ -46,6 +46,8 @@ const kinds={
     solid:({state,w,l,h=.82})=>[state==='broken'?null:{x:0,d:0,w,l,h}],
     struck:()=>'broken'
   },
+  // Somewhere to put papers. Low enough to see and shoot over.
+  table:{surface:'wood',solid:({w,l,h=.76})=>[{x:0,d:0,w,l,h}]},
   lantern:{
     hp:1,surface:'glass',
     solid:({state,y=1.7,w=.3,l=.3})=>[state==='broken'?null:{x:0,d:0,w,l,h:y+.25,base:y-.25}],
@@ -94,6 +96,7 @@ export function place(field,spec){
   thing.changedAt=-Infinity
   thing.struckAt=-Infinity
   thing.scars=0
+  thing.cleared=false
   shape(thing)
   field.grid.clear()
   return thing
@@ -101,7 +104,11 @@ export function place(field,spec){
 
 export function clearThings(field){
   if(!field.things) return
-  for(const thing of field.things.values()) for(const block of thing.blocks) block.destroyed=true
+  for(const thing of field.things.values()){
+    // Only the art reads this. A broken block alone could be an open gate.
+    thing.cleared=true
+    for(const block of thing.blocks) block.destroyed=true
+  }
   field.grid.clear()
 }
 
