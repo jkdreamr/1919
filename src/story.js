@@ -240,16 +240,15 @@ export const chapters=[
     start:[1.5,.4,-.75,-.06],
     intro:[],
     steps:[
-      live('See what the messenger was carrying','list'),
+      live('Read the stolen orders aloud','list'),
       live('Tie the bandage','bind'),
-      live('Dish out what there is','supper'),
-      live('Make the camp look lived in','coats'),
+      live('Make it look as if you’re still here','coats'),
       live('Wake Spring Hollow','hollow'),
-      live('Find his mother','doors'),
-      live('Take down the rope','carry'),
-      live('Get out of the light','grove'),
+      live('Find the boy’s mother','doors'),
+      live('Carry the new mother out','carry'),
+      live('Hide behind the field wall','grove'),
       live('Take them across the fields','lanterns'),
-      live('Draw them off the bridge','bait'),
+      live('Draw the soldiers off the bridge','bait'),
       live('Write down who came','dawn')
     ]
   },
@@ -421,7 +420,8 @@ const numbered=[
 const renamed={
   0:{meal:'stakes',walk:'stakes',tread:'fence',fields:'class',jegi:'class',notice:'letter',patrol:'letter',papers:'letter',merchants:'letter',checkpoint:'letter',gate:'press',salt:'home'},
   2:{listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
-  3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'}
+  3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'},
+  7:{supper:'coats'}
 }
 const halfway={
   4:['roster','range','lure','packet','light','hens','register','lane','flight'],

@@ -42,7 +42,8 @@ export const act=(mode='careful',will={})=>`(g,b)=>{
   if(event==='grove' && ops.facts.there){
     plan.crouch=true
     plan.go=null
-    plan.face={x:0,d:20}
+    // Anybody turns round when it gets light behind him.
+    plan.face=ops.facts.looked && !ops.said('search')?{x:.4,d:-40}:{x:0,d:20}
     return false
   }
   if(event==='lanterns'){
