@@ -255,7 +255,7 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     return true
   }
   // Sitting over something low, he looks at it and not over its head.
-  if(ops.seat?.eyes?.y && !a && (ops.seat.fixed || !ops.goal)) return Object.assign(plan,{go:null,face:ops.seat.eyes}),true
+  if(ops.seat?.eyes?.y && !a && (ops.seat.fixed || !ops.goal || away(ops.goal)<3)) return Object.assign(plan,{go:null,face:ops.seat.eyes}),true
 }`
 
 // Share of the walk that goes back over ground crossed more than 20 s ago.

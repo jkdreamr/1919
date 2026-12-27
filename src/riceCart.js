@@ -76,7 +76,8 @@ function spill(ops){
 function bales(ops,dt){
   const {facts,cart,clock,field}=ops
   ops.spare=()=>{
-    if(!ops.riding || !(ops.p.crouch>.55 || Math.random()<.22)) return false
+    // Badly hurt, he keeps closer to the sacks than he thinks, and they pay for it.
+    if(!ops.riding || !(ops.p.crouch>.55 || Math.random()<(ops.p.hp<45?level(ops,.75,.55,.22):.22))) return false
     spill(ops)
     return true
   }

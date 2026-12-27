@@ -727,7 +727,9 @@ export function lighting(renderer,camera){
       scene.traverse(node=>{if(node.isPointLight) bulbs.push(node)})
     }
     const near=bulbs.filter(b=>b.visible && b.intensity>.02 && !b.userData.bounce).map(bulb=>{
-      const at=spare.setFromMatrixPosition(bulb.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+      const at=spare.setFromMatrixPosition(bulb.matrixWorld)
+      at.y-=bulb.userData.above??0
+      at.applyMatrix4(camera.matrixWorldInverse)
       return {bulb,x:at.x,y:at.y,z:at.z,range:at.length()}
     }).filter(b=>b.range<42).sort((a,b)=>a.range-b.range)
     uniforms.lamps.value.forEach((lamp,i)=>{

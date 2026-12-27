@@ -28,18 +28,27 @@ function hearth(ops,bowls=3){
 // ---- Eight: his foot -------------------------------------------------------
 // He is dragged out by the sleeve to where there is room to look at his foot.
 const out=point(-89.15,-17.3),kneeling={...point(-88.35,-18.3),eye:.98,fixed:true,eyes:{...out,y:.5}}
+// After a fight in the yard he may be lying anywhere. Then he stays there, and
+// whoever binds him kneels where he stood.
+function hauled(ops){
+  const him=ops.who('namil'),{x,d}=him,from=bearing(him,ops.p)
+  if(distance(him,yard.straw)<1.4) return {x,d,to:out,at:kneeling}
+  return {x,d,to:{x,d},at:{x:x+1.25*Math.sin(from),d:d+1.25*Math.cos(from),eye:.98,fixed:true,eyes:{x,d,y:.5}}}
+}
 const foot=[
   ops=>{
     const him=ops.who('namil'),{facts}=ops
-    ops.aim(him,'Nam-il','Get Nam-il out of the straw','')
+    const inside=!!facts.dragged || distance(him,yard.straw)<1.4
+    ops.aim(him,'Nam-il',inside?'Get Nam-il out of the straw':'Get to Nam-il','')
     // He backs away as he pulls, so the reach has to go with him.
-    const over=ops.offer('out',him,'Pull him out',{time:1.3,reach:ops.holding==='out'?4.2:2.6,front:ops.holding==='out'?-1:.42,height:.6})
-    if(ops.holding==='out') ops.seat??={...kneeling}
+    const over=ops.offer('out',him,inside?'Pull him out':'Pull him up',{time:1.3,reach:ops.holding==='out'?4.2:2.6,front:ops.holding==='out'?-1:.42,height:.6})
+    if(ops.holding==='out' && !facts.dragged && !ops.seat) facts.haul=hauled(ops)
+    if(ops.holding==='out') ops.seat??={...facts.haul?.at??kneeling}
     else if(!over && ops.seat?.fixed) ops.seat=null
     const k=facts.dragged=over?1:Math.max(facts.dragged??0,ops.holding==='out'?Math.min(1,ops.held/1.3):0)
     if(k){
-      const [x,d]=facts.burrow??=[him.x,him.d]
-      Object.assign(him,{x:x+(out.x-x)*k,d:d+(out.d-d)*k})
+      const {x,d,to}=facts.haul??=hauled(ops)
+      Object.assign(him,{x:x+(to.x-x)*k,d:d+(to.d-d)*k})
       ops.settle(him,him.x,him.d,{seated:true,face:'player'})
     }
     return over
@@ -96,7 +105,7 @@ export const ankle={
     // The rifles are still in the straw, and all that is wrong with him is his foot.
     Object.assign(ops.who('namil'),{unarmed:true,wound:0})
     ops.who('lee').unarmed=!ops.facts.caught
-    if(now>0 && now<6) ops.seat??={...kneeling}
+    if(now>0 && now<6) ops.seat??={...ops.facts.haul?.at??kneeling}
     else if(now>=6 && ops.seat?.fixed) ops.seat.fixed=false
     const over=steps(ops,'ankle',foot,dt)
     const him=ops.who('mentor')
