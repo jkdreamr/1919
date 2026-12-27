@@ -15,7 +15,7 @@ const runs=[
   {seed:5,mode:'sprint',creep:true,jobs:['logs','bank'],raid:{...together,manSu:'lost',deokJae:'lost',namIl:'lost'}}
 ]
 const names={manSu:'Man-su',deokJae:'Deok-jae',namIl:'Nam-il'}
-const only=process.argv[2]
+const only=process.argv[2],answers=new Set()
 for(const options of only?[runs[only]]:runs){
   const label=JSON.stringify(options),heard=[]
   let line
@@ -44,8 +44,9 @@ for(const options of only?[runs[only]]:runs){
   assert.ok(log.lost.includes('lee') && log.written.includes('lee'),label)
 
   // And people remember it, up to the end of the chapter.
-  assert.equal(said('Cats, sir'),me.bills,label)
-  assert.equal(said('Headaches, sir'),!me.bills,label)
+  // Whoever fires first or runs past never hears the officer ask.
+  assert.ok(!said(me.bills?'Headaches, sir':'Cats, sir'),label)
+  for(const answer of ['Cats, sir','Headaches, sir']) if(said(answer)) answers.add(answer)
   assert.equal(said('fourteen jeon'),!!options.deeds,label)
   assert.equal(said('left out the onion'),!!options.deeds,label)
   if(me.scuff) assert.ok(!said('I saw your sign'),label)
@@ -53,5 +54,6 @@ for(const options of only?[runs[only]]:runs){
   if(options.mode==='first') assert.ok(deeds.has('heldFire'),'a careful man gets through the pass without a shot')
   console.log(options.mode,options.seed,(run.clock/60).toFixed(1)+' min',run.deaths,'deaths',g.shots,'shots')
 }
+if(!only) assert.equal(answers.size,2,'one of the two answers was never heard')
 // The browser is handed the same pair of hands as text.
 assert.equal(typeof (0,eval)(act('first')),'function')
