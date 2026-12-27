@@ -18,6 +18,7 @@ import {register} from './mountains.js'
 import {fencePost} from './mission.js'
 import {Lesson} from './lesson.js'
 import {burst,objectArt} from './objectArt.js'
+import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,woundedFirst} from './staging.js'
 
 const blankSlate=new Lesson()
 
@@ -266,7 +267,8 @@ function reflectionMap(art){
 // response than an idle glance. Never rotate the long way around ±pi.
 function turnBody(state,a,dt){
   const gait=state.gait
-  const delta=a.yaw-state.yaw
+  // Whoever drags a man walks backwards and keeps his face to him.
+  const delta=(a.dragging?bearing(a,a.dragging):a.yaw)-state.yaw
   const error=Math.atan2(Math.sin(delta),Math.cos(delta))
   const armed=a.side || a.aim
   const receiving=a.activity==='merchant' && a.gaze?.role==='player'
@@ -1168,7 +1170,8 @@ export class View {
       if(!a.ambient||game.locals.includes(a)) continue
       this.removeActor(a,entry)
     }
-    for(const a of [...game.people,...game.locals]){
+    advanceHaul(this,game,dt)
+    for(const a of woundedFirst([...game.people,...game.locals])){
       const x=a.x-p.x,d=a.d-p.d
       const range=Math.hypot(x,d)
       // Include both banks during loading. The first turn at a bridge
@@ -1176,7 +1179,7 @@ export class View {
       const inView=(game.mountain && this.warmBattle) || range<shadowRadius || x*forwardX+d*forwardD>range*cone-2
       // Stay inside the closest separation allowed by spaceActors, including
       // shoulder-supported fighters passing the player on the mountain road.
-      const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=.59||!a.hp||a.side<0||a===game.tags.lee&&game.farewellSide)
+      const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=.59||!a.hp||a.side<0||involved(a)||a===game.tags.lee&&game.farewellSide)
       const entry=this.actors.get(a)
       if(!visible){
         a.headOffset=null
@@ -1187,7 +1190,7 @@ export class View {
       // Preserve the full rescue and fall poses. Both rifle rigs have a
       // muzzle socket so distant patrols can fire along the same sightline.
       const police=game.index===1 && a.role==='enemy'
-      const simplify=game.mountain || police ? a.hp && !a.down && !a.wound && !a.support && !a.seated :
+      const simplify=involved(a) ? false : game.mountain || police ? a.hp && !a.down && !a.wound && !a.support && !a.seated :
         !a.side && a.role!=='enemy' && !a.small && !a.story && !a.down && !a.stumble
       // Stagger the procession by person so a row does not switch rigs
       // and upload all its detailed faces on the same frame.
@@ -1226,7 +1229,8 @@ export class View {
         state.cast=cast
       }
       const kneeling=a===game.tags.bereaved && a.seated
-      const seated=kneeling?T.MathUtils.smoothstep(game.roadTime,.42,1.24):Number(!!a.seated)
+      const act=distant?null:advanceAct(state,a,dt)
+      const seated=kneeling?T.MathUtils.smoothstep(game.roadTime,.42,1.24):Math.max(Number(!!a.seated),act?seatOf(state):0)
       const {gait}=state
       gait.sit??=seated
       if(kneeling || dt>.18) gait.sit=seated,gait.sinking=0
@@ -1243,6 +1247,7 @@ export class View {
       const ground=this.field.ground(state)
       obj.position.set(state.x,ground,-state.d)
       obj.rotation.y=Math.PI-state.yaw
+      haulShift(this,game,a,obj.position)
       const talking=a===game.speaker || (game.chanting && a.wave)
       const acting=beat && (a===game.tags.mentor || a===game.tags.lee) && a.hp && !a.down
         ? campActing(game,a,beat) : null
@@ -1341,14 +1346,20 @@ export class View {
         offer=state.offer??=new T.Vector3()
         this.camera.localToWorld(offer.set(.008,-.17,-clamp(range*.46,.32,.63)))
       }
-      const contact=touch?.person===a ? this.touchPoint(game,state,a,touch,ground) : null
+      const grasp=distant?null:direction(this,game,state,a,dt)
+      const hauled=this.haul?.person===a && this.haul.weight>0
+      if(hauled) haulWrist(this,game,this.haul.target)
+      const contact=hauled?{side:-1,weight:T.MathUtils.smoothstep(this.haul.weight,.1,.9),target:this.haul.target}:
+        touch?.person===a ? this.touchPoint(game,state,a,touch,ground) : null
       const arrest=a===game.tags.guard3 && game.company?.seizedAt!=null?
         this.arrestGrip(game,state):null
       const bandage=a.bandaged?1:a===treating?applied:0
       // Ease a visible fall, but show an already fallen body immediately
       // when entering the scene or turning back toward it.
       const falling=!a.hp && state.down!=null && t-state.watched<.3
-      state.down=falling?Math.min(a.down,state.down+dt*(a.impact?1.45:1.05)):a.down
+      state.down=falling?Math.min(a.down,state.down+dt*(a.impact?1.45:1.05)):
+        // Being lifted, or laid down again, takes the others a moment.
+        involved(a) && a.hp && state.down!=null && dt?state.down+clamp(a.down-state.down,-dt*1.9,dt*1.9):Math.max(a.down||0,act?lieOf(state):0)
       state.watched=t
       let farewell
       if(a===game.tags.lee && a.down>.5 && game.farewellSide){
@@ -1370,11 +1381,12 @@ export class View {
         const elapsed=game.clock-game.handoff.at
         copy=T.MathUtils.smoothstep(elapsed,.19,.53)*(1-T.MathUtils.smoothstep(elapsed,.65,1))
       }
-      obj.userData.pose({time:t,walk:state.walk,pace:state.pace,gait:state.gait,aim:state.aim,fire:a.fire,down:state.down,
+      // With his weight on two others his feet only brush the ground.
+      obj.userData.pose({time:t,walk:state.walk*(grasp?.between?1-.5*grasp.carried:1),pace:state.pace,gait:state.gait,aim:state.aim,fire:a.fire,down:state.down,
         reload:loading?action:0,cycleBolt:loading?0:action,
         riflePitch:state.riflePitch,rifleYaw,duck:a.duck,bandage,
-        escort:a.support===1?a.supportWeight:0,carried:a.support===-1?a.supportWeight:0,
-        supportSide:a.support,
+        escort:a.support===1?a.supportWeight:grasp?.escort??0,carried:a.support===-1?a.supportWeight:grasp?.carried??0,
+        supportSide:a.support||grasp?.supportSide,between:grasp?.between,propped:hauled?this.haul.weight:0,act:grasp?.act,
         casualty:a===game.tags.casualty || a===game.contact && game.front.prop==='aid' ||
           game.mountain && a===game.tags.lee && game.stage<9,
         wound:this.options.reduced?0:(a.wound??0)*(a.impact?1:1-bandage),impact:a.impact,field:game.field,wave:rally?state.call:a.wave,
@@ -1391,7 +1403,11 @@ export class View {
         accept,offeredHand:offer,touching:contact||arrest,
         farewell,
         serving:a===game.tags.mother && !game.sharedRice,flinch:clamp((a.stun||0)/.26,0,1)})
-      if(contact && obj.userData.palm){
+      if(hauled){
+        // Jun-seo's own left hand closes on the wrist that is really there.
+        const palm=obj.userData.palm(-1,-.26,new T.Vector3())
+        this.companion={side:-1,weight:this.haul.weight,palm:this.camera.worldToLocal(palm)}
+      }else if(contact && obj.userData.palm){
         const palm=obj.userData.palm(contact.side,touch.side<0 && game.panic===undefined?-.2:-.29,new T.Vector3())
         this.companion={side:touch.side,weight:touch.weight,palm:this.camera.worldToLocal(palm)}
       }
@@ -1518,6 +1534,7 @@ export class View {
       const atEase=(game.mountain || inCamp) && game.stage<2 && !p.fire && !game.reload
       pose.rest=T.MathUtils.lerp(pose.rest??Number(atEase),Number(atEase),1-Math.exp(-dt*9))
       pose.tuck=Math.max(p.cover,pose.wall,pose.rest*.8)*(1-p.aim)
+      pose.haul=this.haul?T.MathUtils.smoothstep(this.haul.weight,0,1):0
       if(game.signalTime && game.canWhistle) pose.tuck+=Math.sin(Math.PI*game.signalTime)
       pose.vault=null
     }
@@ -1736,6 +1753,16 @@ export class View {
         model.rotation.x+=weight*(.027*pose.surge-.022*drive-.054*impact)
         model.rotation.z+=weight*(.055*pose.lateral+.025*run*Math.sin(p.pace-.48))
       }
+    }
+    if((kind==='long'||kind==='short') && pose.haul!==undefined){
+      // One hand for the weapon, hanging at the hip, while the other is full.
+      const left=model.userData.left??=model.getObjectByName('Left wrist')
+      left.visible=pose.haul<.35
+      model.position.x+=.05*pose.haul
+      model.position.y-=.055*pose.haul
+      model.rotation.x-=.2*pose.haul
+      model.rotation.y-=.3*pose.haul
+      model.rotation.z-=.3*pose.haul
     }
     if(kind==='answer') model.position.y=game.bonus?.bell?-.055*game.knockMotion:0
     let action=game.interactionTime||0

@@ -1,0 +1,212 @@
+// What a body does when it is neither walking nor fighting. Missions set
+// a.pose (or a.activity) to one of these names and the rig does the rest.
+//
+// Hands are wrists. [side, up, forward] is measured in metres from the
+// ground between the feet, with side positive to the person's own left, so a
+// hand that works at a pot stays at the pot while the back bends.
+const {PI,sin,cos,min,max}=Math
+const clamp=(x,a=0,b=1)=>max(a,min(b,x))
+const smooth=(x,a,b)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)}
+const blend=(a,b,t)=>a+(b-a)*t
+const mix=(a,b,t)=>a.map((value,i)=>blend(value,b[i],t))
+const turn=(t,rate,offset=0)=>((t*rate+offset)%1+1)%1
+// Something done now and then, for a while, instead of in a loop.
+const sometimes=(t,every,length,ease=.3)=>{
+  const at=t%every
+  return smooth(at,0,ease)*(1-smooth(at,length-ease,length))
+}
+
+// kneel: sits back on the heels. still: only while standing in place.
+// sling: needs both hands, so a rifle goes on the back.
+export const acts={
+  // Pressing on a wound, or winding a bandage round it.
+  tend:{kneel:1,still:1,sling:1,play(s,t,{at}){
+    const [x,y,z]=at??[0,.2,.52]
+    const press=sin(t*2.7),wind=turn(t,.55)*2*PI
+    s.bow=.66+.03*press
+    s.nod=.12
+    s.look=.1*sin(t*.4)
+    s.right=[x-.07+.045*cos(wind),y+.1+.05*max(0,sin(wind)),z-.07]
+    s.left=[x+.08,y+.075+.012*press,z-.06]
+    s.grip=[.62,.3]
+  }},
+  // One hand stays on him. The other holds the grief in.
+  grieve:{kneel:1,still:1,sling:1,sorrow:1,play(s,t,{at}){
+    const [x,y,z]=at??[-.06,.2,.5]
+    const sob=max(0,sin(t*5.3))*sometimes(t+3,5.2,2.6)
+    s.bow=.62+.05*sob
+    s.nod=.34+.05*sob
+    s.lean=.05
+    s.right=[x*.8-.03,y+.08,z-.05]
+    s.left=[.05,.52+.02*sob,.4]
+    s.grip=[.2,.55]
+  }},
+  // Come here, now. The whole arm goes over and pulls in to the chest.
+  wave:{play(s,t){
+    const swing=turn(t,1.5),over=swing<.42?smooth(swing,0,.42):1-smooth(swing,.42,1)
+    s.bow=.16+.07*over
+    s.lean=.1
+    s.crouch=.035
+    s.nod=-.1
+    s.left=mix([.42,1.66,.13],[.12,1.16,.36],over)
+    s.left[0]+=.13*sin(PI*over)
+    s.grip=[null,.12]
+  }},
+  // Sitting with the wrists tied in front of him.
+  bound:{kneel:1,still:1,play(s,t){
+    const pull=sometimes(t,7,1.6,.4)*sin(t*11)
+    s.bow=.24
+    s.nod=.32-.2*sometimes(t+2,9,3)
+    s.look=.3*sometimes(t+2,9,3)*sin(t*.7)
+    s.right=[-.035-.006*pull,.33,.29+.012*pull]
+    s.left=[.035+.006*pull,.345,.3-.012*pull]
+    s.grip=[.8,.8]
+    s.props=[{kind:'cord',at:[0,.35,.33]}]
+  }},
+  // Walking backwards with a man's weight on both hands.
+  drag:{sling:1,play(s,t,{at,also,low=0,moving=0,pace=0}){
+    const heave=moving*max(0,sin(2*pace-.4))
+    s.kneel=low
+    // Pinned, he takes the head into his lap and folds himself over it.
+    s.bow=blend(.86,.6,low)+.07*heave
+    s.crouch=blend(.17,0,low)
+    s.lean=.05*moving*sin(pace)
+    // He checks the way behind him, then the boy's face again.
+    const back=moving*(1-low)*sometimes(t,2.3,1.3,.35)
+    s.look=1.05*back
+    s.nod=-.34*back+.05-.12*low
+    const [x,y,z]=at??[-.17,.52,.38],[u,v,w]=also??[.17,.52,.38]
+    s.right=[x,y+.02*heave,z-.03]
+    s.left=[u,v+.02*heave,w-.03]
+    s.grip=[.88,.88]
+  }},
+  // The man being dragged. Shoulders off the ground, boots trailing.
+  dragged:{play(s,t,{moving=0,pace=0,sore=1,low=0}){
+    const jolt=moving*sin(2*pace)
+    s.trail=1
+    s.raise=blend(.86,.5,low)+.03*jolt
+    s.lean=.05*moving*sin(pace)
+    s.nod=-.12+.05*jolt-.1*sometimes(t,4.1,1.4)
+    s.look=sore*.18
+    s.sore=sore
+    const own=sore>0?'left':'right',free=sore>0?'right':'left'
+    s[own]=[sore*.12,.235+.01*jolt,-.4]
+    // Hangs on to the sleeve that is pulling him.
+    s[free]=[-sore*.2,.66-.12*low,-.92]
+    s.grip=[.72,.72]
+  }},
+  cook:{kneel:1,still:1,sling:1,play(s,t){
+    const round=t*2.6,taste=sometimes(t,8.5,2.1,.55)
+    s.bow=.34-.16*taste
+    s.nod=.26-.1*taste
+    s.twist=-.05*cos(round)
+    s.right=mix([-.06+.085*cos(round),.5,.42+.07*sin(round)],[-.04,.66,.33],taste)
+    s.left=[.24,.33,.36+.02*sin(t)]
+    s.grip=[.9,.75]
+    s.props=[{kind:'cauldron',at:[0,0,.62]},{kind:'ladle',hand:'right',lean:blend(-.35,-1.1,taste)}]
+  }},
+  // A long paddle in a camp kettle, worked with the back.
+  stir:{still:1,sling:1,play(s,t){
+    const round=t*2.1,x=.12*cos(round),z=.1*sin(round)
+    s.bow=.32+.06*sin(round)
+    s.twist=.1*cos(round)
+    s.crouch=.04
+    s.nod=.12
+    s.right=[-.09+x*.8,1.08,.33+z*.7]
+    s.left=[.05+x,.86,.4+z]
+    s.grip=[.95,.95]
+    s.props=[{kind:'kettle',at:[0,0,.66]},{kind:'paddle',from:'right',to:'left'}]
+  }},
+  wash:{kneel:1,still:1,sling:1,play(s,t){
+    const scrub=t*9.5,rinse=sometimes(t,6.3,1.7,.45)
+    s.bow=.52-.1*rinse
+    s.nod=.2
+    s.right=mix([-.02+.045*cos(scrub),.3,.43+.035*sin(scrub)],[-.15,.26,.42],rinse)
+    s.left=[.12,.27+.09*rinse,.42]
+    s.grip=[.55,.72]
+    s.props=[{kind:'basin',at:[0,0,.57]},{kind:'bowl',hand:'left',lean:.5+.8*rinse,empty:true}]
+  }},
+  // Brush strokes run down the page, column after column to the left.
+  write:{kneel:1,still:1,sling:1,play(s,t){
+    const column=Math.floor(t/2.4),down=turn(t,1/2.4)
+    const lift=smooth(down,.82,.9)*(1-smooth(down,.94,1))
+    const think=sometimes(t,13,2.6,.5)
+    s.bow=.4-.1*think
+    s.nod=.36-.24*think
+    s.look=.1*think
+    s.right=[-.1+.028*(column%5)+.006*sin(t*21),.31+.05*lift+.09*think,.49-.13*min(1,down/.82)+.008*sin(t*17)]
+    s.left=[.16,.265,.42]
+    s.grip=[.86,.16]
+    s.props=[{kind:'desk',at:[0,0,.53]},{kind:'roster',at:[0,.215,.53]},{kind:'brush',hand:'right',lean:-.2}]
+  }},
+  // Works while walking. The load rides against the chest.
+  carry:{sling:1,play(s,t,{moving=0,pace=0}){
+    const sway=.012*moving*sin(pace),settle=.014*moving*cos(2*pace)
+    s.bow=-.1
+    s.crouch=.03
+    s.nod=.08
+    s.right=[-.16+sway,.98+settle,.32]
+    s.left=[.17+sway,1+settle,.31]
+    s.grip=[.3,.3]
+    s.props=[{kind:'sack',at:[sway,1.02+settle,.37]}]
+  }},
+  hammer:{still:1,sling:1,play(s,t){
+    // Four blows, then a look along the board.
+    const beat=turn(t,1.35),rest=sometimes(t,3.9,.95,.25)
+    const up=(beat<.62?smooth(beat,0,.62):1-smooth(beat,.62,.8))*(1-rest)
+    const knock=(1-rest)*max(0,sin(PI*clamp((beat-.78)/.2)))
+    s.bow=.46-.08*up
+    s.crouch=.1
+    s.twist=.16*up
+    s.nod=.02+.05*knock
+    s.look=.25*rest
+    s.right=mix([-.07,.86,.4],[-.24,1.3,.17],up)
+    s.left=[.07,.82,.42]
+    s.grip=[.96,.7]
+    s.props=[{kind:'hammer',hand:'right',lean:blend(-1.45,.3,up)},{kind:'post',at:[0,0,.6]}]
+  }},
+  // Lies on the back with the hands together and the face turned away.
+  sleep:{still:1,lie:1,play(s,t,{phase=0}){
+    s.chest=1
+    s.look=.42*(sin(phase)>0?1:-1)
+    s.nod=.12
+    s.right=[-.03,.15,.16+.006*sin(t*1.5)]
+    s.left=[.05,.2,.175+.006*sin(t*1.5)]
+    s.grip=[.4,.4]
+  }},
+  peel:{kneel:1,still:1,sling:1,play(s,t){
+    const cut=turn(t,1.15),pull=smooth(cut,0,.6)*(1-smooth(cut,.7,1))
+    s.bow=.24
+    s.nod=.42
+    s.right=[-.075+.02*pull,.43-.03*pull,.4-.1*pull]
+    s.left=[.055,.42,.36]
+    s.leftTurn=2*PI*Math.floor(t*1.15)*.13
+    s.grip=[.9,.72]
+    s.props=[{kind:'radish',hand:'left',lean:1.45},{kind:'knife',hand:'right',lean:-1.2},{kind:'basket',at:[.02,0,.52]}]
+  }},
+  // Palms to the fire, then rubbed together, then breathed on.
+  warm:{still:1,sling:1,play(s,t,{hip,phase=0}){
+    const time=t+phase*3,rub=sometimes(time,7.4,2.2),blow=sometimes(time+3,11,2,.5)
+    const y=hip+.2
+    const palms=side=>[side*.13,y+.012*sin(time*1.3),.5]
+    const rubbed=side=>[side*.035,y+.08,.36+side*.028*sin(time*17)]
+    const mouth=side=>[side*.045,hip+.52,.27]
+    s.bow=.2+.07*blow
+    s.nod=.1+.13*blow
+    s.right=mix(mix(palms(-1),rubbed(-1),rub),mouth(-1),blow)
+    s.left=mix(mix(palms(1),rubbed(1),rub),mouth(1),blow)
+    s.grip=[.12+.4*blow,.12+.4*blow]
+    s.palms=1-rub
+  }}
+}
+
+// 'tend' was already the name of work in the fields.
+export const actOf=a=>acts[a.pose]?a.pose:a.activity!=='tend' && acts[a.activity]?a.activity:null
+
+const blank={bow:0,lean:0,twist:0,nod:0,look:0,crouch:0,kneel:0,trail:0,raise:0,chest:0,palms:0,leftTurn:0,sore:1,
+  right:null,left:null,grip:null,props:null}
+export function direct(stage,name,time,context){
+  Object.assign(stage,blank)
+  acts[name].play(stage,time+(context.phase??0)*1.7,context)
+  return stage
+}
