@@ -1,5 +1,6 @@
 import {bearing,clamp,distance,point} from './field.js'
-import {routePastPlayer} from './attention.js'
+import {canSee,routePastPlayer} from './attention.js'
+import {followSpot} from './company.js'
 import {change,place,restoreThings,saveThings} from './objects.js'
 import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
 import {sentry} from './sentries.js'
@@ -22,6 +23,8 @@ import {inView} from './arrivals.js'
 //   ops.talk(lines) ops.chat(id,line) ops.once(id,lines)              ops.send(person,[[x,d],...],pace,{errand})
 //   ops.section(unit,spots) ops.breakOff(unit,exit)                   ops.put(id,kind,x,d,{look}) ops.set(id,'open')
 //   ops.join(key) single file behind the player                       ops.stealth=true + calm:true,round:[{x,d,yaw,wait}] sentries
+//   ops.beside(key,x,d) shoulder to shoulder while talking            ops.lead(key,[[x,d],...]) walks ahead and waits → true at the end
+// A beat with from:[x,d,yaw,pitch] opens there after a cut to black. hour:'dusk'|'night'|'dawn'|null sets the light from then on.
 //   ops.cut('Title') → true once the screen is black: return it from update() and the next beat opens it again
 //   ops.tell(id,lines) → true when they have finished talking       ops.guide(person,path,pace) walks ahead and waits
 //   ops.prop(id,look,x,d,{y,yaw}) small things without collision    ops.write('보배') → true when the name is written
@@ -216,7 +219,8 @@ export class Operations {
   elapsed(id,dt=0){return this.facts.time[id]=(this.facts.time[id]??0)+dt}
 
   // Ask every frame. True on the frame the player has done it.
-  offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0}={}){
+  // pull: the hold only counts while stepping back. hands: what they are seen doing.
+  offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0,pull=false,hands}={}){
     if(this.fired===id){
       this.fired=null
       return true
@@ -230,7 +234,7 @@ export class Operations {
     const near=Math.max(0,1-.75/Math.max(gap,.76))
     const edge=point(p.x+(at.x-p.x)*near,p.d+(at.d-p.d)*near)
     if(!field.visible(p,edge,p.y-.3,height)) return false
-    this.candidates.push({id,at,label,time,why,cost:cost+gap*(1.6-facing)})
+    this.candidates.push({id,at,label,time,why,pull,hands,cost:cost+gap*(1.6-facing)})
     return false
   }
   press(){
@@ -246,7 +250,7 @@ export class Operations {
     const {game}=this
     const best=this.candidates.sort((a,b)=>a.cost-b.cost)[0]
     this.candidates=[]
-    game.action=best?{id:best.id,title:best.label,time:best.time,why:best.why,at:best.at}:null
+    game.action=best?{id:best.id,title:best.label,time:best.time,why:best.why,at:best.at,pull:best.pull,hands:best.hands}:null
     if(!input.interact) this.spent=false
     const holding=best?.time && input.interact && !input.fire && !this.spent && !best.why
     if(!holding){
@@ -259,7 +263,7 @@ export class Operations {
     if(this.holding!==best.id) this.held=0
     this.holding=best.id
     this.active=true
-    this.held+=dt
+    if(!best.pull || input.forward<0) this.held+=dt
     game.helpTime=Math.min(.999,this.held/best.time)
     if(this.held<best.time) return
     this.fired=best.id
@@ -479,6 +483,33 @@ export class Operations {
       ahead=a
     }
   }
+  // Walk at the player's shoulder and stop when they stop.
+  beside(name,x=-1.15,d=-.95){
+    const a=this.who(name)
+    if(!a?.hp) return
+    a.guided=true
+    a.path=null
+    a.dest=followSpot(this.game,a,x,d)
+    a.speed=clamp(distance(a,a.dest)*2,2.4,6)
+    if(!a.walk && canSee(this.game,a,this.p)) a.yaw=bearing(a,this.p)
+  }
+  // Show the way. Keep a few steps ahead, and wait when the player doesn't.
+  lead(name,path,{pace=3.1,gap=5}={}){
+    const a=this.who(name),{p}=this
+    const legs=this.facts.legs??={}
+    let leg=legs[name]??0
+    const at=i=>point(path[i][0],path[i][1])
+    while(leg<path.length-1 && distance(a,at(leg))<.6) leg++
+    legs[name]=leg
+    const goal=at(leg),there=distance(a,goal)<.35
+    const behind=distance(a,p)>gap && distance(p,goal)>distance(a,goal)
+    a.guided=true
+    a.path=null
+    a.dest=there||behind?null:goal
+    a.speed=Math.max(pace,Math.min(5.4,(p.speed||0)+.4))
+    if(!a.dest && canSee(this.game,a,p)) a.yaw=bearing(a,p)
+    return there && leg===path.length-1
+  }
   // On a quiet approach the others stay low, stay close and hold their fire.
   shadow(a,dt){
     const {p,field,game}=this
@@ -546,16 +577,43 @@ export class Operations {
     const {event}=game.step
     this.title=game.step.title
     this.hint=''
-    if(this.facts.beat!==event){
-      this.facts.beat=event
-      beat.enter?.(this)
-    }
-    beat.resume?.(this)
-    const {curtain}=this.game
+    if(this.facts.beat===event) return beat.resume?.(this)
+    // Some scenes open somewhere else, or hours later. People change places
+    // while the screen is black.
+    if(beat.from) this.cutAt=game.duskAt=this.clock
+    else this.open()
+    const {curtain}=game
     if(curtain) curtain.opens=this.clock+(curtain.title?2.6:.5)
   }
+  open(){
+    const {beat,game}=this
+    this.cutAt=null
+    this.facts.beat=game.step.event
+    if(beat.from){
+      const [x,d,yaw,pitch=0]=beat.from
+      game.company?.leave()
+      Object.assign(this.p,{x,d,yaw,pitch,speed:0,sprint:0,walk:0,slide:0,jump:0,vy:0,crouch:0})
+    }
+    if(beat.hour!==undefined) this.facts.hour=beat.hour
+    beat.enter?.(this)
+    beat.resume?.(this)
+    if(beat.from) this.save()
+  }
+  get cutting(){return this.cutAt!=null}
+  // The screen is black from half a second after a cut until a second after.
+  get black(){
+    const age=this.clock-(this.game.duskAt??-9)
+    return age>.5 && age<1
+  }
+  get busy(){return this.live && !!(this.cutting || this.beat?.solemn)}
   update(dt,input){
     const {game}=this
+    if(this.cutting){
+      game.action=null
+      this.candidates=[]
+      if(this.clock-this.cutAt>.62) this.open()
+      return
+    }
     this.plan.always?.(this,dt,input)
     this.makeWay(input,dt)
     for(const a of this.people){

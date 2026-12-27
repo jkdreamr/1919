@@ -803,7 +803,7 @@ function showBearers(){
 const storyLabels=[
   ['Breakfast','Eun-ji','Loose rail','Fields','Chalk stall','Min-jae','Village gate'],
   ['Min-jae','Front of the march','Printer','Daughter in blue','Min-jae'],
-  ['Printer','Schoolmaster','Min-jae’s cell','Cell door','Pistol','','Packet','','','Trees'],
+  ['','','','','','','Pistol','','Packet','','',''],
   ['Market','Shopkeeper','Home','Table','Red pouch','Burial site'],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
   [],
@@ -833,8 +833,6 @@ function storyHint(step){
     if(step.event==='patrol') return 'Walk to the red awning · Face the seller and press E'
     if(step.event==='papers') return 'Min-jae has news from Seoul · Press E at the blue awning'
   }
-  if(step.cell) return step.event==='answer'?'Face the bars on the left and hold E':
-    'Face the prisoner on the '+(step.x>0?'right':'left')+' and press E'
   if(step.approach) return 'Walk to the marker'
   if(!near) return 'Move close to the marker and press E'
   return ''

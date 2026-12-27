@@ -23,6 +23,8 @@ import {handProps,holdOf,propArt} from './props.js'
 import {Scarecrows} from './scarecrow.js'
 import {Lesson} from './lesson.js'
 import {burst,objectArt} from './objectArt.js'
+import {SetArt} from './setArt.js'
+import {sets} from './sets.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,woundedFirst} from './staging.js'
 
 const blankSlate=new Lesson()
@@ -497,6 +499,7 @@ export class View {
       this.pouchGlow=this.art.glow(1.8,.16,2.25,.79,0xffb171,.38)
       this.bury=burial(this.scene,this.tex)
     }
+    this.sets=sets[index]?new SetArt(this.scene,this.tex,sets[index]):null
     this.props=[2,4,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
     // Missions place their objects after the map has been built.
     this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
@@ -1577,7 +1580,9 @@ export class View {
     let kind=game.kind
     if(game.held) kind=game.held.kind??game.held
     else if(game.signalTime && !game.canWhistle) kind=game.front.prop
-    else if(game.helpTime) kind=game.bonus?.bell?'answer':'aid'
+    else if(game.helpTime) kind=game.action?.hands??(game.bonus?.bell?'answer':'aid')
+    else if(game.clock-(game.ops?.knuckle??-9)<1.2) kind='answer'
+    else if(game.ops?.hands && !kind) kind=game.ops.hands
     else if(meal) kind='meal'
     else if(event==='fence' && game.complete) kind='fence'
     else if(game.statementAt!=null) kind='statement'
@@ -1812,6 +1817,7 @@ export class View {
     if(kind==='fence' && game.complete) action=1+game.interactionTime
     if(game.hold) action=game.hold/game.holdDuration
     if(game.helpTime) action=game.helpTime
+    else if(kind==='answer') action=.5
     if(kind==='aid' && game.signalTime) action=game.signalTime
     if(kind==='assist') action=game.signalTime?game.signalTime*1.7:game.clock-game.offeredAt
     const zoom=Math.tan(this.viewCamera.fov*Math.PI/360)/Math.tan(this.camera.fov*Math.PI/360)
@@ -1932,13 +1938,12 @@ export class View {
       p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
       p.pitch+=((ringing?-.04:Math.atan2(.97-p.y,distance(p,post)))-p.pitch)*ease
     }
-    const answering=!!game.hold && game.objective?.event==='answer'
     const offering=game.refuge && game.clock-game.offeredAt<.65
-    if((answering||offering) && motion){
-      const angle=(offering?bearing(p,game.tags.elder):-Math.PI/2)-p.yaw
+    if(offering && motion){
+      const angle=bearing(p,game.tags.elder)-p.yaw
       const ease=1-Math.exp(-dt*9)
       p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
-      p.pitch+=((offering?-.24:-.12)-p.pitch)*ease
+      p.pitch+=(-.24-p.pitch)*ease
     }
     const low=event==='meal'||event==='bury'||event==='pouch'||event==='rest'||event==='goodbye'||!!lifting
     this.kneel+=(Number(low)-this.kneel)*(1-Math.exp(-dt*3))
@@ -2015,9 +2020,9 @@ export class View {
     this.viewCamera.updateProjectionMatrix()
     // The cut to dusk also applies to a restored checkpoint and the return
     // from the memory. This same map hosts daytime combat and Front Lines.
-    const evening=this.index===6 && (game.objective?.event==='remember'||!!game.sit)
-    const facts=game.ops?.facts
-    this.art.animate(t,p,dt,game.clock,evening,facts?.night??0,facts?.dawn??0)
+    const facts=game.ops?.facts,hour=facts?.hour
+    const evening=hour==='dusk' || this.index===6 && (game.objective?.event==='remember'||!!game.sit)
+    this.art.animate(t,p,dt,game.clock,evening,hour==='night'?1:facts?.night??0,hour==='dawn'?1:facts?.dawn??0)
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
     const rain=this.art.wetness.value
@@ -2074,6 +2079,7 @@ export class View {
     }
     if(this.art.sun.shadow.needsUpdate) this.renderer.shadowMap.needsUpdate=true
     this.props?.update(game,dt,t)
+    this.sets?.update(game)
     this.season?.update(game,p,dt,this.options.still)
     this.objects.sync(game.clock,this.warmBattle?null:p)
     this.small.sync(game.clock)

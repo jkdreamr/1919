@@ -1602,6 +1602,7 @@ export class Art {
       const bounce=new T.PointLight(0xffe1bd,11.5,7)
       bounce.position.set(-.55,2.29,-.33)
       scene.add(bounce)
+      this.bounce=bounce
     }
     this.quality=quality
     // Directional skylight measured from the panorama. Shaded walls pick up
@@ -2570,7 +2571,7 @@ export class Art {
     // Breaks in the cloud cross the pass slowly enough to read as weather.
     const sunlight=this.index===5?.86+.3*Math.sin(clock*.11+.6)+.12*Math.sin(clock*.047):1
     this.sun.intensity=looks[this.index][6]*(1-.28*this.wetness.value)*sunlight*this.moonlight
-    const look=this.dawn.value>.5?9:this.night.value>.5?8:this.index===6&&evening?7:this.index
+    const look=this.dawn.value>.5?9:this.night.value>.5?8:evening?7:this.index
     Object.assign(this.scene.userData.air,{clock:t,look,night:this.night.value,dawn:this.dawn.value,evening,sunlight:sunlight*(1-.3*this.wetness.value)})
     if(this.blades) this.blades.visible=Math.abs(p.x)<40 && p.d>-45 && p.d<120 && (this.quality>0||p.d>2)
     // District visibility depends only on position and quality. Revisit
