@@ -21,8 +21,8 @@ CHILD = {CALM: .2, CORNERS: .55, 'eyes/l-eye-epicanthus-in': .6, 'eyes/l-eye-eye
 
 # Drawn hair by hair: how deep the brow is in millimetres, how far its middle
 # rises over its ends, how much lower the tail is than the head, how dense.
-BROWS = dict(plain=(7., 1.6, 1., .8), heavy=(9., 1.2, .6, 1.), flat=(7.5, .4, .4, .9), arched=(6.5, 2.8, 2., .8),
-             woman=(7., 1.8, .7, 1.1), soft=(6.4, 2.2, .3, 1.), thin=(6., 2., 1.3, 1.), child=(5.4, 1.8, .2, .8), old=(7., 1.4, 2.6, .7))
+BROWS = dict(plain=(8., 1.6, 1., 1.15), heavy=(9.4, 1.2, .6, 1.25), flat=(8.2, .5, .4, 1.15), arched=(7.6, 2.8, 2., 1.1),
+             woman=(6.4, 1.8, .7, .95), soft=(6., 2.2, .3, .9), thin=(6., 2., 1.3, 1.), child=(5.4, 1.8, .2, .8), old=(7.4, 1.4, 2.6, .9))
 
 
 def person(name, sex, age, brow='plain', tone=(1, 1, 1), hairline=.72, marks=0., lips=1., line=1., **kw):
@@ -40,7 +40,7 @@ def person(name, sex, age, brow='plain', tone=(1, 1, 1), hairline=.72, marks=0.,
 
 
 BONES, HOLLOW, FULL = 'cheek/l-cheek-bones-incr', 'cheek/l-cheek-volume-decr', 'cheek/l-cheek-volume-incr'
-SUN, WAN, RUDDY = (.93, .9, .86), (1.02, 1.03, 1.04), (1.03, .97, .95)
+SUN, WAN, RUDDY = (.92, .9, .87), (1.02, 1.03, 1.04), (1.01, .98, .95)
 
 PERSONS = [
     # A narrow jaw and tired lids: she has been up since four.
@@ -77,9 +77,9 @@ PERSONS = [
     person('sergeant', 'male', 34, 'heavy', SUN, .74, .5, weight=.5, muscle=.8, shape={
         'head/head-square': .55, 'chin/chin-jaw-drop-incr': .2, '>nose/nose-trans-in': .45, 'nose/nose-width2-incr': .4,
         'eyebrows/eyebrows-angle-down': .4}),
-    person('farm lad', 'male', 26, 'plain', (.9, .86, .81), .7, .3, weight=.42, muscle=.65, shape={
+    person('farm lad', 'male', 26, 'plain', (.88, .855, .82), .7, .3, weight=.42, muscle=.65, shape={
         'chin/chin-prominent-incr': .3, 'head/head-diamond': .35, BONES: .4, 'mouth/mouth-scale-horiz-incr': .25}),
-    person('weathered man', 'male', 47, 'arched', (.88, .82, .76), .79, 1, weight=.32, muscle=.65, shape={
+    person('weathered man', 'male', 47, 'arched', (.85, .815, .77), .79, 1, weight=.32, muscle=.65, shape={
         BONES: .6, HOLLOW: .3, 'head/head-triangular': .3, 'mouth/mouth-laugh-lines-in': .5, 'nose/nose-flaring-incr': .3,
         '<eyes/l-eye-height2-decr': .3}),
     person('teacher', 'male', 55, 'plain', WAN, .86, .4, weight=.36, shape={

@@ -231,7 +231,7 @@ def brows(spec, v, rng, scale=16):
             # Up at the nose, then outwards, and down along the tail.
             turn = np.radians(78-74*smooth(t, 0, .3)-22*smooth(t, .5, 1))-lie*.5*smooth(t, .1, .4)+rng.normal(0, .13)
             long = rng.uniform(4.2, 7.5)*(1-.35*t)*(.55+.45*deep/7)*(1+.35*grey*rng.uniform(0, 1))
-            tone = int(255*rng.uniform(.3, .8)*(1-.35*smooth(t, .82, 1))*(1-.4*(t < .06))*(1-.5*grey*(rng.random() < .6)))
+            tone = int(255*rng.uniform(.3, .8)*(1-.35*smooth(t, .82, 1))*(.4+.6*smooth(t, 0, .16))*(1-.5*grey*(rng.random() < .6)))
             line, bend = [(x, y)], rng.uniform(.15, .5)
             for k in range(1, 6):
                 turn -= bend/5
@@ -242,7 +242,7 @@ def brows(spec, v, rng, scale=16):
                 pen.line(put[k:k+2], fill=int(tone*(1-.12*k)), width=max(1, round((.17-.02*k)*scale)))
     alpha = gaussian_filter(np.asarray(sheet)/255., .16*scale)
     # The skin between the hairs is darker than elsewhere.
-    alpha = np.minimum(1, alpha*2.2+1.1*gaussian_filter(alpha, 1.3*scale))
+    alpha = np.minimum(1, alpha*2.2+(1. if spec['male'] > .5 else .9)*gaussian_filter(alpha, 1.3*scale))
     return lambda x, y: sample(alpha[..., None], np.stack([(x+wide/2)/wide, (y-low)/high], -1))[..., 0]
 
 
@@ -332,16 +332,19 @@ def bake(k, spec, v, p, n, old, skull):
     ratio = ratio*(1-plain[..., None])+np.array([.93, .9, .88])*plain[..., None]
     # Blood near the surface: nose, cheeks and ears, most of all in the cold
     # and in the young. Beard shadow and eye sockets run cooler.
-    flush = .8*np.exp(-(x/14)**2-((y+40)/14)**2)+.75*np.exp(-((np.abs(x)-41)/18)**2-((y+36)/17)**2)+.8*onEar+.3*np.exp(-(x/16)**2-((y+88)/13)**2)
+    flush = .8*np.exp(-(x/14)**2-((y+40)/14)**2)+.75*np.exp(-((np.abs(x)-41)/18)**2-((y+36)/17)**2)+.3*onEar+.3*np.exp(-(x/16)**2-((y+88)/13)**2)
     flush = flush*(2.1 if spec['kid'] else 1.5 if spec['age'] < 40 else 1.2)
     ratio = ratio*(1+flush[..., None]*np.array([.045, -.06, -.065]))
     if spec['male'] > .5 and spec['age'] > 18:
         beard = np.exp(-((x/48)**2)**2)*smooth(-y, 48, 62)*(1-smooth(-y, 108, 130))*(1-.8*red)*smooth(z, -95, -60)*(1-plain)
-        ratio = ratio*(1-.11*beard[..., None]*np.array([1.25, 1., .75]))
-    # Some of the photographed women wore make-up, which an opened lid stretches.
-    lid = np.exp(-((np.abs(x)-32)/23)**4-((y+9)/14)**4)*smooth(z, 40, 70)
-    floor = .52 if spec['male'] > .5 and not spec['kid'] else .74
-    ratio = ratio*(1+lid*(np.maximum(1, floor/np.maximum(.03, ratio@LUMA))-1))[..., None]
+        ratio = ratio*(1-.11*beard[..., None]*np.array([1.1, 1., .85]))
+    # The photographed upper lips are bare and pale, like a moustache drawn in
+    # chalk. Bring everything round the mouth to the tone of the cheek.
+    near = np.exp(-((x/33)**2)**2-(((y+60)/22)**2)**2)*smooth(-y, 41, 47)*(1-red)*smooth(z, 2, 12)
+    flesh = (1-red)*smooth(ratio@LUMA, .5, .75)
+    level = gaussian_filter(ratio*flesh[..., None], (7, 7, 0))/gaussian_filter(flesh, 7).clip(.05)[..., None]
+    shave = np.array([.86, .845, .85]) if spec['male'] > .5 and spec['age'] > 18 else np.array([.97, .95, .95])
+    ratio = ratio*(1-near[..., None])+ratio/level.clip(.3)*shave*near[..., None]
     socket = np.exp(-((np.abs(x)-32)/21)**2-((y+9)/12)**2)
     ratio = ratio*(1-socket[..., None]*(.05+.09*old_)*np.array([.75, 1, .9]))
     patchy = gaussian_filter(rng.normal(size=(TILE, TILE)), 17)
