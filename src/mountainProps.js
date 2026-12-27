@@ -1,5 +1,6 @@
 import {distance,point} from './field.js'
 import {bills,bowls,hearth,extra,pot,scratch,jar} from './mountainPlaces.js'
+import {bundleOf} from './mountainHollow.js'
 
 // The small things of the valley: where each lies, whose hands it is in, and
 // what everybody does with their hands meanwhile. Worked out from the state
@@ -47,8 +48,10 @@ export function dress(g){
     }
   }else if(phase.id==='search'){
     const {grandmother}=tags
-    if(grandmother && ['go','talk'].includes(step)) put('bundle','sack',grandmother.x+.8,grandmother.d+.2,{yaw:.6})
-    else if(log.why) give('lee','sack')
+    if(grandmother && ['go','talk'].includes(step)){
+      const {x,d}=bundleOf(g)
+      put('bundle','sack',x,d,{yaw:.6})
+    }else if(log.why) give('lee','sack')
   }else if(phase.id==='dig'){
     if(!log.jobs.includes('pine')) put('axe','axe',-5.4,113.1,{y:.12,pitch:east})
     if(now.job){

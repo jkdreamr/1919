@@ -15,12 +15,13 @@ export const hollow={
   string:{x:5.75,d:-106.4},
   wedDoor:{x:5.9,d:-97.8},
   wedWindow:{x:5.8,d:-95.6},
-  dolDoor:{x:6.4,d:-86.8},
-  pane:{x:6.25,d:-88.4},
+  dolDoor:{x:6.4,d:-88.8},
+  pane:{x:6.25,d:-90.4},
   spring:{x:-9.6,d:-91.6},
-  farmDoor:{x:6.1,d:-74.8},
-  farmWindow:{x:6,d:-72.4},
-  dog:{x:4.3,d:-77},
+  // Across from the last house: his lamp is on the way there, not past it.
+  farmDoor:{x:6.1,d:-80.8},
+  farmWindow:{x:6,d:-78.4},
+  dog:{x:4.3,d:-78.4},
   rope:{x:-3.2,d:-79},
   birthDoor:{x:-6.6,d:-79},
   step:{x:4.5,d:-58.4},
@@ -41,8 +42,8 @@ export const doors=[['granDoor',hollow.granDoor],['potDoor',hollow.potDoor],['we
   ['farmDoor',hollow.farmDoor],['birthDoor',hollow.birthDoor]]
 
 // Roofs, in the order in which the men with the oil get to them.
-const roofs=[[8.4,-122],[-8.6,-123],[-9.2,-111.6],[8.8,-108.2],[-9.6,-101],[8.6,-97.8],[9,-86.8],[-9.4,-79],[8.8,-74.8],[-9.2,-66.4],[10.2,-66.6]]
-export const lamps={wed:{x:8.6,d:-96.2,y:.95},farm:{x:7.9,d:-73.5,y:.95},birth:{x:-8.7,d:-78.1,y:.27}}
+const roofs=[[8.4,-122],[-8.6,-123],[-9.2,-111.6],[8.8,-108.2],[-9.6,-101],[8.6,-97.8],[9,-88.8],[-9.4,-79],[8.8,-80.8],[-9.2,-66.4],[10.2,-66.6]]
+export const lamps={wed:{x:8.6,d:-96.2,y:.95},farm:{x:7.9,d:-79.5,y:.95},birth:{x:-8.7,d:-78.1,y:.27}}
 
 export function springHollow(field,art){
   const kit=homestead(field,art,{seed:411})
@@ -73,8 +74,8 @@ export function springHollow(field,art){
   const gran=house({x:8.4,d:-122,w:7.2,l:5.6,yaw:west,room:true,sill:true,gap:1.7})
   const potter=house({x:8.8,d:-108.2,w:6.6,l:5.6,yaw:west,room:true,sill:true,gap:1.7})
   const wed=house({x:8.6,d:-97.8,w:6.4,l:5.4,yaw:west,room:true,sill:true,gap:1.7})
-  const dol=house({x:9,d:-86.8,w:6,l:5.2,yaw:west,room:true,sill:true,gap:1.7})
-  const farm=house({x:8.8,d:-74.8,w:6.6,l:5.4,yaw:west,room:true,sill:true,gap:1.7})
+  const dol=house({x:9,d:-88.8,w:6,l:5.2,yaw:west,room:true,sill:true,gap:1.7})
+  const farm=house({x:8.8,d:-80.8,w:6.6,l:5.4,yaw:west,room:true,sill:true,gap:1.7})
   // --- The other side. Dong-wook's, and the house with the rope across it ---
   for(const [x,d,w,yaw] of [[-8.6,-123,6.8,east],[-9.2,-111.6,7,east],[-9.6,-101,6.6,east],[-9.2,-66.4,6.8,east],[10.2,-66.6,6.4,west]]){
     house({x,d,w,l:5.4,yaw})
@@ -87,7 +88,7 @@ export function springHollow(field,art){
   }
 
   // Low walls you can see over, with a gap wherever somebody lives.
-  for(const [d1,d2] of [[-127,-123.6],[-120.4,-117],[-113,-110],[-105,-103],[-101.4,-99],[-79,-76.2]]) wall(2.9,d1,2.9,d2,1.05)
+  for(const [d1,d2] of [[-127,-123.6],[-120.4,-117],[-113,-110],[-105,-103],[-101.4,-99],[-85.4,-82.4],[-79.2,-72.4]]) wall(2.9,d1,2.9,d2,1.05)
   for(const [d1,d2] of [[-127,-124.6],[-121.4,-115],[-108.4,-103]]) wall(-3.2,d1,-3.2,d2,1.05)
   wall(-3.2,-84,-3.2,-80.4,1.05)
   wall(-3.2,-77.6,-3.2,-73.8,1.05)
@@ -132,13 +133,13 @@ export function springHollow(field,art){
 
   // --- Dol and his mother ---
   room(dol,{quilts:2,low:true})
-  for(let i=0;i<5;i++) shape('rock',4.6,.06,-84.7+i*.21,.13,.09,.11,0x8f897d,i)
+  for(let i=0;i<5;i++) shape('rock',4.6,.06,-86.7+i*.21,.13,.09,.11,0x8f897d,i)
 
   // --- The farmer. The only light in the village is his ---
   room(farm,{quilts:1})
   lampstand(lamps.farm)
-  coop(7.6,-79)
-  for(let i=0;i<9;i++) shape('stalk',7.6+.07*(i%3),.34+.09*(i%2),-72.1+i*.09,.1,.7,.08,tone.straw,i,.2,.4)
+  coop(7.6,-75.6)
+  for(let i=0;i<9;i++) shape('stalk',7.6+.07*(i%3),.34+.09*(i%2),-78.1+i*.09,.1,.7,.08,tone.straw,i,.2,.4)
 
   // --- The house with the rope across its gate ---
   room(birth,{quilts:4,low:true})
