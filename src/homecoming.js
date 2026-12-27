@@ -21,7 +21,7 @@ export const street={
   gate:point(0,13.2),
   father:point(1.55,14.1),
   basin:point(2.3,5.1),
-  tally:point(1.35,3.68),   // copied onto the new wall
+  tally:point(2.86,3.68),   // under the window, at the height of a small girl
   slate:point(25.2,23.44),  // the blackboard, behind the school
   writing:point(25.2,24.6),
   front:point(25.4,24.9)
@@ -153,44 +153,51 @@ export function homecoming(field,art){
   }
   field.hang()
   // Sun-deok was told to write her name anywhere, and lots.
-  const sundeok=[[2.62,1.35,62.42,.62],[-2.62,1.1,62.42,.5],[-3.32,.72,20.4,.5,Math.PI/2],[3.32,.7,24.3,.42,-Math.PI/2]].map(([x,y,d,w,yaw=Math.PI],i)=>{
-    const paint=panel(w,w*.55,x,y,d,yaw,(ctx,W,H)=>{
+  // On the round posts of the gate one letter goes under the other.
+  const post=.195
+  const sundeok=[[2.55,1.28,62,.27],[-2.55,1.02,62,.23],[-3.32,.72,20.4,.5,Math.PI/2],[3.32,.7,24.3,.42,-Math.PI/2]].map(([x,y,d,w,yaw],i)=>{
+    const round=yaw===undefined,h=round?w*2.05:w*.55
+    const paint=panel(w,h,x,y,d,yaw??Math.PI,(ctx,W,H)=>{
       ctx.strokeStyle='#efeee2d0'
-      write(ctx,'순덕',W*.05,H*.08,W*.42,{rng:random(i+3),weight:.07})
-    },360,scene,true)
+      write(ctx,'순덕',W*(round?.12:.05),H*(round?.04:.08),W*(round?.84:.42),{rng:random(i+3),weight:.07,down:round})
+    },round?640:360,scene,true)
     paint()
+    if(round) paint.mesh.geometry=new T.CylinderGeometry(post,post,h,8,1,true,-w/post/2,w/post)
     return paint.mesh
   })
   field.homework=on=>{for(const mesh of sundeok) mesh.visible=!!on}
   field.homework(false)
-  // Eun-ji’s marks. He drew every one of them again each time he plastered.
-  field.marks=panel(1.05,.62,tally.x,1.12,tally.d,Math.PI,(ctx,w,h,gone=0)=>{
+  const letters=scene.getObjectByName('firstLetters')
+  if(letters) letters.visible=false
+  // Eun-ji’s marks. He drew every one of them again each time he plastered,
+  // in charcoal, because chalk doesn’t show on a new wall. Six times five.
+  field.marks=panel(1.14,.31,tally.x,.53,3.664,Math.PI,(ctx,w,h,gone=0)=>{
     ctx.clearRect(0,0,w,h)
-    const rng=random(19)
+    const rng=random(19),step=w/6.1
     ctx.lineCap='round'
-    for(let i=0;i<31;i++){
-      const group=Math.floor(i/5),k=i%5
-      const x=w*(.07+(group%4)*.24),y=h*(.1+Math.floor(group/4)*.46)
-      const lean=(rng()-.5)*w*.012,a=[x+k*w*.034,y],b=[x+k*w*.034+lean,y+h*.33]
-      if(k===4) a[0]=x-w*.012,a[1]=y+h*.26,b[0]=x+w*.126,b[1]=y+h*.06
-      if(i>30-gone-1){
-        // The first one was rubbed out by hand, in another wall.
-        if(i<30){
-          ctx.fillStyle='#f3efe026'
+    for(let i=0;i<30;i++){
+      const group=Math.floor(i/5),k=i%5,x=step*(group+.22)+k*step*.17,y=h*(.13+.05*rng())
+      const [a,b]=k===4?[[x-step*.8,y+h*.55],[x+step*.02,y+h*.12]]:[[x,y],[x+(rng()-.5)*step*.06,y+h*.68]]
+      if(i>=30-gone){
+        // Rubbed out by hand, and a hand leaves something behind.
+        ctx.fillStyle='#4a3c3518'
+        for(let n=0;n<5;n++){
           ctx.beginPath()
-          ctx.ellipse(x+k*w*.034,y+h*.16,w*.035,h*.19,0,0,7)
+          ctx.ellipse((a[0]+b[0])/2+(n-2)*step*.05,(a[1]+b[1])/2+(rng()-.5)*h*.08,step*(.42-.05*n),h*.13,-.35,0,7)
           ctx.fill()
         }
         continue
       }
-      ctx.strokeStyle='#f4f2e6e6'
-      ctx.lineWidth=h*.022*(.8+.5*rng())
-      ctx.beginPath()
-      ctx.moveTo(...a)
-      ctx.lineTo(...b)
-      ctx.stroke()
+      ctx.strokeStyle='#2b221fb8'
+      for(let pass=0;pass<2;pass++){
+        ctx.lineWidth=h*(.042-.014*pass)*(.85+.3*rng())
+        ctx.beginPath()
+        ctx.moveTo(a[0]+(rng()-.5)*3,a[1])
+        ctx.lineTo(b[0]+(rng()-.5)*3,b[1])
+        ctx.stroke()
+      }
     }
-  },560,scene,true)
+  },620,scene,true)
   field.marks()
   // Dol-i’s kite. It has been up every evening since 1919.
   const kite=new T.Group()

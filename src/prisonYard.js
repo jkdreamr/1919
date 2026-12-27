@@ -1,5 +1,6 @@
 import {point} from './field.js'
 import {place} from './objects.js'
+import {plant} from './prisonNight.js'
 
 // Everything north of the corridor door: a lit guardroom on the west, a dark
 // wash-house on the east, and the yard both of them open on to. The same plan
@@ -18,7 +19,7 @@ export const doors={
   sluice:{id:'sluice',kind:'gate',x:16,d:63,w:.24,l:1.5,hp:Infinity,state:'barred',look:'grate'}
 }
 
-const brick=0x7f786e,stone=0x8d877b,beam=0x4a3327,wood=0x6d4a35,soil=0x4b4138
+const brick=0x7f786e,stone=0x8d877b,beam=0x4a3327,wood=0x6d4a35
 
 export function prisonYard(field,art){
   const shape=(...args)=>art?.shape(...args)
@@ -84,7 +85,7 @@ export function prisonYard(field,art){
     shape('box',x,.815,d,.62,.02,l-.26,0x1e2a2e)
     for(const side of [-1,1]) shape('timber',x,.03,d+side*l*.42,.94,.08,.18,beam)
   }
-  for(const [x,d] of [[3,43.7],[4.4,42],[6.1,42.6]]){
+  for(const [x,d] of [[3,43.7],[4.4,42],[6.4,42.6]]){
     field.block(x,d,1.5,.1,1.95,false,'cloth')
     shape('linen',x,1.12,d,1.5,1.64,.03,0xa7a294)
     shape('pole',x,1.98,d,.035,1.9,.035,beam,0,0,Math.PI/2)
@@ -93,13 +94,6 @@ export function prisonYard(field,art){
   shape('pottery',6.75,0,38,.62,.7,.62,0x51443a)
 
   // --- The yard -----------------------------------------------------------
-  shape('box',0,-.06,60,46,.1,44,soil)
-  for(let i=0;i<46;i++){
-    const x=-15+(i*7.31)%30,d=46+(i*5.77)%25
-    shape('granite',x,-.02,d,.3+(i%5)*.09,.05,.24+(i%3)*.12,0x6b6459,i)
-  }
-  // A worn path from the guardroom to the gate, and wheel ruts at the gate.
-  for(let i=0;i<13;i++) shape('granite',-4+i*.31,-.03,46.3+i*2,1.1,.05,1.5,0x5b5349,.15*i)
   wall(-16,58.6,.4,27,3.4,'brick',brick)
   pierced('d',16,45.1,72,63,1.5,.4,3.4)
   wall(-8.8,72,14.4,.4,3.4,'brick',brick)
@@ -128,7 +122,7 @@ export function prisonYard(field,art){
   shape('box',7.4,1.96,49.4,3.7,.12,2.7,0x34373a)
   for(let i=0;i<14;i++) shape('granite',5.2+(i*.37)%1.1,.08,48.6+(i*.53)%1.9,.34,.26,.3,0x17181a,i,i*.7)
   field.block(0,54.4,.9,.9,1.1,false,'metal')
-  shape('granite',0,.12,54.4,1.6,.24,1.6,0x77736b)
+  shape('pole',0,.08,54.4,1.6,.2,1.6,0x8b867c)
   shape('pole',0,.72,54.4,.2,1.1,.2,0x2e3131)
   shape('pole',.32,1.16,54.4,.06,.8,.06,0x2e3131,0,0,-1.1)
   crates(-12.4,63.2)
@@ -153,12 +147,7 @@ export function prisonYard(field,art){
   }
 
   // --- Outside: a ditch road under bare trees ------------------------------
-  shape('box',0,-.05,84,70,.09,24,0x37332c)
-  shape('box',21,-.05,60,10,.09,30,0x37332c)
-  for(const [x,d] of [[-9,80],[-3,88],[5,91],[13,82],[19.4,72],[19.8,58],[-14,86],[17,90]]){
-    field.block(x,d,.5,.5,5,false,'wood')
-    shape('bark',x,0,d,1.2,1.25+.2*Math.sin(x),1.2,0x3a322b,x)
-  }
+  plant(field,art)
   for(const [x,d] of [[2,83],[-6,84.5],[11,86.5]]) stack(x,d,2.4,.9,.8)
   return field
 

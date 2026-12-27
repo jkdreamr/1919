@@ -552,6 +552,9 @@ main.map{padding:3vh 3vw;justify-content:center;background:#0e0f0eeb}
   #spoken{line-height:1.45}
   #speaker{font-size:21px}
 }
+@media(max-height:560px){
+  #hud{padding-top:51vh}
+}
 @media(max-width:740px){
   #objective{padding:.5em .8em;font-size:14px;background:none}
   #task{font-size:18px}

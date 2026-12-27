@@ -12,6 +12,7 @@ import {chest} from './company.js'
 import {campBeat,campActing} from './acting.js'
 import {build,alarmBell,sidearm} from './world.js'
 import {packetHook} from './prisonYard.js'
+import {PrisonFire} from './prisonNight.js'
 import {PropArt,lightLamps} from './propArt.js'
 import {Season} from './season.js'
 import {actor,distantActor,hands,keepsake,flagCloth,droppedPistol,uploadCastTextures} from './cast.js'
@@ -476,6 +477,7 @@ export class View {
       this.packet.rotation.z=.06
       this.scene.add(this.packet)
     }else this.sidearm=this.packet=null
+    this.prisonFire=index===2?new PrisonFire(this.scene,this.art):null
     this.pouch=this.pouchGlow=this.bury=null
     if(index===3){
       this.pouch=keepsake()
@@ -1640,7 +1642,7 @@ export class View {
     const wanted=game.held && (game.held.kind??game.held)
     if(wanted) kind=holdOf(wanted)?game.kind:wanted
     else if(game.signalTime && !game.canWhistle) kind=game.front.prop
-    else if(game.helpTime) kind=game.action?.hands??(game.bonus?.bell?'answer':'aid')
+    else if(game.helpTime) kind=game.action?.hands==='none'?game.kind:game.action?.hands??(game.bonus?.bell?'answer':'aid')
     else if(game.clock-(game.ops?.knuckle??-9)<1.2) kind='answer'
     else if(game.ops?.hands && !kind) kind=game.ops.hands
     else if(meal) kind='meal'
@@ -2107,6 +2109,7 @@ export class View {
     this.bell?.(game,c)
     if(this.sidearm){
       this.sidearm.visible=!game.kind && !game.tags?.guard?.hp && game.statementAt==null
+      this.prisonFire.update(game,dt)
       this.packet.visible=game.statementAt==null && !game.ops?.facts.packet
       lightLamps(this.art.lamps,game)
     }

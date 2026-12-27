@@ -2,7 +2,7 @@
 // expressions and the variation between seeds are deltas.
 async function load(){
   if(typeof document==='undefined') return null
-  const response=await fetch('/heads.bin?v=4')
+  const response=await fetch('/heads.bin?v=5')
   if(!response.ok) throw Error('Missing head models')
   const buffer=await response.arrayBuffer()
   const length=new DataView(buffer).getUint32(0,true)
@@ -132,19 +132,19 @@ export function drawnBack({hairline,radius}){
     return [r*x,150+r*y,r*z]
   }
   // Along the forehead, down the temple, behind the top of the ear and low to the nape.
-  const edge=[[0,0],[.45,0],[.8,0],[.98,.05],[1.14,.12],[1.36,.01],[1.6,-.03],[1.9,-.16],[2.3,-.34],[PI-.2,-.42]]
+  const edge=[[0,0],[.3,0],[.55,0],[.8,0],[.96,0],[1.1,.02],[1.34,-.08],[1.6,-.1],[1.86,-.38],[2.1,-.64],[PI-.2,-.77]]
   const front=t=>{
     const k=Math.min(edge.length-1.001,t*(edge.length-1)),i=Math.floor(k),s=k-i
-    const el=j=>j<4?hairline(edge[j][0])+edge[j][1]-.03:edge[j][1]
+    const el=j=>j<5?hairline(edge[j][0])+edge[j][1]-.02:edge[j][1]
     return way(mix(edge[i][0],edge[i+1][0],s),mix(el(i),el(i+1),s))
   }
   const strips=[]
   for(const side of [-1,1]) strips.push({cols:16,rows:20,flip:side<0,sample:(s,t)=>{
     const from=front(t),to=way(PI-.05,mix(PI-1.42,-.12,t**.85))
-    const [x,y,z]=at(from,to,s**.9,(.2+4.4*ramp(s,0,.2))*(.12+.88*ramp(t,0,.1))+.5*sin(s*21+t*3)*ramp(s,.1,.3))
+    const [x,y,z]=at(from,to,s**.9,(.3+7*ramp(s,0,.3))*(.2+.8*ramp(t,0,.26))+.5*sin(s*21+t*3)*ramp(s,.1,.3))
     // A comb leaves the parting sharp. The edge over the forehead is ragged.
     // Oil lies in the hollow of the parting and where the strands gather.
-    return [side*Math.max(1.1*ramp(1-t,.9,1),x),y,z,side*s*.94,Math.max(.001,Math.min(t*4,.22+.78*t,s*1.1)),1.05+.3*ramp(t,0,.12)-.25*ramp(t,.8,1)]
+    return [side*Math.max(1.1*ramp(1-t,.9,1),x),y,z,side*s*.94,Math.max(.001,Math.min(t*4,.22+.78*t,s*1.7)),1.05+.3*ramp(t,0,.24)-.25*ramp(t,.8,1)]
   }})
   strips.push({cols:18,rows:6,sample:(s,t)=>{
     const az=mix(1.8,tau-1.8,s),el=hairline(az>PI?az-tau:az)-.02
@@ -158,7 +158,8 @@ export function strayHairs({hairline,point},skirt){
   return [
     {cols:42,rows:3,sample:(s,t)=>{
       const az=mix(-1.1,1.1,s),lean=skirt?.1*Math.sign(az)*ramp(Math.abs(az),0,.4):.03
-      return [...point(az+lean*t,hairline(az)-.05+.13*t+.012*sin(az*31),mix(.3,skirt?2.6:4,t)),s*.48,1-.98*t,.8]
+      // Under oiled hair they lie flat. Lifted, they would end it in a hem.
+      return [...point(az+lean*t,hairline(az)-.05+(skirt?.08:.13)*t+.012*sin(az*31),mix(.3,skirt?.7:4,t)),s*.48,1-.98*t,skirt?1:.8]
     }},
     ...[-1,1].map(side=>({cols:7,rows:6,sample:(s,t)=>{
       // The sideburn ends level with the middle of the ear.

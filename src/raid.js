@@ -847,11 +847,13 @@ export class Raid extends Battle {
     summon(this,this.unit(unit),to,{at})
   }
   // It takes them a while to come down off the pass. That is the time there is
-  // to bandage somebody, fill a magazine and get behind a wall.
+  // to bandage somebody, fill a magazine and get behind a wall. Nobody waits
+  // it out once all of that is done.
   retreatStep(dt){
     const {tail,mentor,column}=this
     if(!mentor){
-      tail.quiet=(tail.quiet??lull)-dt
+      const ready=this.ammo.long===6 && !this.reload && !this.people.some(a=>a.downed && a.side>0)
+      tail.quiet=(tail.quiet??lull)-dt*(ready && lull-(tail.quiet??lull)>7?3:1)
       if(tail.quiet>0) return
       this.callRearGuard()
       return this.mark()

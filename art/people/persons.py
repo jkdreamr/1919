@@ -22,7 +22,7 @@ CHILD = {CALM: .2, CORNERS: .55, 'eyes/l-eye-epicanthus-in': .6, 'eyes/l-eye-eye
 # Drawn hair by hair: how deep the brow is in millimetres, how far its middle
 # rises over its ends, how much lower the tail is than the head, how dense.
 BROWS = dict(plain=(7., 1.6, 1., .8), heavy=(9., 1.2, .6, 1.), flat=(7.5, .4, .4, .9), arched=(6.5, 2.8, 2., .8),
-             woman=(5., 1.8, .7, .72), soft=(4.6, 2.2, .3, .62), thin=(4., 2., 1.3, .55), child=(4.6, 1.8, .2, .46), old=(7., 1.4, 2.6, .4))
+             woman=(7., 1.8, .7, 1.1), soft=(6.4, 2.2, .3, 1.), thin=(6., 2., 1.3, 1.), child=(5.4, 1.8, .2, .8), old=(7., 1.4, 2.6, .7))
 
 
 def person(name, sex, age, brow='plain', tone=(1, 1, 1), hairline=.72, marks=0., lips=1., line=1., **kw):

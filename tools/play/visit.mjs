@@ -56,6 +56,9 @@ export class Visit extends Pilot {
     plan.go=ops && step.live && !ops.goal?null:goal
     // Stand at the thing and look at it, the way anyone reads a prompt.
     if(ops?.goal) plan.face=ops.flat?{...goal,y:.6}:goal
+    // Standing where he was sent, he looks at whoever is talking, not at his feet.
+    const voice=ops?.goal && !game.action && distance(p,goal)<2 && game.queue[0] && ops.voice?.(game.queue[0].split('|')[0])
+    if(voice && voice!==p && distance(p,voice)<9) plan.face={x:voice.x,d:voice.d}
     if(ops?.mark && step.live && distance(p,ops.mark)<16 && game.field.visible(p,short(p,ops.mark),p.y,.5)) Object.assign(plan,{go:null,shoot:game.wait>0||game.queue.length&&!this.hurry?null:ops.mark})
     // A chore at a time, the nearest first, as somebody would who looks round.
     const chore=!this.sloppy && ops?.todo?.length && ops.todo.reduce((a,b)=>distance(a,p)<distance(b,p)?a:b)
