@@ -129,6 +129,8 @@ export function unload(ops,x,d){
   game.stowed=null
 }
 export const idle=ops=>!ops.game.queue.length
+// The last line may still be sounding.
+export const closing=ops=>ops.game.queue.length<2
 export const within=(ops,at,r)=>distance(ops.p,at)<r
 // Where something is, as he would say it: ahead, behind him, to the left.
 export function whereabouts(p,at){

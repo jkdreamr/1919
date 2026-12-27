@@ -464,7 +464,7 @@ export class NoodleArt extends SetArt {
     // Dough: a fat roll that gets long, then a row of cuts, then nests.
     const pull=k?.roll?1:clamp(kitchen?.stretching??0,0,1)
     show(this.dust,open && f.lit)
-    const kneads=open && f.lit && k && (k.cut<3 || k.roll)
+    const kneads=open && f.lit && k && (k.cut<(kitchen?.ahead??3) || k.roll)
     if(c) this.dust.position.set(...spot('board',-.026)),this.dust.scale.set(.235,1,.3)
     if(show(this.dough,kneads)){
       const long=.09+.17*pull-(k.roll?k.cuts*.055:0),fat=1.25-.62*pull

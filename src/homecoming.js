@@ -234,7 +234,7 @@ export function homecoming(field,art){
   }
   field.fly()
   // Set by Ok-bun, letter by letter. One of them is lying on its side.
-  const print=panel(sheet.w,sheet.h,board.x,sheet.y,board.d+.012,Math.PI,(ctx,w,h,names=[],flipped)=>{
+  const print=panel(sheet.w,sheet.h,board.x,sheet.y,board.d+.012,Math.PI,(ctx,w,h,names=[],flipped,loose)=>{
     paper(ctx,w,h)
     const rng=random(77),unit=w/sheet.w
     ctx.strokeStyle='#241c18'
@@ -249,6 +249,17 @@ export function homecoming(field,art){
       type(ctx,letter,size,.75+.25*rng())
       ctx.restore()
     }))
+    if(!loose) return
+    // One corner of the sheet has come away from the paste and curls.
+    const fold=(tone,...points)=>{
+      ctx.fillStyle=tone
+      ctx.beginPath()
+      for(const [x,y] of points) ctx.lineTo(x*unit,h-y*unit)
+      ctx.fill()
+    }
+    fold('#3d2c1f',[0,0],[.25,0],[0,.21])
+    fold('#0000002e',[.29,0],[0,.24],[.17,.17])
+    fold('#cbbd9d',[.25,0],[0,.21],[.15,.16])
   },900)
   print()
   field.print=print

@@ -320,7 +320,9 @@ const yard={
     }
     const calmGate=!gateman?.hp || !gateman.calm || distance(gateman,gate)>12
     const goal=open.length?(open.includes(gate)?point(0,73.6):point(17.4,63)):facts.called||calmGate?point(0,71):point(15.2,63)
-    if(outside(p)) ops.aim(left.length?null:point(6,85),'Trees','Wait for the others','They are coming through the wall')
+    // He turns round for them, and there is the roof burning.
+    if(outside(p)) ops.aim(!left.length?point(6,85):ops.passable('gate')?point(0,72):point(16,63),left.length?'The others':'Trees',
+      left.length?'Cover them until they are through':'Get to the trees',left.length?'They are coming through the wall':'')
     else ops.aim(goal,goal.x>10?'Drain grating':'Main gate',together.length?'Get everyone over to the other side of the wall':'Get out of the yard',
       ops.tension?'They have seen you · Get to a way out':
         light(ops,p)>.45?'You are in the light · Shoot the lamp or stay low':'Gate ahead, watched · Old drain in the east wall, slow and dark')

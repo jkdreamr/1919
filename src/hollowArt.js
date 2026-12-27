@@ -370,12 +370,12 @@ export class HollowArt{
     }
     // A lid in the straw, then a shoulder, then forty years of weight.
     const dug=facts.dug??0
-    this.jarY=ease(this.jarY??-.52,-.52+.13*dug,dt,3)
+    this.jarY=ease(this.jarY??-.52,-.52+.078*dug,dt,3)
     this.jar.visible=!facts.jarUp
     this.jar.position.set(hollow.jar.x,this.jarY,-hollow.jar.d)
     this.hole.visible=this.heap.visible=dug>0
-    this.hole.scale.setScalar(.72+.14*dug)
-    this.heap.scale.set(1,.4+.3*dug,1)
+    this.hole.scale.setScalar(.72+.084*dug)
+    this.heap.scale.set(1,.4+.18*dug,1)
     // He ran out of hands.
     const lee=ops.who('lee')
     const under=this.body(lee)
@@ -450,7 +450,7 @@ export class HollowArt{
   }
   drawStrings(game,facts){
     const {ops,p,clock:t}=game,since=t-(facts.tug??-9)
-    this.toe.visible=!facts.potter
+    this.toe.visible=!facts.string
     this.toe.position.y=1.24-(since>0&&since<.6?.12*sin(since/.6*PI):0)
     // From wrist to wrist, slack enough to walk in.
     const {file}=ops

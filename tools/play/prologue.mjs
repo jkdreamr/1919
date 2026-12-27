@@ -46,6 +46,11 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     else Object.assign(plan,{go:null})
     return {special:true}
   }
+  if(event==='class' && facts.class===2 && facts.spelt<2){
+    plan.run=true
+    visit(${JSON.stringify(letters)}.find(at=>at.letter===['ㅅ','ㄴ'][facts.spelt]),.8)
+    return {special:true}
+  }
   if(event==='class' && facts.class===3) return visit(goal,.2),{special:!!goal}
   if(event==='class' && facts.class===5){
     if(pick.kite) visit(${JSON.stringify(tree)},1.4),grip('kite')

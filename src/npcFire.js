@@ -75,6 +75,7 @@ function aim(game,a,sight,range,calibration){
   else{
     const rested=m.cover?m.settled:a.guardPoint && distance(a,a.guardPoint)<.8
     deviation*=(game.ordered===b || a.command?.target===b?.62:.28+.0103*range)*(rested?.75:1)
+    deviation*=(a.side<0?game.scatter:game.drill)??1
   }
   let side=lateral+deviation*(m.roll()-m.roll())
   // The round that opens a fight goes past his ear. It is meant to be heard.

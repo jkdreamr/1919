@@ -4,7 +4,7 @@ import {write} from './hangul.js'
 import {deck,streamX,waterHeight} from './relief.js'
 import {climate} from './nature.js'
 import {bedside} from './coat.js'
-import {cairn,extra,pegs,ropes,scratch} from './mountainPlaces.js'
+import {cairn,extra,ropes,scratch} from './mountainPlaces.js'
 import {propMesh,Shape} from './props.js'
 
 // The large things of the valley that people build, fell, carry and drop.
@@ -197,6 +197,7 @@ export class MountainStage{
   // Rope over the leaves from the knoll to each trap, and the stones they
   // whitened with flour to know when to pull.
   lines(){
+    const [{pegs},{pegs:east}]=ropes
     const run=points=>{
       const list=[]
       for(let i=1;i<points.length;i++){
@@ -208,13 +209,13 @@ export class MountainStage{
       }
       return this.add(new Shape().rope(list,.017,0xb8955f,false,.09),this.plain)
     }
-    this.rope={pine:run([[pegs.x+.2,pegs.d-.3],[-7.4,121],[-6.9,115],[-6.2,112.4]]),logs:run([[pegs.x+.5,pegs.d-.1],[-3,126],[1,124.4],[2.4,123.2]])}
+    this.rope={pine:run([[pegs.x+.2,pegs.d-.3],[-7.4,121],[-6.9,115],[-6.2,112.4]]),logs:run([[east.x-.2,east.d-.3],[5.2,125.2],[4.2,124],[3.4,123.3]])}
     this.stones=ropes.map(({stone})=>{
       const mesh=this.add(new Shape().ball(.21,.13,.17,(x,y)=>y>.02?0xf4f0e4:0xbdb5a4),this.plain)
       mesh.position.set(stone.x,this.ground(stone.x,stone.d)+.05,-stone.d)
       return mesh
     })
-    this.pegs=[-.22,.22].map(x=>{
+    this.pegs=[[-.22,pegs],[.22,pegs],[-.22,east],[.22,east]].map(([x,pegs])=>{
       const mesh=this.add(new Shape().rod([0,-.2,0],[0,.42,0],.035,bark[1],.03,7),this.rough)
       mesh.position.set(pegs.x+x,this.ground(pegs.x+x,pegs.d-.4),-(pegs.d-.4))
       return mesh
@@ -227,7 +228,7 @@ export class MountainStage{
       this.rope[id].visible=here && jobs.includes(id) && game.things[id].state==='absent'
       this.stones[i].visible=here && jobs.includes(id)
     })
-    for(const mesh of this.pegs) mesh.visible=here && jobs.some(job=>job!=='bank')
+    this.pegs.forEach((mesh,i)=>{mesh.visible=here && jobs.includes(i<2?'pine':'logs')})
   }
 
   // The middle of the crossing rests on one wedge. Until it goes, the planks

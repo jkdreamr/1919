@@ -48,7 +48,10 @@ export const pencil={
       ops.save()
     }
     if(!facts.laid){
-      ops.aim(point(8.2,37.6),'','Wait','')
+      // A deaf man with a cloth is part of the furniture.
+      const desktop=point(desk.x-.2,desk.d-.5),alone=(facts.cue?.ox??0)>12
+      ops.aim(alone?point(8.2,37.6):desktop,'',alone?'Wait':'Look busy','')
+      if(!alone && ops.offer('wipe',desktop,'Wipe the table',{time:2.6,reach:3,front:.1,height:1,hands:'wipe'})) game.emit('cloth',desktop)
       if(!play(ops,'ox',dt,[
         [X('……熱い。うまい。','…Hot. Good.')],
         1.6,
@@ -107,7 +110,10 @@ export const pencil={
       ops=>there(ops,'taesik') && (wait(ops,'taesik',8.35,36.1),true),
       1.4,
       [T('…내 연필이다.','…That’s my pencil.')],
-      .7,
+      ops=>{
+        ops.aim(him,'Tae-sik','','')
+        return !!ops.offer('pencil',him,'Give it back',{time:.7,reach:3.4,front:-.2,height:1.2,hands:'assist'}) || ops.elapsed('pencil',dt)>9
+      },
       ()=>{facts.ear=0;him.pose='hold';him.holding='pencil'},
       ()=>{him.still={x:8.35,d:36.1,yaw:2.4}},
       1.4,
@@ -372,6 +378,9 @@ export const hill={
     const says=speaking(ops),last=facts.cue?.last??0
     ops.regard=last>=5 && last<8?{...point(3,32),y:1}:says===lee || says===ops.who('mentor')?face(says):facts.pocketed?{...point(6,60),y:0}:pile
     if(!facts.tallied){
+      // He has the books in his head. Somebody else has the coins.
+      if(ops.active && ops.holding==='tally' && Math.floor(ops.held/.55)!==Math.floor((ops.held-dt)/.55)) game.emit('coin',pile)
+      if(ops.offer('tally',pile,'Count the coins',{time:2.3,reach:2.4,front:-1,height:.3,hands:'lay'})) facts.coins=(facts.coins??0)+1
       if(!play(ops,'books',dt,[
         1.2,
         [D('자. 장부.','Right. The books.'),J('장부가 어디—','Where are the—'),D('여기.','In here.')],
@@ -392,7 +401,13 @@ export const hill={
         [S('짚신은 다 팔았다. 육십 전.','I sold all my shoes. Sixty jeon.'),D('……','……'),D('아저씨는 빠지세요.','You stay out of this.')],
         [D('일곱은 네 거. 일곱은 내 거.','Seven for you. Seven for me.')],
         ()=>{game.emit('coin',pile)}
-      ])) return false
+      ])){
+        // Perhaps it is more the second time.
+        if(ops.offer('recount',pile,'Count them again',{time:2.3,reach:2.4,front:-1,height:.3,hands:'lay'})) game.emit('coin',pile)
+        return false
+      }
+      // A finger still counting is not a hand giving it away.
+      if(ops.holding==='recount') ops.spent=true
       ops.aim({...pile,y:.1},'','Seven of them are yours','')
       ops.goal=null
       ops.regard=pile
@@ -405,7 +420,8 @@ export const hill={
       if(!play(ops,'keep',dt,[
         [J('네가 맡아 둬. 돈은 네가 세잖아.','You hold on to it. You count the money.'),D('…그럼 이건 가게 돈이다. 내 돈 아니고.','…Then it’s the shop’s. Not mine.')],
         [D('전쟁이 문을 닫으면, 우리가 문을 열자.','When the war shuts up shop, we’ll open ours.')],
-        1.2
+        1.2,
+        [S('손이 놀면 이거나 꼬아라. 신발이 다 나갔다.','If your hands are free, twist this for me. I’m out of shoes.')]
       ])) return false
       facts.pocketed=1
       game.deeds.add('takings')
@@ -413,6 +429,10 @@ export const hill={
       game.emit('coin',lee)
       ops.save()
     }
+    // Straw for tomorrow’s shoes. His hands are the last thing anybody looks at today.
+    const straw=point(8.62,97.95)
+    ops.prop('straw','armful',straw.x,straw.d,{y:.03,yaw:.7})
+    ops.offer('twist',straw,'Twist the straw',{time:3.4,reach:2.6,front:-1,height:.3,hands:'twist'})
     const clerk=ops.who('taesik')
     if(!facts.taken && (facts.cue?.last??0)>=4 && !facts.fetch) facts.fetch=1,goes(ops,'taesik',[[3.2,37.2],[1,32.4],[2.4,32.7]],2.4)
     if(facts.fetch===1 && there(ops,'taesik')) facts.fetch=2,facts.taken=1,goes(ops,'taesik',[[1,33.4],[3.2,37.2],[4,39.95],[7.4,39.95]],1.9)

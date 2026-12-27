@@ -5,7 +5,7 @@ import {look,raise,settle} from './sentries.js'
 import {Lesson} from './lesson.js'
 import {hold as takePost,tags as riflemen} from './riflemen.js'
 import {falls,goDown} from './wounded.js'
-import {carry,deed,has,idle,light,names,only,rest,say,settleAs,unload,walk,went,whereabouts,within} from './willowCast.js'
+import {carry,closing,deed,has,idle,light,names,only,rest,say,settleAs,unload,walk,went,whereabouts,within} from './willowCast.js'
 
 // The river half of the last chapter. One rope, one family at a time, and
 // then the only time in the game that he turns round and goes back.
@@ -1001,7 +1001,7 @@ const hearth={
     const teacher=ops.who('teacher')
     if(!facts.wrote){
       ops.aim(teacher,'The schoolmaster','Write down who didn’t come','')
-      if(idle(ops) && ops.offer('write',teacher,'Take the roster and write his name',{time:2.4,reach:2.6,height:.8,hands:'papers'})){
+      if(closing(ops) && ops.offer('write',teacher,'Take the roster and write his name',{time:2.4,reach:2.6,height:.8,hands:'papers'})){
         facts.wrote=1
         game.held='roster'
         game.emit('chalk')
@@ -1012,7 +1012,14 @@ const hearth={
       }
       return false
     }
-    if(!idle(ops)) return false
+    // Somebody has to keep the fire going while people talk.
+    const n=facts.branches??0,far=!!facts.sat
+    if(n<(far?6:2) && !(ops.clock-ops.fed<3.5) && !idle(ops) && !game.lesson && (far || distance(p,fire)<3.4) && ops.offer('branch'+n,fire,'Put a branch on the fire',{time:1.6,reach:4.6,front:far?-1:.2,height:.4,cost:2,hands:'fence'})){
+      facts.branches=n+1
+      ops.fed=ops.clock
+      game.emit('wood',fire)
+    }
+    if(facts.ate?!idle(ops):!closing(ops)) return false
     if(!facts.ate){
       game.held=null
       if(ops.once('rice2',[facts.riceLost?R('강이 반 먹었어. 나머진 드셔.','The river had half. You have the rest.'):R('댁들 쌀이라니까. 다 먹어요.','I told you, it’s your rice. Eat up.'),
@@ -1042,14 +1049,15 @@ const hearth={
         // A quarter from the spring, and the quarter he kept.
         ...deed(ops,'chalkShared') && ops.who('buni')?.hp?[U('이것도 써요. 붙이면 도로 반이에요.','Use mine too. Put them together and it’s half a stick again.')]:[],
         J('분필이 반 토막 남았네. 네 이름부터 써 볼까?','Half a stick of chalk left. Shall we start with your name?'),
-        C('미나예요. 제 이름은 미나예요.','Mi-na. My name’s Mi-na.'),
-        J('이건 입. 이건 선 사람. 이건 앉은 사람.','This is a mouth. A man standing. A man sitting down.'),
-        C('앉아서 뭐 해요?','What’s he doing down there?'),J('…쉬어.','…Resting.')])
+        C('미나예요. 제 이름은 미나예요.','Mi-na. My name’s Mi-na.')])
       return false
     }
     if(!facts.lesson){
       facts.lesson=1
       game.lesson=new Lesson(true)
+      // He says what each stroke is while they draw it.
+      ops.talk([J('이건 입. 이건 선 사람. 이건 앉은 사람.','This is a mouth. A man standing. A man sitting down.'),
+        C('앉아서 뭐 해요?','What’s he doing down there?'),J('…쉬어.','…Resting.')])
       return false
     }
     if(game.lesson) return false
