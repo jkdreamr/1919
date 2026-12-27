@@ -294,6 +294,8 @@ export function animalMotion(index,rigs){
     herd(game,t,dt,quality,rigs)
     if(!tile) return
     const {p,field}=game
+    // Hens roost at dusk. Only the dogs are up.
+    const dark=game.ops?.facts.hour==='night'
     const people=[p,...game.people,...game.locals].filter(a=>a===p||a.hp&&!a.hidden)
       .map(person=>track(history,person,dt))
     // Short substeps keep the sweep smaller than even a chicken's radius.
@@ -312,9 +314,10 @@ export function animalMotion(index,rigs){
             b.d=b.endD-b.vd*remaining
           }
         }
-        for(const a of flock) if(a.fellAt==null) roam(a,flock,people,game,t,dt/steps)
+        for(const a of flock) if(a.fellAt==null && (a.dog || !dark)) roam(a,flock,people,game,t,dt/steps)
       }
       for(const a of flock){
+        if(dark && !a.dog) continue
         const range=distance(p,a)
         const detailRange=quality===0?4:quality===1?7:10
         a.near=range<detailRange+(a.near?.45:0)

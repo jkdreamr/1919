@@ -310,7 +310,7 @@ export class Hearing {
       if(loud>.05) sound.loop('fire',at,pan,.55*loud)
     }
     const {facts}=game.ops??{}
-    sound.hour=facts?.dawn?'dawn':facts?.night?'night':undefined
+    sound.hour=facts?.dawn||facts?.hour==='dawn'?'dawn':facts?.night||facts?.hour==='night'?'night':undefined
     sound.track?.(a=>{
       const at=place(p,a)
       return [at.pan,level('call',at.metres)]

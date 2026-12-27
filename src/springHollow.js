@@ -209,7 +209,7 @@ const wake={
     Object.assign(ops.who('lee'),point(-1.3,-128.4))
     // What stands on the ridge, and what they have come to do about it.
     ops.talk([D('열한 집이다. 다 잔다.','Eleven houses. All asleep.'),J('종을 치면 한 번에 깨는데요.','One bell would wake them all.'),
-      D('저기도 깨지. …능선 봐.','It would wake them too. …Look up at the ridge.')])
+      D('저기도 깨지. …능선 봐.','And the soldiers. …Look up at the ridge.')])
   },
   resume(ops){
     sling(ops)

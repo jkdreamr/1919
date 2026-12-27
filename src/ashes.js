@@ -159,8 +159,8 @@ const shop={
         if(time-dt<.2 || Math.floor(time/.8)!==Math.floor((time-dt)/.8)) game.emit('brush',counter.ledger)
         return facts.mine>2
       },
-      [J('‘미자’. …언제 배우셨어요?','“Mi-ja.” …When did you learn that?'),
-        Mi('분필값 대신 받았다. 한 번 쓰니까 손이 안 잊더라.','From you. You paid for the chalk with it. I wrote it once and my hand won’t forget.'),
+      [J('‘미자’. …안 잊으셨네요.','“Mi-ja.” …You haven’t forgotten.'),
+        Mi('분필값 대신 받았다. 한 번 쓰니까 손이 안 잊더라.','It’s what I took for the chalk. I wrote it once, and now my hand won’t forget.'),
         Mi('그럼 이것도 읽어 봐. 순사 책 맨 위에 있던 글자야. 모양만 베꼈어.','Read me this one, then. It was at the top of the policeman’s book. I only copied the shape.')],
       ()=>{
         if(!quiet(ops)) return false
