@@ -899,6 +899,21 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
       voice.tone(1145*pitch,.47,.064,.002,1142)
       voice.tone(1760*pitch,.32,.038,.002)
       break
+    case 'tap':
+      // Knuckles on a plastered wall, heard with the ear against it.
+      voice.noise(720 * pitch, 1.5, 0.05, 0.34, 0.002)
+      voice.tone(196 * pitch, 0.13, 0.3, 0.002, 151)
+      voice.tone(402 * pitch, 0.07, 0.1, 0.002, 371)
+      break
+    case 'brush':
+      voice.noise(2350 * pitch, 1.4, 0.34, 0.1, 0.05)
+      voice.noise(4600 * pitch, 2.2, 0.26, 0.05, 0.08, 0.03)
+      break
+    case 'slosh':
+      voice.noise(540 * pitch, 0.9, 0.34, 0.24, 0.09)
+      voice.noise(1450 * pitch, 1.3, 0.24, 0.13, 0.06, 0.07)
+      voice.noise(range(2100, 3300), 2.6, 0.07, 0.07, 0.004, range(0.14, 0.32))
+      break
     case 'door':
       latch(voice, 0, 315, 0.38)
       voice.tone(285 * pitch, 0.57, 0.063, 0.14, 391, 0.063, mix.bank.bow, 63)
@@ -922,8 +937,10 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
       }
       break
     case 'namil':
-      // Two short, one long, through the teeth.
-      for(const [at,seconds,from,to] of [[0,.13,1480,1600],[.25,.13,1480,1600],[.52,.85,1620,1330]]){
+    case 'namilShort':
+    case 'namilCall':
+      // Two short, one long, through the teeth. Two alone mean stay away.
+      for(const [at,seconds,from,to] of [[0,.13,1480,1600],[.25,.13,1480,1600],[.52,.85,1620,1330]].slice(name==='namilCall'?2:0,name==='namilShort'?2:3)){
         voice.tone(from,seconds,.2,.02,to,at,'sine',9)
         voice.noise(from,9,seconds*.8,.03,.02,at)
       }
@@ -1483,7 +1500,7 @@ export class Sound {
     }
     // Reserve room for player feedback, even under a dense volley.
     const background = name === 'enemy' || name === 'ally' || name.startsWith('impact')
-    if (name !== 'whistle' && name !== 'signal' && name !== 'namil' && this.mix.sources.size > (background ? 90 : 155)) return
+    if (name !== 'whistle' && name !== 'signal' && !name.startsWith('namil') && this.mix.sources.size > (background ? 90 : 155)) return
     effect(this.mix, name, this.ctx.currentTime + flight, pan, Math.min(gain, 3), this, openBolt, metres)
   }
 
