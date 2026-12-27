@@ -999,6 +999,12 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
         if (Math.random() < 0.34) break
       }
       break
+    case 'low':
+      // An ox with an opinion.
+      voice.tone(118 * pitch, 1.5, 0.34, 0.16, 92 * pitch, 0, mix.bank.flute)
+      voice.tone(236 * pitch, 1.3, 0.12, 0.2, 171 * pitch, 0.05)
+      voice.noise(410 * pitch, 2.4, 1.3, 0.2, 0.18)
+      break
     case 'bark':
       if (take(voice, 'bark', 0.85, pitch)) {
         if (Math.random() < 0.53) take(voice, 'bark', 0.69, pitch * 0.96, range(0.37, 0.61))

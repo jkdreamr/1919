@@ -130,13 +130,14 @@ const arrival=[
     ops.game.emit('street',boy,'cluck')
     ops.game.emit('wood',boy)
     boy.beside=null
-    put(ops,'deokjae',boy.x,boy.d,{face:'player'})
+    ops.send(boy,[[ops.cart.x-3.4,ops.cart.d-1.2]],2.4)
     ops.save()
     return true
   },
   lines('were',K('…세 마리였어요.','…There were three.'),D('내가 잡는다!','I’ll get them!')),
   (ops,dt)=>{
-    const {facts}=ops,{hens}=ops,lee=ops.who('lee'),t=ops.elapsed('chase',dt)
+    const {facts}=ops,{hens}=ops,lee=ops.who('lee'),boy=ops.who('deokjae'),t=ops.elapsed('chase',dt)
+    if(!boy.path && !boy.still) put(ops,'deokjae',boy.x,boy.d,{face:'player'})
     ops.aim(hens.left[0]??ops.cart,'','Catch the hens before they are gone',hens.caught+' of 3 in the basket')
     ops.game.held='basket'
     // Dong-wook shows how it isn't done.
@@ -161,7 +162,7 @@ const arrival=[
       ops.game.emit('street',b,'cluck')
       ops.save()
     }
-    if(t>75 && hens.left.length) for(const b of hens.left) if(!near(ops,b,7)) b.gone=1
+    if(t>75 && hens.left.length) for(const b of hens.left) if(!near(ops,b,t>100?0:4)) b.gone=1
     return !hens.left.length
   },
   ops=>{
@@ -172,14 +173,17 @@ const arrival=[
     return ops.tell('names',n===3?[K('이름도 지었어요.','I’ve given them names.'),D('…뭐라고.','…What names?'),K('점심, 저녁, 내일 아침.','Lunch, Supper and Breakfast.')]:
       n?[K('…'+['','한','두'][n]+' 마리네.','…'+['','One','Two'][n]+'.'),S('세 마리 받았다고 적게. 준 사람은 셋을 줬네.','Write down three. Three is what they gave.')]:[K('…깃털은 세 개 있어요.','…I’ve got three feathers.'),S('세 마리 받았다고 적게. 준 사람은 셋을 줬네.','Write down three. Three is what they gave.')])
   },
-  ops=>{
+  (ops,dt)=>{
     const gran=ops.who('gran'),boy=ops.who('deokjae')
     if(ops.once('fit')){
       gran.beside=null
-      ops.send(gran,[[boy.x+.95,boy.d+.1]],2)
+      // Away from the wheels, where there is room to stand round them.
+      const {cart}=ops
+      ops.send(gran,[[cart.x-2.2,cart.d+1.6],[boy.x+.2,boy.d+1]],2)
     }
     ops.aim(gran,'Grandmother','See who came with the cart','')
-    if(gran.path) return false
+    if(gran.path && ops.elapsed('fit',dt)<9) return false
+    gran.path=null
     put(ops,'gran',gran.x,gran.d,{face:boy})
     put(ops,'deokjae',boy.x,boy.d,{face:gran})
     return near(ops,gran,5)
