@@ -579,6 +579,10 @@ export class Mission extends Chapter {
       this.wait=Math.max(this.wait,.86)
     }
     if(event==='remember' && !remaining) this.lesson=new Lesson(true)
+    if(this.chalkPending && this.queue[0]===this.objective.lines[1]){
+      this.chalkPending=false
+      if(!this.pursuit) this.lesson=new Lesson()
+    }
     if(event==='goodbye'){
       if(remaining===4) this.coveredAt=this.clock
       if(remaining===1) fall(this.tags.lee,true)
@@ -934,7 +938,7 @@ export class Mission extends Chapter {
     // The half-second handoff finishes before the walk to the gate.
     if(!['arrest','papers'].includes(step.event)) this.event(step.event,false)
     const lines=this.linesForStep(step)
-    this.say(this.lesson?lines.slice(0,-1):lines)
+    this.say(this.chalkPending?lines.slice(0,-1):lines)
     this.wait=Math.max(this.wait,.5)
   }
   startRace(x,d,elapsed){
@@ -985,7 +989,7 @@ export class Mission extends Chapter {
         break
       case 'patrol':
         if(restore) move(t.guard,-1.2,30)
-        else if(!this.suspicion && !this.pursuit) this.lesson=new Lesson()
+        else if(!this.suspicion && !this.pursuit) this.chalkPending=true
         else move(t.guard,-1.2,30)
         break
       case 'papers':
@@ -1736,7 +1740,7 @@ export class Mission extends Chapter {
   }
   get farewellSide(){return this.farewell && farewellSide(this)}
   get locked(){
-    return !!this.lesson||this.sit||this.complete&&(['road','goodbye'].includes(this.objective?.event)||
+    return !!this.lesson||!!this.chalkPending||this.sit||this.complete&&(['road','goodbye'].includes(this.objective?.event)||
       this.objective?.event==='rest' && (!this.destination || this.wait>0) ||
       this.atBreakfast && (this.wait>0 || this.queue.length>1) ||
       this.index===3&&['meal','pouch','bury'].includes(this.objective?.event)&&this.wait>0)

@@ -57,9 +57,11 @@ export function storyRoutines(game){
         }
         return
       }
-      const offering=a===t.friend && (game.pickupSpot || game.objective?.event==='papers' && game.complete)
+      // Stop the idle route before the interaction prompt comes into range.
+      const offering=a===t.friend && (game.pickupSpot || game.objective?.event==='papers' && (game.complete || range<2.2))
+      const selling=a===t.shop && game.objective?.event==='patrol' && (game.complete || range<2.2)
       const expecting=a.activity==='merchant' && game.carrying && !a.copy && range<3.8
-      const greeting=offering || expecting || game.handoff?.person===a || speaking || a===t.shop && game.lesson ||
+      const greeting=offering || selling || expecting || game.handoff?.person===a || speaking || a===t.shop && game.lesson ||
         a===t.daughter && game.panic!==undefined
       if(game.speaker===a) a.listeningUntil=game.clock+4
       if(greeting && !showing && !answering && range<4.8 && canSee(game,a,game.p)){

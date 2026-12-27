@@ -260,6 +260,14 @@ lesson.walkAndTalk=true
 lesson.interact()
 assert.deepEqual(lesson.queue.slice(0,2),fields.lines.slice(0,2))
 assert.ok(lesson.locked&&lesson.travelBlocked)
+while(lesson.queue[0]!==lesson.objective.lines[0]){
+  assert.ok(lesson.queue.length && !lesson.lesson)
+  lesson.skip()
+}
+assert.ok(!lesson.lesson)
+lesson.skip()
+assert.equal(lesson.queue[0],lesson.objective.lines[1])
+assert.ok(lesson.lesson)
 lesson.trace('D')
 assert.equal(lesson.lesson.count,0)
 for(const key of 'SDDSDSSD') lesson.trace(key)
@@ -971,7 +979,8 @@ console.log('Independent police patrols and lookout gestures at 24, 60 and 120 H
 // Breathing and looking around alone used to pass a pose audit while the
 // market cast stayed planted. Measure actual travel in successive windows.
 for(const [index,stage,pose,ids] of [
-  [0,5,[-1.09,39.66,0,0],['cloth','rice','father','friend','shop','mother']],
+  // Observe from outside Min-jae’s greeting range throughout his route.
+  [0,5,[-1.09,38.66,0,0],['cloth','rice','father','friend','shop','mother']],
   [1,1,[0,18,0,0],['friend']],
   [2,0,[0,0,0,0],['cell0','cell1','cell2','cell3','cell4','cell5','cell6']],
   [3,0,[0,39,Math.PI,0],['shop']],

@@ -158,6 +158,8 @@ for(const hz of [24,60,120]){
   run(walk,hz,.1)
   face(walk,walk.tags.shop)
   walk.interact()
+  assert.ok(walk.chalkPending && !walk.lesson)
+  walk.skipExchange()
   assert.ok(walk.lesson)
   run(walk,hz,.1)
   assert.equal(walk.company.grip,null)
@@ -227,6 +229,19 @@ for(const d of [48.9,49.6,50.2]){
     return {...idle,interact:true}
   },()=>reach.done)
   assert.ok(gripped && reach.done)
+}
+
+// Waiting to read the prompt must not turn a pickup into a different action.
+for(const hz of [24,60,120]){
+  const stall=open(0,{stage:5,pose:[-1.94,40.2,0,0]})
+  face(stall,stall.tags.friend)
+  for(let frame=0;frame<8*hz;frame++){
+    assert.ok(stall.near)
+    stall.update(1/hz,idle)
+  }
+  stall.interact()
+  run(stall,hz,1)
+  assert.ok(stall.carrying)
 }
 
 // Merchants, papers and police keep their existing priority.
