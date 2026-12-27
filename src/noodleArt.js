@@ -308,6 +308,16 @@ export class NoodleArt extends SetArt {
     floor.material.dispose()
     floor.material=groundMaterial({index:2,quality:art.quality,textures:tex,spacing,wetness:art.wetness,ripple:art.ripple,
       evening:art.evening,screenReflections:art.screenReflections,cover:art.year.cover})
+    // Green right up to the wall, and hardly a blade where the town walks.
+    const {onBeforeCompile:compile,customProgramCacheKey:key}=floor.material
+    floor.material.onBeforeCompile=(shader,renderer)=>{
+      compile.call(floor.material,shader,renderer)
+      shader.fragmentShader=shader.fragmentShader.replace('float raw0=',`
+        float country=max(1.-smoothstep(-19.,-14.,metres.y),smoothstep(57.,64.,metres.y));
+        turf=clamp(turf*(.5+.6*country)+.34*country*verge,0.,1.2);
+        float raw0=`)
+    }
+    floor.material.customProgramCacheKey=()=>key()+'town'
   }
   // A second sheet of the same earth, laid up the hill.
   slope(){
