@@ -85,121 +85,168 @@ const round=(ops,names)=>{for(const name of names) if(ops.who(name)) ops.who(nam
 // The army's own sheet, in the hand he knows. Not the packet with a name on it
 // that he carries for somebody else.
 const orders={kind:'letter',text:'버들골 스물세집 쌀두섬 감나무골 여덟집 닭세마리 샘골 열한집 솜옷네벌 간장한단지'}
-const reading=[
-  [J('명단이에요. 마을 이름하고… 쌀이요.','It’s a list. Villages, and… rice.')],
-  [J('버들골. 스물세 집. 쌀 두 섬.','Willow Hollow. Twenty-three houses. Two sacks of rice.'),
-    D('그 쌀로 설 쇠었지.','We had our New Year on that rice.')],
-  [J('감나무골. 여덟 집. 닭 세 마리.','Persimmon Hill. Eight houses. Three hens.'),
-    D('…나 그 닭 먹었어. 맛있었는데.','…I ate those hens. They were good.')],
-  [J('샘골. 열한 집. 솜옷 네 벌, 간장 한 단지.','Spring Hollow. Eleven houses. Four padded coats, a jar of soy sauce.')]
+// What the villages gave is still lying about the camp. He reads each line with
+// the thing itself in his arms.
+const wagon={x:8.4,d:-3.6,yaw:Math.PI,load:'straw'}
+const things=[
+  {id:'rice',x:-9.6,d:1.2,label:'Rice',title:'Pick up the rice from Willow Hollow',held:'sack',look:'bale',spec:{kind:'sack'},pace:.55,to:'wagon',
+    lines:()=>[J('버들골. 스물세 집. 쌀 두 섬.','Willow Hollow. Twenty-three houses. Two sacks of rice.'),D('그 쌀로 설 쇠었지.','We had our New Year on that rice.')]},
+  {id:'soy',x:11.4,d:6.2,label:'Soy sauce jar',title:'Pick up the jar from Spring Hollow',held:'jar',look:'jar',pace:.72,to:'wagon',
+    lines:ops=>[J('샘골. 열한 집. 솜옷 네 벌, 간장 한 단지.','Spring Hollow. Eleven houses. Four padded coats, a jar of soy sauce.'),
+      ...say(ops,'deokjae',K('이거… 그 집 할머니가 꿰매 준 건데요.','This coat… a grandmother there sewed it for me.'))]},
+  {id:'hens',x:2.2,d:12,label:'Feathers',title:'Pick up the feathers from Persimmon Hill',held:'basket',look:'basket',pace:.9,to:'fire',
+    lines:()=>[J('감나무골. 여덟 집. 닭 세 마리.','Persimmon Hill. Eight houses. Three hens.'),D('…나 그 닭 먹었어. 맛있었는데.','…I ate those hens. They were good.')]}
 ]
 const list={
   enter(ops){
     // Last light goes while he reads, and it is full dark by the fires.
     // The evening they went for the ox is over by the time he gets to it.
     ops.facts.night=ops.game.deeds.has('oxHome')?.88:.62
-    ops.facts.read=0
+    ops.hitch({...wagon})
   },
   resume(ops){
+    ops.facts.cleared??=[]
     face(ops,'mentor',-2.2,4.55,'player',{seated:true})
     face(ops,'lee',-3.55,2.5,fire,{seated:true})
     face(ops,'namil',-.35,4.2,fire,{seated:true})
     face(ops,'deokjae',-1.05,1.35,fire,{seated:true})
-    face(ops,'mansu',5.3,-1.6,point(8,-2))
+    face(ops,'mansu',6.4,-2.6,wagon)
     face(ops,'okbun',3.3,5.2,point(3.6,6.4))
   },
   update(ops){
-    const {facts,game,p}=ops
-    const him=ops.who('mentor')
+    const {facts,game}=ops
+    const him=ops.who('mentor'),left=things.filter(({id})=>!facts.cleared.includes(id)),load=left.find(({id})=>id===facts.load)
+    for(const {id,x,d,look,spec} of left) id===facts.load?ops.unprop(id):ops.prop(id,look,x,d,{spec})
     if(!facts.open){
       ops.aim(him,'Seong-ho','See what the messenger was carrying','')
-      if(distance(p,him)<5) ops.chat('eyes',S('읽어 봐라. 내 눈엔 이제 작은 글씨가 안 보인다.','Read it to me. Small print’s beyond my eyes now.'))
+      if(distance(ops.p,him)<5) ops.chat('eyes',S('읽어 봐라. 내 눈엔 이제 작은 글씨가 안 보인다.','Read it to me. Small print’s beyond my eyes now.'))
       if(ops.offer('read',him,'Take the papers',{time:.5,reach:2.6,height:.7})){
         facts.open=1
-        game.held=orders
         game.emit('paper')
+        ops.talk([J('명단이에요. 마을 이름하고… 쌀이요.','It’s a list. Villages, and… rice.'),
+          S('적힌 건 다 치워라. 하나라도 나오면 그 마을은 끝이다.','Then clear it all away. If they find one thing here, that village is finished.')],true)
+      }
+      return false
+    }
+    if(load){
+      ops.carry(load.held,load.pace)
+      const to=load.to==='fire'?fire:ops.cart?.beside(0,-.7)??wagon
+      ops.aim(to,load.to==='fire'?'Fire':'Cart',load.to==='fire'?'Burn the feathers':'Put it on the cart','')
+      if(ops.offer('down',to,load.to==='fire'?'Throw it all on the fire':'Put it on the cart',{reach:2.4,height:.8})){
+        facts.load=null
+        facts.cleared.push(load.id)
+        ops.carry(null,0)
+        game.emit(load.to==='fire'?'ignite':load.id==='soy'?'pottery':'wood',to)
+        if(load.id==='rice' && ops.cart) ops.cart.state.load='all'
+        ops.save()
       }
       return false
     }
     game.held=orders
-    ops.aim(null,'',  'Read the orders out loud','')
-    if(game.queue.length) return false
-    if(facts.read<reading.length){
-      // The player turns to the next name when he is ready to.
-      if(!facts.read || ops.offer('line'+facts.read,point(p.x+.7*Math.sin(p.yaw),p.d+.7*Math.cos(p.yaw)),'Read on',{reach:3,front:-1,height:p.y})){
-        const lines=[...reading[facts.read]]
-        if(facts.read===3) lines.push(...say(ops,'deokjae',K('이거… 그 집 할머니가 꿰매 준 건데요.','This coat… a grandmother there sewed it for me.')))
-        ops.talk(lines)
-        facts.read++
+    if(left.length){
+      const next=[...left].sort((a,b)=>distance(a,ops.p)-distance(b,ops.p))[0]
+      ops.aim(next,next.label,'Clear away everything on the list',left.length===things.length?'Whatever a village gave them':left.length+' left')
+      // One village at a time, so that everybody hears what it gave.
+      if(game.queue.length>1) return false
+      for(const it of left) if(ops.offer('take'+it.id,it,it.title,{time:.7,reach:2.1,height:.3,kneel:.2})){
+        facts.load=it.id
+        game.emit(it.id==='soy'?'pottery':'cloth',it)
+        ops.talk(it.lines(ops))
       }
       return false
     }
-    if(ops.once('bottom',[S('맨 밑에는.','And at the bottom?'),J('…“전부 태울 것.”','…“Burn all of it.”')])) return false
+    if(!facts.bottom){
+      ops.aim(him,'Seong-ho','Read him the last line','')
+      ops.chat('bottom',S('맨 밑에는.','And at the bottom?'))
+      if(ops.offer('last',him,'Read him the last line',{reach:3,height:.7})){
+        facts.bottom=1
+        ops.talk([J('…“전부 태울 것.”','…“Burn all of it.”')])
+      }
+      return false
+    }
+    if(game.queue.length) return false
+    if(!facts.quiet) return void (ops.elapsed('hush',1/60)>1.8 && (facts.quiet=1)),false
     // The best handwriting in the class.
-    if(facts.quiet && ops.once('hand',[J('…이 글씨, 알아요.','…I know this handwriting.'),D('누군데.','Whose?'),
+    if(ops.once('hand',[J('…이 글씨, 알아요.','…I know this handwriting.'),D('누군데.','Whose?'),
       J('같은 반이었어요. 우리 반에서 제일 예뻤어요.','A boy from my class. He had the nicest handwriting of us all.'),
       S('글씨가 무슨 죄냐.','It isn’t the handwriting’s fault.')])) return false
-    if(!facts.quiet) return void (ops.elapsed('hush',1/60)>1.8 && (facts.quiet=1)),false
-    const hurry=outcome(ops).orders!=='intercepted' || outcome(ops).known
-    if(ops.once('tonight',[S('마을이 몇이냐.','How many villages?'),J('일곱이요.','Seven.'),
-      S('오늘 밤에 다 깨워야겠구나.','Then we wake all seven tonight.'),
-      S('샘골은 너희 둘이 가라.','You two take Spring Hollow.'),D('제가 밥 먹은 집이 거기 다섯이에요.','I’ve had supper in five houses there.'),
-      O('백 장이면 돼요? 손으로 밀면 금방이에요.','Will a hundred handbills do? I can print them by hand in no time.'),
-      ...hurry?[S('놈들도 이걸 읽었다. 벌써 떠났을 거야.','They’ve read it too. They’ll be on the road already.')]:[],
-      ...outcome(ops).namIl==='lost'?[S('다리 성한 애들은 다 보내라.','Send everyone who can still run.')]:outcome(ops).namIl==='hurt'?[N('내가 간다. 휘파람 불 줄 아는 놈이 나밖에 더 있어?','I’ll go. Who else here can whistle?')]:
-        [N('내가 간다. 휘파람 한 번이면 다 나와.','I’ll go. One whistle and they’re all out of bed.')]])) return false
-    game.held=null
     return true
   },
-  leave(ops){ops.game.held=null}
+  leave(ops){ops.carry(null,0)}
+}
+// The jar rides on the cart for as long as the cart is there.
+function jarOnCart(ops){
+  const {facts,cart}=ops
+  if(!cart || cart.state.away || !facts.cleared?.includes('soy')) return ops.unprop('soy on cart')
+  const at=cart.beside(.26,-.5)
+  ops.prop('soy on cart','jar',at.x,at.d,{y:.8,yaw:cart.yaw})
+}
+// Said over the bandage: what they are going to do about it.
+const tonight=ops=>{
+  const went=outcome(ops),hurry=went.orders!=='intercepted' || went.known
+  return [S('오늘 밤에 다 깨워야겠구나.','Then we wake all seven tonight.'),
+    S('샘골은 너희 둘이 가라.','You two take Spring Hollow.'),D('제가 밥 먹은 집이 거기 다섯이에요.','I’ve had supper in five houses there.'),
+    ...hurry?[S('놈들도 이걸 읽었다. 벌써 떠났을 거야.','They’ve read it too. They’ll be on the road already.')]:[],
+    ...went.namIl==='lost'?[S('다리 성한 애들은 다 보내라.','Send everyone who can still run.')]:went.namIl==='hurt'?[N('내가 간다. 휘파람 불 줄 아는 놈이 나밖에 더 있어?','I’ll go. Who else here can whistle?')]:
+      [N('내가 간다. 휘파람 한 번이면 다 나와.','I’ll go. One whistle and they’re all out of bed.')]]
 }
 
 // ---- Two: Father's knot ----------------------------------------------------
 const bind={
   enter(ops){
-    const who=patient(ops),went=outcome(ops)
-    if(went.namIl==='fighting'){
-      const n=ops.who('namil')
-      n.still=null
-      ops.send(n,[[3.4,9.6],[3.2,24],[8,58]],3.8,{errand:true})
-    }else if(went.namIl==='hurt') ops.once('sit',[N('아야. …됐어. 아무것도 아니야.','Ow. …It’s fine. It’s nothing.')])
-    ops.facts.patient=who
+    const {facts}=ops
+    facts.patient=patient(ops)
+    // An older save has had this conversation already.
+    ops.talk([...before[facts.patient],...ops.said('tonight')?[]:tonight(ops)])
   },
   resume(ops){
     list.resume(ops)
     const a=ops.who(ops.facts.patient)
     if(ops.facts.patient==='mansu') face(ops,'mansu',-.35,4.2,fire,{seated:true})
     if(a) a.wound=1
-    if(outcome(ops).namIl!=='hurt') round(ops,['namil'])
+    if(outcome(ops).namIl!=='hurt' && ops.facts.scout) round(ops,['namil'])
   },
   update(ops){
-    const {facts}=ops,a=ops.who(facts.patient)
+    const {facts,game}=ops,a=ops.who(facts.patient)
+    scout(ops)
     gone(ops)
     if(!a?.hp) return true
-    const name=a.name
-    const first={
-      namil:[N('놔. 이 정도는 걸어 다니면 나아.','Leave it. I’ll walk it off.')],
-      deokjae:[K('형, 저 이제 총 못 쏴요?','I can still shoot, can’t I?'),J('젓가락질부터 해 봐.','Start with chopsticks.')],
-      lee:[D('내 피 아니야. 아마.','It’s not my blood. Probably.')],
-      mansu:[M('나 말고 소부터 봐 주게.','See to the ox first. I can wait.')]
-    }[facts.patient]
-    const after={
-      namil:[J('두 번 감고, 한 번은 네 쪽으로.','Twice around, then once toward you.'),N('누구한테 배웠냐.','Who taught you that?'),J('아버지요. 대문 달 때.','My father. Hanging our gate.')],
-      deokjae:[J('두 번 감고, 한 번은 네 쪽으로.','Twice around, then once toward you.'),K('그거 수레 묶는 매듭인데요.','That’s a cart knot.'),J('대문 매듭이야.','It’s a gate knot.')],
-      lee:[J('두 번 감고, 한 번은 네 쪽으로.','Twice around, then once toward you.'),D('안 떨리네, 네 손은.','Your hands don’t shake at all.')],
-      mansu:[J('두 번 감고, 한 번은 네 쪽으로.','Twice around, then once toward you.'),M('…그 매듭은 안 풀리겠구먼.','…Well, that’s not coming undone.')]
-    }[facts.patient]
-    ops.aim(a,name,'Look at '+name+'’s arm','')
-    if(distance(ops.p,a)<4) ops.chat('leaveit',first)
-    if(!facts.tied && ops.offer('tie',a,'Tie it the way Father did',{time:2.2,reach:2.2,height:.6})){
+    const name=a.name,turns=facts.turns??0
+    ops.aim(a,name,'Bandage '+name+'’s arm','')
+    // They make the plans over his head while he winds.
+    if(turns<2){
+      if(ops.offer('wind'+turns,a,turns?'And round again':'Wind it round',{time:3.8,reach:2.2,height:.6})) facts.turns=turns+1
+      return false
+    }
+    if(!facts.tied && !game.queue.length && ops.offer('tie',a,'Pull the knot toward him',{time:1.3,reach:2.2,height:.6})){
       facts.tied=1
       a.wound=0
       a.bandaged=true
-      ops.talk(after)
-      ops.game.emit('ready')
+      ops.talk([J('두 번 감고, 한 번은 네 쪽으로.','Twice around, then once toward you.'),...after[facts.patient]])
+      game.emit('ready')
     }
-    return !!facts.tied && !ops.game.queue.length
+    return !!facts.tied && game.queue.length<2
   }
+}
+const before={
+  namil:[N('놔. 이 정도는 걸어 다니면 나아.','Leave it. I’ll walk it off.')],
+  deokjae:[K('형, 저 이제 총 못 쏴요?','I can still shoot, can’t I?'),J('젓가락질부터 해 봐.','Start with chopsticks.')],
+  lee:[D('내 피 아니야. 아마.','It’s not my blood. Probably.')],
+  mansu:[M('나 말고 소부터 봐 주게.','See to the ox first. I can wait.')]
+}
+const after={
+  namil:[N('누구한테 배웠냐.','Who taught you that?'),J('아버지요. 대문 달 때.','My father. Hanging our gate.')],
+  deokjae:[K('그거 수레 묶는 매듭인데요.','That’s a cart knot.'),J('대문 매듭이야.','It’s a gate knot.')],
+  lee:[D('안 떨리네, 네 손은.','Your hands don’t shake at all.')],
+  mansu:[M('…그 매듭은 안 풀리겠구먼.','…Well, that’s not coming undone.')]
+}
+// He goes as soon as he has said that he will.
+function scout(ops){
+  const {facts,game}=ops,n=ops.who('namil')
+  if(facts.scout || outcome(ops).namIl!=='fighting' || !n || game.queue.some(line=>line.startsWith('Nam-il|'))) return
+  facts.scout=1
+  n.still=null
+  ops.send(n,[[3.4,9.6],[3.2,24],[8,58]],3.8,{errand:true})
 }
 // Nam-il is out of sight before he stops being drawn.
 function gone(ops){
@@ -229,10 +276,11 @@ const supper={
   },
   update(ops){
     const {facts,game}=ops
+    scout(ops)
     gone(ops)
-    const left=mouths(ops).filter(id=>!facts.fed.includes(id))
+    const left=mouths(ops).filter(id=>!facts.fed.includes(id)),hungry=left.filter(id=>id!=='mentor')
     // There is always one bowl fewer than there are people.
-    if(!facts.bowl && left.length){
+    if(!facts.bowl && hungry.length){
       game.held=null
       ops.aim(pot,'Pot','Dish out what there is','')
       if(ops.offer('scoop',pot,'Fill a bowl',{time:.8,reach:2.2,height:.8})){
@@ -243,18 +291,29 @@ const supper={
     }
     if(facts.bowl){
       game.held='bowl'
-      const near=left.map(id=>ops.who(id)).sort((a,b)=>distance(a,ops.p)-distance(b,ops.p))[0]
-      ops.aim(near,near.name,'Dish out what there is',left.length>1?'Whoever you like':'')
+      const near=hungry.map(id=>ops.who(id)).sort((a,b)=>distance(a,ops.p)-distance(b,ops.p))[0]
+      ops.aim(near,near.name,'Dish out what there is',hungry.length>1?'Whoever you like':'')
       for(const id of left) if(ops.offer('give'+id,ops.who(id),'Give it to '+ops.who(id).name,{reach:2.3,height:.7})){
-        facts.bowl=0
         facts.fed.push(id)
+        ops.talk(thanks[id])
+        // Seong-ho hands it straight back.
+        if(id==='mentor') continue
+        facts.bowl=0
         ops.who(id).eating=true
         game.emit('bowl',ops.who(id))
-        ops.talk(thanks[id])
       }
       return false
     }
     game.held=null
+    // He looks for one more. There isn't one.
+    if(!facts.scraped){
+      ops.aim(pot,'Pot','Fill one for yourself','')
+      if(ops.offer('scrape',pot,'Scrape out the pot',{time:1.6,reach:2.2,height:.8})){
+        facts.scraped=1
+        game.emit('bowl',pot)
+      }
+      return false
+    }
     if(game.queue.length) return false
     const asks=ops.who('deokjae')?.hp?K('형 그릇은요?','Where’s yours?'):S('네 그릇은.','And yours?')
     if(ops.once('ate',[asks,J('난 벌써 먹었지.','I already ate.'),D('…거짓말도 할 줄 아네.','…So you can lie after all.')])) return false
@@ -284,8 +343,9 @@ const coats={
     round(ops,['mentor','lee','deokjae','mansu','namil','okbun'])
     face(ops,'okbun',4.4,-3.8,point(9,-5))
     for(const id of ops.facts.done) if(id.startsWith('coat')) dress(ops,id)
-    face(ops,'mansu',5.6,-4.4,point(9,-5))
+    face(ops,'mansu',5.9,-4.4,point(9,-5))
     face(ops,'deokjae',3.7,-5.2,point(6,-6))
+    for(const id of mouths(ops)) ops.who(id).eating=false
     if(outcome(ops).namIl==='hurt') face(ops,'namil',4.6,-6.6,point(0,-20),{seated:true})
   },
   update(ops,dt){
@@ -298,6 +358,7 @@ const coats={
     lee.still=distance(lee,p)>3?{x:by.x,d:by.d,face:'player'}:{face:'player'}
     mentor.still??={x:-.4,d:5.4,face:'player'}
     const near=[...left].sort((a,b)=>distance(a,p)-distance(b,p))[0]
+    if(distance(p,ops.who('okbun'))<6) ops.chat('bills',O('백 장이면 돼요? 손으로 밀면 금방이에요.','Will a hundred handbills do? I can print them by hand in no time.'))
     if(near){
       const n=left.filter(at=>at.id.startsWith('coat')).length
       ops.aim(near,near.id.startsWith('coat')?'Post':'Fire','Make the camp look lived in',
@@ -315,26 +376,28 @@ const coats={
       if(hurry && ops.elapsed('column',dt)>75 && left.length<4) return leaveNow(ops)
       return false
     }
-    ops.aim(null,'','Get ready to leave','')
-    if(game.queue.length) return false
     return leaveNow(ops)
   }
 }
 // Somebody has to say it. Then nobody runs, because runners get looked at.
 function leaveNow(ops){
-  const {facts,game}=ops
+  const {game,cart}=ops
   if(ops.once('count',[
     ...ops.who('mansu')?.hp?[M('누렁이가 밤눈은 나보다 낫습니다.','Nureongi sees better in the dark than I do.')]:[],
     S('하나, 둘, 셋… 됐다. 앞사람 등만 보고 가라.','One, two, three… Good. Keep your eyes on the back of whoever’s in front.')])){
-    const cart=[[8,-14],[30,-34],[62,-33],[92,-32],[104,-32],[124,-33]]
+    const way=[[8,-14],[30,-34],[62,-33],[92,-32],[104,-32],[124,-33]]
     for(const [i,id] of ['mansu','deokjae','okbun',...outcome(ops).namIl==='hurt'?['namil']:[],'mentor'].entries()){
       const a=ops.who(id)
       if(!a?.hp) continue
       a.still=null
-      ops.send(a,cart.map(([x,d])=>[x+(i%2)*1.2,d-i*1.6]),2.9,{errand:true})
+      ops.send(a,way.map(([x,d])=>[x+(i%2)*1.2,d-i*1.6]),2.9,{errand:true})
     }
+    cart?.go(way,1.5)
     return false
   }
+  // Slowly, behind the ox. Whoever looks back sees a camp with people in it.
+  if(cart) ops.aim(cart.beside(-1.1,-2),'','Walk out behind the cart','Don’t run')
+  else ops.aim(null,'','Get ready to leave','')
   if(game.queue.length || ops.elapsed('away',1/60)<2.5) return false
   // The cart goes to the river. The two of them have eleven doors to knock on.
   return ops.cut('Spring Hollow')
@@ -888,6 +951,10 @@ const dawn={
     facts.lantern=2
     if(!facts.woke || !ops.who('f2').path?.length) facts.porters=2
     game.held=null
+    if(ops.cart){
+      ops.cart.place(137,-42.6,-Math.PI/2)
+      ops.cart.state.away=false
+    }
     // Whoever was still hunting has gone back to report an empty camp.
     for(const a of ops.enemies) Object.assign(a,{hp:a.hp,fled:true,hidden:distance(a,ops.p)>30||!ops.field.visible(ops.p,a,ops.p.y,1.4),side:0,calm:false,round:null})
   },
@@ -1045,6 +1112,7 @@ export const nightMove={
   always(ops,dt){
     if(ops.facts.burning) ops.facts.burn=Math.min(1,(ops.facts.burn??0)+dt/26)
     ops.follow(dt)
+    jarOnCart(ops)
     ridge(ops,dt)
     bearers(ops,dt)
   },
