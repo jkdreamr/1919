@@ -1,4 +1,5 @@
 import {bowl,column,grains,shoes} from './setArt.js'
+import {home} from './ashesArt.js'
 
 // Where the small things of each scene are, by map. See SetArt.
 const between=(game,...events)=>events.includes(game.step?.event)
@@ -82,4 +83,4 @@ const prison=[
   {id:'dirty',look:'glaze',parts:[0,1,2,3].flatMap(i=>bowl(i%2?0x8f8672:0x857a64).map(([x,y,d,...rest])=>[x+.01*(i%2),y+i*.042,d,...rest])),at:game=>between(game,'bowls') && facts(game).topic<4?{x:-1.42,d:16.62}:null},
   {id:'clean',look:'glaze',parts:[0,1,2].flatMap(i=>bowl(0xa39880,true).map(([x,y,d,...rest])=>[x,y+i*.036,d,...rest])),at:game=>between(game,'bowls') && facts(game).topic>2 || game.stage>4?{x:-1.98,d:16.95}:null}
 ]
-export const sets={2:prison}
+export const sets={2:prison,3:home}

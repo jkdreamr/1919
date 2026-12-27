@@ -4,7 +4,7 @@ import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUt
 import {random} from './field.js'
 import {bounds,deck,groundHeight,spring,streamX,streamHalfWidth} from './relief.js'
 import {groundTextures,landscapeHeight,mist,rain,stream,terrain} from './mountainGround.js'
-import {elderCrown,foliageTexture,undergrowth,woods} from './mountainTrees.js'
+import {elderCrown,foliageTexture,lonePine,undergrowth,woods} from './mountainTrees.js'
 import {buildings} from './mountainBuildings.js'
 
 let scans
@@ -212,6 +212,8 @@ export function mountainArt(art,plan){
   root.userData.localMaps=[textures.colour,textures.relief,leaves]
   const {group:village,stones,elder}=buildings(art,plan)
   const forest=woods(art,plan,leaves),plants=undergrowth(art,plan,leaves)
+  // mountainStage.js stands it beside the lane and lets it fall.
+  plan.pine=lonePine(art,leaves)
   root.add(terrain(art,textures),stream(art),village,forest.group,plants.group,elderCrown(art,elder,leaves),mist(art,art.quality),rain(art,art.quality))
   const facets=art.quality>=2?new T.DodecahedronGeometry(.5):new T.IcosahedronGeometry(.5)
   facets.deleteAttribute('normal')

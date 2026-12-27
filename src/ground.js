@@ -210,8 +210,9 @@ export function groundMaterial({index,quality,textures,wetness,ripple,evening,sc
     `:'')
     .replace('#include <lights_fragment_maps>',`
       irradiance*=cavity;
-      #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
-        radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*cavity*mix(.6,1.,pool);
+      #include <lights_fragment_maps>
+      #ifdef RE_IndirectSpecular
+        radiance*=cavity*mix(.6,1.,pool);
       #endif
     `)
     .replace('#include <opaque_fragment>',wet?`

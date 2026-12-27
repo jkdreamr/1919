@@ -33,14 +33,6 @@ export const tools=`
   }
 `
 
-// Sky and bounce already arrive through the hemisphere and the probe. The
-// reflection map adds only what a rough or wet face mirrors.
-export const skyGloss=`
-  #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
-    radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness);
-  #endif
-`
-
 // surface must leave diffuseColor, rough, slope, cavity and gloss behind.
 // at names the varying coordinate, in metres, that the slopes belong to.
 export function physical(quality,{key,uniforms={},defines={},head='',vertex='',begin='',surface,at,look={}}){
@@ -71,8 +63,9 @@ export function physical(quality,{key,uniforms={},defines={},head='',vertex='',b
       `:'')
       .replace('#include <lights_fragment_maps>',`
         irradiance*=cavity;
-        #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
-          radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*gloss*cavity;
+        #include <lights_fragment_maps>
+        #ifdef RE_IndirectSpecular
+          radiance*=gloss*cavity;
         #endif
       `)
   }

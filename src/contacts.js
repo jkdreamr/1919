@@ -1,4 +1,5 @@
 import {bearing,chestDrop,distance,duckDrop,point} from './field.js'
+import {isDark,lit,noticed,seeThrough} from './dark.js'
 import {trackContact} from './npcFire.js'
 import {bark,meeting} from './squads.js'
 
@@ -54,6 +55,14 @@ function listen(game,a){
     if(gap>range || gap>range*.55 && !field.visible(a,mate,1.55,1.55)) continue
     call=report
   }
+  // Whoever stands beside the player looks where he is shooting.
+  const {p}=game
+  if(a.side>0 && p.shotEnd && clock-p.shotAt<1.6 && p.shotAt>(m.saidAt??-9) && distance(a,p)<15 && distance(p,p.shotEnd)>5){
+    m.saidAt=p.shotAt
+    m.sound=p.shotEnd
+    believe(m,'told',p.shotEnd,clock,.75)
+    m.alertUntil=clock+2.8
+  }
   if(call){
     m.heardAt=call.t
     m.sound=call
@@ -84,6 +93,21 @@ function audible(game,a,b,range){
   believe(m,'heard',m.sound,clock,(shot?.7:.5)*(obscured?.7:1))
   if(shot && m.evidence.kind==='heard') m.evidence.shot=true
   return true
+}
+
+// Men a mission keeps waiting (a.held) are still men. A round past the ear,
+// or a mate falling beside them, brings the whole group into the fight.
+export function rouse(game,a,shooter){
+  // Rounds that come down from across the valley are somebody else's fight.
+  if(!shooter || distance(a,shooter)>45) return
+  const group=a.unit
+  for(const b of game.people){
+    if(!b.held || b.waits || !b.hp || b.side!==a.side || b!==a && !(distance(a,b)<(group && b.unit===group?30:13))) continue
+    b.held=false
+    b.cooldown=Math.max(b.cooldown,.7+.3*(b.seed%3))
+    b.duck=0
+    b.yaw=bearing(b,shooter)
+  }
 }
 
 // A round went past. The crack and the thump behind it say roughly where it
@@ -124,20 +148,32 @@ export function observe(game,a){
   if(clock>=m.glanceUntil) m.glance=null
   let best=Infinity
   let target=null
+  const dark=isDark(game)
   function consider(b){
-    if(!b.hp || b.hidden || b.downed || b.side!==-a.side) return
+    // A coat on a stick is a man until somebody walks up to it.
+    if(!b.hp || b.hidden || b.downed || b.spent || b.side!==-a.side && !(b.dummy && a.side<0 && !b.known)) return
     const range=distance(a,b)
     // Men who have thrown the fight away are left to go.
     if(b.retreating && a.side>0 && range>13) return
     const ordered=game.ordered===b && m.ordered===b || a.command?.target===b && a.command.until>clock
     const following=b===a.target || ordered
     const heard=!following && audible(game,a,b,range)
-    if(range>38) return
-    const alerted=(heard || clock<m.alertUntil) && distance(b,m.sound)<4
+    const alerted=(heard || clock<m.alertUntil) && distance(b,m.sound)<4+range*.02
+    // Past forty metres a man is only seen by somebody who knows where to look.
+    if(range>(alerted || following?62:38)) return
+    // On the way to a place he was sent to, only what is right in front of him.
+    if(a.hurry && b!==p && range>11) return
     const facing=Math.cos(bearing(a,b)-a.yaw)
     if(!following && !alerted && facing<m.peripheral && range>1.6) return
     const quiet=b===p && p.crouch>.65 && p.speed<2
-    if(!following && !alerted && range>(quiet?19:34)) return
+    let reach=quiet?19:34
+    if(dark){
+      // At night it depends on the light that falls on him. Someone already
+      // seen is followed a little farther, and then he is gone.
+      reach=Math.max(2.6,reach*Math.min(1.35,.2+.8*lit(game,b,a)))
+      if(range>Math.max(5,reach*1.5)) return
+    }
+    if(!following && !alerted && range>reach) return
     if(b===p?!field.exposedPlayer(a,p):!field.visible(a,b,1.55-duckDrop(a),1.3-chestDrop(b))) return
     // Require a second look at an unannounced distant silhouette.
     if(!following && !alerted && range>21 && m.glance!==b){
@@ -151,7 +187,9 @@ export function observe(game,a){
     const aid=m.support && b.target===m.support?7:0
     // Nobody singles out the man the story needs.
     const spare=b.vital?8:0
-    const priority=range+threat+spare+(b===p?claim:0)-aid-(b===a.target?2.1:0)-b.fire*3-(b===p?1+m.bold:0)+m.roll()*1.6-(ordered?65:0)
+    // Sent to stop somebody at a certain place, they look for him there.
+    const wanted=a.tip && distance(b,a.tip)<7?8:0
+    const priority=range+threat+spare+(b===p?claim:0)-aid-(b===a.target?2.1:0)-b.fire*3-(b===p?1+m.bold:0)+m.roll()*1.6-(ordered?65:0)-wanted
     if(priority<best){
       best=priority
       target=b
@@ -192,6 +230,11 @@ export function observe(game,a){
     }
   }
   a.target=target
+  if(target?.dummy) seeThrough(game,a,target)
+  if(!target && a.side<0 && game.lures?.length && !a.hurry){
+    const bait=noticed(game,a)
+    if(bait) believe(m,'heard',bait,clock,.65)
+  }
   if(target){
     trackContact(game,a,target)
     m.lastSeen=point(target.x,target.d)

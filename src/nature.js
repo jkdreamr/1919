@@ -71,9 +71,11 @@ export function passCliffs(profiles,quality){
   return geo
 }
 
-// It doesn't rain while it snows. src/season.js sets this.
-export const climate={snow:0}
+// It doesn't rain while it snows. src/season.js sets this. A mission with
+// weather of its own sets how hard it rains.
+export const climate={snow:0,rain:null}
 export function rainfall(index,time){
+  if(index===5 && climate.rain!=null) return climate.rain
   if(climate.snow || ![3,4,5,6].includes(index)) return 0
   const front=Math.cos(time*.072+[0,0,0,-1.23,2.75,-.42,.61][index])
   return clamp((front+.55)*.81,0,1)*(index===4?.48:.95)

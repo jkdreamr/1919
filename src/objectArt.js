@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {skyGloss} from './surfaces.js'
 import {clamp,distance,random} from './field.js'
 
 // Carts, gates, fences, jars and lamps that give way during a mission.
@@ -847,7 +846,7 @@ export function objectArt(scene,art,field,quality){
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         roughnessFactor=clamp(roughnessFactor+.35*(fibre-.5)*grain+.25*base-.4*wetness,.08,1.);
-      `).replace('#include <lights_fragment_maps>',skyGloss)
+      `)
     }
     return m
   }
@@ -915,7 +914,8 @@ export function objectArt(scene,art,field,quality){
     if(!field.things) return
     for(const thing of field.things.values()){
       // Gates with a look of their own are drawn by propArt.js.
-      if(thing.kind==='gate' && thing.look) continue
+      // The mountain chapter draws its own works in mountainStage.js.
+      if(thing.kind==='gate' && thing.look || thing.staged) continue
       const entry=entries.get(thing.id)??create(thing)
       const {rig,group}=entry
       group.visible=!thing.cleared && (!p || distance(p,thing)<[57,94,120,150][quality]*entry.far)

@@ -38,7 +38,7 @@ function store(key,data){
 }
 const savedOptions=read('settings')
 const options={...defaults,difficulty:'resistance',fov:65,guide:true,toggleAim:false,ultra:false,...savedOptions}
-const sound=new Sound(),hearing=new Hearing(sound)
+const sound=new Sound(),hearing=new Hearing(sound,options)
 let checkpoint=read('save')
 if(checkpoint?.opening) checkpoint=readRaidSave(checkpoint)
 else if(!chapters[checkpoint?.index] || stageOf(checkpoint)<0) checkpoint=null
@@ -88,7 +88,7 @@ function screen(name,content='',style='panel'){
   $('black').style.transition=''
   $('black').style.opacity=0
   $('injury').style.opacity=0
-  if(!['loading','play','memory','return'].includes(name)&&document.pointerLockElement) document.exitPointerLock()
+  if(!['loading','play'].includes(name)&&document.pointerLockElement) document.exitPointerLock()
 }
 const btn=(label,action,extra='')=>'<button data-do="'+action+'" '+extra+'>'+label+'</button>'
 const back=(target='back')=>btn('Back',target,'class="back"')
@@ -161,7 +161,7 @@ function frontMenu(){
     back(),'panel battles')
 }
 function pause(){
-  if(!['loading','play','memory','return'].includes(mode)) return
+  if(!['loading','play'].includes(mode)) return
   pausedFrom={mode,elapsed}
   sound.pause(true)
   pauseMenu()
@@ -188,7 +188,7 @@ function page(name){
     sound.pause(true)
     screen('map','<div class="atlas"><canvas id="region"></canvas></div>'+
       '<div class="legend"><h2>'+game.chapter.name+'</h2><p>'+game.objective.title+'</p><p>'+game.hint+'</p>'+
-      '<small>North ↑ · Green dots mark evacuees. Red means pinned down. A ? marks a missing party.</small>'+btn('Back · M','resume')+'</div>','map')
+      '<small>North ↑ · Green dots are the people walking with you.</small>'+btn('Back · M','resume')+'</div>','map')
     paintValley($('region'),game)
     return
   }
@@ -296,14 +296,7 @@ menu.addEventListener('input',e=>{
   if(key==='scale'||key==='quality') view.resize()
   if(e.target.type==='range') e.target.previousElementSibling.textContent=settingValue(key)
   if(key==='quality' && view.art){
-    const sun=view.art.sun
-    sun.castShadow=options.quality>0
-    const size=options.ultra?4096:options.quality===2?2048:1536
-    sun.shadow.mapSize.set(size,size)
-    sun.shadow.map?.dispose()
-    sun.shadow.map=null
-    sun.shadow.needsUpdate=view.renderer.shadowMap.needsUpdate=true
-    view.art.quality=options.ultra?3:options.quality
+    view.relight()
     view.scene.traverse(o=>{
       if(o.material) o.material.needsUpdate=true
     })
@@ -386,7 +379,7 @@ function event(name,a,b){
   if(name==='combat') return sound.combat(a)
   // a is the speaker, b the kind listed at the top of squads.js.
   if(name==='bark') return hearing.event(game,name,a,b)
-  if(name==='memory') return sound.scene(7)
+  if(name==='cry') return overhear(hearing.event(game,name,a,b))
   if(name==='street'){
     if(!game || mode!=='play') return
     const pan=Math.sin(bearing(game.p,a)-game.p.yaw)
@@ -648,9 +641,16 @@ function speakerMix(actor,line=game.lastLine){
   const gain=clamp((reach-range)/(reach-3),0,1)
   return [pan,actor.hidden?0:gain*(clear?1:.45)]
 }
+// What a wounded man says is captioned while nobody else is speaking.
+function overhear(line){
+  if(!line) return
+  game.overheard=line
+  game.overheardUntil=game.clock+(takeOf(line)?.[1]??1.5)+1
+}
 function subtitle(line){
+  const shown=line||(game.clock<game.overheardUntil?game.overheard:'')
   if(sound.pendingLine && game.voiceWait>=1.5) sound.stopLine()
-  const visible=!!line && !!options.subtitles
+  const visible=!!shown && !!options.subtitles
   const changed=game.lastLine!==line
   game.mouth=changed?0:sound.articulation()
   game.speechPose=!changed && sound.line && game.speaker && line
@@ -664,8 +664,8 @@ function subtitle(line){
   }
   if(!changed && game.speaker && sound.line) sound.followSpeaker(...speakerMix(game.speaker))
   if(!changed && visible===!$('dialogue').hidden) return
-  const [speaker,original,en]=(line||'').split('|')
-  const active=game.actorFor?.(speaker)
+  const [speaker,original,en]=(shown||'').split('|')
+  const active=line && game.actorFor?.(speaker)
   game.lastLine=line
   game.playerTalking=speaker==='Jun-seo'
   game.speaker=active
@@ -673,7 +673,7 @@ function subtitle(line){
   if(changed) sound.speak(takeOf(line)?.[0],...speakerMix(active,line))
   for(const id of ahead(game)) sound.cacheLine(id)
   $('dialogue').hidden=!visible
-  $('speaker').textContent=game.index===3 && speaker==='Eun-ji'?'Eun-ji (memory)':speaker
+  $('speaker').textContent=speaker
   $('spoken').hidden=options.subtitles!==2
   $('spoken').textContent=original||''
   $('caption').textContent=en||''
@@ -687,7 +687,7 @@ function interlude(part,carry){
   sound.stopLine()
   const c=titleOf(part)
   sound.combat(false)
-  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15]}
+  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[],9:[]}
   const reading=references[part].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
   // The page he has just written, beside the one about to begin.
   const done=order.indexOf(part)-1
@@ -711,23 +711,6 @@ function memorial(i){
     '<h3 lang="ko">1945년 8월 15일 · 광복</h3><h2>Korea was liberated from Japanese colonial rule on August 15, 1945.</h2><p lang="ko">조국의 독립을 위해 싸우고도 광복을 보지 못한 수많은 분들을 기억합니다.</p><p>Many who fought for its independence never lived to see that day.</p>':
     photo(e)+'<p>'+e.body+'</p>'+btn(i===entries.length?'Historical Archive':'Continue','next')+' &nbsp; &nbsp; '+btn('Main Menu','home'),'chapter')
   nextPage=()=>i<entries.length?memorial(i+1):page('archive')
-}
-function memory(){
-  screen('memory')
-  sound.scene(7)
-  const answer=promise[checkpoint.destination]||promise.home
-  sound.cacheLine(takeOf(answer)?.[0])
-  game=new Mission(view.load(0),0,()=>{})
-  Object.assign(game.p,{y:1.04,pitch:-.045,yaw:-.15})
-  for(const a of [game.tags.mother,game.tags.sister]) a.yaw=bearing(a,game.p)
-}
-function returnToFire(){
-  sound.stopLine()
-  screen('return')
-  game=new Mission(view.load(6),6,()=>{},checkpoint)
-  Object.assign(game.p,{x:-.97,d:69.78,yaw:-.36,pitch:-.23,y:1.02})
-  for(const a of [game.tags.child,game.tags.woman]) a.yaw=bearing(a,game.p)
-  game.kind='pouch'
 }
 function hudText(id,value){
   const node=$(id)
@@ -792,16 +775,15 @@ function showBearers(){
 }
 const storyLabels=[
   {meal:'Breakfast',walk:'Eun-ji',fields:'Fields',patrol:'Chalk stall',papers:'Min-jae',gate:'Village gate'},
-  ['Min-jae','Front of the march','Printer','Daughter in blue','Min-jae'],
+  {chant:'Min-jae',crackdown:'Front of the march',aid:'Printer'},
   ['','','','','','','Pistol','','Packet','','',''],
-  ['Market','Shopkeeper','Home','Table','Red pouch','Burial site'],
+  [],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
   [],
   ['Mother','Shelter','','Ruins','','Injured man','','Survivor','Child']
 ]
 function storyHint(step){
   const {index,near,company,tags,p}=game
-  if(game.escortBehind) return 'Wait for them or walk back to the marker'
   if(index===1){
     if(step.event==='chant'){
       if(company.grip) return 'Min-jae is leading you · Release W to follow automatically'
@@ -813,8 +795,6 @@ function storyHint(step){
       if(!company.grip) return 'Walk to the front of the march and press E'
     }
     if(step.event==='aid') return 'Face the printer on the ground · Hold E beside him'
-    if(step.event==='escort') return 'Find the blue jacket · Face her and press E'
-    if(step.event==='arrest') return 'Stay beside her · Ask Min-jae to help her father'
   }
   if(index===0){
     if(step.event==='walk') return 'Follow Eun-ji outside and face her to start the race'
@@ -846,25 +826,22 @@ function hud(dt){
     $('black').textContent=''
     $('black').style.opacity=0
   }
-  const companion=game.refuge?game.tags.elder:game.tags.daughter
   const patrol=game.rearPatrol?.filter(a=>a.hp)
   const lookout=patrol?.find(a=>game.field.visible(p,a,p.y,1.3))||patrol?.[0]
   const post=game.roadHold!=null && game.round===2?game.chapter.steps[3]:null
   const tactical=lookout||game.runner||game.bonus||game.firingPosition||post
   const objective=step.event==='chant'?game.tags.friend:step
-  const target=game.front?game.escapePoint||game.marker:game.escortBehind?companion:step.live && game.ops && !game.ops.goal?null:step.waves?tactical||game.target:objective
+  const target=game.front?game.escapePoint||game.marker:step.live && game.ops && !game.ops.goal?null:step.waves?tactical||game.target:objective
   const waiting=!game.canInteract
   const guidedStep=!game.front && !game.mountain && !step.waves && !waiting
   let label=game.front===raid?game.guideLabel:''
   if(guidedStep){
     const labels=storyLabels[game.index]
     label=game.refuge?'Lanterns':labels?.[game.stage]??labels?.[step.event]
-    if(game.escortBehind) label=game.refuge?'Injured man':'Daughter'
   }
   let task=waiting?'':step.title
   if(step.event==='chant' && game.company?.grip) task='Follow Min-jae through the crowd'
   if(game.race) task='Race Eun-ji to the fence'
-  if(game.escortBehind && !waiting) task=game.refuge?'Go back for the injured man':'Stay close to the printer’s daughter'
   const warning=game.suspicion>0 || game.pursuit>0
   $('danger').hidden=!warning
   if(warning){
@@ -1016,7 +993,7 @@ function hud(dt){
     hint=key?(key==='D'?'D  →':'S  ↓')+'   ·   Trace the gold stroke   ·   Hold E for help':
       game.lesson.name??(game.lesson.finale?'미나  ·  Mi-na':'미자  ·  Mi-ja')
   }
-  if(game.mountain){
+  if(game.mountain && !game.lesson){
     task=game.complete?'':step.title
     hint=game.hint
   }
@@ -1029,7 +1006,7 @@ function hud(dt){
   $('race').hidden=!hint
   $('race').classList.toggle('timed',countdown!==null)
   if(countdown!==null) $('race').style.setProperty('--left',countdown)
-  $('mapHint').hidden=game.mountain?game.stage>=9:waiting||!game.field.districts||game.travelBlocked
+  $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||game.travelBlocked
   if(game.mountain){
     hudText('mapHint','M  Valley map')
     sound.rain=rainfall(5,game.clock)
@@ -1098,7 +1075,7 @@ function hud(dt){
     heading+='   ·   '+left+(left===1?' more hit':' straight hits')+' for cover'
   }
   if(game.orderUntil>game.clock) heading+='   ·   '+game.orderStatus
-  hudText('heading',game.mountain && game.stage===9?'':heading)
+  hudText('heading',game.mountain && game.parting?'':heading)
   const actions={meal:game.index===0?'Eat breakfast':'Look at the bowls',walk:'Race Eun-ji',
 aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
     chant:'March with Min-jae',crackdown:'Chant for independence',gate:'Leave the village',arrest:'Ask Min-jae for help',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
@@ -1178,7 +1155,7 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
 }
 const down=code=>Number(keys.has(code))
 function look(dx,dy){
-  if(mode!=='play'||(game.locked&&!game.atBreakfast&&!(options.still&&(game.index===3||game.objective?.event==='goodbye')))) return
+  if(mode!=='play'||(game.locked&&!game.atBreakfast&&!(options.still&&game.objective?.event==='goodbye'))) return
   const p=game.p
   p.yaw+=dx
   p.pitch=clamp(p.pitch-dy,-1.42,1.42)
@@ -1206,7 +1183,7 @@ function tick(dt){
     if(game.front) game.runTime+=dt*step/elapsedGame
     game.update(step,input)
   }
-  hearing.follow(game,elapsedGame)
+  overhear(hearing.follow(game,elapsedGame))
   if(game.campaign && !game.done && game.checkpoints!==checkpoints) saveOpening()
   hud(dt)
   if(game.p.hp<=0){
@@ -1219,7 +1196,7 @@ function tick(dt){
     if(game.front===breakthrough) finishBreakthrough()
     else if(game.front===raid) finishRaid()
     else if(game.front) finishFront()
-    else if(game.index===6) memory()
+    else if(game.index===8) memorial(0)
     else interlude(after(game.index),carried(game))
   }
 }
@@ -1228,7 +1205,7 @@ document.addEventListener('keydown',e=>{
   if(e.repeat) return
   if(e.code==='KeyM'&&(mode==='play'||mode==='map')) return page(mode==='map'?'resume':'map')
   if(e.key==='Escape'||e.code==='KeyP'){
-    if(['loading','play','return','memory'].includes(mode)) pause()
+    if(['loading','play'].includes(mode)) pause()
     else if(mode==='paused'||mode==='map') page('resume')
     else if(menu.querySelector('.back')) menu.querySelector('.back').click()
     return
@@ -1334,20 +1311,8 @@ function frame(now){
   time+=dt
   elapsed+=dt
   if(mode==='play') tick(dt)
-  else if(mode==='memory'){
-    subtitle(stepOf(0,'fields').lines[0])
-    $('black').style.opacity=elapsed>5?1:0
-    if(elapsed>6.2) returnToFire()
-  }else if(mode==='return'){
-    if(elapsed>.45) subtitle(promise[game.destination]||promise.home)
-    $('black').style.opacity=elapsed>6.2?1:0
-    if(elapsed>7.4) memorial(0)
-  }else if(mode==='memorial'&&!menu.querySelector('img')&&elapsed>10) memorial(1)
-  if(mode==='return'){
-    game.clock+=dt
-    sound.rain=rainfall(game.index,game.clock)
-  }
-  if(['play','memory','return'].includes(mode) && !(import.meta.env.DEV && window.__1919.skip())) view.render(game,time,dt)
+  else if(mode==='memorial'&&!menu.querySelector('img')&&elapsed>10) memorial(1)
+  if(mode==='play' && !(import.meta.env.DEV && window.__1919.skip())) view.render(game,time,dt)
   requestAnimationFrame(frame)
 }
 // Playtests read the running game here and act through the same key and

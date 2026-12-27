@@ -195,16 +195,11 @@ export function actorLight(obj,options,index){
           float grazing=1.-saturate(dot(normal,eye));
           float edge=grazing*grazing*sqrt(grazing);
           outgoingLight+=1.05*edge*smoothstep(-.2,.7,dot(normal,up))*reflectedLight.indirectDiffuse;
-          #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS>0
+          #if NUM_DIR_LIGHTS>0
             vec3 toSun=directionalLights[0].direction;
             float against=smoothstep(-.25,.85,-dot(eye,toSun));
             float wrap=edge*against*smoothstep(-.3,.4,dot(normal,toSun));
-            if(wrap>.004){
-              DirectionalLightShadow sunCast=directionalLightShadows[0];
-              wrap*=getShadow(directionalShadowMap[0],sunCast.shadowMapSize,sunCast.shadowIntensity,
-                sunCast.shadowBias,sunCast.shadowRadius,vDirectionalShadowCoord[0]);
-              outgoingLight+=${rim.toFixed(2)}*wrap*directionalLights[0].color*(.55*diffuseColor.rgb+.035);
-            }
+            outgoingLight+=${rim.toFixed(2)}*wrap*sunSeen*directionalLights[0].color*(.55*diffuseColor.rgb+.035);
           #endif
         }
         #include <opaque_fragment>
