@@ -256,7 +256,7 @@ export function timberMaterial({quality,index,tex,wetness,rain,charred,moving=fa
         vec4 scale=texture2D(coalShape,scales);
         // Charcoal breaks into blocks with a faint sheen, and the oldest edges
         // have gone to white ash.
-        diffuseColor.rgb=mix(diffuseColor.rgb,embers*vec3(.052,.05,.05)+.17*vec3(1.,.98,.95)*smoothstep(.72,.95,fire.b+.4*worn)*embers.r,burnt);
+        diffuseColor.rgb=mix(diffuseColor.rgb,embers.r*vec3(.052,.05,.049)+.17*vec3(1.,.98,.95)*smoothstep(.72,.95,fire.b+.4*worn)*embers.r,burnt);
         slope=mix(slope,slopeOf(scale)*1.5,burnt);
         rough=mix(rough,.36+.5*roughOf(scale),burnt);
         cavity=mix(cavity,embers.g,burnt);
@@ -320,14 +320,14 @@ export function clayMaterial({quality,index,tex,wetness,charred}){
       cavity=mix(1.,smoothstep(.12,.7,tone.g),.5);
       float light=dot(vColor,vec3(.3,.59,.11));
       vec3 lime=mix(vColor,light*vec3(1.17,1.0,.76),.55)*(1.02+.2*cloud.b);
-      vec3 earth=light*vec3(1.02,.62,.33);
+      vec3 earth=light*vec3(.86,.62,.4);
       float splash=(1.-smoothstep(.18,1.15,place.y+.6*(cloud.b-.5)))*(1.-inside);
       float eaves=smoothstep(2.1,2.9,place.y)*(1.-inside);
       float run=texture2D(weathering,at*vec2(1.7,.13)).g;
       float under=(1.-smoothstep(.1,.95,wallAt.z-wallAt.y+.3*(cloud.g-.5)))*(1.-inside);
       float seep=under*smoothstep(.4,.8,run+.19*cloud.r);
       // The wash goes first where water strikes, and the clay shows warm below.
-      float bare=smoothstep(.5,.66,.62*cloud.r+.34*broad.r+.34*splash+.2*seep-.2*(tone.g-1.)-.2*inside);
+      float bare=smoothstep(.62,.7,.54*cloud.r+.3*broad.r+.44*splash+.2*seep-.2*(tone.g-1.)-.2*inside);
       vec3 wall=mix(lime,earth,bare*.85);
       wall*=1.-.3*seep-.2*splash*run;
       wall*=mix(vec3(1.),vec3(.56,.52,.42),(1.-smoothstep(.02,.4,place.y+.35*(cloud.g-.5)))*(1.-.5*inside));
@@ -718,8 +718,9 @@ export function pebbleMaterial({quality,index,tex,wetness}){
       vec2 at=stoneAt.xy*4.+stoneAt.z*9.;
       vec3 rock=texture2D(stone,at).rgb/vec3(.47,.442,.394);
       float light=dot(vColor,vec3(.3,.59,.11));
-      vec3 kind=stoneAt.z<.45?vec3(1.02,1.,.94):stoneAt.z<.75?vec3(1.12,.98,.8):vec3(.72,.76,.8);
-      diffuseColor.rgb=mix(vColor,vec3(light),.6)*kind*rock*(.55+.35*fract(stoneAt.z*5.7))*(1.-.4*wetness);
+      vec3 kind=stoneAt.z<.45?vec3(1.02,1.,.94):stoneAt.z<.75?vec3(1.12,.98,.8):vec3(.74,.72,.68);
+      // Dust and ash from the road lie on all of them.
+      diffuseColor.rgb=mix(vColor,light*vec3(1.08,.98,.84),.75)*kind*rock*(${index===3||index===6?'.2+.14':'.42+.3'}*fract(stoneAt.z*5.7))*(1.-.4*wetness);
       slope=slopeOf(texture2D(stoneShape,at))*.8;
       rough=.8-.5*wetness;
       cavity=smoothstep(.05,.4,light);

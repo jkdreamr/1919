@@ -445,7 +445,7 @@ export class View {
     // building on the entire map when only local actors and lights move.
     this.scene.matrixWorldAutoUpdate=false
     this.trail=null
-    this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality)
+    this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality,barricades)
     this.field=build(index,this.art,barricades)
     climate.rain=null
     this.valley=this.field.elevation?new MountainStage(this):null

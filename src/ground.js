@@ -65,11 +65,11 @@ export const roadLayout=(index,spacing)=>`
         4:'turf=clamp(1.25-1.05*worn*smoothstep(.2,.62,patchy.g+.5*grit.b)-1.1*rut,0.,1.25);'}[index]??''}
 `
 
-export function groundMaterial({index,quality,textures,wetness,ripple,evening,screenReflections,rain,spacing}){
+export function groundMaterial({index,quality,textures,wetness,ripple,evening,screenReflections,rain,spacing,cover}){
   const rich=quality>0,wet=index>2,burnt=index===3||index===6,winter=index===4
   const material=rich?new T.MeshStandardMaterial({metalness:0,roughness:1}):new T.MeshLambertMaterial()
   Object.assign(material.defines??={},{DETAIL:quality>1?1:0,TERRAIN_CHAPTER:index},rich?{RICH:1}:{})
-  const maps=layers[index].map(name=>textures['ground_'+name]),tint=tints[index]
+  const maps=layers[index].map(name=>textures['ground_'+name]),tint=cover?[...tints[index].slice(0,3),cover]:tints[index]
   const uniforms={
     weathering:{value:textures.weathering},scatter:{value:textures.scatter},
     wetness,ripple,evening,screenReflections,...(wet?rain.uniforms:{})
@@ -78,7 +78,7 @@ export function groundMaterial({index,quality,textures,wetness,ripple,evening,sc
     uniforms['layer'+i]={value:map}
     uniforms['shape'+i]={value:map.userData.relief}
   })
-  material.customProgramCacheKey=()=>'ground'+index+quality
+  material.customProgramCacheKey=()=>'ground'+index+quality+cover
   // Coordinates run in metres. No two layers repeat at the same distance.
   const scale=['.47','.41','.52',winter?'.33':'.6']
   const read=(i,amount)=>`

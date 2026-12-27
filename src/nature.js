@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {ImprovedNoise} from 'three/addons/math/ImprovedNoise.js'
 import {random,clamp} from './field.js'
+import {shrubs} from './shrubs.js'
 import {districtAt,riverX} from './districts.js'
 import {leafLight} from './surfaces.js'
 import {turf} from './turf.js'
@@ -557,10 +558,11 @@ function meadow(scene,wind,index,textures){
   blades.setIndex(indices)
   const radius={value:24}
   const mat=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.3})
-  const spring=scene.userData.spring??{value:1},wetness={value:0}
+  const {year}=scene.userData
+  const growth=scene.userData.growth={value:new T.Vector4(...year?.grass??[1,1,0,1])},wetness={value:0}
   mat.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{wind,radius,spring,wetness,turned:{value:map?.userData.relief}})
-    shader.vertexShader='uniform float wind,radius,spring;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    Object.assign(shader.uniforms,{wind,radius,growth,wetness,turned:{value:map?.userData.relief}})
+    shader.vertexShader='uniform float wind,radius;\nuniform vec4 growth;\nvarying float rise;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 world=(instanceMatrix*vec4(position,1.)).xyz;
       float gust=sin(wind+world.x*.8+world.z*.51);
@@ -576,9 +578,10 @@ function meadow(scene,wind,index,textures){
       if(seed>.71) vMapUv.y=fract(vMapUv.y*2.)*.5+.5;
       transformed.y*=.78+.36*fract(seed*6.4+floor(uv.y*2.)*.37);
       // A winter of snow has beaten the old growth down and sideways.
-      float beaten=(1.-spring)*(.35+.6*fract(seed*17.3));
+      float beaten=growth.z*(.35+.6*fract(seed*17.3));
+      rise=position.y;
       transformed.xz+=normal.xz*position.y*beaten*.55;
-      transformed.y*=1.-.62*beaten;
+      transformed.y*=growth.w*(1.-.62*beaten);
       float range=distance(cameraPosition.xz,instanceMatrix[3].xz);
       float reach=length(instanceMatrix[1].xyz)<.25*length(instanceMatrix[0].xyz)?11.:radius;
       transformed.y-=1.22*smoothstep(reach-5.,reach,range);
@@ -588,7 +591,9 @@ function meadow(scene,wind,index,textures){
     `)
     shader.fragmentShader=shader.fragmentShader.replace('#include <lights_lambert_pars_fragment>',`
       #include <lights_lambert_pars_fragment>
-      uniform float spring,wetness;
+      uniform float wetness;
+      uniform vec4 growth;
+      varying float rise;
       uniform sampler2D turned;
       ${leafLight}
     `).replace('#include <map_fragment>',`
@@ -596,9 +601,10 @@ function meadow(scene,wind,index,textures){
       vec3 way=texture2D(turned,vMapUv).rgb;
       vec2 texels=fwidth(vMapUv)*1536.;
       leaf.a*=1.-.05*min(3.,max(0.,log2(max(texels.x,texels.y))));
-      // Until the thaw every blade is last year's straw.
+      // Last year's straw, with this year's blades coming up through its foot.
       float grey=dot(leaf.rgb,vec3(.35,.55,.1));
-      leaf.rgb=mix(grey*vec3(1.42,1.08,.66),leaf.rgb,${burnt?'0.':'.25+.75*spring'});
+      float fresh=max(growth.x,growth.y*(1.-smoothstep(.04,.3,rise+.1*way.r)));
+      leaf.rgb=mix(grey*vec3(1.5,1.14,.7),leaf.rgb,fresh);
       diffuseColor*=leaf;
       thin=way.b;
     `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
@@ -640,6 +646,7 @@ function meadow(scene,wind,index,textures){
   const transform=new T.Object3D()
   const tint=new T.Color()
   const forest=index===4||index===5
+  const standing=year?.crop??[1.1,0xffe0a0],blooming=year?.flowers??1
   // Irregular banks of low sedges occupy the gap between the tall meadow
   // and the ruts. Seed each eight-metre section independently of the player
   // and the main meadow, including when crossing a cell at a sprint.
@@ -668,15 +675,15 @@ function meadow(scene,wind,index,textures){
       if(acrossLane&&alongLane&&Math.abs(d-tile.d)<2) continue
       if(!field.open(x,d,.13)) continue
       const size=.48+.46*rand()+patch*.094
-      const width=size*(center?.48:burnt?.66:1)
-      const height=burnt?.136:center?.15:.21+.23*(edge-1.48)
+      const width=size*(center?.48:burnt?.42:1)
+      const height=burnt?.24:center?.15:.21+.23*(edge-1.48)
       transform.position.set(x,-.014,-d)
       transform.rotation.y=rand()*6.28
       transform.scale.set(width,height*size,width)
       transform.updateMatrix()
       const dry=rand()+patch*.29>(index===4?.4:.9)
       const green=index===4?0xe2d6b2:0xe4efc8
-      tint.setHex(burnt?0x5c4f46:dry?0xffe2b4:green)
+      tint.setHex(burnt?0x9a8a78:dry?0xffe2b4:green)
       tint.multiplyScalar(.59+.42*rand())
       const dist=(x-cellX*8-4)**2+(d-cellD*8-4)**2
       const reach=height*size<.25*width?11:radius.value
@@ -690,7 +697,7 @@ function meadow(scene,wind,index,textures){
   return (field,p,quality,actors,dt)=>{
     prints.update(p,actors,dt)
     // Nothing flowers until the thaw.
-    if(flowers) flowers.visible=spring.value>.6
+    if(flowers) flowers.visible=!scene.userData.spring||scene.userData.spring.value>.6
     const cellX=Math.floor(p.x/8),cellD=Math.floor(p.d/8)
     if(lastX===cellX&&lastD===cellD&&lastQuality===quality) return
     // Only the antialiased renderer has multisample coverage for leaf edges.
@@ -719,17 +726,17 @@ function meadow(scene,wind,index,textures){
         const road=tile.kind==='story'?u:Math.min(u,v)
         if(road<2.9 || (u<4.8 && d<5 && d>-4 && Math.abs(x)<5)) continue
         const crop=tile.kind==='farm'&&u>6&&u<26&&v>6&&v<25.5
-        const height=burnt?.15:crop?1.1:tile.kind==='grove'?.95:road<5?.49:.71
+        const height=burnt?.3:crop?standing[0]:tile.kind==='grove'?.95:road<5?.49:.71
         const size=.55+rng()
         transform.position.set(x,crop?.17:0,-d)
         transform.rotation.y=rng()*6.28
-        const spread=size*(burnt||crop?1.09:1.24)
+        const spread=size*(burnt?.5:crop?1.09:1.24)
         transform.scale.set(spread,height*size,spread)
         transform.updateMatrix()
         const strip=Math.cos(x*.8+d*.23)+Math.sin(x*.32-d*.79)
         const green=index===4?0xe2d6b2:index===5?0xd8e8c8:0xe8f4d2
         const straw=index===4?0xffdcaa:0xffe6b8
-        tint.setHex(burnt?0x5c4f46:crop?0xffe0a0:rng()+strip*.31>.32?green:straw)
+        tint.setHex(burnt?0x9a8a78:crop?standing[1]:rng()+strip*.31>.32?green:straw)
         tint.multiplyScalar(.66+rng()*.65)
         // Include a half-cell diagonal so plants finish fading before the
         // grid moves. Consume the usual cell RNG even for culled clumps.
@@ -755,7 +762,7 @@ function meadow(scene,wind,index,textures){
           grass.setColorAt(grass.count++,tint.multiplyScalar(.84))
         }
         if(flowers.count>=384) continue
-        if(chance>(road<5?.57:.22)*(quality?1:.29)||strip<-.85) continue
+        if(chance>(road<5?.57:.22)*(quality?1:.29)*blooming||strip<-.85) continue
         const patch=Math.sin(x*.45+d*.17)+Math.cos(x*.22-d*.61)
         const hue=patch>.58?0xffc435:patch<-.34?0xb59be5:0xfff6d4
         transform.position.set(x,0,-d)
@@ -786,7 +793,7 @@ import {animalMotion} from './animalMotion.js'
 import {animalRig} from './animalRig.js'
 
 export function countrysideLife(scene,index,wind,textures={grain:null,glow:null}){
-  const grow=meadow(scene,wind,index,textures),sward=turf(scene,index,wind,textures)
+  const grow=meadow(scene,wind,index,textures),hedge=shrubs(scene,index),sward=turf(scene,index,wind,textures)
   const weather=shower(scene,index)
   const pieces=new T.InstancedMesh(new T.IcosahedronGeometry(.5,1),new T.MeshLambertMaterial(),27)
   pieces.frustumCulled=false
@@ -812,6 +819,7 @@ export function countrysideLife(scene,index,wind,textures={grain:null,glow:null}
     const {p,field}=game
     weather(game,quality)
     grow(field,p,quality,actors,dt)
+    hedge(field,p,quality)
     sward(field,p,quality)
     pieces.count=0
     shade.count=0

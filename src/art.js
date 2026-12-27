@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {almanac} from './almanac.js'
 import {reedClump,reedMaterial} from './reeds.js'
 import {thatchEdges,tileRows} from './roofs.js'
 import {groundMaterial} from './ground.js'
@@ -8,7 +9,7 @@ import {coverGranite} from './coverGranite.js'
 import {random} from './field.js'
 import {paintSlate,strokes} from './lesson.js'
 import {passCliffs,rainfall,rainCover} from './nature.js'
-import {spacing} from './districts.js'
+import {riverX,spacing} from './districts.js'
 import {prisonFloor,prisonFinishes} from './prison.js'
 import {campFinishes} from './camp.js'
 import {ashfall} from './ashfall.js'
@@ -311,14 +312,15 @@ const crowns={
   leaves:{seed:1864,count:9,base:1.79,top:3.31,span:t=>1.5-.86*t},
   oldLeaves:{seed:5887,count:8,base:1.79,top:3.31,span:t=>2.02-.73*t,spreading:true},
   pine:{seed:4361,count:13,base:2.66,top:5.58,span:t=>1.55-1.15*t,pine:true},
-  oldPine:{seed:9345,count:11,base:3.06,top:5.58,span:t=>1.68-1.04*t*t,pine:true,spreading:true}
+  oldPine:{seed:9345,count:11,base:3.06,top:5.58,span:t=>1.68-1.04*t*t,pine:true,spreading:true},
+  willow:{seed:7307,count:11,base:1.9,top:3.42,span:t=>1.42-.62*t,spreading:true,weeping:true}
 }
-const treeParts=new Set([...Object.keys(crowns),'bark','oldBark','pineBark','oldPineBark','blossom','oldBlossom'])
+const treeParts=new Set([...Object.keys(crowns),'bark','oldBark','pineBark','oldPineBark','willowBark','blossom','oldBlossom'])
 
 // Radii are in metres. Trunk, roots and forks use continuous rings so the
 // grain follows the wood around bends and tapers with the branch.
 function crown(profile,quality){
-  const {pine,spreading,count}=profile
+  const {pine,spreading,weeping,count}=profile
   const rng=random(profile.seed)
   const wood=[],grain=[],woodIndex=[]
   const leaves=[],uv=[],normals=[],tints=[],leafIndex=[]
@@ -387,6 +389,17 @@ function crown(profile,quality){
   }
   function cluster(base,a,tilt,reach,light,paired=true){
     const roll=(sprays()-.5)*1.7
+    if(weeping){
+      // Withes hang plumb from wherever they start, and stop at head height.
+      const drop=Math.min(2.3,base.y-1.15)*(.72+.28*sprays())
+      for(let k=0;k<(quality?paired?3:2:1);k++){
+        const at=base.clone()
+        at.x+=(sprays()-.5)*.7*k
+        at.z+=(sprays()-.5)*.7*k
+        fan(at,a+k*1.9,3.02-.1*sprays(),quality?.95:1.5,drop*(1-.16*k),light*1.05,roll)
+      }
+      return
+    }
     const length=reach*(.89+.22*sprays())
     const width=length*(1.18+.34*sprays())
     if(quality){
@@ -1022,7 +1035,7 @@ export function textureSet(){
     porcelain:'baekja',giwa:'giwa',straw:'rice_straw',linen:'rough_linen',cliff:'rock_face_03',crag:'crag',timber:'rough_wood',
     bark:'pine_bark',plaster:'clay_plaster',pineWood:'pine',zelkova:'zelkova_bark'}
   for(const name of ['charcoal','ground_loam','ground_packed','ground_stones','ground_turf','ground_burnt','ground_mud','ground_snow',
-    'spray_leaf','spray_pine','spray_blossom','spray_bare','meadow','reed']) scans[name]=name
+    'spray_leaf','spray_pine','spray_blossom','spray_bare','spray_bud','spray_willow','spray_shrubs','meadow','reed']) scans[name]=name
   for(const [name,file] of Object.entries(scans)) Object.defineProperty(textures,name,{configurable:true,get(){
     const value=surface(file)
     Object.defineProperty(textures,name,{value,enumerable:true,writable:true})
@@ -1173,8 +1186,9 @@ function streetFinishes(batches,index){
 }
 
 export class Art {
-  constructor(scene,index,textures,quality){
+  constructor(scene,index,textures,quality,place){
     this.scene=scene
+    this.year=scene.userData.year=almanac(index,place)
     this.index=index
     this.tex=textures
     this.fires=[]
@@ -1202,7 +1216,7 @@ export class Art {
     if(index>=3) scene.userData.rainCover=rainCover()
     const earth=index===2?null:groundMaterial({
       index,quality,textures,spacing,wetness:this.wetness,ripple:this.ripple,evening:this.evening,
-      screenReflections:this.screenReflections,rain:scene.userData.rainCover
+      screenReflections:this.screenReflections,rain:scene.userData.rainCover,cover:this.year.cover
     })
     const floor=new T.Mesh(floorShape,index===2?sharedFloorLight(prisonFloor(textures,quality),this.painted={value:quality?0:1}):earth)
     floor.rotation.x=-Math.PI/2
@@ -1326,6 +1340,8 @@ export class Art {
     const autumn=this.index===4
     // Mixed stands in the mountains, with a few deciduous trees among the pines.
     if(this.index>=4 && rng()<.21) pine=false
+    // The fire took the village and some of the wood behind it, not all.
+    if(burnt && pine && rng()<.4) pine=false
     // Keep the lower forks along the street, clear of the eaves.
     const street=Math.abs(x)<6
     const yaw=street?(x<0?0:Math.PI)+rng()*1.06-.45:rng()*Math.PI*2
@@ -1333,25 +1349,32 @@ export class Art {
     const width=size*(.71+rng()*.54)
     const depth=size*(.69+rng()*.56)
     const height=Math.max(street?1.21:0,size*(.84+rng()*.36))
-    const bark=burnt?0x574b45:pine?0x99684b:0x928371
+    const bark=burnt&&!pine?0x574b45:pine?0x99684b:0x928371
+    const budding=this.year.trees[0]==='bud'
     const tones=pine?[0xe8ecd8,0xfff8dc,0xd4e4dc,0xe4f0d2]:
+      budding&&!bloom?[0xfff4e4,0xf6f0d8,0xffffff,0xf2ecc8]:
       bloom?[0xfff2ee,0xffffff,0xfffaf2,0xf8ece8]:
       autumn?[0xfff4e4,0xf0ead8,0xffffff,0xe4dcd0]:
       [0xf6ffd8,0xe2f4cc,0xfff4c0,0xd6e6c8]
     const spreading=!pine && rng()>.48
-    const leaves=burnt?0x8a7c70:tones[Math.floor(rng()*tones.length)]
+    const leaves=burnt?pine?0xb9b59a:0x8a7c70:tones[Math.floor(rng()*tones.length)]
     const pitch=(rng()-.5)*(street?.13:.26)
-    const flowering=bloom&&!burnt
+    const flowering=bloom&&this.year.blossom
     let wood=spreading?'oldBark':'bark'
     let foliage=spreading?'oldLeaves':'leaves'
     if(pine){
       foliage=rng()<.38?'oldPine':'pine'
       wood=foliage+'Bark'
     }else if(flowering) foliage=spreading?'oldBlossom':'blossom'
+    // Willows keep to the water. A few stand by a well or a gate.
+    else if(this.year.willow && height>1.15 && rng()<(Math.abs(x-riverX)<16?.8:.13)){
+      foliage='willow'
+      wood='willowBark'
+    }
     this.shape(wood,x,baseY,d,width,height,depth,bark,yaw,pitch,lean)
     this.shape(foliage,x,baseY,d,width,height,depth,leaves,yaw,pitch,lean)
-    if(!burnt&&!pine&&(bloom||autumn)&&Math.abs(x)<15&&d>4&&d<80){
-      this.fallen(x,d,size,bloom,rng)
+    if(!burnt&&!pine&&(flowering||autumn)&&Math.abs(x)<15&&d>4&&d<80){
+      this.fallen(x,d,size,flowering,rng)
     }
   }
   shape(type,x,y,d,w,h,l,color,yaw=0,pitch=0,roll=0){
@@ -1502,12 +1525,14 @@ export class Art {
     const bottleProfile=[[.236,0],[.27,.04],[.49,.28],[.495,.47],[.416,.602],[.182,.71],
       [.165,.91],[.202,.95],[.198,1],[.147,1],[.134,.933],[0,.819]]
     const jarLid=[[.48,0],[.5,.39],[.221,.674],[.217,.96],[.176,.81],[0,.81]]
+    const weeps=Object.values(this.batches).some(({groups})=>groups.willow)
     function treeShapes(quality){
       const deciduous=crown(crowns.leaves,quality),evergreen=crown(crowns.pine,quality)
       const spreading=crown(crowns.oldLeaves,quality),oldPine=crown(crowns.oldPine,quality)
+      const willow=weeps?crown(crowns.willow,quality):null
       return {
         bark:deciduous.bark,pineBark:evergreen.bark,leaves:deciduous.foliage,pine:evergreen.foliage,
-        oldPineBark:oldPine.bark,oldPine:oldPine.foliage,
+        oldPineBark:oldPine.bark,oldPine:oldPine.foliage,...(willow?{willowBark:willow.bark,willow:willow.foliage}:{}),
         oldBark:spreading.bark,oldLeaves:spreading.foliage,blossom:deciduous.foliage,oldBlossom:spreading.foliage
       }
     }
@@ -1615,13 +1640,15 @@ export class Art {
       `)
     }
     // Trees in the camp stand bare until the thaw, when Season opens the buds.
-    const winter=this.index===4,burnt=this.index===3||this.index===6
+    const {trees:spraysOf}=this.year,winter=spraysOf.length>1
     this.scene.userData.spring={value:winter?0:1}
     const spray=(name,later)=>foliageMaterial({quality:this.quality,map:this.tex['spray_'+name],later:later&&this.tex['spray_'+later],
       wind:this.wind,spring:this.scene.userData.spring,wetness:this.wetness,key:name})
-    const leaves=burnt?spray('bare'):winter?spray('bare','leaf'):spray('leaf')
-    const pine=burnt?leaves:spray('pine')
-    const blossom=this.index<=1?spray('blossom'):leaves
+    const leaves=spray(...spraysOf)
+    const pine=spray('pine')
+    const blossom=this.year.blossom?spray('blossom'):leaves
+    const willow=this.year.willow&&weeps?spray('willow'):leaves
+    this.scene.userData.shrub=this.year.shrubs==='flower'?spray('shrubs'):leaves
     const foliage=map=>new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.225,alphaToCoverage:this.quality>0})
     const vines=this.index===5&&this.quality?foliage(this.tex.vines??=cliffPlants()):null
     const trailer=vines?trailingSpray():null
@@ -1921,7 +1948,7 @@ export class Art {
       tent:awningCloth,tentEnd:awningCloth,fish,herb,slate,scroll,mat:woven,brass,ring:brass,
       porcelain,bottle:porcelain,broth,scallion:bowl,kimchi,rice,quilt,lid:pottery,
       paint,pane,fruit,pottery,basket,foundation,awning:awningCloth,shortAwning:awningCloth,window:paper,brick,tile,thatch,
-      blossom,oldBlossom:blossom,oldPine:pine,oldPineBark:pineBark,
+      blossom,oldBlossom:blossom,oldPine:pine,oldPineBark:pineBark,willow,willowBark:bark,
       shade,furrow:bed,gravel:chips,water,linen:fabric,leaves,pine,bowl,bark,pineBark,oldBark:bark,oldLeaves:leaves,timber,plaster,granite,cobble:granite
     }
     if(this.index===4){

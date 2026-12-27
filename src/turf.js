@@ -162,7 +162,7 @@ function litter(scene,index,textures){
       scrap=vec3(kind,seed);
     `)
     shader.fragmentShader='uniform float wetness;varying vec3 scrap;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      vec3 stone=mix(vec3(.2,.185,.165),vec3(.42,.38,.33),scrap.y)*mix(vec3(1.),vec3(1.12,.95,.78),step(.6,fract(scrap.y*7.)));
+      vec3 stone=mix(vec3(.13,.115,.095),vec3(.31,.27,.22),scrap.y)*mix(vec3(1.),vec3(1.12,.95,.78),step(.6,fract(scrap.y*7.)));
       vec3 twig=mix(vec3(.075,.052,.036),vec3(.21,.16,.115),scrap.y);
       vec3 chaff=mix(vec3(.3,.22,.12),vec3(.55,.45,.28),scrap.y);
       vec3 leaf=mix(vec3(.12,.065,.03),vec3(.3,.18,.085),scrap.y);

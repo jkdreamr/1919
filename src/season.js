@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {climate} from './nature.js'
 
+const thawed=new T.Vector4()
+
 // One map, two seasons. The company comes in with the snow and is still there
 // when it has gone. Snow lies on whatever faces the sky, thickest where the
 // wind leaves it, and autumn leaves turn green under the same uniforms, so the
@@ -9,6 +11,8 @@ export class Season {
   constructor(scene){
     this.snow={value:0}
     this.spring=scene.userData.spring??{value:0}
+    this.growth=scene.userData.growth
+    this.year=scene.userData.year
     const seen=new Set()
     scene.traverse(node=>{
       for(const m of [node.material].flat()){
@@ -65,6 +69,8 @@ export class Season {
     const snow=facts?.snow??0,spring=facts?1-Math.min(1,snow*3):1
     this.snow.value=snow
     this.spring.value=spring
+    // The straw stands up again and the green comes through as the snow goes.
+    if(this.growth&&this.year?.thaw) this.growth.value.fromArray(this.year.grass).lerp(thawed.fromArray(this.year.thaw),spring)
     climate.snow=snow
     this.fall.update(p,dt,facts?.snowing??0,still)
   }

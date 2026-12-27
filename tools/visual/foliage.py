@@ -112,16 +112,18 @@ def leaves():
     sheet=leafsheet('LeafSet014',[(x/3,y/2,(x+1)/3,(y+1)/2) for y in range(2) for x in range(3)],(.86,.84,.72),255)
     cells=[]
     for page in range(4):
-        rng=np.random.default_rng(100+page);sp=Spray();ends=skeleton(sp,rng,(118,100,84),.017,.84,9+page%2)
+        rng=np.random.default_rng(100+page);sp=Spray();ends=skeleton(sp,rng,(118,100,84),.015,.86,8+page%2)
         for pts,vigour in ends:
-            P=np.array(pts);n=len(P);total=np.linalg.norm(np.diff(P,axis=0),axis=1).sum();count=max(3,int(total/.0165));s=1
+            P=np.array(pts);n=len(P);total=np.linalg.norm(np.diff(P,axis=0),axis=1).sum();count=max(3,int(total/.0205));s=1
             for k in range(count):
                 t=(k+.4)/count*(n-1);i=min(n-2,int(t));p=P[i]+(P[i+1]-P[i])*(t-i);d=unit(P[i+1]-P[i]);s=-s
-                size=(.047+.026*rng.random())*(1.15-.35*k/count)*(.85+.2*vigour)
+                size=(.037+.026*rng.random())*(1.15-.35*k/count)*(.85+.2*vigour)
+                # Wind and beetles have been at the shoot already.
+                if rng.random()<.14: continue
                 side=unit(np.cross(d,[.0,.25,1.]))*s
                 L=unit(d*.55+side*(.75+.3*rng.random())+np.array([0,-.28*rng.random(),(rng.random()-.35)*.9]))*size
                 W=unit(np.cross(L,np.array([rng.normal(0,.5),.7+rng.normal(0,.3),.8])))*size*(.5+.1*rng.random())
-                warm=rng.random();sp.sprite(p+np.array([0,0,.02*rng.random()]),L,W,sheet[rng.integers(6)],.82+.36*warm)
+                warm=rng.random();sp.sprite(p+np.array([0,0,.02*rng.random()]),L,W,sheet[rng.integers(6)],.86+.5*warm)
         cells.append(sp.paint())
     save('spray_leaf',cells)
 
@@ -261,5 +263,66 @@ def reed():
         d.line([(int(a),int(b)) for a,b in axis],fill=(150,128,92,255),width=5)
         sheet.paste(im,(W*page,0))
     sheet=bleed(sheet.resize((768,512),Image.LANCZOS),(140,120,98));sheet.save(OUT+'reed.webp',quality=74,alpha_quality=50,method=6,exact=True);print('reed',os.path.getsize(OUT+'reed.webp')//1024)
-jobs=dict(reed=reed,grass=grass,leaf=leaves,blossom=blossom,pine=pine,bare=bare)
+def budding():
+    # The last week of March: red-brown buds on every shoot, and on the lower
+    # ones the first folded leaves, no longer than a fingernail.
+    sheet=leafsheet('LeafSet014',[(x/3,y/2,(x+1)/3,(y+1)/2) for y in range(2) for x in range(3)],(1.,.94,.58),255);cells=[]
+    for page in range(4):
+        rng=np.random.default_rng(1700+page);sp=Spray();ends=skeleton(sp,rng,(122,102,88),.0155,.86,10,.95,.6)
+        for pts,vigour in ends:
+            P=np.array(pts);n=len(P)
+            for k in range(6):
+                q=P[rng.integers(n-1)];o=unit(P[-1]-P[0])+rng.normal(0,.55,3);b=twig(rng,q,o,.05+.09*rng.random(),.3,4);sp.line(b,np.linspace(.0044,.0026,4),(126,96,78))
+                for q in b[1:]:
+                    d=unit(rng.normal(0,.5,3)+[0,1,0]);sp.line([q,q+d*.006,q+d*.013],np.array([.0062,.004,.002]),(140,84,58))
+                    if rng.random()<.2+.45*(page%2):
+                        L=unit(rng.normal(0,.6,3)+[0,.7,.2])*(.016+.012*rng.random());sp.sprite(q,L,unit(np.cross(L,[.2,0,1.]))*np.linalg.norm(L)*.5,sheet[rng.integers(6)],.95+.5*rng.random())
+        cells.append(sp.paint())
+    save('spray_bud',cells,72)
+def willow():
+    # Withes. They leave the bough together and fall straight, so the picture
+    # is hung upside down: the bottom edge is where they are held.
+    sheet=leafsheet('LeafSet014',[(x/3,y/2,(x+1)/3,(y+1)/2) for y in range(2) for x in range(3)],(.94,.92,.52),255);cells=[]
+    for page in range(4):
+        rng=np.random.default_rng(1900+page);sp=Spray()
+        for k in range(30):
+            x=(k+.5)/30-.5+rng.normal(0,.02);z=rng.normal(0,.2);H=.55+.42*rng.random()**.7;drift=rng.normal(0,.03);w=rng.random()*6;pts=[]
+            for i in range(26):
+                t=i/25;pts.append(np.array([x*(.22+.68*t**.55)+drift*t+.006*np.sin(w+t*9),t*H-.01,z]))
+            tone=np.array([[156,140,74],[140,122,70],[168,150,84]][rng.integers(3)]);sp.line(pts,np.linspace(.0048,.002,26),tuple(tone))
+            for i in range(2,26):
+                for s in(-1,1):
+                    if rng.random()<.62:
+                        # Leaves point on down the withe, close against it.
+                        L=np.array([s*(.35+.3*rng.random()),1,rng.normal(0,.4)]);L=unit(L)*(.020+.016*rng.random());sp.sprite(pts[i],L,unit(np.cross(L,[0,.2,1.]))*np.linalg.norm(L)*.3,sheet[rng.integers(6)],.85+.5*rng.random())
+        cells.append(sp.paint())
+    save('spray_willow',cells,72)
+def petal4(rng,tone,deep):
+    # Forsythia: four narrow strap petals round a tube.
+    n=128;im=Image.new('RGBA',(n,n),(0,0,0,0));d=ImageDraw.Draw(im);c=n/2;a0=rng.random()
+    for k in range(4):
+        a=a0+k*np.pi/2+rng.normal(0,.12);u=np.array([np.cos(a),np.sin(a)]);v=np.array([-u[1],u[0]]);R=n*.47
+        q=[c+u*R*t+v*R*w for t,w in((0,.05),(.35,.16),(.75,.19),(.96,.09),(1,0),(.96,-.09),(.75,-.19),(.35,-.16),(0,-.05))];f=.86+.2*rng.random();d.polygon([tuple(p) for p in q],fill=tuple(int(min(255,x*f)) for x in tone)+(255,));d.line([tuple(c+u*R*.1),tuple(c+u*R*.8)],fill=tuple(int(x*f*.82) for x in tone)+(255,),width=3)
+    d.ellipse([c-9,c-9,c+9,c+9],fill=deep+(255,));return im,None,255
+def shrubs():
+    # Left column forsythia, right column azalea. Both flower on bare canes.
+    r0=np.random.default_rng(77);gold=[petal4(r0,t,(196,138,20)) for t in((255,222,60),(255,212,44),(255,230,84),(250,200,40))];pink=[flower(r0,t) for t in((1.04,.62,.84),(1.,.56,.79),(1.08,.68,.9),(.96,.53,.75))];cells=[]
+    for page in range(4):
+        rng=np.random.default_rng(2100+page);sp=Spray();gild=page%2==0;canes=19 if gild else 9
+        for k in range(canes):
+            side=(k/(canes-1)-.5)*2;way=(side*(.55 if gild else .7),1,rng.normal(0,.35));pts=twig(rng,(side*.1,-.01,rng.normal(0,.05)),way,(.72 if gild else .56)*(.75+.35*rng.random()),.2*np.sign(side) if gild else .12,16)
+            if gild:
+                # Long canes arch over at the end.
+                for i in range(len(pts)): pts[i]=pts[i]+np.array([side*.24*(i/16)**2.2,-.17*(i/16)**3,0])
+            cols=(150,126,84) if gild else (128,104,88);sp.line(pts,np.linspace(.008,.003,16),cols);all=[pts]
+            if not gild:
+                for j in(6,8,10,12,14):
+                    b=twig(rng,pts[j],(rng.normal(0,1),.7,rng.normal(0,.7)),.1+.14*rng.random(),.3,5);sp.line(b,np.linspace(.0045,.0025,5),cols);all.append(b)
+            for path in all:
+                P=np.array(path);n=len(P);m=int((90 if gild else 26)*(1 if path is pts else .45))
+                for _ in range(m):
+                    t=(.22+.78*rng.random()) if gild else (1-.3*rng.random()**1.6);i=min(n-2,int(t*(n-1)));p=P[i]+(P[i+1]-P[i])*rng.random();face=unit(rng.normal(0,1,3)+[0,-.1 if gild else .3,.5]);a=unit(np.cross(face,rng.normal(0,1,3)));w=np.cross(face,a);size=(.026 if gild else .046)*(.75+.5*rng.random());at=p+face*(.012 if gild else .02);sp.sprite(at-a*size*.5,a*size,w*size,(gold if gild else pink)[rng.integers(4)],.84+.3*rng.random())
+        cells.append(sp.paint())
+    save('spray_shrubs',cells,72)
+jobs=dict(bud=budding,willow=willow,shrub=shrubs,reed=reed,grass=grass,leaf=leaves,blossom=blossom,pine=pine,bare=bare)
 for n in sys.argv[2:] or jobs: jobs[n]()
