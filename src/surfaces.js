@@ -642,12 +642,12 @@ export const leafLight=`
 // Leaves, needles and petals on cards. The relief map says how each leaf is
 // turned and how much sun comes through it, so a crown lights up from behind
 // in patches and the twigs stay dark. later is what the buds open into.
-export function foliageMaterial({quality,map,later,wind,daylight,spring,wetness,key}){
+export function foliageMaterial({quality,map,later,wind,spring,wetness,key}){
   const material=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.3,alphaToCoverage:quality>0})
   material.customProgramCacheKey=()=>'spray'+key+!!later+quality
   material.defines={RICH:quality>0?1:0,LATER:later?1:0}
   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{wind,dayLeft:daylight,spring,wetness,turned:{value:map.userData.relief}},
+    Object.assign(shader.uniforms,{wind,spring,wetness,turned:{value:map.userData.relief}},
       later?{laterMap:{value:later},laterTurned:{value:later.userData.relief}}:{})
     shader.vertexShader='uniform float wind;\nvarying float crownLight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
@@ -663,7 +663,7 @@ export function foliageMaterial({quality,map,later,wind,daylight,spring,wetness,
     `)
     shader.fragmentShader=shader.fragmentShader.replace('#include <lights_lambert_pars_fragment>',`
       #include <lights_lambert_pars_fragment>
-      uniform float dayLeft,spring,wetness;
+      uniform float spring,wetness;
       uniform sampler2D turned;
       #if LATER
         uniform sampler2D laterMap,laterTurned;

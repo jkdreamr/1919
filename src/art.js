@@ -1539,7 +1539,6 @@ export class Art {
     }
     paper.customProgramCacheKey=()=>'paper'+this.index
     paper.onBeforeCompile=shader=>{
-      shader.uniforms.dayLeft=daylight
       shader.uniforms.hanji={value:this.tex.hanji}
       if(charred) shader.uniforms.firewear={value:this.tex.firewear}
       shader.vertexShader=streetExterior+'varying vec3 screen; varying vec2 sheet;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
@@ -1555,7 +1554,7 @@ export class Art {
           vBumpMapUv=vMapUv;
         #endif
       `)
-      shader.fragmentShader='varying vec3 screen; varying vec2 sheet; uniform float dayLeft; uniform sampler2D firewear,hanji;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      shader.fragmentShader='varying vec3 screen; varying vec2 sheet; uniform sampler2D firewear,hanji;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
         #include <map_fragment>
         // Long mulberry fibres, seen on the face and again against the light.
         vec3 pulp=texture2D(hanji,sheet*1.35).rgb;
@@ -1571,7 +1570,7 @@ export class Art {
         // Transmitted daylight through the thin paper between the slats.
         float daylight=smoothstep(.23,.76,diffuseColor.r);
         daylight*=mix(1.,.35+1.05*pulp.g,isPaper);
-        outgoingLight+=diffuseColor.rgb*dayLeft*daylight*${this.index===0?'.255':this.index===1?'.105':'.045'};
+        outgoingLight+=diffuseColor.rgb*daylight*throughPaper(geometryPosition,geometryNormal);
         ${charred?`
           // Hanji burns away before the heavier lattice and meeting stiles.
           // Keep an opaque, soot-dark backing at the existing collision plane.
@@ -1616,7 +1615,7 @@ export class Art {
     const winter=this.index===4,burnt=this.index===3||this.index===6
     this.scene.userData.spring={value:winter?0:1}
     const spray=(name,later)=>foliageMaterial({quality:this.quality,map:this.tex['spray_'+name],later:later&&this.tex['spray_'+later],
-      wind:this.wind,daylight,spring:this.scene.userData.spring,wetness:this.wetness,key:name})
+      wind:this.wind,spring:this.scene.userData.spring,wetness:this.wetness,key:name})
     const leaves=burnt?spray('bare'):winter?spray('bare','leaf'):spray('leaf')
     const pine=burnt?leaves:spray('pine')
     const blossom=this.index<=1?spray('blossom'):leaves
@@ -1645,8 +1644,7 @@ export class Art {
           `}
         `)
         if(cloth) return
-        shader.uniforms.dayLeft=daylight
-        shader.fragmentShader='uniform float dayLeft;\n'+shader.fragmentShader
+        shader.fragmentShader=shader.fragmentShader
           .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')
           .replace('#include <map_fragment>',`
             #include <map_fragment>
@@ -1655,7 +1653,7 @@ export class Art {
           .replace('#include <opaque_fragment>',`
             float skyLight=${trailing?'vMapUv.y':'fract(vMapUv.y*2.)'};
             float transmission=pow(max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction)),4.);
-            outgoingLight+=diffuseColor.rgb*dayLeft*(.07+.15*skyLight+transmission*(.14+.39*skyLight));
+            outgoingLight+=diffuseColor.rgb*sunSeen*directionalLights[0].color*(.02+.03*skyLight+transmission*(.05+.13*skyLight));
             #include <opaque_fragment>
           `)
       }

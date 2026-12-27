@@ -135,7 +135,7 @@ export function takeFright(game,a,dt){
   // Men who carry a rifle themselves take cover without losing their nerve.
   a.afraid=!['ally','mentor','lee','friend'].includes(a.role)
   // Somebody on the way out of here keeps going, bent low.
-  if(a.path?.length){
+  if(a.path?.length || !game.ops && a.dest && distance(a,a.dest)>=.18){
     a.duckUntil=clock+.1
     fright.spot=null
     if(clock-fright.last>1.5) calm(a,clock)

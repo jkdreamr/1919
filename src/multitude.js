@@ -88,6 +88,20 @@ export class Multitude {
       }
     }
   }
+  // Nobody is in the street until somebody reads. Every line that carries
+  // brings out one more lane. part goes from 0 to 1.
+  answer(part){
+    const first=this.turnout===undefined || part<this.turnout
+    this.turnout=part
+    for(const a of this.people){
+      a.call??=.25*(1+(alleys.indexOf(this.exit(a,false))+3)%4)
+      if(a.call>part){
+        if(!first) continue
+        const alley=this.exit(a,false)
+        Object.assign(a,{state:'away',enter:Infinity,alley,x:a.side*backLane,d:alley,path:null,walk:0})
+      }else if(a.state==='away' && a.enter===Infinity) a.enter=this.clock+.4+8*a.trait
+    }
+  }
   drop(a,at=this.clock){
     this.dropped.push({x:a.x+.34*Math.sin(a.cycle),d:a.d+.3*Math.cos(a.cycle*3),at,
       yaw:a.cycle*2.4,cloth:a.cloth,phase:a.cycle})
@@ -108,6 +122,7 @@ export class Multitude {
     if(this.clock===undefined || clock<this.clock) this.clock=clock
     dt=Math.min(.1,Math.max(0,clock-this.clock))
     this.clock=clock
+    if(game.turnout!==undefined && game.turnout!==this.turnout && !this.panicked) this.answer(game.turnout)
     if(game.panic!==undefined && !this.panicked) this.alarm(game.panic>=20)
     const cheering=game.cheerUntil>clock
     const ordered=!this.panicked && game.tags?.guard4 && game.speaker===game.tags.guard4

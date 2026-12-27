@@ -1,7 +1,6 @@
 import * as T from 'three'
 import {ImprovedNoise} from 'three/addons/math/ImprovedNoise.js'
 import {random,clamp} from './field.js'
-import {daylight} from './tone.js'
 import {districtAt,riverX} from './districts.js'
 import {leafLight} from './surfaces.js'
 import {turf} from './turf.js'

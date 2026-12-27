@@ -3,7 +3,8 @@ import {distance} from './field.js'
 import {write} from './hangul.js'
 import {deck,streamX,waterHeight} from './relief.js'
 import {climate} from './nature.js'
-import {cairn,pegs,ropes,scratch} from './mountainPlaces.js'
+import {bedside} from './coat.js'
+import {cairn,extra,pegs,ropes,scratch} from './mountainPlaces.js'
 import {propMesh,Shape} from './props.js'
 
 // The large things of the valley that people build, fell, carry and drop.
@@ -36,6 +37,7 @@ export class MountainStage{
     this.bridge()
     this.pebble=this.add(new Shape().ball(.17,.09,.13,0xb7b0a2),this.plain)
     this.pack=this.frame()
+    this.takings=this.add(change(14),this.plain)
     this.ember=view.art.glow(0,0,0,.16,0xff7a35,.9)
     this.horizon()
   }
@@ -239,7 +241,8 @@ export class MountainStage{
       return mesh
     }
     for(const z of [-2.22,0,2.22]) beam(.24,1.55,.24,0,.775,z,0,0x8a6449)
-    for(let i=0;i<6;i++) beam(.26,.21,4.94,0,.13+.25*i,0,.011*Math.sin(i),[0x8f6a4d,0x7d5a42,0x9b7656][i%3])
+    // They come off from the top, two at a time.
+    this.logs=Array.from({length:6},(_,i)=>beam(.26,.21,4.94,0,.13+.25*i,0,.011*Math.sin(i),[0x8f6a4d,0x7d5a42,0x9b7656][i%3]))
     this.braces=[-1,1].map(sign=>beam(.08,.15,2.54,-.16,.77,sign*1.13,sign*.5,0xc59a67))
     gate.position.set(deck.x,deck.height,-deck.d)
     this.root.add(gate)
@@ -266,8 +269,25 @@ export class MountainStage{
   drawBridge(game){
     const {timbers,gap}=game.things
     const opened=timbers.state==='broken',age=opened?Math.max(0,this.age(game,timbers)):0
-    this.braces[0].visible=timbers.hp>6
-    this.braces[1].visible=timbers.hp>3
+    const left=opened?0:Math.ceil(timbers.hp/3),thrown=game.log.beams??[]
+    this.braces[0].visible=left>2
+    this.braces[1].visible=left>1
+    // Over the rail and away with the current. The last two go down with the
+    // posts, below.
+    this.logs.forEach((mesh,i)=>{
+      const pair=2-Math.floor(i/2),gone=pair<3-left && pair<2
+      if(!gone){
+        mesh.position.set(0,.13+.25*i,0)
+        mesh.rotation.set(.011*Math.sin(i),0,0)
+        mesh.visible=true
+        return
+      }
+      const t=Math.max(0,game.clock-(thrown[pair]??-99)-(i%2)*.16),float=waterHeight(deck.d)-deck.height+.04
+      const y=Math.max(float,.13+.25*i+2.1*t-4.9*t*t),swim=y>float?0:Math.max(0,t-.95)
+      mesh.position.set(1.7*Math.min(t,1.1),y+(swim?.04*Math.sin(swim*3+i):0),-1.6*Math.min(t,1)+swim*2.6)
+      mesh.rotation.set(-1.1*Math.min(t,.8)*(swim?0:1),.6*Math.min(t,2)+.25*swim,0)
+      mesh.visible=swim<9
+    })
     const fall=opened?clamp(age*1.65,0,1):0
     this.gate.rotation.z=-PI*.5*fall*fall
     this.gate.position.y=deck.height-.22*fall
@@ -330,6 +350,17 @@ export class MountainStage{
     const back=sunDal.seated?.34:.23
     this.pack.position.set(position.x-Math.sin(rotation.y)*back,position.y+1.2-low-.4*(sunDal.duck||0),position.z-Math.cos(rotation.y)*back)
     this.pack.rotation.set(0,rotation.y,0)
+  }
+
+  // Fourteen coins from one day at the noodle stall. They lie by his hand, and
+  // the next morning beside the bowl nobody takes. Nobody mentions them.
+  drawTakings(game){
+    const {phase:{id},now,log,tags,deeds}=game,{lee}=tags
+    const his=lee && (id==='farewell' && now.step!=='near' || id==='name'),morning=log.extra && (id==='breakfast' || id==='north')
+    this.takings.visible=deeds.has('takings') && !!(his || morning)
+    if(!this.takings.visible) return
+    const {x,d}=his?bedside(lee,-(this.side??=game.farewellSide||1)*.47,-.12):{x:extra.x+.21,d:extra.d-.08}
+    this.takings.position.set(x,this.ground(x,d)+.012,-d)
   }
 
   // Three columns of it, too black and too wide for a kitchen. The same thing
@@ -415,6 +446,7 @@ export class MountainStage{
     this.drawHorizon(game)
     this.pebble.visible=!!game.log.stone
     this.pebble.position.set(cairn.x-.78,this.ground(cairn.x-1.3,cairn.d)+1.1,-cairn.d+.35)
+    this.drawTakings(game)
     const gran=tags.grandmother,puffing=game.phase.id==='search' && ['go','talk'].includes(now.step) && gran && distance(gran,p)<26
     this.ember.visible=!!puffing
     if(puffing){
@@ -438,6 +470,15 @@ function mapped(geometry){
   }
   geometry.setAttribute('uv',new T.BufferAttribute(uv,2))
   return geometry
+}
+// One-jeon pieces the size they were, tipped out of a pocket.
+function change(n){
+  const s=new Shape()
+  for(let i=0;i<n;i++){
+    const turn=i*2.4,r=.012+.0135*Math.sqrt(i),y=.0012*(i%3)
+    s.rod([r*Math.cos(turn),y,r*Math.sin(turn)],[r*Math.cos(turn)+.0003*(i%4),y+.0018,r*Math.sin(turn)],.0115,[0x9a6b3c,0x7d5632,0xb0804a][i%3],.0115,12)
+  }
+  return s
 }
 // 짚신. Six straw loops and a cord that never held.
 function shoe(){

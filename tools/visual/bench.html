@@ -22,15 +22,12 @@ window.bench={view,async load(index){
   if(q.get('noenv')==null&&options.quality) view.scene.environment=reflectionMap(view.art)
   return performance.now()-T0
 },
-frame(x,d,yaw=0,pitch=0,{y,fov=65,clock=20,night=0,evening=false,steps=1,season}={}){
+frame(x,d,yaw=0,pitch=0,{y,fov=65,clock=20,night=0,evening=false,passes=4,season}={}){
   const f=this.field,c=view.camera,p={x,d,yaw,pitch,y:y??1.62,hp:100,pace:0,speed:0,aim:0,crouch:0}
   const game={p,field:f,clock,people:[],index:this.index,stage:0,mountain:this.index==5,ops:{facts:{}},tags:{},past:()=>false,crowd:[],cast:[],...season}
   c.fov=fov;c.updateProjectionMatrix()
   c.position.set(x,(y??1.62)+(f.ground?f.ground(p):0),-d);c.rotation.set(pitch,-yaw,0,'YXZ')
   view.art.animate(clock,p,.016,clock,evening,night,0)
-  const o=view.art.sun
-  o.target.position.set(x,0,-d-5);o.position.copy(o.target.position).add(view.art.sunDirection)
-  o.shadow.needsUpdate=view.renderer.shadowMap.needsUpdate=true
   view.objects?.sync(clock,p);view.small?.sync(clock)
   view.actors=new Map()
   try{view.nature?.(game,clock,.016,options.quality,false,view.actors)}catch(e){console.log('nature '+e.stack)}
@@ -39,9 +36,13 @@ frame(x,d,yaw=0,pitch=0,{y,fov=65,clock=20,night=0,evening=false,steps=1,season}
   c.updateMatrixWorld()
   const info=view.renderer.info;info.autoReset=false;info.reset()
   const t=performance.now()
-  if(options.quality) view.lighting.render(view.scene,this.index,o); else{view.renderer.clear();view.renderer.render(view.scene,c)}
+  // The lighting averages a few frames, so give it a few.
+  for(let i=0;i<passes;i++){
+    view.daylight.update(p,c,i===0)
+    if(options.quality) view.lighting.render(view.scene,this.index,view.art.sun,{still:true}); else{view.renderer.clear();view.renderer.render(view.scene,c)}
+  }
   view.renderer.getContext().finish()
-  return {ms:Math.round(performance.now()-t),calls:info.render.calls,tris:info.render.triangles,tex:info.memory.textures,geo:info.memory.geometries,programs:info.programs.length}
+  return {ms:Math.round(performance.now()-t),calls:Math.round(info.render.calls/passes),tris:Math.round(info.render.triangles/passes),tex:info.memory.textures,geo:info.memory.geometries,programs:info.programs.length}
 }}
 document.title='ready'
 </script>
