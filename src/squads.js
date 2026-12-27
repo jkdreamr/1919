@@ -34,9 +34,9 @@ export function bark(game,a,kind){
 
 // Seconds of waiting before a section tries something, by difficulty.
 const patience={
-  story:{flank:12,push:13,lost:5.2,gap:.66},
-  resistance:{flank:7.5,push:8,lost:3.8,gap:.42},
-  veteran:{flank:5,push:5.5,lost:3,gap:.3}
+  story:{flank:12,push:13,lost:5.2,gap:.24},
+  resistance:{flank:7.5,push:8,lost:3.8,gap:.2},
+  veteran:{flank:5,push:5.5,lost:3,gap:.7}
 }
 export const nerves=game=>patience[game.difficulty]??patience.resistance
 
@@ -155,7 +155,7 @@ function attack(game,unit,left){
   const pace=nerves(game)
   if(left.length<3) return
   const free=left.filter(a=>!a.guardPoint && !officer(a) && a.hp>40 && !a.mind.order && a.mind.pressure<.5 &&
-    !(a.mind.reloadUntil>clock) && distance(a,unit.spot)<30)
+    !(a.mind.reloadUntil>clock) && distance(a,unit.spot)<42)
   if(clock>=unit.flankAt){
     unit.flankAt=clock+2.5
     const going=game.people.filter(a=>a.side<0 && a.hp && a.mind?.order?.goal==='flank').length
@@ -227,7 +227,8 @@ function think(game,unit){
   // A sound sends two men to look. Everybody else turns and gets down.
   if(noise && (unit.phase==='duty' || unit.phase==='search' && clock-unit.checkedAt>1.5)){
     if(!(unit.alertAt>unit.checkedAt)) unit.alertAt=clock
-    if(clock-unit.alertAt<.75) return
+    // Footsteps are worth a look. A rifle is worth staying down for a while.
+    if(clock-unit.alertAt<(noise.shot?4.6:.75)) return
     unit.checkedAt=clock
     bark(game,left.slice().sort((a,b)=>distance(a,noise)-distance(b,noise))[0],'heard')
     if(sweep(game,unit,left,noise,'probe')) unit.phase='search'

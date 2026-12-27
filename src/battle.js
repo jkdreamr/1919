@@ -1,5 +1,6 @@
 import {attention,onDuty} from './attention.js'
 import {arrive} from './arrivals.js'
+import {underFire} from './contacts.js'
 import {maneuver,recruit,yieldLane} from './fighters.js'
 import {fireRifle} from './npcFire.js'
 import {strike} from './objects.js'
@@ -537,6 +538,7 @@ export class Battle {
       const pass=point(x,d)
       if(!field.visible(pass,a,height-field.rise(p,pass),chest)) continue
       a.mind.pressure=Math.min(1,a.mind.pressure+.77*(1-miss/2.6))
+      underFire(this,a,p)
       a.mind.stepAt=this.clock
     }
   }
