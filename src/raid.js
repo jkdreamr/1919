@@ -27,7 +27,7 @@ export const raid={
   index:4,name:'The Stolen Orders',prop:'aid',barricades:true,
   steps:[
     {title:'Get the two men off the road',waves:[12]},
-    {title:'The scout and the runner',waves:[8]},
+    {title:'The scout and the messenger',waves:[8]},
     {title:'Warn the camp',waves:[10]},
     {title:'Bring everyone home',waves:[6]}
   ]
@@ -918,7 +918,7 @@ export class Raid extends Battle {
       if(orders.state!=='taken'){
         const at=this.packet||this.runner||junction
         // Somebody is already bringing it.
-        if(orders.state!=='fetched') list.push({x:at.x,d:at.d,y:2,label:this.packet?'Orders':'Runner'})
+        if(orders.state!=='fetched') list.push({x:at.x,d:at.d,y:2,label:this.packet?'Orders':'Messenger'})
       }
       if(rescue.unresolved && rescue.hand) list.push({...rescue.chest,y:1.1,label:'Man-su & Deok-jae'})
       return list
@@ -950,7 +950,7 @@ export class Raid extends Battle {
       if(taken) return 'Free Nam-il'
     }
     if(this.stage===2 && this.warned) return this.mentor?'Hold the road for the rear guard':'Get ready for the rear guard'
-    if(this.stage===3 && this.waitingFor) return 'Cover them in'
+    if(this.stage===3 && this.waitingFor) return 'Cover them while they get in'
     return this.objective.title
   }
   get hint(){

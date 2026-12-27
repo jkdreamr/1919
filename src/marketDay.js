@@ -32,7 +32,7 @@ const buyers=[
     J('… 할머니, 댁에 가세요.','…Grandmother, go home.'),
     G('표를 줘 놓고 가라는 놈이 어디 있어.','Who hands out a ticket and sends you home?')
   ]:[
-    G('어제 네가 읽어 준 그거지. 모이면 잡아간다던.','It’s what you read me yesterday. Gather and be arrested.'),
+    G('어제 네가 읽어 준 그거지. 모이면 잡아간다던.','This is about that notice you read me. Gather, and they arrest you.'),
     J('네.','Yes.'),
     G('그럼 모여야겠네.','Then we’d better gather.')
   ]},
@@ -43,13 +43,13 @@ const buyers=[
   ]},
   {id:'weaver',role:'woman',x:2.3,d:-13.4,yaw:-2,seed:64,say:()=>[line('Weaver')('바구니 밑에. 빨리.','Under the basket. Quick.')]},
   {id:'shop',role:'woman',x:-2.5,d:-12.2,yaw:1.4,seed:191,say:()=>[
-    Mi('여기 내 글자 있다. 이거. 자.','That’s one of my letters. This one. “Ja.”'),
-    J('자주민의 자예요.','It’s the “ja” in “free people.”'),
-    Mi('… 그 글자가 그런 데도 쓰여?','…They use it for that, too?')
+    Mi('여기 내 글자 있다. 이거. 자.','Here’s a letter out of my name. This one. “Ja.”'),
+    J('자주민의 자예요.','It’s the “ja” in “jajumin.” It means a free people.'),
+    Mi('… 그 글자가 그런 데도 쓰여?','…They use my letter for that, too?')
   ]},
   {id:'oldman',role:'man',x:1.9,d:-7.4,yaw:-1.4,seed:141,say:()=>[
     W('눈이 어두워. 이따 큰 소리로 읽어라.','My eyes are gone. Read it out loud, later.'),
-    J('제가 안 읽어요. 서 선생님이 읽으세요.','I’m not reading. Mr. Seo is.')
+    J('제가 안 읽어요. 서 선생님이 읽으세요.','I’m not the one reading. Mr. Seo is.')
   ]},
   {id:'student',role:'man',x:-2.4,d:-5.6,yaw:1.9,seed:33,say:({game})=>game.deeds.has('cleanPrint')?[
     line('Student')('글자가 하나도 안 뭉개졌네.','Not one smudged letter.'),
@@ -92,12 +92,12 @@ const lookout=point(-18.9,74.4)
 const front=[
   {id:'elder',x:-1.7,d:36.2,yaw:0,label:'Take the flag from him',
     why:W('내가 빠지면 깃발은 누가 들어.','If I go, who holds the flag?'),
-    go:[J('제가요. 어르신보다 팔이 길어요.','I will. My arms are longer.'),W('올 땐 업혀 왔는데 갈 땐 걸어가네.','I came on your arm and I’m leaving on my own legs. Some day.')]},
+    go:[J('제가요. 어르신보다 팔이 길어요.','I will. My arms are longer.'),W('올 땐 업혀 왔는데 갈 땐 걸어가네.','I came here leaning on you, and I’m leaving on my own two legs.')]},
   {id:'reader',x:1.1,d:36.8,yaw:0,label:'Give him your handbill',
     why:line('Student')('도망치라고요?','You want me to run away?'),
     go:[J('본 걸 적어 둘 사람이 있어야지. 나 글씨 엉망이야.','Somebody has to write down what happens. My writing’s a disgrace.'),line('Student')('… 다 적을게요.','…I’ll write all of it.')]},
   {id:'young',x:1.9,d:34.6,yaw:0,label:'Tie the baby on tight',time:1.1,hands:'fence',sound:'grasp',
-    why:line('Young mother')('띠가 풀려서 못 뛰어. 애 떨어진다.','The sash has come loose. I can’t run, I’d drop him.'),
+    why:line('Young mother')('띠가 풀려서 못 뛰어. 애 떨어진다.','The sash has come loose. If I run like this, I’ll drop him.'),
     go:[J('두 번 감고, 한 번은 네 쪽으로… 아니, 이쪽으로.','Twice around, then once toward you… no, toward me.'),line('Young mother')('누구한테 배웠어?','Who taught you that?'),J('아버지요.','My father.')]},
   {id:'boy',x:-.4,d:38,yaw:0,label:'Take the stone out of his hand',sound:'soil',
     why:line('Boy')('던질 거예요. 말리지 마요.','I’m going to throw it. Don’t stop me.'),
@@ -274,7 +274,7 @@ const beats={...streets,
           J('어제부터 알고 계셨어.','She’s known since yesterday.')
         ]:[
           K('나 때문에 거짓말한 거야?','You lied for me?'),
-          J('분필은 진짜야.','The chalk’s true.')
+          J('분필은 진짜야.','The chalk part was true.')
         ])
       }
       if(facts.mother===3){
@@ -377,9 +377,9 @@ const beats={...streets,
         ops.talk([
           T('오지 말라고 했잖아.','I told you not to come.'),
           J('뭐 적어?','What are you writing?'),
-          T('… 장 보러 온 사람들.','…Who came to market.'),
+          T('… 장 보러 온 사람들.','…The people who came to market.'),
           J('장 보면 죄야?','Is shopping a crime?'),
-          T('묻지 마. 나도 안 물어봤어.','Don’t ask me. I didn’t ask.')
+          T('묻지 마. 나도 안 물어봤어.','Don’t ask me. I didn’t ask them, either.')
         ],true)
       }
       if(met && speaking(ops,'Tae-sik')) look(ops,'taesik',p,dt)
@@ -425,7 +425,7 @@ const beats={...streets,
         M('한 군이 읽으시오.','You read it, Han.'),
         J('저요? 글씨 엉망이라고 혼내셨잖아요.','Me? You said my writing was a disgrace.'),
         M('글씨는 엉망이었소. 목소리는 컸지.','The writing was. The voice carried.'),
-        M('쉼표에서 숨 쉬시오. 끝까지 밀면 목이 갈라지오.','Breathe at the commas. Push to the end and your voice will crack.')
+        M('쉼표에서 숨 쉬시오. 끝까지 밀면 목이 갈라지오.','Breathe at the commas. Read it all in one breath and your voice will crack.')
       ],true)
     },
     resume(ops){
@@ -454,7 +454,7 @@ const beats={...streets,
       ops.voiced=null
       if(ops.spoiled){
         facts.cracks++
-        ops.talk(facts.cracks>2?[C('숨 쉬고! 천천히 해라!','Take a breath! We’ve got all day!')]:
+        ops.talk(facts.cracks>2?[C('숨 쉬고! 천천히 해라!','Take a breath! Take your time!')]:
           [C('안 들려!','We can’t hear you!'),M('쉼표요, 한 군.','The comma, Han.')],true)
         game.emit('breath')
         if(facts.cracks<4) return false
@@ -468,11 +468,11 @@ const beats={...streets,
       facts.lines++
       ops.save()
       if(n===0) ops.talk([K('준서야. 저기 봐. 골목에서 나온다.','Jun-seo. Look. They’re coming out of the side streets.')])
-      if(n===2 && game.deeds.has('cleanPrint')) ops.talk([C('일체의 행동은…','Let everything we do…'),K('다들 따라 읽어.','They’re reading along.')])
+      if(n===2 && game.deeds.has('cleanPrint')) ops.talk([C('일체의 행동은…','Let everything we do…'),K('다들 따라 읽어.','They’re all saying it with you.')])
       if(n===3){
         if(!facts.cracks) game.deeds.add('readWell')
         ops.talk([
-          C('만세!','Manse!'),
+          C('만세!','Manse! Long live Korea!'),
           M('… 잘 읽었소. 글씨는 여전히 엉망이겠지만.','…Well read. I assume the writing is no better.')
         ])
       }
@@ -515,11 +515,11 @@ const beats={...streets,
         ops.talk([[
           ...facts.window?[F('窓を割ったのは誰だ。','Who broke that window?')]:[],
           F('解散しろ。三度まで言う。','Disperse. I will say it three times.'),
-          T('해산하랍니다. 세 번 말한답니다.','He says disperse. He’ll say it three times.')
+          T('해산하랍니다. 세 번 말한답니다.','He says break it up. He’ll say it three times.')
         ],[
-          F('二度目だ。','Twice.'),
-          T('두 번째랍니다. … 제발.','That’s twice. …Please.')
-        ],[F('三度目だ。','Three times.')]][due-1],true)
+          F('二度目だ。','That is the second time.'),
+          T('두 번째랍니다. … 제발.','That’s the second time. …Please.')
+        ],[F('三度目だ。','That is the third time.')]][due-1],true)
         if(due===3) return true
       }
       if(facts.warning===1 && time>10) ops.chat('order',[
@@ -689,7 +689,7 @@ const beats={...streets,
         send(ops,'friend',[[lookout.x,lookout.d]],3.4)
         send(ops,'daughter',[[-22.4,79.8],[-24.9,79.7]],3.6)
         ops.talk([
-          O('활자부터. 자음만. 모음은 깎으면 돼.','Type first. Consonants. I can carve the vowels.'),
+          O('활자부터. 자음만. 모음은 깎으면 돼.','The type first. Just the consonants. I can carve the vowels myself.'),
           O('장부! 누가 몇 장 가져갔는지 다 적혀 있어.','The ledger! It says who took how many.'),
           J('왜 그런 걸 적어 놔요?','Why would he write that down?'),
           O('인쇄공이니까!','Because he’s a printer!')
@@ -711,7 +711,7 @@ const beats={...streets,
         facts.ledger=1
         game.deeds.add('ledgerBurned')
         game.emit('paper',ledger)
-        ops.talk([O('… 아버지가 삼십 년 적은 건데.','…He’s kept that for thirty years.')],true)
+        ops.talk([O('… 아버지가 삼십 년 적은 건데.','…Father’s kept that book for thirty years.')],true)
       }
       if(facts.boots>time*.6) ops.once('coming',[K('온다! 넷! … 다섯!','They’re coming! Four! …Five!')])
       return facts.boots>time || full && facts.ledger && !game.queue.length

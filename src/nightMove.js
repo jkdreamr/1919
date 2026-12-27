@@ -109,7 +109,7 @@ const list={
     const {facts,game,p}=ops
     const him=ops.who('mentor')
     if(!facts.open){
-      ops.aim(him,'Seong-ho','See what the runner was carrying','')
+      ops.aim(him,'Seong-ho','See what the messenger was carrying','')
       if(distance(p,him)<5) ops.chat('eyes',S('읽어 봐라. 내 눈엔 이제 작은 글씨가 안 보인다.','Read it to me. Small print’s beyond my eyes now.'))
       if(ops.offer('read',him,'Take the papers',{time:.5,reach:2.6,height:.7})){
         facts.open=1

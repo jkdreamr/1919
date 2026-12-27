@@ -174,7 +174,7 @@ const sweep={
       G('おい、しっかりしろ！ …駄目だ。','Hey, stay with me! …He’s gone.'),
       G('拳銃がない。中を探せ。','His pistol’s missing. Search the cells.')
     ])) ops.save()
-    if(a.calm && a.leg>=2) ops.chat('warn','Printer|숨어요. 빈방으로. 등불만 피하면 돼요.|Hide. An empty cell. Just keep out of the lantern.')
+    if(a.calm && a.leg>=2) ops.chat('warn','Printer|숨어요. 빈방으로. 등불만 피하면 돼요.|Hide. In an empty cell. Just keep out of the lantern light.')
     takedown(ops)
     answerAlarm(ops,dt)
     // Both men have walked past, or there is nobody left to walk.
@@ -400,9 +400,9 @@ export const escape={
       const {deeds}=ops.game
       const out=id=>deeds.has(inmates[id].deed)
       const says=[]
-      if(out('cell5')) says.push('Boatman|강 건널 일 생기면 남일이를 찾게. 휘파람 부는 놈이야.|If you ever need to get over the river, ask for Nam-il. He’s the one who whistles.')
+      if(out('cell5')) says.push('Boatman|강 건널 일 생기면 남일이를 찾게. 휘파람 부는 놈이야.|If you ever need to cross the river, up north, ask for Nam-il. He’s the one who whistles.')
       if(out('cell0')) says.push('Prisoner|흙냄새가 나네. 봄이 맞구먼.|I can smell earth. It is spring.')
-      if(out('cell1')) says.push('Printer|손은 이래도 활자는 다 외우고 있어요.|My hands are gone, but I still know every letter.')
+      if(out('cell1')) says.push('Printer|손은 이래도 활자는 다 외우고 있어요.|My hands are ruined, but I still know every letter by heart.')
       if(out('cell4')) says.push('Student|이름이 뭐예요? 잊어버리지 않게 써 둘게요.|What’s your name? I’ll write it down so I don’t forget.')
       if(!out('cell2')) return [...says.slice(0,2),J('집에 가야 해. 은지 깨워 주기로 했어.','I have to get home. I promised I’d wake Eun-ji.')]
       return [...says.slice(0,1),
