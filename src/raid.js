@@ -18,6 +18,7 @@ import recordings from './voiceMap.json' with {type:'json'}
 // carrying the order that closes the road home. All of it happens to people
 // who walk where they are going. Nobody is saved by the player standing near.
 export const raid={
+  context:'Korean independence armies fought Japanese troops along the border in 1920. This raid and the people in it are fictional.',
   index:4,name:'The Stolen Orders',prop:'aid',barricades:true,
   steps:[
     {title:'Get the two men off the road',waves:[12]},
@@ -32,7 +33,9 @@ const bounds=[112,94,77,58,40,30]
 const outside=60
 
 export class Raid extends Battle {
-  constructor(field,emit,stage=0,elapsed=0,splits=[],world=splits.at(-1)?.world){
+  // part: 'road' tells only the first stop, before the story goes back a year.
+  // 'rest' picks it up again from the crossroads.
+  constructor(field,emit,stage=0,elapsed=0,splits=[],world=splits.at(-1)?.world,part=world?.part){
     super(field,raid.index,(name,a,b)=>{
       if(name==='enemy') this.rescue?.pass(a,b)
       if(name==='object') this.changed(a,b)
@@ -40,6 +43,7 @@ export class Raid extends Battle {
     })
     this.front=this.chapter=raid
     this.stage=stage
+    this.part=part
     this.runTime=this.checkpointTime=elapsed
     this.splits=splits.slice(0,stage)
     this.tags={}
@@ -140,8 +144,9 @@ export class Raid extends Battle {
       this.alertAt=reloaded?0:45
     }
     if(this.stage===1){
-      this.release()
-      for(const a of this.unit('market')) a.held=false
+      // Back at the crossroads, there is a breath before the whistle.
+      this.prelude=this.part==='rest' && !this.beats.has('fork')
+      if(!this.prelude) this.disperse()
       const holds=[point(-4.6,30.2),point(3.9,31.2),point(1.5,29)]
       for(let i=0;i<3;i++){
         const a=this.find('rifle'+i)
@@ -149,7 +154,7 @@ export class Raid extends Battle {
       }
       if(!this.beats.has('fork')){
         this.beats.add('fork')
-        this.tell('scout','fork')
+        this.tell(...this.prelude?['who','name','good','whistled']:['scout'],'fork')
       }
     }
     if(this.stage===2){
@@ -162,6 +167,11 @@ export class Raid extends Battle {
       }
     }
     if(this.stage===3) this.homeward(reloaded)
+  }
+  disperse(){
+    this.prelude=false
+    this.release()
+    for(const a of this.unit('market')) a.held=false
   }
   // The officer sends the packet off the moment his line starts to go.
   release(){
@@ -193,7 +203,7 @@ export class Raid extends Battle {
   // ---- Checkpoints -------------------------------------------------------
   record(){
     return {
-      version:2,beats:[...this.beats],
+      version:2,stage:this.stage,part:this.part,beats:[...this.beats],
       people:this.people.map(saveActor),player:savePlayer(this),things:saveThings(this.field),
       pair:this.rescue?.save()??null,orders:{...this.orders},captive:{...this.captive},tail:{...this.tail},first:this.first
     }
@@ -912,12 +922,13 @@ export class Raid extends Battle {
   }
 
   // ---- The course of the raid --------------------------------------------
-  advanceStage(){
+  advanceStage(regroup=false){
     this.splits.push({position:point(this.p.x,this.p.d),seconds:this.runTime-this.stageTime,
       shots:this.shots,hits:this.hits,title:this.objectiveTitle,side:this.first,intercepted:this.intercepted})
     this.stageTime=this.runTime
     this.stage++
-    this.enter(false)
+    if(regroup) this.regroup()
+    else this.enter(false)
     this.checkpointTime=this.runTime
     this.saved=this.splits.at(-1).world=this.record()
     this.checkpoints++
@@ -965,6 +976,7 @@ export class Raid extends Battle {
       for(const a of this.unit('reserve')) a.held=false
       this.shout('reserves')
     }
+    if(this.part==='road' && this.beats.has('resolved') && rescue.state!=='safe') return this.close()
     if(p.x<-3.5 && p.d>11.4 && p.d<17 && this.find('yard')?.hp && this.once('yard')) this.shout('yard')
     const drawing=distance(p,stoneWall)<3.2 && this.alive.filter(a=>a.target===p).length>1
     if(drawing && this.once('shooter')) this.shout('shooter')
@@ -976,8 +988,36 @@ export class Raid extends Battle {
       this.advanceStage()
     }
   }
+  // The first telling stops here, on a question nobody answers for a year.
+  close(){
+    if(!this.beats.has('broken')) this.breakPicket()
+    if(this.talk.length || this.queue.length || this.clock<(this.closeAt??=this.clock+1.5)) return
+    if(!this.closing){
+      this.closing=true
+      return this.tell(...this.rescue.state==='home'?['first','behind']:['fault','again','left'])
+    }
+    this.advanceStage(true)
+    this.done=true
+    this.emit('combat',false)
+  }
+  // Write the crossroads down as they will be found again.
+  regroup(){
+    for(const unit of ['picket','hunter','reserve','yard']) for(const a of this.unit(unit)) if(a.hp) Object.assign(a,{fled:true,hidden:true,retreating:false})
+    Object.assign(this.p,{x:1.4,d:27.6,yaw:0,pitch:0,hp:100,y:1.62})
+    const posts=[point(-4.6,30.2),point(3.9,31.2),point(-1.2,28.6)]
+    for(let i=0;i<3;i++){
+      const a=this.find('rifle'+i)
+      if(a?.hp) Object.assign(a,posts[i],{yaw:0,guardPoint:posts[i]})
+    }
+    if(this.lee.hp) Object.assign(this.lee,point(2.6,28.7),{yaw:-2.4,downed:false,down:0})
+    this.part='rest'
+  }
   atFork(dt){
     const {p,orders,captive}=this
+    if(this.prelude){
+      if(this.talk.length>1 && this.clock<19 && distance(p,junction)<11) return
+      this.disperse()
+    }
     // Neither thread waits while the player follows the other.
     if(captive.state==='held' && distance(p,this.scout)>24 && (p.x>13 || p.d>44 || this.clock-(this.forkAt??=this.clock)>30)){
       captive.state='marching'
