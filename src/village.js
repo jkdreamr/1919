@@ -36,8 +36,9 @@ export const toolbox=point(-4.35,17.1)
 export const basin=point(3.3,2.85)
 export const shoes=point(.62,2.98)
 export const parcel=point(-.72,3.02)
-// Her corner of the room is closed off with a sliding door at night.
-export const bedroom={x:1.62,d:-1.3,bed:point(2.95,-1.55)}
+// Where each of them sleeps on the floor of the one room, feet to the door.
+export const beds={father:point(-2.02,-.62),mother:point(-1.05,-.7),sister:point(.85,-.8)}
+export const bed=point(beds.sister.x,beds.sister.d-.75)
 
 // His own place at the table, across from everybody else's.
 const table=point(-.9,1),place=point(.75,.72)
@@ -52,19 +53,17 @@ const right=Math.PI/2,sheets=18
 function family(ops,{abed=false,indoors=false}={}){
   // A hat stays by the door.
   ops.who('father').bare=true
+  if(abed){
+    for(const [name,{x,d}] of Object.entries(beds)) put(ops,name,x,d,0,{seated:false,pose:'sleep',still:{x,d,yaw:0}})
+    return
+  }
   if(!indoors) put(ops,'father',-2.45,.72,right,{seated:true})
   put(ops,'mother',-1.75,1.99,2.6,{seated:true})
   put(ops,'sister',-.5,-.25,.2,{seated:true})
-  ops.set('screen',abed?'barred':'open')
-  ops.set('screenSide',abed?'barred':'open')
-  if(!abed) return
-  put(ops,'father',-2.6,-1.05,-2.9,{down:1})
-  put(ops,'mother',-1.5,-1.1,-2.9,{down:1})
-  put(ops,'sister',bedroom.bed.x,bedroom.bed.d+.75,.05,{down:1})
 }
 // Beside him on the mat, close enough to whisper.
 const beside=point(-.05,-.2)
-const sit=ops=>{ops.seat={x:place.x,d:place.d,eye:1.05,face:table,fixed:true}}
+const sit=(ops,face=table)=>{ops.seat={x:place.x,d:place.d,eye:1.05,face,fixed:true}}
 // Come after somebody. Paths go stale quickly when the other one is running.
 function chase(ops,name,at,pace){
   const a=ops.who(name)
@@ -785,8 +784,9 @@ const beats={
       const {facts,game}=ops
       ops.counted=false
       for(const a of ops.every('curfew')) Object.assign(a,{hidden:true,hp:0,down:1,calm:false})
-      if(ops.who('father').path?.length) return
-      family(ops)
+      const coming=!!ops.who('father').path?.length
+      family(ops,{indoors:coming})
+      if(coming) return
       if(facts.sat) sit(ops)
       game.held=facts.sat && !facts.ate?'rice':null
     },
@@ -870,6 +870,7 @@ const beats={
         if(sister.path?.length || game.queue.length) return false
         facts.vow=2
         sister.seated=true
+        sit(ops,point(sister.x,sister.d))
         ops.talk([
           E('내일 나도 갈 거야. 해 뜨기 전에 깨워.','I’m coming tomorrow. Wake me before the sun’s up.'), // voice: whisper
           E('분필 반은 오빠 거야. 안 깨우면 안 줘. 약속해.','Half of my chalk is yours. But only if you wake me. Promise.') // voice: whisper
@@ -888,19 +889,18 @@ const beats={
     leave(ops){ops.game.held=null},
     skip(ops){ops.facts.tally=1}
   },
-  // He promised. The player has to be the one who doesn't knock.
+  // He promised. The player has to be the one whose hand stops.
   threshold:{
     place:'Before sunrise',
-    from:[-1.4,.1,1.9,-.1],hour:'dawn',solemn:true,
+    from:[-1.4,.1,2.15,-.2],hour:'dawn',solemn:true,
     enter(ops){Object.assign(ops.facts,{door:0,tally:1})},
     resume(ops){family(ops,{abed:true})},
     update(ops,dt){
       const {facts,game}=ops
-      const door=point(bedroom.x,bedroom.d)
       if(facts.door===0){
-        ops.aim(door,'Eun-ji’s door','Wake Eun-ji','')
-        // His hand goes up. Nothing knocks.
-        if(!facts.raised && ops.offer('knock',door,'Knock',{time:1.9,reach:1.7,height:1.3,hands:'answer'})){
+        ops.aim(bed,'Eun-ji','Wake Eun-ji','')
+        // His hand goes out, and it doesn't touch her.
+        if(!facts.raised && ops.offer('wake',bed,'Wake Eun-ji',{time:1.9,reach:1.7,height:.3,kneel:.6,hands:'assist'})){
           facts.raised=1
           game.emit('breath')
         }
@@ -911,9 +911,9 @@ const beats={
         return false
       }
       if(game.deeds.has('eunjiSheet') && !game.deeds.has('sheetLeft') &&
-        ops.offer('leave',door,'Leave her the page',{time:.8,reach:1.5,height:.4,hands:'papers'})){
+        ops.offer('leave',bed,'Leave her the page',{time:.8,reach:1.7,height:.3,hands:'papers'})){
         game.deeds.add('sheetLeft')
-        game.emit('paper',door)
+        game.emit('paper',bed)
         ops.save()
       }
       if(facts.door===1){
@@ -960,10 +960,6 @@ export const village={
   lines:{
     fence:()=>[E('밭이 없어지면 우린 뭐 먹고 살아요?','What will we live on if they take the field?')],
     supper:()=>[D('불 끄자.','Lamp out.')]
-  },
-  things(ops){
-    ops.put('screen','gate',bedroom.x,-1.525,{w:.08,l:2.65,look:'paper',state:'open'})
-    ops.put('screenSide','gate',2.81,-.2,{w:2.38,l:.08,look:'paper',state:'open'})
   },
   cast(ops){
     const add=(name,role,x,d,yaw,props)=>ops.cast(name,role,x,d,{yaw,guided:true,watch:false,fixed:true,...props})

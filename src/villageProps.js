@@ -297,11 +297,12 @@ Object.assign(builders,{
     const g=new T.PlaneGeometry(w,l,18,26).rotateX(-PI/2),p=g.attributes.position
     for(let i=0;i<p.count;i++){
       const u=p.getX(i)/(w/2),v=p.getZ(i)/(l/2)
-      const body=Math.max(0,1-(u*1.7)**2)*(1-.35*v)
-      p.setY(i,.05+(small?.12:.2)*body*(Math.abs(v)<.96?1:.2)+.012*sin(u*9+v*4)+.009*cos(v*15))
+      // Flat over the body and down to the floor all round.
+      const body=Math.max(0,1-Math.abs(u*1.12)**4)
+      p.setY(i,.05+(small?.28:.42)*body*(Math.abs(v)<.93?1:.25)+.012*sin(u*9+v*4)+.009*cos(v*15))
     }
     g.computeVertexNormals()
-    s.add(g,(x,y,z)=>z<-l*.36?0xe6dcc3:(Math.floor((x+2)*9)+Math.floor((z+2)*9))%2?color:new T.Color(color).multiplyScalar(.93).getHex())
+    s.add(g,(x,y,z)=>Math.abs(z)>l*.42||Math.abs(x)>w*.42?0xe6dcc3:(Math.floor((x+2)*9)+Math.floor((z+2)*9))%2?color:new T.Color(color).multiplyScalar(.93).getHex())
     return {}
   },
   toolbox(s,{open}){

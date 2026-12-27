@@ -1,5 +1,5 @@
 import {bench,press,signs} from './places.js'
-import {basin,bedroom,board,jar,letters,parcel,pressLamp,shoes,stack,stakeRow,stakes,toolbox,transit,tree,washing} from './village.js'
+import {basin,beds,board,jar,letters,parcel,pressLamp,shoes,stack,stakeRow,stakes,toolbox,transit,tree,washing} from './village.js'
 import {ledger,typeCase} from './marketDay.js'
 import {flagTable} from './marketStreets.js'
 import {ajar} from './flight.js'
@@ -62,11 +62,12 @@ function* home(ops){
   if(past('hush') && !game.at('threshold')) yield ['basin',{kind:'basin',...basin}],yield ['dish',{kind:'bowl',empty:true,x:basin.x-.3,d:basin.d+.1,y:.01}]
   if(facts.tally && dark) yield ['tally',{kind:'tally',count:1,x:2.31,d:3.42,y:.47,yaw:PI}]
   if(game.at('threshold')){
-    const {x,d}=bedroom.bed
-    yield ['quilt',{kind:'quilt',small:true,color:0x8c5a55,x,d:d-.02,yaw:PI,y:.02}]
-    yield ['hers',{kind:'chalk',x:x-.34,d:d+.42,y:.07,yaw:.6}]
-    yield ['theirs',{kind:'quilt',color:0x66747f,x:-2.05,d:-1.75,yaw:PI,y:.02,scale:1.12}]
-    if(deeds.has('sheetLeft')) yield ['left',{kind:'handbill',x:bedroom.x+.3,d:bedroom.d+.1,y:.02,yaw:1.2}]
+    const {father,mother,sister}=beds
+    yield ['quilt',{kind:'quilt',small:true,color:0x8c5a55,x:sister.x,d:sister.d-.09,yaw:PI,y:.02}]
+    yield ['his',{kind:'quilt',color:0x66747f,x:father.x,d:father.d-.2,yaw:PI,y:.02}]
+    yield ['hers',{kind:'quilt',color:0x6f6a56,x:mother.x,d:mother.d-.2,yaw:PI,y:.02}]
+    yield ['chalk',{kind:'chalk',x:sister.x-.5,d:sister.d-.95,y:.03,yaw:.6}]
+    if(deeds.has('sheetLeft')) yield ['left',{kind:'handbill',x:sister.x-.55,d:sister.d-.7,y:.02,yaw:1.2}]
   }
   if(game.at('threshold')){
     if(facts.door<2) yield ['sandals',{kind:'sandals',...shoes,yaw:PI}],yield ['half',{kind:'chalk',x:shoes.x-.06,d:shoes.d-.02,y:.045,yaw:.4}]

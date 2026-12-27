@@ -2,7 +2,7 @@
 //   node tools/play/prologue.mjs [seed] [visit|hurry] ['{"rice":"own"}'] [v]
 import {fileURLToPath} from 'node:url'
 import {bench,drawers} from '../../src/places.js'
-import {stakes,toolbox} from '../../src/village.js'
+import {bed,stakes,toolbox} from '../../src/village.js'
 import {hands,play,report} from './hands.mjs'
 
 // What somebody can do differently. The other way round is the other choice.
@@ -90,7 +90,7 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     return {special:true}
   }
   if(event==='threshold' && facts.door===1 && pick.leave && g.deeds.has('eunjiSheet') && !g.deeds.has('sheetLeft')){
-    visit({x:1.62,d:-1.3},1.1)
+    visit(${JSON.stringify(bed)},1.2)
     grip('leave')
     return {special:true}
   }
