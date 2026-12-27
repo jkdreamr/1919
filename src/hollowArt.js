@@ -129,9 +129,9 @@ function swaddle(){
     mesh.castShadow=true
     group.add(mesh)
   }
-  lump(0,0,.03,.085,.078,.19,0x9c8f79)
-  lump(0,.012,.1,.066,.06,.13,0x8d8069)
-  lump(0,.012,-.14,.076,.072,.08,0xa79a83)
+  lump(0,0,.03,.085,.078,.19,0xcdc1a8)
+  lump(0,.012,.1,.066,.06,.13,0xb5a68a)
+  lump(0,.012,-.14,.076,.072,.08,0xdcd2bd)
   lump(0,.045,-.15,.05,.045,.054,0xb98268)
   return group
 }
@@ -154,7 +154,7 @@ export class HollowArt{
     this.root.add(this.stretcher)
     const flat=new T.Group()
     flat.add(new T.Mesh(this.leaf,this.wood),new T.Mesh(this.sheet,this.paper))
-    flat.rotation.set(PI/2,0,PI/2)
+    flat.rotation.set(PI/2,PI/2,0)
     flat.position.set(leafWide/2,-.03,-leafHigh/2)
     this.flat=flat
     this.lash=lashing()

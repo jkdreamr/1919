@@ -82,6 +82,9 @@ function camp(ops){
 const round=(ops,names)=>{for(const name of names) if(ops.who(name)) ops.who(name).still=null}
 
 // ---- One: what is in the packet ------------------------------------------
+// The army's own sheet, in the hand he knows. Not the packet with a name on it
+// that he carries for somebody else.
+const orders={kind:'letter',text:'버들골 스물세집 쌀두섬 감나무골 여덟집 닭세마리 샘골 열한집 솜옷네벌 간장한단지'}
 const reading=[
   [J('명단이에요. 마을 이름하고… 쌀이요.','It’s a list. Villages, and… rice.')],
   [J('버들골. 스물세 집. 쌀 두 섬.','Willow Hollow. Twenty-three houses. Two sacks of rice.'),
@@ -113,12 +116,12 @@ const list={
       if(distance(p,him)<5) ops.chat('eyes',S('읽어 봐라. 내 눈엔 이제 작은 글씨가 안 보인다.','Read it to me. Small print’s beyond my eyes now.'))
       if(ops.offer('read',him,'Take the papers',{time:.5,reach:2.6,height:.7})){
         facts.open=1
-        game.held='packet'
+        game.held=orders
         game.emit('paper')
       }
       return false
     }
-    game.held='packet'
+    game.held=orders
     ops.aim(null,'',  'Read the orders out loud','')
     if(game.queue.length) return false
     if(facts.read<reading.length){
@@ -977,7 +980,7 @@ const dawn={
       return false
     }
     if(!facts.burnt){
-      game.held='packet'
+      game.held=orders
       ops.aim(him,'','Burn theirs','')
       if(ops.offer('burn',him,'Burn theirs',{time:1,reach:3,height:.8})){
         facts.burnt=1
