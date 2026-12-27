@@ -90,7 +90,7 @@ export const partingPhases=[
       if(now.step==='shoe'){
         if(!g.queue.length && !mentor.path && g.once('mentorGoes')) g.sendOff('mentor',[...down.slice(1,6),...behindHut],{speed:2,leaves:true,pause:g.clock+1})
         // Somebody may already be sitting on his stone. Any stone will do.
-        if(lee.dest && !lee.path && !now.did.includes('knotHolds') && (distance(lee,lee.dest)<1.4 || g.since>13 && distance(lee,bench)<7)) lee.dest=null
+        if(lee.dest && !lee.path && !now.did.includes('knotHolds') && (distance(lee,lee.dest)<1.4 || g.since>13 && distance(lee,bench)<7 || g.since>24)) lee.dest=null
         if(!lee.dest && !lee.path && !g.queue.length && !now.did.includes('knotHolds')){
           lee.seated=true
           if(g.since>5 && distance(p,lee)<4.5 && g.once('knotHolds')){
