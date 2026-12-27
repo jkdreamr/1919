@@ -1330,8 +1330,14 @@ function frame(now){
     game.clock+=dt
     sound.rain=rainfall(game.index,game.clock)
   }
-  if(['play','memory','return'].includes(mode)) view.render(game,time,dt)
+  if(['play','memory','return'].includes(mode) && !(import.meta.env.DEV && window.__1919.skip())) view.render(game,time,dt)
   requestAnimationFrame(frame)
+}
+// Playtests read the running game here and act through the same key and
+// mouse listeners as a player. Vite strips this from the production build.
+if(import.meta.env.DEV) window.__1919={
+  get game(){return game},get mode(){return mode},get view(){return view},sound,options,
+  skip:()=>false
 }
 async function launch(){
   const response=await fetch('/hands.bin?v=2')
