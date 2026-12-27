@@ -368,6 +368,7 @@ function bake({role,seed},garment){
   const matrix=new T.Matrix4(),color=new T.Color()
   root.traverse(node=>{
     if(node.name==='Silhouette') figure.add(node.geometry,0,0)
+    if(node.name==='Arms') for(const side of [-1,1]) figure.add(node.geometry,1,side)
     if(node.name==='Arm') figure.add(node.geometry,1,Math.sign(node.position.x))
     if(node.name==='Stride') for(let i=0;i<6;i++){
       node.getMatrixAt(i,matrix)
@@ -516,7 +517,7 @@ export function multitude(field,art,trunks){
   shades.instanceMatrix.setUsage(T.DynamicDrawUsage)
   group.add(flags,poles,shades)
 
-  const rigRange=[0,6,7,8.5][quality],faceRange=[0,10,12,14][quality],nearRange=[9,17,23,26][quality]
+  const rigRange=[0,6,7,8.5][quality],faceRange=[0,8,12,14][quality],nearRange=[9,13,23,26][quality]
   const body=new T.Object3D(),prop=new T.Object3D(),tint=new T.Color(),hand=new T.Vector3()
   let counts={}
   const raise=(x,y,z,yaw,pitch,roll,width,phase,gust,pole=true)=>{
@@ -555,7 +556,7 @@ export function multitude(field,art,trunks){
       a.range=range-(rigs[a.kind]?.wearer===a?.8:0)
       if(range<rigRange && a.range<(nearest[a.kind]?.range??Infinity)) nearest[a.kind]=a
     }
-    const close=new Set(nearest.filter(Boolean).sort((a,b)=>a.range-b.range).slice(0,[0,4,5,7][quality]))
+    const close=new Set(nearest.filter(Boolean).sort((a,b)=>a.range-b.range).slice(0,[0,3,5,7][quality]))
     rigs.forEach((rig,i)=>{
       rig.wearer=close.has(nearest[i])?nearest[i]:null
       rig.obj.visible=!!rig.wearer

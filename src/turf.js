@@ -82,7 +82,7 @@ function blades(scene,index,wind,textures){
       thin=.75-.4*straw;
     `).replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')
   }
-  return patches(scene,clump,material,reach,{each:210,capacity:6500,reaches:[0,8.5,12],sunk:.018})
+  return patches(scene,clump,material,reach,{each:210,capacity:6500,reaches:[0,6.5,12],sunk:.018,thin:[0,30]})
 }
 
 // Pebbles, snapped twigs, chaff and curled leaves. Each instance carries one of
@@ -173,7 +173,7 @@ function litter(scene,index,textures){
       diffuseColor.rgb*=1.-.4*wetness;
     `)
   }
-  return patches(scene,scrap,material,reach,{each:26,capacity:900,reaches:[0,6.5,9],sunk:0})
+  return patches(scene,scrap,material,reach,{each:26,capacity:900,reaches:[0,5.5,9],sunk:0,thin:[90,138]})
 }
 
 export const cell=4
@@ -186,7 +186,7 @@ export function* roots(field,i,j,each){
     yield [x,d,yaw]
   }
 }
-function patches(scene,geometry,material,reach,{each,capacity,reaches,sunk}){
+function patches(scene,geometry,material,reach,{each,capacity,reaches,sunk,thin}){
   const mesh=new T.InstancedMesh(geometry,material,capacity)
   mesh.count=0
   mesh.frustumCulled=false
@@ -212,6 +212,9 @@ function patches(scene,geometry,material,reach,{each,capacity,reaches,sunk}){
     if(!waiting&&x===atX&&d===atD&&quality===atQuality) return
     atX=x;atD=d;atQuality=quality;field=now;cleared=now.clearings?.version
     reach.value=reaches[quality]
+    // Part of a clump is enough where every triangle counts.
+    if(quality>1) geometry.setDrawRange(0,Infinity)
+    else geometry.setDrawRange(...thin.map(k=>k*3))
     const span=Math.ceil(reach.value/cell)+1,near=[]
     for(let i=-span;i<=span;i++) for(let j=-span;j<=span;j++){
       const u=Math.floor(p.x/cell)+i,v=Math.floor(p.d/cell)+j

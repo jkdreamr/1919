@@ -13,8 +13,8 @@ const still={forward:0,right:0,run:false,aim:false,crouch:false}
 // Where, what is going on, and three ways to look.
 const scenes={
   raid:{map:4,ground:true,game:field=>new Raid(field,()=>{},0,0,[]),at:[2,27],look:[0,.9,-1.1]},
-  march:{map:1,ground:false,game:field=>new Mission(field,1,()=>{},{index:1,stage:+(process.env.STAGE??1),v:2,deeds:[]},[]),at:null,look:[0,1.6,3.1]},
-  valley:{map:4,ground:'hollow',game:field=>new Mission(field,7,()=>{},{index:7,stage:+(process.env.NIGHT??3),v:2,deeds:[]},[]),at:null,look:[0,1.6,3.1]}
+  march:{map:1,ground:false,game:field=>new Mission(field,1,()=>{},{index:1,stage:+(process.env.STAGE??7),v:2,deeds:[]},[]),at:[0,10],look:[0,1.6,3.1]},
+  valley:{map:4,ground:'hollow',game:field=>new Mission(field,7,()=>{},{index:7,stage:+(process.env.NIGHT??5),v:2,deeds:[]},[]),at:null,look:[0,1.6,3.1]}
 }
 for(const place of places.split(',')) for(const quality of qualities.split(',').map(Number)){
   Math.random=random(77)
@@ -40,14 +40,20 @@ for(const place of places.split(',')) for(const quality of qualities.split(',').
   }
   console.log(place+' q'+quality+' ('+p.x.toFixed(0)+','+p.d.toFixed(0)+', '+(game.objective?.event??game.stage)+', '+view.actors.size+' people): '+lines.join(' | '))
   if(process.env.LIST){
-    const sum={}
-    view.scene.traverseVisible(node=>{
-      if(!node.isMesh||node.isInstancedMesh&&!node.count) return
-      const g=node.geometry,n=(g.index??g.attributes.position)?.count/3*(node.count??1),name=node.name||(node.isSkinnedMesh?'skinned ':'')+node.material.type+' '+g.type
+    // Of the first view, by what is drawn and in which pass.
+    const sum={},draw=view.renderer.renderBufferDirect
+    view.renderer.renderBufferDirect=(camera,scene,geometry,material,object,group)=>{
+      const before=drawn.triangles
+      draw.call(view.renderer,camera,scene,geometry,material,object,group)
+      const name=(material.isMeshDepthMaterial?'shadow ':material.isShaderMaterial?'pass ':'')+(object.name||(object.isSkinnedMesh?'skinned ':'')+object.material.type+' '+geometry.type)
       const s=sum[name]??={n:0,k:0}
-      s.n+=n;s.k++
-    })
-    const top=key=>Object.entries(sum).sort((a,b)=>b[1][key]-a[1][key]).slice(0,16).map(([k,v])=>k+' '+(key==='n'?Math.round(v.n/1000)+'k':v.k)).join(', ')
+      s.n+=drawn.triangles-before;s.k++
+    }
+    p.yaw=look[0]
+    view.render(game,t+=1/30,1/30)
+    const people=[...view.actors].filter(([,e])=>e.obj.visible&&!e.distant).map(([a])=>(a.key??a.role)+(a.story?'*':'')+' '+Math.hypot(a.x-p.x,a.d-p.d).toFixed(0)+'m')
+    console.log('  in full: '+people.join(', '))
+    const top=key=>Object.entries(sum).sort((a,b)=>b[1][key]-a[1][key]).slice(0,40).map(([k,v])=>k+' '+(key==='n'?Math.round(v.n/1000)+'k':v.k)).join(', ')
     console.log('  triangles: '+top('n')+'\n  meshes: '+top('k'))
   }
 }

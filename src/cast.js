@@ -2817,6 +2817,23 @@ function distantLegs(root,material,style){
   }
 }
 
+function pairOfArms(root,chest,geometry,material){
+  const mesh=new THREE.InstancedMesh(geometry,material,2)
+  mesh.name='Arms'
+  mesh.castShadow=mesh.receiveShadow=true
+  // White, so that it shares the program of the legs.
+  for(let i=0;i<2;i++) mesh.setColorAt(i,new THREE.Color(1,1,1))
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  mesh.boundingSphere=new THREE.Sphere(v(0,1.2,.1),1)
+  chest.add(mesh)
+  const dispose=root.userData.dispose
+  root.userData.dispose=()=>{
+    mesh.dispose()
+    dispose()
+  }
+  return mesh
+}
+
 // The close cloth is darkened by its weave and baked folds. Match that
 // average on the plain distant panels so the swap keeps each man's tone.
 function distantDyes({coat,tunic,kit,role}){
@@ -2891,7 +2908,8 @@ export function distantActor(role,seed,activity){
   const {height,build,skin,phase}=style
   const {coat,band}=distantDyes(style)
   root.userData.strideProfile=gaitProfile(style)
-  const poseLegs=distantLegs(root,variant(),style)
+  const joined=variant()
+  const poseLegs=distantLegs(root,joined,style)
   root.scale.set(height*build,height,height)
   const chest=distantBody(style).mesh(root,material,'Silhouette')
   let rifle
@@ -2912,15 +2930,24 @@ export function distantActor(role,seed,activity){
   const {basket,dishes,hoe}=workTools(style,seed,activity,chest,material,true)
   const tool=basket||dishes||hoe
   const direction=v(0,0,0),upright=new THREE.Quaternion()
+  // Only a clerk's sleeves differ, by his armband. Everybody else draws both
+  // arms at once, which in a full street is a hundred draws.
+  const paired=role!=='clerk'
+  let arms
   const limbs=[-1,1].map(side=>{
     const arm=new Batch()
     arm.loft(coat,[0,0,0],[
       [-.557,.052,.054,0,0,style.tunic?coat:ivory],[-.518,.059,.066],[-.288,.069,.077,0,-.03],
       [-.204,.073,.082],[-.1,.078,.083,0,0,style.armed&&!style.guard?band:role==='clerk'&&side>0?0xe9e1cb:coat],
-      [-.054,.073,.082],[.041,.05,.058,-side*.028]
+      [-.054,.073,.082],paired?[.041,.036,.05]:[.041,.05,.058,-side*.028]
     ],7)
     arm.oval(skin,0,-.591,0,.038,.072,.044,6)
-    const sleeve=arm.mesh(chest,material,'Arm',side*.181,1.28,0)
+    const sleeve=paired?new THREE.Object3D():arm.mesh(chest,material,'Arm',side*.181,1.28,0)
+    if(paired){
+      sleeve.position.set(side*.181,1.28,0)
+      chest.add(sleeve)
+      arms??=pairOfArms(root,chest,arm.geometry(joined,'Arms'),joined)
+    }
     const leg=new THREE.Object3D(),shin=new THREE.Object3D(),foot=new THREE.Object3D()
     leg.position.x=side*.089
     shin.position.y=-.41
@@ -3006,6 +3033,13 @@ export function distantActor(role,seed,activity){
       sleeve.rotation.x+=.068*breath-.52*reach-.36*fear
       if(side>0) sleeve.rotation.x-=call*2.01+Number(speaking)*(.73+.31*sin(time*4+phase))
       if(carryingFlag && side>0) sleeve.rotation.set(-1.43-wave*.94,0,.26)
+    }
+    if(arms){
+      limbs.forEach(({sleeve},i)=>{
+        sleeve.updateMatrix()
+        arms.setMatrixAt(i,sleeve.matrix)
+      })
+      arms.instanceMatrix.needsUpdate=true
     }
   }
   return root
