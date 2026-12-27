@@ -15,6 +15,11 @@ export const chest=a=>point(a.x-.98*a.down*Math.sin(a.yaw),a.d-.98*a.down*Math.c
 
 // Let a companion look around and change position while the player waits.
 // Keep the next spot on the player's side of the walls and market stalls.
+// Looked at from close by, a companion looks back. Stepping round to the
+// usual place at the player's shoulder would keep her out of reach for good.
+export function faced(p,a){
+  return distance(a,p)<2.4 && Math.cos(bearing(p,a)-p.yaw)>((p.speed||0)<.8?.8:.95)
+}
 export function followSpot(game,person,x,d){
   const {p,field,clock}=game
   // Stop beside a waiting player and occasionally change footing. Keeping

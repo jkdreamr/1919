@@ -1193,6 +1193,7 @@ export class Art {
   constructor(scene,index,textures,quality,place){
     this.scene=scene
     this.year=scene.userData.year=almanac(index,place)
+    scene.userData.quality=quality
     this.index=index
     this.tex=textures
     this.fires=[]
@@ -1205,7 +1206,7 @@ export class Art {
     this.night={value:0}
     this.dawn={value:0}
     this.batches={}
-    this.grass={positions:[],colors:[],indices:[]}
+    this.grass={positions:[],colors:[],indices:[],floors:[]}
     this.bladeTint=new T.Color()
     this.rng=random(628)
     const [zenith,low,mist,ground,sun,ambient,strength,density]=looks[index]
@@ -1228,6 +1229,7 @@ export class Art {
     if(index===2) floor.userData.localTexture=true
     floor.receiveShadow=true
     scene.add(floor)
+    this.floor=floor
     if(index!==2){
       this.sky=sky(index,scene,this.evening,this.night,this.dawn)
       scene.add(this.sky)
@@ -1285,14 +1287,16 @@ export class Art {
       this.shape('gravel',x,-.014,d,w,w*(loose?.46:.24),l,[0xa2967f,0xc7b393,0x8d7e6f][i%3],yaw)
     }
   }
-  blade(x,d,h,crop=false){
-    const {positions,colors,indices}=this.grass
+  blade(x,d,h,crop=false,floor=0){
+    const {positions,colors,indices,floors}=this.grass
     const start=positions.length/3
+    // On a hillside the wind still has to know how tall a blade is.
+    if(floor) for(let i=0;i<5;i++) floors[start+i]=floor
     const angle=this.rng()*Math.PI*2
     const dx=Math.cos(angle),dz=Math.sin(angle)
     const spread=.5+.5*Math.sin(x*73+d*91)
     const width=.0031+.0043*spread
-    const base=crop?.077:-.022
+    const base=floor+(crop?.077:-.022)
     const reach=h*(.16+spread*.48)
     const mid=h*.61+base
     positions.push(
@@ -1496,6 +1500,19 @@ export class Art {
       const angle=Math.cos((i+.5)*Math.PI/10)
       this.shape('box',x,y-.64*Math.sin((i+.5)*Math.PI/10),d+i+.5,.027,.027,1.04,0x201923,0,-.2*angle)
     }
+  }
+  // A hillside instead of a plain. The grid is fine underfoot and coarse at the horizon.
+  terrain(height){
+    const {floor}=this,shape=new T.PlaneGeometry(1200,1200,200,230),{position,uv}=shape.attributes
+    const spread=u=>600*(.11*u+.89*u**7)
+    for(let i=0;i<position.count;i++){
+      const x=spread(position.getX(i)/600),d=35+spread(position.getY(i)/600)+25
+      position.setXYZ(i,x,d-35,height(x,d))
+      uv.setXY(i,(x/1200+.5)*285,((d-35)/1200+.5)*285)
+    }
+    shape.computeVertexNormals()
+    floor.geometry.dispose()
+    floor.geometry=shape
   }
   glow(x,y,d,size,color,opacity){
     const obj=new T.Sprite(new T.SpriteMaterial({map:this.tex.glow,color,opacity,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}))
@@ -2043,17 +2060,20 @@ export class Art {
       g.setAttribute('position',new T.Float32BufferAttribute(this.grass.positions,3))
       g.setAttribute('color',new T.Float32BufferAttribute(this.grass.colors,3))
       g.setIndex(this.grass.indices)
+      const {floors}=this.grass,hilly=floors.length>0
+      if(hilly) g.setAttribute('floorHeight',new T.Float32BufferAttribute(Float32Array.from({length:this.grass.positions.length/3},(_,i)=>floors[i]??0),1))
       this.grass=null
       const grass=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+      grass.customProgramCacheKey=()=>hilly?'hillGrass':'grass'
       grass.onBeforeCompile=s=>{
         s.uniforms.wind=this.wind
-        s.vertexShader='uniform float wind;\n'+s.vertexShader
+        s.vertexShader='uniform float wind;\n'+(hilly?'attribute float floorHeight;\n':'')+s.vertexShader
           .replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);')
           .replace('#include <begin_vertex>',`
             #include <begin_vertex>
             float gust=sin(wind+position.x*.8+position.z*.51);
             float flutter=sin(wind*2.35+position.z*4.6+position.x*3.1);
-            float flex=max(0.,position.y-.078);
+            float flex=max(0.,position.y-${hilly?'floorHeight-':''}.078);
             transformed.xz+=flex*flex*vec2(gust*.26+flutter*.064,flutter*.079);
           `)
         s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')
@@ -2066,7 +2086,7 @@ export class Art {
     // family home (near the origin) has a furnished, walkable interior.
     for(const fire of this.fires){
       const indoors=this.index===3 && Math.abs(fire.x)<4 && Math.abs(fire.d)<4
-      fire.y=fire.size===1.45 && !indoors?2.92:.025
+      fire.y??=fire.size===1.45 && !indoors?2.92:.025
     }
     const count=[260,850,850,1100][this.quality]
     const points=new T.BufferGeometry()

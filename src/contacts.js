@@ -34,8 +34,8 @@ function listen(game,a){
     if(mate===a || mate.hidden || mate.side!==a.side) continue
     const gap=distance(a,mate)
     if(gap>18) continue
-    if(!mate.hp){
-      if(gap<7 && mate.down<1 && clock>=m.lossUntil && field.visible(a,mate,1.55,.9)){
+    if(!mate.hp || mate.downed){
+      if(gap<7 && mate.down<1 && !mate.draggedBy && clock>=m.lossUntil && field.visible(a,mate,1.55,.9)){
         m.lossUntil=clock+3
         m.pressure=Math.max(m.pressure,.62)
         m.flinchAt=clock
@@ -151,7 +151,7 @@ export function observe(game,a){
   const dark=isDark(game)
   function consider(b){
     // A coat on a stick is a man until somebody walks up to it.
-    if(!b.hp || b.hidden || b.downed || b.spent || b.side!==-a.side && !(b.dummy && a.side<0 && !b.known)) return
+    if(!b.hp || b.hidden || b.downed || b.spent || b.yielded || b.side!==-a.side && !(b.dummy && a.side<0 && !b.known)) return
     const range=distance(a,b)
     // Men who have thrown the fight away are left to go.
     if(b.retreating && a.side>0 && range>13) return

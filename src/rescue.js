@@ -12,6 +12,21 @@ const speeds={drag:1.12,carry:2.35}
 const bleeding={story:.62,resistance:1.02,veteran:1.4}
 const bodyLength=1.35
 
+// The body follows whoever has it by the collar.
+export function trail(field,carrier,wounded){
+  const gap=distance(carrier,wounded)
+  if(gap<bodyLength) return
+  const scale=(gap-bodyLength)/gap
+  field.move(wounded,(carrier.x-wounded.x)*scale,(carrier.d-wounded.d)*scale,.2)
+  if(distance(carrier,wounded)>bodyLength+.5){
+    // A corner has caught his boots. Follow the carrier's own footsteps.
+    const way=field.route(wounded,carrier)
+    const angle=bearing(wounded,way)
+    field.move(wounded,Math.sin(angle)*.05,Math.cos(angle)*.05,.3)
+  }
+  wounded.yaw=bearing(carrier,wounded)
+}
+
 export class Rescue {
   constructor(game,{carrier,wounded,shelter,saved}){
     Object.assign(this,{game,carrier,wounded,shelter})
@@ -219,20 +234,7 @@ export class Rescue {
     this.trail()
     return false
   }
-  trail(){
-    const {carrier,wounded,game}=this
-    const gap=distance(carrier,wounded)
-    if(gap<bodyLength) return
-    const scale=(gap-bodyLength)/gap
-    game.field.move(wounded,(carrier.x-wounded.x)*scale,(carrier.d-wounded.d)*scale,.2)
-    if(distance(carrier,wounded)>bodyLength+.5){
-      // A corner has caught his boots. Follow the carrier's own footsteps.
-      const way=game.field.route(wounded,carrier)
-      const angle=bearing(wounded,way)
-      game.field.move(wounded,Math.sin(angle)*.05,Math.cos(angle)*.05,.3)
-    }
-    wounded.yaw=bearing(carrier,wounded)
-  }
+  trail(){trail(this.game.field,this.carrier,this.wounded)}
   carryWithPlayer(dt){
     const {game,carrier,wounded}=this,{p,field}=game
     this.duck(0,dt)

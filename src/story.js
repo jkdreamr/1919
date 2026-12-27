@@ -193,7 +193,7 @@ export const chapters=[
     ]
   },
   {
-    name:'독립군',part:'Chapter IV',date:'Winter 1919  ·  Manchuria',
+    name:'독립군',part:'Chapter V',date:'Winter 1919  ·  Manchuria',
     stakes:'Somebody took you over the river. Somebody else has a cart.',
     context:'Korean villages across the border fed, clothed and hid the independence armies. Fighters trained there under difficult conditions. This company and these villages are fictional.',
     start:[111,32,-1.57,-.1],
@@ -223,7 +223,7 @@ export const chapters=[
     ]
   },
   {
-    name:'The Mountains Remember',part:'Chapter VI',date:'October 1920  ·  Manchuria',
+    name:'The Mountains Remember',part:'Chapter VIII',date:'October 1920  ·  Manchuria',
     stakes:'Spring Hollow gave the company four padded coats and a jar of soy sauce. Somebody wrote that down, and the column is coming with the list.',
     context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. Japanese troops then burned villages they accused of feeding them. Spring Hollow, its people and this withdrawal are fictional composites.',
     scenes,
@@ -272,7 +272,7 @@ export const chapters=[
   },
   // The night after the raid, on the same ground. It has no card of its own.
   {
-    name:'The Stolen Orders',part:'Chapter V',date:'Spring 1920  ·  Manchuria',map:4,
+    name:'The Stolen Orders',part:'Chapter VI',date:'Spring 1920  ·  Manchuria',map:4,ground:'hollow',
     stakes:'',
     context:'Villages in Manchuria fed, clothed and hid the independence armies. This company and these villages are fictional.',
     start:[1.5,.4,-.75,-.06],
@@ -282,6 +282,9 @@ export const chapters=[
       live('Tie the bandage','bind'),
       live('Dish out what there is','supper'),
       live('Make the camp look lived in','coats'),
+      live('Wake Spring Hollow','hollow'),
+      live('Find his mother','doors'),
+      live('Take down the rope','carry'),
       live('Get out of the light','grove'),
       live('Take them across the fields','lanterns'),
       live('Draw them off the bridge','bait'),
@@ -310,7 +313,7 @@ export const chapters=[
   },
   {
     // Between Ashes and the winter with the company, on its own piece of ground.
-    name:'The Ice',part:'Chapter III',date:'Winter 1919  ·  The Tumen River',map:4,ground:'river',
+    name:'The Ice',part:'Chapter IV',date:'Winter 1919  ·  The Tumen River',map:4,ground:'river',
     stakes:'Mi-ja knows of somebody who takes people over the river. You’ll know him by his whistle. It’s a bad one.',
     context:'Koreans had been crossing the Tumen for decades, for land, for work and to get away. After March 1919 more of them went by night. Nam-il and the people on his rope are fictional.',
     start:[.8,-8.6,-.36,-.03],intro:[],
@@ -326,8 +329,48 @@ export const chapters=[
       live('See to Dol-i’s feet','bank'),
       live('Go with the cart','parting')
     ]
+  },
+  {
+    // Between the night after the raid and the mountains. The only day the shop is open.
+    name:'One Day Only',part:'Chapter VII',date:'June 1920  ·  A border market town',map:4,ground:'town',
+    stakes:'The stolen orders name villages and no dates. The dates come by wire, to a window in a street. Dong-wook has a pot.',
+    context:'In June 1920 Korean independence fighters beat a Japanese column at Bongodong. The army in Korea was already preparing to cross the Tumen in force. Japanese consular police had posts in the market towns of Jiandao, on Chinese soil. This town, its post and its noodles are fictional.',
+    start:[.35,-38.2,0,-.06],intro:[],
+    // Built and spoken in src/noodles.js.
+    steps:[
+      live('Take the cart into town','cart'),
+      live('Open the shop','sign'),
+      live('Make the first bowl','first'),
+      live('Feed the street','rush'),
+      live('Serve the man in the glasses','glasses'),
+      live('Listen at the window','wire'),
+      live('Carry ten bowls into the police post','tray'),
+      live('Take the last bowl to the telegraph man','pencil'),
+      live('Get out through the yard','out'),
+      live('Count the money','hill')
+    ]
   }
 ]
+
+// The evening of the raid, between Chapter VI's fight and its night. Built and
+// spoken in src/oxNight.js, on its own hillside.
+chapters[11]={
+  name:'Gone to Get the Ox',part:'Chapter VI',date:'Spring 1920  ·  Manchuria',map:4,ground:'bivouac',
+  stakes:'The cart went over at the crossroads. Somebody was in front of it.',
+  context:'The company, the column and the ox are fictional. An ox was often the most valuable thing a farming family owned.',
+  start:[1.4,.6,-.25,-.06],intro:[],
+  steps:[
+    live('Help Seong-ho count','count'),
+    live('Learn to lead an ox','school'),
+    live('Find which way they led her','tracks'),
+    live('Follow the stream up to their camp','ditch'),
+    live('Get Nureongi off the picket line','lines'),
+    live('Lead her out through the tents','lead'),
+    live('Get your breath back','wake'),
+    live('Hold on','ride'),
+    live('Come home','home')
+  ]
+}
 
 // What Jun-seo did for people that a later chapter may speak of. Missions add
 // the id to game.deeds, and main.js hands them on with the save.
@@ -339,7 +382,7 @@ export const deeds={
   boatmanFreed:'The boatman got out',
   porterFreed:'The porter got out',
   printerLeft:'The printer was left at the wall with half a message',
-  // Chapter IV
+  // Chapter V
   praised:'Deok-jae was told he shoots well',
   elderHome:'The old man at the end of the lane got home',
   threeBowls:'The soldiers counted three bowls and left',
@@ -374,7 +417,30 @@ export const deeds={
   chilBokHome:'Park Chil-bok crossed the bridge',
   legBound:'The last bandage went on Gi-tae’s leg',
   armBound:'The last bandage went on Sun-dal’s arm',
+  farmBoyTied:'He tied up a boy who had asked him to, so nobody could say the boy had slept',
+  farmBoyLeft:'A farm boy let the ox go and took the blame with his hands free',
+  namilFetched:'Nam-il came down the hill sitting on an ox',
+  caseFetched:'He took the orders back from beside a hand that went on writing',
+  medicine:'The column’s medic slept on a bag of beans, and Ok-bun has his tin',
+  cleanAway:'They took the ox and nothing else',
+  bootsTaken:'Dong-wook is wearing the boots of a boy who wrote home that he was warm',
+  bootsBack:'Dong-wook gave a barefoot soldier his boots back, hole and all',
+  letterSaid:'He told a frightened soldier, in the soldier’s own words, that it was warm here',
+  thirdOx:'A sentry counted three oxen, and one of them was a friend',
+  oxHome:'Nureongi was the twenty-third',
   letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket',
+  springHollow:'Spring Hollow was empty before the column reached it',
+  chilSeong:'Heo Chil-seong left his lamp and his field, and had two hens written down, not three',
+  egg:'Dol’s hen laid an egg on the night of the lanterns',
+  clock:'The newly-weds’ clock came over the river with them',
+  // One day in June
+  fedKids:'Jeom-sun and Bau had a bowl of noodles and paid with a stone',
+  noOnion:'He left the onion out of Tae-sik’s bowl without being asked',
+  dateLeft:'He put the telegram back the way it was',
+  dayGained:'One pencil stroke gave Spring Hollow one more day',
+  tenDays:'He wrote ten days into a telegram, and somebody had to answer for it',
+  taesikBlamed:'Tae-sik said he had copied the date wrong',
+  takings:'Fourteen jeon, loose in Dong-wook’s trouser pocket',
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)
@@ -394,6 +460,11 @@ const renamed={
   2:{listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
   3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'}
 }
+const halfway={
+  4:['roster','range','lure','light','hens','register','lane','flight'],
+  7:['grove'],
+  11:['school','tracks','ditch','lines','lead','wake','ride','home']
+}
 export function stageOf(save,index=save?.index){
   const steps=chapters[index]?.steps
   if(!steps || !save) return 0
@@ -403,6 +474,9 @@ export function stageOf(save,index=save?.index){
   const find=name=>steps.findIndex(step=>step.event===name)
   const later=renamed[index]?.[event]
   const named=event?Math.max(find(event),later?find(later):-1):-1
-  if(named>=0) return named
-  return steps[save.stage]?save.stage:-1
+  let stage=named>=0?named:steps[save.stage]?save.stage:-1
+  // Halfway through something, with nothing left that says how it stood: that
+  // evening is told again from where it began.
+  if(!save.field) while(stage>0 && halfway[index]?.includes(steps[stage].event)) stage--
+  return stage
 }

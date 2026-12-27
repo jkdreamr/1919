@@ -3,7 +3,7 @@
 // never empties the road or refills it.
 const flags=['role','side','x','d','yaw','hp','down','wound','bandaged','seated','duck','escortSide','training','name','key',
   'vital','downed','retreating','fled','unit','leg','held','hurt','pose','story','speed','arrived','safe','clear','shielded',
-  'calm','hurry','bleeding','blood','spent','mending','mortal','who','thinned','roam','support','supportWeight','portrait']
+  'calm','hurry','bleeding','blood','spent','mending','mortal','who','thinned','roam','yielded','relieved','support','supportWeight','portrait']
 const points=['guardPoint','rally','dest','shelter','tip','base']
 const round=value=>typeof value==='number'?Math.round(value*1000)/1000:value
 

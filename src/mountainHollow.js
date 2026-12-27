@@ -390,7 +390,7 @@ export const hollowPhases=[
         const near=distance(g.p,grandmother)<(g.now.heard>8?24:11)
         const waiting=!g.now.heardOut && !loud && !near
         g.mark(near || !waiting?grandmother:edge,'Find Dol’s grandmother before the patrol does',loud?'They know you’re here':g.wary>.35?'Get down. Keep still':
-          g.queue.length && g.now.heardOut?'They’re all looking at the officer. Cross behind them':waiting && g.at(edge,5)?'Lanterns between you and the pipe. Wait for your moment':'Listen for her pipe. Three knocks')
+          g.queue.length && g.clock-g.now.heardOut>4?'They’re all looking at the officer. Cross behind them':waiting && g.at(edge,5)?'Lanterns between you and the pipe. Wait for your moment':'Listen for her pipe. Three knocks')
       }else if(step==='talk' || step==='rise') g.mark(grandmother,step==='talk'?'She won’t come for being asked':'',step==='talk'?'Her bowls, or your back':'')
       else g.markPath('Walk her up to the others',loud?'':'Slowly. There are lanterns behind you',14)
     },
@@ -429,17 +429,20 @@ export const hollowPhases=[
         officer.yaw=bearing(officer,taesik)
         // When an officer speaks, everybody looks at the officer. There won't
         // be a better moment to cross.
-        for(const a of [officer,...g.unit('patrol')]) if(a.calm) Object.assign(a,{pause:clock+40,rapt:clock+40,yaw:bearing(a,a===officer?taesik:officer)})
+        // They come up to hear him, so nobody is left standing on the way across.
+        Object.assign(officer,{pause:clock+40,rapt:clock+40})
+        const near=[[-1.4,94.8],[2.2,95.4],[-2.6,92.8],[.4,96],[3.6,94.2]]
+        for(const [i,a] of g.unit('patrol').filter(a=>a.calm).entries()) Object.assign(a,{pause:0,rapt:clock+40,waitFor:true,speed:2.5,path:[near[i%5]]})
         return g.talk(g.deeds.has('billsDown')?'cats':'headache')
       }
       if(clock-now.heardOut<6 || g.queue.some(line=>/^(Officer|Tae-sik)/.test(line)) || !g.once('clerkGoes')) return
-      // He takes two of them back down with him. The third still has the top
-      // of the draw to look at.
+      // He takes two of them back down with him. The third still has the foot
+      // of the draw to look at. Low, and he sees nobody on the way across.
       Object.assign(officer,{path:[[7.4,92.4],[7.2,83],[0,72],[-2.6,65],[1.6,60]],waitFor:false,leaves:true,pause:clock+1.6,rapt:0})
       Object.assign(taesik,{path:[[8.4,91.6],[8.2,82],[.8,71],[-3.4,64],[.6,59]],leaves:true,pause:clock+2.6})
       const patrol=g.unit('patrol').filter(a=>a.calm).sort((a,b)=>b.d-a.d)
       for(const [i,a] of patrol.entries()) Object.assign(a,{
-        pause:clock+1.5+i,rapt:0,...i?{beat:null,leaves:true,path:[[7.4,93],[7.2,83],[0,72],[-2.6,65],[1.6+i,60]]}:{path:[[-1,97.6,2],[2.4,98.4,1.5],[-3.4,104.2,2.6]]}})
+        pause:clock+(i?1.5+i:9),rapt:clock+(i?14:9),waitFor:false,speed:1.25,...i?{beat:null,leaves:true,path:[[7.4,93],[7.2,83],[0,72],[-2.6,65],[1.6+i,60]]}:{path:[[-1,89.6,2],[2.4,90.2,1.5],[-3.4,87.8,2.6]]}})
       g.talk('lower')
       this.after(g)
     },

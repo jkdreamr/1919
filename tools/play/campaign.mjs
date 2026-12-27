@@ -18,9 +18,12 @@ import {playMountains} from './mountains.mjs'
 import {act as nightHands} from './night.mjs'
 import {act as valleyHands} from './valley.mjs'
 import {actRiver} from './river.mjs'
+import {act as drover} from './ox.mjs'
+import {actNoodles} from './noodles.mjs'
 import {act as villager} from './prologue.mjs'
 import {act as marcher} from './march.mjs'
 import {playRaid} from './raid.mjs'
+import {Hearing} from '../../src/hearing.js'
 
 // Share of a walk that goes back over ground crossed more than 20 s ago.
 export function retraced(track){
@@ -39,6 +42,9 @@ export function retraced(track){
   }
   return {walked:Math.round(walked),share:walked?+(back/walked).toFixed(2):0}
 }
+// Everything is listened to as well, so that an ear that can't make sense of an
+// event trips here and not in the middle of somebody's evening.
+const deaf=new Proxy({},{get:()=>()=>undefined})
 // Hands written for the chapter itself press the keys. Visit keeps the time.
 const borrowed=text=>{
   const play=(0,eval)(text)
@@ -50,8 +56,8 @@ const borrowed=text=>{
     return true
   }
 }
-const hands={0:hurry=>borrowed(villager({hurry})),1:hurry=>borrowed(marcher({hurry})),2:()=>listener(),3:()=>listener(),4:()=>(0,eval)(valleyHands()),6:()=>finalPlayer({patient:true}),8:()=>finalPlayer({patient:true}),
-  7:()=>borrowed(nightHands('careful')),9:hurry=>borrowed(actRiver({listen:!hurry}))}
+export const hands={0:hurry=>borrowed(villager({hurry})),1:hurry=>borrowed(marcher({hurry})),2:()=>listener(),3:()=>listener(),4:()=>(0,eval)(valleyHands()),6:()=>finalPlayer({patient:true}),8:()=>finalPlayer({patient:true}),
+  7:()=>borrowed(nightHands('careful')),9:hurry=>borrowed(actRiver({listen:!hurry})),10:hurry=>borrowed(actNoodles({listen:!hurry})),11:hurry=>borrowed(drover({listen:!hurry}))}
 
 export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance',hurry=false,limit=2700,patience=100,tell,look}={}){
   Math.random=random(seed*977)
@@ -59,6 +65,7 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
   let time=0,second=-1,line,shots=0,last=0,mark='',since=0,stuck=null,fought=0
   const watch=(g,dt)=>{
     time+=dt
+    g.listen?.(dt)
     look?.(g,time,dt)
     if(Math.floor(time)!==second) second=Math.floor(time),track.push({x:g.p.x,d:g.p.d})
     if(g.shots<last) last=0
@@ -80,11 +87,13 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
   }else{
     let saved
     const bind=g=>{
-      const {emit}=g
+      const {emit}=g,ears=new Hearing(deaf)
       g.emit=(name,...args)=>{
         if(name==='save') saved=JSON.stringify(args[0])
+        else ears.event(g,name,...args)
         return emit?.call(g,name,...args)
       }
+      g.listen=dt=>ears.follow(g,dt)
       return g
     }
     const first=opening(part,carry)
@@ -99,7 +108,7 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
         g.difficulty=difficulty
         return g
       }
-      const bot=new Visit(make(),{seed,skill,hurry,listen:part<2,choose:hurry && ![0,1,7,9].includes(part)?undefined:hands[part]?.(hurry)})
+      const bot=new Visit(make(),{seed,skill,hurry,listen:part<2,choose:hurry && ![0,1,7,9,11].includes(part)?undefined:hands[part]?.(hurry)})
       if(part===7) bot.cautious=true
       bot.watch=g=>watch(g,bot.dt??1/30)
       bot.run({limit,until:()=>!!stuck,reload:()=>make(saved)})

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bearing,distance,point,random} from './field.js'
-import {hideMaterial,ox} from './ox.js'
+import {hideMaterial,ox} from './oxBody.js'
 import {chamfered,timberMaterial} from './surfaces.js'
 
 // Man-su's cart and his ox. The ox walks a list of points and the cart
@@ -245,6 +245,7 @@ function bales(material){
   return {root,pack,pours,trail,laid:0,last:0}
 }
 
+export {ox}
 export class OxArt {
   constructor(scene,art,quality=1){
     const tex=art?.tex??{},wetness=art?.wetness??{value:0}

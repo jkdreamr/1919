@@ -85,7 +85,6 @@ export class Front extends Battle {
     this.locals=[]
     this.queue=[]
     this.canInteract=true
-    this.travelBlocked=true
     const previous=front.steps[stage-1]
     const last=this.splits.at(-1)?.flanked?previous.flank:previous
     const [x,d]=last?[last.x,last.d]:front.start

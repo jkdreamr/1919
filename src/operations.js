@@ -1,6 +1,6 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {canSee,routePastPlayer} from './attention.js'
-import {followSpot} from './company.js'
+import {faced,followSpot} from './company.js'
 import {change,place,restoreThings,saveThings} from './objects.js'
 import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
 import {sentry} from './sentries.js'
@@ -545,9 +545,7 @@ export class Operations {
     if(!a?.hp) return
     a.guided=true
     a.path=null
-    // Looked at from close by, he looks back instead of stepping to the side.
-    const {p}=this,faced=distance(a,p)<2.4 && (p.speed||0)<.8 && Math.cos(bearing(p,a)-p.yaw)>.8
-    a.dest=faced?null:followSpot(this.game,a,x,d)
+    a.dest=faced(this.p,a)?null:followSpot(this.game,a,x,d)
     if(a.dest) a.speed=clamp(distance(a,a.dest)*2,2.4,6)
     if(!a.walk && canSee(this.game,a,this.p)) a.yaw=bearing(a,this.p)
   }
@@ -654,7 +652,8 @@ export class Operations {
     this.cutting=false
     this.facts.beat=game.step.event
     if(beat.from){
-      const [x,d,yaw,pitch=0]=beat.from
+      // Where a scene opens may depend on where the last one was put down.
+      const [x,d,yaw,pitch=0]=typeof beat.from==='function'?beat.from(this):beat.from
       game.company?.leave()
       Object.assign(this.p,{x,d,yaw,pitch,speed:0,sprint:0,walk:0,slide:0,jump:0,vy:0,crouch:0})
     }
@@ -689,7 +688,11 @@ export class Operations {
       if(a.beside && this.cart) this.keepUp(a,dt)
       else if(a.path?.length) this.stride(a,dt)
       // Whoever leaves the scene is only gone once nobody can see him.
-      else if(a.leaving && !inView(game,a)) Object.assign(a,{hidden:true,leaving:false,still:null})
+      else if(a.leaving){
+        // Out of sight for a moment, not just behind the edge of a wall.
+        a.away=inView(game,a)?0:(a.away??0)+dt
+        if(a.away>.5) Object.assign(a,{hidden:true,leaving:false,still:null,away:0})
+      }
       else if(a.still && !a.down) this.rest(a,dt)
     }
     this.cart?.update(dt)

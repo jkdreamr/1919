@@ -90,7 +90,9 @@ export function paintValley(canvas,game){
   ctx.fill()
 }
 
-// The map is drawn from the live district layout, with north at the top.
+// The map is drawn from the live district layout, with north at the top. Only
+// the part he could walk in a few minutes is on the sheet.
+const zoom=5
 export function paintMap(canvas,game){
   const ctx=canvas.getContext('2d')
   const paper=halfSize*2
@@ -98,8 +100,10 @@ export function paintMap(canvas,game){
   const rng=random(1919)
   ctx.fillStyle='#d6bd93'
   ctx.fillRect(0,0,paper,paper)
-  ctx.translate(halfSize,halfSize+32)
-  ctx.scale(1,-1)
+  const edge=halfSize*(1-1/zoom),within=v=>Math.max(-edge,Math.min(edge,v))
+  ctx.translate(halfSize,halfSize)
+  ctx.scale(zoom,-zoom)
+  ctx.translate(-within(game.p.x),-within(game.p.d-32)-32)
   for(const tile of game.field.districts.values()){
     const {x,d,kind}=tile
     ctx.fillStyle={farm:'#c4ac77',grove:'#96a073',camp:'#b4aa88'}[kind]||'#ddc69e'
@@ -131,15 +135,16 @@ export function paintMap(canvas,game){
   }
   ctx.fillStyle='#67432c15'
   for(let i=0;i<42000;i++) ctx.fillRect(rng()*paper-halfSize,rng()*paper-halfSize+32,2,2)
-  const target=game.objective
-  if(!target.waves){
+  const target=game.objective.live?game.ops?.goal:game.objective
+  if(target?.d!==undefined && !target.waves){
     ctx.strokeStyle='#973426'
-    ctx.lineWidth=3
+    ctx.lineWidth=1
     ctx.beginPath()
-    ctx.arc(target.x,target.d,13,0,Math.PI*2)
+    ctx.arc(target.x,target.d,4,0,Math.PI*2)
     ctx.stroke()
   }
   ctx.translate(game.p.x,game.p.d)
+  ctx.scale(.24,.24)
   ctx.rotate(-game.p.yaw)
   ctx.beginPath()
   ctx.moveTo(0,20)
@@ -151,15 +156,4 @@ export function paintMap(canvas,game){
   ctx.fillStyle='#193e53'
   ctx.stroke()
   ctx.fill()
-}
-
-export function destinations(game){
-  const places=[...game.field.districts.values()].filter(tile=>tile.name)
-  return places.map(({name,x,d,key})=>{
-    const left=50+50*x/halfSize,top=50-50*(d-32)/halfSize
-    const label=key===0?'Story Route':name
-    const disabled=game.travelBlocked?'disabled':''
-    const labelClass=key===-1||key===28?'west':key===1||key===-30?'east':key===0?'centre':''
-    return '<button class="'+labelClass+'" data-do="travel'+key+'" style="left:'+left+'%;top:'+top+'%" '+disabled+'><span>'+label+'</span></button>'
-  }).join('')
 }
