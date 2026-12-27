@@ -1325,6 +1325,10 @@ export class View {
       const arrest=a===game.tags.guard3 && game.company?.seizedAt!=null?
         this.arrestGrip(game,state):null
       const bandage=a.bandaged?1:a===treating?applied:0
+      // The simulation clears a casualty from play at once. The body takes
+      // about as long as a real one to go down.
+      state.down=a.hp||!(t-state.watched<.3)?a.down:Math.min(a.down,state.down+dt*(a.impact?1.45:1.05))
+      state.watched=t
       let farewell
       if(a===game.tags.lee && a.down>.5 && game.farewellSide){
         farewell=state.farewell??={}
@@ -1343,7 +1347,7 @@ export class View {
         const elapsed=game.clock-game.handoff.at
         copy=T.MathUtils.smoothstep(elapsed,.19,.53)*(1-T.MathUtils.smoothstep(elapsed,.65,1))
       }
-      obj.userData.pose({time:t,walk:state.walk,pace:state.pace,gait:state.gait,aim:state.aim,fire:a.fire,down:a.down,
+      obj.userData.pose({time:t,walk:state.walk,pace:state.pace,gait:state.gait,aim:state.aim,fire:a.fire,down:state.down,
         reload:loading?action:0,cycleBolt:loading?0:action,
         riflePitch:state.riflePitch,rifleYaw,duck:a.duck,bandage,
         escort:a.support===1?a.supportWeight:0,carried:a.support===-1?a.supportWeight:0,
