@@ -314,7 +314,7 @@ const beats={
       ops.beside('friend',1.3,-.7)
       for(const id of ['makdong','sundeok']) if(!fed.includes(id)) look(ops,id,p,dt)
       const hungry=['makdong','sundeok','friend'].filter(id=>!fed.includes(id))
-      ops.aim(closest(ops,hungry.map(ops.who.bind(ops))),'','Share your mother’s rice balls',2-fed.length+(fed.length?' left':' rice balls'))
+      ops.aim(closest(ops,hungry.filter((id,i,all)=>all.length<2 || id!=='friend').map(id=>ops.who(id))),'','Share your mother’s rice balls',2-fed.length+(fed.length?' left':' rice balls'))
       for(const id of hungry) if(ops.offer('feed'+id,ops.who(id),id==='friend'?'Give one to Min-jae':'Give one away',{reach:2.1,height:id==='friend'?1.1:.6})){
         fed.push(id)
         game.emit('paper',ops.who(id))
