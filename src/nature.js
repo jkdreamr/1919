@@ -612,7 +612,7 @@ function meadow(scene,wind,index,textures){
       normal=normalize(vNormal+vec3(way.rg*2.-1.,0.)*.8);
     `)
   }
-  const grass=new T.InstancedMesh(blades,mat,6200)
+  const grass=new T.InstancedMesh(blades,mat,7000)
   const prints=trampledGround()
   prints.bind(mat)
   if(flowers) prints.bind(flowers.material)

@@ -380,7 +380,7 @@ const tracks={
       return by(ops,mouth,3) && quiet(ops)
     }
     const lost=ops.elapsed('sign'+n,dt)>(n?15:22)
-    ops.aim(lost?at:null,lost?'Hoofprint':'','Find which way they led her',low?'':'Hold C to look closely at the ground')
+    ops.aim(lost?at:null,lost?'Hoofprint':'','Find which way they led the ox',low?'':'Hold C to look closely at the ground')
     // Somebody is always sure it's this way.
     if(n<2 && p.x>4.6 && p.d>22) ops.chat('ruts',[D('여기 많다!','There’s lots of prints here!'),J('…소가 장화를 신었어요?','…Since when does she wear boots?')])
     if(!low || !quiet(ops) || distance(p,at)>2.5 || distance(p,at)>.7 && Math.cos(bearing(p,at)-p.yaw)<.4 || ops.elapsed('look'+n,dt)<.7) return false

@@ -28,11 +28,11 @@ export const flock=[['f0',0,'man',845],['f1',0,'woman',632],['f2',1,'man',204],[
 export function villagers(ops){
   ops.cast('gran','woman',7.4,-122,{side:0,name:'Grandmother',seed:191,hidden:true,speed:2.45,elder:true})
   ops.cast('boymother','woman',-8.1,-92.6,{side:0,seed:77,hidden:true,speed:2.8})
-  ops.cast('dol','child',7.6,-87.2,{side:0,name:'Dol',hidden:true,speed:3})
+  ops.cast('dol','child',7.6,-89.2,{side:0,name:'Dol',hidden:true,speed:3})
   ops.cast('potter','man',8.4,-107.4,{side:0,name:'The potter',seed:851,hidden:true,speed:2.6,elder:true})
   ops.cast('groom','man',8.4,-98.4,{side:0,name:'The groom',seed:1181,hidden:true,speed:2.9})
   ops.cast('bride','woman',8.6,-96.4,{side:0,name:'The bride',seed:1290,hidden:true,speed:2.8})
-  ops.cast('farmer','man',6.9,-74.4,{side:0,name:'Old Heo',seed:1399,hidden:true,speed:2.3,elder:true})
+  ops.cast('farmer','man',6.9,-80.4,{side:0,name:'Old Heo',seed:1399,hidden:true,speed:2.3,elder:true})
   ops.cast('birth','woman',-8,-79.2,{side:0,name:'Mal-sun',seed:1511,hidden:true,speed:1.2,pose:'cradle'})
   for(const [id,house,role,seed] of flock) ops.cast(id,role,across[house].behind.x+(seed%3)*.7,across[house].behind.d-(seed%2),{side:0,seed,hidden:true,speed:2.6})
 }
@@ -169,6 +169,13 @@ function otherSide(ops,dt){
   }else if(k===6 && ops.elapsed('hatless',dt)>9) go(7,...stops[3],[hollow.spring.x,hollow.spring.d])
 }
 
+// A save can be older than the houses these two live in now.
+function indoors(ops){
+  const {facts}=ops
+  if(!facts.dolOut) Object.assign(still(ops,'dol',7.7,-89.6,{face:point(6,-90)}),point(7.7,-89.6))
+  if(!facts.farmer) Object.assign(still(ops,'farmer',7,-80.5,{face:point(2,-80.6),seated:true}),point(7,-80.5))
+}
+
 // Nobody opens a door to a rifle. It stays on his back until the whistle.
 function sling(ops,on=true){
   ops.game.kind=on?'':'long'
@@ -194,9 +201,9 @@ const wake={
     still(ops,'potter',8.5,-107.2,{face:point(6,-107),low:true})
     still(ops,'groom',8.4,-98.6,{face:point(6,-97)})
     still(ops,'bride',8.7,-96.4,{face:point(6,-97)})
-    still(ops,'dol',7.7,-87.6,{face:point(6,-88)})
+    still(ops,'dol',7.7,-89.6,{face:point(6,-90)})
     still(ops,'boymother',-8.1,-92.6,{face:hollow.spring})
-    still(ops,'farmer',7,-74.5,{face:point(2,-74.6),seated:true})
+    still(ops,'farmer',7,-80.5,{face:point(2,-80.6),seated:true})
     still(ops,'birth',-8.1,-79.3,{face:point(0,-79),seated:true})
     for(const id of ['gran','potter','groom','bride','dol','boymother','farmer','birth']) Object.assign(ops.who(id),point(ops.who(id).still.x,ops.who(id).still.d))
     Object.assign(ops.who('lee'),point(-1.3,-128.4))
@@ -206,6 +213,7 @@ const wake={
   },
   resume(ops){
     sling(ops)
+    indoors(ops)
   },
   update(ops,dt){
     const {facts,p}=ops
@@ -434,7 +442,10 @@ const doors={
   enter(ops){
     for(const id of ['groom','bride']) if(ops.who(id).still) toTree(ops,id)
   },
-  resume(ops){sling(ops)},
+  resume(ops){
+    sling(ops)
+    indoors(ops)
+  },
   update(ops,dt){
     const {facts}=ops
     otherSide(ops,dt)
@@ -491,7 +502,7 @@ function dol(ops,dt){
   facts.hen=1
   ops.set('dolDoor','open')
   game.emit('door',door)
-  still(ops,'dol',5,-86.7)
+  still(ops,'dol',5,-88.7)
   ops.save()
 }
 
@@ -504,15 +515,15 @@ function ghost(ops,dt){
     if(!facts.leeBack){
       facts.leeBack=1
       facts.side=8
-      ops.send(lee,[[-3.4,-91.2],[.6,-88.4],[2.9,-87.6]],3.6,{errand:true})
+      ops.send(lee,[[-3.4,-91.2],[.6,-90],[2.9,-89.6]],3.6,{errand:true})
       ops.talk([J('엄마는?','Where’s your mother?'),B('샘에요. 백 세면 온댔는데 지금 사백이에요.','At the spring. She said to count to a hundred and she’d be back. I’m on four hundred.')])
     }
     if(lee.path?.length) return
-    still(ops,'lee',2.9,-87.6)
+    still(ops,'lee',2.9,-89.6)
     if(!play(ops,'ghost',dt,[[D('준서야. 샘에… 하얀 거 있어.','Jun-seo. There’s something white… at the spring.'),...facts.hat?[J('솥부터 벗으세요.','Take the pot off first.'),D('쓰고 있는 게 덜 무서워.','I’m less scared with it on.')]:[J('사람이겠죠.','It’ll be a person.')],
       D('머리를 풀었어. 물만 떠. 말도 없이.','Its hair is down. It just keeps drawing water.'),B('우리 엄만데요.','That’s my mother.'),D('…알고 있었어.','…I knew that.')]])) return
     facts.ghost=1
-    ops.send(boy,[[0,-88.6],[-5.6,-91.2],[-7.2,-91.9]],3.4,{errand:true})
+    ops.send(boy,[[0,-90.4],[-5.6,-91.4],[-7.2,-91.9]],3.4,{errand:true})
     return
   }
   ops.aim(mother,'The spring','Fetch his mother','')
@@ -595,7 +606,7 @@ function farmer(ops,dt){
   a.seated=false
   game.emit('cloth',a)
   ops.talk([H('누룽지, 가자.','Nurungji. Come on.')])
-  ops.send(a,[[4.9,-74.6],[2,-73],[0,-71],...out.slice(2),mouthSpots.farmer],2.1,{errand:true})
+  ops.send(a,[[4.9,-80.7],[2,-80],[.4,-76],...out.slice(1),mouthSpots.farmer],2.1,{errand:true})
   ops.save()
 }
 
@@ -609,7 +620,10 @@ const carry={
       still(ops,id,x,d)
     }
   },
-  resume(ops){sling(ops,!ops.facts.whistled)},
+  resume(ops){
+    sling(ops,!ops.facts.whistled)
+    indoors(ops)
+  },
   update(ops,dt){
     const {facts,game,p}=ops,lee=ops.who('lee'),her=ops.who('birth'),granny=ops.who('gran')
     sitDown(ops)
@@ -721,7 +735,7 @@ function board(ops,x,d,yaw,lift,grip,dt=0){
 }
 const steps={
   corner:{at:[0,-70],lines:[D('오른쪽.','Right.'),J('누구 오른쪽이요?','Whose right?'),D('…밥 먹는 쪽.','…The hand you eat with.')]},
-  old:{at:[0,-74.4],when:facts=>!facts.farmer,lines:[H('딸이냐.','A girl?'),W('네.','Yes.'),H('…살살 들고 가라.','…Go gently with her.')]},
+  old:{at:[.1,-76.2],when:facts=>!facts.farmer,lines:[H('딸이냐.','A girl?'),W('네.','Yes.'),H('…살살 들고 가라.','…Go gently with her.')]},
   salt:{at:[-2.2,-78.4],lines:[W('애 아버지는 소금 사러 갔어요. 모레 와요.','Her father’s gone for salt. He’s back the day after tomorrow.'),D('왔는데 문이 없으면 놀라겠네.','He’ll come home and find no door.')]},
   name:{at:[2,-63.4],lines:[W('아들이면 지어 둔 이름이 있었는데.','We had a name ready for a boy.'),D('딸은요?','And for a girl?'),W('…아무도 안 물어봤어요.','…Nobody’s asked.')]}
 }

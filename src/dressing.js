@@ -15,10 +15,10 @@ function* home(ops){
   const pulled=facts.pulled??[]
   if(!past('class')){
     for(const [i,{x,d}] of stakes.entries()){
-      if(!pulled.includes(i) && !past('stakes')) yield ['stake'+i,{kind:'stake',number:i,x,d,yaw:PI-.5+.3*sin(i*3),roll:.05*sin(i*5)}]
+      if(!pulled.includes(i) && !past('stakes')) yield ['stake'+i,{kind:'stake',number:i,x,d,yaw:-1.9+.2*sin(i*3),roll:.05*sin(i*5)}]
       else yield ['hole'+i,{kind:'hole',x,d}]
     }
-    yield ['transit',{kind:'transit',...transit,yaw:-1.9}]
+    yield ['transit',{kind:'transit',...transit,yaw:-1.95}]
   }
   // What she let fall on the way, until somebody picks it up.
   if(game.at('stakes')) for(const drop of facts.drops??[]) if(!drop.got && !drop.taken) yield ['drop'+drop.number,{kind:'stake',number:drop.number,x:drop.x,d:drop.d,y:.035,yaw:drop.yaw,pitch:PI/2}]

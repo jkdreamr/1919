@@ -7,7 +7,7 @@ import {playMarch} from '../tools/play/march.mjs'
 const nobody={arm:false,wrist:false,call:false,clear:false,pull:false,granny:false,beat:false,hold:false,shut:false,warn:false,flag:false,feed:[]}
 const runs=[
   {want:['flagRight','warned','readWell','shopSpared','elderCame','frontCleared','pinnedOut','typeSaved','fatherKnot'],
-    says:['Then it’s expensive','Can’t the','That’s a knot for an ox'].slice(0,1),minutes:6},
+    says:['First salesman who ever admitted it'],minutes:6},
   {want:[],never:['shopSpared','elderCame','frontCleared','pinnedOut'],mode:'hurry',pick:nobody,minutes:2},
   {want:['inkSpilled','typeSaved'],never:['readWell','warned'],pick:{push:true,ink:true,warn:false,first:'ledger',early:2,over:true,beat:false},minutes:5},
   {want:['readWell','frontCleared','pinnedOut'],reload:true,minutes:5}

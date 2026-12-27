@@ -8,7 +8,7 @@ import {tend} from './fighters.js'
 import {findCover} from './cover.js'
 import {able,bandage} from './wounded.js'
 import {fallen,unnamed} from './squadNames.js'
-import {observe} from './contacts.js'
+import {gunfire,observe} from './contacts.js'
 import {summon} from './squads.js'
 import {fireRifle,trackContact} from './npcFire.js'
 import {Rescue} from './rescue.js'
@@ -766,6 +766,9 @@ export class Raid extends Battle {
       this.walk(lee,distance(lee,goal)>1.5?goal:p,2.55,dt)
     }else lee.yaw=p.yaw
     const close=together<1.4
+    // Down on one knee together while the rounds go over.
+    const low=!lee.walk && gunfire(this,lee)?.58:0
+    for(const a of [lee,scout]) a.duck=Math.max(0,(a.duck||0)+clamp(low-(a.duck||0),-dt*4,dt*4))
     Object.assign(lee,{support:close?1:0,supportWeight:close?1:0,aim:0})
     Object.assign(scout,{support:close?-1:0,supportWeight:close?1:0})
     if(!close) return

@@ -28,7 +28,7 @@ export const courier={
       'Seong-ho|준서야. 고향에서 기별이 왔다.|Jun-seo. There’s word from home.',
       'Seong-ho|네 아버지가 봄에 풀려나셨다더구나.|Your father was released this spring.',
       'Jun-seo|집엔 아무도 없는데…|But there’s no one left at home.',
-      'Seong-ho|날마다 대문을 고치신대. 네가 길을 못 찾을까 봐.|He works on the gate every day. So you’ll know the house when you come back.'
+      'Seong-ho|날마다 대문을 고치신대. 네가 길을 못 찾을까 봐.|He works on the gate every day. In case you can’t find your way home.'
     ]
   },
   minjae:{
@@ -51,7 +51,7 @@ export const chapters=[
     name:'When the World Was Still Ours',part:'Prologue',date:'March 1919  ·  The day before market day',
     stakes:'Japanese surveyors are measuring your family’s field. You and your sister have pulled up five of their six stakes.',
     context:'Japan annexed Korea in 1910. The colonial government placed restrictions on assembly, speech and the press.',
-    start:[44.1,36.6,-1.84,-.4],
+    start:[39.75,41.4,1.2,-.24],
     intro:['Eun-ji|마지막 하나! 빨리!|Last one! Hurry!'],
     steps:[
       live('Pull up the last stake','stakes'),
@@ -156,7 +156,7 @@ export const chapters=[
   },
   {
     name:'독립군',part:'Chapter V',date:'Winter 1919  ·  Manchuria',
-    stakes:'Somebody took you over the river. Somebody else has a cart.',
+    stakes:'Nam-il brought you over the river. Now a carter called Man-su has room on his cart.',
     context:'Korean villages across the border fed, clothed and hid the independence armies. Fighters trained there under difficult conditions. This company and these villages are fictional.',
     start:[111,32,-1.57,-.1],
     intro:[],
@@ -186,7 +186,7 @@ export const chapters=[
   },
   {
     name:'The Mountains Remember',part:'Chapter VIII',date:'October 1920  ·  Manchuria',
-    stakes:'Spring Hollow gave the company four padded coats and a jar of soy sauce. Somebody wrote that down, and the column is coming with the list.',
+    stakes:'Spring Hollow gave the company four padded coats and a jar of soy sauce. Somebody wrote that down, and Japanese soldiers are coming with the list.',
     context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. Japanese troops then burned villages they accused of feeding them. Spring Hollow, its people and this withdrawal are fictional composites.',
     scenes,
     start:[0,1,0,0],intro:['Dong-wook|올해 첫비 맞던 날 생각나?|Remember the first rain this year?','Jun-seo|네 신발이 떠내려갔지.|Your shoes floated away.'],
@@ -295,7 +295,7 @@ export const chapters=[
   {
     // Between the night after the raid and the mountains. The only day the shop is open.
     name:'One Day Only',part:'Chapter VII',date:'June 1920  ·  A border market town',map:4,ground:'town',
-    stakes:'The stolen orders name villages and no dates. The dates come by wire, to a window in a street. Dong-wook has a pot.',
+    stakes:'The stolen orders name the villages, but not the dates. The dates come by telegraph, to the police post in a market town. Dong-wook has a pot.',
     context:'In June 1920 Korean independence fighters beat a Japanese column at Bongodong. The army in Korea was already preparing to cross the Tumen in force. Japanese consular police had posts in the market towns of Jiandao, on Chinese soil. This town, its post and its noodles are fictional.',
     start:[.35,-38.2,0,-.06],intro:[],
     // Built and spoken in src/noodles.js.
@@ -318,16 +318,16 @@ export const chapters=[
 // spoken in src/oxNight.js, on its own hillside.
 chapters[11]={
   name:'Gone to Get the Ox',part:'Chapter VI',date:'Spring 1920  ·  Manchuria',map:4,ground:'bivouac',
-  stakes:'The cart went over at the crossroads. Somebody was in front of it.',
-  context:'The company, the column and the ox are fictional. An ox was often the most valuable thing a farming family owned.',
+  stakes:'The cart went over at the crossroads, and the soldiers led Man-su’s ox away.',
+  context:'The company, the soldiers and the ox are fictional. An ox was often the most valuable thing a farming family owned.',
   start:[1.4,.6,-.25,-.06],intro:[],
   steps:[
     live('Help Seong-ho count','count'),
     live('Learn to lead an ox','school'),
-    live('Find which way they led her','tracks'),
+    live('Find which way they led the ox','tracks'),
     live('Follow the stream up to their camp','ditch'),
-    live('Get Nureongi off the picket line','lines'),
-    live('Lead her out through the tents','lead'),
+    live('Get Man-su’s ox off the picket line','lines'),
+    live('Lead the ox out through the tents','lead'),
     live('Get your breath back','wake'),
     live('Hold on','ride'),
     live('Come home','home')
@@ -356,7 +356,7 @@ export const deeds={
   grannyAte:'Old Mrs Yun’s bowl filled up by itself',
   yunsOut:'Gap-su’s family was out before the soldiers came',
   nameKept:'He went back down the road for a child and what she had dropped',
-  riceKept:'At least half of Willow Hollow’s rice got over the rise',
+  riceKept:'At least half of Willow Hollow’s rice got over the hill',
   willowAll:'All four houses were empty when the list was read',
   // Later
   deadNames:'He gave the police his grandfather’s name, and his grandfather is dead',
@@ -373,7 +373,7 @@ export const deeds={
   lastStone:'Sun-deok’s prettiest stone is in his pocket',
   stonesOwed:'He owes Sun-deok eight pretty stones',
   socksGiven:'Nam-il put his new socks on a boy with wet feet',
-  billsDown:'Ok-bun’s handbills came down before the column could ask who printed them',
+  billsDown:'Ok-bun’s handbills came down before the soldiers could ask who printed them',
   heldFire:'Nobody fired at the narrows',
   haeSuHome:'Jeong Hae-su walked out of the valley',
   chilBokHome:'Park Chil-bok crossed the bridge',
@@ -382,23 +382,23 @@ export const deeds={
   farmBoyTied:'He tied up a boy who had asked him to, so nobody could say the boy had slept',
   farmBoyLeft:'A farm boy let the ox go and took the blame with his hands free',
   namilFetched:'Nam-il came down the hill sitting on an ox',
-  caseFetched:'He took the orders back from beside a hand that went on writing',
-  medicine:'The column’s medic slept on a bag of beans, and Ok-bun has his tin',
-  cleanAway:'They took the ox and nothing else',
+  caseFetched:'He took the orders back while a clerk went on writing right beside them',
+  medicine:'The Japanese medic slept on a bag of beans, and Ok-bun has his tin',
+  cleanAway:'They brought back the ox and nothing else',
   bootsTaken:'Dong-wook is wearing the boots of a boy who wrote home that he was warm',
   bootsBack:'Dong-wook gave a barefoot soldier his boots back, hole and all',
   letterSaid:'He told a frightened soldier, in the soldier’s own words, that it was warm here',
   thirdOx:'A sentry counted three oxen, and one of them was a friend',
-  oxHome:'Nureongi was the twenty-third',
-  letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket',
-  springHollow:'Spring Hollow was empty before the column reached it',
+  oxHome:'Seong-ho counted the ox home, number twenty-three',
+  letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s jacket',
+  springHollow:'Spring Hollow was empty before the soldiers reached it',
   chilSeong:'Heo Chil-seong left his lamp and his field, and had two hens written down, not three',
   egg:'Dol’s hen laid an egg on the night of the lanterns',
   clock:'The newly-weds’ clock came over the river with them',
   // One day in June
   fedKids:'Jeom-sun and Bau had a bowl of noodles and paid with a stone',
   noOnion:'He left the onion out of Tae-sik’s bowl without being asked',
-  dateLeft:'He put the telegram back the way it was',
+  dateLeft:'He put the telegram back without changing the date',
   dayGained:'One pencil stroke gave Spring Hollow one more day',
   tenDays:'He wrote ten days into a telegram, and somebody had to answer for it',
   taesikBlamed:'Tae-sik said he had copied the date wrong',

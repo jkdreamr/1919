@@ -829,7 +829,9 @@ export function build(index, art, barricades=false) {
             box(s*3.58,.045,21,.55,.09,13,0x755432)
             box(s*4.74,.045,21,.26,.09,13,0x755432)
           }else box(s*(4+row*1.72),.045,21,1.6,.09,13,burnt?0x493d34:0x9e7f43)
-          art?.crop(s*(4+row*1.72),21,burnt)
+          if(burnt) art?.crop(s*(4+row*1.72),21)
+          // The first bed is half furrow, so its barley stands on the ribbons.
+          else for(const side of row?[-.38,.38]:[-.42,.74]) (field.drills??=[]).push([s*(4+row*1.72)+side*s,15,27,.05])
         }
         for(let j=0;j<10;j++) pole(s*3.3,.47,14+j*1.5,.1,.97,.1,wood)
         for(const y of [.37,.78]){

@@ -312,7 +312,7 @@ const untie={
   update(ops,dt,input){
     const {facts,game,p}=ops,n=facts.loose
     ops.aim(p.x>11?point(9.4,17.8):knot,p.x>11?'Barley field':'Father’s knot',n||near(ops,knot,4)?'Untie Father’s knot':'Go home to Eun-ji',n===0 && ops.said('tight')?'It was pulled tight toward you. Go the other way':'')
-    if(p.x<12 && p.x>4) ops.chat('barley',[J('밟은 데는 싹이 났네.','The barley’s come up where we trod it down.')])
+    if(p.x<12 && p.x>4) ops.chat('barley',[J('밟은 데는 싹이 났네.','The barley’s come up where we trampled it.')])
     if(near(ops,knot,4.2)) ops.chat('nails',[J('못 박은 데는 다 무너졌는데.','Everything we nailed has come down.')])
     if(!quiet(ops)) return false
     if(n===0){

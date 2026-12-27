@@ -272,14 +272,14 @@ export const acts={
   // Holding something out in front, to look at it or to give it away.
   hold:{play(s,t,{hip,held,moving=0,pace=0}){
     const kind=held?.kind??held,sway=.012*moving*sin(2*pace)
-    const wide={roster:.15,letter:.075,handbill:.085,packet:.07,bowl:.075,jacket:.17,slate:.12,sack:.19,basket:.15,basin:.18,jar:.18}[kind]
+    const wide={roster:.15,letter:.075,handbill:.085,packet:.07,bowl:.075,jacket:.17,slate:.12,sack:.19,basket:.15,basin:.18,jar:.18,armful:.17}[kind]
     s.nod=.16*(1-.6*moving)
     if(wide){
       const y=hip+(kind==='jacket'||wide>.16?.12:.2)+sway,z=kind==='jacket'||wide>.16?.33:.3
       s.right=[-wide-.02,y,z]
       s.left=[wide+.02,y,z]
       s.grip=[.55,.55]
-      s.props=[{...(held.kind?held:{kind}),at:[0,y-(kind==='bowl'?.03:.01),z+.07],...['roster','letter','packet','handbill','slate'].includes(kind) && {turn:PI,tilt:.55}}]
+      s.props=[{...(held.kind?held:{kind}),at:[0,y-(kind==='bowl'?.03:.01),z+.07],...['roster','letter','packet','handbill','slate'].includes(kind) && {turn:PI,tilt:.55},...kind==='armful' && {turn:PI/2,tilt:.12}}]
     }else{
       s.right=[-.13,hip+.22+sway,.31]
       s.grip=[.85,null]

@@ -1476,7 +1476,7 @@ export class View {
         knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,
         accept,offeredHand:offer,touching:contact||arrest,unarmed:!!a.unarmed,
         farewell,
-        serving:a===game.tags.mother && !game.sharedRice,flinch:clamp((a.stun||0)/.26,0,1)})
+        serving:a===game.tags.mother && !game.ops?.facts.ate,flinch:clamp((a.stun||0)/.26,0,1)})
       if(hauled){
         // Jun-seo's own left hand closes on the wrist that is really there.
         const palm=obj.userData.palm(-1,-.26,new T.Vector3())

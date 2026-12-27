@@ -241,7 +241,7 @@ function page(name){
       series.lost+=game.runTime-checkpointTime
       series.retries++
     }
-    return deploy(front,{stage,elapsed:checkpointTime,splits,series,opening:!!game.campaign,world:game.saved,part:game.part,carry:game.carry})
+    return deploy(front,{stage,elapsed:checkpointTime,splits,series,opening:!!game.campaign,world:game.saved,part:game.part,carry:game.carry,tries:(game.tries??0)+1})
   }
   if(name==='continue' && checkpoint?.opening) return deploy(raid,{...checkpoint,opening:true})
   if(name==='continue'&&checkpoint) return start(checkpoint.index,checkpoint)
@@ -443,7 +443,7 @@ function prepareScene(){
   }
   screen('loading','<small role="status">'+place+'</small><h2>'+title+'</h2>'+(brief?'<p>'+brief+'</p>':''),'arrival')
 }
-function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,iron=false,world,part,carry}={}){
+function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,iron=false,world,part,carry,tries}={}){
   pausedFrom=null
   sound.pause(false)
   sound.stopLine()
@@ -454,7 +454,7 @@ function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,ir
   const field=replay?view.restartBreakthrough():view.load(front.index,front.barricades)
   if(front===raid) game=new Raid(field,event,stage,elapsed,splits,world,part)
   else if(front===breakthrough) game=new Breakthrough(field,event,retry,iron)
-  else game=new Front(field,front,event,stage,elapsed,splits)
+  else game=new Front(field,front,event,stage,elapsed,splits,tries)
   game.series=series
   game.difficulty=options.difficulty
   if(front===raid){
@@ -558,7 +558,7 @@ function finishRaid(){
   const pair=both?(way||'You held the road')+'. Man-su and Deok-jae came home.':
     deokJae==='home'?'Deok-jae came home. Man-su didn’t.':manSu==='home'?'Man-su came home. Deok-jae didn’t.':'Man-su and Deok-jae never came home.'
   const scout=namIl==='lost'?namIlFell?'Nam-il died on the road.':'Nam-il was taken north.':namIl==='hurt'?'Nam-il limped in on Dong-wook’s arm.':'Nam-il walked in on his own feet.'
-  const paper=orders==='intercepted'?'The orders never reached the post.':'The post read the orders before you did.'
+  const paper=orders==='intercepted'?'The orders never reached the Japanese post.':'The Japanese post read the orders before you did.'
   const men=fallen.length?(fallen.length===1?'One rifleman':fallen.length+' riflemen')+' did not come home.':''
   screen('victory','<h2>The Stolen Orders</h2><p>'+pair+' '+scout+' '+paper+' '+men+'</p>'+
     '<h3>'+(west?'Nam-il':'The orders')+' first · '+formatTime(game.runTime)+
@@ -849,7 +849,7 @@ function hud(dt){
   if(warning){
     const shooting=game.panic!==undefined && game.spotted
     $('danger').firstChild.textContent=game.pursuit>0?
-      (shooting?'Under fire · Run!':'Police searching'):game.ops?.plan?.watched??'Police watching'
+      (shooting?'Under fire · Run!':'Police searching'):game.ops?.watched??game.ops?.plan?.watched??'Police watching'
     const amount=game.pursuit>0?game.pursuit/4:game.suspicion
     $('danger').lastChild.style.transform='scaleX('+amount+')'
   }
