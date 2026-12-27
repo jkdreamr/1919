@@ -12,7 +12,7 @@ const earshot=80,memory=6.5
 const alarms=new WeakMap()
 const roll=(a,n)=>{const v=Math.sin((a.seed||1)*12.9898+n*78.233)*43758.5453;return v-Math.floor(v)}
 const small=a=>a.role==='child' || a.role==='sister' || a.small
-const slow=a=>a.elder || a.activity==='elder' || a.wound>.3
+const slow=a=>a.elder || a.activity==='elder' || a.activity==='halmoni' || a.wound>.3
 
 function alarm(game){
   const {clock,p}=game
