@@ -26,7 +26,15 @@ export class Kitchen {
   }
   get k(){return this.ops.facts.k}
   place(name){return spot(this.at,stations[name])}
-  hush(){this.wanted=null}
+  // Whatever he is looking straight at, and nothing else.
+  aimed(){
+    let best=null,most=.9
+    for(const it of this.list??[]){
+      const look=this.ops.gaze(it.at,it.at.y)
+      if(look>most) best=it,most=look
+    }
+    return best
+  }
   // The foam. It would be a timer bar in another game.
   boil(dt){
     const {k,ops}=this,{pot}=k
@@ -74,12 +82,8 @@ export class Kitchen {
         }
       }
     }
-    // Whatever he is looking straight at, and nothing else.
-    let best=null,most=.9
-    for(const it of list){
-      const look=ops.gaze(it.at,it.at.y)
-      if(look>most) best=it,most=look
-    }
+    this.list=list
+    let best=this.aimed()
     // Half way through a hold the eyes may wander.
     const busy=ops.active && list.find(it=>it.id===ops.holding)
     if(busy) best=busy

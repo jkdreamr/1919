@@ -4,7 +4,7 @@ import {pitches,town} from './marketTown.js'
 import {Kitchen,done} from './noodleKitchen.js'
 import {B,C,D,G,J,K,O,S,Service,past,queues} from './noodleGuests.js'
 import {Knocks,tune} from './noodleWire.js'
-import {at,behind,engage,goes,has,helperAt,quiet,see,stallUp,there,wait} from './noodleCast.js'
+import {at,behind,engage,goes,has,helperAt,mount,quiet,round,see,stallUp,there,wait} from './noodleCast.js'
 import {noodleStrokes} from './noodleStrokes.js'
 import {setOut} from './noodlePost.js'
 
@@ -50,6 +50,8 @@ export const cart={
   enter(ops){
     const {facts}=ops
     facts.barrow={x:park.x,d:park.d,yaw:0}
+    // Half of the night is gone by the time they reach the wall.
+    facts.dawn=.55
     wait(ops,'lee',-1.35,-35.2)
     wait(ops,'mentor',1.8,-35.4)
   },
@@ -169,6 +171,7 @@ export const sign={
   enter(ops){
     const {facts}=ops,{x,d}=at(ops),h=helperAt(ops)
     facts.set=1
+    facts.dawn=null
     facts.k={roll:0,cuts:0,cut:0,pot:null,lifted:null,bowl:null,made:0}
     facts.table=[null,null,null]
     ops.barrow=null
@@ -180,6 +183,10 @@ export const sign={
     stallUp(ops)
     behind(ops)
     ops.kitchen=new Kitchen(ops,at(ops))
+    // After a reload he is up there already, or back at the cook’s elbow.
+    const {hoist}=ops.facts,lee=ops.who('lee')
+    if(hoist>0 && hoist<4) mount(ops,lee,ops.climb=1),ops.facts.hoist=2
+    else if(hoist>3) elbow(ops)
   },
   update(ops,dt,input){
     const {facts,game,kitchen}=ops,place=n=>kitchen.place(n),lee=ops.who('lee')
@@ -218,7 +225,7 @@ export const sign={
       return false
     }
     if((facts.cue?.onion??0)>=1 && !facts.tuned) shoeman(ops)
-    if(!play(ops,'onion',dt,setting.onion)) return false
+    if(!facts.named && !play(ops,'onion',dt,setting.onion)) return false
     if(!facts.tuned) return tuning(ops,dt,input),false
     if(!facts.named){
       see(ops,lee,'Settle the name of the shop','')
@@ -231,6 +238,7 @@ export const sign={
       facts.strokes=0
       ops.save()
     }
+    if(!facts.hung) hoist(ops,dt)
     if(!facts.written){
       facts.writing=1
       see(ops,point(at(ops).x,at(ops).d+.8),'Write the sign','')
@@ -244,17 +252,48 @@ export const sign={
       ops.save()
     }
     if(!facts.hung){
-      const rail={...point(at(ops).x,at(ops).d+1.2),y:2}
+      const c=at(ops),rail={...point(c.x,c.d+1.26),y:facts.hoist===3?1.62:.95}
       see(ops,rail,'Hang it up','')
-      if(!ops.offer('hang',rail,'Hang the sign',{time:1.1,reach:2.2,front:.2,height:1.4})) return false
-      Object.assign(facts,{hung:1,writing:0})
+      if(facts.hoist!==3 || !ops.offer('hang',rail,'Hang the sign',{time:1.1,reach:2.2,front:.2,height:1.62})) return false
+      Object.assign(facts,{hung:1,writing:0,hoist:4})
+      lee.pose=null
       game.emit('wood',rail)
       ops.talk([D('열었다.','We’re open.')])
       ops.save()
     }
-    return quiet(ops)
+    return down(ops,dt) && quiet(ops)
   },
-  skip(ops){Object.assign(ops.facts,{set:1,lit:1,filled:1,fish:3,chops:6,chopped:1,tuned:1,named:1,written:1,hung:1,strokes:noodleStrokes.length,k:{roll:0,cuts:0,cut:0,pot:null,lifted:null,bowl:null,made:0},table:[null,null,null]})}
+  skip(ops){Object.assign(ops.facts,{set:1,lit:1,filled:1,fish:3,chops:6,chopped:1,tuned:1,named:1,written:1,hung:1,hoist:6,strokes:noodleStrokes.length,k:{roll:0,cuts:0,cut:0,pot:null,lifted:null,bowl:null,made:0},table:[null,null,null]})}
+}
+// He gets up on their own bench and holds the board under the rail, with his chin
+// on top of it, until the only other person in the firm hangs it.
+function hoist(ops,dt){
+  const {facts}=ops,lee=ops.who('lee'),c=at(ops)
+  if(!facts.hoist) facts.hoist=1,goes(ops,'lee',[...round(c),[c.x,c.d+2.72]],2.6)
+  if(facts.hoist===1 && there(ops,'lee')) facts.hoist=2,ops.climb=0,ops.foot=point(lee.x,lee.d)
+  if(facts.hoist!==2) return
+  mount(ops,lee,ops.climb=Math.min(1,(ops.climb??0)+dt/.7),ops.foot)
+  if(ops.climb===1 && facts.written) facts.hoist=3,lee.pose='hoist',ops.game.emit('wood',lee)
+}
+// Down again, and back to where the helper stands. True once he is on the ground.
+function down(ops,dt){
+  const {facts}=ops,lee=ops.who('lee'),c=at(ops),h=helperAt(ops)
+  if(facts.hoist===4){
+    mount(ops,lee,ops.climb=Math.max(0,(ops.climb??1)-dt/.7))
+    if(ops.climb>0) return false
+    facts.hoist=5
+    Object.assign(lee,{lift:0,perched:false})
+    goes(ops,'lee',[...round(c).reverse(),[h.x,h.d]],2.4)
+  }
+  if(facts.hoist===5 && there(ops,'lee')) facts.hoist=6,wait(ops,'lee',h.x,h.d)
+  return true
+}
+const elbow=ops=>{
+  const h=helperAt(ops),lee=ops.who('lee')
+  ops.facts.hoist=6
+  if(distance(lee,h)>.6) Object.assign(lee,h)
+  Object.assign(lee,{lift:0,perched:false})
+  wait(ops,'lee',h.x,h.d)
 }
 const shoeman=ops=>{
   if(ops.facts.calling) return
@@ -343,10 +382,12 @@ export const first={
     ops.kitchen.slow=.72
     ops.service=new Service(ops)
     if(ops.facts.guest?.s==='on') ops.service.perch(ops.who('bong'),1,1)
+    if(ops.facts.hoist===5 && !ops.who('lee').path?.length) elbow(ops)
   },
   update(ops,dt){
     const {facts,game,kitchen,service}=ops,{k}=facts,bong=ops.who('bong')
     ops.dt=dt
+    down(ops,dt)
     kitchen.boil(dt)
     // A mouthful, a face, and the rest of it while she thinks of something to say.
     bong.eating=!!facts.bowls && facts.guest?.s==='on' && (!quiet(ops) || facts.good>=2 || facts.bowls>=4)

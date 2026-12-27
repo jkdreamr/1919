@@ -56,7 +56,7 @@ export const actNoodles=choices=>`(g,b)=>{
     if(pot){
       if(pot.rises>=(raw?1:3)) return use('pot','lift')
       if(will.clumsy && event==='rush' && !(k.spills>0)) return
-      plan.face=at('water')
+      if(pot.foam>.4 || !talking) plan.face=at('water')
       if(pot.foam>.62 && a?.id==='cold') press()
       return
     }
@@ -97,7 +97,8 @@ export const actNoodles=choices=>`(g,b)=>{
       return false
     }
     b.tapAt=undefined
-    if(a?.time) plan.interact=!ops.spent
+    // He lets him finish the joke before he takes the board off him.
+    if(a?.time) plan.interact=!ops.spent && !(a.id==='hang' && talking && will.listen)
     else if(a) press()
     return false
   }
