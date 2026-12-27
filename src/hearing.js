@@ -266,8 +266,9 @@ export class Hearing {
       this.moaned=clock
       // He has less breath for it every time.
       wait.moan=clock+4.5+Math.random()*4+Math.min(5,wait.times)
-      if(wait.times++%3===1) said=this.say(a)
-      else this.utter(a,cries[throatOf(a)]?.moan,'moan')
+      const {moan}=cries[throatOf(a)]??{}
+      if(wait.times++%3===1 || !moan) said=this.say(a)
+      else this.utter(a,moan,'moan')
     }
     return said
   }
