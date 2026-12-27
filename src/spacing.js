@@ -26,7 +26,10 @@ function shift(field,a,nx,nd,amount){
 function separate(field,a,b){
   const dx=b.x-a.x,dd=b.d-a.d
   const paired=a.support && a.support===-b.support
-  const limit=paired ? .52 : radius(a)+radius(b)
+  // Someone sitting by a fire leaves room for a leg, and a friend who has
+  // the player penned in against something turns a shoulder.
+  const friend=a.role==='player' && b.side>=0
+  const limit=paired ? .52 : friend && a.squeeze>0 ? .12 : friend && b.seated ? .56 : radius(a)+radius(b)
   const squared=dx*dx+dd*dd
   if(squared>=limit*limit) return false
   // People on opposite sides of a thin fence cannot push one another.
@@ -80,7 +83,10 @@ function settle(game){
   const dt=clock-from.t
   if(dt<=1e-6) return
   const speed=distance(p,from)/(dt*from.scale)
-  if(speed>p.speed-.05) return
+  p.squeeze=Math.max(0,(p.squeeze??0)-dt)
+  if(speed>p.speed-.05){p.penned=0;return}
+  p.penned=speed<.35?(p.penned??0)+dt:0
+  if(p.penned>.45 && [...game.people,...game.locals].some(a=>a.hp && a.side>=0 && !a.hidden && distance(a,p)<1)) p.squeeze=1.4
   p.speed=speed
   if(speed<.9) game.stalled=true
 }

@@ -660,8 +660,30 @@ const builders={
       }
     }
     return {surface:'wood',marks:6}
+  },
+  // A field desk: two planks on trestles, with a crate for a drawer.
+  table(rig,thing,{rng}){
+    const L=Math.max(thing.w,thing.l),A=Math.min(thing.w,thing.l),h=thing.h??.76
+    const joint=rig.joint(0,0,0)
+    const add=(...piece)=>rig.add(joint,'wood',...piece)
+    const count=Math.max(2,Math.round(A/.24)),wide=A/count
+    for(let i=0;i<count;i++) add(board(L,.032,wide-.006,rng,.006),placed(0,h-.016,(i+.5)*wide-A/2),plank[i%plank.length])
+    for(const x of [-1,1]){
+      const foot=x*(L/2-.17)
+      add(board(.06,.06,A-.08,rng,.006),placed(foot,h-.062,0),0x6b5241)
+      for(const z of [-1,1]) add(board(.05,h-.07,.05,rng,.006),placed(foot,(h-.07)/2,z*(A/2-.1),z*-.09,0,x*.05),0x6b5241)
+      add(board(.035,.045,A-.2,rng,.006),placed(foot,.2,0),0x624633)
+    }
+    add(board(L-.34,.045,.03,rng,.006),placed(0,.24,0),0x624633)
+    add(board(.4,.2,A*.62,rng,.01),placed(L*.18,h-.14,0),0x8d6a43)
+    return {surface:'wood',marks:4}
   }
 }
+// Something new to the rules still has to be seen before it has a shape.
+const shapeOf=thing=>builders[thing.kind]??((rig,{w=.6,l=.6,h=.8},{rng})=>{
+  rig.add(rig.joint(0,0,0),'wood',board(Math.max(w,l),h,Math.min(w,l),rng),placed(0,h/2,0),plank[0])
+  return {surface:'wood',marks:4}
+})
 
 // A board whose one end is snapped into a few pale teeth. Two of them
 // overlap by the length of the teeth, so the join is hidden until it opens.
@@ -833,7 +855,7 @@ export function objectArt(scene,art,field,quality){
     const sign=(value,fallback)=>typeof value==='object'&&value?Math.sign(along?value.d:value.x)||fallback:Math.sign(value||fallback)
     const context={rng,detail:quality>0?1:0,sign:{bar:sign(thing.barSide,-1)*(along?-1:1),hinge:Math.sign(thing.hinge||-1)}}
     const rig=new Rig(),group=new T.Group()
-    const info=builders[thing.kind](rig,thing,context)
+    const info=shapeOf(thing)(rig,thing,context)
     group.position.set(thing.x,field.ground(thing),-thing.d)
     group.rotation.y=along?0:Math.PI/2
     rig.build(material,group,info.marks,info.surface)
@@ -888,7 +910,7 @@ export function objectArt(scene,art,field,quality){
     if(!field.things) return
     for(const thing of field.things.values()){
       // Gates with a look of their own are drawn by propArt.js.
-      if(!builders[thing.kind] || thing.kind==='gate' && thing.look) continue
+      if(thing.kind==='gate' && thing.look) continue
       const entry=entries.get(thing.id)??create(thing)
       const {rig,group}=entry
       group.visible=!thing.cleared && (!p || distance(p,thing)<[57,94,120,150][quality]*entry.far)
