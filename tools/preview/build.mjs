@@ -38,7 +38,10 @@ flush()
 
 const folders=assets.filter(f=>f.isDirectory()).map(f=>f.name).join('|'),loose=assets.filter(f=>!f.isDirectory()).map(f=>f.name.replace('.','\\.')).join('|')
 const absolute=new RegExp('(["\'])/((?:'+folders+')/|(?:'+loose+')\\b)','g')
-await build({root,base:'./',publicDir:stage,logLevel:'warn',build:{outDir:out,emptyOutDir:true,chunkSizeWarningLimit:1e5},plugins:[{
+await build({root,base:'./',publicDir:stage,logLevel:'warn',build:{outDir:out,emptyOutDir:true,chunkSizeWarningLimit:1e5,
+  // The same names every time, so that an update only sends what changed. The
+  // hundred slices of the Korean face travel inside the style sheet.
+  assetsInlineLimit:file=>file.endsWith('.woff2'),rollupOptions:{output:{entryFileNames:'assets/game.js',chunkFileNames:'assets/[name].js',assetFileNames:'assets/[name][extname]'}}},plugins:[{
   name:'anywhere',enforce:'pre',
   resolveId:id=>id==='packed-voices'?'\0packed-voices':null,
   load:id=>id==='\0packed-voices'?`const where=${JSON.stringify(where)},packs=new Map()
