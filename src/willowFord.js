@@ -78,9 +78,13 @@ const ford={
       a.brave=true
       if(ops.tension && !a.path) a.duckUntil=game.clock+.4
     }
-    // Over there they each have a place on the grass to come back to.
-    for(const id of order) if(over[id]==='over') for(const [i,a] of members(ops,id).entries())
+    // Over there they each have a place on the grass.
+    // While there is shooting they lie low in it, together, where he can see them.
+    for(const id of order) if(over[id]==='over') for(const [i,a] of members(ops,id).entries()){
       if(a.leg===trail.length && !a.path && !a.still) a.still=dry(id,i)
+      a.brave=!!ops.tension
+      if(ops.tension && !a.path) a.duckUntil=game.clock+.4
+    }
     const waiting=order.filter(id=>over[id]==='waiting'),going=order.find(id=>over[id]==='going')
     const done=order.filter(id=>over[id]==='over').length
     if(!going && waiting.length){
@@ -445,6 +449,7 @@ const count={
     facts.hour='dusk'
     facts.counted=[]
     gone(ops)
+    for(const id of Object.keys(parties)) for(const a of members(ops,id)) a.brave=false
     for(const a of ops.people) if(a.side<0 && a.hp) Object.assign(a,{hidden:true,fled:true,side:0,post:true,path:null})
     const list=roll(ops)
     list.forEach((name,i)=>ashore(ops,name,...spots[i%spots.length],{face:point(0,163.6)}))
