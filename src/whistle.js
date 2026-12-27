@@ -103,19 +103,47 @@ export const tracks={
   resume:party,
   update(ops,dt,input){
     trail(ops)
+    gather(ops)
     return steps(ops,'tracks',find,dt,input)
   }
 }
 
 // ---- Six: one long note -------------------------------------------------------
 const stood=point(-66.4,-33)
+const posts={snow0:[-68.1,-34.1,.9,{fixed:true}],snow1:[-64.7,-32.5,-1.7],
+  snow2:[-60.2,-30.4,1.5,{round:[{x:-60.2,d:-30.4,yaw:1.57,wait:3.4},{x:-60,d:-36,yaw:2.4,wait:3}]}],
+  snow3:[-71.4,-29.2,-.8,{round:[{x:-71.4,d:-29.2,yaw:-.8,wait:4},{x:-71.6,d:-35.6,yaw:-2.4,wait:3}]}]}
+// They push the old man along in front of them, from somewhere he can't see.
 function hunters(ops){
-  ops.cast('elder','man',stood.x,stood.d,{side:0,hidden:false,seed:teacher(ops)?31:44,yaw:1.4,name:teacher(ops)?'Schoolmaster':'Old man'})
-  put(ops,'elder',stood.x,stood.d,{yaw:1.4})
+  const file=Object.entries(posts),from=arrive(ops.game,[stood,...file.map(([,[x,d]])=>point(x,d))],{min:30})
+  if(!ops.who('elder')) ops.cast('elder','man',from[0].x,from[0].d,{side:0,hidden:false,seed:teacher(ops)?31:44,yaw:from[0].yaw,name:teacher(ops)?'Schoolmaster':'Old man'})
   ops.who('elder').afraid=true
-  const men=[['snow0',-68.1,-34.1,.9,{fixed:true}],['snow1',-64.7,-32.5,-1.7],['snow2',-60.2,-30.4,1.5,{round:[{x:-60.2,d:-30.4,yaw:1.57,wait:3.4},{x:-60,d:-36,yaw:2.4,wait:3}]}],
-    ['snow3',-71.4,-29.2,-.8,{round:[{x:-71.4,d:-29.2,yaw:-.8,wait:4},{x:-71.6,d:-35.6,yaw:-2.4,wait:3}]}]]
-  for(const [key,x,d,yaw,more] of men) if(!ops.who(key)) ops.cast(key,'enemy',x,d,{side:-1,unit:'snow',calm:true,yaw,leg:0,pace:1.2,...more})
+  for(const [i,[key,[,,yaw,more]]] of file.entries()) if(!ops.who(key)){
+    const {x,d}=from[i+1]
+    ops.cast(key,'enemy',x,d,{side:-1,unit:'snow',calm:true,yaw,leg:0,pace:1.2,...more})
+  }
+}
+function gather(ops){
+  const him=ops.who('elder')
+  if(!him || ops.facts.stood) return
+  const men=Object.entries(posts).map(([key,post])=>[ops.who(key),post]).filter(([a])=>a?.hp && a.calm)
+  if(ops.facts.alarm){
+    for(const [a] of men) a.staged=false
+    ops.facts.stood=1
+    return
+  }
+  if(!him.path && !him.still){
+    if(distance(him,stood)<1) put(ops,'elder',him.x,him.d,{yaw:1.4})
+    else ops.send(him,[[stood.x,stood.d]],2)
+  }
+  for(const [a,[x,d,yaw]] of men){
+    if(distance(a,{x,d})<1) Object.assign(a,{staged:false,path:null,yaw:a.staged?yaw:a.yaw})
+    else if(!a.curious && !a.path && (a.staged || a.staged===undefined)){
+      a.staged=true
+      ops.send(a,[[x,d]],2)
+    }
+  }
+  if(him.still && men.every(([a])=>!a.staged)) ops.facts.stood=1
 }
 const asking=(ops)=>teacher(ops)?[C('この足跡は誰だ！','Whose tracks are these!'),says('Schoolmaster')('「誰だ」ではなく「どなたですか」。三年で習うことだ。','Not “whose”. “May I ask whose.” You learn that in third year.'),
   C('何だと。','What did you say?')]:[C('この足跡は誰だ！','Whose tracks are these!'),says('Old man')('소금? 소금 없어.','Salt? I haven’t any salt.'),C('足跡だ！ 足！','Tracks! Feet!'),says('Old man')('글쎄, 없다니까.','I told you, we’re out.')]
@@ -217,6 +245,7 @@ export const lure={
   update(ops,dt,input){
     ops.stealth=!ops.facts.alarm
     trail(ops)
+    gather(ops)
     return steps(ops,'lure',fetch,dt,input)
   },
   leave(ops){
@@ -330,10 +359,10 @@ const inspection=[
     return true
   },
   ops=>ops.facts.caught || ops.tell('sneeze',[C('…今、何か動いたか。','…Did something just move?')]),
-  ops=>{
+  (ops,dt)=>{
     if(ops.facts.caught) return true
     ops.aim(null,'','Do something. Not much.','')
-    if(ops.elapsed('hold',1/60)<4 && !ops.offer('cough',ahead(ops),'Cough',{reach:3,front:-1})) return false
+    if(ops.elapsed('hold',dt)<4 && !ops.offer('cough',ahead(ops),'Cough',{reach:3,front:-1})) return false
     ops.game.emit('breath')
     if(ops.elapsed('hold')<4) ops.talk([J('콜록. 콜록콜록.','Cough. Cough, cough.'),D('에취!','Achoo!'),G('病人だらけだ。うつるぞ。離れろ。','They’re all sick. You’ll catch it. Come away.')])
     else ops.talk([D('에취! …감기예요. 온 식구가.','Achoo! …It’s a cold. The whole family’s got it.'),G('…離れろ。うつるぞ。','…Come away. You’ll catch it.')])
@@ -350,7 +379,7 @@ const hideout=[
       S('저들이 발자국을 따라올 걸세. 여기 우리가 없었던 걸로 하세.','They’ll follow the tracks. Let’s say we were never here.')])
     const at=ops.elapsed('tidy',dt),left=time(ops)-at
     // Whoever sits down first is ready for them.
-    if(facts.sat && left>28) facts.time.tidy=time(ops)-28
+    if(facts.sat && left>28) facts.time['hide:tidy']=time(ops)-28
     if(at>5) ops.chat('bowls',[facts.taken?D('두 사람 앉아 있는데 사발이 다섯이면 이상하잖아.','Two people sitting here and five bowls. That’s odd, isn’t it?'):
       elder(ops,['셋이 먹는 상에 사발이 다섯이오. 산수가 안 맞소.','Three at the table and five bowls. The arithmetic is wrong.'],['셋이 먹는데 사발이 다섯이네.','Three of us eating, and five bowls out.'])])
     if(at>26) ops.chat('shoe',[N('내 신발 한 짝 어디 갔냐.','Where’s my other shoe?')])

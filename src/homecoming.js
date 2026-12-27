@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {doorway} from './ashesPlaces.js'
 import {point,random} from './field.js'
 import {syllable,write} from './hangul.js'
 import {flagCloth} from './cast.js'
@@ -25,7 +26,7 @@ export const street={
   writing:point(25.2,24.6),
   front:point(25.4,24.9)
 }
-export const sheet={w:1.72,h:1.12,y:1.52,columns:7}
+export const sheet={w:1.72,h:1.12,y:1.52,columns:10}
 // Where a letter of the printed roster is, for whoever is looking for it.
 export function letterSpot(name,letter){
   const column=name%sheet.columns,row=Math.floor(name/sheet.columns)
@@ -57,6 +58,13 @@ export function homecoming(field,art){
   // The police notice board has been pulled down and nobody has burnt it yet.
   for(let i=0;i<4;i++) timber(3.5+i*.04,.05+i*.035,59.4+i*.21,1.7,.04,.2,0x3b3430,.18*i)
   timber(4.1,.12,58.8,.12,.12,2.2,dark,.7)
+  // The old man's doorway. The house never came back to it, nor did the door.
+  for(const s of [-1,1]){
+    timber(doorway.x,.98,doorway.d+s*.52,.13,1.96,.13,dark)
+    field.block(doorway.x,doorway.d+s*.52,.16,.16,1.9,false,'wood')
+  }
+  timber(doorway.x,2,doorway.d,.15,.13,1.36,dark)
+  timber(doorway.x,.07,doorway.d,.3,.14,1.1,wood)
   field.block(board.x,board.d,sheet.w+.2,.3,2.2,false,'wood')
   for(const s of [-1,1]) timber(board.x+s*(sheet.w/2+.06),1.1,board.d,.1,2.2,.1,dark)
   timber(board.x,sheet.y,board.d-.03,sheet.w+.1,sheet.h+.1,.04,wood)

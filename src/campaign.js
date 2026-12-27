@@ -3,7 +3,7 @@ import {raid} from './raid.js'
 
 // The order the story is told in. It opens on the road in the spring of 1920,
 // goes back a year, and comes round to the same crossroads in time.
-export const order=['road',0,1,2,3,4,'raid',7,5,6,8]
+export const order=['road',0,1,2,3,9,4,'raid',7,5,6,8]
 export const after=part=>order[order.indexOf(part)+1]
 // The night after the raid belongs to the same chapter and has no card.
 export const titles=order.slice(1).filter(part=>part!==7).map(part=>part==='raid'?

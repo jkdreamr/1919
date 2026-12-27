@@ -1,6 +1,7 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {bench,desk,drawers,fencePost,signs} from './places.js'
 import {arrive,inView} from './arrivals.js'
+import {bring,closest,gone,line,look,near,put,send,speaking} from './scenes.js'
 
 // The day before market day. One road north through the village, one thing to
 // do with somebody at every stop, and home again after dark. Nobody dies of a
@@ -16,7 +17,6 @@ import {arrive,inView} from './arrivals.js'
 //   pressSeen                  the officer saw enough to put the printer's name down
 //   allSheets                  no bundle was dropped on the way home
 //   eunjiSheet, sheetLeft      one more was printed for Eun-ji, and left by her hand
-const line=who=>(ko,en)=>who+'|'+ko+'|'+en
 const J=line('Jun-seo'),E=line('Eun-ji'),D=line('Dae-hyun'),S=line('Sun-hee'),K=line('Min-jae')
 const T=line('Tae-sik'),O=line('Ok-bun'),P=line('Printer'),M=line('Schoolmaster'),F=line('Officer')
 const V=line('Surveyor'),C=line('Class'),Do=line('Dol-i'),Su=line('Sun-deok'),Ma=line('Mak-dong')
@@ -44,35 +44,6 @@ const search=point(-.85,56.5)
 // The surveyor's stakes end up in the gap in the Hans' own fence.
 export const stakeRow=[0,1,2,3,4,5].map(i=>point(-3.3,16.3+i*.42))
 const right=Math.PI/2
-
-const send=(ops,name,path,pace=2,props)=>ops.send(ops.who(name),path,pace,{guided:true,...props})
-const put=(ops,name,x,d,yaw,props)=>{
-  const a=ops.who(name)
-  return a && Object.assign(a,{x,d,yaw,path:null,dest:null,waypoint:null,routineCenter:null,seated:false,down:0,guided:true,...props})
-}
-const look=(ops,name,at,dt)=>{
-  const a=ops.who(name)
-  if(!a || a.path?.length || a.dest) return
-  const turn=bearing(a,at)-a.yaw
-  a.yaw+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-dt*4,dt*4)
-}
-const near=(ops,at,range)=>distance(ops.p,at)<range
-const closest=(ops,spots)=>[...spots].sort((a,b)=>distance(a,ops.p)-distance(b,ops.p))[0]
-const speaking=(ops,...names)=>ops.game.queue.some(text=>names.some(name=>text.startsWith(name+'|')))
-// After a reload, companions stand where they were walking.
-const bring=(ops,name)=>{
-  const a=ops.who(name),{p}=ops
-  if(distance(a,p)<6) return
-  const spot=ops.field.nearest(p.x-1.2*Math.cos(p.yaw),p.d+1.2*Math.sin(p.yaw))
-  put(ops,name,spot.x,spot.d,p.yaw)
-}
-// Whoever walks off keeps walking until nobody could be watching.
-const gone=(ops,...names)=>{
-  for(const name of names){
-    const a=ops.who(name)
-    if(a && !a.hidden && !a.path?.length && !inView(ops.game,a)) a.hidden=true
-  }
-}
 
 function family(ops,{abed=false}={}){
   put(ops,'father',-2.45,.72,right,{seated:true})
@@ -175,8 +146,8 @@ const beats={
     resume(ops){
       const {sister,father,surveyor}=ops.game.tags
       ops.game.follow=false
-      if(distance(sister,stakes[4])>6) put(ops,'sister',11.6,20.4,-2)
-      if(distance(father,stakes[2])>7) put(ops,'father',6.2,16.6,-1)
+      if(distance(sister,stakes[4])>6) stand(ops,'sister',11.6,20.4,-2)
+      if(distance(father,stakes[2])>7) stand(ops,'father',6.2,16.6,-1)
       if(!surveyor.path?.length && surveyor.d>24){
         send(ops,'surveyor',[[2.3,20.9]],2.3)
         send(ops,'taesik',[[1.9,19.4]],2.3)
@@ -799,7 +770,7 @@ const beats={
       }
       // The type is still wet. One more, or hang them up to dry.
       ops.aim(stack,'Drying line','Hang up the sheets','The type still has ink on it')
-      if(!game.deeds.has('eunjiSheet') && work('extra','Print one for Eun-ji',.5,{pull:true,reach:2.4,front:.7})){
+      if(!game.deeds.has('eunjiSheet') && work('extra','Print one for Eun-ji',.5,{pull:true,reach:3.4,front:.5})){
         game.deeds.add('eunjiSheet')
         game.emit('wood',bench)
         game.emit('paper',bench)

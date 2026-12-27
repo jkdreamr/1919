@@ -35,7 +35,9 @@ for(const side of [1,0,-1]){
   const crossing=game.add('man',0,5,side)
   game.ai(guard,dt)
   assert.equal(game.p.hp,100)
-  assert.equal(crossing.hp,side===1?79:100)
+  // A rifle hit is a rifle hit: two at most, whoever it lands on.
+  if(side===1) assert.ok(crossing.hp<50)
+  else assert.equal(crossing.hp,100)
   assert.equal(guard.mind.rounds,side===1?4:5)
   assert.equal(events.some(([name])=>name==='enemy'),side===1)
 }

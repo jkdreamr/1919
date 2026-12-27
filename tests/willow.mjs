@@ -1,0 +1,69 @@
+// The last village and the walk home in 1945, on input alone. Every choice the
+// two parts offer is taken both ways, and what people say has to fit it.
+import assert from 'node:assert/strict'
+import {playWillow} from '../tools/play/willow.mjs'
+
+const listen=options=>{
+  const heard=new Set(),scene={}
+  const run=playWillow({...options,watch(g){
+    const line=g.queue[0],event=g.objective?.event
+    // Thirteen people answer “Here!”. Once in every scene is enough.
+    if(!line || scene[event]?.includes(line)) return
+    heard.add(line)
+    ;(scene[event]??=[]).push(line)
+  }})
+  const label=JSON.stringify(options),lines=[...heard]
+  assert.ok(run.game.done,label+' stopped at '+run.stuck)
+  assert.deepEqual(run.conjured.map(c=>c.what+' '+c.who+' '+c.range),[],label)
+  return {run,game:run.game,label,scene,deeds:run.game.deeds,said:text=>lines.some(line=>line.includes(text)),
+    spoke:name=>lines.some(line=>line.startsWith(name+'|'))}
+}
+
+// --- Willow Hollow ---------------------------------------------------------
+{
+  // Somebody who listens, takes the notebook and goes to the mill.
+  const {deeds,said,scene,run}=listen({seed:1,part:'final',raid:'home',deeds:['letterHeld'],reload:true})
+  assert.ok(['notebookTaken','millSafe','sunaBuried','ropeHeld'].every(id=>deeds.has(id)),[...deeds].join())
+  assert.ok(said('How did you know we were here?') && !said('He carried me out'))
+  // Thirteen people crossed the river. He never counts himself.
+  assert.ok(scene.count.some(line=>line.includes('…Twelve. We’re one short.')))
+  assert.ok(scene.roof.some(line=>line.includes('…There. Thirteen.')))
+  assert.ok(scene.roof.filter(line=>line.startsWith('Seong-ho|')).at(-1).endsWith('|Twenty.'),'the last thing he says')
+  assert.ok(said('What comes after twenty?') && said('My name’s Mi-na'))
+  assert.equal(run.game.tags.mentor.hp,0)
+}
+{
+  // Walks past him, leaves the page unread, sends the slow ones first.
+  const {deeds,said,spoke}=listen({seed:2,part:'final',raid:'alone',tae:'leave',order:['yuns','rice','pupils'],answer:false,wrongEnd:true})
+  assert.ok(deeds.has('taesikLeft') && !deeds.has('millSafe'))
+  assert.ok(said('He carried me out') && !said('It said two people'))
+  assert.ok(!spoke('Nam-il') && !spoke('Deok-jae') && !spoke('Man-su'),'the dead don’t speak')
+}
+{
+  // In a hurry, and with a finger on the trigger.
+  const {deeds,spoke}=listen({seed:3,part:'final',raid:'hurt',tae:'shoot',hurry:true,rash:true,order:['rice','pupils','yuns']})
+  assert.ok(deeds.has('taesikShot') && !deeds.has('notebookTaken'))
+  assert.ok(!spoke('Deok-jae') && spoke('Man-su'))
+}
+
+// --- 1945 --------------------------------------------------------------------
+const kind=['lesson','kite','magpies','pig','salt','socks','letterHeld','letterTrue','printerFreed','dolSafe','grandmotherSafe','haeSuHome','notebookTaken','millSafe']
+{
+  const {said,spoke,scene}=listen({seed:1,part:'home',destination:'father',raid:'home',deeds:kind,reload:true})
+  assert.ok(said('This is him paying it back') && said('What terrible handwriting') && said('I’m crossing. That out'))
+  assert.ok(spoke('Printer') && spoke('Dol') && said('The soy sauce grandmother') && said('There are people alive because of it'))
+  assert.ok(said('It’s the rice cake') && said('Magpies put them in') && said('I got your message'))
+  assert.ok(scene.names.at(-1).startsWith('Jun-seo|…네.') && scene.write.at(-1).includes('Here!'))
+}
+{
+  const {said,spoke}=listen({seed:2,part:'home',destination:'minjae',raid:'alone',deeds:['letterSoft','taesikShot'],hurry:true,wrong:true,letter:false})
+  assert.ok(said('It’s your place now') && said('Guests don’t do the dishes') && said('Then he wasn’t alone'))
+  assert.ok(!spoke('Printer') && !spoke('Dol') && said('Nobody asked her') && said('I’ll take that one'))
+  assert.ok(said('Then nobody gets in from outside'))
+}
+{
+  // Nothing remembered from before, and in no mood to talk about it.
+  const {said}=listen({seed:3,part:'home',destination:undefined,raid:undefined,deeds:[],pages:false,answer:false})
+  assert.ok(!said('In another book') && !said('What terrible handwriting') && said('It’s a long way to market'))
+}
+console.log('willow ok')

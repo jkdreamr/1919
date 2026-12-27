@@ -28,6 +28,8 @@ const ways={
     play({go:point(-3,6.6),near:.7,fight:false},g=>!g.rescue.unresolved,30)
   }
 }
+// Standing room in front of the desk, or wherever the packet has fallen.
+const packet=g=>!g.packet?g.p:g.orders.state==='delivered'?point(g.packet.x,g.packet.d-1.1):g.packet
 const release=play=>play({tap:[]},()=>true,.1)
 const forks={
   west(g,play){
@@ -41,10 +43,32 @@ const forks={
   east(g,play){
     if(g.orders.state==='taken') return
     play({go:g=>g.packet||g.runner,near:4,run:true,fight:'halt'},g=>g.packet||g.orders.state==='taken',60)
-    play({go:g=>g.packet||g.p,near:1,run:true,fight:'halt'},null,25)
+    play({go:packet,near:.5,run:true,fight:'halt'},null,25)
     release(play)
-    play({go:g=>g.packet||g.p,near:1.3,face:g=>g.packet&&({...g.packet}),interact:true},g=>g.orders.state==='taken',6)
+    play({go:packet,near:.6,face:g=>g.packet&&({...g.packet}),interact:true},g=>g.orders.state==='taken',6)
   }
+}
+// Go to a man on the ground and hold the key until he is bandaged.
+function bind(play,a){
+  play({go:a,near:1,run:true,fight:'halt'},g=>!a.downed || distance(g.p,a)<1.05,25)
+  release(play)
+  play({go:a,near:1.05,face:{x:a.x,d:a.d,y:.4},interact:true,fight:false},()=>!a.downed,4)
+}
+// With help, whatever he is doing waits while somebody near him is bleeding
+// and nobody is aiming at him.
+const helping=play=>(plan,until,limit=60)=>{
+  const skip=new Set()
+  const hurt=g=>!g.hauling && g.sinceHit>2 && !g.alive.some(a=>!a.held && a.target===g.p) &&
+    g.people.find(a=>a.downed && a.side>0 && a.blood!=null && !skip.has(a) && distance(a,g.p)<24)
+  let a
+  for(let i=0;i<4;i++){
+    a=null
+    const done=play(plan,(g,b)=>(until?until(g,b):b.arrived) || !!(a=hurt(g)),limit)
+    if(!a || !done) return done
+    skip.add(a)
+    bind(play,a)
+  }
+  return play(plan,until,limit)
 }
 export function act(g,play,{way='wall',side='west'}={}){
   if(g.stage===0){
@@ -60,7 +84,9 @@ export function act(g,play,{way='wall',side='west'}={}){
       release(play)
       play({go:point(-4.2,56.15),near:.6,face:{x:-4.8,d:57,y:1.5},interact:true},g=>g.warned,5)
     }
-    play({go:point(-5.8,53.5),near:1,fight:'halt',crouch:true},g=>g.stage>2,60)
+    const down=g=>g.mentor?.downed
+    play({go:point(-5.8,53.5),near:1,fight:'halt',crouch:true},g=>g.stage>2 || down(g) && g.clock-g.mentor.downedAt>25,60)
+    if(g.stage<3 && down(g)) bind(play,g.mentor)
   }else{
     play({go:point(0,26),near:2,fight:'halt',run:true},null,30)
     play({go:point(2,4),near:2,fight:'halt',run:true},g=>g.done||g.arrivedAt!=null,60)
@@ -70,7 +96,7 @@ export function act(g,play,{way='wall',side='west'}={}){
 
 // Play from the start, or from `resume`, through every death to the end.
 // Dying rebuilds the raid from its own checkpoint, as the page does.
-export function playRaid({way,side,seed=1,skill=.55,difficulty='resistance',part='whole',resume,carry,lives=8,until,watch,emit=()=>{}}={}){
+export function playRaid({way,side,help,back,seed=1,skill=.55,difficulty='resistance',part='whole',resume,carry,lives=8,until,watch,emit=()=>{}}={}){
   Math.random=random(seed*977)
   const field=build(4,null,true)
   const run={deaths:0,kills:0,took:0,clock:0,saves:[],conjured:[],reloads:[]}
@@ -95,7 +121,10 @@ export function playRaid({way,side,seed=1,skill=.55,difficulty='resistance',part
   }
   let g=resume?make(resume):make()
   for(let guard=0;!g.done && guard<30 && run.deaths<lives && !until?.(g);guard++){
-    act(g,(...a)=>run.pilot.play(...a),{way,side})
+    const play=(...a)=>run.pilot.play(...a)
+    // Somebody who lets the others start it.
+    if(back) play({fight:false,crouch:true},()=>false,back)
+    act(g,help?helping(play):play,{way,side})
     if(g.p.hp>0) continue
     run.deaths++
     run.conjured.push(...run.pilot.conjured)

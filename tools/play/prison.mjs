@@ -1,0 +1,114 @@
+// Play the whole prison, from the first night to the reeds outside, on keys and
+// mouse alone.
+//   node tools/play/prison.mjs [seed] [listen|rush] [v] [quiet=0 pick=L own=LS wrong=1 dead=0 brothers=SS reload=1 until=sweep]
+import {fileURLToPath} from 'node:url'
+import {bearing,distance,point,random} from '../../src/field.js'
+import {Mission} from '../../src/mission.js'
+import {build} from '../../src/world.js'
+import {listener} from './knocks.mjs'
+import {Visit} from './visit.mjs'
+
+// Out without a shot: an empty cell while they search, the keeper's back, and
+// the dark side of the yard to the sluice.
+export function sneak(game,bot,plan){
+  const {p,ops}=game,event=game.step?.event
+  if(!['sweep','cells','yard'].includes(event) || ops.tension) return
+  Object.assign(plan,{fight:false,crouch:true,run:false})
+  const act=()=>{
+    const a=game.action
+    if(!a || a.id==='wait' || (bot.acted.get(a.id)??0)>(a.time?400:2)) return
+    if(a.time){
+      Object.assign(plan,{interact:true,go:null,face:a.at})
+      bot.acted.set(a.id,(bot.acted.get(a.id)??0)+.2)
+    }else if(bot.time-(bot.lastTap??-9)>.6){
+      plan.tap='KeyE'
+      bot.lastTap=bot.time
+      bot.acted.set(a.id,(bot.acted.get(a.id)??0)+1)
+    }
+    return true
+  }
+  if(event==='sweep'){
+    const lanterns=ops.enemies.filter(a=>a.unit==='watch')
+    if(lanterns.length && !lanterns.every(a=>a.d<p.d-3.2)) Object.assign(plan,{go:point(-4.4,21.7),near:.3,face:point(-2.5,20)})
+    return true
+  }
+  if(event==='cells'){
+    if(act()) return true
+    const keeper=ops.who('keeper')
+    if(!ops.facts.keys && keeper?.calm && keeper.hp){
+      if(p.d<37 && !(Math.cos(keeper.yaw)>-.2 || keeper.leg===1)){plan.go=point(0,37);return true}
+      if(Math.cos(bearing(keeper,p)-keeper.yaw)>.1 && distance(keeper,p)>3.5){plan.go=point(-.4,38.4);return true}
+      Object.assign(plan,{go:point(keeper.x-Math.sin(keeper.yaw),keeper.d-Math.cos(keeper.yaw)),near:.3})
+      if(distance(keeper,p)<1.8) Object.assign(plan,{face:keeper,go:null})
+      return true
+    }
+    if(ops.facts.keys && ops.goal?.d>40){
+      plan.go=p.d<41 && p.x<1?point(0,42):ops.passable('hatch')?point(5,47):point(4.9,44.2)
+      plan.face=point(5,45.1)
+    }
+    return true
+  }
+  if(act()) return true
+  if(ops.enemies.some(a=>a.notice>.3)){plan.go=null;return true}
+  if(p.x>16.5 || p.d>72) return true
+  const way=[point(5,52.4),point(9,60.4),point(12,63),point(15.1,63)]
+  bot.leg??=0
+  if(distance(p,way[bot.leg])<1) bot.leg=Math.min(3,bot.leg+1)
+  plan.go=ops.thing('sluice').state==='open'?point(17.6,63):p.d<47.5 && p.x<9?point(5,48):way[bot.leg]
+  plan.face=point(16,63)
+  if(ops.enemies.some(a=>a.calm && distance(a,p)<9 && Math.cos(bearing(a,p)-a.yaw)>.3)) plan.go=null
+  return true
+}
+
+export function playPrison({seed=1,mode='rush',difficulty='resistance',skill=.5,quiet=true,reload=false,until,limit=1500,deeds=[],watch,...answers}={}){
+  Math.random=random(seed*977)
+  const field=build(2),run={clock:0,deaths:0,per:{},saves:[],conjured:[],track:[]}
+  const make=save=>{
+    const g=run.game=new Mission(field,2,(event,data)=>{if(event==='save') run.saves.push(JSON.stringify(data))},save??{index:2,stage:0,v:2,deeds})
+    g.difficulty=difficulty
+    return g
+  }
+  const hands=listener({...answers,more:quiet?sneak:undefined})
+  const bot=run.pilot=new Visit(make(),{seed,skill,hurry:mode==='rush',choose:hands})
+  let second=-1
+  bot.watch=g=>{
+    run.clock+=bot.dt
+    run.per[g.objective?.event]=(run.per[g.objective?.event]??0)+bot.dt
+    if(Math.floor(run.clock)!==second){
+      second=Math.floor(run.clock)
+      run.track.push({x:g.p.x,d:g.p.d})
+    }
+    watch?.(g,run)
+  }
+  const again=()=>make(JSON.parse(run.saves.at(-1)))
+  while(!run.game.done && run.clock<limit){
+    const {stage}=run.game
+    const ok=bot.run({limit:bot.time+limit-run.clock,reload:again,until:g=>until && g.step?.event===until || reload && g.stage!==stage})
+    run.deaths+=bot.deaths
+    if(!ok || run.game.done || until && run.game.step?.event===until) break
+    bot.game=again()
+    bot.shown=null
+  }
+  run.conjured=bot.conjured
+  return run
+}
+
+if(process.argv[1]===fileURLToPath(import.meta.url)){
+  const [,,seed=1,mode='listen',...rest]=process.argv
+  const flags=Object.fromEntries(rest.filter(a=>a.includes('=')).map(a=>a.split('=')))
+  const {quiet='1',wrong='0',dead='1',reload='0',...choices}=flags
+  const script=[]
+  let line
+  const started=Date.now()
+  const run=playPrison({seed:+seed,mode,...choices,quiet:quiet==='1',wrong:wrong==='1',dead:dead==='1',reload:reload==='1',watch(g,run){
+    if(!g.queue[0] || g.queue[0]===line) return
+    line=g.queue[0]
+    const [who,ko,text]=line.split('|')
+    script.push(run.clock.toFixed(1).padStart(6)+' '+who+' “'+ko+'” '+text)
+  }})
+  const {game:g}=run
+  if(rest.includes('v')) console.log(script.join('\n'))
+  console.log(seed,g.done?'done':'stopped at '+g.objective?.event,run.clock.toFixed(0)+' s','deaths',run.deaths,'shots',g.shots,
+    Object.entries(run.per).map(([k,v])=>k+' '+v.toFixed(0)).join(' '),'deeds',[...g.deeds??[]].join(' '),'('+((Date.now()-started)/1000).toFixed(0)+' s of work)')
+  if(run.conjured.length) console.log('  appeared or vanished in view:',run.conjured.map(c=>c.what+' '+c.who+' at '+c.range+' m '+c.at).join('; '))
+}
