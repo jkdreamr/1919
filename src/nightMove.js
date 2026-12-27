@@ -106,11 +106,13 @@ const list={
   },
   resume(ops){
     ops.facts.cleared??=[]
-    face(ops,'mentor',-2.2,4.55,'player',{seated:true})
+    // Rifles stay slung until there is somebody to point them at.
+    ops.game.kind=''
+    face(ops,'mentor',-2.2,4.55,'player',{seated:!ops.facts.bottom})
     face(ops,'lee',-3.55,2.5,fire,{seated:true})
     face(ops,'namil',-.35,4.2,fire,{seated:true})
     face(ops,'deokjae',-1.05,1.35,fire,{seated:true})
-    face(ops,'mansu',6.4,-2.6,wagon)
+    face(ops,'mansu',6.4,-5.9,wagon)
     face(ops,'okbun',3.3,5.2,point(3.6,6.4))
   },
   update(ops){
@@ -157,7 +159,8 @@ const list={
     }
     if(!facts.bottom){
       ops.aim(him,'Seong-ho','Read him the last line','')
-      ops.chat('bottom',S('맨 밑에는.','And at the bottom?'))
+      // He gets up for this one.
+      if(ops.chat('bottom',S('맨 밑에는.','And at the bottom?'))) face(ops,'mentor',-2.4,5,'player')
       if(ops.offer('last',him,'Read him the last line',{reach:3,height:.7})){
         facts.bottom=1
         ops.talk([J('…“전부 태울 것.”','…“Burn all of it.”')])
@@ -215,10 +218,10 @@ const bind={
     ops.aim(a,name,'Bandage '+name+'’s arm','')
     // They make the plans over his head while he winds.
     if(turns<2){
-      if(ops.offer('wind'+turns,a,turns?'And round again':'Wind it round',{time:3.8,reach:2.2,height:.6})) facts.turns=turns+1
+      if(ops.offer('wind'+turns,a,turns?'And round again':'Wind it round',{time:3.8,reach:2.2,height:.6,kneel:.6})) facts.turns=turns+1
       return false
     }
-    if(!facts.tied && !game.queue.length && ops.offer('tie',a,'Pull the knot toward him',{time:1.3,reach:2.2,height:.6})){
+    if(!facts.tied && game.queue.length<2 && ops.offer('tie',a,'Pull the knot toward him',{time:1.3,reach:2.2,height:.6,kneel:.6})){
       facts.tied=1
       a.wound=0
       a.bandaged=true
@@ -340,6 +343,7 @@ const coats={
       S('저쪽에서 보면 안 비었다.','From over there it won’t look empty.')])
   },
   resume(ops){
+    ops.game.kind=''
     round(ops,['mentor','lee','deokjae','mansu','namil','okbun'])
     face(ops,'okbun',4.4,-3.8,point(9,-5))
     for(const id of ops.facts.done) if(id.startsWith('coat')) dress(ops,id)
