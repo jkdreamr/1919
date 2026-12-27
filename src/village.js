@@ -13,6 +13,7 @@ import {bring,closest,gone,line,look,near,put,send,speaking,stand} from './scene
 //   notice / pig               Grandmother heard the notice, or that there will be roast pig
 //   letterTrue / letterSoft    what Mi-ja was told about her son's last page
 //   laundry / eunjiCarried     who had the handbill when they were searched
+//   riceMother / riceSister / riceOwn  who had his supper
 //   tucked / motherKnows       whether Min-jae's mother saw the paper in his jacket
 //   cleanPrint                 no blots at the press
 //   pressSeen                  the officer saw enough to put the printer's name down
@@ -52,6 +53,8 @@ const right=Math.PI/2,sheets=14
 const mark=letter=>letters.find(at=>at.letter===letter)
 
 function family(ops,{abed=false}={}){
+  // A hat stays by the door.
+  ops.who('father').bare=true
   put(ops,'father',-2.45,.72,right,{seated:true})
   put(ops,'mother',-1.75,1.99,2.6,{seated:true})
   put(ops,'sister',.52,1.32,-1.6,{seated:true})
@@ -1077,16 +1080,18 @@ const beats={
       send(ops,'taesik',[[1.2,8],[1.9,-24]],1.6)
     }
   },
-  // Four people, three bowls.
+  // Four people, three bowls, and nobody says so. His own is the only one he
+  // can do anything about.
   supper:{
-    from:[.25,-.2,-.75,-.3],hour:'night',
+    from:[.25,-.2,-1.24,-.3],hour:'night',
     resume(ops){
       family(ops)
       ops.game.held=ops.facts.ate?null:'rice'
+      ops.counted=false
       for(const a of ops.every('curfew')) Object.assign(a,{hidden:true,hp:0,down:1,calm:false})
     },
     enter(ops){
-      Object.assign(ops.facts,{lamp:2,ate:0,washed:0})
+      Object.assign(ops.facts,{lamp:2,ate:0})
       ops.talk([
         S('웬 먹이야? 손에.','Where’s that ink from? On your hands.'),
         J('은지 글씨 봐 주다가요.','I was helping Eun-ji with her letters.'),
@@ -1098,41 +1103,56 @@ const beats={
       ])
     },
     update(ops,dt){
-      const {facts,game}=ops,{mother}=game.tags
+      const {facts,game,p}=ops,{mother,sister}=game.tags
       if(!facts.ate){
-        ops.aim(mother,'Mother','Eat supper with your family','')
-        if(game.queue.length>2 || !ops.offer('share',mother,'Give her your bowl',{reach:2.9,height:.6,front:.6})) return false
-        facts.ate=1
+        ops.aim(null,'','Give your rice away, or eat it','Three bowls for four people')
+        if(game.queue.length>2) return false
+        const own={hp:1,...point(p.x+.7*Math.sin(p.yaw),p.d+.7*Math.cos(p.yaw))}
+        const who=ops.offer('riceMother',mother,'Give it to Mother',{reach:3.4,height:.6,front:.93})?'mother':
+          ops.offer('riceSister',sister,'Give it to Eun-ji',{reach:3.4,height:.6,front:.93})?'sister':
+          ops.offer('riceOwn',own,'Eat it yourself',{height:.8,cost:9})?'own':null
+        if(!who) return false
+        facts.ate=who
+        game.deeds.add({mother:'riceMother',sister:'riceSister',own:'riceOwn'}[who])
         game.held=null
         game.emit('ceramic',table)
         ops.talk([
-          J('그럼 저랑 나눠 먹어요.','Then share mine, Mother.'),
-          S('… 한 숟갈만이다.','…One spoonful. No more.'),
+          ...{
+            mother:[
+              J('그럼 저랑 나눠 먹어요.','Then share mine, Mother.'),
+              S('… 한 숟갈만이다.','…One spoonful. No more.')
+            ],
+            sister:[
+              E('오빠는 안 먹어?','Aren’t you having any?'),
+              J('선생님 먼저.','Teachers first.'),
+              E('… 어머니, 저 배불러요.','…Mother, I’m full.'),
+              S('이 집엔 배부른 사람만 사네.','Nobody in this house is ever hungry.')
+            ],
+            own:[
+              D('그래, 먹어 둬라. 내일 많이 걸을 텐데.','Good. Eat up. You’ll be doing a lot of walking tomorrow.'),
+              J('… 내일요?','…Tomorrow?'),
+              D('여보, 이것 좀 먹어. 난 배불러.','Have mine, dear. I’m full.'),
+              S('당신까지 왜 이래요.','Oh, not you too.')
+            ]
+          }[who],
           E('설거지는 오빠.','Jun-seo’s doing the dishes.'),
           J('나라 찾으면 한댔지.','I said when we get the country back.'),
-          E('그럼 연습해야지.','Then you’d better practice.')
-        ],true)
-        ops.save()
-      }
-      if(!facts.washed){
-        ops.aim(basin,'Dishes','Wash a bowl','')
-        if(!ops.offer('wash',basin,'Wash the bowl',{time:1.3,height:.5,hands:'aid'})) return false
-        facts.washed=1
-        game.emit('ceramic',basin)
-        ops.talk([
-          S('놔둬. 나머지는 내가 할게.','Leave it. I’ll do the rest.'),
-          E('한 개! 적어 놔야지.','One! I’m writing that down.'),
+          E('그럼 적어 놔야지. 하나!','Then I’m writing it down. That’s one!'),
           E('깨우는 거 안 잊었지?','You didn’t forget about waking me?'),
           J('안 잊었어.','I didn’t forget.'),
           E('해 뜨기 전이야. 뜬 다음 말고.','Before the sun’s up. Not after.')
         ],true)
-        send(ops,'sister',[[1.5,2.3],[1.05,3]],1.6,{seated:false})
         ops.save()
       }
       ops.aim(null,'','Say good night','')
-      if(distance(ops.who('sister'),point(1.05,3))<.5) facts.tally=1
-      look(ops,'sister',ops.p,dt)
-      return !game.queue.length
+      // One chalk mark by the door for every wash he owes.
+      if(!facts.tally && !ops.counted && game.queue.length<5){
+        ops.counted=true
+        send(ops,'sister',[[1.5,2.3],[1.05,3]],1.8,{seated:false})
+      }
+      if(!facts.tally && distance(sister,point(1.05,3))<.5) facts.tally=1,game.emit('chalk',sister)
+      look(ops,'sister',facts.tally?p:point(1.05,3.4),dt)
+      return !game.queue.length && !!facts.tally
     },
     leave(ops){ops.game.held=null}
   },

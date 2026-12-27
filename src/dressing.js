@@ -57,7 +57,7 @@ function* home(ops){
     yield ['homeLamp'+facts.lamp,{kind:'lamp',...at,scale:.8}]
     if(facts.lamp>1) yield ['homeFlame'+facts.lamp,{kind:'flame',...at,scale:.8}]
   }
-  if(game.at('supper')) yield ['basin',{kind:'basin',...basin}],yield ['dish'+(facts.washed?1:0),{kind:'bowl',empty:true,x:basin.x-.3,d:basin.d+.1,y:.01,roll:facts.washed?PI-.2:0}]
+  if(game.at('supper')) yield ['basin',{kind:'basin',...basin}],yield ['dish',{kind:'bowl',empty:true,x:basin.x-.3,d:basin.d+.1,y:.01}]
   if(facts.tally && dark) yield ['tally',{kind:'tally',count:1,x:1.05,d:3.31,y:1.02,yaw:PI}]
   if(game.at('fold')) {
     const n=facts.folded??0

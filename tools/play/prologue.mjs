@@ -7,7 +7,7 @@ import {hands,play,report} from './hands.mjs'
 
 // What somebody can do differently. The other way round is the other choice.
 export const choices={hurry:false,pull:true,grab:true,stare:true,slide:true,slow:false,kite:true,notice:'read',letter:'true',pouch:true,tuck:true,
-  beat:true,extra:true,hide:true,low:true,leave:true}
+  beat:true,extra:true,rice:'mother',hide:true,low:true,leave:true}
 
 const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
   const talking=!pick.hurry && g.queue.length>1
@@ -109,6 +109,11 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     return {hold:true}
   }
   if(event==='mend' && a?.id?.startsWith('hit')) return pick.beat && tap(.3),{special:true}
+  if(event==='supper' && !facts.ate){
+    Object.assign(plan,{go:null,face:who(pick.rice==='own'?'father':pick.rice)})
+    if(!talking && a?.id==='rice'+pick.rice[0].toUpperCase()+pick.rice.slice(1)) tap()
+    return {special:true}
+  }
   if(event==='threshold' && facts.door===1 && pick.leave && g.deeds.has('eunjiSheet') && !g.deeds.has('sheetLeft')){
     visit({x:1.62,d:-1.3},1.1)
     grip('leave')
