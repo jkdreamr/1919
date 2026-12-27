@@ -961,6 +961,13 @@ export function build(index, art, barricades=false) {
       }
     }
   }
+  if(index===4){
+    // The schoolmaster's house, at the end of the southern lane.
+    house(-94,-21,5.8,8)
+    fire(-86.6,-18.4,.55)
+    field.block(-86.6,-18.4,1.1,1.1,.34)
+    if(art) hearth(art,-86.6,-18.4)
+  }
   if(street && art) declarations(art,sheets)
   // Drawn only once the view passes it the mission each frame.
   if(street && art?.scene) field.procession=multitude(field,art,trunks)

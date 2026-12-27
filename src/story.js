@@ -192,43 +192,19 @@ export const chapters=[
     ]
   },
   {
-    name:'독립군',part:'Chapter IV',date:'Late 1919  ·  Manchuria',
-    stakes:'No one is waiting at home. Choi Seong-ho’s company protects Korean villages like yours.',
-    context:'Korean communities across the border supported independence armies in Manchuria. Fighters trained and organized there under difficult conditions.',
-    start:[.7,0,-.22,0],
-    intro:['Seong-ho|한준서. 스무 살. 농사 말고 또 뭘 할 줄 아나?|Han Jun-seo. Twenty. What do you do besides farming?',
-      'Jun-seo|밥은 할 줄 압니다.|I can cook rice.','Dong-wook|합격이네.|You’re in.'],
+    name:'독립군',part:'Chapter IV',date:'Winter 1919  ·  Manchuria',
+    stakes:'Somebody took you over the river. Somebody else has a cart.',
+    context:'Korean villages across the border fed, clothed and hid the independence armies. Fighters trained there under difficult conditions. This company and these villages are fictional.',
+    start:[111,32,-1.57,-.1],
+    intro:[],
     steps:[
-      go('Report to Choi Seong-ho at the fire',-1.27,3,[
-        'Seong-ho|저 웃는 녀석이 이동욱이다. 늘 저래.|The grinning one is Lee Dong-wook. He’s always like that.',
-        'Dong-wook|안 웃으면 이가 부딪히거든.|If I stop smiling my teeth start chattering.',
-        'Seong-ho|우리 정찰대가 아직 안 왔다. 같이 가자.|Our patrol hasn’t come back. Come with us.'
-      ],'join'),
-      approach('Look for the missing patrol',1,9,[
-        'Scout|마을에 군인들이 들어왔어요.|Soldiers have entered the village.'
-      ],'scouted'),
-      fight('Stop the soldiers on the camp road',22,[5,6,7],['Dong-wook|내 손 좀 봐. 아직 떨려.|Look at my hands. Still shaking.']),
-      go('Ask Seong-ho what he found at the farmhouse',-4.4,19,[
-        'Seong-ho|여기 살던 선생이 자네 얘길 하더군. 감옥에서 봤다고.|The schoolmaster who lived here knew you. From prison.',
-        'Jun-seo|민재도 봤답니까?|Did he see Min-jae?',
-        'Seong-ho|그래. 자네가 가져온 그 봉투, 아직도 안 열어 봤나?|He did. That packet you brought with you… still haven’t opened it?',
-        'Jun-seo|제 이름이 적혀 있을까 봐요.|I was afraid I’d find my name inside.',
-        'Seong-ho|여기 보게. 박민재, 박민재… 두 장 다 제 이름만 썼어.|Look here. Park Min-jae, Park Min-jae… Two pages, and all he wrote was his own name.',
-        'Jun-seo|석 자면 된다더니.|He said three syllables would do.'
-      ],'statement'),
-      fight('Drive back the reinforcements',34,[6,8],['Seong-ho|잠깐 쉬었다 가지.|We’ll stop a while.'],'intercept'),
-      go('Share supper at the fire',-1.81,38,[
-        'Dong-wook|독립하면 국숫집 차릴 거야. 다시는 총 안 들어.|When we’re free I’ll open a noodle shop. Never carry a rifle again.',
-        'Jun-seo|국수 만들 줄 알아?|Do you know how to make noodles?',
-        'Dong-wook|네가 하잖아. 난 돈 세고.|That’s your job. I count the money.',
-        'Jun-seo|하하, 그럼 벌써 망했네.|Ha… We’re out of business already.',
-        'Seong-ho|처음 보네. 자네 웃는 거.|First time I’ve seen you laugh.',
-        'Seong-ho|새벽에 고향으로 사람이 간다. 한 집만 들를 수 있대.|A courier leaves for home at dawn. He can only stop at one house.',
-        'Seong-ho|어디로 보낼까?|Where shall I send him?'
-      ],'rest'),
-      approach('Follow the ridge to the settlement',1.76,48,['Dong-wook|길 끝에 또 있어!|More at the end of the road!']),
-      fight('Protect the families in the settlement',62,[6,7,7],['Seong-ho|마을 사람들부터 찾아.|Find the villagers first.'],'warning'),
-      go('Return to the company',0,71,['Dong-wook|내일 아침은 네 차례야.|Your turn to make breakfast tomorrow.'])
+      live('Stay awake on Man-su’s cart','cart'),
+      live('See what the old soldier wants','roster'),
+      live('Make supper for everybody at the fire','supper'),
+      live('Learn the rifle on something that isn’t a man','range'),
+      live('Find out why Nam-il hasn’t whistled','tracks'),
+      live('Get the old man away from the soldiers','lure'),
+      live('Make it look as if nobody came','hide')
     ]
   },
   {

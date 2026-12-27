@@ -83,6 +83,15 @@ export class Brain {
       const known=game.clock-this.seen.get(enemy)
       if(p.aim>.8 && known>.55-.3*this.skill && off<Math.max(.012,.2/range)) out.fire=!this.pressed
       if(game.reload && plan.fight==='halt') out.crouch=true
+    }else if(plan.shoot){
+      // Something that holds still. The hand still has to settle first.
+      const at=plan.shoot,range=distance(p,at)
+      this.wobble+=dt
+      const error=(1-this.skill)*.022
+      yaw=bearing(p,at)+error*Math.sin(this.wobble*2.3)
+      pitch=Math.atan2((at.y??.4)+field.ground(at)-p.y-field.ground(p),range)+error*.4*Math.sin(this.wobble*3.1)
+      out.aim=true
+      if(p.aim>.9 && Math.hypot(wrap(yaw-p.yaw),pitch-p.pitch)<Math.max(.01,.16/range)) out.fire=!this.pressed
     }else if(plan.face){
       const at=typeof plan.face==='function'?plan.face(game):plan.face
       if(at && (this.done || !goal)){

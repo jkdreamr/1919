@@ -7,6 +7,11 @@ import {bearing,distance,point} from '../../src/field.js'
 
 const enemies=game=>game.people.filter(a=>a.side===-1 && a.hp>0 && !a.hidden && !a.retreating)
 
+// The near side of a thing, so that the thing itself doesn't hide it.
+const short=(p,at)=>{
+  const range=distance(p,at),k=Math.max(0,range-.8)/range
+  return point(p.x+(at.x-p.x)*k,p.d+(at.d-p.d)*k)
+}
 export class Visit extends Pilot {
   constructor(game,{hurry=false,seed=1,skill=.45,choose,hz=30,bold=false}={}){
     super(game,{seed,skill,hz})
@@ -41,6 +46,7 @@ export class Visit extends Pilot {
     plan.go=ops && step.live && !ops.goal?null:goal
     // Stand at the thing and look at it, the way anyone reads a prompt.
     if(ops?.goal) plan.face=goal
+    if(ops?.mark && step.live && distance(p,ops.mark)<16 && game.field.visible(p,short(p,ops.mark),p.y,.5)) Object.assign(plan,{go:null,shoot:game.wait>0||game.queue.length&&!this.hurry?null:ops.mark})
     const custom=this.choose?.(game,this,plan)
     if(custom===true) return plan
     if(danger && !(game.panic!==undefined)){

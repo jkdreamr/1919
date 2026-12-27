@@ -854,7 +854,7 @@ function hud(dt){
   const post=game.roadHold!=null && game.round===2?game.chapter.steps[3]:null
   const tactical=lookout||game.runner||game.bonus||game.firingPosition||post
   const objective=step.event==='fence'?fencePost:step.event==='chant'?game.tags.friend:step
-  const target=game.front?game.escapePoint||game.marker:game.escortBehind?companion:step.waves?tactical||game.target:objective
+  const target=game.front?game.escapePoint||game.marker:game.escortBehind?companion:step.live && game.ops && !game.ops.goal?null:step.waves?tactical||game.target:objective
   const waiting=!game.canInteract
   const guidedStep=!game.front && !game.mountain && !step.waves && !waiting
   let label=game.front===raid?game.guideLabel:''

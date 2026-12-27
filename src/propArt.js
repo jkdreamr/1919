@@ -88,6 +88,17 @@ const small={
   // Two turns, and one toward the person who has to open it.
   knot:()=>[[0,0,0,.13,.035,.13,0xc2a878],[0,.045,0,.13,.035,.13,0xb79c6b],[.02,.02,.08,.05,.1,.05,0xccb385,.5],[.1,-.05,.09,.03,.2,.03,0xc2a878,0,0,.6]],
   light:()=>[],
+  mat:()=>[[0,.012,0,2.5,.024,2.1,0xa88a5c],[0,.028,-.98,2.5,.012,.09,0x5c4632],[0,.028,.98,2.5,.012,.09,0x5c4632]],
+  rifles:()=>[-.22,.02,.25].flatMap((d,i)=>[[-.12,.62,d,.045,1.24,.05,brown,.1*i,0,.2],[-.2,1.02,d,.022,.62,.022,iron,.1*i,0,.2],[-.02,.16,d,.05,.34,.12,0x6b4830,.1*i,0,.2]]),
+  shoe:()=>[[0,.045,0,.095,.07,.25,0xa98d5b],[0,.07,-.05,.085,.05,.12,0x3c3024]],
+  heap:()=>{
+    const parts=[[0,.34,0,1.5,.68,1.35,0xb5934f,.3],[.1,.72,.05,1.05,.5,.95,0xc2a05a,.7],[-.05,1,0,.55,.34,.5,0xcba962,.2]]
+    for(let i=0;i<34;i++){
+      const a=i*2.4,r=.35+.45*((i*.61)%1),y=1.15-r*.95+.1*((i*.37)%1)
+      parts.push([r*Math.sin(a),Math.max(.05,y),r*Math.cos(a),.05,.05,.62,i%3?0xc9a75f:0xa98745,a+.8,.5*Math.sin(i),.2])
+    }
+    return parts
+  },
   runner:()=>[-2.1,-.7,.7,2.1].flatMap((d,i)=>print(i%2?.12:-.12,d,.09,.25,i%2?.1:-.1)),
   hobble:()=>[-1.5,-.5,.5,1.5].flatMap((d,i)=>[...print(.1,d,.09,.25,.12),[-.16,.006,d+.3,.07,.012,.62,mark,.05*i]]),
   boots:()=>[-.95,-.32,.34,.97].flatMap((x,k)=>[-1.6,-.5,.6,1.7].flatMap((d,i)=>print(x+(i%2?.12:-.12),d+.23*k,.115,.3,i%2?.09:-.09,true))),
@@ -176,7 +187,7 @@ export class PropArt {
       if(!item){
         if(!this.shared.has(it.look)) this.shared.set(it.look,small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
         const mesh=new T.Mesh(this.shared.get(it.look),this.wood)
-        mesh.castShadow=!['runner','hobble','boots','fall','paper'].includes(it.look)
+        mesh.castShadow=!['runner','hobble','boots','fall','paper','mat'].includes(it.look)
         mesh.receiveShadow=true
         this.scene.add(mesh)
         item={mesh,look:it.look}
