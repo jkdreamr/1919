@@ -327,11 +327,11 @@ function tying(ops){
   ops.aim(post,'Gate','Tie the gate shut, or run and warn them',facts.looped?'Once toward you':'Twice around, then once toward you')
   ops.todo=null
   if(!facts.looped){
-    if(!ops.offer('loop',post,'Wind the rope round, twice',{time:1.7,until:.5,reach:2.2,front:.1,cost:-2})) return
+    if(!ops.offer('loop',post,'Wind the rope round, twice',{time:1.7,hands:'tie',until:.5,reach:2.2,front:.1,cost:-2})) return
     if(ops.spoiled && ops.once('three',[D('그거 세 번이야! 풀어!','That’s three times! Undo one!')])) return
     facts.looped=1
     game.emit('cloth',post)
-  }else if(ops.offer('tie',post,'Pull it once toward you',{time:.6,pull:true,reach:3.4,front:.1,cost:-2})){
+  }else if(ops.offer('tie',post,'Pull it once toward you',{time:.6,hands:'tie',pull:true,reach:3.4,front:.1,cost:-2})){
     facts.tied=1
     game.emit('cloth',post)
     ops.talk([D('그건 무슨 매듭이야?','What sort of knot is that?'),J('우리 집 매듭.','My family’s.'),D('풀 땐 어떻게 풀어?','How do you undo it?'),J('…안 물어봤어.','…I never asked.')])

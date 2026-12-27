@@ -50,7 +50,7 @@ const foot=[
   ops=>{
     const him=ops.who('namil')
     ops.aim(him,'Nam-il','Bind his ankle before it swells','Once toward you')
-    return ops.offer('pull',him,'Pull it once toward you',{time:.8,reach:2.3,height:.6})
+    return ops.offer('pull',him,'Pull it once toward you',{hands:'tie',time:.8,reach:2.3,height:.6})
   },
   ops=>{
     Object.assign(ops.who('namil'),{pose:null,wound:0})
