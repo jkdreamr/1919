@@ -256,7 +256,8 @@ export class Operations {
     if(game.complete || p.jump || p.slide || game.vault || at.hidden) return false
     const gap=distance(p,at)
     const facing=gap<.45?1:Math.cos(bearing(p,at)-p.yaw)
-    if(gap>reach || facing<front) return false
+    // What he already has hold of comes with him when he steps back.
+    if(gap>(pull && this.holding===id?reach+1.4:reach) || facing<front) return false
     // Stop short of the thing itself, but never reach through a wall.
     const near=Math.max(0,1-.75/Math.max(gap,.76))
     const edge=point(p.x+(at.x-p.x)*near,p.d+(at.d-p.d)*near)
