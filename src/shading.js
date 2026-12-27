@@ -104,7 +104,9 @@ export const sunShadow=`
   }
 `
 
+// How far off a surface to read it: past the cells its own wall has darkened.
 export const skySample=`
+  const float skyReach=.8;
   uniform highp sampler3D skyMap;
   uniform vec4 skyFine,skyCoarse;
   uniform float skyReady;
@@ -258,7 +260,7 @@ function patch(){
     vec3 throughPaper(vec3 at,vec3 n){
       vec3 back=-normalize(mat3(worldFromView)*n);
       vec4 seen,low;
-      skyAround((worldFromView*vec4(at,1.)).xyz+back*.5,seen,low);
+      skyAround((worldFromView*vec4(at,1.)).xyz+back*skyReach,seen,low);
       vec3 behind=skyIrradiance(seen,low,back);
       #if NUM_DIR_LIGHTS>0
         vec3 toSun=directionalLights[0].direction;
@@ -271,7 +273,7 @@ function patch(){
   swap('lights_fragment_begin','IncidentLight directLight;',`IncidentLight directLight;
     vec3 worldAt=(worldFromView*vec4(geometryPosition,1.)).xyz;
     vec3 worldFacing=normalize(mat3(worldFromView)*geometryNormal);
-    skyAround(worldAt+worldFacing*.34,skySeen,skyLow);
+    skyAround(worldAt+worldFacing*skyReach,skySeen,skyLow);
   `)
   // The first directional light is always the sun.
   swap('lights_fragment_begin','getDirectionalLightInfo( directionalLight, directLight );',`getDirectionalLightInfo( directionalLight, directLight );

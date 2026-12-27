@@ -122,14 +122,34 @@ export class Sunlight {
       `
     })
     this.file=new T.ShaderMaterial({
-      depthTest:false,depthWrite:false,toneMapped:false,uniforms:{sheet:{value:null},layer:{value:0}},
+      depthTest:false,depthWrite:false,toneMapped:false,uniforms:{sheet:{value:null},layer:{value:0},layers:{value:1}},
       vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader:`
         uniform sampler2D sheet;
-        uniform float layer;
+        uniform int layer,layers;
+        vec4 cell(ivec3 at){
+          return texelFetch(sheet,at.xy+ivec2(at.z%${columns},at.z/${columns})*${across},0);
+        }
+        // Walls are thinner than a cell, so blending two neighbours would
+        // carry daylight through them. Where the light drops sharply from one
+        // cell to the next, let the darker one win and the lighter side of
+        // the wall read one cell further out.
         void main(){
-          ivec2 tile=ivec2(int(layer)%${columns},int(layer)/${columns});
-          gl_FragColor=texelFetch(sheet,ivec2(gl_FragCoord.xy)+tile*${across},0);
+          ivec2 at=ivec2(gl_FragCoord.xy);
+          int level=layer%layers;
+          float mine=cell(ivec3(at,level)).a,least=mine;
+          ivec3 from=ivec3(at,level);
+          for(int i=0;i<6;i++){
+            ivec3 next=ivec3(at,level);
+            next[i/2]+=(i&1)*2-1;
+            if(any(lessThan(next,ivec3(0))) || any(greaterThanEqual(next,ivec3(${across},${across},layers)))) continue;
+            float there=cell(next).a;
+            if(there<least && there<.42*mine){
+              least=there;
+              from=next;
+            }
+          }
+          gl_FragColor=cell(ivec3(from.xy,from.z+layer-level));
         }
       `
     })
@@ -160,7 +180,16 @@ export class Sunlight {
     this.ages=0
     light.skyReady.value=0
     light.sunShape.value.w=0
-    if(!quality && !(this.half && this.outdoors)) return
+    // A depth texture nobody has drawn to can't be sampled, even unused.
+    this.blank??=depthTarget(1)
+    const target=renderer.getRenderTarget()
+    renderer.setRenderTarget(this.blank)
+    renderer.clear()
+    renderer.setRenderTarget(target)
+    light.sunNear.value=light.sunFar.value=this.blank.depthTexture
+    light.sunNearDepth.value=this.blank.texture
+    if(!this.outdoors) return
+    if(!quality && !this.half) return
     const near=[256,1536,2048,4096][quality]
     this.nearSize=near
     this.reach=[15,15,17,25][quality]
@@ -174,7 +203,7 @@ export class Sunlight {
     this.far.shadow.mapSize.setScalar(far)
     this.far.shadow.map=depthTarget(far)
     light.sunFar.value=this.far.shadow.map.depthTexture
-    if(!this.half || !this.outdoors) return
+    if(!this.half) return
     const cover=[320,448,512,768][quality]
     this.cover.shadow.mapSize.setScalar(cover)
     this.cover.shadow.map=depthTarget(cover)
@@ -322,6 +351,7 @@ export class Sunlight {
         const low=job.layer<2*fine
         this.file.uniforms.sheet.value=this.sheets[low?'fine':'coarse'].texture
         this.file.uniforms.layer.value=low?job.layer:job.layer-2*fine
+        this.file.uniforms.layers.value=low?fine:coarse
         renderer.setRenderTarget(back,job.layer)
         this.quad.render(renderer)
       }
@@ -426,7 +456,7 @@ export class Sunlight {
     this.far.shadow.map=this.cover.shadow.map=null
     for(const target of [...Object.values(this.sheets??{}),...this.volumes??[]]) target.dispose()
     this.sheets=this.volumes=null
-    for(const name of ['sunNear','sunNearDepth','sunFar','skyMap']) light[name].value=null
+    light.skyMap.value=null
     light.skyReady.value=0
     light.sunShape.value.w=0
   }

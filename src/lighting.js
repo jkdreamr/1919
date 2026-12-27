@@ -123,7 +123,7 @@ const gather=`
     vec3 world=(eyeToWorld*vec4(at,1.)).xyz;
     vec3 facing=normalize(mat3(eyeToWorld)*normal);
     vec4 seen,low;
-    skyAround(world+facing*.34,seen,low);
+    skyAround(world+facing*skyReach,seen,low);
     vec3 sky=skyIrradiance(seen,low,facing)+lampFill;
     float toward=max(0.,dot(normal,sunDirection));
     float lit=0.;
@@ -218,7 +218,7 @@ const gather=`
     vec3 now=direct*contact+sky*open+missing*mix(.45,1.,open)+thrown*BOUNCED;
     vec3 ratio=now/(whole+missing+.0001);
     ratio=mix(ratio,vec3(1.),smoothstep(45.,90.,z));
-    gl_FragColor=vec4(clamp(ratio,0.,3.),z);
+    gl_FragColor=vec4(clamp(ratio,0.,1.8),z);
   }
 `
 
@@ -778,7 +778,7 @@ export function lighting(renderer,camera){
       const {x,y}=light.airShape.value
       const thick=index===2?1:x*2.2+.004
       uniforms.dust.value.set(thick,index===2?26:46,y,light.airBase.value)
-      uniforms.beamTint.value.copy(uniforms.sunLight.value).multiplyScalar(index===2?0:.2)
+      uniforms.beamTint.value.copy(uniforms.sunLight.value).multiplyScalar(index===2?0:.05)
       uniforms.rayPower.value=1
       if(index===2) uniforms.beamTint.value.set(.37,.56,.8).multiplyScalar(.6)
       lamplight(scene,.0011+x*.16)
