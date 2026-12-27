@@ -38,6 +38,16 @@ function separate(field,a,b){
   const amount=overlap*weightA/(weightA+weightB||1)
   let remaining=overlap
   if(amount>0) remaining-=shift(field,a,-nx,-nd,amount)
+  // Nobody shoves the player aside to get through. A man with no room for a
+  // step doesn't take it.
+  if(remaining>.0001 && !weightA && a.role==='player' && b.stood){
+    remaining-=shift(field,b,nx,nd,remaining)
+    if(remaining>.0001 && distance(a,b.stood)>distance(a,b)){
+      b.x=b.stood.x
+      b.d=b.stood.d
+      remaining=limit-distance(a,b)
+    }
+  }
   if(remaining>.0001){
     remaining-=shift(field,b,nx,nd,remaining)
     if(remaining>.0001) field.move(a,-nx*remaining,-nd*remaining)
@@ -95,6 +105,11 @@ export function spaceActors(game){
   }
   settle(game)
   for(const a of actors){
+    if(a!==game.p){
+      a.stood??={x:0,d:0}
+      a.stood.x=a.x
+      a.stood.d=a.d
+    }
     if(a.gaze) checkGaze(game,a)
     if(!a.side && !a.march && !a.seated) finishStride(a,game.clock)
   }
