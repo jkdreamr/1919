@@ -43,6 +43,9 @@ export function trailDistance(x,d){
 }
 // The floor under the crest was cleared for terraces. Keep that view open.
 export const cleared=(x,d)=>d>150 && d<232 && x>-15 && x<25 || Math.abs(x)<9 && d>92 && d<126
+// From the ropes to the two white stones beside the lane (mountainPlaces.js):
+// whoever has to pull at the right moment has to see it.
+const watched=[[[-7.8,127],[1.9,107.4]],[[-7.8,127],[2.3,116.4]]]
 function placeDistance(x,d){
   let best=Infinity
   for(const p of Object.values(places)) best=Math.min(best,Math.hypot(x-p.x,d-p.d))
@@ -229,7 +232,7 @@ export function mountains(){
   for(let d=bounds.start+1;d<bounds.end-1;d+=step) for(let x=-46;x<=46;x+=step){
     const u=x+(rng()-.5)*2.3,v=d+(rng()-.5)*2.3
     const chance=rng(),size=rng(),kind=rng(),yaw=rng()*Math.PI*2
-    if(chance>density(u,v) || !clear(u,v,.75,3.1) || !field.open(u,v,1.05)) continue
+    if(chance>density(u,v) || !clear(u,v,.75,3.1) || !field.open(u,v,1.05) || watched.some(line=>toSegment(u,v,...line)<1.2)) continue
     const high=groundHeight(u,v)
     const species=kind<.1?'birch':kind<(high>2.5?.24:.5)?'oak':'pine'
     const scale=(species==='pine'?.86:.78)+.42*size

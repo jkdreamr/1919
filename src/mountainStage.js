@@ -449,6 +449,7 @@ export class MountainStage{
     this.pebble.visible=!!game.log.stone
     this.pebble.position.set(cairn.x-.78,this.ground(cairn.x-1.3,cairn.d)+1.1,-cairn.d+.35)
     this.drawTakings(game)
+    for(const a of game.people) if((a.seated || a.lying || a.down) && !a.hidden && !a.path && distance(a,p)<24) this.field.scenery.press?.(a,a.seated?.6:1.25)
     const gran=tags.grandmother,puffing=game.phase.id==='search' && ['go','talk'].includes(now.step) && gran && distance(gran,p)<26
     this.ember.visible=!!puffing
     if(puffing){
