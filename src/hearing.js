@@ -423,13 +423,15 @@ export class Hearing {
 // A murmur needs people to come from. This is how many are standing about and
 // talking within earshot, 0 for a handful and 1 for a full street.
 export function throng(game){
-  if(game.panic!==undefined || game.fighting || game.pursuit>0) return 0
+  const {ops}=game
+  if(game.panic!==undefined || game.fighting || game.pursuit>0 || ops?.stealth || ops?.facts.hour==='night' || ops?.facts.night) return 0
   let n=0
   for(const list of [game.people,game.crowd,game.locals]) for(const a of list??[]){
     if(a.side || !(a.hp>0) || a.hidden || a.down || a.fright || a.afraid || a.captive) continue
     n+=clamp(1-(distance(a,game.p)-6)/26,0,1)
   }
-  return clamp((n-6)/22,0,1)
+  // A street goes quiet for whoever has something to say.
+  return clamp((n-10)/24,0,1)*(game.queue?.length?.4:1)
 }
 
 function partCentre(thing,i){
