@@ -312,6 +312,7 @@ const coats={
       if(hurry && ops.elapsed('column',dt)>75 && left.length<4) return leaveNow(ops)
       return false
     }
+    ops.aim(null,'','Get ready to leave','')
     if(game.queue.length) return false
     return leaveNow(ops)
   }

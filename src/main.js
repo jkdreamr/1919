@@ -748,7 +748,13 @@ function hudLabel(node,value){
 // Whoever in the squad the player is looking at, close enough to know him.
 function facedFriend(){
   const {p}=game
-  return game.people.find(a=>a.side>0 && a.hp && !a.hidden && !a.down && nameOf(game,a).en && distance(a,p)>1.6 && distance(a,p)<9 && Math.abs(Math.sin(bearing(p,a)-p.yaw))*distance(a,p)<.4 && Math.cos(bearing(p,a)-p.yaw)>0)
+  let first=null,range=9
+  // The nearest face in front of him is the one a name would be read on.
+  for(const a of game.people){
+    const far=distance(a,p),turn=bearing(p,a)-p.yaw
+    if(far<range && a.hp && !a.hidden && Math.cos(turn)>0 && Math.abs(Math.sin(turn))*far<.4) first=a,range=far
+  }
+  return range>1.6 && first?.side>0 && !first.down && nameOf(game,first).en?first:null
 }
 function showBearers(){
   const guides=$('guides')
