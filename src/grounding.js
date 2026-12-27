@@ -194,7 +194,8 @@ export function actorLight(obj,options,index){
           float enclosed=(1.-smoothstep(0.,1.05,height))*(.72-.28*dot(normal,up));
           outgoingLight-=.52*enclosed*(reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular);
           float grazing=1.-saturate(dot(normal,eye));
-          float edge=grazing*grazing*sqrt(grazing);
+          // Samples just past the outline of a face would each catch the full rim, as dots.
+          float edge=grazing*grazing*sqrt(grazing)*smoothstep(0.,.12,dot(normal,eye));
           outgoingLight+=1.05*edge*smoothstep(-.2,.7,dot(normal,up))*reflectedLight.indirectDiffuse;
           #if NUM_DIR_LIGHTS>0
             vec3 toSun=directionalLights[0].direction;

@@ -119,7 +119,9 @@ export function groundMaterial({index,quality,textures,wetness,ripple,evening,sc
       float eyeDistance=length(vViewPosition);
       vec2 dx=dFdx(metres)*.5,dy=dFdy(metres)*.5;
       ${roadLayout(index,spacing)}
-      vec2 warp=(broad.gb-.5)*.4;
+      // Bent only by the widest swells of the noise. Its fine grain smears a
+      // scan into marbled paper, which shows worst on snow.
+      vec2 warp=(textureLod(weathering,metres*.039,5.).gb-.5)*.4;
       float close=1.-smoothstep(1.6,6.,eyeDistance);
       float scree=smoothstep(.5,.78,.62*patchy.b+.3*broad.b+.5*grit.r+.24*berm)*(.35+.65*smoothstep(.3,1.3,width))*(1.-.7*rut);
       vec4 lift=vec4(-9.);
