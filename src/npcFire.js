@@ -13,7 +13,12 @@ export function trackContact(game,a,b){
   const y=height+ground(game.field,b)
   const t=game.clock
   if(!prev || prev.actor!==b || t-prev.t>.65){
-    m.track={actor:b,t,x:b.x,d:b.d,y,vx:0,vd:0,vy:0,since:t,bead:m.expecting?.3:0}
+    // The rifle still lies on the spot where he was, and the others have
+    // called it out. Whoever comes up again in the same place comes up into
+    // the sights. Whoever has moved a few steps starts afresh.
+    const known=bead=>bead?.actor===b && t-bead.t<9?bead.amount*clamp(1.9-distance(b,bead),0,1):0
+    const kept=Math.max(known(m.bead),.8*known(m.unit?.bead))
+    m.track={actor:b,t,x:b.x,d:b.d,y,vx:0,vd:0,vy:0,since:t,calm:t-1.4*kept,bead:kept}
     return
   }
   const dt=t-prev.t
@@ -30,6 +35,9 @@ export function trackContact(game,a,b){
   const still=1-clamp((pace-.5)/2.2,0,1)
   const settle=still>.4?still*dt/m.skill.bead:-dt*1.6
   prev.bead=clamp(prev.bead+settle*(b===game.p?1-.45*b.crouch:1-.45*(b.duck||0)),0,1)
+  m.bead={actor:b,t,x:b.x,d:b.d,amount:prev.bead}
+  const {unit}=m
+  if(unit && (!unit.bead || unit.bead.amount<=prev.bead || t-unit.bead.t>1.5 || distance(unit.bead,b)>1.2)) unit.bead=m.bead
 }
 
 export function leadTime(m,clock,range){
@@ -51,7 +59,7 @@ function aim(game,a,sight,range,calibration){
   const lagD=track.d-b.d+track.vd*lead
   const lagY=track.y-elevation-(b===game.p?b.y-.17:1.23-chestDrop(b))+track.vy*lead
   const lateral=clamp(lagX*dx+lagD*dd,-1.8,1.8)
-  const settling=clamp(1-(game.clock-track.since)/1.4,0,1)
+  const settling=clamp(1-(game.clock-track.calm)/1.4,0,1)
   const traverse=Math.abs(track.vx*dx+track.vd*dd)
   const shake=1+settling*.42+traverse*.08+m.pressure*(game.covering && a.side<0?1.65:1.05)
   // Angular error grows with range. Two independent triangular errors
@@ -127,6 +135,13 @@ function suppress(game,b,amount){
   b.mind.stepAt=game.clock
 }
 
+// Nobody has fired at him for a while. Let him hear it before he feels it.
+function announce(game){
+  const {clock}=game
+  if(clock-(game.aimedAtPlayer??-99)>9) Object.assign(game,{warnings:game.difficulty==='veteran'?1:2,warnUntil:clock+4})
+  game.aimedAtPlayer=clock
+}
+
 // Rounds at a place, to keep somebody down there. Whoever has left it is
 // safe, and whoever walks back into it is not.
 function fireAt(game,a,spot){
@@ -139,6 +154,11 @@ function fireAt(game,a,spot){
   const shot=trace(game,a,line)
   if(shot.hit && shot.hit.side!==-a.side) return
   a.shotTarget=spot
+  if(distance(game.p,spot)<2.5){
+    // It cracks past just the same, so it counts as fair warning.
+    announce(game)
+    if(game.warnings && !--game.warnings) game.warnUntil=0
+  }
   discharge(game,a,line,shot)
 }
 
@@ -154,12 +174,10 @@ export function fireRifle(game,a,calibration){
     m.stepAt=clock
     return
   }
-  // Nobody has fired at him for a while. Let him hear it before he feels it.
-  if(b===p && a.side<0 && clock-(game.aimedAtPlayer??-99)>9) Object.assign(game,{warnings:2,warnUntil:clock+4})
+  if(b===p && a.side<0) announce(game)
   const line=aim(game,a,sight,range,calibration)
   const shot=trace(game,a,line)
   const {hit}=shot
-  if(b===p) game.aimedAtPlayer=clock
   if(hit && hit.side!==-a.side){
     // A crossing civilian or squadmate blocks the actual barrel line.
     m.blockedUntil=clock+.42
