@@ -52,7 +52,7 @@ const s=await open({url:option('url','http://localhost:5173/'),width,height,seed
   storage:isNaN(index)?{}:{save,checkpoint:save},settings:{quality:Math.min(2,quality),ultra:quality===3,scale:1,difficulty:'resistance'}})
 const shots=[]
 try{
-  for(const button of {raid:['fronts','raid','launchRaid'],road:['new']}[index]??['continue']) await s.click(button)
+  for(const button of {raid:['fronts','raid','launchRaid'],road:['new']}[index]??(/^f\d$/.test(index)?['fronts','deploy'+index[1]]:['continue'])) await s.click(button)
   await s.ready()
   // The crowd along the march moves as it is drawn, so walk it on in the dark, and
   // let smoke and dust grow old.
@@ -148,6 +148,8 @@ try{
         if(mode==='play') break
         if(mode==='dead') await s.click('continue')
       }
+      // The game has forgotten which keys are down, so press them afresh.
+      await s.page.evaluate(()=>window.play.hold())
       continue
     }
     if(from===null && info.event===option('from')) from=time,next=at?at.shift():1
