@@ -178,6 +178,12 @@ function hands(g,b,o){
     done=true
   }
   if(event==='asked' && o.answer===false) plan.go=at(.2,16),done=a?.id==='answer'
+  if(a?.id==='knock'){
+    // Short, long, short, and then listen.
+    const n=ops.taps?.length??0
+    if(n<3 && now-(ops.taps?.at(-1)??-9)>(n===1?.3:.8)) plan.tap='KeyE'
+    done=true
+  }
   if(event==='gate' && facts.turns===2){
     // The far end is just over the gate. Pushing it through is the first thing one tries.
     const far=o.wrong && !me.far
