@@ -152,7 +152,7 @@ const ford={
       for(const unit of ['road','fields','mill','last']) ops.breakOff(unit,point(unit==='fields'?46:unit==='mill'?-46:0,unit==='road'||unit==='last'?58:104))
       for(const [name,x] of Object.entries(landed)) if(ops.who(name)?.hp && !ops.who(name).downed && ops.who(name).d<150){
         ops.release(ops.who(name))
-        walk(ops,name,[[0,141],[0,159],[x,167]],3,{errand:true,pose:null})
+        walk(ops,name,[[0,141],[0,159],[x,167]],3,{errand:true,pose:null,brave:false})
       }
       ops.save()
     }
@@ -506,7 +506,7 @@ const count={
     facts.hour='dusk'
     facts.counted=[]
     gone(ops)
-    for(const id of Object.keys(parties)) for(const a of members(ops,id)) a.brave=false
+    for(const a of [...Object.keys(parties).flatMap(id=>members(ops,id)),ops.who('okbun')]) if(a) a.brave=false
     for(const a of ops.people) if(a.side<0 && a.hp) Object.assign(a,{hidden:true,fled:true,side:0,post:true,path:null})
     for(const name of [...roll(ops),'namil','deokjae','mansu','scout',...riflemen]) ashore(ops,name)
     ops.prop('bundle','sack',camp.granny.at[0],camp.granny.at[1],{y:.02})
