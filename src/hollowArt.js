@@ -44,7 +44,7 @@ acts.cradle={play(s,t,{hip}){
   s.grip=[.45,.45]
 }}
 
-// One leaf of a lattice door with paper on the inside, hinged at 0.
+// One leaf of a sliding lattice door with paper on the inside.
 const leafWide=.84,leafHigh=2.2
 function leafParts(){
   const out=[],w=leafWide,h=leafHigh
@@ -119,6 +119,7 @@ export class HollowArt{
     face.position.set(0,.035,-.2)
     this.baby.add(face)
     this.clockBox=this.mesh(clockParts())
+    this.clockBox.scale.setScalar(.84)
     this.jar=propMesh({kind:'jar'})
     this.hole=new T.Mesh(new T.CircleGeometry(.36,22).rotateX(-PI/2),new T.MeshLambertMaterial({color:0x1d1611}))
     this.heap=this.mesh([[.55,.05,.3,.6,.16,.5,0x5d4632,.4],[.62,.12,.2,.35,.12,.3,0x6a5039,1],[-.5,.04,.34,.4,.12,.4,0x5d4632,.8]],hollow.jar)
@@ -158,11 +159,12 @@ export class HollowArt{
       const group=new T.Group(),frame=new T.Mesh(this.leaf,this.wood),skin=new T.Mesh(this.sheet,this.paper)
       frame.castShadow=skin.castShadow=frame.receiveShadow=true
       group.add(frame,skin)
-      group.position.set(x-side*.06,.04,-(d+end*leafWide))
+      group.position.set(x+side*.18,.04,-(d+end*leafWide))
+      group.rotation.y=end>0?PI:0
       this.root.add(group)
       return {group,end}
     })
-    return {id,side,leaves,open:0}
+    return {id,d,leaves,open:0}
   }
   // One window behind which a lamp is lit, one with a hole in it.
   panes(){
@@ -229,7 +231,7 @@ export class HollowArt{
     this.count=36
     const lights=new T.BufferGeometry()
     for(const name of ['position','color']) lights.setAttribute(name,new T.BufferAttribute(new Float32Array(this.count*3),3).setUsage(T.DynamicDrawUsage))
-    this.lights=new T.Points(lights,new T.PointsMaterial({map:this.tex.glow,size:6.4,vertexColors:true,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}))
+    this.lights=new T.Points(lights,new T.PointsMaterial({map:this.tex.glow,size:3.3,vertexColors:true,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}))
     this.lights.renderOrder=-8
     this.hill.frustumCulled=this.lights.frustumCulled=false
     this.far=new T.Group()
@@ -265,8 +267,8 @@ export class HollowArt{
       const thing=ops.thing(door.id)
       door.open=ease(door.open,Number(!thing || ['open','broken'].includes(thing.state)),dt,4.4)
       for(const {group,end} of door.leaves){
-        // They swing out over the step and stop against the wall.
-        group.rotation.y=(end>0?PI:0)+end*door.side*door.open*2.05
+        // They run in a groove behind the wall, out of everybody's way.
+        group.position.z=-(door.d+end*leafWide*(1+.96*door.open))
         // One leaf of hers has gone with her.
         group.visible=!(door.id==='birthDoor' && facts.offDoor && end>0)
       }
@@ -294,8 +296,8 @@ export class HollowArt{
       this.clockBox.rotation.y=-PI/2
     }else if(this.clockBox.visible){
       // On his back when his hands are full.
-      const reach=full?-.25:.4,s=sin(groom.yaw),c=cos(groom.yaw)
-      this.clockBox.position.set(groom.x+reach*s,field.ground(groom)+(full?1.02:.94),-(groom.d+reach*c))
+      const reach=full?-.25:.34,s=sin(groom.yaw),c=cos(groom.yaw)
+      this.clockBox.position.set(groom.x+reach*s,field.ground(groom)+(full?1.02:.8),-(groom.d+reach*c))
       this.clockBox.rotation.y=(full?0:PI)-groom.yaw
     }
     // A lid in the straw, then a shoulder, then forty years of weight.
@@ -409,7 +411,7 @@ export class HollowArt{
     // Walking lamps bob and swing. When they stop to listen, all of it stops.
     this.gait=ease(this.gait??1,Number(!(r.hush>0)),dt,9)
     this.walked=(this.walked??0)+(still?0:dt*this.gait)
-    const many=13+Math.round(min(1,r.u*1.25)*18),head=.12+.88*r.u,length=.1+.3*r.u,reach=192
+    const many=13+Math.round(min(1,r.u*1.25)*18),head=.12+.88*r.u,length=.2+.36*r.u,reach=192
     for(let i=0;i<this.count;i++){
       const s=head-i/many*length,az=-.34+s*.58+.004*sin(i*5.3)
       // Along the crest at first, then down this side of it.
