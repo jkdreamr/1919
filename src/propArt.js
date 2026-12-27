@@ -114,6 +114,12 @@ const small={
     }
     return parts
   },
+  // The crust of a winter road has gone in, and there is black water under it.
+  hole:()=>[[0,.008,0,1.75,.016,0,0x55616a,0,0,0,11],[.08,.014,-.05,1.25,.014,0,0x262f36,0,0,0,9],
+    [-.72,.05,.3,.5,.05,.34,0xc3cdd2,.6,.25],[.68,.04,-.38,.44,.05,.3,0xb9c5cb,1.2,0,.3],[.12,.05,.74,.6,.05,.28,0xc8d1d5,-.4,.3],[-.3,.04,-.74,.4,.05,.26,0xbcc7cc,.2,-.3]],
+  lid:()=>[[0,.012,0,.72,.024,0,0x6a4a31,0,0,0,18],[0,.03,0,.6,.02,0,0x7d5a3c,0,0,0,18],[0,.065,0,.2,.05,.05,0x55382a]],
+  // Snow thrown up along a wall, as high as a man sitting down.
+  bank:()=>[[0,.2,0,.8,.5,2.3,0xc9d3dc,.05],[.02,.42,-.35,.58,.32,1.2,0xd8e0e6,.2,.06],[-.03,.4,.55,.55,.34,.95,0xd3dce3,-.15,-.05]],
   runner:()=>[-2.1,-.7,.7,2.1].flatMap((d,i)=>print(i%2?.12:-.12,d,.09,.25,i%2?.1:-.1)),
   hobble:()=>[-1.5,-.5,.5,1.5].flatMap((d,i)=>[...print(.1,d,.09,.25,.12),[-.16,.006,d+.3,.07,.012,.62,mark,.05*i]]),
   boots:()=>[-.95,-.32,.34,.97].flatMap((x,k)=>[-1.6,-.5,.6,1.7].flatMap((d,i)=>print(x+(i%2?.12:-.12),d+.23*k,.115,.3,i%2?.09:-.09,true))),
@@ -208,7 +214,7 @@ export class PropArt {
         if(!kept && !this.shared.has(it.look)) this.shared.set(it.look,small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
         const mesh=kept?propMesh({kind:it.look,...it.spec})??new T.Group():new T.Mesh(this.shared.get(it.look),this.wood)
         mesh.rotation.order='YXZ'
-        if(!kept) mesh.castShadow=!['runner','hobble','boots','fall','paper','mat'].includes(it.look)
+        if(!kept) mesh.castShadow=!['runner','hobble','boots','fall','paper','mat','hole'].includes(it.look)
         mesh.receiveShadow=true
         this.scene.add(mesh)
         item={mesh,look:it.look}

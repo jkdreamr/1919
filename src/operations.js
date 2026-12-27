@@ -388,7 +388,8 @@ export class Operations {
       }
     }
     if(this.riding) Object.assign(p,this.cart.beside(...this.riding))
-    const target=this.riding?this.armed?.34:-.1:seat?(seat.eye??1.05)-1.57:this.flat?-.6:0
+    // `perch` is how high he sits on what is carrying him.
+    const target=this.riding?this.armed?.34:this.perch??-.1:seat?(seat.eye??1.05)-1.57:this.flat?-.6:0
     this.lift=(this.lift??target)+(target-(this.lift??target))*(1-Math.exp(-dt*5))
     if(Math.abs(this.lift)>.004) p.y+=this.lift
   }

@@ -6,7 +6,7 @@ const cell=.25,key=(i,j)=>(j+4096)*8192+i+4096
 const never=new Set(['shade','furrow','gravel','cobble','rock','crop','reed','granite','straw'])
 const roofs=new Set(['tile','thatch','tent','awning','shortAwning','campCanvas'])
 // How much room a thing on the ground takes, by what it is.
-const room={mat:1.15,table:.75,cauldron:.75,press:.85,heap:.8,tub:.6,board:.55,stack:.6,sack:.5,rifles:.7,fall:.6}
+const room={mat:1.15,table:.75,cauldron:.75,press:.85,heap:.8,tub:.6,board:.55,stack:.6,sack:.5,rifles:.7,fall:.6,hole:.85}
 
 export class Clearings {
   constructor(){
