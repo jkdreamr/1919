@@ -106,7 +106,7 @@ export const crossingPhases=[
     action(g){
       const {step}=g.now
       if(step==='lift' && !g.queue.length && g.beside(g.tags.giTae,2.3)) return {title:'Give him your shoulder',lift:true}
-      if(step==='count' && g.at([-23,169.4],3)) return {title:'Count them',time:2.6,count:true}
+      if(step==='count' && g.at([-23,169.4],3)) return {title:'Count them',time:2.6,hands:'lay',count:true}
       if(step==='letter' && !g.queue.length && g.beside(g.tags.namIl,2.8)) return {title:'Put his letter inside your jacket',time:1.4,letter:true}
     },
     use(g,{lift,count,letter}){
@@ -256,7 +256,7 @@ export const crossingPhases=[
     },
     action(g){
       const {step}=g.now,{timbers,gap}=g.things
-      if((step==='picket'||step==='timbers') && timbers.state==='whole' && byGate(g.p,3.4)) return beams(g)>1?{title:'Heave it over the side',time:2.4,timber:true}:{title:'Pull with Dong-wook',time:3.2,timber:true,both:true}
+      if((step==='picket'||step==='timbers') && timbers.state==='whole' && byGate(g.p,3.4)) return beams(g)>1?{title:'Heave it over the side',time:2.4,timber:true}:{title:'Pull with Dong-wook',time:3.2,hands:'pull',timber:true,both:true}
       if(step==='drop' && gap.state!=='whole' && allOver(g) && g.at([39.8,226.6],2.6)) return {title:'Knock out the wedge',time:2,wedge:true}
     },
     working(g,part,{both}){

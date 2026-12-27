@@ -218,10 +218,10 @@ const bind={
     ops.aim(a,name,'Bandage '+name+'’s arm','')
     // They make the plans over his head while he winds.
     if(turns<2){
-      if(ops.offer('wind'+turns,a,turns?'And round again':'Wind it round',{time:3.8,reach:2.2,height:.6,kneel:.6})) facts.turns=turns+1
+      if(ops.offer('wind'+turns,a,turns?'And round again':'Wind it round',{time:3.8,reach:2.2,height:.6,kneel:.6,hands:'aid'})) facts.turns=turns+1
       return false
     }
-    if(!facts.tied && game.queue.length<2 && ops.offer('tie',a,'Pull the knot toward him',{time:1.3,reach:2.2,height:.6,kneel:.6})){
+    if(!facts.tied && game.queue.length<2 && ops.offer('tie',a,'Pull the knot toward him',{time:1.3,reach:2.2,height:.6,kneel:.6,hands:'tie'})){
       facts.tied=1
       a.wound=0
       a.bandaged=true
@@ -311,7 +311,7 @@ const supper={
     // He looks for one more. There isn't one.
     if(!facts.scraped){
       ops.aim(pot,'Pot','Fill one for yourself','')
-      if(ops.offer('scrape',pot,'Scrape out the pot',{time:1.6,reach:2.2,height:.8})){
+      if(ops.offer('scrape',pot,'Scrape out the pot',{time:1.6,reach:2.2,height:.8,hands:'ladle'})){
         facts.scraped=1
         game.emit('bowl',pot)
       }

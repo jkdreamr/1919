@@ -1,3 +1,4 @@
+import {workFor} from './handWork.js'
 import {farewellSide,kneelBeside} from './coat.js'
 import {Chapter} from './mission.js'
 import {arrive,inView} from './arrivals.js'
@@ -437,6 +438,7 @@ export class Mountains extends Chapter {
     if(this.veiled || this.locked) return
     const own=this.phase.action?.(this)
     if(own) own.id=this.phase.id+':'+own.title
+    if(own?.time) own.hands??=workFor(own.title)
     if(own || this.quiet || this.phase.calm) return own
     const {p}=this
     const hurt=['lee','giTae','sunDal','chilBok','lookout','haeSu','namIl','mentor',...riflemen].find(tag=>this.tags[tag]?.downed && this.beside(this.tags[tag],2))
