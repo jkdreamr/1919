@@ -1,7 +1,7 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {by,play} from './cues.js'
 import {town} from './marketTown.js'
-import {C,D,G,J,M,O,S,T,W} from './noodleGuests.js'
+import {C,D,G,J,M,O,S,T} from './noodleGuests.js'
 import {engage,face,goes,has,quiet,speaking,stallUp,there,wait} from './noodleCast.js'
 import {form,marks} from './noodleForm.js'
 
@@ -58,7 +58,7 @@ export const pencil={
         [D('어? 어어! 그거 네 거 아니야! 그거 고추 들어간―','Hey? Hey! That’s not yours! That one’s got chili in―')],
         ()=>{game.emit('pottery',point(2,41))},
         1.1,
-        [W('소! 고추!','Ox! Chili!')],
+        .8,
         ()=>{game.emit('splinter',point(12,46));game.emit('slam',point(3,42))},
         [M('牛だ!牛が中庭に入った!','The ox! There’s an ox in the yard!')],
         ()=>{
@@ -254,7 +254,7 @@ export const out={
 }
 function byPlank(ops,dt){
   const {facts,game}=ops,jeom=ops.who('jeom')
-  if(ops.p.d>43 && quiet(ops)) ops.once('here',[G('아저씨! 여기요!','Mister! Over here!'),G('여기 판자 하나 가짜예요.','One of these boards is a fake.')])
+  if(ops.p.d>43 && quiet(ops)) ops.once('here',[G('아저씨! 여기 판자 하나 빠져요!','Mister! One of these boards comes off!')])
   ops.aim(plank,ops.said('here')?'Loose board':'','Get out of the yard',ops.said('here')?'':'Keep the washing between you and them')
   if(!facts.plank){
     if(!ops.offer('plank',plank,'Push the board',{reach:2,front:.2,height:1})) return false
@@ -398,7 +398,7 @@ export const hill={
         [D('십사 전.','Fourteen jeon.')],
         1.8,
         [J('…하루 종일 해서?','…For the whole day?'),D('십사 전이 어디야. 나는 평생 십사 전 벌어 본 적이 없어.','Fourteen! I’ve never made fourteen jeon in my life.')],
-        [S('짚신은 다 팔았다. 육십 전.','I sold all my shoes. Sixty jeon.'),D('아저씨는 빠지세요.','You stay out of this.')],
+        1.6,
         [D('일곱은 네 거. 일곱은 내 거.','Seven for you. Seven for me.')],
         ()=>{game.emit('coin',pile)}
       ])){

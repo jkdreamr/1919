@@ -197,7 +197,7 @@ export const actNoodles=choices=>`(g,b)=>{
   if(event==='pencil'){
     if(facts.officeBowl===1){
       plan.go=p.d>41?{x:9.3,d:40.6}:p.d>39.7&&p.x>8.6?{x:8.2,d:39.9}:p.d>38.4?{x:8.2,d:37.6}:{x:6.9,d:34.4}
-      plan.near=.5
+      plan.near=.3
       plan.face=p.d<36?{x:6.15,d:33.2,y:.8}:plan.go
       if(a?.id==='serve') press()
       return false

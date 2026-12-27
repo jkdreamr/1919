@@ -120,7 +120,7 @@ export const cart={
       if(there(ops,'keeper')) wait(ops,'keeper',1.42,-14.6,-2.6,{pose:(facts.cue?.gate??0)>=3?'tend':null})
       ops.aim(barrow,'The cart','Push the wheel over the sill','')
       play(ops,'gate',dt,[
-        [K('站住。什么东西?','Stop. What’s all this?'),D('국수요. 국숫집이에요.','Noodles, sir. We’re a noodle shop.')],
+        [K('站住。什么东西?','Stop. What’s all this?')],
         [K('口袋里是什么?','What’s in the sack?')],
         ()=>{game.emit('cloth',sack)},
         [D('밀가루요. …밑바닥까지 다 밀가루예요.','Flour. …All the way down, just flour.')],
@@ -446,11 +446,11 @@ function children(ops,dt){
     see(ops,kitchen.place('board'),'Get the next pot ready','')
     if(!facts.called){
       facts.called=1
-      for(const [id,u] of [['jeom',0],['bau',-.8]]) engage(ops,id),goes(ops,id,[...past(at(ops),ops.who(id),[spot.x,spot.d+1.2]),[spot.x+u,spot.d+1.2],[spot.x+u*.7,spot.d+u*-.1]],2.4)
+      for(const [id,u] of [['jeom',0],['bau',.4]]) engage(ops,id),goes(ops,id,[...past(at(ops),ops.who(id),[spot.x,spot.d+1.2]),[spot.x+u,spot.d+1.2],[spot.x+u*.7,spot.d+u*-.1]],2.4)
     }
     kitchen.work(dt,{chores:true})
     if(there(ops,'jeom')) wait(ops,'jeom',spot.x,spot.d)
-    if(there(ops,'bau')) wait(ops,'bau',spot.x-.5,spot.d+.15)
+    if(there(ops,'bau')) wait(ops,'bau',Math.min(4.3,spot.x+.5),spot.d+.3)
     if(!quiet(ops) || !there(ops,'jeom')) return false
     facts.asked=1
     ops.talk([G('냄새는 얼마예요?','How much is it just to smell?'),D('냄새는 공짜지.','The smell’s free.'),G('그럼 여기 서 있어도 돼요?','Then can we stand here and smell it?')])
