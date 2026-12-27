@@ -66,7 +66,8 @@ function aim(game,a,sight,range,calibration){
   // Angular error grows with range. Two independent triangular errors
   // form a continuous group around the sight, including on partial cover.
   let deviation=(.36+.059*range)*shake*skill.spread*m.nerve/calibration
-  if(b===game.p) deviation*=1.2-skill.steady*track.bead
+  // In the dark they aim at the lamp, and he holds it well away from himself.
+  if(b===game.p) deviation*=(1.2-skill.steady*track.bead)*(game.held==='lantern'?1.8:1)
   // Between soldiers and fighters it is the same rifle in the same hands,
   // whichever side he is on. Being told whom to shoot steadies anybody.
   // A rifle resting on a wall or a rock shoots straighter than one held up on
@@ -207,6 +208,7 @@ function discharge(game,a,line,shot){
   a.shotAt=clock
   a.shotOrigin=point(a.x,a.d)
   const hostile=a.side<0
+  ;(game.gunfire??={})[hostile?-1:1]={x:a.x,d:a.d,at:clock}
   a.cooldown=(1.2+m.roll()*1.05)*m.skill.cycle
   if(!hostile && game.covering) a.cooldown=.78*m.tempo+.32
   if(hostile){

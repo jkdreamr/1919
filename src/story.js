@@ -51,7 +51,7 @@ export const chapters=[
     name:'When the World Was Still Ours',part:'Prologue',date:'March 1919  ·  The day before market day',
     stakes:'Japanese surveyors are measuring your family’s field. You and your sister have pulled up five of their six stakes.',
     context:'Japan annexed Korea in 1910. The colonial government placed restrictions on assembly, speech and the press.',
-    start:[44.1,36.6,-1.84,-.4],
+    start:[39.75,41.4,1.2,-.24],
     intro:['Eun-ji|마지막 하나! 빨리!|Last one! Hurry!'],
     steps:[
       live('Pull up the last stake','stakes'),

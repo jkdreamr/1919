@@ -91,11 +91,6 @@ export function printShop(field,art,burnt=false){
 export function places(field,art,index){
   if(index===0){
     schoolhouse(field,art)
-    // The Hans' far field, young barley as far as the first stake.
-    if(art) for(let row=0;row<13;row++){
-      const x=32.4+row*1.72
-      for(const d of [30.5,43.3]) art.shape('box',x,.03,d,1.5,.07,12.6,row%2?0x8a6c3a:0x94753f),art.crop(x,d)
-    }
     // Eun-ji's writing desk, by the window.
     lowTable(field,art,desk.x,desk.d,.86,.58,.31,0x7d4c30)
   }

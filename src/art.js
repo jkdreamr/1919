@@ -1059,14 +1059,39 @@ export function textureSet(){
 }
 // Raised planting beds taper back into soil at the sides and ends.
 function furrow(quality){
-  const g=new T.PlaneGeometry(1,1,4,quality>=2?10:5).rotateX(-Math.PI/2)
+  // Two drills to a bed, with a shallow channel between them, and nothing dead
+  // straight: a man and an ox made this.
+  const long=[12,48,110,150][quality]
+  const g=new T.PlaneGeometry(1,1,quality>=2?12:8,long).rotateX(-Math.PI/2)
   const pos=g.attributes.position
   const rng=random(823)
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i),z=pos.getZ(i)
-    const side=1-Math.abs(2*x)**4
-    const end=1-Math.abs(2*z)**16
-    pos.setXYZ(i,x*1.15+rng()*.041-.02,side*end*(1.05+rng()*.14)-.65,z*1.04)
+    const side=1-Math.abs(2*x)**3.2
+    const end=1-Math.abs(2*z)**24
+    const drill=.72+.28*Math.cos(2*Math.PI*(2*x-.5))
+    const wander=.05*Math.sin(z*31)+.028*Math.sin(z*73+1)
+    const clod=.62+.3*rng()+.2*Math.sin(z*97+x*11)*Math.sin(x*17-z*41)
+    pos.setXYZ(i,x*1.18+wander*side+rng()*.03-.015,side*end*(.62*drill+.62*clod)-.65,z*1.04)
+  }
+  g.computeVertexNormals()
+  return g
+}
+
+// A stack of last year's straw: sheaves laid round in courses, a cap of long
+// straw tied at the top, and nothing quite round.
+function rick(quality){
+  const profile=[[.37,-.5],[.43,-.42],[.45,-.3],[.42,-.285],[.475,-.17],[.49,-.05],[.455,-.035],[.5,.05],[.53,.075],[.47,.13],[.375,.24],[.26,.35],[.13,.44],[.055,.47],[.075,.5],[0,.52]]
+  const g=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),quality>1?26:14)
+  const pos=g.attributes.position,uv=g.attributes.uv,rng=random(517)
+  const rough=Array.from({length:pos.count},()=>rng())
+  const across=profile.length,rows=pos.count/across
+  for(let i=0;i<pos.count;i++){
+    // The seam is one line of straw, whichever end it is counted from.
+    const ring=Math.floor(i/across)%(rows-1),step=i%across,angle=ring/(rows-1)*Math.PI*2
+    const lump=1+.05*Math.sin(angle*3+step*.4)+.035*Math.sin(angle*7+1.3)+.07*(rough[ring*across+step]-.5)
+    pos.setXYZ(i,pos.getX(i)*lump+.03*(pos.getY(i)+.5),pos.getY(i)+(step>8?0:.02*Math.sin(angle*5+step)),pos.getZ(i)*lump)
+    uv.setXY(i,uv.getX(i)*5,uv.getY(i)*2.6)
   }
   g.computeVertexNormals()
   return g
@@ -1316,16 +1341,10 @@ export class Art {
     tint.multiplyScalar(.65+.39*spread)
     for(const amount of [.19,.26,.85,.69,1.23]) colors.push(tint.r*amount,tint.g*amount,tint.b*amount)
   }
-  crop(x,d,burnt){
+  // What a fire leaves of a bed of barley.
+  crop(x,d){
     const from=this.grass.indices.length
-    for(let i=0;i<360;i++){
-      let offset=this.rng()*1.55-.775
-      if(!burnt && Math.abs(x)===4){
-        const side=Math.sign(x)
-        offset=side*(offset<.22 ? -.17+.51*(offset-.22) : .62+.43*(offset-.22))
-      }
-      this.blade(x+offset,d+this.rng()*12-6,(.25+this.rng()*.32)*(burnt?.23:1),true)
-    }
+    for(let i=0;i<360;i++) this.blade(x+this.rng()*1.55-.775,d+this.rng()*12-6,(.25+this.rng()*.32)*.23,true)
     this.grass.wild.push([from,this.grass.indices.length])
   }
   fallen(x,d,size,bloom,rng){
@@ -1611,7 +1630,7 @@ export class Art {
       foundation:new T.BoxGeometry(),awning:awning(),shortAwning:awning(true),
       pottery:turn(potProfile,this.quality>1?28:this.quality?18:12),basket:turn(trayProfile,12),
       box:new T.BoxGeometry(),pole:new T.CylinderGeometry(.5,.47,1,this.quality>1?11:8),
-      cone:new T.ConeGeometry(.5,1,8),rock:new T.IcosahedronGeometry(.5),fruit:new T.SphereGeometry(.5,6,4),
+      cone:new T.ConeGeometry(.5,1,8),rick:rick(this.quality),rock:new T.IcosahedronGeometry(.5),fruit:new T.SphereGeometry(.5,6,4),
       litter:new T.OctahedronGeometry(.5),shade:new T.PlaneGeometry(),
       furrow:furrow(this.quality),gravel:gravel(this.quality>1?this.quality:0),water:new T.BoxGeometry(),linen:hangingCloth(),
       ...trees,
@@ -1687,6 +1706,16 @@ export class Art {
         #include <uv_vertex>
         vec3 point=(instanceMatrix*vec4(position,1.)).xyz;
         vMapUv=vec2(point.x,-point.z)*.52;
+        crest=clamp(position.y+.65,0.,1.2);
+        spot=point.xz;
+      `)
+      shader.vertexShader='varying float crest;\nvarying vec2 spot;\n'+shader.vertexShader
+      // Dry and pale on the crests, damp and dark in the channels.
+      shader.fragmentShader='varying float crest;\nvarying vec2 spot;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        vec3 far=texture2D(map,vMapUv*.31+.37).rgb;
+        diffuseColor.rgb*=(.5+.62*smoothstep(.1,1.05,crest))*(.62+1.9*far.g);
+        diffuseColor.rgb*=.9+.13*sin(spot.x*.9+spot.y*.23)*sin(spot.y*.61-spot.x*.17);
       `)
     }
     const water=new T.MeshPhongMaterial({map:this.tex.dirt,specular:0xa7becd,shininess:12})
@@ -2001,6 +2030,7 @@ export class Art {
       }
       return trim
     }
+    const straws=new T.MeshLambertMaterial({map:this.tex.straw,normalMap:this.tex.straw.userData?.relief??null,side:T.DoubleSide})
     const surfaces={
       coverGranite:granite,
       pan:edge(this.tex.giwa),stalk:edge(this.tex.straw),lantern,
@@ -2008,7 +2038,7 @@ export class Art {
       porcelain,bottle:porcelain,broth,scallion:bowl,kimchi,rice,quilt,lid:pottery,
       paint,pane,fruit,pottery,basket,foundation,awning:awningCloth,shortAwning:awningCloth,window:paper,brick,tile,thatch,
       blossom,oldBlossom:blossom,oldPine:pine,oldPineBark:pineBark,willow,pole:poleMaterial(finish),willowBark:bark,
-      shade,furrow:bed,gravel:chips,water,linen:fabric,leaves,pine,bowl,bark,pineBark,oldBark:bark,oldLeaves:leaves,timber,plaster,granite,cobble:granite
+      shade,furrow:bed,rick:straws,gravel:chips,water,linen:fabric,leaves,pine,bowl,bark,pineBark,oldBark:bark,oldLeaves:leaves,timber,plaster,granite,cobble:granite
     }
     if(this.index===4){
       campFinishes(geometries,surfaces,this.tex)

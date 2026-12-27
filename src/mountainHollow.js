@@ -28,10 +28,22 @@ export const elders=(g,x,d,props={},boy={})=>{
   g.person('grandmother','woman',x,d,0,{seed:known?191:226,activity:'halmoni',...props})
   g.person('dol','child',x+1,d+1.4,0,{seed:204,activity:'boy',watch:true,...boy})
 }
-// Places an old woman might sit down where nobody would look twice.
 // The last of the pines, with the whole width of the draw in front of it.
 const edge=point(-12.4,99.4)
+// How long the officer's questions take, and how long the last man then stands
+// where he is. Together that is the time there is to cross behind them.
+const asks=12,stays=12
+// Places an old woman might sit down where nobody would look twice.
 const nooks=[point(-9.2,105.2),point(9,101.8),point(6.2,115.2)]
+// The bowls lie beside her for whoever comes, whichever side he comes from,
+// and never behind her back.
+export const bundleOf=({now,tags:{grandmother:a}})=>point(a.x+(now.bundle?.[0]??.8),a.d+(now.bundle?.[1]??.2))
+function besideHer(g){
+  const {now,p,field}=g,{grandmother}=g.tags,way=bearing(p,grandmother)
+  if(now.bundle || distance(p,grandmother)>14) return
+  const sides=[1,-1].map(s=>[.82*s*Math.cos(way),-.82*s*Math.sin(way)])
+  now.bundle=sides.find(([x,d])=>field.open(grandmother.x+x,grandmother.d+d,.2))??sides[0]
+}
 const guestSeat={manSu:[-30.6,86.6],deokJae:[-25.2,87.4],namIl:[-31,83.4]}
 const mouths={haeSu:'forHaeSu',giTae:'forGiTae',chilBok:'forChilBok',sunDal:'forSunDal',lee:'forLee',deokJae:'forDeokJae'}
 const hungry=g=>Object.keys(mouths).filter(tag=>g.tags[tag] && !g.now.fed.includes(tag))
@@ -392,7 +404,7 @@ export const hollowPhases=[
         const near=distance(g.p,grandmother)<(g.now.heard>8?24:11)
         const waiting=!g.now.heardOut && !loud && !near
         g.mark(near || !waiting?grandmother:edge,'Find Dol’s grandmother before the patrol does',loud?'They know you’re here':g.wary>.35?'Get down. Keep still':
-          g.queue.length && g.clock-g.now.heardOut>4?'They’re all looking at the officer. Cross behind them':waiting && g.at(edge,5)?'Lanterns between you and the pipe. Wait for your moment':'Listen for her pipe. Three knocks')
+          g.clock>g.now.heardOut+2 && g.clock<g.now.heardOut+asks?'They’re all looking at the officer. Cross behind them':waiting && g.at(edge,5)?'Lanterns between you and the pipe. Wait for your moment':'Listen for her pipe. Three knocks')
       }else if(step==='talk' || step==='rise') g.mark(grandmother,step==='talk'?'Asking won’t get her to move':'',step==='talk'?'Her bowls, or your back':'')
       else g.markPath('Walk her up to the others',loud?'':'Slowly. There are lanterns behind you',14)
     },
@@ -401,8 +413,8 @@ export const hollowPhases=[
       if(step==='go' && g.log.sign && !g.log.scuffed && g.at(scratch,2.1)) return {title:'Scuff out the sign with your foot',time:.9,scuff:true}
       if(step==='go' && g.beside(grandmother,2.3) && !g.hostile.some(a=>!a.calm && distance(a,g.p)<26)) return {title:'Sit down beside her',sit:true}
       if(step!=='talk' || g.queue.length || !g.beside(grandmother,3)) return
-      // The bundle sits on her left. Look at the one you mean.
-      const bundle=point(grandmother.x+.8,grandmother.d+.2)
+      // Look at the one you mean.
+      const bundle=bundleOf(g)
       const aim=at=>Math.cos(Math.atan2(at.x-g.p.x,at.d-g.p.d)-g.p.yaw)
       return aim(bundle)>aim(grandmother)+.012?{title:'Pick up her bowls',how:'bowls'}:{title:'Offer her your back',how:'back'}
     },
@@ -421,35 +433,52 @@ export const hollowPhases=[
       g.step('rise')
     },
     // The man with the paper asks. The boy with the good handwriting answers.
+    // Who looks where goes by the clock, not by how long the words take.
     overhear(g){
       const {now,p,tags,clock}=g,{officer,taesik}=tags
       if(!officer?.calm || !taesik) return
       if(!now.heardOut){
         if(officer.path?.length>1 || distance(officer,officer.path?.[0]?point(...officer.path[0]):p)>1.4) return
-        if(distance(p,officer)>24 || g.queue.length || !g.once('clerk')) return
+        if(distance(p,officer)>24) return
         now.heardOut=clock
         officer.yaw=bearing(officer,taesik)
         // When an officer speaks, everybody looks at the officer. There won't
         // be a better moment to cross.
         // They come up to hear him, so nobody is left standing on the way across.
         Object.assign(officer,{pause:clock+40,rapt:clock+40})
-        const near=[[-1.4,94.8],[2.2,95.4],[-2.6,92.8],[.4,96],[3.6,94.2]]
-        for(const [i,a] of g.unit('patrol').filter(a=>a.calm).entries()) Object.assign(a,{pause:0,rapt:clock+40,waitFor:true,speed:2.5,path:[near[i%5]]})
-        return g.talk(g.deeds.has('billsDown')?'cats':'headache')
+        this.gather(g,40)
+        // Whatever the two of them were whispering about can wait.
+        if(now.step==='go') g.queue.length=Math.min(1,g.queue.length)
       }
-      if(clock-now.heardOut<6 || g.queue.some(line=>/^(Officer|Tae-sik)/.test(line)) || !g.once('clerkGoes')) return
+      const past=clock-now.heardOut
+      if(past<asks/2 && (now.step==='go' || !g.queue.length) && g.once('clerk')) g.talk(g.deeds.has('billsDown')?'cats':'headache')
+      if(past<asks || !g.once('clerkGoes')) return
       // He takes two of them back down with him. The third still has the foot
       // of the draw to look at. Low, and he sees nobody on the way across.
       Object.assign(officer,{path:[[7.4,92.4],[7.2,83],[0,72],[-2.6,65],[1.6,60]],waitFor:false,leaves:true,pause:clock+1.6,rapt:0})
       Object.assign(taesik,{path:[[8.4,91.6],[8.2,82],[.8,71],[-3.4,64],[.6,59]],leaves:true,pause:clock+2.6})
       const patrol=g.unit('patrol').filter(a=>a.calm).sort((a,b)=>b.d-a.d)
       for(const [i,a] of patrol.entries()) Object.assign(a,{
-        pause:clock+(i?1.5+i:9),rapt:clock+(i?14:9),waitFor:false,speed:1.25,...i?{beat:null,leaves:true,path:[[7.4,93],[7.2,83],[0,72],[-2.6,65],[1.6+i,60]]}:{path:[[-1,89.6,2],[2.4,90.2,1.5],[-3.4,87.8,2.6]]}})
+        pause:clock+(i?1.5+i:stays),rapt:clock+(i?14:stays),waitFor:false,speed:1.25,...i?{beat:null,leaves:true,path:[[7.4,93],[7.2,83],[0,72],[-2.6,65],[1.6+i,60]]}:{path:[[-1,89.6,2],[2.4,90.2,1.5],[-3.4,87.8,2.6]]}})
+      if(!now.did.includes('clerk')) return
       g.talk('lower')
       this.after(g)
     },
+    gather(g,time){
+      const near=[[-1.4,94.8],[2.2,95.4],[-2.6,92.8],[.4,96],[3.6,94.2]]
+      for(const [i,a] of g.unit('patrol').filter(a=>a.calm).entries()) Object.assign(a,{pause:0,rapt:g.clock+time,waitFor:true,speed:2.5,path:[near[i%5]]})
+    },
+    // They get to their feet when nobody is looking, however long she took to
+    // be talked round.
+    unwatched(g){
+      if(g.now.heardOut) for(const a of g.unit('patrol')) Object.assign(a,{pause:0,rapt:Math.max(a.rapt||0,g.clock+14)})
+      else{
+        g.emit('whistle',g.tags.officer??point(0,92))
+        this.gather(g,40)
+      }
+    },
     after(g){
-      if(g.log.joke || g.now.step==='talk' || g.now.step==='rise') return
+      if(g.log.joke || !g.now.did.includes('clerk') || g.now.step==='talk' || g.now.step==='rise') return
       g.log.joke=g.deeds.has('billsDown')?'cats':'headache'
       g.talk(g.log.joke+'After')
     },
@@ -465,6 +494,7 @@ export const hollowPhases=[
       // Sitting beside her he is no taller than she is.
       now.low=now.step==='talk' || now.step==='rise'
       if(now.low) this.overhear(g)
+      besideHer(g)
       if(now.step==='go'){
         if(!g.queue.length){
           if(g.age>4 && g.once('button')) g.talk('button')
@@ -481,12 +511,14 @@ export const hollowPhases=[
         nooks.forEach((nook,i)=>{
           if(i!==g.log.nook && g.at(nook,2.6) && !g.queue.length && g.once('nook'+i)) g.talk('notHere')
         })
-        // Someone comes over to see what the knocking is.
-        if(!g.log.warned && now.did.includes('clerkGoes') && !g.queue.length && distance(p,grandmother)<9 && g.once('visit')){
-          const nosy=g.unit('patrol').filter(a=>a.calm).sort((a,b)=>distance(a,grandmother)-distance(b,grandmother))[0]
+        // Someone comes over to see what the knocking is. He watches his feet
+        // on the way, and stops where he can't make out who sits there.
+        if(!g.log.warned && clock>now.heardOut+asks+stays && distance(p,grandmother)<9 && g.once('visit')){
+          const nosy=g.unit('patrol').filter(a=>a.calm && !a.leaves)[0]
           if(nosy){
-            const side=nosy.x<grandmother.x?-1:1
-            nosy.path=[[grandmother.x+side*4.6,grandmother.d-4.4,5],...nosy.path]
+            const at=g.field.nearest(grandmother.x+(p.x<grandmother.x?5:-5),grandmother.d-8)
+            nosy.path=[[at.x,at.d,5],...nosy.path]
+            nosy.rapt=clock+distance(nosy,at)/nosy.speed
             g.voice=nosy
           }
         }
@@ -497,8 +529,9 @@ export const hollowPhases=[
         }
       }else if(now.step==='rise' && !g.queue.length){
         g.support(grandmother)
+        this.unwatched(g)
         now.near=1.6
-        march(g,[[grandmother.x,grandmother.d],[1.4,111],[2,117],[0,122],[-3,130.4]],{lee:[-2.4,.9]})
+        march(g,[[grandmother.x,grandmother.d],...[[1.4,111],[2,117],[0,122],[-3,130.4]].filter(([,d])=>d>grandmother.d+1)],{lee:[-2.4,.9]})
         g.step('walk')
       }else if(now.step==='walk'){
         if(!g.log.warned) g.chat([[9,'fashion']])

@@ -108,7 +108,7 @@ export class Hearing {
     this.nextLook=0
     this.swung=0
     this.owed={}
-    this.screams=[]
+    this.voiceUntil=-Infinity
     this.last={}
   }
   // Everything positional leaves through here.
@@ -204,7 +204,7 @@ export class Hearing {
   }
 
   // Somebody is hit. Most of them only lose their breath. Four in ten of those
-  // who drop are heard, on either side, and never two screams on top of each other.
+  // who drop are heard, on either side, and never two voices on top of each other.
   // The ones that were held back make the next one likelier, so a long fight
   // comes out even without anybody being able to count along.
   cry(a,{kind,flight=0}){
@@ -216,17 +216,16 @@ export class Hearing {
       if(kind!=='instant') this.utter(a,throat.breath,'breath',flight)
       return
     }
+    const busy=clock<this.voiceUntil && this.speaker!==a
     if(kind==='hit'){
-      if(Math.random()<.5) this.utter(a,throat.hit,'hit',flight)
+      if(Math.random()<.5) this.utter(a,busy?throat.breath:throat.hit,busy?'breath':'hit',flight)
       return
     }
     const side=a.side<0?'them':'us'
     const owed=this.owed[side]=Math.min(1.6,(this.owed[side]??0)+.4)
     if(kind==='instant') return
-    this.screams=this.screams.filter(s=>clock-s.at<1.6)
-    if(Math.random()>=owed || this.screams.some(s=>distance(s,a)<25)) return this.utter(a,throat.breath,'breath',flight)
+    if(Math.random()>=owed || busy) return this.utter(a,throat.breath,'breath',flight)
     this.owed[side]-=1
-    this.screams.push({x:a.x,d:a.d,at:clock})
     // Now and then there is time for a word.
     if(kind==='death' && Math.random()<.16) return this.say(a,flight+.5)
     this.utter(a,throat.death,'death',flight)
@@ -235,18 +234,23 @@ export class Hearing {
   utter(a,takes,kind,flight=0){
     if(!takes?.length) return
     const fresh=takes.filter(([id])=>id!==this.last[kind])
-    const [id]=(fresh.length?fresh:takes)[Math.floor(Math.random()*(fresh.length||takes.length))]
-    this.last[kind]=id
-    this.voice(id,a,kind,flight)
+    const take=(fresh.length?fresh:takes)[Math.floor(Math.random()*(fresh.length||takes.length))]
+    this.last[kind]=take[0]
+    this.voice(take,a,kind,flight)
   }
   say(a,flight=0){
     const line=lastWords(a),take=takeOf(line)
     if(!take) return
-    this.voice(take[0],a,'words',flight)
+    this.voice(take,a,'words',flight)
     return line
   }
-  voice(id,a,kind,flight){
-    const at=place(this.game.p,a)
+  voice([id,length=1],a,kind,flight){
+    const at=place(this.game.p,a),{clock}=this.game
+    // Half a breath after the last one is over, and longer after a scream.
+    if(kind!=='breath'){
+      this.speaker=a
+      this.voiceUntil=Math.max(this.voiceUntil,clock+flight+Math.max(kind==='death'||kind==='words'?1.6:0,length+.25))
+    }
     const scale={breath:.5,hit:.8,moan:.62}[kind]??1
     this.sound.cry?.(id,a,at.pan,level('cry',at.metres)*scale,{front:at.front,behind:muffled(this.game,a,a.down?.4:1.4),metres:at.metres,flight,kind})
   }
@@ -265,7 +269,7 @@ export class Hearing {
       if(held){wait.moan=Math.max(wait.moan,clock+3);continue}
       if(clock<wait.moan) continue
       // Nobody talks over a conversation the player is meant to follow.
-      if(game.queue?.length || clock-(this.moaned??-9)<1.8){wait.moan=clock+.7;continue}
+      if(game.queue?.length || clock<this.voiceUntil || clock-(this.moaned??-9)<1.8){wait.moan=clock+.7;continue}
       this.moaned=clock
       // He has less breath for it every time.
       wait.moan=clock+4.5+Math.random()*4+Math.min(5,wait.times)

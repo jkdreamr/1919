@@ -24,8 +24,8 @@ const V=line('Surveyor'),Do=line('Dol-i'),Su=line('Sun-deok'),Ma=line('Mak-dong'
 const G=line('Grandmother'),W=line('Old man'),H=line('Min-jae’s mother'),Mi=line('Shopkeeper')
 
 // The road somebody has measured across the Hans' far field, one stake at a time.
-export const stakes=[[62,41.2],[58.2,40.2],[54.4,39.2],[50.6,38.2],[46.8,37.2],[43,36.2]].map(([x,d])=>point(x,d))
-export const transit=point(64.5,41.8)
+export const stakes=[[56.5,47.6],[53.5,46.5],[50.5,45.4],[47.5,44.3],[44.5,43.2],[41.5,42.1]].map(([x,d])=>point(x,d))
+export const transit=point(58.4,48.6)
 // The washing hangs across the lane between two houses.
 export const washing={x:16.6,d:28.1,w:3}
 // Eun-ji's letters, as big as a threshing mat, on the grass behind the school.
@@ -109,9 +109,9 @@ const beats={
   stakes:{
     enter(ops){
       Object.assign(ops.facts,{pulled:[0,1,2,3,4],drops:[],flight:0,seen:0,sheet:'up'})
-      put(ops,'sister',41.6,37.1,2.1)
-      put(ops,'surveyor',67.6,43.2,.9)
-      put(ops,'taesik',69,41.6,-1)
+      put(ops,'sister',42,40.9,.9)
+      put(ops,'surveyor',57.7,48.2,1.05)
+      put(ops,'taesik',59.6,47.4,-1.2)
       put(ops,'father',-2.45,16.6,-right)
     },
     update(ops,dt){
@@ -128,8 +128,8 @@ const beats={
         game.held=ops.who('sister').holding='armful'
         game.emit('soil',last)
         game.emit('wood',last)
-        ops.talk([V('おい！ その杭を返せ！','Hey! Those are my stakes!'),E('오빠, 뛰어!','Jun-seo, run!')],true)
-        ops.send(sister,[[33,31.8],[26.2,29.4],[20.4,28.1],[14.4,28.1],[4.25,20.8]],5,{guided:true,guide:true})
+        ops.talk([V('おい！ その杭を返せ！','Hey! Give those stakes back!'),E('오빠, 뛰어!','Jun-seo, run!')],true)
+        ops.send(sister,[[37.6,36.8],[33,31.8],[26.2,29.4],[20.4,28.1],[14.4,28.1],[4.25,20.8]],5,{guided:true,guide:true})
       }
       if(clock-(ops.outAt??-9)>4.5 && !facts.tangled) chase(ops,'surveyor',p,distance(surveyor,p)>24?5.5:distance(surveyor,p)>9?4.9:4.5)
       if(!taesik.path?.length || clock>(taesik.next??0)) chase(ops,'taesik',point(surveyor.x+2,surveyor.d+1.2),Math.min(4.6,distance(taesik,surveyor)))
@@ -1181,7 +1181,7 @@ const beats={
 export const village={
   version:2,beats,
   // Where somebody stands who comes back from an older save.
-  poses:{stakes:[44.1,36.6,-1.84,-.4],fence:[-1.5,19.6,-2.5,-.1],letter:[20.6,28.1,-right,-.04],hush:[-22.8,77.6,-right,-.1],mend:[-5.6,21,2.4,-.1]},
+  poses:{stakes:[39.75,41.4,1.2,-.24],fence:[-1.5,19.6,-2.5,-.1],letter:[20.6,28.1,-right,-.04],hush:[-22.8,77.6,-right,-.1],mend:[-5.6,21,2.4,-.1]},
   voices:{
     Schoolmaster:'master','Dol-i':'dol','Sun-deok':'sundeok','Mak-dong':'makdong',Washerwoman:'washer',
     Surveyor:'surveyor','Tae-sik':'taesik',Grandmother:'granny','Old man':'oldman',
@@ -1218,8 +1218,8 @@ export const village={
   },
   cast(ops){
     const add=(name,role,x,d,yaw,props)=>ops.cast(name,role,x,d,{yaw,guided:true,watch:false,fixed:true,...props})
-    add('surveyor','official',67.6,43.2,.9)
-    add('taesik','official',69,41.6,-1,{seed:121,activity:'read'})
+    add('surveyor','official',57.7,48.2,1.05)
+    add('taesik','official',59.6,47.4,-1.2,{seed:121,activity:'read'})
     add('washer','woman',14.9,29.2,1.2,{seed:172})
     add('master','man',25.2,20,-right,{seed:77})
     add('pupil0','child',22.32,18.3,right,{seated:true})

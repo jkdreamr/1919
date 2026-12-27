@@ -34,9 +34,9 @@ assert.equal(kind.deeds.has('grandmotherSafe'),kind.said('You’re the first who
 assert.ok(kind.said('It’s two hens') && kind.said('I’m small') && !kind.said('More lanterns behind us'))
 const village=['hollow','doors','carry'].reduce((sum,id)=>sum+kind.per[id],0)
 assert.ok(village>240 && village<420,'the village took '+village.toFixed(0)+' s')
-// Going over to the old man's lamp and back is the only ground covered twice.
+// In at the last gate with empty hands and out with a door is all he walks twice.
 const back=retraced(kind.track)
-assert.ok(back.share<.11,'walked the village twice over: '+JSON.stringify(back))
+assert.ok(back.share<.06,'walked the village twice over: '+JSON.stringify(back))
 for(const save of kind.saves) spots[JSON.parse(save).step]??=save
 
 // --- Somebody who isn't, and who stops playing at every step ---

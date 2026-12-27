@@ -103,9 +103,9 @@ export function playRaid({way,side,help,back,seed=1,skill=.55,difficulty='resist
   let last=100
   const make=old=>{
     const args=old?[old.saved.stage??old.stage,old.checkpointTime,old.splits.slice(0,old.stage),old.saved]:[undefined,undefined,undefined,undefined]
-    const g=run.game=new Raid(field,(event,data)=>{
+    const g=run.game=new Raid(field,(event,data,more)=>{
       if(event==='save') run.saves.push(structuredClone(data))
-      emit(event,data)
+      emit(event,data,more)
     },...args,old?.part??part)
     if(carry) g.carry=carry
     g.difficulty=difficulty

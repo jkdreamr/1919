@@ -314,10 +314,14 @@ function wade(ops,id,dt){
     a.pose=a.leg>=trail.length?null:a.key==='bokrye' && !facts.riceLost?'carry':'cling'
     if(held && a.leg<trail.length) brace(ops,a)
     else if(!ahead || distance(a,ahead)>1.15 || a.d>ahead.d){
+      a.queued=0
       if(a.leg>=trail.length) continue
       const goal=point(...trail[a.leg])
       game.walk(a,goal,pace*(a.d>river.south && a.d<river.north?.52:1.25),dt)
       if(distance(a,goal)<.55 && ++a.leg===trail.length) ops.send(a,[landing(a)],3)
+    }else if((a.queued=(a.queued??0)+dt)>.7){
+      // Somebody in front has stopped. He doesn't stand up straight and wait.
+      brace(ops,a)
     }
     ahead=a
   }

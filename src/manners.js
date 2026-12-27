@@ -19,7 +19,7 @@ const busy=a=>a.path?.length || a.dest || a.staged || a.carried || a.carriedBy |
 function ease(a,m){
   if(!m.scared) return
   m.scared=false
-  a.afraid=false
+  a.afraid=m.before
   if(a.pose==='palms' || a.pose==='yield') a.pose=null
 }
 // True while it owns his feet and which way he looks.
@@ -47,6 +47,7 @@ export function manners(game,a,dt){
   m.gun=clamp(m.gun+(aimed?dt:-dt),0,3)
   if(m.gun>.4 || m.scared && m.gun>0){
     if(!m.scared && mayTalk(game,a)) bark(game,a,'gun')
+    if(!m.scared) m.before=!!a.afraid
     m.scared=a.afraid=true
     m.gun=Math.max(m.gun,aimed?1.2:0)
     if(still) return false

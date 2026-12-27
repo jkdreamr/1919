@@ -506,10 +506,10 @@ export const crossingPhases=[
         g.log.lee='hit'
         now.second=clock+size(g,11,8,6)
       }
-      if(!now.second) return
+      if(!now.second && !now.freed) return
       const quiet=!marksman?.hp || marksman.retreating
-      if(quiet && !now.freed || clock>now.second){
-        if(!now.freed && !quiet && chilBok?.hp){
+      if(!now.freed && (quiet || clock>now.second)){
+        if(!quiet && chilBok?.hp){
           // Nobody made him keep his head down.
           Object.assign(chilBok,{vital:false,downed:false})
           g.strikeDown(marksman,chilBok,200)
@@ -517,7 +517,6 @@ export const crossingPhases=[
           g.talk('chilBok')
         }
         now.freed=true
-        now.second=Infinity
         now.shooter=false
         const rest=[[34,226],[38.6,226],[41.2,234],[41,243]]
         for(const [i,b] of [dol,chilBok,lee].entries()) if(b?.hp) Object.assign(b,{pinned:false,staged:false,dest:null,path:rest.map(([x,d])=>[x+(d>240?i*1.2:0),d]),speed:2.5,pause:clock+i*.5})
