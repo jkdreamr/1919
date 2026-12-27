@@ -689,7 +689,11 @@ export class Operations {
       if(a.beside && this.cart) this.keepUp(a,dt)
       else if(a.path?.length) this.stride(a,dt)
       // Whoever leaves the scene is only gone once nobody can see him.
-      else if(a.leaving && !inView(game,a)) Object.assign(a,{hidden:true,leaving:false,still:null})
+      else if(a.leaving){
+        // Out of sight for a moment, not just behind the edge of a wall.
+        a.away=inView(game,a)?0:(a.away??0)+dt
+        if(a.away>.5) Object.assign(a,{hidden:true,leaving:false,still:null,away:0})
+      }
       else if(a.still && !a.down) this.rest(a,dt)
     }
     this.cart?.update(dt)

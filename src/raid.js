@@ -34,6 +34,7 @@ export const raid={
 }
 
 // The far bounds of the rear guard's retreat down the north road.
+const lull=34
 const bounds=[98.8,80,66,52,41,30]
 const outside=60
 // Riflemen at the mouth of the camp road: behind the boulder, the crates and
@@ -784,7 +785,7 @@ export class Raid extends Battle {
     for(const [i,at] of men.entries()) this.join('ally',at.x,at.d,1,{unit:'column',key:'column'+i,leg:-1})
     this.join('mentor',last.x,last.d,1,{name:'Seong-ho',key:'seongho',story:true,vital:true,leg:-1,yaw:0})
     this.mentor=this.find('seongho')
-    const behind=arrive(this,Array.from({length:6},(_,i)=>point((i%3-1)*2.6,bounds[0]+32+3*Math.floor(i/3))),{min:70})
+    const behind=arrive(this,Array.from({length:5},(_,i)=>point((i%3-1)*2.6,bounds[0]+32+3*Math.floor(i/3))),{min:70})
     for(const [i,at] of behind.entries()) this.enemy(at,'tail',{key:'tail'+i,face:point(0,60)})
     this.tell('heard')
   }
@@ -842,8 +843,16 @@ export class Raid extends Battle {
     for(const [i,at] of arrive(this,wanted,{min:24}).entries()) this.enemy(at,unit,{key:unit+i,face:to})
     summon(this,this.unit(unit),to,{at})
   }
+  // It takes them a while to come down off the pass. That is the time there is
+  // to bandage somebody, fill a magazine and get behind a wall.
   retreatStep(dt){
     const {tail,mentor,column}=this
+    if(!mentor){
+      tail.quiet=(tail.quiet??lull)-dt
+      if(tail.quiet>0) return
+      this.callRearGuard()
+      return this.mark()
+    }
     tail.time=(tail.time||0)+dt
     const moving=[...column,mentor].filter(a=>able(a) && !a.clear && (a===mentor?1:column.indexOf(a)%2)===tail.bound%2)
     const settled=moving.every(a=>!a.stand || a.leg>=a.stand.leg)
@@ -861,7 +870,7 @@ export class Raid extends Battle {
       this.call('alley',3,bellWest)
       this.shout('alley')
     }
-    if(tail.bound>=3 && this.once('field')) this.call('field',this.intercepted?4:6,bellEast)
+    if(tail.bound>=3 && this.once('field')) this.call('field',this.intercepted?3:5,bellEast)
     if(mentor.d<80 && this.once('last')) this.tell('last')
     const all=[...column.filter(able),mentor]
     if(!all.every(a=>a.clear || a.d<41)) return
@@ -940,7 +949,7 @@ export class Raid extends Battle {
       if(free) return 'Stop the orders'
       if(taken) return 'Free Nam-il'
     }
-    if(this.stage===2 && this.warned) return 'Hold the road for the rear guard'
+    if(this.stage===2 && this.warned) return this.mentor?'Hold the road for the rear guard':'Get ready for the rear guard'
     if(this.stage===3 && this.waitingFor) return 'Cover them in'
     return this.objective.title
   }
@@ -957,7 +966,8 @@ export class Raid extends Battle {
       return ''
     }
     if(this.stage===2 && !this.warned) return this.closeToBonus?'':'Shoot the bell twice or ring it by hand'
-    if(this.stage===2 && this.mentor) return this.people.filter(a=>(a.unit==='column'||a===this.mentor)&&able(a)&&(a.clear||a.d<41)).length+' / '+(this.column.filter(able).length+1)+' across'
+    if(this.stage===2 && !this.mentor) return this.people.some(a=>a.downed && a.side>0)?'Get to the wounded while it’s quiet':'Fill your rifle and find a wall'
+    if(this.stage===2) return this.people.filter(a=>(a.unit==='column'||a===this.mentor)&&able(a)&&(a.clear||a.d<41)).length+' / '+(this.column.filter(able).length+1)+' across'
     return ''
   }
   get closeToBonus(){
@@ -1106,7 +1116,7 @@ export class Raid extends Battle {
     this.helpTime=0
     this.bonus=null
     this.beats.add('rung')
-    this.callRearGuard()
+    this.tell('steady')
     this.mark()
   }
   // Those who came down the road together go home together. They keep between

@@ -96,13 +96,85 @@ function strings(source,found){
   })
 }
 
+// Most chapters give everybody a pen of their own,
+//   const M=line('Mi-ja')   …   M('집 있어?','Have you got a house?')
+// or keep the pens in an object that another file imports. This finds each
+// call of a pen and who holds it. The closest declaration around a call wins.
+const makers=new Set(['line','says','say'])
+const pens=new Map()
+function pensOf(file){
+  if(pens.has(file)) return pens.get(file)
+  const list=[],text=existsSync(join(src,file))?readFileSync(join(src,file),'utf8'):''
+  const known={list,parsed:parseAst(text)}
+  pens.set(file,known)
+  const named=node=>node?.type==='CallExpression' && makers.has(node.callee.name) && node.arguments.length===1 && node.arguments[0].value
+  const add=(name,who,{start,end})=>{if(who) list.push({name,who,start,end})}
+  const imports=new Map()
+  const visit=(node,scope)=>{
+    if(!node || typeof node!=='object') return
+    if(Array.isArray(node)) return node.forEach(child=>visit(child,scope))
+    if(['Program','BlockStatement'].includes(node.type)) scope=node
+    if(node.type==='ImportDeclaration') for(const spec of node.specifiers) if(spec.imported) imports.set(spec.local.name,[node.source.value.replace('./',''),spec.imported.name])
+    if(node.type==='VariableDeclarator' && node.init){
+      const {id,init}=node
+      if(id.type==='Identifier'){
+        add(id.name,named(init),scope)
+        if(init.type==='ObjectExpression') for(const q of init.properties) if(q.key) add(id.name+'.'+(q.key.name??q.key.value),named(q.value),scope)
+      }else if(id.type==='ArrayPattern' && init.type==='CallExpression' && init.callee.object?.type==='ArrayExpression' && makers.has(init.arguments[0]?.name)){
+        // const [S,D]=['Seong-ho','Dong-wook'].map(says)
+        id.elements.forEach((name,i)=>add(name.name,init.callee.object.elements[i]?.value,scope))
+      }else if(id.type==='ObjectPattern' && init.type==='Identifier') for(const q of id.properties) if(q.key){
+        for(const found of lookup(known,init.name+'.'+q.key.name,node,imports)) add(q.value.name,found,scope)
+      }
+    }
+    for(const key in node) if(key!=='type') visit(node[key],scope)
+  }
+  known.imports=imports
+  visit(known.parsed,known.parsed)
+  return known
+}
+function lookup(known,name,node,imports=known.imports){
+  const near=known.list.filter(pen=>pen.name===name && pen.start<=node.start && pen.end>=node.end).sort((a,b)=>a.end-a.start-b.end+b.start)
+  if(near.length) return [near[0].who]
+  const [first,...rest]=name.split('.'),from=imports.get(first)
+  return from && from[0].endsWith('.js')?lookup(pensOf(from[0]),[from[1],...rest].join('.'),{start:0,end:0}):[]
+}
+function holders(known,node){
+  if(!node) return []
+  if(node.type==='Identifier') return lookup(known,node.name,node)
+  if(node.type==='CallExpression') return makers.has(node.callee.name) && node.arguments[0]?.value?[node.arguments[0].value]:[]
+  if(node.type==='ConditionalExpression') return [...holders(known,node.consequent),...holders(known,node.alternate)]
+  if(node.type==='LogicalExpression') return [...holders(known,node.left),...holders(known,node.right)]
+  if(node.type==='MemberExpression'){
+    if(node.object.type==='ObjectExpression') return node.object.properties.flatMap(q=>holders(known,q.value))
+    if(node.object.type==='Identifier' && !node.computed) return lookup(known,node.object.name+'.'+node.property.name,node)
+  }
+  return []
+}
+function spoken(file,found){
+  const known=pensOf(file)
+  const visit=node=>{
+    if(!node || typeof node!=='object') return
+    if(Array.isArray(node)) return node.forEach(visit)
+    if(node.type==='CallExpression' && node.arguments.length>1){
+      const [ko,en]=node.arguments.map(arg=>values(arg,{},new Map()))
+      const texts=ko.filter(text=>text && (hangul.test(text) || japanese.test(text)))
+      if(texts.length) for(const who of new Set(holders(known,node.callee))) for(const text of texts) found(who+'|'+text+'|'+(en.find(Boolean)??'?'),node)
+    }
+    for(const key in node) if(key!=='type') visit(node[key])
+  }
+  visit(known.parsed)
+}
+// Names called from a list, counting, a text he reads out: said by the game,
+// never written down as a whole line. These were heard in play.
+const heard=join(here,'heard.txt')
+
 const hangul=/[가-힣]/,japanese=/[\u3040-\u30ff\u3400-\u9fff]/
 export function script(folder=src){
   const lines=new Map(),dynamic=[]
   for(const file of readdirSync(folder).filter(f=>f.endsWith('.js')).sort()){
     const text=readFileSync(join(folder,file),'utf8')
-    if(!text.includes('|')) continue
-    strings(text,(value,{start,end},built)=>{
+    const take=(value,{start,end},built)=>{
       const parts=value.split('|')
       if(parts.length!==3) return
       const [speaker,original,english]=parts
@@ -113,7 +185,13 @@ export function script(folder=src){
       const key=speaker+'|'+original
       if(!lines.has(key)) lines.set(key,line)
       else lines.get(key).hint??=line.hint
-    })
+    }
+    if(text.includes('|')) strings(text,take)
+    spoken(file,take)
+  }
+  if(folder===src && existsSync(heard)) for(const text of readFileSync(heard,'utf8').split('\n')){
+    const [speaker,original,english]=text.split('|')
+    if(english && !lines.has(speaker+'|'+original)) lines.set(speaker+'|'+original,{speaker,original,english,file:'heard.txt',row:0})
   }
   return {lines:[...lines.values()],dynamic}
 }

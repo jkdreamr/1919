@@ -60,7 +60,7 @@ export class Battle {
     this.ammo={long:6,short:9}
     this.reload=0
     this.swap=0
-    this.dressing=0
+    this.binding=0
     this.kick=0
     this.focus=1
     this.slow=false
@@ -76,7 +76,7 @@ export class Battle {
     this.people.push(a)
     return a
   }
-  get alive(){return this.people.filter(a=>a.side===-1&&a.hp>0&&!a.fled)}
+  get alive(){return this.people.filter(a=>a.side===-1&&a.hp>0&&!a.fled&&!a.downed&&!a.yielded)}
   // Every enemy still on the field has broken and is leaving it.
   get retreating(){
     const left=this.alive
@@ -87,19 +87,19 @@ export class Battle {
     return (this.index===0 || this.index===3) && Math.abs(x)<4 && d>-2.85 && d<3.55
   }
   get fighting(){return this.pending>0||this.people.some(a=>a.side===-1 && a.hp>0 && !a.retreating && !a.fled)}
-  get handsBusy(){return !!(this.vault || this.signalTime || this.helpTime || this.hold || this.dressing)}
+  get handsBusy(){return !!(this.vault || this.signalTime || this.helpTime || this.hold || this.binding)}
   canAid(person){
     const {p}=this
     return !this.vault && !p.jump && !p.slide && distance(p,person)<1.5 &&
       Math.cos(bearing(p,person)-p.yaw)>.1 && this.field.visible(p,person,p.y,.35)
   }
   get treating(){
-    if(this.dressing) return this.patient
+    if(this.binding) return this.patient
     if(this.signalTime && this.front.prop==='aid') return this.contact
     if(this.helpTime && this.bonus?.aid) return this.tags.casualty
     if(this.hold && this.objective?.event==='aid') return this.tags.printer
   }
-  get aidProgress(){return this.dressing || this.signalTime || this.helpTime || (this.hold?this.hold/this.holdDuration:0)}
+  get aidProgress(){return this.binding || this.signalTime || this.helpTime || (this.hold?this.hold/this.holdDuration:0)}
   get covering(){return this.clock<this.coverUntil && this.fighting}
   get arcade(){return this.front && !this.opening}
   requestCover(){
@@ -517,7 +517,7 @@ export class Battle {
       end.flight=flight
       this.damage(hit,headshot?props.long.damage:spec.damage,end,p)
       this.emit('hit',hit,{flight})
-      if(!hit.hp) this.emit('resolve',hit,{flight})
+      if(!hit.hp || hit.downed) this.emit('resolve',hit,{flight})
     } else if(range<90){
       impact.flight=flight
       this.sceneryHit(end,impact)
@@ -571,7 +571,8 @@ export class Battle {
     if(a===this.p && this.ops?.spare?.(shooter)) return
     if(a===this.p && this.difficulty==='story') amount*=.58
     if(a.downed) return hitAgain(this,a,amount)
-    const fallen=a!==this.p && a.hp<=amount && falls(this,a)
+    const head=at!==a && at.y>(a.headOffset?a.headOffset.y-.09:heightOf(a)-.22)
+    const fallen=a!==this.p && a.hp<=amount && falls(this,a,head)
     a.hp=Math.max(fallen?1:0,a.hp-amount)
     if(a===this.p){
       this.sinceHit=0
@@ -595,16 +596,17 @@ export class Battle {
       a.impact={yaw,side:clamp(lateral*3+Math.sin(yaw-a.yaw),-1,1),height:at.y}
       this.emit('blood',at,a.impact)
     }else this.emit('blood',at)
-    if(!a.hp){
+    if(!a.hp || fallen){
       for(const mate of this.people){
         if(!mate.hp || !mate.mind || mate.side!==a.side || distance(a,mate)>5) continue
         mate.mind.pressure=Math.min(1,mate.mind.pressure+.52)
         mate.mind.stepAt=this.clock+.16*mate.mind.tempo
       }
+    }
+    if(!a.hp){
       this.emit('fall',a,{flight:at.flight})
       // A man shot through the head makes no sound, whoever fired.
-      const instant=at!==a && at.y>(a.headOffset?a.headOffset.y-.09:heightOf(a)-.22)
-      this.emit('cry',a,{kind:instant?'instant':'death',flight:at.flight})
+      this.emit('cry',a,{kind:head?'instant':'death',flight:at.flight})
       a.marked=true
       if(a.side>0) closeUp(this,a)
     }

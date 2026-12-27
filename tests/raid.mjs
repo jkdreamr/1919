@@ -7,6 +7,7 @@ import {build} from '../src/world.js'
 import {point,random} from '../src/field.js'
 import {Pilot} from '../tools/play/headless.mjs'
 import {playRaid} from '../tools/play/raid.mjs'
+import {fallen,unnamed} from '../src/squadNames.js'
 
 const field=()=>build(4,null,true)
 const fresh=(seed=1,part)=>{
@@ -39,6 +40,7 @@ const fresh=(seed=1,part)=>{
 
 // Three ways out of the road and both orders at the crossroads. Every run
 // has to finish, and nobody may appear or vanish in front of the player.
+const toll={ours:0,theirs:0}
 const plans=[['wall','west',1],['yard','east',1],['carry','west',1],['carry','east',2]]
 for(const [way,side,seed] of plans){
   const label=[way,side,seed].join(' ')
@@ -47,6 +49,10 @@ for(const [way,side,seed] of plans){
   assert.ok(game.done,label+' stopped at stage '+game.stage)
   assert.ok(game.outcome.manSu && game.outcome.deokJae && game.outcome.namIl && game.outcome.orders)
   assert.equal(game.outcome.first,side==='west'?-1:1,label+' went the other way first')
+  const ours=game.people.filter(a=>unnamed(a) && !a.hp)
+  toll.ours+=ours.length
+  toll.theirs+=game.people.filter(a=>a.side<0 && !a.hp).length
+  assert.equal(new Set(game.outcome.fallen).size,ours.length,label+': everybody who fell has a name of his own')
   const appeared=run.conjured.filter(c=>c.what!=='vanished' || c.range<45)
   assert.deepEqual(appeared.map(c=>c.what+' '+c.who+' '+c.range),[],label)
   // A reload brings back the people and objects of the checkpoint: the dead
@@ -57,6 +63,9 @@ for(const [way,side,seed] of plans){
     assert.deepEqual(now.things,things,label+' reload')
   }
 }
+
+// People die on both sides, and it is the same rifle that kills them.
+assert.ok(toll.ours>=8 && toll.theirs/toll.ours>1.5 && toll.theirs/toll.ours<8,'Theirs to ours: '+toll.theirs+' to '+toll.ours)
 
 // Carrying Deok-jae off the road is a win without a shot fired. It is the
 // dangerous way, so not every run gets there.
@@ -105,6 +114,8 @@ for(const [way,side,seed] of plans){
   assert.ok(read)
   assert.equal(read.stage,run.game.stage)
   assert.deepEqual(read.world,saved.world)
+  const again=new Raid(field(),()=>{},read.stage,read.checkpointTime,read.splits,read.world,read.part)
+  assert.deepEqual(fallen(again).sort(),fallen(run.game).sort(),'The dead keep their names through a reload')
   assert.equal(readRaidSave({opening:true}),null)
   assert.equal(readRaidSave({...saved,stage:9}),null)
   assert.equal(readRaidSave({...saved,splits:[]}),null)
