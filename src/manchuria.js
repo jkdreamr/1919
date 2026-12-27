@@ -11,7 +11,7 @@ import {cart,roster,supper,range,jars,farJars} from './winter.js'
 // Chapter V: a winter and a spring with the people of the cold open, while
 // they are alive and funny. The scenes are in the files named after them.
 export const manchuria={
-  version:'iv2',
+  version:'iv3',
   scoped:true,
   // Older checkpoints counted nine steps of road fighting.
   stages:[0,3,3,4,4,4,5,5,5],
