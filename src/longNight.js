@@ -125,6 +125,15 @@ function sees(ops,a,dt){
   looked[a.key]=clear?(looked[a.key]??0)+dt:Math.max(0,(looked[a.key]??0)-dt*.5)
   return looked[a.key]>.55
 }
+// He walks back to his place himself. Nobody is lifted across a yard.
+const settled=(ops,then='Keep him company')=>{
+  if(ops.seat) return true
+  ops.aim(wall,'Seong-ho','Get back behind the woodpile','')
+  if(!near(ops,wall,1.3)) return false
+  ops.seat={...wall,eye:1.02,firm:ops.game.clock+.8}
+  ops.aim(null,'',then,'')
+  return true
+}
 const walkers=ops=>['lamp0','lamp1','lamp2'].map(key=>ops.who(key))
 const watching=[
   lines('rule',S('등불이 보이거든 세게. 하나면 사람이고, 셋이면 군대야.','If you see lights, count them. One is a person. Three is an army.'),
@@ -190,7 +199,8 @@ const watching=[
   (ops,dt)=>{
     const {facts}=ops,men=walkers(ops)
     ops.once('fire',[J('하나… 둘… 셋.','One… two… three.'),S('불.','The fire.')])
-    ops.aim(yard.fire,'Fire','Cover the fire before they see it','They are nearly at the turn')
+    if(facts.doused && !facts.close) settled(ops,'Watch the far road and count')
+    else ops.aim(yard.fire,'Fire','Cover the fire before they see it','They are nearly at the turn')
     ops.prop('wetmat','slack',yard.fire.x+.9,yard.fire.d-.5)
     if(!facts.doused && ops.offer('douse',yard.fire,'Throw the wet mat over the fire',{time:.9,reach:2.6,height:.4})){
       facts.doused=[yard.fire.x,yard.fire.d]
@@ -284,6 +294,11 @@ const told=[
 ]
 function whispers(ops,dt,input){
   const {facts,p,game}=ops,man=third(ops),w=facts.whisper??={part:0,t:3.4,seen:0,alarm:0}
+  if(!ops.seat && distance(p,wall)>1.3){
+    ops.hush=false
+    settled(ops)
+    return false
+  }
   const hard={story:.75,resistance:1,veteran:1.3}[game.difficulty]??1
   // He turns round every few seconds, the way a man does who isn't allowed to be here.
   const back=4.6+1.3*(w.turns??0)%2.6
@@ -326,6 +341,7 @@ function whispers(ops,dt,input){
 }
 const envelopes=[
   hush('gone2',.5),
+  ops=>settled(ops),
   ops=>{
     const him=ops.who('mentor')
     if(!him.path && him.holding!=='letter') put(ops,'mentor',beside.x,beside.d,{seated:true,yaw:half,holding:'letter'})
@@ -354,12 +370,30 @@ const envelopes=[
     return !ops.game.queue.length && (distance(man,ops.p)>30 || man.hidden)
   },
   lines('right',J('셋. 이제 다 갔어요.','Three. That’s all of them.'),S('…이제 맞네.','…Now it comes out right.')),
-  (ops,dt)=>{
-    // Now that nobody is left to see it, he takes his coat off the lantern.
-    ops.facts.lamp=1
-    ops.seat??={...wall,eye:1.02}
-    return hush('mine0',1.6)(ops,dt)
+  // Now that nobody is left to see it, there can be a light. Under the mat the
+  // embers are still alive.
+  ops=>{
+    const {facts,game}=ops
+    if(facts.lamp) return true
+    ops.aim(yard.fire,'Fire','Light the lantern','')
+    if(!ops.offer('ember',yard.fire,facts.doused?'Light it at the embers under the mat':'Light it at the fire',{time:1.1,reach:2.5,height:.35,kneel:.35})) return false
+    game.emit('breath',yard.fire)
+    game.held='lantern'
+    return true
   },
+  ops=>{
+    const {facts,game}=ops,at=point(beside.x-.12,beside.d-.62)
+    if(facts.lamp) return true
+    game.held='lantern'
+    ops.aim(at,'Seong-ho','Take him the lantern','')
+    if(!ops.offer('lantern',at,'Put it down between you',{reach:2.2,height:.4})) return false
+    game.held=null
+    facts.lamp=1
+    game.emit('wood',at)
+    return true
+  },
+  ops=>settled(ops),
+  hush('mine0',1),
   lines('mine',J('저도…','I…')),
   hush('mine',2.4),
   lines('keeps',J('…아닙니다.','…No. Nothing.'),S('급할 거 없네. 봉투는 안 상해.','There’s no hurry. An envelope won’t spoil.')),
@@ -380,12 +414,21 @@ const envelopes=[
   },
   (ops,dt)=>{
     ops.game.held={kind:'letter',text:'박민재 박민재 박민재 박민재 박민재 박민재 박민재 박민재'}
-    return ops.elapsed('page',dt)>2.6
+    if(ops.elapsed('page',dt)<.8) return false
+    if(!ops.offer('turn',ahead(ops),'Turn the page',{reach:3,front:-1}) && ops.elapsed('page')<9) return false
+    ops.game.emit('paper')
+    return true
   },
   lines('look',S('여기 보게. 박민재, 박민재… 두 장 다 제 이름만 썼어.','Look here. Park Min-jae, Park Min-jae… Two pages, and all he wrote was his own name.')),
-  hush('look',2.2),
+  hush('look',1.2),
   lines('three',J('석 자면 된다더니.','He said three syllables would do.')),
-  hush('three',2.6),
+  (ops,dt)=>{
+    if(ops.elapsed('fold',dt)<1) return false
+    if(!ops.offer('fold',ahead(ops),'Fold the pages again',{time:.8,reach:3,front:-1}) && ops.elapsed('fold')<12) return false
+    ops.game.held={kind:'packet',name:'박민재'}
+    ops.game.emit('paper')
+    return true
+  },
   lines('hand',S('글씨가 곧군.','He wrote a steady hand.'),J('…아뇨. 엉망이에요. 늘 급했거든요.','…No, he didn’t. It’s terrible. He was always in a hurry.')),
   ops=>{
     ops.game.held={kind:'roster',names:['한준서','이동욱','남일']}
@@ -408,7 +451,7 @@ const envelopes=[
 export const packet={
   resume(ops){
     ops.game.kind=''
-    if(ops.facts.at?.packet===undefined || distance(ops.p,wall)<1.2) ops.seat={...wall,eye:1.02}
+    if(distance(ops.p,wall)<1.3) ops.seat={...wall,eye:1.02}
   },
   update(ops,dt,input){
     hearth(ops,0)

@@ -40,11 +40,23 @@ const back=retraced(kind.track)
 assert.ok(back.share<.06,'walked the village twice over: '+JSON.stringify(back))
 for(const save of kind.saves) spots[JSON.parse(save).step]??=save
 
-// --- Nobody stands about listening for long, except at the end of it all ---
+// --- A soldier out cold watches nobody ---
+const lying=new Mission(build(4,null,chapters[7].ground),7,()=>{},JSON.parse(spots.dawn),[])
+const sentry=lying.ops.cast('sentry','enemy',lying.p.x+3,lying.p.d+3,{side:-1,calm:true,staged:true})
+const eyed=props=>{
+  Object.assign(sentry,{hp:100,notice:.6,hidden:false,...props})
+  lying.update(1/60,{})
+  return lying.suspicion
+}
+assert.ok(eyed({down:0})>.2,'he sees him')
+assert.equal(eyed({down:1}),0,'he is out cold')
+
+// --- Nobody stands about listening for long ---
 const {stretches,beats}=idle(7)
-const dull=stretches.filter(({event,long})=>event!=='dawn' && long>10.5).map(({event,long,line})=>event+' '+long.toFixed(1)+' s “'+line+'”')
+const dull=stretches.filter(({event,long})=>long>10.5).map(({event,long,line})=>event+' '+long.toFixed(1)+' s “'+line+'”')
 assert.deepEqual(dull,[],'nothing to do but listen')
-const opening=beats.get('list')
+const opening=beats.get('list'),end=beats.get('dawn')
+assert.ok(end.time>45 && end.time<85 && end.still<end.time*.8,'dawn is '+end.still.toFixed(0)+' s of listening in '+end.time.toFixed(0))
 assert.ok(opening.still<opening.time*.5,'the first scene is '+opening.still.toFixed(0)+' s of listening in '+opening.time.toFixed(0))
 
 // --- Somebody who isn't, and who stops playing at every step ---

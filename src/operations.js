@@ -33,6 +33,7 @@ import {workFor} from './handWork.js'
 //   ops.tell(id,lines) → true when they have finished talking       ops.guide(person,path,pace) walks ahead and waits
 //   ops.prop(id,look,x,d,{y,yaw}) small things without collision    ops.write('보배') → true when the name is written
 //   ops.seat={x,d,eye} sits the player down                         game.held='bowl' shows what he carries
+//     firm: until when he stays, though he is still walking
 // Families that leave a house together are in households.js, sentries in sentries.js, drawing in propArt.js.
 const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
@@ -376,7 +377,7 @@ export class Operations {
     if(this.riding && this.armed && !game.curtain && !this.gliding) return {...input,forward:0,right:0,jump:false,run:false}
     if(this.riding || game.curtain || this.gliding) return {...input,forward:0,right:0,jump:false,run:false,crouch:false,fire:false,aim:false}
     if(!this.seat) return this.burden?{...input,run:false,jump:false,pace:(input.pace??1)*this.burden}:input
-    if((input.forward||input.right||input.jump) && !this.seat.fixed) this.seat=null
+    if((input.forward||input.right||input.jump) && !this.seat.fixed && !(this.seat.firm>this.game.clock)) this.seat=null
     return {...input,forward:0,right:0,jump:false,run:false,crouch:false}
   }
   glide(x,d,seconds=.6){
@@ -733,7 +734,7 @@ export class Operations {
     if(game.curtain && this.clock>game.curtain.opens+.95) game.curtain=null
     for(const home of Object.values(this.homes)) home.update(dt)
     let suspicion=0
-    for(const a of this.people) if(a.calm && a.hp && a.side<0) suspicion=Math.max(suspicion,a.notice||0)
+    for(const a of this.people) if(a.calm && a.hp && a.side<0 && !a.down && !a.captive && !a.hidden) suspicion=Math.max(suspicion,a.notice||0)
     game.suspicion=suspicion>.12?suspicion:0
     if(this.live && this.beat && !game.done && !(game.curtain?.opens>this.clock)){
       if(this.beat.update(this,dt,input)){

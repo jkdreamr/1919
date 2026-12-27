@@ -33,7 +33,7 @@ export function villagers(ops){
   ops.cast('groom','man',8.4,-98.4,{side:0,name:'The groom',seed:1181,hidden:true,speed:2.9})
   ops.cast('bride','woman',8.6,-96.4,{side:0,name:'The bride',seed:1290,hidden:true,speed:2.8})
   ops.cast('farmer','man',6.9,-80.4,{side:0,name:'Old Heo',seed:1399,hidden:true,speed:2.3,elder:true})
-  ops.cast('birth','woman',-8,-79.2,{side:0,name:'Mal-sun',seed:1511,hidden:true,speed:1.2,pose:'cradle'})
+  ops.cast('birth','woman',-8,-79.2,{side:0,name:'Mal-sun',seed:1511,activity:'delivered',hidden:true,speed:1.2,pose:'cradle'})
   for(const [id,house,role,seed] of flock) ops.cast(id,role,across[house].behind.x+(seed%3)*.7,across[house].behind.d-(seed%2),{side:0,seed,hidden:true,speed:2.6})
 }
 // hollowArt.js draws these. The simulation only wants to know what is shut.

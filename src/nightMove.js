@@ -957,6 +957,58 @@ const english=n=>n<20?small[n]:['twenty','thirty'][Math.floor(n/10)-2]+(n%10?'-'
 const capital=word=>word[0].toUpperCase()+word.slice(1)
 // Seong-ho counts the heads he can see. The smallest one is under a quilt.
 export const heads=ops=>1+ops.people.filter(a=>a.side>=0 && a.hp>0 && !a.hidden && !a.dummy && !a.post).length
+const given={dol:'Dol some rice',potter:'the potter some rice',bride:'the bride some rice',farmer:'Old Heo some rice',boymother:'his mother some rice',namil:'Nam-il some rice'}
+// What is said at the shrine, in the order he goes about it. Most of them have
+// one thing each, and not one of them the thing they thought they were saving.
+const stories={
+  count(ops){
+    const {facts}=ops,n=heads(ops),lamps=5+(facts.woke?facts.ridge?.sent??0:0)
+    const fell=tags.some(tag=>ops.who(tag) && !ops.who(tag).hp)
+    return [[...fell?[S('…'+korean(n-1)+', '+korean(n)+'.','…'+capital(english(n-1))+', '+english(n)+'.'),
+      O('다리로 뛰어간 사람이 안 왔어요.','The ones who ran down to the bridge haven’t come back.'),S('…봤다. 이름부터 적자.','…I saw. We’ll write their names down first.')]:
+      [S('…'+korean(n-1)+', '+korean(n)+'. 다 왔다.','…'+capital(english(n-1))+', '+english(n)+'. That’s everyone.')],
+      ...facts.woke?[W(korean(n+1)+'이요.',capital(english(n+1))+'.'),S('…'+korean(n+1)+'.','…'+capital(english(n+1))+'.')]:[],
+      S('등불이 얼마나 되더냐.','How many lanterns did they have?'),D('많던데요.','A lot.'),
+      B(ones[lamps]+'이요. 속으로 셌어요.',capital(english(lamps))+'. I counted in my head.'),
+      S('…이 애 이름 적어라.','…Write this boy’s name down.')]]
+  },
+  chalk:()=>[[B('이게 분필이에요?','That’s chalk?'),J('이걸로 이름을 써. 봐.','It writes names. Watch.')]],
+  small:()=>[[B('…이게 저예요?','…That’s me?'),J('응. 너야.','Yes. That’s you.'),B('…작다.','…I’m small.')]],
+  name:ops=>[ops.who('gran').hp?[J('할머니, 성함이 어떻게 되세요?','Grandmother, what’s your name?'),
+    G('…그걸 물어본 사람은 네가 처음이다.','…You’re the first who ever asked.'),
+    G('간난이. 받침은 네가 알아서 써라.','Gan-nan. You’ll have to see to the spelling.')]:
+    [T('…몰라요. 다들 그냥 할머니라고 불렀어요.','…I don’t know. Everybody just called her Grandmother.'),
+      ...ops.facts.jar>0?[B('간장은 여기 있는데.','Her soy sauce is here, though.')]:[],
+      J('샘골 할머니. …그렇게 적을게요.','The grandmother from Spring Hollow. …That’s what I’ll write.')]],
+  dol:({facts})=>facts.hen?[ops=>void ops.game.emit('street',ops.who('dol'),'cluck'),.6,
+    [J('또 배야?','Your stomach again?'),B('…배가 알 낳았어요.','…My stomach laid an egg.'),B('이건 아기 엄마 거예요.','This is for the baby’s mother.')]]:[],
+  bride:({facts})=>facts.clock==='held'?[[R('네 시 십 분 전에서 멈췄어요.','It stopped at ten to four.'),J('다시 가게 할까요?','Shall I start it again?'),R('…아뇨. 아직 집에 있는 시간이잖아요.','…No. On that clock, we’re still at home.')]]:
+    facts.clock==='left'?[[R('지금쯤 다섯 번 쳤겠다.','It’ll have struck five by now.'),U('…응.','…Yes.')]]:
+      [...[1,2,3,4,5].flatMap(()=>[ops=>void ops.game.emit('bell',ops.who('groom'),.3),.75]),[D('…엎드릴 뻔했네.','…I nearly threw myself down.'),R('다섯 시예요. 이제 쳐도 돼요.','It’s five o’clock. It’s allowed to strike now.')]],
+  // Out of the dark he can see what people say, so he doesn't have to shout.
+  potter:()=>[[D('아저씨, 이제 크게 말해도 돼요.','You can speak up now, sir.'),P('안다. 이제 입이 보인다.','I know. I can see your lips.'),P('집사람도 적어 주나. 순임이.','Would you write my wife down too? Sun-im.')]],
+  birth:()=>[[W('아직이요. 애 아버지 오면 지으려고요.','Not yet. I’m waiting for her father.'),J('그럼 자리 비워 둘게요.','Then I’ll leave the line open.'),W('…길게 비워 주세요.','…Leave a long one.')]],
+  // He has given all of it away by now.
+  eat:({facts})=>[[G(...facts.jar===-1?['간은 못 맞췄다. 그냥 먹어라.','There’s no salt in it. Eat it anyway.']:['간장 한 방울이면 찬밥도 밥이다. 먹어라.','One drop of this and cold rice is a meal. Eat.']),
+    J('저는 벌써…','I already…'),G('거짓말 마라. 배에서 소리 난다.','Don’t lie to me. I can hear your stomach.')]],
+  copy(ops){
+    const {facts}=ops
+    return [[J('버들골, 감나무골, 샘골… 다 옮겨 적었어요.','Willow Hollow, Persimmon Hill, Spring Hollow… That’s all of them copied.'),
+      ...!facts.woke?[]:facts.farmer==='came'?[H('닭은 두 마리다.','It’s two hens.'),J('두 마리요. 고쳤어요.','Two. I’ve changed it.')]:
+        [J('…“샘골, 허칠성. 닭 세 마리.”','…“Spring Hollow, Heo Chil-seong. Three hens.”'),...ops.who('gran').hp?[G('…그 영감 이름이 칠성이었냐.','…So his name was Chil-seong.'),G('사십 년을 옆에 살았는데.','Forty years next door.')]:[T('…그 할아버지, 이름이 있었네요.','…He had a name, then.')]],
+      S('같은 걸 보고 썼는데 다르구나.','The same names. But it doesn’t read the same, does it?')]]
+  },
+  burn:()=>[[S('같은 종이가 다른 부대에도 갔을 거다.','The other columns will be carrying the same paper.'),
+    D('그럼 우리가 더 빨라야죠.','Then we’d better be faster.')]]
+}
+const says=(ops,id)=>(ops.facts.spoken??=[]).push(id) && 1
+// How many of them haven't finished yet.
+function tell(ops,dt){
+  const {facts}=ops,told=facts.spoken??=[]
+  facts.tale??=0
+  while(facts.tale<told.length && play(ops,'dawn'+told[facts.tale],dt,stories[told[facts.tale]](ops))) facts.tale++
+  return told.length-facts.tale
+}
 const dawn={
   enter(ops){
     const {facts,game}=ops
@@ -978,101 +1030,84 @@ const dawn={
   },
   update(ops,dt){
     const {facts,game,p}=ops,him=ops.who('mentor'),gran=ops.who('gran'),boy=ops.who('dol')
-    const near=distance(p,him)<6
-    if(facts.woke && facts.fedAt) for(const id of fed) if(ops.who(id)?.hp && ops.who(id).still?.seated) ops.who(id).eating=true
+    const left=tell(ops,dt),round=facts.round??=[]
+    for(const id of [...facts.fedAt && facts.woke?fed:[],...round]) if(ops.who(id)?.hp && ops.who(id).still?.seated) ops.who(id).eating=true
     if(!facts.counted){
       ops.aim(him,'Seong-ho','Let him count you','')
-      if(!near) return false
-      facts.counted=1
-      const n=heads(ops),lamps=5+(facts.woke?facts.ridge?.sent??0:0)
-      const fell=tags.some(tag=>ops.who(tag) && !ops.who(tag).hp)
-      ops.talk([...fell?[S('…'+korean(n-1)+', '+korean(n)+'.','…'+capital(english(n-1))+', '+english(n)+'.'),
-        O('다리로 뛰어간 사람이 안 왔어요.','The ones who ran down to the bridge haven’t come back.'),S('…봤다. 이름부터 적자.','…I saw. We’ll write their names down first.')]:
-        [S('…'+korean(n-1)+', '+korean(n)+'. 다 왔다.','…'+capital(english(n-1))+', '+english(n)+'. That’s everyone.')],
-        ...facts.woke?[W(korean(n+1)+'이요.',capital(english(n+1))+'.'),S('…'+korean(n+1)+'.','…'+capital(english(n+1))+'.')]:[],
-        S('등불이 얼마나 되더냐.','How many lanterns did they have?'),D('많던데요.','A lot.'),
-        B(ones[lamps]+'이요. 속으로 셌어요.',capital(english(lamps))+'. I counted in my head.'),
-        S('…이 애 이름 적어라.','…Write this boy’s name down.')])
+      if(distance(p,him)<11) facts.counted=says(ops,'count')
       return false
     }
-    if(game.queue.length) return false
+    // Whatever he does next can be done while the last of it is still being said.
+    const free=left<2 && game.queue.length<2
     // Chalk was promised through a hole in the paper.
     if(facts.woke && boy.hp && !facts.chalked){
       const step=point(129.6,-32)
       if(!facts.chalk){
         ops.aim(boy,'Dol','Show him what chalk is','')
-        if(!ops.offer('chalk',boy,'Show him the chalk',{reach:2.8,height:.7})) return false
-        facts.chalk=1
-        game.held='chalk'
-        ops.talk([B('이게 분필이에요?','That’s chalk?'),J('이걸로 이름을 써. 봐.','It writes names. Watch.')])
-        return false
+        if(!free || !ops.offer('chalk',boy,'Show him the chalk',{reach:2.8,height:.7})) return false
+        facts.chalk=says(ops,'chalk')
       }
       game.held='chalk'
       ops.aim(step,'','Write his name on the step','')
       if(!ops.write('돌이',doli,'Write Dol’s name on the step')) return false
-      facts.chalked=1
+      facts.chalked=says(ops,'small')
       game.held=null
-      ops.talk([B('…이게 저예요?','…That’s me?'),J('응. 너야.','Yes. That’s you.'),B('…작다.','…I’m small.')])
       return false
     }
     // The names nobody asked for in time are the ones he remembers.
-    if(!facts.names && !gran.hp){
-      const mother=ops.who('boymother')
-      ops.aim(mother,'The boy’s mother','Write down who came','')
-      if(ops.offer('ask',mother,'Ask what the old woman was called',{reach:2.6,height:.7})){
-        facts.names=facts.fedAt=1
-        game.held='roster'
-        ops.talk([T('…몰라요. 다들 그냥 할머니라고 불렀어요.','…I don’t know. Everybody just called her Grandmother.'),
-          ...facts.jar>0?[B('간장은 여기 있는데.','Her soy sauce is here, though.')]:[],
-          J('샘골 할머니. …그렇게 적을게요.','The grandmother from Spring Hollow. …That’s what I’ll write.')])
-      }
-      return false
-    }
+    const cook=gran.hp?gran:ops.who('boymother')
     if(!facts.names){
-      ops.aim(gran,'Grandmother','Write down who came','')
-      if(ops.offer('ask',gran,'Ask her name',{reach:2.6,height:.7})){
-        facts.names=1
+      ops.aim(cook,gran.hp?'Grandmother':'The boy’s mother','Write down who came','')
+      if(free && ops.offer('ask',cook,gran.hp?'Ask her name':'Ask what the old woman was called',{reach:2.6,height:.7})){
+        facts.names=says(ops,'name')
         game.held='roster'
-        ops.talk([J('할머니, 성함이 어떻게 되세요?','Grandmother, what’s your name?'),
-          G('…그걸 물어본 사람은 네가 처음이다.','…You’re the first who ever asked.'),
-          G('간난이. 받침은 네가 알아서 써라.','Gan-nan. You’ll have to see to the spelling.')])
       }
       return false
     }
+    // The rice doesn't go round by itself. Who gets it next is up to him, and
+    // so is who tells him something.
     if(!facts.fedAt){
-      facts.fedAt=1
-      ops.talk([G(...facts.jar===-1?['간은 못 맞췄다. 그냥 먹어라.','There’s no salt in it. Eat it anyway.']:['간장 한 방울이면 찬밥도 밥이다. 먹어라.','One drop of this and cold rice is a meal. Eat.']),
-        J('저는 벌써…','I already…'),G('거짓말 마라. 배에서 소리 난다.','Don’t lie to me. I can hear your stomach.')])
+      ops.aim(cook,gran.hp?'Grandmother':'The boy’s mother','Take the rice round','')
+      if(ops.offer('basket',cook,'Take the basket of rice',{reach:2.6,height:.6})){
+        facts.fedAt=1
+        game.emit('paper',cook)
+      }
       return false
     }
-    if(facts.woke && !neighbours(ops,dt)) return false
+    const hungry=(facts.woke?['dol','potter','bride','birth','farmer']:['dol','boymother','namil']).filter(id=>ops.who(id)?.hp && !ops.who(id).hidden && ops.who(id)!==cook && !round.includes(id) && distance(ops.who(id),him)<14)
+    if(!facts.copied && hungry.length){
+      game.held='rice'
+      ops.aim(ops.who(hungry.reduce((a,b)=>distance(ops.who(a),p)<distance(ops.who(b),p)?a:b)),'','Take the rice round',hungry.length+' left')
+      if(left<2) for(const id of hungry) if(ops.offer('feed'+id,ops.who(id),id==='birth'?'Give her some and ask what the baby is called':'Give '+given[id],{reach:2.4,height:.6})){
+        round.push(id)
+        game.emit('paper',ops.who(id))
+        ops.who(id).holding='rice'
+        if(stories[id]) says(ops,id)
+        if(hungry.length===1 && gran.hp) says(ops,'eat')
+      }
+      return false
+    }
     if(!facts.copied){
       game.held='roster'
       ops.aim(him,'Seong-ho','Copy their list into the roster','')
-      ops.chat('which',[S('저쪽 명단은 어쩔까.','What about that list of theirs?')])
-      if(ops.offer('copy',him,'Write in all seven villages',{time:3,reach:2.8,height:.8})){
-        facts.copied=1
+      if(!left) ops.chat('which',[S('저쪽 명단은 어쩔까.','What about that list of theirs?')])
+      if(free && ops.offer('copy',him,'Write in all seven villages',{time:3,reach:2.8,height:.8})){
+        facts.copied=says(ops,'copy')
         game.emit('paper')
-        ops.talk([J('버들골, 감나무골, 샘골… 다 옮겨 적었어요.','Willow Hollow, Persimmon Hill, Spring Hollow… That’s all of them copied.'),
-          ...!facts.woke?[]:facts.farmer==='came'?[H('닭은 두 마리다.','It’s two hens.'),J('두 마리요. 고쳤어요.','Two. I’ve changed it.')]:
-            [J('…“샘골, 허칠성. 닭 세 마리.”','…“Spring Hollow, Heo Chil-seong. Three hens.”'),...gran.hp?[G('…그 영감 이름이 칠성이었냐.','…So his name was Chil-seong.'),G('사십 년을 옆에 살았는데.','Forty years next door.')]:[T('…그 할아버지, 이름이 있었네요.','…He had a name, then.')]],
-          S('같은 걸 보고 썼는데 다르구나.','The same names. But it doesn’t read the same, does it?')])
       }
       return false
     }
     if(!facts.burnt){
       game.held=orders
       ops.aim(him,'','Burn theirs','')
-      if(ops.offer('burn',him,'Burn theirs',{time:1,reach:3,height:.8})){
-        facts.burnt=1
+      if(free && ops.offer('burn',him,'Burn theirs',{time:1,reach:3,height:.8})){
+        facts.burnt=says(ops,'burn')
         game.held=null
         game.emit('ignite',p)
-        ops.talk([S('같은 종이가 다른 부대에도 갔을 거다.','The other columns will be carrying the same paper.'),
-          D('그럼 우리가 더 빨라야죠.','Then we’d better be faster.')])
       }
       return false
     }
-    return true
+    return !left && !game.queue.length
   },
   leave(ops){
     const {deeds}=ops.game,{facts}=ops
@@ -1087,25 +1122,6 @@ const dawn={
     if(facts.clock!=='left') deeds?.add('clock')
   }
 }
-// One thing each, and not one of them the thing they thought they were saving.
-function neighbours(ops,dt){
-  const {facts,game}=ops,boy=ops.who('dol'),her=ops.who('birth')
-  if(facts.hen && boy.hp && !play(ops,'egg',dt,[ops=>void ops.game.emit('street',boy,'cluck'),.6,
-    [J('또 배야?','Your stomach again?'),B('…배가 알 낳았어요.','…My stomach laid an egg.'),B('이건 아기 엄마 거예요.','This is for the baby’s mother.')]])) return false
-  if(!play(ops,'clock',dt,facts.clock==='held'?[.5,[R('네 시 십 분 전에서 멈췄어요.','It stopped at ten to four.'),J('다시 가게 할까요?','Shall I start it again?'),R('…아뇨. 아직 집에 있는 시간이잖아요.','…No. On that clock, we’re still at home.')]]:
-    facts.clock==='left'?[.5,[R('지금쯤 다섯 번 쳤겠다.','It’ll have struck five by now.'),U('…응.','…Yes.')]]:
-      [...[1,2,3,4,5].flatMap(()=>[ops=>void ops.game.emit('bell',ops.who('groom'),.3),.75]),[D('…엎드릴 뻔했네.','…I nearly threw myself down.'),R('다섯 시예요. 이제 쳐도 돼요.','It’s five o’clock. It’s allowed to strike now.')]])) return false
-  // Out of the dark he can see what people say, so he doesn't have to shout.
-  if(!play(ops,'potter',dt,[.4,[D('아저씨, 이제 크게 말해도 돼요.','You can speak up now, sir.'),P('안다. 이제 입이 보인다.','I know. I can see your lips.'),P('집사람도 적어 주나. 순임이.','Would you write my wife down too? Sun-im.')]])) return false
-  if(facts.lined) return true
-  game.held='roster'
-  ops.aim(her,'New mother','One more to write down','')
-  if(!ops.offer('line',her,'Ask what the baby is called',{reach:3,height:.6})) return false
-  facts.lined=1
-  ops.talk([W('아직이요. 애 아버지 오면 지으려고요.','Not yet. I’m waiting for her father.'),J('그럼 자리 비워 둘게요.','Then I’ll leave the line open.'),W('…길게 비워 주세요.','…Leave a long one.')])
-  return false
-}
-
 export const nightMove={
   version:1,
   sight:21,
