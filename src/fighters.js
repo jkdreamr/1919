@@ -758,12 +758,12 @@ function comeAbreast(game,a,dt,e){
     game.walk(a,m.abreast,3.9,dt)
     return true
   }
-  if(!(clock-p.shotAt<4) || clock<(m.abreastAt??0) || resting(a,clock) || m.pressure>.5 || game.coverClock===clock || field.visible(a,e,rifleHeight,1.2)) return false
+  if(!(game.forward || clock-p.shotAt<4) || clock<(m.abreastAt??0) || resting(a,clock) || m.pressure>.5 || game.coverClock===clock || field.visible(a,e,rifleHeight,1.2)) return false
   m.abreastAt=clock+.8
   game.coverClock=clock
-  const yaw=bearing(p,e),side=Math.sign(a.escortSide)
+  const yaw=bearing(p,e),side=Math.sign(a.escortSide||a.seed%2-.5)
   const spots=[]
-  for(const out of [2.2,3.6,5.2,7]) for(const hand of [side,-side]) for(const ahead of [0,1.6,-1.6]){
+  for(const out of [2.2,3.6,5.2,7]) for(const hand of [side,-side]) for(const ahead of game.forward?[3.4,1.6,0]:[0,1.6,-1.6]){
     const spot=point(p.x+hand*out*Math.cos(yaw)+ahead*Math.sin(yaw),p.d-hand*out*Math.sin(yaw)+ahead*Math.cos(yaw))
     if(!field.open(spot.x,spot.d,.4) || crowding(game,a,spot)>.6 || !field.visible(spot,e,rifleHeight,1.2)) continue
     spots.push([distance(a,spot)+.4*out-(firingCover(field,spot,e,1.35)?3:0),spot])
@@ -1013,7 +1013,7 @@ export function maneuver(game,a,dt){
     if(m.cover && !fresh) leaveCover(m,clock)
     if(attendExchange(game,a,dt)) return false
     if(retreat) return false
-    if(!hostile && a.escortSide && fresh && comeAbreast(game,a,dt,e)) return false
+    if(!hostile && (a.escortSide || game.forward) && fresh && comeAbreast(game,a,dt,e)) return false
     if(hostile && fresh) return watch(game,a,dt,e)
     if(hostile && clock<(m.watchUntil||0) && e){
       m.goal='watch'
