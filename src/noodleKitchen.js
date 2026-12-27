@@ -89,7 +89,7 @@ export class Kitchen {
     const it=fired??best
     this.stretching=it?.id==='stretch' && ops.active?ops.held/1.15:0
     this.pouring=it?.id==='ladle' && ops.active?ops.held/1.2:0
-    game.held=bowl?{kind:'stallBowl',...look(bowl)}:null
+    game.held=bowl?{kind:'stallBowl',turn:code(bowl)}:null
     if(!it) return null
     const {id,label,at,guest,...more}=it
     if(!ops.offer(id,at,label,{reach:3.4,front:-1,height:1.05,...more})) return null
@@ -106,7 +106,7 @@ export class Kitchen {
     if(id==='drop'){
       const n=Math.min(k.cut,batch)
       k.cut-=n
-      k.pot={n,t:0,foam:.1,rises:0,up:0,weak:0}
+      k.pot={n,t:0,foam:.1,rises:0,up:0,weak:0,slow:this.slow??1}
       game.emit('slosh',at('pot'))
     }
     if(id==='cold'){
@@ -141,5 +141,6 @@ export class Kitchen {
     return {did:id}
   }
 }
-// What a bowl looks like, for the hand that holds it and the counter it stands on.
-export const look=({broth,onion,chili,left=1,rim=0})=>({broth:broth?1:0,onion,chili,left,rim})
+// What a bowl looks like, for the hand that holds it and the counter it stands
+// on: how full, broth, onion, chili, and onion lined up along the rim.
+export const code=({broth,onion,chili},left=2,rim=0)=>''+left+(broth?1:0)+Math.min(4,onion)+Math.min(5,chili)+rim

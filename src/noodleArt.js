@@ -2,9 +2,11 @@ import * as T from 'three'
 import {SetArt,column,serif} from './setArt.js'
 import {builders,holds,page,paper,propMesh} from './props.js'
 import {clamp,point,random} from './field.js'
-import {write} from './hangul.js'
 import {pitches,rise,town} from './marketTown.js'
 import {seatOf,stations} from './noodleKitchen.js'
+import {noodleStrokes} from './noodleStrokes.js'
+import {form,marks} from './noodleForm.js'
+import {plank,sheets} from './noodleEvening.js'
 
 // Everything about the stall that changes while you look at it: the pot, the
 // dough, the bowls, the board with one word on it, and the arm of the key.
@@ -149,9 +151,6 @@ export const paint=(c,w,h,strokes,count)=>{
 }
 
 // ---- The form -------------------------------------------------------------------
-export const form={w:.27,l:.36,x:town.tray.x+.48,d:town.tray.d}
-// Where the two characters that matter are, on the page. u, v from the middle.
-export const marks={ten:[.052,.028],ones:[.052,-.026]}
 function telegram(c,w,h,level){
   const rng=random(12)
   paper(c,w,h,rng,'#e8dcc0',[[.5,.5]])
@@ -232,7 +231,7 @@ const sets=[
   }}},
   {id:'pencil',far:14,prop:'pencil',at:game=>facts(game).permit && !facts(game).ear?{...stallAt(game,.08,1.02,.876),yaw:1.1,pitch:-PI/2}:null},
   {id:'form',far:9,shadow:false,level:game=>({stroke:1,ten:2})[facts(game).form]??0,at:game=>facts(game).laid?{x:form.x,d:form.d,y:.806,yaw:-PI/2}:null,page:{w:form.w,l:form.l,px:700,draw:telegram}},
-  {id:'takings',far:14,prop:{kind:'coins',count:14},at:game=>facts(game).counted && !facts(game).pocketed?{...facts(game).cloth,y:.055,yaw:.4}:null},
+  {id:'takings',far:14,prop:{kind:'coins',count:14},at:game=>facts(game).tallied && !facts(game).pocketed?{...facts(game).cloth,y:.055,yaw:.4}:null},
   {id:'cloth',far:20,parts:[[0,.012,0,.5,.012,.42,0xcfc3a4,.3],[.02,.02,.03,.42,.008,.32,0xd9cfb4,.24]],at:game=>facts(game).cloth?{...facts(game).cloth,y:.028}:null}
 ]
 function signAt(game,forward,face=1){
@@ -243,11 +242,6 @@ function signAt(game,forward,face=1){
   const a=stallAt(game,0,1.22+forward,1.62)
   return {...a,yaw:face>0?0:PI}
 }
-// 국수. The first element is the key that starts each stroke.
-export const noodleStrokes=[
-  ['D',118,46,258,46,246,112],['D',88,138,292,138],['S',192,138,192,182],['D',122,192,256,192,248,250],
-  ['S',448,40,428,84,366,124],['S',444,78,478,106,524,118],['D',350,160,546,160],['S',448,160,448,244]]
-
 export class NoodleArt extends SetArt {
   constructor(scene,tex,field,art){
     super(scene,tex,sets)

@@ -223,7 +223,7 @@ export const chapters=[
     ]
   },
   {
-    name:'The Mountains Remember',part:'Chapter VI',date:'October 1920  ·  Manchuria',
+    name:'The Mountains Remember',part:'Chapter VII',date:'October 1920  ·  Manchuria',
     stakes:'Spring Hollow gave the company four padded coats and a jar of soy sauce. Somebody wrote that down, and the column is coming with the list.',
     context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. Japanese troops then burned villages they accused of feeding them. Spring Hollow, its people and this withdrawal are fictional composites.',
     scenes,
@@ -249,7 +249,7 @@ export const chapters=[
   },
   {
     ground:'settlement',
-    name:'The Forgotten',part:'Final chapter',date:'Late 1920  ·  Gando',
+    name:'The Forgotten',part:'Chapter VIII',date:'Late 1920  ·  Gando',
     stakes:'Japanese troops hunting the independence army are burning Korean villages. Get the families out.',
     context:'During the Gando massacre Japanese forces killed Korean civilians and destroyed homes and schools in Manchuria.',
     start:[0,-27,0,0],
@@ -325,6 +325,26 @@ export const chapters=[
       live('Get Dol-i to the bank','bank'),
       live('Go with the cart','parting')
     ]
+  },
+  {
+    // Between the night after the raid and the mountains. The only day the shop is open.
+    name:'One Day Only',part:'Chapter VI',date:'June 1920  ·  A border market town',map:4,ground:'town',
+    stakes:'The stolen orders name villages and no dates. The dates come by wire, to a window in a street. Dong-wook has a pot.',
+    context:'In June 1920 Korean independence fighters beat a Japanese column at Bongodong. The army in Korea was already preparing to cross the Tumen in force. Japanese consular police had posts in the market towns of Jiandao, on Chinese soil. This town, its post and its noodles are fictional.',
+    start:[.35,-38.2,0,-.06],intro:[],
+    // Built and spoken in src/noodles.js.
+    steps:[
+      live('Take the cart into town','cart'),
+      live('Open the shop','sign'),
+      live('Make the first bowl','first'),
+      live('Feed the street','rush'),
+      live('Serve the man in the glasses','glasses'),
+      live('Listen at the window','wire'),
+      live('Carry ten bowls into the police post','tray'),
+      live('Take the last bowl to the telegraph man','pencil'),
+      live('Get out through the yard','out'),
+      live('Count the money','hill')
+    ]
   }
 ]
 
@@ -372,6 +392,14 @@ export const deeds={
   legBound:'The last bandage went on Gi-tae’s leg',
   armBound:'The last bandage went on Sun-dal’s arm',
   letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket',
+  // One day in June
+  fedKids:'Jeom-sun and Bau had a bowl of noodles and paid with a stone',
+  noOnion:'He left the onion out of Tae-sik’s bowl without being asked',
+  dateLeft:'He put the telegram back the way it was',
+  dayGained:'One pencil stroke gave Spring Hollow one more day',
+  tenDays:'He wrote ten days into a telegram, and somebody had to answer for it',
+  taesikBlamed:'Tae-sik said he had copied the date wrong',
+  takings:'Fourteen jeon, loose in Dong-wook’s trouser pocket',
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)

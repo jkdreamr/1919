@@ -249,7 +249,6 @@ function post(field,art,{timber},wall){
   timber(4.88,2.16,33.6,.16,.09,1.66,0x3b2d24)
   for(const d of [39.12,40.98]) timber(4.93,1.15,d,.22,2.3,.16,0x3b2d24)
   timber(4.6,.1,40.05,.8,.2,1.9,0x8f8776)
-  field.block(4.6,40.05,.01,.01,.2)
   // South, north and east.
   side(9.8,31.4,9.8,.2)
   side(9.8,46.2,9.8,.2)
@@ -318,7 +317,9 @@ function yard(field,art,kit){
   const {timber}=kit,{lines,exit}=town
   kit.wall(14.8,35.8,25.8,35.8,2.2)
   kit.wall(26,35.8,26,59.6,2.2)
-  kit.fence(14.6,46.4,14.6,59.6,1.9)
+  // One board in it is not nailed to anything.
+  kit.fence(14.6,46.4,14.6,56.2,1.9)
+  kit.fence(14.6,57.6,14.6,59.6,1.9)
   kit.fence(14.6,59.6,exit.x-1.4,59.6,1.9)
   kit.fence(exit.x+1.4,59.6,26,59.6,1.9)
   // Between the post and that fence runs a passage only the cook uses.

@@ -1,6 +1,6 @@
 import {distance,point} from './field.js'
 import {pitches} from './marketTown.js'
-import {done,seatOf} from './noodleKitchen.js'
+import {code,done,seatOf} from './noodleKitchen.js'
 
 // The people who eat. Each one was in the street before the stall was, wants it
 // his own way, and knows a little of something. Nobody is told what it adds up to.
@@ -63,6 +63,7 @@ export const queues={gate:['keeper','wang','pyo','cop','okbun'],well:['washer','
 export class Service {
   constructor(ops,ids){
     this.ops=ops
+    if(!ids) return
     const {facts}=ops
     facts.serve??=ids.map(id=>({id,s:'home',t:0}))
     facts.table??=[null,null,null]
@@ -99,7 +100,7 @@ export class Service {
       if(g.s==='home'){
         // One at a time through the door that isn’t there.
         const before=this.list.slice(0,this.list.indexOf(g))
-        if(waiting<2 && free && before.every(h=>!['home','come','ask'].includes(h.s)) && !game.queue.length && (this.last??0)<=0){
+        if(waiting<3 && free && before.every(h=>!['home','come','ask'].includes(h.s)) && !game.queue.length && (this.last??0)<=0){
           go('come')
           this.last=2.5
           ops.send(a,[[front.x,front.d+.3],[front.x,front.d]],2.2,{leaving:false,pose:null})
@@ -157,7 +158,7 @@ export class Service {
         return flaw
       }
     }
-    table[def.seat]={code:'2'+Number(!!bowl.broth)+Math.min(3,bowl.onion)+Math.min(4,bowl.chili)+'0'}
+    table[def.seat]={code:code(bowl)}
     g.s='eat'
     g.t=0
     g.flaw=flaw

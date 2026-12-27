@@ -4,6 +4,7 @@ import {cellFront} from './cellBlock.js'
 import {place} from './objects.js'
 import {supplyCases,tentSupplies,kettleRig,hearth,passBridge} from './camp.js'
 import {mountains} from './mountains.js'
+import {marketTown} from './marketTown.js'
 import {riverland} from './riverland.js'
 import {mountainArt} from './mountainArt.js'
 import {multitude} from './multitude.js'
@@ -53,6 +54,7 @@ export function build(index, art, barricades=false) {
   }
   if(index===6 && barricades==='settlement') return settlement(art)
   if(index===4 && barricades==='river') return riverland(art)
+  if(index===4 && barricades==='town') return marketTown(art)
   if(index===0 && barricades==='liberation') return homecoming(build(0,art),art)
   const prison=index===2, home=index===0||index===3, street=index===1
   const burnt=index===3||index===6, forest=index===4||index===5
