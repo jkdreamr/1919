@@ -6,7 +6,7 @@ import {spaceActors} from './spacing.js'
 import {routePastPlayer} from './attention.js'
 import {tend} from './fighters.js'
 import {findCover} from './cover.js'
-import {able,dressed} from './wounded.js'
+import {able,bandage} from './wounded.js'
 import {fallen,unnamed} from './squadNames.js'
 import {observe} from './contacts.js'
 import {summon} from './squads.js'
@@ -157,11 +157,10 @@ export class Raid extends Battle {
       // Back at the crossroads, there is a breath before the whistle.
       this.prelude=this.part==='rest' && !this.beats.has('fork')
       if(!this.prelude) this.disperse()
-      // Two of them come along. The others hold the crossroads.
+      // Three of them come along. The others hold the crossroads.
       this.rifles.forEach((a,i,{length})=>{
-        const along=length>2 && i>length-3
-        Object.assign(a,{guardPoint:along?null:crossroads[i],base:null,roam:10})
-        a.escortSide=along?i>length-2?2:-2:0
+        const along=i<Math.min(3,length-1)
+        Object.assign(a,{guardPoint:along?null:crossroads[i],base:null,roam:10,escortSide:along?[2,-2,3][i]:0})
       })
       if(!this.beats.has('fork')){
         this.beats.add('fork')
@@ -199,7 +198,7 @@ export class Raid extends Battle {
         [point(-1,15.2),point(.9,15.2),point(7.6,17.2),point(-1.9,21),point(4,14.6)]
       const from=arrive(this,posts.map((_,i)=>point(i%2?25+i:-24-i,24+i%3)),{min:22})
       posts.forEach((pos,i)=>this.enemy(from[i],'south',{key:'south'+i,guardPoint:pos,face:pos}))
-      this.follow(intercepted?6:8)
+      this.follow(intercepted?4:6)
       this.tell(intercepted?'few':'many')
       if(this.rescue.state==='home' && this.rescue.hand){
         const {fence}=this.things
@@ -782,10 +781,10 @@ export class Raid extends Battle {
     // They come out from behind the last houses on the north road, the old man
     // last of all, and the men hunting them come over the rise after that.
     const [last,...men]=arrive(this,[.6,...lanes].map((x,i)=>point(x,bounds[0]+(i?i%3:4)*1.1)),{min:34})
-    for(const [i,at] of men.entries()) this.join('ally',at.x,at.d,1,{unit:'column',key:'column'+i,leg:i%2})
-    this.join('mentor',last.x,last.d,1,{name:'Seong-ho',key:'seongho',story:true,vital:true,leg:0,yaw:0})
+    for(const [i,at] of men.entries()) this.join('ally',at.x,at.d,1,{unit:'column',key:'column'+i,leg:-1})
+    this.join('mentor',last.x,last.d,1,{name:'Seong-ho',key:'seongho',story:true,vital:true,leg:-1,yaw:0})
     this.mentor=this.find('seongho')
-    const behind=arrive(this,Array.from({length:6},(_,i)=>point((i%3-1)*2.6,bounds[0]+26+3*Math.floor(i/3))),{min:62})
+    const behind=arrive(this,Array.from({length:6},(_,i)=>point((i%3-1)*2.6,bounds[0]+32+3*Math.floor(i/3))),{min:70})
     for(const [i,at] of behind.entries()) this.enemy(at,'tail',{key:'tail'+i,face:point(0,60)})
     this.tell('heard')
   }
@@ -807,8 +806,10 @@ export class Raid extends Battle {
     // Nobody is left lying in the road while there is a hand free.
     if(tend(this,a,dt)) return true
     const movers=a===this.mentor?1:this.column.indexOf(a)%2
-    const goal=this.standFor(a,Math.min(bounds.length-1,(a.leg||0)+1))
-    const turn=tail.bound%2===movers
+    const goal=this.standFor(a,Math.min(bounds.length-1,(a.leg??-1)+1))
+    // Everybody gets behind something first. After that they take turns for as
+    // long as there is somebody on their heels.
+    const turn=a.leg<0 || tail.bound%2===movers || !this.standing('tail').some(b=>distance(a,b)<48)
     if(a.d<39 && a!==this.mentor) a.clear=true
     if(a.clear){
       const post=point(goal.x*2.2,29.5)
@@ -830,7 +831,7 @@ export class Raid extends Battle {
       this.walk(a,goal,4.5,dt)
       return true
     }
-    a.leg=(a.leg||0)+1
+    a.leg=(a.leg??-1)+1
     a.restUntil=clock+.6
     return true
   }
@@ -1063,7 +1064,10 @@ export class Raid extends Battle {
     Object.assign(this.p,{x:1.4,d:27.6,yaw:0,pitch:0,hp:100,y:1.62})
     this.rifles.forEach((a,i)=>Object.assign(a,crossroads[i],{yaw:0,guardPoint:crossroads[i]}))
     // The hurt have been seen to by then, or it is too late for them.
-    for(const a of this.people) if(a.side>0 && a.downed) a.blood==null || distance(a,this.p)<40?Object.assign(a,dressed(a,60),{rising:false,down:0}):Object.assign(a,{hp:0,downed:false})
+    for(const a of this.people) if(a.side>0 && a.downed){
+      bandage(a,60)
+      Object.assign(a,{rising:false,mending:0,down:0})
+    }
     Object.assign(this.lee,point(2.6,28.7),{yaw:-2.4})
     this.part='rest'
   }

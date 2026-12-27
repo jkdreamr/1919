@@ -19,7 +19,7 @@ const flat=Math.PI/2
 function door(game){
   const {way,slid=0,door,standing,hole:state}=facts(game),man=game.ops?.who('oldman')
   if(!man || man.hidden) return null
-  if(standing===1) return {x:1.9,d:62.6,y:-.02,yaw:.12}
+  if(standing===1) return {x:1.9,d:74.6,y:-.02,yaw:.12}
   if(way==='door'){
     if(state===2 && door===2) return null
     // Pushed out over the black until it reaches both edges of the hole.
@@ -77,7 +77,7 @@ const sets=[
   {id:'crack',far:9,shadow:false,level:game=>Math.ceil((game.ops?.strain??0)*4),at:game=>game.ops?.strain>.12?game.ops.cracked:null,
     page:{w:3,l:3,px:384,clear:true,draw:crack}},
   // The house he is going to have again: four lines and a door.
-  {id:'house',far:22,shadow:false,at:game=>facts(game).ashore?{x:1.9,d:64.2,y:.02,yaw:.12}:null,page:{w:3.4,l:3.4,px:384,clear:true,draw(c,w,h){
+  {id:'house',far:22,shadow:false,at:game=>facts(game).ashore?{x:1.9,d:76.2,y:.02,yaw:.12}:null,page:{w:3.4,l:3.4,px:384,clear:true,draw(c,w,h){
     c.strokeStyle='rgba(38,52,66,.8)'
     c.lineWidth=7
     c.lineJoin='round'
@@ -87,7 +87,7 @@ const sets=[
     c.stroke()
   }}},
   {id:'name',far:16,shadow:false,level:game=>facts(game).written?game.deeds?.has('lesson')?2:1:0,
-    at:game=>during(game,'parting') && facts(game).written?{x:.3,d:64.75,y:.02,yaw:Math.PI+.2}:null,
+    at:game=>during(game,'parting') && facts(game).written?{x:.3,d:76.75,y:.02,yaw:Math.PI+.2}:null,
     page:{w:1.5,l:1,px:384,clear:true,draw(c,w,h,level){
       const rng=random(5)
       const mark=(text,y,size)=>write(c,text,w/2-size*1.02,y-size*.5,size,{rng,weight:.1})
@@ -99,10 +99,10 @@ const sets=[
   {id:'bundle',far:20,parts:[[0,.14,0,.36,.26,.28,0x8e8268],[0,.27,0,.09,.07,.09,0x776b54],[.0,.14,0,.38,.05,.3,0x5d5340]],at:game=>during(game,'reeds')||during(game,'pay')||during(game,'rope')?{x:reedbed.x-1.2,d:reedbed.d+3.2,yaw:.5}:null}
 ]
 
-const size={w:92,l:46},middle=(shore.south+shore.north)/2
+const size={w:92,l:58},middle=(shore.south+shore.north)/2
 // One photograph's worth of river, painted from the same numbers he falls by.
 function surface(){
-  const low=document.createElement('canvas'),nw=736,nh=368
+  const low=document.createElement('canvas'),nw=736,nh=464
   low.width=nw
   low.height=nh
   const lc=low.getContext('2d'),image=lc.createImageData(nw,nh),rng=random(5077)
@@ -121,12 +121,12 @@ function surface(){
   lc.putImageData(image,0,0)
   const canvas=document.createElement('canvas')
   canvas.width=2048
-  canvas.height=1024
+  canvas.height=1291
   const c=canvas.getContext('2d'),px=2048/size.w
   c.imageSmoothingQuality='high'
-  c.drawImage(low,0,0,2048,1024)
+  c.drawImage(low,0,0,2048,1291)
   const at=(x,d)=>[(x+size.w/2)*px,(middle+size.l/2-d)*px]
-  for(let i=0;i<900;i++){
+  for(let i=0;i<1150;i++){
     // Stars underneath. They only show where there is nothing else to see.
     const x=(rng()-.5)*size.w,d=shore.south+rng()*(shore.north-shore.south)
     if(thin(x,d)<.9 || covered(d)>.1) continue
@@ -136,7 +136,7 @@ function surface(){
     c.arc(u,v,.7+.8*rng()**3,0,7)
     c.fill()
   }
-  for(let i=0;i<150;i++){
+  for(let i=0;i<190;i++){
     // Old cracks, healed white.
     let x=(rng()-.5)*size.w*.9,d=shore.south+1+rng()*(shore.north-shore.south-2),a=rng()*6.28
     c.strokeStyle=`rgba(226,238,244,${.12+.4*rng()})`
@@ -178,6 +178,18 @@ export class RiverArt extends SetArt {
     this.prints=new T.InstancedMesh(sole,new T.MeshBasicMaterial({color:0x33424f,transparent:true,opacity:.42,depthWrite:false,
       polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),420)
     this.prints.frustumCulled=false
+    // What he has rolled: the line it drew in the snow, and the stone or the hole at the end.
+    const strip=new T.PlaneGeometry(1,1)
+    strip.rotateX(-Math.PI/2)
+    const mark=color=>new T.MeshBasicMaterial({color,transparent:true,opacity:.6,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
+    this.lines=new T.InstancedMesh(strip,mark(0x43535f),40)
+    this.holes=new T.InstancedMesh(sole,new T.MeshBasicMaterial({color:0x04080c,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),40)
+    this.rolled=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshLambertMaterial({color:0x6a625a}),41)
+    for(const mesh of [this.lines,this.holes,this.rolled]){
+      mesh.count=0
+      mesh.frustumCulled=false
+      scene.add(mesh)
+    }
     for(let i=0;i<420;i++) this.prints.setMatrixAt(i,nowhere)
     this.trod=Array(420).fill(null)
     this.nextPrint=0
@@ -216,6 +228,7 @@ export class RiverArt extends SetArt {
     super.update(game)
     this.tread(game,p,dt)
     this.tie(game,p)
+    this.stones(game)
     this.seek(game)
   }
   // Fresh steps hold their shape. In the drift the wind has them in seconds.
@@ -254,9 +267,11 @@ export class RiverArt extends SetArt {
       const mine=[p.x+.22*Math.sin(p.yaw),p.crouch>.6?.2:.72,p.d+.22*Math.cos(p.yaw)]
       if(!f.rope) links.push([[edge.x-.9,.02,edge.d-1.4],[edge.x+.7,.02,edge.d-1]])
       else{
-        if(f.dolTied) links.push([mine,waist(dol)])
-        if(f.oldTied) links.push([waist(dol),waist(old)])
-        if(distance(p,him)<9) links.push([mine,waist(him)])
+        // Whoever goes first, the rope goes the same way round.
+        const line=[{at:mine},...(f.tossed?[him,...f.carried?[]:[dol],old]:[dol,old]).map(a=>({at:waist(a),a}))]
+        const tied=a=>a===him || a===dol && f.dolTied || a===old && f.oldTied
+        line.forEach((end,i)=>{if(i && tied(end.a)) links.push([line[i-1].at,end.at])})
+        if(!f.tossed && distance(p,him)<9) links.push([mine,waist(him)])
       }
     }
     let n=0
@@ -276,6 +291,22 @@ export class RiverArt extends SetArt {
     }
     this.rope.count=n
     this.rope.instanceMatrix.needsUpdate=true
+  }
+  stones(game){
+    const tossed=facts(game).tossed??[],stone=game.ops?.stone
+    let lines=0,holes=0,rolled=0
+    const draw=(x,d,u,v,ok,moving)=>{
+      const long=Math.hypot(u-x,v-d)
+      if(lines<40) this.lines.setMatrixAt(lines++,matrix.compose(from.set((x+u)/2,.028,-(d+v)/2),turn.setFromAxisAngle(up,-Math.atan2(u-x,v-d)),scale.set(.045,1,long)))
+      if(!ok && holes<40) this.holes.setMatrixAt(holes++,matrix.compose(from.set(u,.034,-v),turn.identity(),scale.set(.17,1,.15)))
+      if(ok) this.rolled.setMatrixAt(rolled++,matrix.compose(from.set(u,.045,-v),turn.setFromAxisAngle(up,moving?long*9:u*7),scale.set(.055,.042,.05)))
+    }
+    for(const [x,d,u,v,ok] of tossed.slice(-39)) draw(x,d,u,v,ok)
+    if(stone) draw(stone.fx,stone.fd,stone.x,stone.d,1,true)
+    this.lines.count=lines
+    this.holes.count=holes
+    this.rolled.count=rolled
+    for(const mesh of [this.lines,this.holes,this.rolled]) mesh.instanceMatrix.needsUpdate=true
   }
   seek(game){
     const pool=game.ops?.pool,lamp=game.ops?.who('lamp')

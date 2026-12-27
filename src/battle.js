@@ -1,6 +1,6 @@
 import {attention,onDuty} from './attention.js'
 import {arrive} from './arrivals.js'
-import {closeUp,dress,dressed,falls,goDown,hitAgain,lie,limp,losingHeart} from './wounded.js'
+import {bandage,closeUp,dress,falls,goDown,hitAgain,lie,limp,losingHeart} from './wounded.js'
 import {findCover} from './cover.js'
 import {takeFright} from './bystanders.js'
 import {rouse,underFire} from './contacts.js'
@@ -505,6 +505,7 @@ export class Battle {
     const brace=1-.29*p.aim-.16*p.crouch-.21*p.cover*p.aim
     p.brace=brace
     this.kick=0
+    p.shotEnd=point(end.x,end.d)
     this.warnBystanders(p,end)
     this.suppressAlong(end,hit)
     this.emit(this.kind==='long'?'shot':'pistol',p,end)
@@ -609,9 +610,7 @@ export class Battle {
     }
   }
   // Someone has reached a downed companion, or the shooting is long over.
-  revive(a,hp=45){
-    if(a.downed) Object.assign(a,dressed(a,hp))
-  }
+  revive(a,hp){bandage(a,hp)}
   walk(a,dest,speed,dt){
     if(distance(a,dest)<.18) return
     if(!a.waypoint||a.pathTime<this.clock||distance(a,a.waypoint)<.24){

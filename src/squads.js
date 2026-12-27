@@ -61,7 +61,7 @@ export function withhold(game,a){
   const {encounter:e,p,clock}=game
   // Any order is the player's own move.
   if(!e || game.ordered || game.covering || a.command?.until>clock || p.shotAt>=e.at-.6) return false
-  return clock<(e.struck==null?e.at+3.4:e.struck+1.5)
+  return clock<(e.struck==null?e.at+3:e.struck+.7)
 }
 
 // A bell, a whistle, a runner: these men have been told to go to a place and
@@ -221,13 +221,21 @@ function attack(game,unit,left){
   }
 }
 
+// A third of them left, or half of them when the others all went down in a
+// few seconds. Men on either side will only stand so much of that.
+export function hadEnough(unit,left,clock){
+  unit.falls=(unit.falls??[]).filter(t=>clock-t<14)
+  for(let i=left;i<(unit.left??left);i++) unit.falls.push(clock)
+  unit.left=left
+  return unit.size>=3 && left>0 && left<=unit.size*(unit.falls.length>=unit.size*.4?.5:1/3)
+}
+
 function think(game,unit){
   const {clock}=game
   unit.thinkAt=clock+.3
   const left=unit.members.filter(standing)
   if(!left.length || unit.broken) return
-  // A third of the section left and nobody to rally it. They have had enough.
-  if(unit.size>=3 && left.length<=unit.size/3 && !game.steadfast &&
+  if(hadEnough(unit,left.length,clock) && !game.steadfast &&
       (left.length===1 || !left.some(officer))) return breakOff(game,unit,left)
   const pace=nerves(game)
   let seer,seen,noise
