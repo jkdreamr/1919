@@ -363,7 +363,11 @@ export const partingPhases=[
         march(g,[[p.x,p.d],[0,300.4],[1.6,309],[0,318],[0,327]],who)
         g.step('walk')
       }else if(now.step==='walk'){
-        if(p.d>311 && g.once('smoke')) g.talk('smoke')
+        if(p.d>311 && g.once('smoke')){
+          // He says it to the valley, not to them.
+          for(const tag of ['mentor','dol']) if(tags[tag]) tags[tag].partner={x:0,d:349,hp:1}
+          g.talk('smoke')
+        }
         if(p.d>319 && !g.queue.length && now.did.includes('smoke')) g.step('last')
       }else if(g.since>2.6 && !g.done){
         halt(g)

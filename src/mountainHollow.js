@@ -322,7 +322,8 @@ export const hollowPhases=[
           halt(g)
           for(const a of g.people) a.heel=false
           now.pace=null
-          now.light='night'
+          // Dark enough to miss a fire, light enough to see who isn't eating.
+          now.light='nightfall'
           const seats={lee:[-28.8,83.9],haeSu:[-26.4,82.6],giTae:[-24.9,84.4],chilBok:[-25,86.2],sunDal:[-27.2,88],mentor:[-29.4,86.8],lookout:[-23.4,81.4],...guestSeat}
           for(const [tag,[x,d]] of Object.entries(seats)) if(tags[tag]) g.put(tags[tag],x,d,{seated:!['lookout','mentor'].includes(tag)})
           for(const [tag] of packing) if(tags[tag]) g.remove(tags[tag])
