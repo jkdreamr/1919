@@ -363,15 +363,6 @@ function showIncoming(){
   })
 }
 function event(name,a,b){
-  if(name==='delivery'){
-    const previous=read('deliveryBest')
-    const record=!previous||a<previous
-    if(record) store('deliveryBest',a)
-    game.raceResult='Both copies delivered · '+formatTime(a)+(record?' · New best':' · Best '+formatTime(previous))
-    game.resultUntil=game.clock+4
-    sound.play('ready')
-    return
-  }
   if(name==='save'){
     checkpoint=a
     store('save',a)
@@ -985,9 +976,7 @@ function hud(dt){
     hint='Taking the declaration'
   }
   if(game.carrying && !waiting){
-    let optional=game.invited.size===2?'Both copies delivered · Reach the gate':'Optional · E to give a copy to sellers in gold  '+game.invited.size+'/2'
-    if(game.deliveryStart!=null) optional+='   ·   '+formatTime(game.clock-game.deliveryStart)
-    hint=(game.clock-game.receivedAt<.8?'Hiding the copies':'Copies tucked away')+'   ·   '+optional
+    hint=game.invited.size===2?'Both sellers have a copy':'Two sellers would take a copy · '+game.invited.size+' of 2'
     const lure=game.tags.post.diversion
     if(game.pursuit) hint='Police checking the stall · Move on to the gate'
     else if(game.papersVisible) hint='Passing a copy'
@@ -1059,7 +1048,8 @@ function hud(dt){
     if(!edge && label && options.guide){
       const pos=markerPosition.set(target.x,game.field.ground(target)+2.4,-target.d).project(view.camera)
       marker.style.left=clamp(50+pos.x*50,13,87)+'%'
-      marker.style.top=clamp(50-pos.y*50,26,39)+'%'
+      // Never across the line of help at the top.
+      marker.style.top=clamp(50-pos.y*50,hint?31:26,39)+'%'
       marker.dataset.label=label+' · '+Math.max(1,Math.round(distance(p,target)))+' m'
       // Close enough to look them in the face. Get out of the way.
       if(distance(p,target)<3.2 && Math.abs(angle)<.7) marker.hidden=true

@@ -482,7 +482,6 @@ export class Mission extends Chapter {
       this.gateStart=this.saved.pose
       // A checkpoint already carrying merchant credit can finish the story,
       // but a timed run needs both deliveries in one uninterrupted trip.
-      if(!this.invited.size) this.deliveryStart=this.clock
     }
     this.ops?.enter()
     this.emit('save',this.saved)
@@ -829,9 +828,6 @@ export class Mission extends Chapter {
         break
       case 'gate':
         this.carrying=false
-        if(!restore && this.invited.size===2 && this.deliveryStart!=null){
-          this.emit('delivery',this.clock-this.deliveryStart)
-        }
         break
       case 'chant':
         move(t.friend,-.55,24,2.25)
