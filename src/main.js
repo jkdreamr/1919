@@ -1068,6 +1068,8 @@ function hud(dt){
       marker.style.left=clamp(50+pos.x*50,13,87)+'%'
       marker.style.top=clamp(50-pos.y*50,26,39)+'%'
       marker.dataset.label=label+' · '+Math.max(1,Math.round(distance(p,target)))+' m'
+      // Close enough to look them in the face. Get out of the way.
+      if(distance(p,target)<3.2 && Math.abs(angle)<.7) marker.hidden=true
     }
     if(game.front===raid){
       heading=(game.stage+1)+' / '+raid.steps.length

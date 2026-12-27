@@ -81,7 +81,8 @@ const reading=[
 ]
 const list={
   enter(ops){
-    ops.facts.night=1
+    // Last light goes while he reads, and it is full dark by the fires.
+    ops.facts.night=.62
     ops.facts.read=0
   },
   resume(ops){
@@ -202,6 +203,7 @@ const thanks={
 }
 const supper={
   enter(ops){
+    ops.facts.night=1
     ops.facts.fed=[]
     ops.talk([D('국수 끓여 준다며. 나 아직 기억한다.','You promised me noodles. I haven’t forgotten.')])
   },
@@ -257,6 +259,7 @@ const talkOf={
 }
 const coats={
   enter(ops){
+    ops.facts.night=1
     ops.facts.done=[]
     ops.talk([S('불은 끄지 마라.','Leave the fires burning.'),D('빈집에 불을 왜 때요?','Fires? For an empty camp?'),
       S('저쪽에서 보면 안 비었다.','From over there it won’t look empty.')])
