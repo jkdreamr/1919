@@ -604,10 +604,14 @@ const school={
       ops.aim(teacher,'The schoolmaster','Drag him to the window',low||'Hold E and step back toward the window')
       if(facts.slide>0){
         // He comes along the floor toward whoever has him by the collar.
-        const gap=distance(p,teacher),go=Math.min(dt*2.1,Math.max(0,gap-1.1))
+        const gap=distance(p,teacher),far=distance(sill,teacher)
         facts.slide-=dt*2.1
-        teacher.x+=(p.x-teacher.x)/gap*go
-        teacher.d+=(p.d-teacher.d)/gap*go
+        // Whoever has got him between himself and the window shoves instead of
+        // pulling. Nobody drags him deeper into the smoke.
+        const wrong=(p.x-teacher.x)*(sill.x-teacher.x)+(p.d-teacher.d)*(sill.d-teacher.d)<0
+        const to=wrong?sill:p,go=Math.min(dt*2.1,wrong?far:Math.max(0,gap-1.1))
+        teacher.x+=(to.x-teacher.x)/(wrong?far:gap)*go
+        teacher.d+=(to.d-teacher.d)/(wrong?far:gap)*go
         return false
       }
       if(distance(teacher,sill)<2.9){
