@@ -104,7 +104,7 @@ export class Brain {
       if(at && (this.done || !goal)){
         yaw=bearing(p,at)
         // What he is sitting on is not something to look at.
-        pitch=Math.atan2((at.y??1.3)-p.y,Math.max(1,distance(p,at)))
+        pitch=Math.atan2((at.y??1.3)-p.y,at.y===undefined?Math.max(1,distance(p,at)):distance(p,at))
       }
     }
     if(yaw!==null){

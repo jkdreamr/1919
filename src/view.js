@@ -1309,7 +1309,7 @@ export class View {
       const range=Math.hypot(x,d)
       // Include both banks during loading. The first turn at a bridge
       // checkpoint can bring a whole column into view at once.
-      const inView=(game.mountain && this.warmBattle) || range<shadowRadius || x*forwardX+d*forwardD>range*cone-2
+      const inView=(game.mountain && this.warmBattle) || range<Math.max(3,shadowRadius) || x*forwardX+d*forwardD>range*cone-2
       // Stay inside the closest separation allowed by spaceActors, including
       // shoulder-supported fighters passing the player on the mountain road.
       const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=.59||!a.hp||a.side<0||involved(a)||a===game.tags.lee&&game.farewellSide)

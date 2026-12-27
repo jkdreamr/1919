@@ -38,7 +38,13 @@ export class OxCart {
     // An ox stops for somebody standing in front of it.
     const head=this.beside(0,trail+1.3)
     const blocked=[game.p,...game.people].some(a=>a.hp && !a.hidden && !a.onCart && a!==game.p | !this.ops.riding && distance(a,head)<.95)
-    const pace=goal && !blocked && !state.sunk?state.pace:0
+    // For a while, that is. Then she puts her head down and shoulders by, so
+    // nobody can be penned between her and a rock.
+    state.waits=goal && blocked?(state.waits??0)+dt:Math.max(0,(state.waits??0)-2*dt)
+    const by=state.waits>2.4
+    if(by && !state.shoves) game.emit('low',head)
+    state.shoves=by
+    const pace=goal && (!blocked || by) && !state.sunk?state.pace*(by?.45:1):0
     state.speed+=(pace-state.speed)*(1-Math.exp(-dt*(pace?1.6:4)))
     if(state.speed>.02 && goal){
       const [ox,od]=state.ox
