@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {chest} from '../src/company.js'
 import {bearing,distance,random} from '../src/field.js'
 import {Mission} from '../src/mission.js'
+import {patrol} from '../src/patrol.js'
 import {build} from '../src/world.js'
 
 const idle={forward:0,right:0,run:false,crouch:false,aim:false}
@@ -68,6 +69,13 @@ for(const hz of [24,60,120]){
   run(rescue,hz,.8,{...idle,interact:true})
   assert.equal(rescue.company.helped.size,1)
   assert.ok(rescue.nextVolley-rescue.clock>1.5)
+  const protectedUntil=rescue.nextVolley
+  rescue.suspicion=1
+  rescue.pursuit=0
+  Object.assign(rescue.tags.guard0,{x:rescue.p.x,d:rescue.p.d-3,yaw:0})
+  patrol(rescue,1/hz)
+  assert.ok(rescue.pursuit>0)
+  assert.equal(rescue.nextVolley,protectedUntil)
   rescue.damage=()=>{}
   run(rescue,hz,8)
   assert.ok(her.seated && distance(her,rescue.tags.printer)<1.8)

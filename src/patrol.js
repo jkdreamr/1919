@@ -41,7 +41,7 @@ export function patrol(game,dt){
         if(!march) game.emit('whistle',witness)
         else{
           game.emit('panic',witness)
-          game.nextVolley=game.clock+.62
+          game.nextVolley=Math.max(game.nextVolley||0,game.clock+.62)
         }
       }
       game.pursuit=4
