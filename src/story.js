@@ -1,4 +1,5 @@
 import {sidearm} from './world.js'
+import {scenes} from './mountainLines.js'
 
 const go=(title,x,d,lines,event)=>({title,x,d,lines,event})
 const approach=(...args)=>({...go(...args),approach:true})
@@ -229,9 +230,10 @@ export const chapters=[
     ]
   },
   {
-    name:'The Mountains Remember',part:'Chapter V',date:'1920  ·  Manchuria',
-    stakes:'Your company’s wounded are cut off across the valley. Bring them back to camp.',
-    context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. The following encounters are fictional composites.',
+    name:'The Mountains Remember',part:'Chapter VI',date:'October 1920  ·  Manchuria',
+    stakes:'Pine Hollow gave the company rice last winter. Somebody wrote that down, and the column is coming with the list.',
+    context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. Japanese troops then burned villages they accused of feeding them. Pine Hollow, its people and this withdrawal are fictional composites.',
+    scenes,
     start:[0,1,0,0],intro:['Dong-wook|올해 첫비 맞던 날 생각나?|Remember the first rain this year?','Jun-seo|네 신발이 떠내려갔지.|Your shoes floated away.'],
     steps:[
       go('Reach the forward company',-.6,6,['Seong-ho|다들 왔나? 동욱아!|Is everyone here? Dong-wook!'],'dispatch'),
