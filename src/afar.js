@@ -70,8 +70,16 @@ class Merger{
   }
   copy(){
     const copy=new Merger()
-    for(const [name,value] of Object.entries(this)) copy[name]=value.slice?.()??value
+    for(const [name,value] of Object.entries(this)) copy[name]=value.length===undefined?value:Array.from(value)
     return copy
+  }
+  // Done growing. As plain lists a full street would hold on to 190 MB, and the
+  // game would stop for two frames whenever the browser goes through them.
+  pack(){
+    for(const name of ['position','normal','uv','look','tint']) this[name]=new Float32Array(this[name])
+    for(const name of ['joints','share']) this[name]=new Uint8Array(this[name])
+    this.index=new Uint32Array(this.index)
+    return this
   }
   // Weld what falls into the same cell of the same limb. Corners that differ
   // in dye or in their place in an atlas keep apart but share one position,
@@ -157,15 +165,21 @@ export const isKnown=key=>people.has(key)
 // Returns a function from size to geometry. Each is cut when first needed.
 export function flatPerson(key,outfit,parts){
   if(!people.has(key)){
-    const gear=new Merger(),cut=[],welded=[]
+    let gear=new Merger(),welded=[]
+    const cut=[]
     for(const part of parts()) gear.part(part)
+    gear.pack()
+    const make=size=>{
+      if(!size) return gear.weld(SIZES[0]).cloth(outfit,CUT).geometry()
+      // A coarse size is cut from the next finer one, if there is one.
+      const from=welded[size-1]??welded[size-2]??(welded[0]??=gear.copy().cloth(outfit,CUT).pack())
+      return (welded[size]=from.weld(SIZES[size]).pack()).geometry()
+    }
     people.set(key,size=>{
       if(cut[size]) return cut[size]
-      if(!size) return cut[0]=gear.weld(SIZES[0]).cloth(outfit,CUT).geometry()
-      // A coarse size is cut from the next finer one, if there is one.
-      const from=welded[size-1]??welded[size-2]??(welded[0]??=gear.copy().cloth(outfit,CUT))
-      welded[size]=from.weld(SIZES[size])
-      return cut[size]=welded[size].geometry()
+      cut[size]=make(size)
+      if(SIZES.every((_,i)=>cut[i])) gear=welded=null
+      return cut[size]
     })
   }
   return people.get(key)

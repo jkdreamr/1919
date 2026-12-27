@@ -401,6 +401,9 @@ export class View {
   adaptResolution(dt,inProcession=false){
     if(this.options.scale!==0 || dt<=0) return
     // Ignore isolated stalls. Recover detail more slowly than we shed it.
+    // Between 41 and 54 a smaller step may be all that is missing. Where it
+    // gains nothing, the picture isn't what holds the game up (or the screen
+    // shows no more than that), so he gets it back sharp.
     this.frames++
     this.sampleTime+=Math.min(.1,dt)
     if(this.sampleTime<2) return
@@ -412,8 +415,26 @@ export class View {
     // the render targets mid-march costs several frames for little gain.
     if(inProcession && fps>=24) return
     let next=this.dynamicScale
-    if(fps<41) next=Math.max(.55,next-.15)
-    if(this.fastTime>=12) next=Math.min(1,next+.15)
+    this.idleTrial=Math.max(0,(this.idleTrial??0)-2)
+    this.topFor=Math.max(0,(this.topFor??0)-2)
+    const {trial,raised}=this
+    this.trial=this.raised=null
+    if(trial && fps<trial.fps*1.06){
+      this.idleTrial=60
+      next=trial.scale
+    }else if(raised && fps<54){
+      // One step too far. Don't ask again for a while.
+      this.topFor=120
+      next=raised
+    }else if(fps<41) next=Math.max(.55,next-.15)
+    else if(fps<54 && next>.7 && !this.idleTrial){
+      this.trial={fps,scale:next}
+      next=Math.max(.7,next-.1)
+    }
+    if(this.fastTime>=12 && !this.topFor && next<1){
+      this.raised=next
+      next=Math.min(1,next+.15)
+    }
     if(next===this.dynamicScale) return
     this.fastTime=0
     this.dynamicScale=next

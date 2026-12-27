@@ -59,18 +59,22 @@ export class Sunlight {
     this.gate=new T.Camera()
     this.eye=new T.Camera()
     this.queue=null
+    this.few={visible:true,layers:new T.Layers(),children:[]}
     const maps=renderer.shadowMap,draw=maps.render
     maps.render=(lights,scene,camera)=>{
       if(scene!==this.stub) return draw.call(maps,lights,scene,camera)
-      const {lamp,world,mask}=this.queue
+      const {lamp,world,mask,more}=this.queue,{clear}=renderer
       this.eye.layers.mask=mask
       maps.needsUpdate=lamp.shadow.needsUpdate=true
+      if(more) renderer.clear=()=>{}
       draw.call(maps,[lamp],world,this.eye)
+      renderer.clear=clear
     }
     this.far=new T.DirectionalLight()
+    this.rear=new T.DirectionalLight()
     this.cover=new T.DirectionalLight()
-    this.far.shadow.autoUpdate=this.cover.shadow.autoUpdate=false
-    this.far.shadow.normalBias=this.cover.shadow.normalBias=0
+    this.far.shadow.autoUpdate=this.rear.shadow.autoUpdate=this.cover.shadow.autoUpdate=false
+    this.far.shadow.normalBias=this.rear.shadow.normalBias=this.cover.shadow.normalBias=0
     this.quad=new FullScreenQuad()
     this.bake={
       skyCover:{value:null},coverFromWorld:{value:new T.Matrix4()},sunFar:light.sunFar,farFromWorld:{value:new T.Matrix4()},
@@ -176,7 +180,7 @@ export class Sunlight {
     this.outdoors=art.index!==2
     this.settle()
     this.job=null
-    this.farAt=null
+    this.farAt=this.ahead=null
     this.stale=true
     this.ages=0
     light.skyReady.value=0
@@ -199,10 +203,13 @@ export class Sunlight {
     sun.shadow.mapSize.setScalar(near)
     const far=[1024,1536,2048,4096][quality]
     this.farReach=[60,70,95,130][quality]
-    Object.assign(this.far.shadow.camera,{left:-this.farReach,right:this.farReach,top:this.farReach,bottom:-this.farReach,near:.5,far:420})
-    this.far.shadow.camera.updateProjectionMatrix()
-    this.far.shadow.mapSize.setScalar(far)
-    this.far.shadow.map=depthTarget(far)
+    // High and Ultra keep a second one, to draw behind the one in use.
+    for(const {shadow} of quality>1?[this.far,this.rear]:[this.far]){
+      Object.assign(shadow.camera,{left:-this.farReach,right:this.farReach,top:this.farReach,bottom:-this.farReach,near:.5,far:420})
+      shadow.camera.updateProjectionMatrix()
+      shadow.mapSize.setScalar(far)
+      shadow.map=depthTarget(far)
+    }
     light.sunFar.value=this.far.shadow.map.depthTexture
     if(!this.half) return
     const cover=[320,448,512,768][quality]
@@ -230,27 +237,61 @@ export class Sunlight {
   }
   // Walls, roofs, rocks and trees are drawn once into the wide maps. People,
   // carts and anything else that moves only ever reach the near one.
+  // Three would walk through the whole world for every direction of sky, so
+  // they are also kept in a plain list with the room each one takes up.
   settle(){
+    this.still=[]
     for(const root of this.standing){
       root.updateMatrixWorld()
-      root.traverse(node=>{if(node.isMesh && !node.isSkinnedMesh) node.layers.enable(STILL)})
+      root.traverse(node=>{
+        if(!node.isMesh || node.isSkinnedMesh) return
+        node.layers.enable(STILL)
+        if(node.castShadow) this.still.push({node,draw:node.children.length?Object.create(node,{children:{value:[]}}):node,ball:new T.Sphere(),always:!node.frustumCulled})
+      })
     }
+    this.measure()
+  }
+  measure(){
+    for(const {node,ball} of this.still){
+      const own=node.boundingSphere!==undefined?node:node.geometry
+      if(own.boundingSphere===null) own.computeBoundingSphere()
+      ball.copy(own.boundingSphere).applyMatrix4(node.matrixWorld)
+    }
+  }
+  // Which of them the lamp's map can see. Three asks each one again, but only these.
+  shown(lamp){
+    const {shadow}=lamp
+    shadow.updateMatrices(lamp)
+    const frustum=shadow.getFrustum(),list=this.few.children
+    list.length=0
+    for(const {node,draw,ball,always} of this.still){
+      if(!always && !frustum.intersectsSphere(ball)) continue
+      let at=node
+      while(at && at.visible) at=at.parent
+      if(!at) list.push(draw)
+    }
+    return this.few
   }
   // Scenery arrived late or fell down.
   rebuild(){
     this.settle()
     this.stale=true
   }
-  shade(lamp,mask=1){
+  // A lamp with many of them can be given only the next few, on top of what its
+  // map already holds. Returns how far it has come, or 0 once it is done.
+  shade(lamp,mask=1,from=0,most=Infinity){
     const {renderer}=this
     const target=renderer.getRenderTarget()
-    this.queue={lamp,world:this.scene,mask}
     // Tiles hidden for being out of sight still shade what is in it.
     const hidden=mask===1?[]:this.art.tiles.filter(tile=>!tile.trim && !tile.group.visible)
     for(const tile of hidden) tile.group.visible=true
+    const world=mask===1?this.scene:this.shown(lamp),many=mask===1?0:world.children.length
+    if(many>most) world.children=world.children.slice(from,from+most)
+    this.queue={lamp,world,mask,more:from>0}
     renderer.render(this.stub,this.gate)
     for(const tile of hidden) tile.group.visible=false
     renderer.setRenderTarget(target)
+    return from+most<many?from+most:0
   }
   place(lamp,focus,back,size){
     // Move in whole texels of the map, or every edge would crawl.
@@ -287,11 +328,30 @@ export class Sunlight {
     light.sunShape.value.set(2*this.reach,shadow.camera.far-shadow.camera.near,soft+cloudy,[0,7,10,20][this.quality])
     light.sunFarShape.value.z=1/this.nearSize
   }
-  drawFar(p){
-    this.farAt={x:p.x,d:p.d}
-    this.aim.set(p.x,this.field.ground(p),-p.d)
-    this.place(this.far,this.aim,200)
-    this.shade(this.far,1<<STILL)
+  // All at once when nobody is looking yet. Otherwise a part of it at a time
+  // into the map behind, and then the two change places.
+  drawFar(p,most=Infinity){
+    const {ahead}=this
+    if(most===Infinity){
+      this.farAt={x:p.x,d:p.d}
+      this.ahead=null
+      this.aim.set(p.x,this.field.ground(p),-p.d)
+      this.place(this.far,this.aim,200)
+      this.shade(this.far,1<<STILL)
+    }else{
+      if(!ahead){
+        this.ahead={x:p.x,d:p.d,drawn:0}
+        this.aim.set(p.x,this.field.ground(p),-p.d)
+        this.place(this.rear,this.aim,200)
+        return
+      }
+      ahead.drawn=this.shade(this.rear,1<<STILL,ahead.drawn,most)
+      if(ahead.drawn) return
+      this.farAt=ahead
+      this.ahead=null;
+      [this.far,this.rear]=[this.rear,this.far]
+      light.sunFar.value=this.far.shadow.map.depthTexture
+    }
     light.sunFarShape.value.set(2*this.farReach,419.5,light.sunFarShape.value.z,1/this.far.shadow.mapSize.x)
     this.bake.farFromWorld.value.copy(this.far.shadow.matrix)
   }
@@ -307,7 +367,7 @@ export class Sunlight {
     const rise=level==='fine'?1.6:7
     origin.set(snap(p.x-across*cell/2),snap(ground-rise),snap(-p.d-across*cell/2),cell)
     this.centres[level]={x:p.x,d:p.d}
-    this.job={level,next:0,layer:-1}
+    this.job={level,next:0,layer:-1,drawn:0}
     this.bake.box.value.copy(origin)
     this.bake.layers.value=layers
     this.bake.ground.value=ground
@@ -321,11 +381,11 @@ export class Sunlight {
     renderer.setRenderTarget(target)
   }
   // One step of the bake: a direction of sky, or a few finished slices.
-  advance(slices=10){
+  advance(slices=10,loading=false){
     const {job,renderer}=this
     const target=renderer.getRenderTarget()
     if(job.next<this.directions.length){
-      const way=this.directions[job.next++]
+      const way=this.directions[job.next]
       const {layers,cell}=boxes[job.level]
       const box=this.origins[job.level]
       const {cover}=this
@@ -344,7 +404,10 @@ export class Sunlight {
       const w=span(0),h=span(4),depth=span(8)
       Object.assign(camera,{left:-w,right:w,top:h,bottom:-h,near:.5,far:160+depth+1})
       camera.updateProjectionMatrix()
-      this.shade(cover,1<<STILL)
+      // The wide box holds a whole quarter of the town: a part of it at a time.
+      job.drawn=this.shade(cover,1<<STILL,job.drawn,loading?Infinity:220)
+      if(job.drawn) return renderer.setRenderTarget(target)
+      job.next++
       this.bake.coverFromWorld.value.copy(cover.shadow.matrix)
       this.bake.way.value.set(way.x,way.y,way.z,1/this.directions.length)
       this.quad.material=this.gather
@@ -378,7 +441,8 @@ export class Sunlight {
     light.worldFromView.value.copy(camera.matrixWorld)
     if(!this.far.shadow.map || !loading && !this.scene) return
     const gone=(at,range)=>!at || Math.hypot(at.x-p.x,at.d-p.d)>range
-    if(this.stale || gone(this.farAt,this.farReach*.18)){
+    const spread=this.rear.shadow.map && !loading
+    if(this.stale || gone(this.farAt,this.farReach*(spread?.5:.18))){
       this.drawFar(p)
       if(this.stale && this.centres) this.centres.fine=this.centres.coarse=null
       this.stale=false
@@ -394,7 +458,7 @@ export class Sunlight {
     if(loading){
       for(const level of ['coarse','fine']) if(gone(this.centres[level],4)){
         this.begin(level,p,true)
-        while(this.job.next<this.directions.length) this.advance()
+        while(this.job.next<this.directions.length) this.advance(10,true)
       }
       // Both sheets are complete now, so one filing serves them.
       if(this.job) while(this.job) this.advance(99)
@@ -405,7 +469,9 @@ export class Sunlight {
       if(level) this.begin(level,p)
     }
     // Not on top of the frame that redraws the near shadows.
-    if(this.job && (!fresh || this.quality===3)) this.advance()
+    if(fresh && this.quality!==3) return
+    if(spread && (this.ahead || gone(this.farAt,this.farReach*.18))) this.drawFar(p,240)
+    else if(this.job) this.advance()
   }
   // Colours of the sky, the ground's return and the air at this hour.
   balance(){
@@ -460,11 +526,11 @@ export class Sunlight {
   release(){
     this.blank?.depthTexture.dispose()
     this.blank?.dispose()
-    this.far.shadow.map?.depthTexture?.dispose()
-    this.far.shadow.map?.dispose()
-    this.cover.shadow.map?.depthTexture?.dispose()
-    this.cover.shadow.map?.dispose()
-    this.far.shadow.map=this.cover.shadow.map=null
+    for(const {shadow} of [this.far,this.rear,this.cover]){
+      shadow.map?.depthTexture?.dispose()
+      shadow.map?.dispose()
+      shadow.map=null
+    }
     for(const target of [...Object.values(this.sheets??{}),...this.volumes??[]]) target.dispose()
     this.sheets=this.volumes=null
     light.skyMap.value=null

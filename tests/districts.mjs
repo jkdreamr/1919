@@ -23,6 +23,21 @@ for(let frame=0;frame<600;frame++) view.adaptResolution(1/60)
 assert.equal(view.dynamicScale,.55)
 for(let frame=0;frame<1800;frame++) view.adaptResolution(1/60)
 assert.equal(scales.at(-1),1)
+// Three machines for four minutes: held up by its pixels, by everything else,
+// and by a screen of 50 Hz. The picture settles, and only the first gives any up.
+for(const [name,fpsAt,want,most] of [['pixels',s=>Math.min(60,46/s**1.6),.85,6],['script',()=>47,1,8],['screen',()=>50,1,8]]){
+  const steps=[],slow=Object.create(View.prototype)
+  Object.assign(slow,{options:{scale:0},frames:0,sampleTime:0,fastTime:0,dynamicScale:1,resize(){steps.push(this.dynamicScale)}})
+  const spent={}
+  for(let t=0;t<240;){
+    const dt=1/fpsAt(slow.dynamicScale)
+    t+=dt
+    spent[slow.dynamicScale.toFixed(2)]=(spent[slow.dynamicScale.toFixed(2)]??0)+dt
+    slow.adaptResolution(dt)
+  }
+  const usual=+Object.entries(spent).sort((a,b)=>b[1]-a[1])[0][0]
+  assert.ok(Math.abs(usual-want)<.08 && steps.length<=most,name+': '+JSON.stringify(spent)+' '+steps.length+' steps')
+}
 view.options.scale=.7
 for(let frame=0;frame<180;frame++) view.adaptResolution(1/20)
 assert.equal(view.dynamicScale,1)
