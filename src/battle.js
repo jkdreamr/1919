@@ -562,6 +562,8 @@ export class Battle {
       this.emit('cloth',a)
       return
     }
+    // Something he is lying behind took it.
+    if(a===this.p && this.ops?.spare?.(shooter)) return
     if(a===this.p && this.difficulty==='story') amount*=.58
     // Someone the story still needs goes down wounded and stays alive.
     if(a.vital && a.downed) return
@@ -846,6 +848,8 @@ export class Battle {
       this.swap=Math.max(0,this.swap-dt*2)
       if(this.swap<.5) this.kind=this.next
     }
+    // Whoever put the rifle down for something heavier stopped loading it.
+    if(!props[this.kind]) this.reload=0
     if(this.reload && !this.handsBusy){
       this.reload+=dt/props[this.kind].duration
       if(this.reload>=1){

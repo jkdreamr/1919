@@ -339,6 +339,8 @@ export class Operations {
     const {game}=this
     // A plan may slow him down: a child on his back, water to the knee.
     input=this.plan.steer?.(this,input)??input
+    // On his knees in the back of a moving cart, but with a rifle.
+    if(this.riding && this.armed && !game.curtain && !this.gliding) return {...input,forward:0,right:0,jump:false,run:false}
     if(this.riding || game.curtain || this.gliding) return {...input,forward:0,right:0,jump:false,run:false,crouch:false,fire:false,aim:false}
     if(!this.seat) return this.burden?{...input,run:false,jump:false,pace:(input.pace??1)*this.burden}:input
     if((input.forward||input.right||input.jump) && !this.seat.fixed) this.seat=null
@@ -368,7 +370,7 @@ export class Operations {
       }
     }
     if(this.riding) Object.assign(p,this.cart.beside(...this.riding))
-    const target=this.riding?-.1:seat?(seat.eye??1.05)-1.57:0
+    const target=this.riding?this.armed?.34:-.1:seat?(seat.eye??1.05)-1.57:0
     this.lift=(this.lift??target)+(target-(this.lift??target))*(1-Math.exp(-dt*5))
     if(Math.abs(this.lift)>.004) p.y+=this.lift
   }

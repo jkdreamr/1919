@@ -2,6 +2,7 @@ import {everybody} from './companyLife.js'
 import {ankle,light,packet,parting,watch} from './longNight.js'
 import {hens,press} from './newYear.js'
 import {homes,knot,dinner,lane,neighbours,register,school} from './willow.js'
+import {flight,wall} from './riceCart.js'
 import {dawn} from './cartMorning.js'
 import {hide,layFarm,lure,tracks} from './whistle.js'
 import {cart,roster,supper,range,jars,farJars} from './winter.js'
@@ -17,6 +18,7 @@ export const manchuria={
     for(const [id,x,d] of [...jars,...farJars]) ops.put(id,'jar',x,d,{w:.56,l:.56,h:.62})
     layFarm(ops)
     ops.put('willowGate','gate',-64,70,{w:6.6,l:.2,look:'double',state:'open',hp:60})
+    wall(ops)
   },
   cast(ops){
     everybody(ops)
@@ -30,5 +32,5 @@ export const manchuria={
   shout:20,
   shotRange:60,
   reserves:9,
-  beats:{cart,roster,supper,range,tracks,lure,hide,ankle,watch,packet,light,parting,press,hens,school,dinner,knot,register,lane,dawn}
+  beats:{cart,roster,supper,range,tracks,lure,hide,ankle,watch,packet,light,parting,press,hens,school,dinner,knot,register,lane,flight,dawn}
 }

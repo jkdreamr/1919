@@ -17,6 +17,7 @@ import {finalPlayer} from './willow.mjs'
 import {Journey,start} from './mountains.mjs'
 import {act as nightHands} from './night.mjs'
 import {playRaid} from './raid.mjs'
+import {act as valleyHands} from './valley.mjs'
 
 // Share of a walk that goes back over ground crossed more than 20 s ago.
 export function retraced(track){
@@ -35,7 +36,7 @@ export function retraced(track){
   }
   return {walked:Math.round(walked),share:walked?+(back/walked).toFixed(2):0}
 }
-const hands={2:()=>listener(),3:()=>listener(),6:()=>finalPlayer({patient:true}),8:()=>finalPlayer({patient:true}),
+const hands={2:()=>listener(),3:()=>listener(),4:()=>(0,eval)(valleyHands()),6:()=>finalPlayer({patient:true}),8:()=>finalPlayer({patient:true}),
   7(){
     const play=(0,eval)(nightHands('careful'))
     return (game,bot,plan)=>{
