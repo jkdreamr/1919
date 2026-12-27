@@ -70,12 +70,17 @@ export class Battle {
     this.people.push(a)
     return a
   }
-  get alive(){return this.people.filter(a=>a.side===-1&&a.hp>0)}
+  get alive(){return this.people.filter(a=>a.side===-1&&a.hp>0&&!a.fled)}
+  // Every enemy still on the field has broken and is leaving it.
+  get retreating(){
+    const left=this.alive
+    return left.length>0 && left.every(a=>a.retreating)
+  }
   get inHouse(){
     const {x,d}=this.p
     return (this.index===0 || this.index===3) && Math.abs(x)<4 && d>-2.85 && d<3.55
   }
-  get fighting(){return this.pending>0||this.people.some(a=>a.side===-1 && a.hp>0)}
+  get fighting(){return this.pending>0||this.people.some(a=>a.side===-1 && a.hp>0 && !a.retreating && !a.fled)}
   get handsBusy(){return !!(this.vault || this.signalTime || this.helpTime || this.hold)}
   canAid(person){
     const {p}=this
@@ -99,7 +104,7 @@ export class Battle {
   }
   get squad(){
     return this.people.filter(a=>a.side===1 && a.hp && !a.hidden && !a.shelter &&
-      !a.down && a!==this.retreating && distance(this.p,a)<24 && !a.guardPoint)
+      !a.down && a!==this.evacuee && distance(this.p,a)<24 && !a.guardPoint)
   }
   rally(hold){
     if(this.index<4 || this.handsBusy) return
@@ -184,7 +189,7 @@ export class Battle {
     if(!chosen) return
     let responding=0
     for(const a of this.people){
-      if(a.side!==1 || !a.hp || a.hidden || a.shelter || a===this.retreating || distance(a,p)>15) continue
+      if(a.side!==1 || !a.hp || a.hidden || a.shelter || a===this.evacuee || distance(a,p)>15) continue
       if(a===this.flanker && a.command?.target?.hp && a.command.target!==chosen) continue
       if(distance(a,chosen)>30 || !this.field.visible(a,chosen,1.55,1.3-chestDrop(chosen))) continue
       a.mind??=recruit(a)
@@ -522,7 +527,9 @@ export class Battle {
   }
   damage(a,amount,at=a,shooter) {
     if(a===this.p && this.difficulty==='story') amount*=.58
-    a.hp=Math.max(0,a.hp-amount)
+    // Someone the story still needs goes down wounded and stays alive.
+    if(a.vital && a.downed) return
+    a.hp=Math.max(a.vital?1:0,a.hp-amount)
     if(a===this.p){
       this.sinceHit=0
       this.emit('hurt',at,shooter?{flight:distance(shooter,a)/720}:undefined)
@@ -534,6 +541,10 @@ export class Battle {
       a.mind.stepAt=this.clock
     }
     a.wound=1
+    if(a.vital && a.hp<=1){
+      Object.assign(a,{downed:true,downedAt:this.clock,target:null,waypoint:null})
+      this.emit('bark',a,'down')
+    }
     if(shooter){
       const yaw=bearing(shooter,a)
       const lateral=(at.x-a.x)*Math.cos(a.yaw)-(at.d-a.d)*Math.sin(a.yaw)
@@ -549,6 +560,11 @@ export class Battle {
       this.emit('fall',a,{flight:at.flight})
       a.marked=true
     }
+  }
+  // Someone has reached a downed companion, or the shooting is long over.
+  revive(a,hp=45){
+    if(!a.downed) return
+    Object.assign(a,{downed:false,rising:true,bandaged:true,hp:Math.max(a.hp,hp),cooldown:Math.max(a.cooldown,1.6)})
   }
   walk(a,dest,speed,dt){
     if(distance(a,dest)<.18) return
@@ -807,7 +823,7 @@ export class Battle {
     if(input.fire || this.buffered>0) this.fire()
     this.buffered=Math.max(0,this.buffered-dt)
     this.elapsed+=dt
-    if(this.pending && !this.alive.length){
+    if(this.pending && !this.alive.some(a=>!a.retreating)){
       // Give the player a predictable break once the whole wave is clear.
       if(!this.respite) this.respite=this.index===6?4.5:2.4
       this.respite-=dt
@@ -822,7 +838,11 @@ export class Battle {
       a.aim=0
       if(!a.hp) {
         a.down=Math.min(1,a.down+dt*1.8)
-      } else if(a.side) this.ai(a,dt)
+      }else if(a.downed) a.down=Math.min(1,a.down+dt*1.8)
+      else if(a.rising){
+        a.down=Math.max(0,a.down-dt*.9)
+        a.rising=a.down>0
+      }else if(a.side) this.ai(a,dt)
       else if(a.post) continue
       else if(a.dest && distance(a,a.dest)>=.18){
         a.station=null

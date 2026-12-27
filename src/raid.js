@@ -478,7 +478,7 @@ export class Raid extends Battle {
     if(this.rescue.holds(a) || a.held) return
     // The first thought of the day sets his training and temper.
     if(!a.mind?.skill) return super.ai(a,dt)
-    if(a.retreating && a.side<0) return this.withdraw(a,dt)
+    if(a.retreating) return super.ai(a,dt)
     if(a===this.runner) return this.run(a,dt)
     if(a.unit==='picket' && this.harass(a,dt)) return
     if(a.unit==='hunter' && this.patrol(a,[point(14,27),point(12.7,18.6),point(12,10.2)],3.4,dt)) return
@@ -495,12 +495,6 @@ export class Raid extends Battle {
     if(a===this.lee && this.leaning) return this.support(dt)
     if((a.unit==='column' || a===this.mentor) && this.fallBackInPairs(a,dt)) return
     super.ai(a,dt)
-  }
-  withdraw(a,dt){
-    a.duck=0
-    const goal=a.exit||point(outside,34)
-    if(distance(a,goal)>1) this.walk(a,goal,4.3,dt)
-    if(distance(a,this.p)>26 && !this.field.visible(this.p,a,this.p.y,1.4) || distance(a,goal)<=1) a.fled=a.hidden=true
   }
   // One man has gone in after the rice. His back is to the wall.
   rummage(a,dt){
