@@ -39,7 +39,7 @@ const ride=[
   },
   lines('toes',J('…아홉. 열.','…Nine. Ten.'),K('열 개면 붙었어요. 저번 사람은 여덟 개였는데.','Ten’s a pass. The last man only had eight.')),
   hush('look',1.6),
-  lines('first',K('매형은 수레가 첫째, 누렁이가 둘째, 우리 누나가 셋째예요.','With my brother-in-law it goes cart, ox, then my sister.'),
+  lines('first',K('매형은 수레가 첫째, 누렁이가 둘째, 우리 누나가 셋째예요.','My brother-in-law loves his cart first, the ox second, and my sister third.'),
     M('수레는 말대꾸를 안 하거든.','The cart never answers back.')),
   hush('steam',1.8),
   lines('half',K('감자 먹어요. 반으로 쪼개면 두 개잖아요.','Have some potato. Break it in half and you’ve got two.')),
@@ -61,7 +61,7 @@ const ride=[
     return state.sunk>=1
   },
   ops=>{
-    ops.once('stuck',[M('보라니까.','I said watch it.'),K('봤어요. 빠지는 거 봤어요.','I did. I watched it go in.')])
+    ops.once('stuck',[M('보라니까.','I said watch it.'),K('봤어요. 빠지는 거 봤어요.','I did. I watched it go into the rut.')])
     ops.aim(null,'','Get down and help with the wheel','')
     if(!ops.offer('down',ahead(ops),'Climb down',{reach:3,front:-1})) return false
     ops.facts.ride=0
@@ -131,9 +131,9 @@ const book=[
     ops.chat('count',[S('스물하나, 스물둘… 하나가 늘었군.','Twenty-one, twenty-two… One more than this morning.')])
     return near(ops,him,2.7)
   },
-  lines('feet',S('발은?','How are the feet?'),J('열 개 다 있습니다.','Ten toes, sir.'),
+  lines('feet',S('발은?','How are the feet?'),J('열 개 다 있습니다.','All ten toes, sir.'),
     S('여기 이름을 적게. 손이 녹거든.','Write your name here. When your hand thaws.'),
-    D('얼른 적어. 여기 적힌 순서대로 밥 준다.','Hurry up. They feed us in the order it’s written.')),
+    D('얼른 적어. 여기 적힌 순서대로 밥 준다.','Hurry up. They feed us in the order we’re written down.')),
   ops=>{
     ops.aim(ops.who('mentor'),'Seong-ho','Write your name in his book','')
     return ops.offer('brush',ops.who('mentor'),'Take the brush',{reach:2.8})
@@ -226,7 +226,7 @@ const meal=[
       const early=key==='mentor' && left.length>1
       if(!ops.offer(early?'early':'give'+key,a,'Give '+a.name+' his supper',{reach:2.1,height:.8,cost:early?1:0})) continue
       if(early){
-        ops.once('early',[S('나는 끝에 주게.','Mine comes last.')])
+        ops.once('early',[S('나는 끝에 주게.','Serve me last.')])
         continue
       }
       facts.fed.push(key)
@@ -246,7 +246,7 @@ const meal=[
     ops.game.emit('ceramic')
     return true
   },
-  lines('both',D('저 양반도 서툴러.','He’s no better at it.')),
+  lines('both',D('저 양반도 서툴러.','He’s no better at lying than you are.')),
   saved,
   lines('dishes',D('자, 설거지는 누가…','Right. Who’s washing the…'),J('내가 할게.','I’ll do it.'),
     D('첫날부터? 뭐 잘못했어?','On your first day? What did you do?')),
@@ -259,7 +259,7 @@ const meal=[
     ops.game.emit('ceramic',tub)
     return true
   },
-  lines('told',J('누가 시켰어. 전에.','Somebody told me to. Before.'),D('그래서 아직도 해?','And you’re still doing it?')),
+  lines('told',J('누가 시켰어. 전에.','Somebody told me to. A while ago.'),D('그래서 아직도 해?','And you’re still doing it?')),
   hush('told',2.4),
   lines('owe',D('…좋아. 아침밥은 내가 할게. 모레.','…All right. Breakfast’s on me. Day after tomorrow.'),
     N('난 새벽에 남쪽 숲 한 바퀴 돌고 온다. 휘파람 들리면 밥 안쳐.','I’ll walk the south woods before light. When you hear me whistle, put the rice on.'),

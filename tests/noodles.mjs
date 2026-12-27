@@ -35,7 +35,7 @@ const runs=[
     pitch:'gate',form:'stroke',listen:0,reload:true},
   {want:['noOnion','tenDays','taesikBlamed','takings'],never:['fedKids'],says:['It’s five jeon','You left it out','I copied it wrong'],
     pitch:'well',form:'ten',kids:0,onion:0,deaf:0,clumsy:1,listen:0},
-  {want:['fedKids','dateLeft','takings'],never:['dayGained','tenDays'],says:['Isn’t that my song','You haven’t touched it'],
+  {want:['fedKids','dateLeft','takings'],never:['dayGained','tenDays'],says:['Isn’t that my song','You didn’t change it'],
     pitch:'window',form:'leave',ears:0,quick:1,bump:1,listen:0,reload:true}
 ]
 for(const [i,{want,never,says,...options}] of runs.entries()){

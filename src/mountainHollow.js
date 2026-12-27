@@ -66,12 +66,12 @@ export const hollowPhases=[
       const {step}=g.now
       if(step==='knot') return g.mark(g.tags.lee,'Tie Dong-wook’s shoe so it stays with him')
       if(step==='shoe') return g.mark(g.now.shoe,'Dong-wook’s shoe is leaving without him','E to catch it as it goes by')
-      g.markPath('Reach Spring Hollow before the column does',g.p.d<-4?'Stay in the water. It keeps no footprints':'')
+      g.markPath('Reach Spring Hollow before the soldiers do',g.p.d<-4?'Stay in the water. It keeps no footprints':'')
     },
     action(g){
       const {shoe,step}=g.now
       if(step==='shoe' && distance(shoe,g.p)<2.3) return {title:'Catch the shoe',shoe:true}
-      if(step==='knot' && g.tags.lee.seated && !g.queue.length && g.beside(g.tags.lee,2.6)) return {title:'Twice round, then once towards him',time:2.4,knot:true}
+      if(step==='knot' && g.tags.lee.seated && !g.queue.length && g.beside(g.tags.lee,2.6)) return {title:'Twice around, then once toward him',time:2.4,knot:true}
     },
     use(g,{shoe,knot}){
       if(shoe){

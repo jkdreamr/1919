@@ -21,7 +21,7 @@ function wants(a,m){
 }
 function because(a,m,clock){
   const e=m?.evidence
-  if(!e) return ''
+  if(!e || credence(e,clock)<.05) return ''
   return `${e.kind} ${n(e.x)},${n(e.d)} ${(clock-e.t).toFixed(1)} s ${n(credence(e,clock)*100)}%`
 }
 function trouble(game,a,m){
@@ -71,7 +71,7 @@ export function overlay(read){
       const head=place(game,a,a.downed?.7:2.05)
       if(!head) continue
       if(m && a.side && a.hp){
-        if(m.evidence) line(game,a,m.evidence,'#ffd24a',[3,5])
+        if(m.evidence && credence(m.evidence,game.clock)>.05) line(game,a,m.evidence,'#ffd24a',[3,5])
         if(a.target) line(game,a,a.target,'#ff4d3d')
         if(m.step) line(game,a,m.step,'#7dff9a')
         if(m.cover) line(game,a,m.cover,'#4dc3ff',[8,4])
