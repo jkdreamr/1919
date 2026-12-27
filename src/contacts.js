@@ -34,8 +34,8 @@ function listen(game,a){
     if(mate===a || mate.hidden || mate.side!==a.side) continue
     const gap=distance(a,mate)
     if(gap>18) continue
-    if(!mate.hp){
-      if(gap<7 && mate.down<1 && clock>=m.lossUntil && field.visible(a,mate,1.55,.9)){
+    if(!mate.hp || mate.downed){
+      if(gap<7 && mate.down<1 && !mate.draggedBy && clock>=m.lossUntil && field.visible(a,mate,1.55,.9)){
         m.lossUntil=clock+3
         m.pressure=Math.max(m.pressure,.62)
         m.flinchAt=clock

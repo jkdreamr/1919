@@ -16,6 +16,7 @@ import {prepareHands} from './handMesh.js'
 import {chapters,promise,stageOf,stepOf} from './story.js'
 import {historyEntries} from './history.js'
 import {distance,bearing,clamp} from './field.js'
+import {nameOf} from './squadNames.js'
 import {Sound} from './audio.js'
 import {Hearing} from './hearing.js'
 import {ahead,takeOf} from './takes.js'
@@ -560,14 +561,15 @@ function finishRaid(){
     const carry={...game.carry,raid:game.outcome}
     return start(7,opening(7,carry),carry.known,carry.destination)
   }
-  const {manSu,deokJae,namIl,orders,savedBy}=game.outcome
+  const {manSu,deokJae,namIl,namIlFell,fallen=[],orders,savedBy}=game.outcome
   const both=manSu==='home' && deokJae==='home'
   const way={squad:'You drew their fire',gate:'You opened the gate',player:'You carried him in'}[savedBy]
   const pair=both?(way||'You held the road')+'. Man-su and Deok-jae came home.':
     deokJae==='home'?'Deok-jae came home. Man-su didn’t.':manSu==='home'?'Man-su came home. Deok-jae didn’t.':'Man-su and Deok-jae never came home.'
-  const scout=namIl==='lost'?'Nam-il was taken north.':namIl==='hurt'?'Nam-il limped in on Dong-wook’s arm.':'Nam-il walked in on his own feet.'
+  const scout=namIl==='lost'?namIlFell?'Nam-il died on the road.':'Nam-il was taken north.':namIl==='hurt'?'Nam-il limped in on Dong-wook’s arm.':'Nam-il walked in on his own feet.'
   const paper=orders==='intercepted'?'The orders never reached the post.':'The post read the orders before you did.'
-  screen('victory','<h2>The Stolen Orders</h2><p>'+pair+' '+scout+' '+paper+'</p>'+
+  const men=fallen.length?(fallen.length===1?'One rifleman':fallen.length+' riflemen')+' did not come home.':''
+  screen('victory','<h2>The Stolen Orders</h2><p>'+pair+' '+scout+' '+paper+' '+men+'</p>'+
     '<h3>'+(west?'Nam-il':'The orders')+' first · '+formatTime(game.runTime)+
     (improved?' · New best':' · Best '+formatTime(best))+'</h3>'+
     '<p>'+game.hits+' hits in '+game.shots+' shots · '+game.losses+' lost</p>'+
@@ -751,10 +753,18 @@ function showWays(){
 function hudLabel(node,value){
   if(node.textContent!==value) node.textContent=value
 }
+// Whoever in the squad the player is looking at, close enough to know him.
+function facedFriend(){
+  const {p}=game
+  return game.people.find(a=>a.side>0 && a.hp && !a.hidden && !a.down && distance(a,p)<9 && Math.abs(Math.sin(bearing(p,a)-p.yaw))*distance(a,p)<.4 && Math.cos(bearing(p,a)-p.yaw)>0)
+}
 function showBearers(){
   const guides=$('guides')
   const patrol=game.rearPatrol
-  const targets=game.marching?game.bearers:game.runner && game.front!==raid?[game.runner]:patrol||[game.ordered].filter(Boolean)
+  // Friends who are bleeding can be found through a wall. They are calling out.
+  const hurt=game.ops||game.marching?[]:game.people.filter(a=>a.downed && a.side>0 && a.hp && !a.hidden && distance(a,game.p)<34)
+  const looked=hurt.length||game.marching||game.p.aim>.2?null:facedFriend()
+  const targets=game.marching?game.bearers:[...game.runner && game.front!==raid?[game.runner]:patrol||[game.ordered].filter(Boolean),...hurt,...looked?[looked]:[]]
   guides.hidden=!targets?.length
   if(guides.hidden) return ''
   let guided=0
@@ -762,8 +772,11 @@ function showBearers(){
   for(const [i,bearer] of targets.entries()){
     const marker=guides.children[i]||guides.appendChild(document.createElement('div'))
     if(bearer.shelter) guided++
-    if(!game.marching && (!bearer.hp || !game.field.visible(game.p,bearer,game.p.y,1.4))) continue
-    const pos=markerPosition.set(bearer.x,game.field.ground(bearer)+2.02,-bearer.d).project(view.camera)
+    const lying=hurt.includes(bearer)
+    if(!game.marching && !lying && (!bearer.hp || !game.field.visible(game.p,bearer,game.p.y,1.4))) continue
+    const pos=markerPosition.set(bearer.x,game.field.ground(bearer)+(lying?.85:2.02),-bearer.d).project(view.camera)
+    marker.className=lying?'hurt':bearer===looked?'who':''
+    marker.dataset.name=lying||bearer===looked?nameOf(game,bearer).en:''
     marker.hidden=!!bearer.shelter || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95
     if(marker.hidden) continue
     marker.style.left=(50+pos.x*50)+'%'
@@ -1098,6 +1111,7 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
   if(game.closeToBonus && game.bonus.bell) action='Hold E  ·  Ring the warning bell'
   if(game.front && game.near && game.front!==raid) action=game.front===breakthrough?'':'Hold E  ·  '+game.front.action
   if(game.front===raid && game.prompt) action=game.prompt
+  if(!action && game.patient) action='Hold E  ·  Bandage '+nameOf(game,game.patient).en
   if(game.canWhistle) action='Hold E  ·  Whistle and draw two guards'
   if(game.flank && game.near) action=game.rallyPoint===game.flank?'Hold E  ·  Signal crossfire':'Hold E  ·  Call reinforcements'
   if(game.holdFireUntil>game.clock && !game.signalTime) action='Hold fire  ·  Someone in your sights'
@@ -1118,7 +1132,7 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
       actionNode.replaceChildren(badge,' '+instruction)
     }else actionNode.textContent=action
   }
-  const progress=game.signalTime||game.helpTime||game.company?.progress||(game.hold?game.hold/game.holdDuration:0)
+  const progress=game.signalTime||game.helpTime||game.binding||game.company?.progress||(game.hold?game.hold/game.holdDuration:0)
   $('progress').hidden=!progress
   if(progress) $('progress').style.transform='translateX(-50%) scaleX('+progress+')'
   const armed=['long','short'].includes(game.kind)

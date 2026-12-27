@@ -595,12 +595,14 @@ export class Battle {
       a.impact={yaw,side:clamp(lateral*3+Math.sin(yaw-a.yaw),-1,1),height:at.y}
       this.emit('blood',at,a.impact)
     }else this.emit('blood',at)
-    if(!a.hp){
+    if(!a.hp || fallen){
       for(const mate of this.people){
         if(!mate.hp || !mate.mind || mate.side!==a.side || distance(a,mate)>5) continue
         mate.mind.pressure=Math.min(1,mate.mind.pressure+.52)
         mate.mind.stepAt=this.clock+.16*mate.mind.tempo
       }
+    }
+    if(!a.hp){
       this.emit('fall',a,{flight:at.flight})
       // A man shot through the head makes no sound, whoever fired.
       const instant=at!==a && at.y>(a.headOffset?a.headOffset.y-.09:heightOf(a)-.22)
