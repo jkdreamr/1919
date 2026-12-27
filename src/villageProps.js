@@ -279,6 +279,18 @@ Object.assign(builders,{
     for(const k of [-1,1]) s.box(.075,.006,.03,0xd9cfb4,k*.05,.112,.004,0,k*.3,k*-.35)
     return {grip:[0,.05,.07]}
   },
+  // A child of two wound in a cloth, head and all, as long as a forearm and a half.
+  wrapped(s,{color=0x5f6d7c,edge=0xcfc3a4}){
+    const cloth=(x,y,z)=>Math.floor((x*3+z*5+9)*3.1)%4===0?edge:color
+    s.ball(.112,.1,.25,cloth,at(0,0,.05))
+    s.ball(.092,.09,.105,cloth,at(0,.018,-.24))
+    s.ball(.085,.07,.17,cloth,at(.014,-.012,.24))
+    for(const [z,r] of [[-.13,.098],[.08,.114],[.25,.088]]) s.rope(Array.from({length:9},(_,i)=>{
+      const a=i/8*2*PI
+      return [r*cos(a),r*.9*sin(a),z+.045*sin(a)]
+    }),.009,edge)
+    return {}
+  },
   // A padded quilt with somebody under it.
   quilt(s,{small,color=0x6f7f8c}){
     const w=small?.78:.96,l=small?1.22:1.6

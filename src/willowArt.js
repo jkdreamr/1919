@@ -45,5 +45,11 @@ export const willowSets=[
         c.arc(w*x,h*y,h*.013,0,7)
         c.fill()
       }
-    }}}
+    }}},
+  // Sun-a, in the cloth she was carried in, and then in old Mrs Yun's padded quilt.
+  ...[[0x474d55,0x68645a],[0xcabd9e,0x8d6f63]].map(([color,edge],quilt)=>({id:'suna'+quilt,far:30,prop:{kind:'wrapped',color,edge},at(game){
+    const her=game.tags?.bereaved,dug=game.ops?.facts.dug??0
+    if(her?.pose!=='cradle' || her.hidden || dug>=3 || Number(dug>1)!==quilt) return null
+    return {x:her.x+.25*Math.sin(her.yaw),d:her.d+.25*Math.cos(her.yaw),y:.46+(quilt?.01:0),yaw:her.yaw+Math.PI/2,pitch:.1}
+  }}))
 ]

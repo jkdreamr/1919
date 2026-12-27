@@ -82,7 +82,7 @@ function follow(ops,dt,gapTo=1.7){
     const a=ops.who(id)
     if(a.path?.length || a.pose || a.busy) return
     a.still=null
-    const low=p.crouch>.6 || ops.watcher && !ox?.state.hiding
+    const low=p.crouch>.6 || !!ops.watcher && !ox?.state.hiding
     a.duck=(a.duck||0)+(Number(low)-(a.duck||0))*(1-Math.exp(-dt*7))
     const side=i?-1:1
     let spot=ox && ops.facts.loose?ox.along(i?-1.1:ops.facts.pat===1?-.3:.7,(ops.lee??1)*(.95+.1*i)):

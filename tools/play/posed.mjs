@@ -21,6 +21,9 @@ export function posed(every=.1){
       advanceAct(state,a,Math.min(Math.max(dt,0),.17))
       const out=direction(view,g,state,a,Math.min(Math.max(dt,0),.17))
       const all=[out.escort,out.carried,seatOf(state),lieOf(state),...out.act?.at?.toArray()??[]]
+      // One of these that isn't a number and the whole person is drawn nowhere.
+      for(const key of ['x','d','yaw','walk','duck','down','lift','aim','fire','wave','fear','grief']) if(typeof a[key]==='number' && !Number.isFinite(a[key]))
+        throw Error((a.tag??a.key??a.role)+' is invisible: '+key+' is '+a[key])
       if(!all.every(Number.isFinite)) throw Error('nobody can hold on like that: '+(a.tag??a.role)+' '+(a.pose??''))
       involved(a)
       haulShift(view,g,a,spot.set(a.x,0,-a.d))

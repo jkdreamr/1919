@@ -770,6 +770,7 @@ const late={
       }
       return false
     }
+    hold(ops,dt)
     ops.aim(facts.beside && facts.dug<3?grave:her,facts.dug>=3?'':'Sun-a’s mother',facts.beside?'Stay with her':'Go to her','')
     if(distance(p,her)<5) ops.once('mama',[H('순아야. 엄마 여기 있어. 엄마 여기…','Sun-a. Mama’s here. Mama’s right…')])
     if(ops.said('mama') && idle(ops) && !facts.beside){
@@ -835,6 +836,16 @@ function lay(ops){
   const her=ops.who('bereaved'),child=ops.who('suna')
   Object.assign(child,{hp:0,down:1})
   her.still={x:her.x,d:her.d,face:child,seated:true}
+}
+// And takes her into her lap, until somebody has dug deep enough. See willowArt.
+function hold(ops,dt){
+  const {facts}=ops,her=ops.who('bereaved'),child=ops.who('suna')
+  if(facts.dug>=3){
+    if(her.pose==='cradle') her.pose=null
+  }else if(her.pose!=='cradle' && ops.elapsed('lap',dt)>.9){
+    her.pose='cradle'
+    Object.assign(child,{hidden:true,inArms:true})
+  }
 }
 function companions(ops){
   rest(ops,'makmother',grave.x+1.1,grave.d+.4,{face:grave,seated:true})

@@ -163,11 +163,11 @@ try{
     const name=String(Math.round(time)).padStart(4,'0')+'-'+info.event+'.png'
     // A few frames, so that everything that eases or accumulates has settled.
     await s.page.evaluate(n=>{window.play.draw=true;for(let i=0;i<n;i++) window.play.step();window.play.draw=false},settle)
-    for(const who of await s.page.evaluate(()=>[...window.__1919.view.actors].filter(([,{obj}])=>{
-      let odd=false
-      obj.traverse(part=>{odd||=!part.matrixWorld.elements.every(Number.isFinite)})
-      return odd
-    }).map(([a])=>[a.key??a.name??a.role,a.pose,a.act,a.activity].filter(Boolean).join(' ')))) broken.add(info.event+': '+who)
+    for(const who of await s.page.evaluate(()=>[...window.__1919.view.actors].flatMap(([a,{obj}])=>{
+      let odd
+      obj.traverse(part=>{odd??=part.matrixWorld.elements.every(Number.isFinite)?undefined:part.name||part.type})
+      return odd?[[a.key??a.name??a.role,a.pose,a.act,'('+odd+')'].filter(Boolean).join(' ')]:[]
+    }))) broken.add(info.event+': '+who)
     shots.push(name)
     if(option('bodies')){
       next=time-from+every
