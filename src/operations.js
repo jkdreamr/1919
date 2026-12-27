@@ -540,6 +540,7 @@ export class Operations {
     this.stealth=false
     this.game.held=null
     this.seat=null
+    this.todo=null
     this.decor.clear()
     if(!beat || !game.step.live) return
     const {event}=game.step

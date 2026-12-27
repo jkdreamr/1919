@@ -203,9 +203,16 @@ export const lure={
     ops.beatCount=null
   },
   alarm(ops){
-    ops.facts.shots=1
+    const {facts}=ops,him=ops.who('elder')
+    facts.shots=1
     ops.stealth=false
     ops.talk([C('敵だ！ 撃て！','Enemy! Fire!')],true)
+    // The one who stands over him uses the butt first. He carries that mark.
+    if(!ops.file.includes(him) && ops.who('snow0').hp && distance(him,ops.who('snow0'))<4){
+      facts.struck=1
+      Object.assign(him,{wound:1,afraid:true})
+      ops.game.emit('hurt',him)
+    }
   },
   update(ops,dt,input){
     ops.stealth=!ops.facts.alarm
@@ -223,6 +230,7 @@ const clean=(ops,id)=>!!ops.facts.clean?.[id]
 const mess=['step','path','rifles','shoe','straw']
 const sweep={step:point(-87.6,-24.4),path:point(-86.4,-20.6)}
 const rifles=point(-90.6,-18)
+const seat=point(-88.2,-22.4)
 const shoe=point(-90.3,-23.4)
 function scenery(ops){
   const {facts}=ops,bowls=facts.bowls??5
@@ -277,6 +285,10 @@ const inspection=[
     return true
   },
   hush('counted',.5),
+  ops=>!ops.facts.shots || ops.tell('shots',[G('銃声がした。聞いたな。','There was shooting. You heard it.'),
+    ...ops.facts.taken?[D('저희 집 문이 원래 그래요.','That’s just our door, sir.')]:teacher(ops)?[says('Schoolmaster')('雪で竹が折れたのでしょう。','Bamboo, I expect. It snaps under snow.'),C('この辺に竹はありません。','There’s no bamboo round here, Sergeant.')]:
+      [says('Old man')('뭐?','What?'),G('銃声だ！','Shooting!'),says('Old man')('아, 들어오게. 들어왔구먼.','Ah, come in. You’re in.')],
+    ...ops.facts.struck?[G('頭はどうした。','What happened to your head?'),D('얼음에요. 문 앞이 얼었어요.','The ice, sir. By the gate.')]:[]]),
   ops=>{
     const left=['step','path'].filter(id=>!clean(ops,id)).length
     if(!left) return true
@@ -337,11 +349,16 @@ const hideout=[
       [elder(ops,['죽이 끓고 있소. 탔겠지만.','There’s porridge on. Burnt by now, I expect.'],['죽 올려놨는데. 탔겠네.','I left porridge on. It’ll be burnt.'])],
       S('저들이 발자국을 따라올 걸세. 여기 우리가 없었던 걸로 하세.','They’ll follow the tracks. Let’s say we were never here.')])
     const at=ops.elapsed('tidy',dt),left=time(ops)-at
+    // Whoever sits down first is ready for them.
+    if(facts.sat && left>28) facts.time.tidy=time(ops)-28
     if(at>5) ops.chat('bowls',[facts.taken?D('두 사람 앉아 있는데 사발이 다섯이면 이상하잖아.','Two people sitting here and five bowls. That’s odd, isn’t it?'):
       elder(ops,['셋이 먹는 상에 사발이 다섯이오. 산수가 안 맞소.','Three at the table and five bowls. The arithmetic is wrong.'],['셋이 먹는데 사발이 다섯이네.','Three of us eating, and five bowls out.'])])
     if(at>26) ops.chat('shoe',[N('내 신발 한 짝 어디 갔냐.','Where’s my other shoe?')])
     const todo=mess.filter(id=>!clean(ops,id))
-    ops.aim(yard.mat,'Table','Make it look as if nobody came',left<25?'They are on the road · Sit down when you are ready':ops.game.difficulty==='story'?todo.length+(facts.bowls>sitters(ops)?1:0)+' things would give you away':'What would you notice?')
+    const extra=facts.bowls>sitters(ops)
+    // Where the things are that give them away. Story counts them aloud.
+    ops.todo=[...extra?[yard.mat]:[],...todo.map(id=>({step:sweep.step,path:sweep.path,rifles,shoe,straw:yard.straw})[id])]
+    ops.aim(yard.mat,'Table','Make it look as if nobody came',left<25?'They are on the road · Sit down when you are ready':ops.game.difficulty==='story'?ops.todo.length?ops.todo.length+(ops.todo.length>1?' things':' thing')+' would give you away':'Sit down and eat':'What would you notice?')
     for(const id of ['step','path']) if(!clean(ops,id) && ops.offer('sweep'+id,sweep[id],'Sweep over the footprints',{time:1.5,reach:2.1,height:.3})) tidy(ops,id)
     if(!clean(ops,'rifles') && ops.offer('rifles',rifles,'Push the rifles into the straw',{time:1.4,reach:2.1})) tidy(ops,'rifles')
     if(!clean(ops,'shoe') && ops.offer('shoe',shoe,'Pick up the shoe',{reach:1.8,height:.4})) tidy(ops,'shoe')
@@ -359,9 +376,7 @@ const hideout=[
       ops.talk([S('길에 나타났네. 나는 집 뒤에 있겠소.'.replace('있겠소','있겠네'),'They’re on the road. I’ll be behind the house.')],true)
       ops.send(ops.who('mentor'),[[-84.4,-16.4],[-84.3,-13],[-92,-12.6]],3.2)
     }
-    const seat=point(-88.2,-22.4)
-    if(ops.offer('sit',seat,'Sit down and eat',{reach:1.8,height:.4,cost:1.2})) facts.sat=1
-    if(facts.sat) ops.seat={...seat,eye:.98,fixed:true}
+    if(ops.offer('sit',seat,'Sit down and eat',{reach:1.9,front:0,height:.4,cost:ops.todo.length?1.2:-1})) facts.sat=1
     if(!facts.party) return false
     const arrived=come(ops).filter(a=>!a.path?.length).length>2
     if(arrived && ops.once('knock',[G('開けろ！','Open up!')])) ops.game.emit('knock',yard.gate)
@@ -438,6 +453,7 @@ export const hide={
   alarm(ops){ops.facts.caught=1; raiseAll(ops)},
   update(ops,dt,input){
     scenery(ops)
+    if(ops.facts.sat && !ops.facts.caught) ops.seat??={...seat,eye:.98,fixed:true,eyes:{...yard.mat,y:.3}}
     return steps(ops,'hide',hideout,dt,input)
   },
   leave(ops){
