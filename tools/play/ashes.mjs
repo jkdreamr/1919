@@ -71,7 +71,8 @@ export const act=choices=>`(g,b)=>{
     plan.face={...goal,y:1}
   }
   if(!a || a.why) return false
-  if(goal && away(goal)>2.6) return false
+  // Nobody lets go because he has stepped back with it.
+  if(goal && away(goal)>2.6 && !ops.active) return false
   const no=a.id==='bill' && !will.salt || a.id==='teach' && !will.lesson || a.id==='socks' && !will.socks || a.id==='tear' && !will.notice
   if(no){
     // Look the other way until they give up on you.

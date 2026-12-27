@@ -237,7 +237,7 @@ const sets=[
   {id:'sign',far:60,shadow:false,level:game=>facts(game).strokes??0,page:{w:board.w,l:board.l,px:768,upright:true,draw:(c,w,h,level)=>paint(c,w,h,noodleStrokes,level)},at:game=>signAt(game,.026,1)},
   // Written on both sides, because people come from both sides.
   {id:'signBack',far:60,shadow:false,level:game=>facts(game).strokes??0,page:{w:board.w,l:board.l,px:768,upright:true,draw:(c,w,h,level)=>paint(c,w,h,noodleStrokes,level)},
-    at:game=>facts(game).hung?signAt(game,-.03,-1):null},
+    at:game=>facts(game).hung || facts(game).hoist===3?signAt(game,-.03,-1):null},
   {id:'permit',far:14,shadow:false,at:game=>facts(game).permit?stallAt(game,-.12,1.1,.874):null,page:{w:.15,l:.21,px:256,draw(c,w,h){
     paper(c,w,h,random(8),'#e9e0c8',[[.5,.5]])
     column(c,'許可證',w*.76,h*.2,h*.12,'#20242c',.2)
@@ -256,8 +256,10 @@ function signAt(game,forward,face=1){
   const f=facts(game)
   if(!f.set || f.taken) return null
   // Lying in front of him to be written on, then up on the rail.
-  if(!f.hung) return f.writing?{...stallAt(game,0,.78+forward*-.3,.915+forward),pitch:-PI/2+.16,y:.925+(forward>0?.022:0)}:null
-  const a=stallAt(game,0,1.22+forward,2.03)
+  if(!f.hung && f.hoist!==3) return f.writing?{...stallAt(game,0,.78+forward*-.3,.915+forward),pitch:-PI/2+.16,y:.925+(forward>0?.022:0)}:null
+  // Dong-wook has it in front of his chest, and it goes up as it is taken off him.
+  const up=f.hung?1:game.ops.holding==='hang'?clamp(game.ops.held/1.1,0,1):0,k=up*up*(3-2*up)
+  const a=stallAt(game,0,1.29-.07*k+forward,1.47+.56*k)
   return {...a,yaw:face>0?PI:0}
 }
 export class NoodleArt extends SetArt {

@@ -78,6 +78,7 @@ export class Front extends Battle {
   constructor(field,front,emit,stage=0,elapsed=0,splits=[]){
     super(field,front.index,emit)
     this.front=this.chapter=front
+    for(const step of front.steps) for(const at of [step,step.flank,step.shelter]) if(at) field.stand(at)
     this.stage=stage
     this.runTime=elapsed
     this.splits=splits.slice(0,stage)

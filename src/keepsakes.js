@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {random} from './field.js'
 
 // Things the Han family uses every day. Each has one address in the yard and
@@ -23,13 +24,19 @@ function sheet(width,height,draw){
   map.anisotropy=8
   return map
 }
-function decal(art,map,x,y,d,w,h,yaw,flat=false){
+const decal=(art,map,...place)=>decals(art,map,[place])
+// Copies of one print go up as a single mesh.
+function decals(art,map,places){
   const material=new T.MeshLambertMaterial({map,transparent:true,depthWrite:false,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
-  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),material)
+  const pose=new T.Object3D()
+  const mesh=new T.Mesh(mergeGeometries(places.map(([x,y,d,w,h,yaw,flat])=>{
+    pose.position.set(x,y,-d)
+    pose.rotation.set(flat?-Math.PI/2:0,yaw,0,'YXZ')
+    pose.updateMatrix()
+    return new T.PlaneGeometry(w,h).applyMatrix4(pose.matrix)
+  })),material)
   mesh.userData.localTexture=true
-  mesh.position.set(x,y,-d)
-  mesh.rotation.set(flat?-Math.PI/2:0,yaw,0,'YXZ')
   mesh.receiveShadow=true
   art.scene.add(mesh)
 }
@@ -324,7 +331,9 @@ export function declarations(art,walls){
     c.globalAlpha=.8
     for(let i=0;i<4;i++) for(let k=0;k<13;k++) c.fillRect(w-388-i*24,32+k*22,11,13)
   })
-  for(const [x,y,d,yaw] of walls) decal(art,map,x,y,d,.62,.44,yaw)
   const loose=random(301)
-  for(let i=0;i<16;i++) decal(art,map,(loose()-.5)*5,.021+i*.0004,6+loose()*36,.34,.24,loose()*6.28,true)
+  decals(art,map,[
+    ...walls.map(([x,y,d,yaw])=>[x,y,d,.62,.44,yaw]),
+    ...Array.from({length:16},(_,i)=>[(loose()-.5)*5,.021+i*.0004,6+loose()*36,.34,.24,loose()*6.28,true])
+  ])
 }

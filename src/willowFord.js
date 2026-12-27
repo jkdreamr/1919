@@ -274,6 +274,11 @@ function start(ops,id){
 const trail=[[-1.9,141.7],[-2.65,145],[-2.65,153.6],[-1.2,159]]
 const exposed=(ops,a)=>ops.enemies.filter(b=>!b.calm && distance(a,b)<44 && !(b.mind?.pressure>.5) && ops.field.visible(b,a,1.5,1.05)).length
 const landing=a=>camp[a.key]?.at??[0,167]
+// Down in the water to the chin, both hands on the rope, until it is safe to go on.
+function brace(ops,a){
+  Object.assign(a,{brave:true,walk:0,duckUntil:ops.clock+.3})
+  if(a.pose!=='carry') a.pose='cling'
+}
 function wade(ops,id,dt){
   const {facts,game,clock}=ops,list=members(ops,id),{pace}=parties[id]
   const seen=id!=='last' && list.some(a=>a.d>136 && a.d<158 && exposed(ops,a)>1)
@@ -307,10 +312,8 @@ function wade(ops,id,dt){
     a.leg||=1
     // One hand after the other along the rope. She won't put the rice down.
     a.pose=a.leg>=trail.length?null:a.key==='bokrye' && !facts.riceLost?'carry':'cling'
-    if(held && a.leg<trail.length){
-      a.duckUntil=clock+.3
-      a.walk=0
-    }else if(!ahead || distance(a,ahead)>1.15 || a.d>ahead.d){
+    if(held && a.leg<trail.length) brace(ops,a)
+    else if(!ahead || distance(a,ahead)>1.15 || a.d>ahead.d){
       a.queued=0
       if(a.leg>=trail.length) continue
       const goal=point(...trail[a.leg])
@@ -318,8 +321,7 @@ function wade(ops,id,dt){
       if(distance(a,goal)<.55 && ++a.leg===trail.length) ops.send(a,[landing(a)],3)
     }else if((a.queued=(a.queued??0)+dt)>.7){
       // Somebody in front has stopped. He doesn't stand up straight and wait.
-      a.duckUntil=clock+.3
-      a.walk=0
+      brace(ops,a)
     }
     ahead=a
   }
@@ -346,6 +348,11 @@ function wade(ops,id,dt){
 const stake=point(-3.3,142)
 function retie(ops,id,dt){
   const {facts,game}=ops,t=ops.elapsed('rope',dt)
+  // They are standing in it with a loose rope for as long as he takes.
+  for(const a of members(ops,id)){
+    if(a.path?.length) a.duckUntil=ops.clock+.3
+    else if((a.leg??0)<trail.length) brace(ops,a)
+  }
   ops.prop('loose','rope',stake.x+.25,stake.d-.3,{y:.05})
   ops.aim(stake,'The stake','Tie the rope before they let go',facts.rope===2?(facts.wrong?'Toward yourself, not away':'Which way does the end go?'):'')
   if(facts.rope===1 && ops.offer('wind'+(facts.turn??0),stake,facts.turn?'Wind it round twice':'Wind it round once',{time:1.4,reach:2.2,height:.8,hands:'fence'})){

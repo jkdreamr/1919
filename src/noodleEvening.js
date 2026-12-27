@@ -2,7 +2,7 @@ import {bearing,clamp,distance,point} from './field.js'
 import {by,play} from './cues.js'
 import {town} from './marketTown.js'
 import {C,D,G,J,M,O,S,T,W,X} from './noodleGuests.js'
-import {engage,goes,has,quiet,stallUp,there,wait} from './noodleCast.js'
+import {engage,face,goes,has,quiet,stallUp,there,wait} from './noodleCast.js'
 import {form,marks} from './noodleForm.js'
 
 const {tray,desk,lines,exit}=town
@@ -349,10 +349,11 @@ export const hill={
   enter(ops){
     const {facts}=ops
     facts.cloth=point(9.1,97.75)
-    Object.assign(ops.who('lee'),point(10.2,97.9))
-    wait(ops,'lee',10.2,97.9,'player',{seated:true})
-    Object.assign(ops.who('mentor'),point(7.4,97.6))
-    wait(ops,'mentor',7.4,97.6,'player',{seated:true})
+    // One on either side of the town, a little way down the slope.
+    Object.assign(ops.who('lee'),point(9.98,97.2))
+    wait(ops,'lee',9.98,97.2,'player',{seated:true})
+    Object.assign(ops.who('mentor'),point(7.75,97))
+    wait(ops,'mentor',7.75,97,'player',{seated:true})
     for(const id of ['okbun','jeom','bau','mess0','mess1','mess2','sarge','tele','wang','cop']) Object.assign(ops.who(id),{hidden:true,path:null})
     Object.assign(ops.who('taesik'),point(3.9,39.95))
     wait(ops,'taesik',3.9,39.95,-1.6)
@@ -367,6 +368,9 @@ export const hill={
   update(ops,dt){
     const {facts,game}=ops,lee=ops.who('lee'),pile=facts.cloth
     ops.aim(null,'','','')
+    // The one who is talking, then the money, and in the end the town.
+    const says=ops.game.speaker,last=facts.cue?.last??0
+    ops.regard=last>=5 && last<8?{...point(3,32),y:1}:says===lee || says===ops.who('mentor')?face(says):facts.pocketed?{...point(6,60),y:0}:pile
     if(!facts.tallied){
       if(!play(ops,'books',dt,[
         1.2,
@@ -397,7 +401,6 @@ export const hill={
       game.emit('coin',pile)
       ops.save()
     }
-    ops.regard=null
     if(!facts.pocketed){
       if(!play(ops,'keep',dt,[
         [J('네가 맡아 둬. 돈은 네가 세잖아.','You hold on to it. You count the money.'),D('…그럼 이건 가게 돈이다. 내 돈 아니고.','…Then it’s the shop’s. Not mine.')],
@@ -421,7 +424,6 @@ export const hill={
         S('솥은 그 할머니가 끌고 갔다. 내일 또 온댔다고.','The old woman dragged the pot home. She says she told you she’d be back tomorrow.')],
       .8,
       [D('어. 저기 봐. 안경이 우리 간판 뗀다.','Hey. Look down there. Glasses is taking our sign.')],
-      ()=>{ops.regard=point(3,32)},
       3.2,
       [D('…안 부수네. 들고 들어가는데?','…He’s not breaking it up. He’s carrying it in.'),J('…비 올까 봐 그런가 보지.','…Maybe he thinks it’ll rain.')],
       1.1,
