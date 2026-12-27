@@ -493,10 +493,12 @@ const school={
   resume(ops){
     lightSchool(ops)
     if(ops.facts.beam) ops.set('schoolBeam','whole')
+    // Nobody wakes up again in smoke that kills in seconds.
+    ops.facts.time.smoke=Math.min(ops.facts.time.smoke??0,12)
   },
   update(ops,dt){
     const {facts,p,game}=ops
-    const room=inside(p)
+    const room=inside(p),low=room && p.y>1.2?'C to keep low':''
     if(!facts.fire){
       facts.fire=1
       lightSchool(ops)
@@ -507,7 +509,7 @@ const school={
     if(room){
       const thick=clamp((facts.time.smoke??0)/60,0,1)
       ops.elapsed('smoke',dt)
-      if(p.y>1.2) p.hp=Math.max(0,p.hp-dt*(5+9*thick))
+      if(p.y>1.2) p.hp=Math.max(0,p.hp-dt*(4+7*thick))
       if(p.y>1.2 && ops.once('low')) ops.notice('The air is at the bottom. C to keep low')
       if(p.hp<=0) game.emit('hurt',null)
     }
@@ -540,7 +542,7 @@ const school={
       return false
     }
     if(!facts.shutter){
-      ops.aim(sill,'The window','Break the window open','')
+      ops.aim(sill,'The window','Break the window open',low)
       if(ops.offer('shutter',sill,'Kick the boards out',{time:1.2,reach:2.1,hands:'aid'})){
         facts.shutter=1
         ops.set('schoolShutter','broken',p)
@@ -556,7 +558,7 @@ const school={
     const left=pupils.filter(name=>!facts.saved.includes(name))
     lifting(ops,dt)
     if(left.length){
-      ops.aim(sill,'The window','Decide who goes first',left.length+' still inside')
+      ops.aim(facts.lift?sill:ops.who(left[0]),facts.lift?'The window':'','Decide who goes first',[left.length+' still inside',low].filter(Boolean).join('  ·  '))
       // The ones who wait longest have to be carried the whole way.
       if(wait>26 && !facts.faint && left.length){
         facts.faint=left.at(-1)
@@ -566,7 +568,7 @@ const school={
       }
       if(!facts.lift) for(const name of left){
         const a=ops.who(name)
-        if(ops.offer('lift-'+name,a,'Lift '+label[name]+' out',{time:name===facts.faint?1.7:.75,reach:1.9,front:.55,height:.8,hands:'assist'})){
+        if(ops.offer('lift-'+name,a,'Lift '+label[name]+' out',{time:name===facts.faint?1.7:.75,reach:2.6,front:.35,height:.8,hands:'assist'})){
           facts.lift={name,t:0}
           a.still=null
           ops.chat('out-'+name,[line(name,...{bonggu:['내 도시락!','My lunch!'],geumsun:['저는 맨 나중에 갈게요… 네.','I can wait till last… all right.'],buni:['신발 한 짝이 없어요.','I’ve only got one shoe.']}[name])])
@@ -578,7 +580,7 @@ const school={
     if(facts.lift) return false
     const teacher=ops.who('teacher')
     if(!facts.register){
-      ops.aim(teacher,'The schoolmaster','Get him to leave the book','')
+      ops.aim(teacher,'The schoolmaster','Get him to leave the book',low)
       if(distance(p,teacher)<4) ops.once('sums',[A('두면 저들이 읽고, 태우면 아무도 못 읽소.','If I leave it, they read it. If I burn it, nobody can.'),
         J('들고 나가면요?','What if you carry it out?'),A('…산수는 하는구려.','…You can do sums, I see.')])
       if(ops.said('sums') && idle(ops) || ops.offer('pull',teacher,'Pull him to the window',{time:.6,height:.9,hands:'company'})){
@@ -602,6 +604,7 @@ const school={
     }
     if(!facts.rollcall){
       facts.rollcall=1
+      crossroads(ops)
       facts.climbing=undefined
       game.emit('blast',point(13,82))
       gather(ops)
@@ -646,6 +649,8 @@ function lifting(ops,dt){
   facts.lift=null
   const n=facts.saved.push(lift.name)
   rest(ops,lift.name,9.6+n*.9,69.8-(n%2)*.8,{face:'player'})
+  // Whoever is left moves up to the window.
+  pupils.filter(name=>!facts.saved.includes(name)).forEach((name,i)=>rest(ops,name,11.7+i*.9,75+i*.3,{face:sill,seated:name===facts.faint}))
   if(lift.name!=='teacher') ops.talk([S(...[['하나.','One.'],['둘.','Two.'],['셋.','Three.']][n-1])])
   ops.save()
 }
@@ -672,6 +677,17 @@ function gather(ops){
 
 // Heard over a wall, and then it is quiet. He is late, as he was before.
 const {mother,grave}=places
+// An officer and three men, on the far side of the wall the whole time. They
+// take their places while the school is still between them and the player.
+function crossroads(ops){
+  if(ops.who('officer')) return
+  const men=ops.section('column',[[8.2,109.4],[9.6,108],[8.6,111.4]],{calm:true,staged:true})
+  for(const [i,a] of men.entries()){
+    Object.assign(a,{key:'column'+i,yaw:-1.7,still:{x:a.x,d:a.d,face:mother}})
+    ops.game.tags[a.key]=a
+  }
+  ops.cast('officer','general',7,107.6,{side:-1,calm:true,staged:true,yaw:-1.6,still:{x:7,d:107.6,face:mother}})
+}
 const late={
   enter(ops){
     const {game}=ops
@@ -680,11 +696,7 @@ const late={
     game.kind='short'
     // The others have gone on to the next village on their paper.
     for(const a of ops.every('patrol')) if(a.hp) Object.assign(a,{retreating:true,calm:false,staged:false,path:a.path??[point(66,104)]})
-    // An officer and three men, on the far side of the wall the whole time.
-    const men=ops.section('column',[[8.2,109.4],[9.6,108],[8.6,111.4]],{calm:true,staged:true})
-    men.forEach((a,i)=>Object.assign(a,{key:'column'+i,yaw:-1.7,still:{x:a.x,d:a.d,face:mother}}))
-    for(const a of men) game.tags[a.key]=a
-    ops.cast('officer','general',7,107.6,{side:-1,calm:true,staged:true,yaw:-1.6,still:{x:7,d:107.6,face:mother}})
+    crossroads(ops)
   },
   resume(ops){
     ops.stealth=true

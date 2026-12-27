@@ -93,7 +93,8 @@ function hands(g,b,o){
     else if(facts.held && !hot.length){
       const lead={pupils:'teacher',yuns:'makmother',rice:'bokrye',last:'bereaved'}[next]
       if(next && !Object.values(facts.over).includes('going')) plan.go=plan.face=at(who(lead).x,who(lead).d)
-      else if(!facts.broken) plan.go=at(0,135.4)
+      // Somebody who follows the marker walks over with them.
+      else if(!facts.broken && !o.follow) plan.go=at(0,135.4)
     }
   }
   if(event==='count' && facts.gaveBook && !facts.roof){

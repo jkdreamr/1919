@@ -132,6 +132,8 @@ export class Operations {
       const known=record.key && game.tags[record.key]
       if(known){
         const {role,...rest}=record
+        // What the record leaves out was over by then, like the seat he had in the first scene.
+        for(const name of extras) if(known[name] && record[name]===undefined) known[name]=null
         Object.assign(known,{dest:null,guardPoint:null,path:null,wound:0,hidden:false,seated:false,down:0},rest)
         if(!known.hp) known.down=1
         known.cooldown=2.5+Math.random()*1.5

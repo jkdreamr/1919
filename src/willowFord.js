@@ -70,6 +70,14 @@ const ford={
       return false
     }
     const order=['pupils','yuns','rice','last'],{over}=facts
+    // The bank is chest high. Behind it they get down and stay together.
+    for(const id of order) if(over[id]==='waiting') for(const a of members(ops,id)){
+      a.brave=true
+      if(ops.tension && !a.path) a.duckUntil=game.clock+.4
+    }
+    // Over there they each have a place on the grass to come back to.
+    for(const id of order) if(over[id]==='over') for(const [i,a] of members(ops,id).entries())
+      if(a.leg===trail.length && !a.path && !a.still) a.still=dry(id,i)
     const waiting=order.filter(id=>over[id]==='waiting'),going=order.find(id=>over[id]==='going')
     const done=order.filter(id=>over[id]==='over').length
     if(!going && waiting.length){
@@ -158,7 +166,11 @@ function start(ops,id){
   facts.over[id]='going'
   facts.turns=(facts.turns??0)+1
   facts.stuck=0
-  for(const a of members(ops,id)) Object.assign(a,{still:null,path:null,leg:0})
+  // To the water they find their own way round whoever is still waiting.
+  for(const a of members(ops,id)){
+    Object.assign(a,{still:null,leg:0})
+    ops.send(a,[trail[0]],parties[id].pace*1.2)
+  }
   if(id==='last') facts.time.last=0
   // Nobody comes back to this with one round in the rifle.
   if(!ops.standing().length) ops.game.ammo.long=6
@@ -168,6 +180,10 @@ function start(ops,id){
 const trail=[[-.6,141.8],[-1.3,148],[-1.3,153],[-.6,159]]
 const exposed=(ops,a)=>ops.enemies.filter(b=>!b.calm && distance(a,b)<44 && !(b.mind?.pressure>.5) && ops.field.visible(b,a,1.5,1.05)).length
 const landing=(id,i)=>[parties[id].wait[0]*1.2+(i%2)*1.2,166+(i>>1)*1.2]
+const dry=(id,i)=>{
+  const [x,d]=landing(id,i)
+  return {x,d,face:stake}
+}
 function wade(ops,id,dt){
   const {facts,game,clock}=ops,list=members(ops,id),{pace}=parties[id]
   const seen=list.some(a=>a.d>136 && a.d<158 && exposed(ops,a)>1)
@@ -192,14 +208,17 @@ function wade(ops,id,dt){
   const held=facts.stuck && !(facts.dash>clock) || facts.rope>0 && facts.rope<3
   let ahead=null
   for(const [i,a] of list.entries()){
+    // Whoever has hold of the rope keeps hold of it, whatever is flying about.
+    a.brave=a.leg<trail.length
+    if(a.path?.length && !a.leg) continue
+    a.leg||=1
     if(held && a.leg<trail.length){
       a.duckUntil=clock+.3
       a.walk=0
     }else if(!ahead || distance(a,ahead)>1.15 || a.d>ahead.d){
       if(a.leg>=trail.length) continue
       const goal=point(...trail[a.leg])
-      if(a.leg===0 && !game.field.visible(a,goal,.25,.25,.3)) game.walk(a,goal,pace*1.2,dt)
-      else game.walk(a,goal,pace*(a.d>river.south && a.d<river.north?.86:1.25),dt)
+      game.walk(a,goal,pace*(a.d>river.south && a.d<river.north?.86:1.25),dt)
       if(distance(a,goal)<.55 && ++a.leg===trail.length) ops.send(a,[landing(id,i)],3)
     }
     ahead=a
@@ -226,7 +245,7 @@ const stake=point(-3.3,142)
 function retie(ops,id,dt){
   const {facts,game}=ops,t=ops.elapsed('rope',dt)
   ops.prop('loose','rope',stake.x+.25,stake.d-.3,{y:.05})
-  ops.aim(stake,'The stake','Tie the rope before they let go',facts.rope===2?'Which way does the end go?':'')
+  ops.aim(stake,'The stake','Tie the rope before they let go',facts.rope===2?(facts.wrong?'Toward yourself, not away':'Which way does the end go?'):'')
   if(facts.rope===1 && ops.offer('wind'+(facts.turn??0),stake,facts.turn?'Wind it round twice':'Wind it round once',{time:1.4,reach:2.2,height:.8,hands:'fence'})){
     facts.turn=facts.turn?0:1
     if(!facts.turn) facts.rope=2
@@ -236,32 +255,39 @@ function retie(ops,id,dt){
     if(ops.offer('toward',stake,'Bring the end toward you',{time:.9,reach:2.2,height:.8,front:.5,hands:'fence'})) tied(ops)
     else if(ops.offer('away',point(-3.3,143.1),'Push the end through',{time:.5,reach:2.6,height:.8,front:.86,hands:'fence'})){
       facts.rope=1
+      facts.wrong=(facts.wrong??0)+1
       game.emit('wood',stake)
-      ops.talk([J('…아니야. 내 쪽으로.','…No. Toward me.')],true)
+      if(facts.wrong<2) ops.talk([J('…아니야. 내 쪽으로.','…No. Toward me.')],true)
     }
   }
   if(facts.rope===3) return
   if(t>9) ops.chat('numb',[W('손에 감각이 없어요!','I can’t feel my hands!')])
-  if(t>26 && !facts.swept){
-    facts.swept=1
-    game.emit('splash',members(ops,id)[0])
-    if(id==='rice'){
-      facts.riceLost=1
-      ops.talk([R('쌀! 쌀 떠내려간다!','The rice! There goes the rice!'),J('놔요! 줄 잡아요!','Let it go! Hold the rope!')],true)
-    }else{
-      const a=members(ops,id).find(a=>a.role!=='child')
-      if(a) a.wound=1
-      ops.talk([J('조금만 더 버텨요!','Hold on! Just a bit longer!')],true)
-    }
-  }
+  if((t>26 || facts.wrong>1) && !facts.swept) lose(ops,id)
+  // They can't stand in that water all evening. Somebody else sees to it.
+  if((t>38 || facts.wrong>1) && idle(ops)) tied(ops,true)
 }
-function tied(ops){
+// The river takes something for every rope that is tied too late.
+function lose(ops,id){
+  const {facts,game}=ops
+  facts.swept=1
+  game.emit('splash',members(ops,id)[0])
+  if(id==='rice'){
+    facts.riceLost=1
+    ops.talk([R('쌀! 쌀 떠내려간다!','The rice! There goes the rice!'),J('놔요! 줄 잡아요!','Let it go! Hold the rope!')],true)
+    return
+  }
+  const a=members(ops,id).find(a=>a.role!=='child')
+  if(a) a.wound=1
+  ops.talk([J('조금만 더 버텨요!','Hold on! Just a bit longer!')],true)
+}
+function tied(ops,helped){
   const {facts,game}=ops
   facts.rope=3
   ops.unprop('loose')
   ops.prop('tied','knot',stake.x,stake.d,{y:1.02})
   game.emit('wood',stake)
-  ops.talk([J('됐어요! 건너요!','It’ll hold! Go!')],true)
+  ops.talk([!helped?J('됐어요! 건너요!','It’ll hold! Go!'):has(ops,'namil')?N('비켜, 내가 묶었어! 총 잡아!','Move, I’ve got it! Get your rifle!'):
+    S('됐다, 내가 묶었다. 총 잡아라.','I’ve tied it. Pick up your rifle.')],true)
   if(!facts.swept) game.deeds.add('ropeHeld')
   ops.save()
 }
@@ -386,8 +412,10 @@ const count={
     const looked=left.map(name=>ops.who(name)).filter(a=>distance(a,p)<7.5)
       .map(a=>({a,off:Math.abs(Math.atan2(Math.sin(bearing(p,a)-p.yaw),Math.cos(bearing(p,a)-p.yaw)))})).sort((a,b)=>a.off-b.off)[0]
     if(left.length){
-      ops.aim(looked?null:ops.who(left[0]),'','Count them again. Look at each face',facts.counted.length+' written down')
-      if(looked && looked.off<.13 && idle(ops)){
+      // The mark goes to whoever is next, so nobody has to guess who is left.
+      ops.aim(looked?.a??ops.who(left[0]),'','Count them again. Look at each face',facts.counted.length+' written down')
+      // Up close a face fills more of what he sees.
+      if(looked && looked.off<Math.max(.13,Math.min(1.2,.5/distance(looked.a,p))) && idle(ops)){
         const name=looked.a.key,n=facts.counted.push(name)
         const [ko,en]=numbers[n-1]
         const [nameKo,nameEn]=names[name]
@@ -407,8 +435,8 @@ const count={
       // Whoever he found on the way is walking out of the smoke.
       if(!facts.dugout){
         const man=ops.who('miller')
-        Object.assign(man,{lift:0,wound:1,x:-13.4,d:138.6,still:null})
-        walk(ops,'miller',[[-3,141.6],[-1.3,148],[-1,158.6],[.4,163]],2.6)
+        Object.assign(man,{lift:0,wound:1,still:null})
+        walk(ops,'miller',[[-15.6,126],[-13.4,138.6],[-3,141.6],[-1.3,148],[-1,158.6],[.4,163]],2.6)
       }
       ops.save()
     }
@@ -454,7 +482,7 @@ const watchers=[
   {at:[-7.4,61.4],round:[[-7.4,61.4,-2,4],[-16.8,61,0,4],[-12,62.6,1.6,2]],lantern:true},
   {at:[-3.6,48],round:[[-3.6,48,-1.5,5],[-4.4,56,0,3]]}
 ]
-const store=places.hollow,mouth=places.crawl
+const store=places.hollow,mouth=places.crawl,under=point(-11,47.3)
 // Wood that answers when he knocks on it, all of it along the way round.
 const boards=[point(-14.6,56.6),point(-14.6,44.2),point(-5.6,57.5),point(-7.4,70)]
 const back={
@@ -483,7 +511,8 @@ const back={
     const loud=ops.tension
     hold(ops)
     settle(ops,10)
-    ops.aim(p.d>139 && p.x>-12?point(-15.6,138.2):p.d>120?point(-19.4,118):p.d>92?point(-19.6,90):gap>16?point(-17.4,63):mouth,p.d>120?'The mill path':'The grain store',facts.heard>2?'Tap back, or she won’t stop':'Go back for them',
+    // The river can only be waded where the rope is.
+    ops.aim(p.d>158?point(-.6,157.4):p.d>142.6?point(-1,141.8):p.d>139 && p.x>-12?point(-15.6,138.2):p.d>120?point(-19.4,118):p.d>92?point(-19.6,90):gap>16?point(-17.4,63):mouth,p.d>142.6?'The rope':p.d>120?'The mill path':'The grain store',facts.heard>2?'Tap back, or she won’t stop':'Go back for them',
       loud?'They know somebody is here':facts.hush>0?'She has stopped. They are looking where you knocked. Move':gap<34?'Two taps mean “I’m here.” The soldiers can hear her too':
         p.d>150?'':'The road is watched. Lanterns see a long way, and see badly past their own light')
     facts.hush=Math.max(0,facts.hush-dt)
@@ -568,7 +597,8 @@ const roof={
     if(!facts.has){
       // It is too dark to look for her. She can only be heard.
       const close=distance(p,girl)<2.7 && facts.answered
-      ops.aim(facts.answered && close?girl:crawlSpace(p)?null:mouth,'',facts.answered?'Go to the tapping':'Crawl in. Tap, and listen','C to crouch')
+      // Whoever has tapped twice and still can't place her gets shown.
+      ops.aim(facts.answered && (close || facts.taps>1 && facts.reply===undefined)?girl:crawlSpace(p)?null:under,'',facts.answered?'Go to the tapping':'Crawl in. Tap, and listen','C to crouch')
       if(facts.reply!==undefined){
         facts.reply+=dt
         if(facts.reply>1.1){
@@ -579,6 +609,7 @@ const roof={
         }
       }else if(!close && crawlSpace(p) && ops.offer('tap',point(p.x+Math.sin(p.yaw),p.d+Math.cos(p.yaw)),'Tap twice',{reach:3,front:-1,height:.5})){
         facts.reply=0
+        facts.taps=(facts.taps??0)+1
         game.emit('knock',p)
       }
       if(!close) return false
@@ -659,6 +690,7 @@ const inward=[
 ]
 const friends=['namil','deokjae','mansu','scout']
 const school=point(17.6,70.4),corner=point(17.7,84.6)
+const after=[C('아저씨. 스물 다음은 뭐예요?','Mister. What comes after twenty?'),J('…스물하나.','…Twenty-one.')]
 const run={
   enter(ops){
     const {game,facts}=ops
@@ -711,7 +743,7 @@ const run={
     if(facts.patrol && !facts.clear && !loud){
       const pair=ops.standing('fence')
       if(pair.some(a=>a.d<99) && idle(ops)) ops.once('hush',[C('…와요.','…Someone’s coming.')])
-      if(waiting && ops.said('hush') && idle(ops) && ops.elapsed('hush',dt)>2.6) ops.once('after twenty',[C('아저씨. 스물 다음은 뭐예요?','Mister. What comes after twenty?'),J('…스물하나.','…Twenty-one.')])
+      if(waiting && ops.said('hush') && idle(ops) && ops.elapsed('hush',dt)>2.6) ops.once('after twenty',after)
       if(!pair.length || pair.every(a=>a.leg===3 || a.leg===4 || a.leg===2 && a.x<10)){
         facts.clear=1
         game.emit('knock',p)
@@ -741,6 +773,8 @@ const run={
         ops.talk([C(ko,en)],true)
       }
     }
+    // No time to ask it behind the fence. Then she asks it in the river.
+    if(p.d>145 && idle(ops)) ops.once('after twenty',after)
     // Two short, one long. That is where the rope is.
     const w=ops.elapsed('call',dt),him=ops.who('namil')
     if(w>7 && p.d>92){
