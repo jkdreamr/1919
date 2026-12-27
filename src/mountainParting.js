@@ -177,7 +177,7 @@ export const partingPhases=[
     },
     describe(g){
       const cold=g.now.step==='cold'
-      g.mark(g.tags.lee,cold?'He gave his away':'Stay with Dong-wook','','goodbye')
+      g.mark(g.tags.lee,cold?'Put your coat over him':'Stay with Dong-wook',cold?'He gave his away':'','goodbye')
     },
     action(g){
       if(g.now.step==='cold' && !g.queue.length && distance(g.p,g.tags.lee)<2.6) return {title:'Take off your own coat',time:1.3,coat:true}
@@ -273,14 +273,14 @@ export const partingPhases=[
     },
     describe(g){
       const {step,served,who}=g.now
-      if(step==='water') g.mark(jar,'It was his turn')
-      else if(step==='fire') g.mark(hearth,'It was his turn')
-      else if(step==='boil') g.mark(hearth,'',g.deeds.has('takings')?'Let it come up three times':'')
+      if(step==='water') g.mark(jar,'Fill the pot','Breakfast was his turn')
+      else if(step==='fire') g.mark(hearth,'Light the fire')
+      else if(step==='boil') g.mark(hearth,'Wait for the pot to boil',g.deeds.has('takings')?'Let it come up three times':'')
       else if(step==='serve'){
         const next=who.filter(tag=>!served.includes(tag) && !g.tags[tag].dest && !g.tags[tag].hidden).map(tag=>g.tags[tag]).sort((a,b)=>distance(a,g.p)-distance(b,g.p))[0]
-        g.mark(next??hearth,'',served.length?'':'Ten bowls')
-      }else if(step==='tenth') g.mark(extra,'')
-      else if(step==='coat') g.mark(g.tags.dol,'')
+        g.mark(next??hearth,'Hand round the bowls',served.length?'':'Ten bowls')
+      }else if(step==='tenth') g.mark(extra,'Put the last bowl down')
+      else if(step==='coat') g.mark(g.tags.dol,'Do Dol’s jacket up again')
       else g.mark(hearth,'')
     },
     action(g){

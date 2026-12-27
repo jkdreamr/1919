@@ -256,7 +256,7 @@ export const hollowPhases=[
       const {step,fed}=g.now
       if(step==='walk') g.markPath('Walk backwards into the pines',g.now.wrong>.5?'Your toes point at the hill. Turn your back to the pines':'Prints that come out of the pines, not prints that go in',9)
       else if(step==='share') g.mark(g.tags[closest(g,hungry(g))]??g.p,'Share out the cold millet',fed.length?'':'Walk round the circle')
-      else if(step==='boy') g.mark(g.tags.dol,'The boy is shivering')
+      else if(step==='boy') g.mark(g.tags.dol,'Do up Dol’s jacket. He’s shivering')
       else if(step==='sign') g.mark(scratch,'','He has scratched a shop sign in the dirt')
       else g.mark(g.tags.lee,step==='sit'?'Sit with Dong-wook a while':'')
     },
@@ -405,7 +405,7 @@ export const hollowPhases=[
         const waiting=!g.now.heardOut && !loud && !near
         g.mark(near || !waiting?grandmother:edge,'Find Dol’s grandmother before the patrol does',loud?'They know you’re here':g.wary>.35?'Get down. Keep still':
           g.clock>g.now.heardOut+2 && g.clock<g.now.heardOut+asks?'They’re all looking at the officer. Cross behind them':waiting && g.at(edge,5)?'Lanterns between you and the pipe. Wait for your moment':'Listen for her pipe. Three knocks')
-      }else if(step==='talk' || step==='rise') g.mark(grandmother,step==='talk'?'She won’t come for being asked':'',step==='talk'?'Her bowls, or your back':'')
+      }else if(step==='talk' || step==='rise') g.mark(grandmother,step==='talk'?'Get her to come with you':'',step==='talk'?'Pick up her bowls, or offer her your back':'')
       else g.markPath('Walk her up to the others',loud?'':'Slowly. There are lanterns behind you',14)
     },
     action(g){

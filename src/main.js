@@ -775,8 +775,9 @@ function showBearers(){
     marker.hidden=!!bearer.shelter || said || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95 || bearer===looked && pos.y>.46
     if(marker.hidden) continue
     marker.style.left=(50+pos.x*50)+'%'
-    // Below the line of help, wherever his head is.
-    marker.style.top=clamp(50-pos.y*50,$('race').hidden?27:31,88)+'%'
+    // Below the line of help and the gold marker, wherever his head is. Those
+    // two don't shrink with a small window.
+    marker.style.top='max('+clamp(50-pos.y*50,$('race').hidden?27:31,88)+'%,11rem)'
   }
   if(!game.marching) return ''
   if(guided===game.bearers.length) return 'All three marchers turned back'

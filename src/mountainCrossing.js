@@ -91,7 +91,7 @@ export const crossingPhases=[
     },
     describe(g){
       const {step}=g.now
-      if(step==='lift') return g.mark(g.tags.giTae,'Gi-tae can’t put weight on that leg')
+      if(step==='lift') return g.mark(g.tags.giTae,'Give Gi-tae your shoulder','He can’t put weight on that leg')
       if(step==='count') return g.mark(point(-23,169.4),'See who is on the valley road')
       if(step==='letter') return g.mark(g.tags.namIl,'Nam-il wants you to hold something','He won’t say what it is')
       if(step==='hide') return g.mark(g.now.nook,'Get off the path and keep still',g.wary>.3?'Lower. Don’t move':'They’re coming along the crest')
@@ -232,16 +232,16 @@ export const crossingPhases=[
     describe(g){
       const {now,things,tags}=g,{step,frozen}=now
       const men=g.unit('picket').length
-      if(step==='picket') return g.mark(point(20,225),men>1?men+' men are holding the bridge shut':'One man is still holding the bridge shut',g.unit('picket').some(a=>a.calm)?now.lured?'Nam-il has drawn two of them off':'They haven’t seen you':'')
+      if(step==='picket') return g.mark(point(20,225),men>1?'Clear the bridge. '+men+' men are holding it':'Clear the bridge. One man is still holding it',g.unit('picket').some(a=>a.calm)?now.lured?'Nam-il has drawn two of them off':'They haven’t seen you':'')
       if(step==='timbers'){
         const n=beams(g)
         return g.mark(point(29,226),n>1?n+' timbers between the children and the far bank':'One more. This one takes two','Pull them out, or keep the road quiet while Dong-wook does')
       }
       const hurt=(step==='cross'||step==='shield') && !now.shooter && fallen(g)
       if(hurt) return g.mark(tags[hurt],tags[hurt].name+' is down '+(tags[hurt].x>25.5?'on the bridge':'on the near side'),'Get over there, or cover Seong-ho while he goes')
-      if(step==='cross') return g.mark(frozen?tags.dol:point(23.4,221.8),frozen?'Dol has stopped on the bridge':'Keep the road shut until they’re over',g.now.crossed.length+' of '+g.now.total+' across')
+      if(step==='cross') return g.mark(frozen?tags.dol:point(23.4,221.8),frozen?'Fetch Dol. He has stopped on the bridge':'Keep the road shut until they’re over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='shield') return g.mark(g.now.shooter && tags.marksman?.hp?tags.marksman:tags.lee,g.now.shooter?'Get that rifle off them':'Bring them over',g.now.crossed.length+' of '+g.now.total+' across')
-      if(step==='last') return g.mark(point(41.2,230),'They’re over. Your turn')
+      if(step==='last') return g.mark(point(41.2,230),'They’re over. Cross the bridge yourself')
       if(things.gap.state!=='whole') return g.mark(point(39.8,226.6),'Drop the bridge behind you',allOver(g)?'':'Not yet. '+(late(g)==='lee'?'Dong-wook is':late(g)?'Seong-ho is':'Our own men are')+' still on it')
       g.mark(point(41,243.4),'Go after them')
     },
