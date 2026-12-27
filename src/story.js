@@ -156,31 +156,31 @@ export const chapters=[
   },
   {
     name:'독립군',part:'Chapter V',date:'Winter 1919  ·  Manchuria',
-    stakes:'Nam-il brought you over the river. Now a carter called Man-su has room on his cart.',
+    stakes:'You are in Manchuria, with nobody left and nowhere to go. A carter called Man-su is taking you to a small company of independence fighters in the hills, and you want to join them.',
     context:'Korean villages across the border fed, clothed and hid the independence armies. Fighters trained there under difficult conditions. This company and these villages are fictional.',
     start:[111,32,-1.57,-.1],
     intro:[],
     steps:[
       live('Keep Man-su’s cart out of the holes','cart'),
-      live('See what the old soldier wants','roster'),
+      live('Talk to Seong-ho, who leads the company','roster'),
       live('Make supper for everybody at the fire','supper'),
-      live('Learn the rifle on something that isn’t a man','range'),
-      live('Find out why Nam-il hasn’t whistled','tracks'),
+      live('Learn to shoot with Man-su','range'),
+      live('Find Nam-il. Follow his footprints','tracks'),
       live('Get the old man away from the soldiers','lure'),
-      live('Make it look as if nobody came','hide'),
+      live('Hide every sign of the company','hide'),
       live('Get Nam-il out of the straw','ankle'),
-      live('Watch the far road and count','watch'),
-      live('Keep the old soldier company','packet'),
-      live('Find out who sat down in the snow','light'),
-      live('Send word to one house','parting'),
+      live('Watch the road for soldiers','watch'),
+      live('Watch the road for soldiers','packet'),
+      live('See who is out there with a light','light'),
+      live('Light the fire again','parting'),
       live('Help Ok-bun print the notices','press'),
       live('See what Man-su is bringing','hens'),
-      live('Teach the first lesson, and watch your back','school'),
+      live('Hear what Seong-ho wants to do','school'),
       live('Eat with Gap-su’s family','dinner'),
-      live('Hang the village gate the way Father does','knot'),
-      live('Get to the houses before the list does','register'),
-      live('Walk with the cart','lane'),
-      live('Keep them off the cart','flight'),
+      live('Hang the village gate back on its hinge','knot'),
+      live('Warn each house before the soldiers reach it','register'),
+      live('Get the cart away without a sound','lane'),
+      live('Keep the soldiers off the cart','flight'),
       live('It’s your turn to make breakfast','dawn')
     ]
   },
@@ -276,20 +276,20 @@ export const chapters=[
   {
     // Between Ashes and the winter with the company, on its own piece of ground.
     name:'The Ice',part:'Chapter IV',date:'Winter 1919  ·  The Tumen River',map:4,ground:'river',
-    stakes:'Mi-ja knows of somebody who takes people over the river. You’ll know him by his whistle. It’s a bad one.',
+    stakes:'Your mother and sister are dead, and your village is burned. A ferryman called Nam-il takes people over the frozen border river at night, past the soldiers, and you know his whistle.',
     context:'Koreans had been crossing the Tumen for decades, for land, for work and to get away. After March 1919 more of them went by night. Nam-il and the people on his rope are fictional.',
     start:[.8,-8.6,-.36,-.03],intro:[],
     // Built and spoken in src/river.js.
     steps:[
-      live('Find the man who can’t whistle','reeds'),
-      live('See if he’ll take you across','pay'),
-      live('Get everybody on one rope','rope'),
-      live('Put your feet where Nam-il puts his','cross'),
-      live('Get closer to the far bank','lamp'),
+      live('Find the ferryman in the reeds','reeds'),
+      live('Go with Nam-il','pay'),
+      live('Tie everybody to one rope','rope'),
+      live('Walk where Nam-il walks','cross'),
+      live('Go on while the light is away','lamp'),
       live('Get Dol-i out of the water','fallen'),
-      live('Find a way Nam-il doesn’t know','sounding'),
-      live('See to Dol-i’s feet','bank'),
-      live('Go with the cart','parting')
+      live('Find a safe way over the last stretch','sounding'),
+      live('Get Dol-i’s feet warm','bank'),
+      live('Take the cart to the independence army','parting')
     ]
   },
   {
@@ -424,7 +424,7 @@ const renamed={
   3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'}
 }
 const halfway={
-  4:['roster','range','lure','packet','light','hens','register','lane','flight'],
+  4:['roster','supper','lure','hide','ankle','packet','light','parting','hens','register','lane','flight'],
   7:['grove'],
   11:['school','tracks','ditch','lines','lead','wake','ride','home']
 }

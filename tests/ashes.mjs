@@ -45,7 +45,7 @@ for(const options of runs){
     if(options.listen){
       assert.equal(said('So she’s still waiting.'),deeds.includes('letterSoft'),label)
       assert.equal(said('don’t look for me'),deeds.includes('letterTrue'),label)
-      assert.equal(said('Who gave you these'),deeds.includes('socks'),label)
+      assert.equal(said('She’s my mother'),deeds.includes('socks'),label)
       assert.equal(said('kite'),deeds.includes('kite'),label)
     }
   }

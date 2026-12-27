@@ -1,5 +1,5 @@
-import {distance,point} from './field.js'
-import {S,D,J,N,M,K,fire,west,east,north,south,ahead,hush,lines,near,put,stage,steps} from './companyLife.js'
+import {point} from './field.js'
+import {S,D,J,M,K,fire,west,north,ahead,hush,lines,near,put,stage,steps} from './companyLife.js'
 
 // It is his turn to make breakfast. There are more mouths than yesterday and
 // a handful of rice, so two of them take the cart out for more.
@@ -12,13 +12,13 @@ const sheets=ops=>[['supper',-.32],['rifle',.32]].map(([id,right])=>[id,ops.cart
 const waves=[[5.5,9],[12,15.5],[18.5,22.5]]
 const breakfast=[
   ops=>{
-    ops.once('turn',[D('오늘 아침은 네 차례야.','It’s your turn to make breakfast.'),J('알아.','I know.'),D('나 아직 눈 안 떴다. 냄새 나면 뜰게.','My eyes are still shut. I’ll open them when I smell something.')])
+    ops.once('turn',[D('오늘 아침은 네 차례야.','It’s your turn to make breakfast.')])
     ops.aim(bin,'Rice sack','Make breakfast for everybody at the fire','')
     if(ops.game.queue.length>1 || !ops.offer('sack',bin,'Look in the rice sack',{reach:2,height:.4})) return false
     ops.game.emit('cloth')
     ops.talk(ops.game.deeds.has('riceKept')?[J('…쌀이 있는데요?','…But there’s rice.'),S('버들골 사람들 걸세. 샘골까지 사흘을 먹어야 해.','That’s for the Willow Hollow people. It has to last them three days, all the way to Spring Hollow.'),J('…그럼 우리 건 한 줌.','…Then ours is a handful.')]:
       [J('…한 줌.','…A handful.')])
-    ops.talk([D('입은 서른하난데.','And thirty-one mouths.'),J('눈 감고 있다며.','I thought your eyes were shut.'),D('귀로 셌어.','I counted by ear.')])
+    ops.talk([D('입은 서른하난데.','And thirty-one mouths.')])
     return true
   },
   ops=>{
@@ -29,11 +29,11 @@ const breakfast=[
     if(facts.gourds<5 && game.queue.length<2 && ops.offer('gourd',bucket,'Add a gourd of water',{reach:2,front:.2,cost:-ops.gaze(bucket,.2)*6})){
       facts.gourds++
       game.emit('slosh',pot)
-      ops.talk([[D('밥.','Rice.')],[D('죽.','Porridge.')],[D('세숫물.','Bathwater.')],[D('…강이네.','…That’s a river.')],[N('건너려면 나 불러라.','Call me if you want to get across.')]][facts.gourds-1],true)
+      ops.talk([[D('밥.','Rice.')],[D('죽.','Porridge.')],[D('세숫물.','Bathwater.')],[D('…강이네.','…That’s a river.')]][facts.gourds-1]??[],true)
     }
     if(!facts.gourds || !ops.offer('lid',pot,'Put the lid on',{reach:2.4,front:.2,cost:-ops.gaze(pot,.9)*6})) return false
     game.emit('wood',pot)
-    ops.talk(facts.gourds>2?[M('…밥이 헤엄을 치네.','…The rice is having a swim.'),D('국수라고 생각해.','Pretend it’s noodles.')]:[M('다섯은 먹겠네. 나머지는 냄새 맡고.','That’ll feed five. The rest can smell it.'),D('난 벌써 맡았어.','I’ve already smelled mine.')])
+    ops.talk(facts.gourds>2?[M('…밥이 헤엄을 치네.','…The rice is having a swim.')]:[M('다섯은 먹겠네. 나머지는 냄새 맡고.','That’ll feed five. The rest can smell it.')])
     ops.save()
     return true
   },
@@ -49,10 +49,9 @@ const breakfast=[
       const tail=cart.beside(1.7,-2.2)
       ops.send(boy,[[1.2,8.4],[tail.x,tail.d],[b.x,b.d]],2.6)
       ops.talk(facts.robbed?.length?[S('버들골에 '+(facts.robbed.length>1?count[facts.robbed.length]+' 집이':'한 집이')+' 쌀을 다 뺏겼네. 이름도 적혔고.',
-        (facts.robbed.length>1?['','','Two','Three','Four'][facts.robbed.length]+' houses':'One house')+' in Willow Hollow lost all their rice. And had their names written down.'),M('그럼 우리가 갖다줘야지. 우리가 먹은 게 얼만데.','Then we should take them some. Think how much of theirs we’ve eaten.')]:
-        [S('버들골은 네 집 다 나왔네. 쌀독은 못 나왔고.','All four houses got out of Willow Hollow. The rice jars didn’t.'),M('감나무골에 가면 좀 꿔 줄 거야. 닭 값은 해야지.','Persimmon Hill will lend us some. We still owe them for the hens.')])
-      ops.talk([M('누렁아, 가자. 덕재야, 너는 바퀴 보고.','Come on, old girl. Deok-jae, you watch the wheel.'),K('봤어요. 잘 있어요.','I’m watching it. It’s still there.'),
-        (facts.bumps??0)<2?M('준서가 몰던 날은 바퀴 볼 일이 없었어.','The day Jun-seo drove, nobody had to watch it.'):M('준서가 몰고부터 덜컹거려. 꼭 봐.','It’s rattled ever since Jun-seo drove it. So watch it.')])
+        (facts.robbed.length>1?['','','Two','Three','Four'][facts.robbed.length]+' houses':'One house')+' in Willow Hollow lost all their rice. And had their names written down.'),M('우리를 먹인 탓이지. 감나무골에 가서 쌀을 꿔 올게.','That’s because they fed us. I’ll go and borrow rice in Persimmon Hill.')]:
+        [S('버들골은 네 집 다 나왔네. 쌀독은 못 나왔고.','All four houses got out of Willow Hollow. The rice jars didn’t.'),S('우리한테 쌀을 준 값을 치른 걸세.','That’s what they paid for giving us rice.'),M('감나무골에 가서 쌀을 좀 꿔 올게.','I’ll go and borrow some rice in Persimmon Hill.')])
+      ops.talk([M('누렁아, 가자. 덕재야, 너는 바퀴 보고.','Come on, old girl. Deok-jae, you watch the wheel.'),(facts.bumps??0)<2?M('준서가 몰던 날은 바퀴 볼 일이 없었어.','The day Jun-seo drove, nobody had to watch it.'):M('준서가 몰고부터 덜컹거려. 꼭 봐.','It’s rattled ever since Jun-seo drove it. So watch it.')])
     }
     for(const a of [man,boy]) if(!a.path && !a.still) put(ops,a.key,a.x,a.d,{face:'player'})
     ops.aim(cart,'Cart','See them off','')
@@ -77,7 +76,7 @@ const breakfast=[
     ops.save()
     return true
   },
-  ops=>ops.tell('read',ops.facts.letter==='rifle'?[K('총 얘기 썼네! 매형, 저 총 받았대요!','You wrote about the rifle! It says they gave me one!'),M('누나가 그거 읽으면 총 맞는 건 나다.','When your sister reads that, I’m the one who gets shot.'),K('…받침이 이렇게 많아요? 멋있다.','…Look at all those letters. It’s beautiful.')]:
+  ops=>ops.tell('read',ops.facts.letter==='rifle'?[K('총 얘기 썼네! 매형, 저 총 받았대요!','You wrote about the rifle! It says they gave me one!'),M('누나가 그거 읽으면 총 맞는 건 나다.','When your sister reads that, I’m the one who gets shot.')]:
     [J('밥 잘 먹고 있다고 썼어.','It says you’re eating well.'),K('…그거 거짓말이잖아요.','…That’s a lie, though.'),J('가서 참말로 만들어 와.','Then go and make it true.')]),
   ops=>{
     const boy=ops.who('deokjae')
@@ -90,8 +89,8 @@ const breakfast=[
   },
   lines('when',J('…언제?','…When?'),K('형이 안 볼 때요.','When you weren’t looking.')),
   hush('when',1.4),
-  ops=>ops.tell('wind',ops.game.deeds.has('praised')?[K('가다가 꿩 있으면 잡아 올게요. 저 잘 쏘잖아요.','If there’s a pheasant on the road I’ll bring it. I’m a good shot, remember?'),M('…누가 그런 소릴 했냐.','…Who told him that?')]:
-    [K('오늘은 제가 몰아요. 바람이 없으니까.','I’m driving today. There’s no wind.'),M('바람이랑 무슨 상관이냐.','What’s wind got to do with it?')]),
+  ops=>ops.tell('wind',ops.game.deeds.has('praised')?[K('가다가 꿩 있으면 잡아 올게요. 저 잘 쏘잖아요.','If there’s a pheasant on the road I’ll bring it. I’m a good shot, remember?')]:
+    [K('저녁 전에 올게요. 오늘은 제가 몰아요.','We’ll be back before supper. I’m driving today.')]),
   ops=>{
     const man=ops.who('mansu'),boy=ops.who('deokjae')
     Object.assign(man,{beside:[-1.25,2.75],still:null})
@@ -105,7 +104,6 @@ const breakfast=[
     const boy=ops.who('deokjae'),{facts,game}=ops,t=ops.elapsed('leaving',dt),i=waves.findIndex(([from,to])=>t>from && t<to)
     const {p}=ops,clear=i<0 || ops.field.visible(p,point(p.x+(boy.x-p.x)*.94,p.d+(boy.d-p.d)*.94),p.y-.3,1)
     ops.aim(boy,'Deok-jae','See them off',i<0?'':clear?'He is waving':'He is waving. Step out where he can see you')
-    if(t>3) ops.chat('list',[M('쌀, 소금, 바늘. 또 뭐?','Rice, salt, needles. What else?'),D('국수!','Noodles!'),M('안 들려!','Can’t hear you!')])
     if(t>10 && ops.once('tune')) game.emit('namil',ops.who('namil'))
     boy.pose=i>=0?'wave':null
     if(boy.pose) boy.yaw=Math.atan2(ops.p.x-boy.x,ops.p.d-boy.d)
@@ -124,13 +122,13 @@ const breakfast=[
     ops.aim(lee,'Dong-wook','Half for him, half for Dong-wook','He hasn’t seen it')
     if(ops.offer('share',lee,'Give him half',{reach:2.3,height:.8})){
       ops.facts.ball='half'
-      ops.talk([D('…덕재가 줬지.','…That’s from Deok-jae, isn’t it?'),J('눈 감고 어떻게 알아.','How do you know, with your eyes shut?'),D('네가 줬으면 다 줬겠지.','You’d have given me the whole thing.')])
+      ops.talk([D('…덕재가 줬지.','…That’s from Deok-jae, isn’t it?'),D('네가 줬으면 다 줬겠지.','You’d have given me the whole thing.')])
       lee.eating=true
       return true
     }
     if(!near(ops,lee,2.3) && ops.offer('all',ahead(ops),'Eat all of it',{time:.9,reach:3,front:-1,cost:3})){
       ops.facts.ball='all'
-      ops.talk([D('맛있냐.','Good, was it?'),J('…안 보고 있었잖아.','…You weren’t looking.'),D('두 번 씹고 삼키더라. 귀로 들었어.','You chewed twice and swallowed. I heard you.')])
+      ops.talk([D('…덕재가 준 거지? 혼자 다 먹었네.','…That was from Deok-jae, wasn’t it? And you ate it all.')])
       return true
     }
     return false
