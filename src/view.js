@@ -30,6 +30,7 @@ import {dress} from './dressing.js'
 import './villageProps.js'
 import {Lesson} from './lesson.js'
 import {burst,objectArt} from './objectArt.js'
+import {bloodstain} from './bloodstain.js'
 import {SetArt} from './setArt.js'
 import {RiverArt} from './riverArt.js'
 import {OxCamp} from './bivouacArt.js'
@@ -558,17 +559,7 @@ export class View {
     // Batch ground marks and airborne droplets separately so a volley costs
     // two draw calls even when every particle slot is occupied.
     const stainMaterial={map:this.tex.stain,transparent:true,depthWrite:false}
-    const ground=new T.MeshPhongMaterial({...stainMaterial,specular:0x1a0c0b,shininess:34,opacity:.9})
-    // Where it lies thin the snow shines through, and it is red. Deep, it is nearly black.
-    ground.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
-        #include <color_fragment>
-        float soaked=texture2D(map,vMapUv,3.3).a;
-        diffuseColor.a=max(diffuseColor.a,.75*soaked);
-        diffuseColor.rgb=vColor.rgb*(1.+2.5*(1.-smoothstep(.2,.75,soaked)));
-      `)
-    }
-    this.pools=new T.InstancedMesh(new T.PlaneGeometry(.94,.7),ground,80)
+    this.pools=new T.InstancedMesh(new T.PlaneGeometry(.94,.7),bloodstain(this.tex.stain),80)
     this.markColor=new T.Color()
     this.pools.setColorAt(0,this.markColor)
     const spray=new T.PlaneGeometry()
@@ -982,10 +973,13 @@ export class View {
       pose.scale.set(scale,scale*mark.width,1)
       pose.updateMatrix()
       this.pools.setMatrixAt(count,pose.matrix)
-      this.pools.setColorAt(count++,this.markColor.setRGB(.07-.026*dry,.0022,.002))
+      this.pools.setColorAt(count++,this.markColor.setRGB(dry,0,0))
     }
     this.pools.count=count
     if(count){
+      const {density,encoded}=this.pools.material.uniforms
+      density.value=this.scene.fog?.density??0
+      encoded.value=this.options.quality?0:1
       this.pools.instanceMatrix.needsUpdate=true
       this.pools.instanceColor.needsUpdate=true
     }
