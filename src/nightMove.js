@@ -1,4 +1,6 @@
 import {bearing,clamp,distance,point} from './field.js'
+import {inView} from './arrivals.js'
+import {settle} from './sentries.js'
 
 // The evening after the raid. The stolen orders are a list of everybody who
 // fed the company, so the camp has to be empty by morning and must not look
@@ -12,6 +14,7 @@ const M=(ko,en)=>'Man-su|'+ko+'|'+en
 const K=(ko,en)=>'Deok-jae|'+ko+'|'+en
 const G=(ko,en)=>'Grandmother|'+ko+'|'+en
 const B=(ko,en)=>'Dol|'+ko+'|'+en
+const O=(ko,en)=>'Ok-bun|'+ko+'|'+en
 const C=(ja,en)=>'Soldier|'+ja+'|'+en
 
 export const start=[1.5,.4,-.75,-.06]
@@ -60,6 +63,7 @@ function camp(ops){
   if(went.namIl!=='lost') ops.cast('namil','ally',.2,4.4,{side:1,name:'Nam-il',vital:true})
   if(went.manSu==='home') ops.cast('mansu','man',5.3,-1.6,{side:0,name:'Man-su'})
   if(went.deokJae==='home') ops.cast('deokjae','ally',-.7,1.15,{side:0,name:'Deok-jae'})
+  ops.cast('okbun','woman',3.3,5.4,{side:0,name:'Ok-bun',seed:58})
   ops.cast('gran','woman',-1.1,-21.8,{side:0,name:'Grandmother',seed:191,hidden:true,speed:2.45,elder:true})
   ops.cast('boymother','woman',1.5,-22.4,{side:0,seed:77,hidden:true,speed:2.8})
   ops.cast('dol','child',2.3,-21.7,{side:0,name:'Dol',hidden:true,speed:3})
@@ -86,6 +90,7 @@ const list={
     face(ops,'namil',-.35,4.2,fire,{seated:true})
     face(ops,'deokjae',-1.05,1.35,fire,{seated:true})
     face(ops,'mansu',5.3,-1.6,point(8,-2))
+    face(ops,'okbun',3.3,5.2,point(3.6,6.4))
   },
   update(ops){
     const {facts,game,p}=ops
@@ -114,10 +119,15 @@ const list={
       return false
     }
     if(ops.once('bottom',[S('맨 밑에는.','And at the bottom?'),J('…“전부 태울 것.”','…“Burn all of it.”')])) return false
+    // The best handwriting in the class.
+    if(facts.quiet && ops.once('hand',[J('…이 글씨, 알아요.','…I know this handwriting.'),D('누군데.','Whose?'),
+      J('같은 반이었어요. 우리 반에서 제일 예뻤어요.','A boy from my class. He had the nicest hand of any of us.'),
+      S('글씨가 무슨 죄냐.','It isn’t the handwriting’s fault.')])) return false
     if(!facts.quiet) return void (ops.elapsed('hush',1/60)>1.8 && (facts.quiet=1)),false
     const hurry=outcome(ops).orders!=='intercepted'
     if(ops.once('tonight',[S('마을이 몇이냐.','How many villages?'),J('일곱이요.','Seven.'),
       S('오늘 밤에 다 깨워야겠구나.','Then we wake all seven tonight.'),
+      O('백 장이면 돼요? 손으로 밀면 금방이에요.','Will a hundred do? I can pull them by hand before you’ve eaten.'),
       ...hurry?[S('놈들도 이걸 읽었다. 벌써 떠났을 거야.','They’ve read it too. They’ll be on the road already.')]:[],
       ...outcome(ops).namIl==='lost'?[S('다리 성한 애들은 다 보내라.','Send everyone who can still run.')]:outcome(ops).namIl==='hurt'?[N('내가 간다. 휘파람 불 줄 아는 놈이 나밖에 더 있어?','I’ll go. Who else here can whistle?')]:
         [N('내가 간다. 휘파람 한 번이면 다 나와.','I’ll go. One whistle and they’re all out of bed.')]])) return false
@@ -252,7 +262,8 @@ const coats={
       S('저쪽에서 보면 안 비었다.','From over there it won’t look empty.')])
   },
   resume(ops){
-    round(ops,['mentor','lee','deokjae','mansu','namil'])
+    round(ops,['mentor','lee','deokjae','mansu','namil','okbun'])
+    face(ops,'okbun',4.4,-3.8,point(9,-5))
     for(const id of ops.facts.done) if(id.startsWith('coat')) dress(ops,id)
     face(ops,'mansu',5.6,-4.4,point(9,-5))
     face(ops,'deokjae',3.7,-5.2,point(6,-6))
@@ -296,7 +307,7 @@ function leaveNow(ops){
     ...ops.who('mansu')?.hp?[M('누렁이가 밤눈은 나보다 낫습니다.','Nureongi sees better in the dark than I do.')]:[],
     S('하나, 둘, 셋… 됐다. 앞사람 등만 보고 가라.','One, two, three… Good. Watch the back in front of you.')])){
     const cart=[[8,-14],[30,-34],[62,-33],[92,-32],[104,-32],[124,-33]]
-    for(const [i,id] of ['mansu','deokjae',...outcome(ops).namIl==='hurt'?['namil']:[],'mentor'].entries()){
+    for(const [i,id] of ['mansu','deokjae','okbun',...outcome(ops).namIl==='hurt'?['namil']:[],'mentor'].entries()){
       const a=ops.who(id)
       if(!a?.hp) continue
       a.still=null
@@ -433,6 +444,7 @@ const lanterns={
     jar(ops)
     if(facts.jar===undefined) gran.speed=2
     peril(ops,dt)
+    settle(ops,9)
     const behind=ops.file.filter(a=>distance(a,p)>13)
     const low=p.crouch>.5
     ops.aim(hedge,'Hedge by the river',behind.length?'Wait for them':'Take them across the fields',
@@ -502,7 +514,7 @@ const bait={
   resume(ops){
     ops.stealth=true
     // The ones who went ahead with the cart are over there by now.
-    settle(ops,40)
+    seat(ops,40)
     for(const [i,id] of ['gran','boymother','dol'].entries()){
       ops.leave(id)
       ops.who(id).still={x:83.6+i*1.2,d:-38.2-(i%2)*.8,face:point(92,-32),low:true}
@@ -570,6 +582,7 @@ const bait={
       }
     }
     cross(ops,dt)
+    settle(ops,9)
     if(p.x<112 || distance(p,shrine)>9 || ops.tension) return false
     return !!facts.over || ops.elapsed('late',dt)>10
   }
@@ -590,13 +603,13 @@ function cross(ops,dt){
 }
 
 // ---- Eight: names --------------------------------------------------------------------
-const seats={mentor:[128,-31.2],lee:[125.4,-33.6],gran:[129.7,-34.6],boymother:[131.2,-33.4],dol:[130.4,-32.6],namil:[126,-31.4],mansu:[133,-36.4],deokjae:[131.8,-37.2]}
+const seats={mentor:[128,-31.2],lee:[125.4,-33.6],gran:[129.7,-34.6],boymother:[131.2,-33.4],dol:[130.4,-32.6],namil:[126,-31.4],mansu:[133,-36.4],deokjae:[131.8,-37.2],okbun:[126.6,-36.4]}
 // far: only people who are at least that far from the player's eyes.
-function settle(ops,far=0){
+function seat(ops,far=0){
   for(const [id,[x,d]] of Object.entries(seats)){
     const a=ops.who(id)
     if(!a?.hp || far && ['gran','boymother','dol','lee'].includes(id)) continue
-    if(far?distance(a,ops.p)>far:ops.clock<.3 && distance(a,point(x,d))>6) Object.assign(a,ops.field.nearest(x,d),{hidden:false})
+    if(far?distance(a,ops.p)>far && !inView(ops.game,a) && !inView(ops.game,point(x,d)):ops.clock<.3 && distance(a,point(x,d))>6) Object.assign(a,ops.field.nearest(x,d),{hidden:false})
     Object.assign(a,{path:null,guardPoint:null,hidden:false,still:{x,d,face:id==='mansu'?point(136,-38):'player',seated:['gran','boymother','namil'].includes(id)}})
   }
 }
@@ -610,7 +623,7 @@ const dawn={
     // Whoever was still hunting has gone back to report an empty camp.
     for(const a of ops.enemies) Object.assign(a,{hp:a.hp,fled:true,hidden:distance(a,ops.p)>30||!ops.field.visible(ops.p,a,ops.p.y,1.4),side:0,calm:false,round:null})
   },
-  resume(ops){settle(ops)},
+  resume(ops){seat(ops)},
   update(ops){
     const {facts,game,p}=ops,him=ops.who('mentor'),gran=ops.who('gran')
     const near=distance(p,him)<6
@@ -696,7 +709,7 @@ export const nightMove={
   shotRange:70,
   stages:[0,1,2,3,4,5,6,7],
   light,
-  voices:{'Dong-wook':'lee','Seong-ho':'mentor','Nam-il':'namil','Man-su':'mansu','Deok-jae':'deokjae',Grandmother:'gran',Dol:'dol',Mother:'boymother',
+  voices:{'Dong-wook':'lee','Seong-ho':'mentor','Nam-il':'namil','Man-su':'mansu','Deok-jae':'deokjae','Ok-bun':'okbun',Grandmother:'gran',Dol:'dol',Mother:'boymother',
     Soldier:ops=>ops.people.filter(a=>a.side===-1 && a.hp && !a.hidden && !a.fled).sort((a,b)=>distance(a,ops.p)-distance(b,ops.p))[0]},
   things(ops){
     covers.forEach(([x,d,w,l],i)=>ops.put('bank'+i,'wall',x,d,{w,l,h:1.02}))
