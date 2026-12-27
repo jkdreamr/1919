@@ -249,7 +249,8 @@ const sets=[
   }}},
   {id:'pencil',far:14,prop:'pencil',at:game=>facts(game).permit && !facts(game).ear?{...stallAt(game,.08,1.02,.876),yaw:1.1,pitch:-PI/2}:null},
   {id:'form',far:9,shadow:false,level:game=>({stroke:1,ten:2})[facts(game).form]??0,at:game=>facts(game).laid?{x:form.x,d:form.d,y:.806,yaw:-PI/2}:null,page:{w:form.w,l:form.l,px:700,draw:telegram}},
-  {id:'takings',far:14,prop:{kind:'coins',count:14},at:game=>facts(game).tallied && !facts(game).pocketed?{...facts(game).cloth,y:.055,yaw:.4}:null},
+  {id:'takings',far:14,prop:{kind:'coins',count:14},at:game=>facts(game).cloth && !facts(game).pocketed?{...facts(game).cloth,y:.055,yaw:.4}:null},
+  ...[0,1,2].map(i=>({id:'straw'+i,far:14,prop:'straw',at:game=>facts(game).pocketed && facts(game).cloth?{x:8.6+.03*i,d:97.93+.045*i,y:.035+.012*(i%2),yaw:.9+.22*i,pitch:-PI/2}:null})),
   {id:'cloth',far:20,parts:[[0,.012,0,.5,.012,.42,0xcfc3a4,.3],[.02,.02,.03,.42,.008,.32,0xd9cfb4,.24]],at:game=>facts(game).cloth?{...facts(game).cloth,y:.028}:null}
 ]
 function signAt(game,forward,face=1){

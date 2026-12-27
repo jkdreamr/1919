@@ -226,12 +226,13 @@ export const sign={
       return false
     }
     if((facts.cue?.onion??0)>=1 && !facts.tuned) shoeman(ops)
-    if(!facts.named && !play(ops,'onion',dt,setting.onion)){
+    if(!facts.sliced && !play(ops,'onion',dt,setting.onion)){
       // There is always more onion, and the story isn’t over.
       look('onion','Chop the spring onion')
       if(ops.offer('chop',place('onion'),'Chop it finer',{reach:2.2,front:.3,height:1})) kitchen.knife=ops.clock,game.emit('chop',place('onion'))
       return false
     }
+    facts.sliced=1
     if(!facts.tuned) return tuning(ops,dt,input),false
     if(!facts.named){
       see(ops,lee,'Settle the name of the shop','')
@@ -270,7 +271,7 @@ export const sign={
     }
     return down(ops,dt) && quiet(ops)
   },
-  skip(ops){Object.assign(ops.facts,{set:1,lit:1,filled:1,fish:3,chops:6,chopped:1,tuned:1,named:1,written:1,hung:1,hoist:6,strokes:noodleStrokes.length,k:fresh(),table:[null,null,null]})}
+  skip(ops){Object.assign(ops.facts,{set:1,lit:1,filled:1,fish:3,chops:6,chopped:1,sliced:1,tuned:1,named:1,written:1,hung:1,hoist:6,strokes:noodleStrokes.length,k:fresh(),table:[null,null,null]})}
 }
 // He gets up on their own bench and holds the board under the rail, with his chin
 // on top of it, until the only other person in the firm hangs it.
@@ -318,7 +319,7 @@ function tuning(ops,dt,input){
   const {facts,game,kitchen}=ops,board=kitchen.place('board')
   see(ops,board,'Learn the sound of Spring Hollow','')
   // Heads down, he says. There is dough to keep them down over, until he starts to knock.
-  if((facts.cue?.tune??0)<4) kitchen.work(dt,{only:['board']})
+  if((facts.cue?.tune??0)<4) kitchen.work(dt,{only:['board'],chores:true})
   if(!play(ops,'tune',dt,[
     ()=>{shoeman(ops)},
     ops=>there(ops,'mentor') && (wait(ops,'mentor',at(ops).x-.5,at(ops).d+2.9),true),

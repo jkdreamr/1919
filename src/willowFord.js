@@ -1014,7 +1014,7 @@ const hearth={
     }
     // Somebody has to keep the fire going while people talk.
     const n=facts.branches??0,far=!!facts.sat
-    if(n<(far?6:2) && !(ops.clock-ops.fed<3.5) && !idle(ops) && !game.lesson && (far || distance(p,fire)<3.4) && ops.offer('branch'+n,fire,'Put a branch on the fire',{time:1.6,reach:4.6,front:far?-1:.2,height:.4,cost:2,hands:'fence'})){
+    if(n<(far?6:2) && !(ops.clock-ops.fed<3.5) && !idle(ops) && !game.lesson && (far || distance(p,fire)<3.4) && ops.offer('branch'+n,fire,'Put a branch on the fire',{time:1.6,reach:4.6,front:far?-1:.2,height:.4,cost:2,hands:'feed'})){
       facts.branches=n+1
       ops.fed=ops.clock
       game.emit('wood',fire)
