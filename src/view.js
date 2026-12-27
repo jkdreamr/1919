@@ -11,7 +11,7 @@ import {build,alarmBell,sidearm} from './world.js'
 import {packetHook} from './prisonYard.js'
 import {PropArt,lightLamps} from './propArt.js'
 import {Season} from './season.js'
-import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol,uploadCastTextures} from './cast.js'
+import {actor,distantActor,hands,keepsake,flagCloth,droppedPistol,uploadCastTextures} from './cast.js'
 import {weaponShader} from './heldWeapons.js'
 import {bearing,chestDrop,clamp,distance,random,rifleHeight,seatedDrop} from './field.js'
 import {countrysideLife} from './nature.js'
@@ -25,6 +25,7 @@ import {Lesson} from './lesson.js'
 import {burst,objectArt} from './objectArt.js'
 import {SetArt} from './setArt.js'
 import {sets} from './sets.js'
+import {grave} from './ashesPlaces.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,woundedFirst} from './staging.js'
 
 const blankSlate=new Lesson()
@@ -189,9 +190,8 @@ function fenceBinding(scene){
   }
 }
 
+// Earth goes in by the handful. Ashes says how much of it so far.
 function burial(scene,tex){
-  const group=new T.Group()
-  const bowls=familyBowls()
   const soil=new T.MeshLambertMaterial({map:tex.forest,color:0xae8872})
   const mound=new T.Mesh(new T.IcosahedronGeometry(1,4),soil)
   const clumps=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),soil,144)
@@ -210,25 +210,13 @@ function burial(scene,tex){
   }
   const earth=new T.Group()
   earth.add(mound,clumps)
-  earth.position.y=-.015
+  earth.position.set(grave.x,.0,-grave.d)
   mound.scale.set(.54,.25,.44)
-  group.add(bowls,earth)
-  group.visible=false
-  scene.add(group)
+  scene.add(earth)
   return game=>{
-    if(!group.visible){
-      group.position.set(game.objective.x,.012,-game.objective.d)
-      group.rotation.y=-bearing(game.p,game.objective)
-      group.visible=true
-    }
-    const t=game.interactionTime
-    const first=T.MathUtils.smoothstep(t,1.38,2.08)
-    const second=T.MathUtils.smoothstep(t,3.1,3.8)
-    const fill=first*.42+second*.58
+    const fill=game.ops?.facts.earth??0
     earth.visible=fill>0
     earth.scale.set(.61+.39*fill,fill,.82+.18*fill)
-    bowls.position.y=-.115*fill
-    bowls.visible=fill<1
   }
 }
 
@@ -1592,9 +1580,7 @@ export class View {
     else if(game.hold) kind=event
     else if(game.carrying || event==='papers' && game.complete) kind='papers'
     else if(game.marching) kind='flag'
-    else if(event==='bury' && game.complete) kind='bury'
     else if(game.lesson) kind='slate'
-    else if(game.showingSlate) kind='memory'
     // A story prop takes both hands. The rifle comes back once it is put away.
     const pose=this.motion
     const wanted=game.held && (game.held.kind??game.held)
@@ -1945,9 +1931,17 @@ export class View {
       p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
       p.pitch+=(-.24-p.pitch)*ease
     }
-    const low=event==='meal'||event==='bury'||event==='pouch'||event==='rest'||event==='goodbye'||!!lifting
+    // Work near the ground is done on the knees, looking at the hands.
+    const work=game.ops?.active && game.action?.kneel!=null?game.action:null
+    const low=!!work||event==='meal'||event==='rest'||event==='goodbye'||!!lifting
     this.kneel+=(Number(low)-this.kneel)*(1-Math.exp(-dt*3))
     c.position.set(p.x,p.y+bob-.068*pose.landing*sway-.52*this.kneel*motion*(1-p.crouch),-p.d)
+    if(work && motion){
+      const ease=1-Math.exp(-dt*4.5),reach=distance(p,work.at)
+      const turn=bearing(p,work.at)-p.yaw
+      if(reach>.15) p.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*ease
+      p.pitch+=(Math.atan2(work.kneel+this.field.rise(p,work.at)-c.position.y,Math.max(.3,reach))-p.pitch)*ease
+    }
     if(event==='road'){
       const lower=motion*T.MathUtils.smoothstep(game.roadTime??0,.18,1.64)
       c.position.y-=lower*.59
@@ -1980,18 +1974,8 @@ export class View {
       p.pitch+=(-.17-p.pitch)*ease
     }
     if(this.index===3){
-      if(low&&motion){
-        const target=game.objective
-        const dx=bearing(p,target)-p.yaw
-        const reach=distance(p,target)
-        const y=event==='meal'?.51:.12
-        const pitch=event==='pouch'&&game.foundPouch?-.17:Math.atan2(y-c.position.y,Math.max(.2,reach))
-        const weight=1-Math.exp(-dt*4.5)
-        if(reach>.15) p.yaw+=Math.atan2(Math.sin(dx),Math.cos(dx))*weight
-        p.pitch+=(pitch-p.pitch)*weight
-      }
       this.pouch.visible=this.pouchGlow.visible=!game.foundPouch
-      if(event==='bury') this.bury(game)
+      this.bury(game)
     }
     // Let the shoulder absorb most of the impact. A hit should read even
     // at low frame rates without shaking the sights across the target.

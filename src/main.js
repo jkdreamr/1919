@@ -793,7 +793,7 @@ const storyLabels=[
   ['Breakfast','Eun-ji','Loose rail','Fields','Chalk stall','Min-jae','Village gate'],
   ['Min-jae','Front of the march','Printer','Daughter in blue','Min-jae'],
   ['','','','','','','Pistol','','Packet','','',''],
-  ['Market','Shopkeeper','Home','Table','Red pouch','Burial site'],
+  [],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
   [],
   ['Mother','Shelter','','Ruins','','Injured man','','Survivor','Child']
@@ -1177,7 +1177,7 @@ function hud(dt){
 }
 const down=code=>Number(keys.has(code))
 function look(dx,dy){
-  if(mode!=='play'||(game.locked&&!game.atBreakfast&&!(options.still&&(game.index===3||game.objective?.event==='goodbye')))) return
+  if(mode!=='play'||(game.locked&&!game.atBreakfast&&!(options.still&&game.objective?.event==='goodbye'))) return
   const p=game.p
   p.yaw+=dx
   p.pitch=clamp(p.pitch-dy,-1.42,1.42)

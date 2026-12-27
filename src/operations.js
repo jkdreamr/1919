@@ -211,7 +211,8 @@ export class Operations {
 
   // Ask every frame. True on the frame the player has done it.
   // pull: the hold only counts while stepping back. hands: what they are seen doing.
-  offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0,pull=false,hands}={}){
+  // kneel: how high the work is. He goes down to it and keeps his eyes on it.
+  offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0,pull=false,hands,kneel}={}){
     if(this.fired===id){
       this.fired=null
       return true
@@ -225,7 +226,7 @@ export class Operations {
     const near=Math.max(0,1-.75/Math.max(gap,.76))
     const edge=point(p.x+(at.x-p.x)*near,p.d+(at.d-p.d)*near)
     if(!field.visible(p,edge,p.y-.3,height)) return false
-    this.candidates.push({id,at,label,time,why,pull,hands,cost:cost+gap*(1.6-facing)})
+    this.candidates.push({id,at,label,time,why,pull,hands,kneel,cost:cost+gap*(1.6-facing)})
     return false
   }
   press(){
@@ -241,7 +242,7 @@ export class Operations {
     const {game}=this
     const best=this.candidates.sort((a,b)=>a.cost-b.cost)[0]
     this.candidates=[]
-    game.action=best?{id:best.id,title:best.label,time:best.time,why:best.why,at:best.at,pull:best.pull,hands:best.hands}:null
+    game.action=best?{id:best.id,title:best.label,time:best.time,why:best.why,at:best.at,pull:best.pull,hands:best.hands,kneel:best.kneel}:null
     if(!input.interact) this.spent=false
     const holding=best?.time && input.interact && !input.fire && !this.spent && !best.why
     if(!holding){

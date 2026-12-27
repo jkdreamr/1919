@@ -425,7 +425,7 @@ const interpret={
     const a=ops.who('taesik'),guard=ops.who('guard')
     if(!a.path?.length && a.d<36) Object.assign(a,{x:desk.x+1.7,d:desk.d+.3})
     guard.leg=0
-    ops.cast('inspector','officer',-4,48.2,{side:0,yaw:Math.PI,fixed:true})
+    ops.cast('inspector','official',-4,48.2,{side:0,yaw:Math.PI,fixed:true})
   },
   resume(ops){
     ops.head=new Head()
@@ -571,7 +571,7 @@ const register={
   skip(ops){shut(ops,'cellW0','open')},
   enter(ops){
     post(ops,.75,33.6,Math.PI,{lantern:true})
-    ops.cast('clerk','officer',-.25,33,{side:0,yaw:Math.PI,fixed:true,register:true})
+    ops.cast('clerk','official',-.25,33,{side:0,yaw:Math.PI,fixed:true,register:true})
     ops.facts.stop=0
   },
   resume(ops){
@@ -769,7 +769,7 @@ export const detention={
   things(ops){ops.thing('cellW0').state='open'},
   cast(ops){
     // He lives in the building too, in a way.
-    if(['night','wall','bucket','interpret'].includes(ops.game.step?.event)) ops.cast('taesik','man',-3.2,42.6,{side:0,name:'Tae-sik',seed:47,clerk:true})
+    if(['night','wall','bucket','interpret'].includes(ops.game.step?.event)) ops.cast('taesik','man',-3.2,42.6,{side:0,name:'Tae-sik',seed:47,activity:'interpreter'})
   },
   always(ops){
     if(['night','wall','bucket','interpret','register','bowls'].includes(ops.game.step?.event)) doorway(ops)
