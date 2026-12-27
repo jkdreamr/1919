@@ -179,6 +179,7 @@ export function actorLight(obj,options,index){
   obj.traverse(({material})=>{
     if(!material?.isMeshStandardMaterial || material.userData.actorLight) return
     material.userData.actorLight=true
+    material.defines={...material.defines,BODY:1}
     const compile=material.onBeforeCompile
     const key=material.customProgramCacheKey()
     material.customProgramCacheKey=()=>key+(options.quality?'actorLight'+rim:'')
@@ -193,18 +194,14 @@ export function actorLight(obj,options,index){
           float enclosed=(1.-smoothstep(0.,1.05,height))*(.72-.28*dot(normal,up));
           outgoingLight-=.52*enclosed*(reflectedLight.indirectDiffuse+reflectedLight.indirectSpecular);
           float grazing=1.-saturate(dot(normal,eye));
-          float edge=grazing*grazing*sqrt(grazing);
+          // Samples just past the outline of a face would each catch the full rim, as dots.
+          float edge=grazing*grazing*sqrt(grazing)*smoothstep(0.,.12,dot(normal,eye));
           outgoingLight+=1.05*edge*smoothstep(-.2,.7,dot(normal,up))*reflectedLight.indirectDiffuse;
-          #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS>0
+          #if NUM_DIR_LIGHTS>0
             vec3 toSun=directionalLights[0].direction;
             float against=smoothstep(-.25,.85,-dot(eye,toSun));
             float wrap=edge*against*smoothstep(-.3,.4,dot(normal,toSun));
-            if(wrap>.004){
-              DirectionalLightShadow sunCast=directionalLightShadows[0];
-              wrap*=getShadow(directionalShadowMap[0],sunCast.shadowMapSize,sunCast.shadowIntensity,
-                sunCast.shadowBias,sunCast.shadowRadius,vDirectionalShadowCoord[0]);
-              outgoingLight+=${rim.toFixed(2)}*wrap*directionalLights[0].color*(.55*diffuseColor.rgb+.035);
-            }
+            outgoingLight+=${rim.toFixed(2)}*wrap*sunSeen*directionalLights[0].color*(.55*diffuseColor.rgb+.035);
           #endif
         }
         #include <opaque_fragment>

@@ -132,6 +132,60 @@ function hillside(ctx, samples) {
   return buffer
 }
 
+// Past fifty metres or so the crack is gone and what arrives is a soft double
+// thud: the muzzle, then the same thud off the ground. Baking it leaves one
+// source per distant rifle however many of them there are.
+function thud(ctx, samples, offset) {
+  const rate = ctx.sampleRate
+  const buffer = ctx.createBuffer(1, Math.ceil(0.72 * rate), rate)
+  const data = buffer.getChannelData(0)
+  const slow = 1 - Math.exp(-2 * Math.PI * 210 / rate)
+  const quick = 1 - Math.exp(-2 * Math.PI * 900 / rate)
+  const rumble = 1 - Math.exp(-2 * Math.PI * 46 / rate)
+  const level = Math.sqrt(rate / 48000)
+  let low = 0, mid = 0, dc = 0
+  for (let i = 0; i < data.length; i++) {
+    const t = i / rate
+    mid += quick * (samples[i + offset] * level - mid)
+    low += slow * (mid - low)
+    dc += rumble * (low - dc)
+    const body = Math.min(1, t / 0.005) * Math.exp(-t / 0.075)
+    const roll = Math.min(1, Math.max(0, t - 0.03) / 0.06) * Math.exp(-t / 0.19)
+    data[i] = (low - dc) * (7.4 * body + 2.1 * roll) + mid * 0.85 * body * body
+  }
+  const ground = Math.round(rate * 0.034)
+  for (let i = data.length - 1; i >= ground; i--) data[i] += data[i - ground] * 0.42
+  return buffer
+}
+
+// Two ridges and the far side of the valley hand the shot back, each return
+// later, duller and more smeared than the one before.
+function valley(ctx) {
+  const rate = ctx.sampleRate
+  const buffer = ctx.createBuffer(2, Math.ceil(rate * 2.7), rate)
+  let seed = 1920
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2147483648 - 1)
+  for (const [left, right, gain, smear, cutoff] of [
+    [0.31, 0.368, 0.17, 0.05, 1500], [0.652, 0.585, 0.12, 0.085, 1050],
+    [1.07, 1.16, 0.075, 0.13, 720], [1.72, 1.6, 0.04, 0.2, 480],
+  ]) {
+    const edge = 1 - Math.exp(-2 * Math.PI * cutoff / rate)
+    const falloff = Math.exp(-1 / (rate * smear))
+    const level = gain * Math.sqrt((1 - falloff ** 2) * 3 / edge * 2)
+    for (let channel = 0; channel < 2; channel++) {
+      const data = buffer.getChannelData(channel)
+      let tail = 1, filtered = 0
+      for (let i = Math.round(rate * (channel ? right : left)); i < data.length && tail > 0.001; i++) {
+        const onset = Math.min(1, (1 - tail) * 9)
+        filtered += edge * (random() - filtered)
+        data[i] += filtered * tail * onset * level
+        tail *= falloff
+      }
+    }
+  }
+  return buffer
+}
+
 // A spring-loaded steel catch bounces against the receiver. Short inharmonic
 // resonances are shared by the bolt, slide, magazine and trigger.
 function catchSound(ctx, samples, offset) {
@@ -187,7 +241,9 @@ function textures(ctx) {
   return {
     noise, room,
     muzzle: Array.from({ length: 4 }, (_, i) => muzzle(ctx, samples, Math.floor(i * rate * 0.3))),
+    thud: Array.from({ length: 3 }, (_, i) => thud(ctx, samples, Math.floor((1.7 + i * 0.6) * rate))),
     hillside: hillside(ctx, samples),
+    valley: valley(ctx),
     catch: catchSound(ctx, samples, rate * 2),
     house: reflections(ctx, [
       [6.7, 8.3, 0.115], [14, 11.5, 0.087], [19.4, 23, -0.065], [32, 28, 0.043],
@@ -196,6 +252,10 @@ function textures(ctx) {
       [12.9, 15.7, 0.14], [23, 19.2, 0.11], [33, 39.4, -0.087], [57, 49.4, 0.065],
     ], 1.38, 0.26, 5100),
     open: reflections(ctx, [[28, 35, 0.038], [73, 61, 0.021]], 0.19, 0.04, 2600),
+    // Mud walls on several sides. A slap, then nothing much.
+    yard: reflections(ctx, [
+      [17, 23, 0.2], [34, 29, 0.15], [51, 58, -0.09], [83, 74, 0.06],
+    ], 0.42, 0.12, 3900),
     bow: wave([1, 0.52, 0.23, 0.33, 0.13, 0.21, 0.12, 0.06, 0.04, 0.03]),
     flute: wave([1, 0.24, 0.08, 0.043, 0.014]),
     strings: wave([1, 0.47, 0.22, 0.11, 0.052]),
@@ -206,10 +266,13 @@ function textures(ctx) {
 // cut to silence retire a whole soundscape, including notes still in lookahead.
 class Mix {
   constructor(sound) {
+    this.sound = sound
     this.ctx = sound.ctx
     this.bank = sound.bank
     this.sources = new Map()
     this.lastTake = new Map()
+    this.loops = new Map()
+    this.voices = 0
     this.prison = sound.index === 2
     this.pistol = this.prison
     const village = sound.index === 0 || sound.index === 3 || sound.index === 7
@@ -217,7 +280,22 @@ class Mix {
     this.music = this.bus(sound.music, this.bank.room, 0.85)
     this.effects = this.bus(sound.effects, space, 1, village)
     this.speech = this.bus(sound.speech, space, this.prison ? 0.57 : 0.38, village)
+    // Pain shares the air with the gunfire but isn't pushed down by it.
+    this.cries = { gate: gainNode(this.ctx, sound.cries), room: this.effects.room }
     this.exterior = { gate: this.effects.gate }
+    if (!this.prison) {
+      // Hills all round in Manchuria. Only low ones around the village.
+      const convolver = this.ctx.createConvolver()
+      convolver.normalize = false
+      convolver.buffer = this.bank.valley
+      this.hills = this.ctx.createGain()
+      this.hills.channelCount = 1
+      this.hills.channelCountMode = 'explicit'
+      this.hills.connect(convolver)
+      this.range = sound.index === 5 ? 1 : sound.index === 4 || sound.index === 6 ? 0.72 : 0.38
+      this.echo = gainNode(this.ctx, this.effects.gate, this.range)
+      convolver.connect(this.echo)
+    }
     if (!village) return
 
     // The roof is gone on the return visit. Let more of the weather through.
@@ -251,7 +329,17 @@ class Mix {
     }
     const main = reflect(impulse, wet)
     const house = village && reflect(this.bank.house, 0)
-    return { gate, room, main, house, wet }
+    const yard = impulse === this.bank.open && output === this.sound.effects && reflect(this.bank.yard, 0)
+    return { gate, room, main, house, yard, wet }
+  }
+
+  // Walls close by answer at once and keep the hills out.
+  enclose(amount) {
+    if (this.shut === amount || !this.hills) return
+    this.shut = amount
+    const near = clamp((amount - 0.2) / 0.6)
+    if (this.effects.yard) fade(this.effects.yard, this.inside ? 0 : near, 0.2)
+    fade(this.echo, this.range * (1 - 0.75 * near) * (this.inside ? 0.3 : 1), 0.2)
   }
 
   setHouse(inside) {
@@ -265,11 +353,13 @@ class Mix {
     this.shelter.gain.setTargetAtTime(inside ? (this.burnt ? -4 : -10) : 0, this.ctx.currentTime, 0.1)
   }
 
-  run(source, time, duration, offset = 0) {
+  run(source, time, duration, offset = 0, voice) {
     this.sources.set(source, time)
+    if (voice) voice.live++
     source.onended = () => {
       this.sources.delete(source)
       source.disconnect()
+      if (voice && !--voice.live) voice.release()
     }
     source.start(time, offset)
     source.stop(time + duration)
@@ -284,6 +374,7 @@ class Mix {
     fade(this.music.gate, 0, speed)
     fade(this.effects.gate, 0, 0.012)
     fade(this.speech.gate, 0, 0.007)
+    fade(this.cries.gate, 0, 0.007)
   }
 
   close() {
@@ -293,26 +384,89 @@ class Mix {
       source.disconnect()
     }
     this.sources.clear()
+    this.loops.clear()
+    this.hills?.disconnect()
     for (const bus of [this.music, this.effects, this.speech]) {
       bus.room.disconnect()
       bus.gate.disconnect()
     }
+    this.cries.gate.disconnect()
   }
 }
 
 // A single spatial event can have several independently shaped partials.
 // Reflected sound shares the direct sound's envelope.
+//
+// where = {front, behind, walker}. A loudness difference alone can't say whether
+// something is ahead or behind, so the back of the head takes the edge off,
+// a wall takes off more, and anything worth finding also reaches the far ear
+// a fraction of a millisecond late.
 class Voice {
-  constructor(mix, bus, time, pan, level, send = 0.4) {
+  constructor(mix, bus, time, pan, level, send = 0.4, where) {
     this.mix = mix
     this.ctx = mix.ctx
     this.time = time
+    this.live = 0
+    this.outputs = []
     const panner = this.ctx.createStereoPanner()
     this.pan = panner.pan
-    panner.pan.value = Math.max(-1, Math.min(1, pan))
-    this.input = gainNode(this.ctx, panner, level)
-    panner.connect(bus.gate)
-    if (send > 0 && bus.room) panner.connect(gainNode(this.ctx, bus.room, send))
+    // Nothing outdoors reaches one ear alone.
+    panner.pan.value = Math.max(-1, Math.min(1, pan)) * (where ? 0.88 : 1)
+    let output = panner
+    if (where?.locate && Math.abs(pan) > 0.05) {
+      const split = this.ctx.createChannelSplitter(2)
+      const join = this.ctx.createChannelMerger(2)
+      panner.connect(split)
+      for (const ear of [0, 1]) {
+        const late = ear ? -pan : pan
+        const delay = this.ctx.createDelay(0.002)
+        delay.delayTime.value = Math.max(0, late) * 0.00066
+        split.connect(delay, ear)
+        delay.connect(join, 0, ear)
+      }
+      output = join
+    }
+    let input = panner
+    const back = Math.max(0, -(where?.front ?? 1))
+    if (where?.behind || back > 0.15) {
+      const shadow = this.ctx.createBiquadFilter()
+      shadow.type = 'lowpass'
+      shadow.frequency.value = where.behind ? 1500 - 500 * back : 11000 - 6500 * back
+      shadow.Q.value = -3
+      shadow.connect(panner)
+      input = shadow
+      if (where.behind) level *= 0.8
+    }
+    this.input = gainNode(this.ctx, input, level)
+    this.send(output, bus.gate)
+    if (send > 0 && bus.room) {
+      const wet = gainNode(this.ctx, bus.room, send)
+      this.send(output, wet)
+      this.outputs.push(wet)
+    }
+    this.output = output
+    mix.voices++
+  }
+
+  send(node, target) {
+    node.connect(target)
+    if (!this.outputs.includes(node)) this.outputs.push(node)
+  }
+
+  // Take the whole branch off the bus once its last partial has rung out.
+  release() {
+    if (!this.outputs.length || this.keep) return
+    for (const node of this.outputs) node.disconnect()
+    this.outputs.length = 0
+    this.mix.voices--
+  }
+
+  // Let the hills hear it too.
+  echo(level) {
+    if (!this.mix.hills || level < 0.02) return
+    const send = gainNode(this.ctx, this.mix.hills, level)
+    this.output.connect(send)
+    this.outputs.push(send)
   }
 
   sample(buffer, rate, level, delay = 0, { cutoff, offset = 0, length = buffer.duration } = {}) {
@@ -328,7 +482,7 @@ class Voice {
       source.connect(air)
       air.connect(amp)
     } else source.connect(amp)
-    this.mix.run(source, this.time + delay, length / rate, offset)
+    this.mix.run(source, this.time + delay, length / rate, offset, this)
   }
 
   envelope(start, length, level, attack) {
@@ -361,10 +515,10 @@ class Voice {
       depth.gain.setValueAtTime(0, start)
       depth.gain.linearRampToValueAtTime(vibrato, start + length * 0.64)
       lfo.connect(depth)
-      this.mix.run(lfo, start, length)
+      this.mix.run(lfo, start, length, 0, this)
     }
     osc.connect(this.envelope(start, length, level, attack))
-    this.mix.run(osc, start, length)
+    this.mix.run(osc, start, length, 0, this)
   }
 
   noise(freq, q, length, level, attack = 0.002, delay = 0, type = 'bandpass') {
@@ -378,7 +532,7 @@ class Voice {
     filter.Q.value = q
     source.connect(filter)
     filter.connect(this.envelope(start, length, level, attack))
-    this.mix.run(source, start, length, range(0, source.buffer.duration))
+    this.mix.run(source, start, length, range(0, source.buffer.duration), this)
     return filter.frequency
   }
 }
@@ -455,6 +609,7 @@ function score(mix, scene, combat, tick, time) {
   const root = chart.roots[bar]
   const broken = scene === 2 || scene === 3 || scene === 6 || combat
   const memory = scene === 7
+  const { hour } = mix.sound
   const note = (name, pitch, length, level, pan) => {
     const voice = new Voice(mix, mix.music, time + range(0, 0.019), pan, level * range(0.9, 1.03), 1.35)
     instrument(voice, name, pitch, length)
@@ -463,6 +618,20 @@ function score(mix, scene, combat, tick, time) {
   // Let the wind through between statements. After the opening in Ashes,
   // leave the player alone with the fire. The memory plays through once.
   if ((scene === 3 || memory) && cycle > 0) return
+  // The last shot is followed by nothing at all.
+  if (mix.sound.hush > 0.2) return
+  if (hour && !combat) {
+    // An empty camp and a night in the fields: one low string, then one plucked
+    // note left to ring. At dawn nobody says anything, and neither does this.
+    if (hour === 'dawn' || cycle % 2) return
+    if (pulse === 0 && bar % 4 === 0) {
+      const pad = new Voice(mix, mix.music, time, -0.1, 0.05, 1.2)
+      pad.tone(hz(root - 12), 40 * beat, 0.8, 13 * beat, hz(root - 12), 0, mix.bank.strings)
+      pad.tone(hz(root + 7) * 1.002, 34 * beat, 0.16, 15 * beat)
+    }
+    if (pulse === 6 && bar % 2) note('gayageum', root + (bar % 4 === 1 ? 12 : 7), beat * 12, 0.055, 0.3)
+    return
+  }
   if (!combat && cycle % 3 === 2 && bar < 4) return
 
   if (pulse === 0 && scene !== 3 && !memory) {
@@ -520,68 +689,119 @@ const reports = {
   far:    [0.31, 0.81, 980],
 }
 
-function report(voice, name, gain) {
+// Air eats the top of a report first. By a hundred metres only the thud of the
+// muzzle is left, and the crack has long since gone past on its own.
+function report(voice, name, gain, metres) {
   const { mix } = voice
   const [level, pitch, color] = reports[name]
-  const distant = name === 'far' ? 1 : clamp((1 - gain) / 0.76)
+  const far = name === 'far' ? 1 : clamp((metres - 12) / 75)
   const rate = pitch * range(0.94, 1.06)
-  const cutoff = name === 'far' ? color : color * (1 - 0.84 * distant)
+  const cutoff = Math.max(700, color * Math.exp(-metres / 46))
+  const outside = !mix.inside && !mix.prison
   const takes = mix.bank.muzzle
-  const index = variation(mix, 'muzzle', takes.length)
-  voice.sample(takes[index], rate, level, 0, { cutoff })
-  voice.tone(116 * rate, 0.23 / rate, level * 0.38, 0.002, 77 * rate)
-
-  // The crack loses definition in the distance but the rolling, lower
-  // return lasts longer. Inside the prison the existing room supplies it.
-  voice.noise(228 * rate, 0.79, 0.63 / rate, level * 0.79, 0.009, 0.014)
-  if (mix.inside || mix.prison) return
+  if (far < 0.9) {
+    voice.sample(takes[variation(mix, 'muzzle', takes.length)], rate, level * (1 - far * 0.6), 0, { cutoff })
+  }
+  if (far > 0.12) {
+    const thuds = mix.bank.thud
+    voice.sample(thuds[variation(mix, 'thud', thuds.length)], rate, level * Math.min(1, 0.35 + far))
+  }
+  if (far < 0.35) {
+    voice.tone(116 * rate, 0.23 / rate, level * 0.38, 0.002, 77 * rate)
+    // Gas rolling out over the ground. Inside the prison the room supplies it.
+    voice.noise(228 * rate, 0.79, 0.63 / rate, level * 0.79, 0.009, 0.014)
+  }
+  if (!outside) return
+  voice.echo(level * (0.5 + 0.5 * far))
+  // Scatter off nearby slopes. A fight full of rifles shares the hills instead.
+  if (far > 0.5 || mix.sources.size > 70) return
   const pan = voice.pan.value * 0.37 + range(-0.22, 0.22)
   const returnPath = new Voice(mix, mix.effects, voice.time, pan, gain * level, 0)
-  const speed = range(0.85, 1.08) * Math.sqrt(rate) * (1 - 0.21 * distant)
-  returnPath.sample(mix.bank.hillside, speed, 0.56 + 0.13 * distant, range(0.029, 0.069), { cutoff: cutoff * 0.59 })
+  const speed = range(0.85, 1.08) * Math.sqrt(rate) * (1 - 0.21 * far)
+  returnPath.sample(mix.bank.hillside, speed, 0.56 + 0.13 * far, range(0.029, 0.069), { cutoff: cutoff * 0.59 })
 }
 
 function bolt(voice, delay, rate, level) {
   voice.sample(voice.mix.bank.catch, rate * range(0.94, 1.05), level, delay)
 }
 
+// The times come from workRifle and workPistol in heldWeapons.js, so each
+// click lands with the piece of metal that makes it.
 function cycleBolt(voice, openBolt) {
-  const lift = range(0.147, 0.183)
-  const lock = range(0.397, 0.433)
-  bolt(voice, lift, 1.09, 0.24)
-  voice.noise(1370, 1.23, 0.12, 0.14, 0.023, lift + 0.01)
-  bolt(voice, lift + range(0.058, 0.083), 0.85, 0.34)
+  // Lift the handle, draw it to the stop, push it home, turn it down.
+  bolt(voice, 0.15, 1.16, 0.22)
+  voice.noise(1370, 1.23, 0.1, 0.15, 0.03, 0.19)
+  bolt(voice, 0.274, 0.85, 0.36)
+  // The spent case rings on the way out.
+  voice.tone(range(2900, 3400), 0.16, 0.022, 0.001, 2850, range(0.3, 0.33))
   if (openBolt) return
-  voice.noise(860, 1.47, 0.13, 0.15, 0.05, lock - 0.09)
-  bolt(voice, lock, 0.76, range(0.34, 0.43))
-  bolt(voice, lock + range(0.028, 0.051), 1.08, 0.2)
+  voice.noise(860, 1.47, 0.09, 0.17, 0.04, 0.315)
+  bolt(voice, 0.398, 0.79, 0.36)
+  bolt(voice, 0.458, 1.08, 0.24)
 }
 
 function reload(voice, openBolt) {
-  // The catch seats just before the end of the 1.18 s or 1.85 s animation.
   const { mix } = voice
   mix.reload = voice.input
-  const speed = mix.pistol ? 1.21 : 0.89
-  const close = mix.pistol ? 1.04 : 1.69
+  if (mix.pistol) {
+    bolt(voice, openBolt ? 0.15 : 0.23, 1.35, 0.3)
+    voice.noise(1250, 1.1, 0.16, 0.15, 0.05, openBolt ? 0.17 : 0.25)
+    take(voice, 'cloth', 0.17, range(1, 1.23), 0.4)
+    voice.noise(980, 1.3, 0.16, 0.2, 0.09, 0.69)
+    bolt(voice, 0.865, 0.82, 0.56)
+    voice.noise(257 * 1.21, 0.88, 0.13, 0.62, 0.003, 0.865)
+    if (openBolt) bolt(voice, 0.975, 1.05, 0.5)
+    return
+  }
   if (!openBolt) {
-    bolt(voice, 0, speed, 0.29)
-    voice.noise(1250, 1.1, 0.19, 0.19, 0.05, 0.035)
-    bolt(voice, 0.14, speed * 0.83, 0.37)
+    bolt(voice, 0.21, 1.12, 0.26)
+    voice.noise(1250, 1.1, 0.16, 0.17, 0.05, 0.29)
+    bolt(voice, 0.44, 0.84, 0.37)
   }
-  take(voice, 'cloth', 0.17, range(1, 1.23), 0.19)
-  bolt(voice, 0.51, 1.42, 0.21)
-  bolt(voice, 0.59, speed, 0.35)
-  if (!mix.pistol) {
-    voice.noise(760, 0.84, 0.25, 0.18, 0.086, 0.68)
-    bolt(voice, 0.87, 1.32, 0.21)
-    bolt(voice, 0.94, 0.82, 0.39)
-    take(voice, 'cloth', 0.12, 1.22, 1.04)
+  // Fingers in the pouch, the clip against the guide, five rounds pressed down.
+  take(voice, 'cloth', 0.19, range(1, 1.23), 0.5)
+  bolt(voice, 0.88, 1.42, 0.21)
+  for (let i = 0; i < 4; i++) bolt(voice, 0.935 + i * 0.05, 1.5 - i * 0.05, 0.12 + i * 0.03)
+  voice.noise(760, 0.84, 0.23, 0.2, 0.09, 0.91)
+  bolt(voice, 1.125, 0.9, 0.36)
+  // Pushing the bolt home flicks the empty clip away.
+  voice.tone(range(3300, 3900), 0.19, 0.03, 0.001, 3250, 1.4)
+  voice.noise(1770, 1.36, 0.2, 0.22, 0.087, 1.34)
+  bolt(voice, 1.545, 0.78, 0.5)
+  bolt(voice, 1.675, 1.02, 0.42)
+  voice.noise(257, 0.88, 0.17, 0.7, 0.003, 1.675)
+}
+
+// Splitting timber: fibres go one after another, then the board itself.
+function splitting(voice, level, delay = 0) {
+  for (let i = 0; i < 4; i++) {
+    const at = delay + i * range(0.012, 0.034)
+    voice.noise(range(1900, 3400), 0.9, 0.05, level * range(0.3, 0.6), 0.001, at)
   }
-  bolt(voice, close - 0.24, speed * 1.15, 0.24)
-  voice.noise(1770 * speed, 1.36, 0.21, 0.22, 0.087, close - 0.22)
-  bolt(voice, close - 0.048, speed * 1.12, 0.22)
-  bolt(voice, close, speed * 0.82, 0.56)
-  voice.noise(257 * speed, 0.88, 0.17, 0.78, 0.003, close)
+  voice.noise(640, 1.1, 0.14, level * 1.5, 0.002, delay + 0.05)
+  voice.tone(range(270, 330), 0.17, level * 0.34, 0.001, 96, delay + 0.05)
+  take(voice, 'wood', level * 0.75, range(0.62, 0.78), delay + 0.05)
+}
+
+function thump(voice, level, delay = 0, pitch = 1) {
+  voice.tone(108 * pitch, 0.36, level * 0.62, 0.005, 41 * pitch, delay)
+  voice.noise(180 * pitch, 0.62, 0.42, level * 1.05, 0.008, delay)
+  take(voice, 'grit', level * 0.3, range(0.8, 1.05), delay + 0.03)
+}
+
+function clatter(voice, count, level, from, until, rate = 1) {
+  for (let i = 0; i < count; i++) {
+    const at = from + (until - from) * (i + Math.random() * 0.8) / count
+    const soft = level * (1 - 0.55 * i / count)
+    if (!take(voice, 'wood', soft, rate * range(0.7, 1.35), at)) voice.noise(range(280, 520), 1.4, 0.13, soft * 1.6, 0.002, at)
+  }
+}
+
+// Dry wooden pin turning in its socket.
+function groan(voice, pitch, length, level, delay = 0) {
+  voice.tone(pitch, length, level * 0.2, length * 0.2, pitch * 1.34, delay, voice.mix.bank.bow, 74)
+  voice.tone(pitch * 2.7, length * 0.7, level * 0.07, length * 0.3, pitch * 3.1, delay + length * 0.16, voice.mix.bank.bow, 52)
+  voice.noise(pitch * 3.4, 2.2, length, level * 0.34, length * 0.24, delay)
 }
 
 function latch(voice, delay, pitch, level) {
@@ -634,7 +854,31 @@ function foot(voice, surface, player) {
   const weight = player ? range(0.26, 0.34) * (0.83 + pace * 0.32) : range(0.37, 0.49)
   const stone = surface === 'stone'
   const cutoff = player && surface === 'step' ? range(2150, 3890) : 0
-  if (!take(voice, surface, stone && player ? weight * 0.57 : weight, rate, 0, cutoff)) {
+  if (surface === 'water') {
+    voice.noise(range(480, 640), 0.7, 0.26, weight * 1.1, 0.012)
+    voice.noise(range(1500, 2300), 0.8, 0.3, weight * 0.55, 0.03, 0.03)
+    for (let i = 0; i < 3; i++) voice.tone(range(520, 980), 0.06, weight * 0.09, 0.004, range(900, 1500), range(0.07, 0.24))
+    take(voice, 'mud', weight * 0.6, rate * 1.1, 0.01)
+  } else if (surface === 'grass') {
+    // Dry stems first, the ground after.
+    take(voice, 'leaves', weight * (player ? 0.62 : 0.95), rate * range(0.95, 1.2))
+    take(voice, 'step', weight * 0.62, rate * 0.92, 0.03, 1500)
+  } else if (surface === 'ash') {
+    // Charred straw over soil: a soft crust that gives.
+    take(voice, 'step', weight * 0.6, rate * 0.86, 0, 1700)
+    voice.noise(range(2600, 3600), 0.7, 0.13, weight * 0.3, 0.012, 0.02)
+    if (Math.random() < 0.3) take(voice, 'leaves', weight * 0.5, rate * 0.9, 0.05)
+  } else if (surface === 'snow') {
+    // It squeaks as it packs, a moment after the boot has gone in.
+    voice.noise(range(700, 1000), 1.1, 0.19, weight * 0.75, 0.03)
+    voice.noise(range(2500, 3300), 2.6, 0.12, weight * 0.42, 0.03, 0.055)
+    take(voice, 'step', weight * 0.3, rate * 0.8, 0, 900)
+  } else if (surface === 'ice') {
+    // Straw soles on a lid: a dull tap with a hollow under it.
+    voice.noise(range(300, 420), 1.6, 0.09, weight * 0.8, 0.003)
+    voice.tone(range(108, 132) * rate, 0.24, weight * 0.4, 0.004, 78)
+    voice.noise(range(3400, 4600), 1, 0.05, weight * 0.2, 0.004, 0.012)
+  } else if (!take(voice, reel[surface] ? surface : 'step', stone && player ? weight * 0.57 : weight, rate, 0, cutoff)) {
     // Feedback remains immediate on a cold start or failed download.
     voice.noise(195, 0.83, 0.24, 0.52, 0.005)
     voice.noise(surface === 'step' ? 1730 : 990, 0.69, 0.14, 0.135, 0.004, 0.042)
@@ -644,6 +888,7 @@ function foot(voice, surface, player) {
   mix.lastStride = time
   mix.rightFoot = !mix.rightFoot
   voice.pan.value = mix.rightFoot ? 0.12 : -0.12
+  if (surface === 'water') return
   // Lead the recorded scuff with the weight of the heel. A runner pushes
   // off harder while a slow step lets the surface itself come through.
   if (stone) {
@@ -679,6 +924,7 @@ function earth(voice, digging) {
 }
 
 function crowd(voice, duration) {
+  if (murmur(voice, duration)) return
   // Overlapping bands with independent swells suggest a plaza full of people.
   voice.noise(345, 1.34, duration, 0.53, duration * 0.36)
   voice.noise(710, 1.76, duration, 0.39, duration * 0.29)
@@ -688,7 +934,38 @@ function crowd(voice, duration) {
   }
 }
 
-function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
+// People talking over each other, a different stretch of it every time.
+// Windows of the same length half a window apart add up to a steady street.
+function murmur(voice, duration) {
+  const { mix, ctx, time } = voice
+  const { walla } = mix.bank
+  if (!walla) return false
+  const rate = range(0.95, 1.05)
+  const swell = gainNode(ctx, voice.input, 0)
+  swell.gain.setValueCurveAtTime(fieldEnvelope, time, duration)
+  const source = ctx.createBufferSource()
+  source.buffer = walla
+  source.playbackRate.value = rate
+  source.connect(swell)
+  mix.run(source, time, duration, range(0, walla.duration - duration * rate - 0.1), voice)
+  return true
+}
+
+// How crowded the mix may be before a cue is left out.
+function room(name, metres, where) {
+  if (name === 'enemy' || name === 'ally') return metres > 60 ? 85 : 120
+  if (name.startsWith('impact') || name === 'crack' || name === 'gear') return 90
+  if (where?.walker && surfaces.has(name)) return 75
+  return landmarks.has(name) ? 260 : 175
+}
+const surfaces = new Set(['step', 'wood', 'stone', 'ash', 'grass', 'water', 'scrape'])
+
+const own = new Set(['click', 'breath', 'inhale', 'exhale', 'hurt', 'nearMiss', 'crack'])
+// Anything a player might want to turn towards.
+const landmarks = new Set(['runnerWhistle', 'namil', 'namilShort', 'namilCall', 'plunge', 'tockLow', 'tockHigh', 'drip', 'oxbell', 'low', 'hum', 'humFar', 'crunch', 'snort', 'slap', 'gallop', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
+  'splinter', 'collapse', 'rubble', 'call', 'step', 'wood', 'stone', 'ash', 'grass', 'water', 'scrape', 'knock', 'door', 'pottery', 'signal'])
+
+function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, where) {
   // The player's own muzzle stays centred. Propagation uses actual range
   // even when two nearby shooters have the same clamped volume.
   if (name === 'shot' || name === 'pistol') {
@@ -700,12 +977,11 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
     fade(mix.reload, 0, 0.005)
     mix.reload = null
   }
-  if (name === 'enemy' || name === 'ally' || name.startsWith('impact') ||
-      name === 'nearMiss' || name === 'hit' || name === 'resolve' || name === 'fall') {
-    time += metres / 343
-  }
-  const dry = name === 'click' || name === 'breath' || name === 'hurt' || name === 'nearMiss'
-  const voice = new Voice(mix, mix.effects, time, pan, gain, dry ? 0 : 0.87)
+  // Sound takes its time over open ground. Light doesn't.
+  time += metres / 343
+  const located = where && landmarks.has(name) && metres > 0.8
+  const voice = new Voice(mix, mix.effects, time, pan, gain, own.has(name) ? 0 : 0.87,
+    located ? { ...where, locate: true } : where)
   const pitch = range(0.91, 1.12)
   switch (name) {
     case 'chalk':
@@ -722,6 +998,12 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
         voice.noise(f * 2.3, 2.1, length, 0.32, 0.008, delay)
         if (Math.random() < 0.34) break
       }
+      break
+    case 'low':
+      // An ox with an opinion.
+      voice.tone(118 * pitch, 1.5, 0.34, 0.16, 92 * pitch, 0, mix.bank.flute)
+      voice.tone(236 * pitch, 1.3, 0.12, 0.2, 171 * pitch, 0.05)
+      voice.noise(410 * pitch, 2.4, 1.3, 0.2, 0.18)
       break
     case 'bark':
       if (take(voice, 'bark', 0.85, pitch)) {
@@ -751,8 +1033,18 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
     case 'enemy':
     case 'ally':
     case 'far':
-      report(voice, name, gain)
-      if (name === 'shot') cycleBolt(voice, openBolt)
+      report(voice, name, gain, metres)
+      // Close enough to hear him work the bolt is close enough to rush him.
+      if ((name === 'enemy' || name === 'ally') && metres < 13 && mix.sources.size < 60) {
+        bolt(voice, 0.36, 0.95, 0.11)
+        bolt(voice, 0.61, 0.8, 0.13)
+      }
+      if (name === 'shot') {
+        // His own rifle, a hand's width from the ear: the slap before the boom.
+        voice.noise(3100 * pitch, 0.5, 0.034, 1.5, 0.0004)
+        voice.noise(1250 * pitch, 0.6, 0.1, 1.1, 0.0008)
+        cycleBolt(voice, openBolt)
+      }
       if (name === 'pistol') {
         bolt(voice, 0.039, 1.19, 0.29)
         bolt(voice, 0.074, 1.37, 0.22)
@@ -805,6 +1097,22 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
         voice.noise(1640 * pitch, 0.62, 0.22, 0.19, 0.013, 0.048)
       }
       break
+    case 'impact-cart':
+      // Oak, and an iron tyre that rings when it is hit.
+      voice.noise(2530 * pitch, 0.75, 0.089, 0.3, 0.001)
+      voice.noise(250 * pitch, 1.2, 0.21, 1.4, 0.002)
+      take(voice, 'wood', 0.4, range(0.86, 1.1), 0.006)
+      if (Math.random() < 0.6) {
+        voice.tone(870 * pitch, 0.42, 0.06, 0.001, 860 * pitch)
+        voice.tone(2130 * pitch, 0.3, 0.035, 0.001)
+      }
+      for (let i = 0; i < 3; i++) voice.noise(range(1500, 3600), 1.4, 0.07, 0.13, 0.002, range(0.08, 0.26))
+      break
+    case 'impact-pottery':
+      voice.noise(3600 * pitch, 0.6, 0.06, 0.4, 0.001)
+      voice.noise(720 * pitch, 1.6, 0.13, 0.7, 0.002)
+      voice.tone(1180 * pitch, 0.16, 0.08, 0.001)
+      break
     case 'impact-glass':
       voice.noise(4740 * pitch, 0.62, 0.09, 0.35, 0.001)
       for (const hz of [2850, 3910, 4620, 6170]) {
@@ -827,12 +1135,19 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
         voice.noise(range(1460, 3950), 1.62, 0.123, 0.21 - delay * 0.63, 0.002, delay * pitch)
       }
       break
+    case 'crack':
+      // A supersonic round going by at arm's length and a bit. No whistle, only a slap.
+      voice.noise(4300 * pitch, 0.55, 0.026, 0.75, 0.0006)
+      voice.noise(1700 * pitch, 0.6, 0.06, 0.42, 0.001, 0.001)
+      voice.noise(760 * pitch, 0.9, 0.16, 0.2, 0.01, 0.012)
+      break
     case 'nearMiss': {
       // Keep the snap on the side of the passing round, ahead of the report.
       voice.pan.setValueAtTime(pan * 0.62, time)
       voice.pan.linearRampToValueAtTime(pan, time + 0.023)
       voice.pan.linearRampToValueAtTime(pan * 0.46, time + 0.13)
-      voice.noise(3970 * pitch, 0.68, 0.036, 0.44, 0.001)
+      voice.noise(4600 * pitch, 0.5, 0.022, 0.95, 0.0005)
+      voice.noise(2100 * pitch, 0.6, 0.05, 0.6, 0.001)
       voice.noise(1320 * pitch, 0.46, 0.138, 0.35, 0.005, 0.004)
       voice.noise(610 * pitch, 0.88, 0.21, 0.42, 0.012, 0.021)
       const rush = voice.noise(2450 * pitch, 4.3, 0.136, 0.52, 0.021)
@@ -878,8 +1193,163 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
     case 'step':
     case 'wood':
     case 'stone':
-      foot(voice, name, pan === 0 && gain === 1 ? listener : null)
+    case 'water':
+    case 'ash':
+    case 'grass':
+    case 'snow':
+    case 'ice':
+      foot(voice, name, !where?.walker && pan === 0 && gain === 1 ? listener : null)
       break
+    case 'wheel':
+      // The spoke goes, the rim rings, the bed comes down, the load follows.
+      groan(voice, 212, 0.24, 0.8)
+      splitting(voice, 0.95, 0.17)
+      voice.tone(640 * pitch, 0.85, 0.085, 0.002, 612 * pitch, 0.2)
+      voice.tone(1493 * pitch, 0.6, 0.05, 0.002, 1470 * pitch, 0.2)
+      thump(voice, 1.15, 0.41)
+      clatter(voice, 5, 0.6, 0.44, 1.05, 0.8)
+      break
+    case 'bar':
+      voice.noise(620, 1.1, 0.34, 0.3, 0.13)
+      take(voice, 'wood', 0.42, 0.85, 0.02)
+      take(voice, 'wood', 0.7, 0.66, 0.37)
+      voice.tone(148, 0.2, 0.24, 0.003, 92, 0.37)
+      break
+    case 'creak':
+      groan(voice, 268 * pitch, 0.88, 0.75)
+      take(voice, 'wood', 0.42, 0.74, 0.86)
+      break
+    case 'slam':
+      groan(voice, 330 * pitch, 0.26, 0.4)
+      voice.noise(1450, 0.7, 0.07, 0.5, 0.001, 0.23)
+      voice.noise(310, 0.9, 0.23, 1.25, 0.002, 0.23)
+      voice.tone(112, 0.36, 0.5, 0.003, 52, 0.23)
+      take(voice, 'wood', 0.85, 0.64, 0.23)
+      clatter(voice, 2, 0.3, 0.32, 0.5, 1.2)
+      break
+    case 'slat':
+      voice.noise(3100 * pitch, 0.7, 0.04, 0.62, 0.0006)
+      voice.tone(790 * pitch, 0.075, 0.2, 0.001, 520 * pitch)
+      take(voice, 'wood', 0.62, range(1.25, 1.5))
+      clatter(voice, 2, 0.24, 0.27, 0.52, 1.35)
+      break
+    case 'splinter':
+      splitting(voice, 1)
+      splitting(voice, 0.6, 0.12)
+      clatter(voice, 4, 0.5, 0.24, 0.8, 0.95)
+      break
+    case 'jar':
+      // Onggi is thick. A dull burst first, then the shards, then what it held.
+      voice.noise(1500 * pitch, 0.6, 0.12, 0.75, 0.001)
+      voice.noise(360 * pitch, 1.1, 0.2, 0.9, 0.002)
+      take(voice, 'ceramic', 0.62, 0.74 * pitch)
+      take(voice, 'ceramic', 0.36, 1.05, 0.09)
+      for (let i = 0; i < 5; i++) voice.tone(range(900, 2500), 0.1, 0.05, 0.001, range(800, 2300), range(0.06, 0.45))
+      voice.noise(2600, 0.6, 0.62, 0.17, 0.09, 0.08)
+      break
+    case 'lamp':
+      voice.noise(5200, 0.6, 0.07, 0.5, 0.001)
+      for (let i = 0; i < 7; i++) voice.tone(range(2700, 6400), 0.14, 0.034, 0.001, range(2600, 6200), range(0, 0.36))
+      bolt(voice, 0.21, 0.7, 0.26)
+      // The oil catches once and goes out.
+      voice.noise(240, 0.6, 0.42, 0.42, 0.05, 0.05)
+      voice.noise(4100, 0.5, 0.5, 0.06, 0.12, 0.24)
+      break
+    case 'collapse':
+      splitting(voice, 0.9)
+      thump(voice, 0.9, 0.22)
+      clatter(voice, 8, 0.72, 0.16, 1.2, 0.72)
+      thump(voice, 0.6, 0.62, 0.9)
+      voice.noise(520, 0.5, 1.3, 0.3, 0.25, 0.3)
+      break
+    case 'rubble':
+      thump(voice, 1, 0.05)
+      for (let i = 0; i < 7; i++) voice.noise(range(380, 1500), 1.8, 0.11, 0.42 - 0.03 * i, 0.002, 0.04 + i * range(0.05, 0.11))
+      take(voice, 'grit', 0.4, 0.7, 0.2)
+      break
+    case 'pottery':
+      // Dropped, not shot. It lands, then it goes, and the sauce runs out.
+      thump(voice, 0.3, 0, 1.6)
+      take(voice, 'ceramic', 0.62, 0.7 * pitch, 0.02)
+      take(voice, 'ceramic', 0.4, 0.95, 0.13)
+      for (let i = 0; i < 4; i++) voice.tone(range(900, 2300), 0.1, 0.045, 0.001, range(800, 2000), range(0.05, 0.4))
+      voice.noise(520, 0.8, 0.8, 0.16, 0.12, 0.12)
+      break
+    case 'bowl':
+      // A ladle against the rim, barley and broth, the bowl set down.
+      voice.tone(1130 * pitch, 0.5, 0.05, 0.001, 1122 * pitch)
+      voice.tone(2690 * pitch, 0.3, 0.024, 0.001)
+      voice.noise(640, 1.2, 0.42, 0.17, 0.07, 0.12)
+      for (let i = 0; i < 4; i++) voice.tone(range(380, 620), 0.07, 0.028, 0.006, range(620, 980), range(0.16, 0.46))
+      take(voice, 'ceramic', 0.13, 1.25, 0.62)
+      break
+    case 'cloth':
+      take(voice, 'cloth', 0.42, 0.9 * pitch)
+      take(voice, 'cloth', 0.27, 1.15, 0.27)
+      break
+    case 'straw':
+      // Seven bullets into a stuffed coat. It doesn't sound like a man.
+      voice.noise(330 * pitch, 0.9, 0.11, 0.42, 0.002)
+      take(voice, 'leaves', 0.36, range(1.1, 1.4))
+      take(voice, 'cloth', 0.16, 1.2, 0.02)
+      break
+    case 'ignite':
+      voice.noise(4300, 0.7, 0.16, 0.2, 0.012)
+      voice.noise(2100, 0.6, 0.5, 0.13, 0.1, 0.1)
+      voice.noise(240, 0.6, 0.85, 0.4, 0.22, 0.22)
+      for (let i = 0; i < 5; i++) voice.noise(range(1500, 4200), 1.3, 0.05, 0.12, 0.001, range(0.35, 1.1))
+      break
+    case 'handle':
+      // The wire handle of a lamp, once a stride.
+      voice.tone(range(1650, 1900), 0.11, 0.05, 0.02, range(2050, 2300), 0, mix.bank.bow, 30)
+      voice.noise(3400, 2.4, 0.06, 0.05, 0.004, 0.07)
+      break
+    case 'gear':
+      // Rifle, water bottle and buckles arrive after the man does.
+      bolt(voice, 0, 0.62, 0.3)
+      take(voice, 'wood', 0.36, 0.92, 0.02)
+      bolt(voice, range(0.1, 0.17), 1.2, 0.13)
+      break
+    case 'lift':
+      take(voice, 'cloth', 0.34, 0.82)
+      take(voice, 'cloth', 0.2, 1.1, 0.24)
+      voice.noise(250, 0.7, 0.3, 0.22, 0.08, 0.1)
+      take(voice, 'grit', 0.2, 0.9, 0.16)
+      break
+    case 'lower':
+      take(voice, 'cloth', 0.27, 0.86)
+      voice.noise(210, 0.6, 0.33, 0.5, 0.014, 0.17)
+      take(voice, 'grit', 0.15, 1.1, 0.19)
+      break
+    case 'scrape':
+      voice.noise(430 * pitch, 0.7, 0.42, 0.33, 0.12)
+      take(voice, 'grit', 0.27, 0.72 * pitch, 0.04)
+      take(voice, 'cloth', 0.12, 0.8, 0.02)
+      break
+    case 'runnerWhistle': {
+      // Two short, one long. A pea rolling in a brass barrel makes the flutter.
+      const f = 2380
+      for (const [delay, length] of [[0, 0.14], [0.21, 0.14], [0.42, 0.78]]) {
+        voice.tone(f, length, 0.3, 0.012, f * 1.012, delay, 'sine', 46)
+        voice.tone(f * 1.031, length, 0.12, 0.014, f * 1.04, delay, 'sine', 60)
+        voice.noise(f * 1.02, 6, length, 0.3, 0.012, delay)
+        voice.noise(5200, 0.9, length, 0.05, 0.02, delay)
+      }
+      voice.echo(0.34)
+      break
+    }
+    case 'inhale':
+      voice.noise(1750 * pitch, 0.9, where?.span ?? 0.5, 0.11, (where?.span ?? 0.5) * 0.45)
+      voice.noise(3300, 0.8, where?.span ?? 0.5, 0.03, (where?.span ?? 0.5) * 0.5)
+      break
+    case 'exhale': {
+      const span = where?.span ?? 0.6
+      voice.noise(820 * pitch, 1.1, span, 0.16, span * 0.16)
+      voice.noise(1480 * pitch, 1.2, span * 0.8, 0.075, span * 0.12)
+      // A hurt man's breath has a voice in it.
+      if (where?.hurt) voice.tone(range(104, 118), span * 0.7, 0.05, span * 0.2, 92, 0.02, mix.bank.bow, 40)
+      break
+    }
     case 'blast':
       voice.noise(1650 * pitch, 0.61, 0.35, 0.54)
       voice.tone(115 * pitch, 0.83, 0.48, 0.006, 42)
@@ -891,13 +1361,61 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
       }
       break
     case 'crowd':
-      crowd(voice, 3.7)
+      if (mix.bank.manse) voice.sample(mix.bank.manse, range(0.97, 1.03), 0.9)
+      else crowd(voice, 3.7)
       break
     case 'knock':
       voice.noise(950,1.6,.059,.32,.003)
       voice.tone(357*pitch,.19,.22,.003,303)
       voice.tone(1145*pitch,.47,.064,.002,1142)
       voice.tone(1760*pitch,.32,.038,.002)
+      break
+    case 'tap':
+      // Knuckles on a plastered wall, heard with the ear against it.
+      voice.noise(720 * pitch, 1.5, 0.05, 0.34, 0.002)
+      voice.tone(196 * pitch, 0.13, 0.3, 0.002, 151)
+      voice.tone(402 * pitch, 0.07, 0.1, 0.002, 371)
+      break
+    // An iron finger behind paper. The click says when, the rattle how long.
+    case 'dit':
+    case 'dah': {
+      const long=name==='dah'?.36:.09
+      voice.noise(2900,2.4,.03,.34,.001)
+      voice.tone(1320*pitch,.05,.16,.001,1240)
+      voice.tone(214,long,.085,.004,209)
+      voice.tone(643,long,.034,.004,640)
+      voice.noise(2100,2.2,.03,.17,.001,long)
+      break
+    }
+    case 'chop':
+      voice.noise(1700*pitch,1.1,.045,.3,.001)
+      voice.tone(236*pitch,.09,.24,.001,171)
+      voice.noise(5200,1.8,.05,.05,.002,.02)
+      break
+    case 'hiss':
+      voice.noise(4300*pitch,.7,1.25,.2,.02)
+      voice.noise(2100,.8,.7,.16,.03,.05)
+      voice.noise(620,.9,.4,.14,.02)
+      break
+    case 'pour':
+      voice.noise(830*pitch,1,.62,.17,.07)
+      voice.noise(1700*pitch,1.7,.5,.09,.09,.06)
+      for(let i=0;i<4;i++) voice.tone(range(380,620),.06,.045,.01,range(640,860),.08+i*.11)
+      break
+    case 'coin':
+      for(const [delay,loud] of [[0,1],[.13,.5],[.21,.3],[.26,.2]]){
+        voice.tone(4150*pitch,.22*loud,.05*loud,.001,4140,delay)
+        voice.tone(6630*pitch,.15*loud,.026*loud,.001,6620,delay)
+      }
+      break
+    case 'brush':
+      voice.noise(2350 * pitch, 1.4, 0.34, 0.1, 0.05)
+      voice.noise(4600 * pitch, 2.2, 0.26, 0.05, 0.08, 0.03)
+      break
+    case 'slosh':
+      voice.noise(540 * pitch, 0.9, 0.34, 0.24, 0.09)
+      voice.noise(1450 * pitch, 1.3, 0.24, 0.13, 0.06, 0.07)
+      voice.noise(range(2100, 3300), 2.6, 0.07, 0.07, 0.004, range(0.14, 0.32))
       break
     case 'door':
       latch(voice, 0, 315, 0.38)
@@ -920,6 +1438,113 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
         voice.tone(2400*pitch,.17,.16,.01,2340*pitch,delay,'sine',31)
         voice.noise(2800,2,.17,.09,.01,delay)
       }
+      break
+    case 'namil':
+    case 'namilShort':
+    case 'namilCall':
+      // Two short, one long, through the teeth. Two alone mean stay away.
+      for(const [at,seconds,from,to] of [[0,.13,1480,1600],[.25,.13,1480,1600],[.52,.85,1620,1330]].slice(name==='namilCall'?2:0,name==='namilShort'?2:3)){
+        voice.tone(from,seconds,.2,.02,to,at,'sine',9)
+        voice.noise(from,9,seconds*.8,.03,.02,at)
+      }
+      voice.echo(0.2)
+      break
+    case 'reply':
+    case 'replyLong':
+      // His own try at it, breathy and a little flat.
+      voice.tone(1490*pitch,name==='reply'?.12:.62,.13,.02,(name==='reply'?1560:1290)*pitch,0,'sine',7)
+      voice.noise(1500,7,name==='reply'?.11:.5,.05,.02)
+      voice.echo(.16)
+      break
+    case 'iceLow':
+      // Thick ice moans when it takes a weight, and the moan runs away under it.
+      voice.tone(range(84,102),1.9,.3,.09,range(50,60),0,'sine',5)
+      voice.tone(range(150,176),1.1,.09,.06,96,.05,'sine',7)
+      voice.noise(170,1.4,.8,.1,.05)
+      voice.echo(.42)
+      break
+    case 'iceHigh': {
+      // Thin ice chirps: the high part of the sound arrives first.
+      const f=range(1700,2300)
+      voice.tone(f,.3,.17,.002,f*.24)
+      voice.tone(f*.62,.22,.07,.002,f*.2,.03)
+      voice.noise(3900,1.2,.05,.07,.001)
+      voice.echo(.24)
+      break
+    }
+    case 'iceCrack':
+      for(const at of [0,.05,.13,.17,.31]) voice.noise(range(1800,4300),.9,range(.03,.09),range(.22,.5),.001,at)
+      voice.tone(230,.5,.28,.003,70)
+      voice.tone(1900,.36,.16,.002,380,.09)
+      voice.echo(.5)
+      break
+    case 'oxbell':
+      // A small brass bell on a large animal. It never rings the same twice.
+      for(const [at,k] of [[0,1],[range(.13,.2),range(.96,1.05)]]){
+        const f=640*k*pitch
+        voice.tone(f,.55,.2,.002,f*.995,at)
+        voice.tone(f*2.71,.3,.09,.001,f*2.7,at)
+        voice.noise(2600,2,.03,.13,.001,at)
+      }
+      voice.echo(.34)
+      break
+    case 'crunch':
+      // Roasted beans, and teeth made for grass.
+      for(let i=0;i<5;i++) voice.noise(range(700,1500),1.4,.05,range(.16,.3),.002,i*range(.17,.21))
+      take(voice,'leaves',.2,.7,.04)
+      break
+    case 'snort':
+      voice.noise(340*pitch,.8,.42,.42,.03)
+      voice.noise(900*pitch,1.1,.3,.16,.05,.03)
+      break
+    case 'slap':
+      voice.noise(1900,.8,.035,.6,.001)
+      voice.noise(620,.9,.07,.34,.001)
+      voice.echo(.16)
+      break
+    case 'gallop':
+      for(const at of [0,.11,.24]) voice.noise(range(120,170),.9,.09,.5,.002,at),voice.noise(800,1,.03,.1,.001,at)
+      break
+    case 'hum':
+    case 'humFar': {
+      // Man-su's tune. Eight notes, and the sixth is wrong. She likes it wrong.
+      const far=name==='humFar',base=far?196:174
+      for(const [i,[step,at,long]] of [[0,0,.34],[4,.36,.34],[7,.72,.62],[4,1.4,.3],[7,1.72,.3],[8.4,2.04,.66],[4,2.76,.34],[0,3.12,.8]].entries()){
+        if(!far && at>1.6) break
+        const f=base*2**(step/12)
+        voice.tone(f,long,far?.16:.13,.05,f*(i===5?.985:1),at,mix.bank.flute)
+        voice.tone(f*2,long*.8,far?.05:.03,.06,f*2,at)
+      }
+      if(far) voice.echo(.8)
+      break
+    }
+    case 'tockLow':
+      // A stone on a thick lid.
+      voice.noise(720,2.2,.05,.34,.001)
+      voice.tone(196,.13,.24,.002,150)
+      voice.tone(92,.42,.14,.004,70)
+      voice.echo(.22)
+      break
+    case 'tockHigh': {
+      // On a thin one it chirps, falling, like something small being let go.
+      const f=range(2500,2900)
+      voice.tone(f,.34,.2,.001,f*.2)
+      voice.tone(f*.5,.26,.08,.001,f*.14,.02)
+      voice.noise(5200,1.4,.03,.12,.001)
+      voice.echo(.4)
+      break
+    }
+    case 'drip':
+      voice.tone(410,.16,.26,.003,1150,.05)
+      voice.noise(900,.9,.2,.16,.004,.02)
+      voice.tone(640,.1,.1,.003,1500,.19)
+      voice.echo(.3)
+      break
+    case 'plunge':
+      voice.noise(420,.6,.9,.55,.012)
+      voice.noise(1500,.8,.42,.24,.03,.05)
+      voice.tone(120,.5,.4,.004,52)
+      for(let i=0;i<7;i++) voice.noise(range(900,3400),1.1,range(.04,.12),range(.08,.2),.003,range(.2,1.1))
       break
     case 'whistle':
       // Sustain the falling note past the initial volley.
@@ -944,12 +1569,16 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
       voice.noise(3310, 0.9, 0.055, 0.095)
       break
     case 'fall':
+      take(voice, 'cloth', 0.3, 0.8, 0.05)
+      take(voice, mix.prison ? 'stone' : 'grit', 0.24, 0.8, 0.27)
       voice.noise(520, 0.65, 0.43, 0.21, 0.17)
       voice.noise(264, 0.51, 0.79, 0.82, 0.012, 0.23)
       voice.tone(120, 0.43, 0.28, 0.009, 42, 0.24)
       voice.noise(1460, 0.6, 0.52, 0.149, 0.077, 0.32)
       break
   }
+  // An event that makes no sound shouldn't leave an open branch behind.
+  if (!voice.live) voice.release()
 }
 
 // Five-second windows at a 2.5 second hop give equal-power crossfades.
@@ -971,13 +1600,16 @@ function fieldSound(voice, name, time, side) {
   const windowGain = gainNode(ctx, voice.input, 0)
   windowGain.gain.setValueCurveAtTime(fieldEnvelope, time, duration)
   source.connect(windowGain)
-  mix.run(source, time, duration, start)
+  mix.run(source, time, duration, start, voice)
   return true
 }
 
 function river(mix, location, pulse, time) {
   if (!location.river || pulse % 5) return
-  if (!mix.current) mix.current = new Voice(mix, mix.exterior, time, 0, 0)
+  if (!mix.current) {
+    mix.current = new Voice(mix, mix.exterior, time, 0, 0)
+    mix.current.keep = true
+  }
   const water = mix.current
   if (!fieldSound(water, 'river', time, pulse % 10 ? 1 : -1)) {
     water.time = time
@@ -1005,15 +1637,20 @@ function ambience(mix, scene, combat, pulse, time, location) {
   const outside = scene !== 2
   const burning = scene === 3 || scene === 6 || (scene === 4 && !combat)
   const wet = outside ? location.rain : 1
-  const morning = scene === 0 || scene === 7
+  const night = location.hour === 'night'
+  const morning = scene === 0 || scene === 7 || location.hour === 'dawn'
   const grove = location.district === 'grove'
   const side = pulse % 10 ? 1 : -1
 
   if (pulse % 5 === 0) {
-    const wind = air(outside ? range(0.075, 0.143) : 0.062, side * range(0.42, 0.69))
+    // It comes and goes. A gust is louder and brighter, and what it moves
+    // starts moving with it. Without music it has the valley to itself.
+    const gust = mix.gust = Math.max(0.5, Math.min(1.7, (mix.gust ?? 1) + range(-0.6, 0.6)))
+    const wind = air(outside ? (location.hour ? 0.24 : 0.17) * gust : 0.062, side * range(0.42, 0.69))
     wind.pan.linearRampToValueAtTime(-side * 0.18, time + 6)
-    wind.noise(range(143, 243), 0.89, range(6, 7.5), outside && wet ? 1.04 - 0.36 * wet : 1.04, range(2, 3.2))
-    wind.noise(outside ? range(435, 966) : 335, 1.46, 5.64, 0.35, 1.93)
+    wind.noise(range(130, 170) * (0.6 + 0.5 * gust), 0.89, range(6, 7.5), outside && wet ? 1.04 - 0.36 * wet : 1.04, range(2, 3.2))
+    wind.noise(outside ? range(440, 640) * gust : 335, 1.46, 5.64, 0.35, 1.93)
+    if (location.hour && gust > 0.95) take(wind, 'leaves', 0.22 * gust, range(0.5, 0.65), range(1.2, 2.6))
     if (outside && !burning) {
       wind.noise(range(2160, 3890), 0.77, 5.9, grove ? 0.141 : 0.085, 2.2)
       if (grove || location.district === 'farm') {
@@ -1063,13 +1700,18 @@ function ambience(mix, scene, combat, pulse, time, location) {
     effect(mix,'breath',time+3.7,-pan,.35)
   }
 
-  if (!combat && (morning || scene === 4 || (grove && !burning)) && wet < 0.42 &&
-      time >= (mix.nextBird ?? 0) && pulse > 0) {
+  if (night && !combat && !location.hush && pulse > 6 && time >= (mix.nextOwl ?? 0)) {
+    if (mix.nextOwl) owl(mix, time)
+    mix.nextOwl = time + range(11, 26)
+  }
+  if (!combat && !night && (morning || scene === 4 || (grove && !burning)) && wet < 0.42 &&
+      !location.hush && time >= (mix.nextBird ?? 0) && pulse > 0) {
     birdsong(mix, time + range(0, 0.33))
     mix.nextBird = time + (grove ? range(5, 10) : range(8, 17))
   }
 
-  const campfire = scene === 4 && ['story', 'camp'].includes(location.district)
+  // The company's own fire has a place, so Hearing keeps it. See hearths().
+  const campfire = scene === 4 && location.district === 'camp'
   if (burning && (scene !== 4 || campfire) && pulse % 5 === 0) {
     const fire = air(campfire ? 0.095 : 0.185, campfire ? 0.32 : side * range(0.34, 0.8))
     fire.noise(153, 0.6, 5.3, 0.76, 1.88)
@@ -1082,9 +1724,9 @@ function ambience(mix, scene, combat, pulse, time, location) {
   }
   river(mix, location, pulse, time)
   if (!combat && scene!==3 && scene!==6) {
-    if (location.district==='market' && pulse%5===0) crowd(air(.076),4.7)
+    if (location.district==='market' && pulse%6===0) crowd(air(.3),6)
     if (location.district==='temple' && pulse%37===1) effect(mix,'bell',time,.14,.33)
-    if (!location.line && !location.nearby && time >= (mix.nextWork ?? 0) && pulse > 3) {
+    if (!location.hour && !location.line && !location.nearby && time >= (mix.nextWork ?? 0) && pulse > 3) {
       const district = location.district
       const kitchen = district === 'market' || district === 'village'
       if (kitchen || district === 'farm') {
@@ -1094,17 +1736,82 @@ function ambience(mix, scene, combat, pulse, time, location) {
       }
     }
   }
-  if (scene === 1 && location.district==='story' && pulse % 4 === 0) {
+  if (scene === 1 && location.district==='story' && pulse % 8 === 0) {
     const intensity = 0.16 + Math.min(0.32, pulse / 160)
-    crowd(air(intensity, pulse % 8 ? -0.65 : 0.65), range(4.4, 5.7))
+    crowd(air(intensity, pulse % 16 ? -0.65 : 0.65), 8)
   }
-  if ((combat && scene >= 4) || scene === 5) {
-    if (Math.random() < (combat ? 0.31 : 0.054)) {
-      const pan = range(-1, 1)
-      effect(mix, 'far', time, pan, range(0.4, 0.79))
-      if (Math.random() < 0.41) effect(mix, 'far', time + range(0.14, 0.46), pan, 0.36)
+  if ((combat && scene >= 4) || scene === 5) battle(mix, combat, pulse, time, location)
+}
+
+// The rest of the company is fighting somewhere too. It stays on one side of
+// the valley when the player turns, it answers what happens here, and it
+// stops when the shooting does.
+function battle(mix, combat, pulse, time, { heat = 0, hush = 0, yaw = 0 }) {
+  if (hush > 0.1) return
+  mix.line ??= range(0, 2 * Math.PI)
+  const from = spread => {
+    const angle = mix.line + range(-spread, spread) - yaw
+    return [Math.sin(angle), { front: Math.cos(angle) }]
+  }
+  if (Math.random() < (combat ? 0.07 + 0.33 * heat : 0.045)) {
+    const [pan, where] = from(0.5)
+    const near = range(0.2, 0.5)
+    let at = time + range(0, 0.4)
+    // Bolt rifles in a loose volley, never two on the same instant.
+    for (let i = Math.floor(range(1, 2.2 + 2.6 * heat)); i > 0; i--) {
+      effect(mix, 'far', at, pan + range(-0.2, 0.2), near * range(0.6, 1), null, false, 0, where)
+      at += range(0.09, 0.6)
     }
-    if (combat && pulse % 16 === 9) effect(mix, 'blast', time, range(-1, 1), 0.29)
+  }
+  if (combat && heat > 0.35 && pulse % 23 === 9) {
+    const [pan] = from(0.9)
+    effect(mix, 'blast', time, pan, 0.22, null, false, 0, { front: -0.6, behind: true })
+  }
+}
+
+// Sounds that last as long as something keeps happening: a man's heels over
+// gravel, a fire somebody left burning. The caller keeps asking for them.
+const beds = {
+  drag: [[330, 0.8, 0.95], [980, 0.7, 0.42], [3100, 0.8, 0.13]],
+  fire: [[150, 0.6, 0.8], [1170, 0.4, 0.3]],
+}
+function bed(mix, name) {
+  const { ctx, bank } = mix
+  const voice = new Voice(mix, mix.effects, ctx.currentTime, 0, 0, 0.5, { locate: true })
+  voice.keep = true
+  const start = (buffer, output, offset) => {
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.loop = true
+    source.connect(output)
+    mix.run(source, ctx.currentTime, 3600, offset, voice)
+    return source
+  }
+  const recorded = bank.foley && reel[name]
+  if (recorded) {
+    const [offset, length] = recorded
+    const source = start(bank.foley, voice.input, offset + range(1, length - 1))
+    source.loopStart = offset + 0.4
+    source.loopEnd = offset + length - 0.4
+    source.playbackRate.value = range(0.9, 1.05)
+    return { voice, sources: [source] }
+  }
+  return { voice, sources: beds[name].map(([freq, q, level], i) => {
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = freq
+    filter.Q.value = q
+    filter.connect(gainNode(ctx, voice.input, level))
+    return start(bank.noise, filter, i * 0.7)
+  }) }
+}
+
+// A scops owl across the river. Three soft notes and a long wait.
+function owl(mix, time) {
+  const bird = new Voice(mix, mix.exterior, time, mix.owl ??= range(-0.8, 0.8), range(0.035, 0.06), 1.4)
+  for (const [delay, pitch, length] of [[0, 760, 0.13], [0.34, 905, 0.15], [0.72, 655, 0.34]]) {
+    bird.tone(pitch * 0.94, length, 0.8, 0.03, pitch, delay)
+    bird.tone(pitch * 1.88, length, 0.09, 0.04, pitch * 2, delay)
   }
 }
 
@@ -1130,6 +1837,14 @@ export class Sound {
     this.paused = false
     this.blurred = false
     this.levels = [1, 1, 1]
+    // What Hearing knows about the fight. See hearing.js.
+    this.heat = 0
+    this.hush = 0
+    this.yaw = 0
+    this.enclosure = 0
+    this.calls = new Set()
+    this.waiting = []
+    this.hurting = new Map()
     this.onBlur = () => {
       this.blurred = true
       this.sync()
@@ -1158,6 +1873,13 @@ export class Sound {
         .then(bytes => ctx.decodeAudioData(bytes))
         .then(buffer => { bank.foley = buffer })
         .catch(() => console.warn('Using synthesized ambience'))
+      for (const name of ['walla', 'manse']) {
+        fetch('/sound/' + name + '.mp3')
+          .then(response => response.arrayBuffer())
+          .then(bytes => ctx.decodeAudioData(bytes))
+          .then(buffer => { bank[name] = buffer })
+          .catch(() => console.warn('No recorded crowd', name))
+      }
       const voices = this.voices = {}
       for (const name of ['sobs','cry','call','panic']) {
         fetch('/sound/' + name + '.mp3')
@@ -1185,6 +1907,7 @@ export class Sound {
       this.music = gainNode(ctx, this.presence, this.levels[1])
       this.effects = gainNode(ctx, this.presence, this.levels[2])
       this.speech = gainNode(ctx, limiter, this.dialogueLevel ?? 1)
+      this.cries = gainNode(ctx, limiter, this.levels[2])
       this.voiceCache = new Map()
       window.addEventListener('blur', this.onBlur)
       window.addEventListener('focus', this.onFocus)
@@ -1207,6 +1930,8 @@ export class Sound {
     // takes, but retire scheduled events and reflections from the last run.
     if (this.index === index && (index === -1 || index >= 7)) return
     if (this.index !== index) this.voiceCache?.clear()
+    this.waiting.length = 0
+    this.heat = this.hush = this.enclosure = 0
     this.index = index
     this.battle = false
     if (this.ctx) this.enter()
@@ -1215,6 +1940,13 @@ export class Sound {
   enter() {
     clearTimeout(this.release)
     this.previous?.close()
+    // Whoever was calling out stays behind with the old scene.
+    this.calls.clear()
+    this.hurting.clear()
+    if (this.pain) {
+      this.pain = null
+      this.balance()
+    }
     if (this.stopped || !this.levels[0]) {
       this.mix?.close()
       this.mix = null
@@ -1246,26 +1978,146 @@ export class Sound {
     const quiet = talk?.quiet ?? 0
     const amount = talk ? (this.line ? 1 : talk.proximity) : 0
     const music = 1 - amount * (0.44 + quiet * 0.33)
-    const effects = 1 - amount * (0.34 + quiet * 0.41)
+    // Rifles close by step back a little for somebody screaming beside him.
+    const pain = this.pain?.near ?? 0
+    const effects = (1 - amount * (0.34 + quiet * 0.41)) * (1 - 0.42 * pain)
     fade(this.music, this.levels[1] * music, speed ?? (talk ? 0.07 : 0.24))
     fade(this.effects, this.levels[2] * effects, speed ?? (talk ? 0.028 : 0.2))
-    fade(this.presence, -amount * (2.8 + quiet * 3.7), talk ? 0.023 : 0.22)
+    fade(this.presence, -Math.max(amount * (2.8 + quiet * 3.7), 5 * pain), talk || pain ? 0.023 : 0.22)
   }
 
+  // where also has {flight, kind}. One throat makes one sound, so a scream
+  // takes over from the grunt before it.
+  async cry(id, actor, pan, gain, where) {
+    if (!this.mix || this.stopped || gain < 0.03) return
+    const { mix, ctx } = this
+    const { kind, flight = 0, metres } = where
+    const asked = ctx.currentTime
+    const buffer = await this.cacheLine(id)
+    if (!buffer || this.mix !== mix || this.stopped || ctx.currentTime - asked > 0.35) return
+    const before = this.hurting.get(actor)
+    if (before) {
+      if (kind === 'breath' || kind === 'hit' && before.kind !== 'hit') return
+      fade(before.level, 0, 0.012)
+    }
+    const onset = ctx.currentTime + flight + metres / 343 + (kind === 'death' || kind === 'breath' ? 0.05 : 0.02)
+    const voice = new Voice(mix, mix.cries, onset, pan, 1, 0.75, { ...where, locate: true })
+    // Air and grass eat the ends of a voice. Far off only the middle is left.
+    let into = voice.input
+    if (metres > 18) {
+      const thin = ctx.createBiquadFilter()
+      thin.type = 'bandpass'
+      const far = clamp((metres - 18) / 70)
+      thin.frequency.value = 1250
+      thin.Q.value = 0.25 + 0.75 * far
+      thin.connect(into)
+      into = thin
+    }
+    const level = gainNode(ctx, into, gain)
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.playbackRate.value = range(0.965, 1.035)
+    source.connect(level)
+    if (kind !== 'breath') voice.echo(0.05 + 0.13 * Math.min(1, metres / 40))
+    mix.run(source, onset, buffer.duration / source.playbackRate.value, 0, voice)
+    const cry = { kind, level, near: kind === 'breath' || where.behind ? 0 : clamp((32 - metres) / 14) * (kind === 'death' ? 1 : 0.6) }
+    this.hurting.set(actor, cry)
+    if (cry.near > (this.pain?.near ?? 0)) this.pain = cry
+    this.balance()
+    const ended = source.onended
+    source.onended = () => {
+      if (this.hurting.get(actor) === cry) this.hurting.delete(actor)
+      if (this.pain === cry) this.pain = null
+      this.balance()
+      ended()
+    }
+  }
+
+  // Decoded speech is large: a minute takes 11 MB. Keep the lines most
+  // recently used or asked for and let the rest go.
   cacheLine(id) {
     if (!this.ctx || id === undefined) return
-    if (!this.voiceCache.has(id)) {
+    const cache = this.voiceCache
+    let audio = cache.get(id)
+    if (audio) cache.delete(id)
+    else {
       const ctx = this.ctx
-      const audio = fetch('/voices/' + id + '.mp3?v=4')
+      audio = fetch('/voices/' + id + '.mp3?v=5')
         .then(response => response.arrayBuffer())
         .then(data => ctx.decodeAudioData(data))
         .catch(() => {
-          if (this.voiceCache.get(id) === audio) this.voiceCache.delete(id)
+          if (cache.get(id) === audio) cache.delete(id)
           return null
         })
-      this.voiceCache.set(id,audio)
     }
-    return this.voiceCache.get(id)
+    cache.set(id, audio)
+    if (cache.size > 180) cache.delete(cache.keys().next().value)
+    return audio
+  }
+
+  // Calls a fight may need at any moment. Two at a time, behind everything else.
+  warm(ids) {
+    this.waiting = ids.filter(id => id !== undefined && !this.voiceCache?.has(id))
+    if (!this.ctx || this.warming) return
+    this.warming = 2
+    const next = async () => {
+      while (this.waiting.length && this.ctx) await this.cacheLine(this.waiting.shift())
+      this.warming--
+    }
+    next()
+    next()
+  }
+
+  // A shout across the field. It has a place, it never interrupts the story,
+  // and three people at once is all that anyone can follow.
+  async shout(id, actor, pan, gain, where) {
+    if (!this.mix || this.stopped || !this.dialogueLevel && this.dialogueLevel !== undefined || gain < 0.05) return
+    for (const call of this.calls) if (call.actor === actor) return
+    if (this.calls.size > 2) return
+    const { mix, ctx } = this
+    const call = { actor, asked: ctx.currentTime }
+    this.calls.add(call)
+    const buffer = await this.cacheLine(id)
+    if (!buffer || this.mix !== mix || this.stopped || ctx.currentTime - call.asked > 0.45) {
+      this.calls.delete(call)
+      return
+    }
+    const voice = new Voice(mix, mix.speech, ctx.currentTime, pan, 1, 0.9, { ...where, locate: true })
+    call.level = gainNode(ctx, voice.input, gain)
+    call.pan = voice.pan
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.connect(call.level)
+    voice.echo(0.12 * gain)
+    mix.run(source, ctx.currentTime + (where?.metres ?? 0) / 343, buffer.duration, 0, voice)
+    const ended = source.onended
+    source.onended = () => {
+      this.calls.delete(call)
+      ended()
+    }
+    this.balance()
+    return true
+  }
+
+  // Keep every call on the person who is making it. The story comes first.
+  track(place) {
+    const now = this.ctx?.currentTime
+    for (const { actor, level, pan } of this.calls) {
+      if (!level) continue
+      const [side, gain] = place(actor)
+      pan.setTargetAtTime(side, now, 0.06)
+      level.gain.setTargetAtTime(gain * (this.line ? 0.42 : 1), now, 0.09)
+    }
+  }
+
+  loop(name, key, pan, gain) {
+    if (!this.mix || this.stopped || !this.levels[2]) return
+    const now = this.ctx.currentTime
+    let loop = this.mix.loops.get(key)
+    if (!loop) this.mix.loops.set(key, loop = bed(this.mix, name))
+    loop.until = now + 0.2
+    fade(loop.voice.input, 0.5 * gain, 0.06)
+    loop.voice.pan.setTargetAtTime(pan, now, 0.06)
   }
 
   stopLine() {
@@ -1399,6 +2251,7 @@ export class Sound {
     if (!this.stopped) fade(this.master, this.levels[0])
     this.balance(0.016)
     fade(this.speech, this.dialogueLevel)
+    fade(this.cries, this.levels[2])
     if (wasAudible && !this.levels[0]) {
       // Gameplay continues while muted. Do not unfreeze obsolete cues later.
       this.stopLine()
@@ -1444,6 +2297,15 @@ export class Sound {
       fade(water.input, 0.26 * this.river, 0.24)
       water.pan.setTargetAtTime((this.riverPan ?? 0) * 0.7, now, 0.085)
     }
+    for (const [key, loop] of this.mix.loops) {
+      if (loop.until > now) continue
+      fade(loop.voice.input, 0, 0.07)
+      if (loop.until > now - 1) continue
+      this.mix.loops.delete(key)
+      loop.voice.keep = false
+      for (const source of loop.sources) source.stop()
+    }
+    this.mix.enclose(this.enclosure)
     // Never queue a backlog of missed hits after a slow level load.
     this.nextNote = Math.max(this.nextNote, now)
     this.nextAir = Math.max(this.nextAir, now)
@@ -1463,26 +2325,30 @@ export class Sound {
     this.mix?.setHouse(inside)
   }
 
-  play(name, pan = 0, gain = 1, openBolt = false, metres = 0, flight = 0) {
+  // where: {front, behind, walker, span, hurt} from hearing.js.
+  play(name, pan = 0, gain = 1, openBolt = false, metres = 0, flight = 0, where) {
     if (!this.mix || this.stopped || gain <= 0 || !this.levels[2]) return
+    const { mix, ctx } = this
     if (this.voices[name]) {
-      const onset = this.ctx.currentTime + flight + metres / 343
-      const source = this.ctx.createBufferSource()
+      const onset = ctx.currentTime + flight + metres / 343
+      const source = ctx.createBufferSource()
       source.buffer = this.voices[name]
-      const voice = new Voice(this.mix, this.mix.effects, onset, pan, gain * .62, .8)
+      const voice = new Voice(mix, mix.effects, onset, pan, gain * .62, .8, where && { ...where, locate: metres > 0.8 })
       source.connect(voice.input)
-      this.mix.run(source, onset, source.buffer.duration)
+      mix.run(source, onset, source.buffer.duration, 0, voice)
       return
     }
-    // Reserve room for player feedback, even under a dense volley.
-    const background = name === 'enemy' || name === 'ally' || name.startsWith('impact')
-    if (name !== 'whistle' && name !== 'signal' && this.mix.sources.size > (background ? 90 : 155)) return
-    effect(this.mix, name, this.ctx.currentTime + flight, pan, Math.min(gain, 3), this, openBolt, metres)
+    // Under a dense volley the far and the small go first. What the player
+    // does, and what they have to turn towards, always gets through.
+    const busy = mix.sources.size
+    if (busy > room(name, metres, where)) return
+    effect(mix, name, ctx.currentTime + flight, pan, Math.min(gain, 3), this, openBolt, metres, where)
   }
 
   dispose() {
     this.stopLine()
     this.stopNeighbor()
+    this.waiting.length = 0
     if (!this.ctx) return
     window.removeEventListener('blur', this.onBlur)
     window.removeEventListener('focus', this.onFocus)
@@ -1495,7 +2361,7 @@ export class Sound {
     this.voiceCache.clear()
     this.ctx.close().catch(() => {})
     this.mix = this.previous = this.bank = this.ctx = null
-    this.music = this.effects = this.master = this.presence = this.speech = null
+    this.music = this.effects = this.master = this.presence = this.speech = this.cries = null
     this.voices = null
     this.timer = this.stopped = undefined
     this.blurred = false

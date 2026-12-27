@@ -298,13 +298,17 @@ export function buildings(art,plan){
     }
   }
   // Timber crossing: logs side by side on two stringers, with trestle piers.
+  // The middle can fall, so mountainStage.js draws that.
   kit.at(deck.x,deck.height,deck.d)
   const run=deck.halfLength*2
-  for(let i=0;i<run/.29;i++) kit.round('timber',-deck.halfLength+.15+i*.29,-.1-(i%3)*.012,(rng()-.5)*.14,.135,deck.halfWidth*2+.44,[0x8c7560,0x7b6552,0x978270][i%3],{pitch:Math.PI/2,taper:.95,sides:8})
+  for(let i=0;i<run/.29;i++) if(Math.abs(i*.29+.15-deck.halfLength)>4.5) kit.round('timber',-deck.halfLength+.15+i*.29,-.1-(i%3)*.012,(rng()-.5)*.14,.135,deck.halfWidth*2+.44,[0x8c7560,0x7b6552,0x978270][i%3],{pitch:Math.PI/2,taper:.95,sides:8})
   for(const side of [-1,1]){
-    kit.round('bark',0,-.38,side*1.9,.19,run,0x77634f,{roll:Math.PI/2,taper:.96})
-    for(const rail of [.52,.98]) kit.round('timber',0,rail,side*(deck.halfWidth+.12),.055,run,0x8d7763,{roll:Math.PI/2})
-    for(let i=0;i<=6;i++) kit.round('bark',lerp(-deck.halfLength+.2,deck.halfLength-.2,i/6),.42,side*(deck.halfWidth+.12),.075,1.3,0x6d5a4a)
+    const bank=deck.halfLength-4.5,middle=4.5+bank/2
+    for(const end of [-1,1]){
+      kit.round('bark',end*middle,-.38,side*1.9,.19,bank,0x77634f,{roll:Math.PI/2,taper:.96})
+      for(const rail of [.52,.98]) kit.round('timber',end*middle,rail,side*(deck.halfWidth+.12),.055,bank,0x8d7763,{roll:Math.PI/2})
+    }
+    for(let i=0;i<=6;i++) if(i<2 || i>4) kit.round('bark',lerp(-deck.halfLength+.2,deck.halfLength-.2,i/6),.42,side*(deck.halfWidth+.12),.075,1.3,0x6d5a4a)
     for(const u of [-5.2,0,5.2]) kit.round('bark',u,-1.35,side*2,.17,2.4,0x5f4e42,{pitch:side*.08})
   }
   for(const u of [-5.2,0,5.2]) kit.round('bark',u,-.66,0,.14,5,0x5f4e42,{pitch:Math.PI/2})
@@ -350,7 +354,7 @@ export function buildings(art,plan){
     return m
   }
   const t=art.tex,cloth=surface(t.linen,0xffffff,{side:T.DoubleSide}),straw=surface(t.straw,0xffffff,{side:T.DoubleSide,roughness:1})
-  const materials={timber:surface(t.timber,0xffffff),plaster:surface(t.plaster,0xffffff,{roughness:1}),stone:surface(t.foundation,0xd8d2ca,{roughness:.95}),
+  const materials={timber:surface(t.timber,new T.Color(1.4,1.4,1.4)),plaster:surface(t.plaster,new T.Color(1.35,1.35,1.35),{roughness:1}),stone:surface(t.foundation,0xf4ecdf,{roughness:.95}),
     straw,rope:straw,cloth,bark:surface(t.bark,new T.Color(1.35,1.4,1.3)),paper:surface(t.linen,0xffffff),
     jar:surface(t.grain,0xffffff,{roughness:.24}),dried:surface(t.grain,0xffffff,{roughness:.5})}
   const group=new T.Group()

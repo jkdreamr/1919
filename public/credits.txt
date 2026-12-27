@@ -7,21 +7,31 @@ All missions, the family, the commander and the roadside killing are fictional. 
 
 Surface textures
 
-Poly Haven supplied twelve CC0 materials. The game uses local WebP derivatives of the diffuse textures and OpenGL normal maps.
+CC0 scans from Poly Haven and ambientCG, tone matched and repacked as WebP by tools/visual/pack.py,
+tools/visual/foliage.py and tools/visual/surfaces.mjs. File names are under public/surfaces.
 https://polyhaven.com/license
-https://polyhaven.com/a/dirt_floor
-https://polyhaven.com/a/brown_mud_dry
-https://polyhaven.com/a/mud_forest
-https://polyhaven.com/a/rough_wood
-https://polyhaven.com/a/pine_bark
-https://polyhaven.com/a/clay_plaster
-https://polyhaven.com/a/rough_linen
-https://polyhaven.com/a/rock_face_03
-https://polyhaven.com/a/sparse_grass
-https://polyhaven.com/a/marble_cliff_03 (public/surfaces/crag*.webp)
-https://polyhaven.com/a/burned_ground_01 (public/surfaces/ash_ground*.webp)
-https://polyhaven.com/a/brown_mud_03 (public/surfaces/wet_mud*.webp)
-The last three were flattened, tone matched and packed with roughness by tools/visual/surfaces.mjs.
+https://docs.ambientcg.com/license/
+https://polyhaven.com/a/rough_wood (rough_wood)
+https://ambientcg.com/view?id=Wood049 (pine)
+https://polyhaven.com/a/rough_plaster_broken and https://polyhaven.com/a/clay_plaster (clay_plaster)
+https://polyhaven.com/a/byzantine_stone_wall (fieldstone)
+https://ambientcg.com/view?id=ThatchedRoof001A (rice_straw)
+https://polyhaven.com/a/mossy_rock (giwa)
+https://polyhaven.com/a/pine_bark (pine_bark)
+https://polyhaven.com/a/japanese_zelkova_bark (zelkova_bark)
+https://polyhaven.com/a/grass_path_3 (ground_packed)
+https://polyhaven.com/a/brown_mud_dry (ground_loam)
+https://polyhaven.com/a/rocky_trail (ground_stones)
+https://polyhaven.com/a/forrest_ground_01 (ground_turf)
+https://polyhaven.com/a/burned_ground_01 (ground_burnt)
+https://polyhaven.com/a/brown_mud_03 (ground_mud)
+https://polyhaven.com/a/snow_02 (ground_snow)
+https://ambientcg.com/view?id=LeafSet014 (spray_leaf, spray_bare, meadow)
+https://ambientcg.com/view?id=LeafSet016 and https://ambientcg.com/view?id=Foliage002 (meadow)
+https://polyhaven.com/a/rough_linen (rough_linen)
+https://polyhaven.com/a/rock_face_03 (rock_face_03)
+https://polyhaven.com/a/marble_cliff_03 (crag)
+The charcoal, pine needles, blossom and grass blades were generated for this game.
 
 Weapon surfaces
 
@@ -73,6 +83,7 @@ https://opengameart.org/content/female-screams
 The latter three original recordings are released under CC0 1.0.
 https://creativecommons.org/publicdomain/zero/1.0/
 Both compilations are credited under Creative Commons Attribution 3.0.
+The screams of the fighters are these three recordings, cut, repitched and given the voice of each character.
 https://creativecommons.org/licenses/by/3.0/
 Audio edits for this game include low-pass filtering, echo, loudness normalization and MP3 conversion.
 
@@ -319,3 +330,10 @@ isaiah658, [Ambient Bird Sounds](https://opengameart.org/content/ambient-bird-so
 Ylmir, [Rain (loopable)](https://opengameart.org/content/rain-loopable)
 RandomMind, [Sea and river wave sounds](https://opengameart.org/content/sea-and-river-wave-sounds)
 PagDev, [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop)
+
+People — bodies, faces, skin, brows and hair, reshaped, retopologised and repacked under CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+Data Collection AB, Joel Palmius, Jonas Hauquier, [MakeHuman](http://www.makehumancommunity.org) base mesh, targets, skeleton, skins, eyebrows and hair (short01, short02, short04)
+culturalibre, submitted to the MakeHuman community packs, hair (culturalibre_hair_02)
+RehmanPolanski, submitted to the MakeHuman community packs, hair (rehmanpolanski_hair_bun_brown)
+The clothes are our own patterns, cut and sewn in art/people.

@@ -282,7 +282,8 @@ export function doorstep(art,x,d,side,along,variant,deck,paint){
   }
 }
 
-export function countryside(field,art,index){
+// `skip(i,j)` keeps districts empty that a map lays out for itself.
+export function countryside(field,art,index,skip){
   const ruined=index===3||index===6
   const region=index===3?0:index
   const beam=ruined?0x352b29:0x643e2e
@@ -769,13 +770,15 @@ export function countryside(field,art,index){
     if(kind==='farm'){
       for(let row=-5;row<=5;row++){
         const crop=ruined?0x584d42:row%2?0xc3a44f:0x9e9b43
-        box(x+row*1.85,.13,d,1.53,.26,19,crop)
+        // No two furrows were turned at the same place.
+        box(x+row*1.85,.13,d+.55*Math.sin(row*2.4+x)+.4*Math.sin(row*5.1+d),1.53,.26,19,crop)
       }
       if(!ruined){
-        for(let k=0;k<3;k++) art?.shape('cone',x+7-k*2.1,1.29,d+8,2.1,2.6,2.1,0xb38a49)
+        for(let k=0;k<3;k++) art?.shape('rick',x+7-k*2.45,1.12+k%2*.12,d+8+(k%2)*.5,2.05,2.3+k%2*.25,2.05,[0xd8c08a,0xc9ae78,0xe0cb9a][k],k*2.1)
       }
       for(let k=-4;k<=4;k++) pole(x+s*10,.54,d+k*2.4,.13,1.12,.13,beam)
       timber(x+s*10,.64,d,.14,.09,19.6,beam)
+      field.block(x+s*10,d,.12,19.6,.9,true,'wood')
     }else if(kind==='grove'){
       for(let k=0;k<10;k++){
         tree(x+rng()*19-9.5,d+rng()*19-9.5,.74+rng()*1.2,region<4&&k%3===0)
@@ -822,8 +825,10 @@ export function countryside(field,art,index){
     for(let i=-radius;i<=radius;i++){
       const x=i*spacing,d=j*spacing+32,key=districtKey(i,j)
       const rng=random(936415+key*7919+region*1033)
-      const [kind,name]=plan(region,i,j,rng)
+      const own=skip?.(i,j)
+      const [kind,name]=own?['story',i||j?'':'Settlement']:plan(region,i,j,rng)
       field.districts.set(key,{x,d,i,j,kind,name,key})
+      if(own) continue
       const road=ruined?0x726457:region>=4?0xaa946e:0xcaa271
       if(i!==0||Math.abs(j)>1) art?.shape('road',x,-.053,d,5.6,.088,64,road)
       if(kind!=='story') art?.shape('road',x,-.052,d,64,.09,5.6,road)
@@ -894,14 +899,18 @@ export function countryside(field,art,index){
       }
     }
     const d=j*spacing+32
-    art?.shape('water',riverX,-.028,d,7.8,.064,64,0x536e74)
+    art?.river?.(d)
     for(const side of [-1,1]){
       field.block(riverX,d+side*17.5,7.6,29,.15)
-      box(riverX+side*4.05,.043,d,.42,.15,64,0x716452)
       timber(riverX,.74,d+side*2.84,10,.11,.16,beam)
       for(let k=-2;k<=2;k++) pole(riverX+k*2.25,.42,d+side*2.84,.17,.85,.17,beam)
     }
     for(let k=-10;k<=10;k++) timber(riverX+k*.47,.056,d,.45,.11,5.8,beam)
+    // Two trunks carry the planks, on posts driven into the bed.
+    for(const side of [-1,1]){
+      pole(riverX,-.12,d+side*2.1,.26,9.6,.26,beam,0,0,Math.PI/2)
+      for(const post of [-1,1]) pole(riverX+post*1.9,-.5,d+side*2.1,.24,.9,.24,beam)
+    }
   }
   for(let k=-540;k<=540;k+=9){
     for(const s of [-1,1]){

@@ -2,9 +2,9 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries,mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {random} from './field.js'
-import {groundHeight,streamX,streamHalfWidth,waterHeight} from './relief.js'
+import {bounds,deck,groundHeight,spring,streamX,streamHalfWidth} from './relief.js'
 import {groundTextures,landscapeHeight,mist,rain,stream,terrain} from './mountainGround.js'
-import {elderCrown,foliageTexture,undergrowth,woods} from './mountainTrees.js'
+import {elderCrown,foliageTexture,lonePine,undergrowth,woods} from './mountainTrees.js'
 import {buildings} from './mountainBuildings.js'
 
 let scans
@@ -154,14 +154,14 @@ function rocks(art,plan,parts,group){
     }
   }
   // Rock walls close both rims, stepping back up the hillside.
-  for(const side of [-1,1]) for(let d=-44;d<158;d+=5.4){
+  for(const side of [-1,1]) for(let d=-44;d<bounds.end+6;d+=5.4){
     const x=side*(49.6+rng()*2.4),v=d+rng()*3,size=5+rng()*3.5
     put(pick(large),{x,y:landscapeHeight(x,v)-1.4,d:v,w:size,h:4.2+rng()*3.6,l:size*1.2,yaw:rng()*6.28,pitch:(rng()-.5)*.3,roll:(rng()-.5)*.3})
   }
   // Worn stones in the stream, denser where the bed is narrow or steep.
-  for(let i=0;i<230;i++){
-    const d=-46+rng()*206,half=streamHalfWidth(d),x=streamX(d)+(rng()-.5)*2.3*half,s=.2+rng()**2*.75
-    if(Math.hypot(x-30,d-37)<2.6||Math.hypot(x-30,d-75)<2.6||Math.abs(d-105)<3.2) continue
+  for(let i=0;i<330;i++){
+    const d=-46+rng()*(spring+42),half=streamHalfWidth(d),x=streamX(d)+(rng()-.5)*2.3*half,s=.2+rng()**2*.75
+    if(Math.hypot(x-30,d-37)<2.6||Math.hypot(x-30,d-75)<2.6||Math.abs(d-deck.d)<3.2) continue
     put(pick(small),{x,y:groundHeight(x,d)-s*.12,d,w:s,h:s*.62,l:s*.9,yaw:rng()*6.28,tone:.72+.3*rng()})
   }
   for(const {x,d,y,yaw,size} of plan.stumps) put('tree_stump_02',{x,y:y-.1,d,w:1.25*size,h:.62*size,l:1.25*size,yaw})
@@ -212,6 +212,9 @@ export function mountainArt(art,plan){
   root.userData.localMaps=[textures.colour,textures.relief,leaves]
   const {group:village,stones,elder}=buildings(art,plan)
   const forest=woods(art,plan,leaves),plants=undergrowth(art,plan,leaves)
+  // mountainStage.js stands it beside the lane and lets it fall.
+  plan.pine=lonePine(art,leaves)
+  plan.press=plants.press
   root.add(terrain(art,textures),stream(art),village,forest.group,plants.group,elderCrown(art,elder,leaves),mist(art,art.quality),rain(art,art.quality))
   const facets=art.quality>=2?new T.DodecahedronGeometry(.5):new T.IcosahedronGeometry(.5)
   facets.deleteAttribute('normal')

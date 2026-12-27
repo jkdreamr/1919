@@ -1,5 +1,6 @@
-import {bearing,clamp,distance,point} from './field.js'
+import {bearing,clamp,distance,point,random} from './field.js'
 import {canSee} from './attention.js'
+import {sleeveCall,stepOf} from './story.js'
 
 const liftTime=.72
 const graspRange=2.2
@@ -12,6 +13,43 @@ const leaderSpot=point(-.55,24)
 // Someone lying on their back. Their position marks the feet.
 export const chest=a=>point(a.x-.98*a.down*Math.sin(a.yaw),a.d-.98*a.down*Math.cos(a.yaw))
 
+// Let a companion look around and change position while the player waits.
+// Keep the next spot on the player's side of the walls and market stalls.
+// Looked at from close by, a companion looks back. Stepping round to the
+// usual place at the player's shoulder would keep her out of reach for good.
+export function faced(p,a){
+  return distance(a,p)<2.4 && Math.cos(bearing(p,a)-p.yaw)>((p.speed||0)<.8?.8:.95)
+}
+export function followSpot(game,person,x,d){
+  const {p,field,clock}=game
+  // Stop beside a waiting player and occasionally change footing. Keeping
+  // the same destination between changes avoids chasing a moving sine wave.
+  const waiting=person.waitNear
+  if(waiting && clock<waiting.until && distance(p,waiting)<.45 && p.speed<.5) return waiting.spot
+  const rng=person.followRandom??=random(Math.imul(person.seed,7919))
+  const resting=waiting && distance(p,waiting)<.45 && p.speed<.5
+  if(resting){
+    x+=rng()-.5
+    d+=Math.sign(d)*(rng()-.5)*1.2
+  }
+  const yaw=p.slide?game.slideAngle:game.lastDirection??0
+  const sin=Math.sin(yaw),cos=Math.cos(yaw)
+  let spot
+  // Follow the direction of travel, including strafing and doubling back.
+  // Try the shoulders and the opposite end of the lane before falling in.
+  for(const [side,ahead] of [[x,d],[-x,d],[x,0],[-x,0],[0,-d],[0,d]]){
+    const nearby=point(p.x+side*cos+ahead*sin,p.d-side*sin+ahead*cos)
+    if(field.open(nearby.x,nearby.d) && field.visible(p,nearby,.2,.2,.34)){
+      spot=nearby
+      break
+    }
+  }
+  spot??=point(p.x,p.d)
+  if(p.speed<.5) person.waitNear={x:p.x,d:p.d,spot,until:clock+2.7+2.8*rng()}
+  else person.waitNear=null
+  return spot
+}
+
 const wrap=angle=>Math.atan2(Math.sin(angle),Math.cos(angle))
 
 // Physical contact between Jun-seo and the people walking with him. The
@@ -22,9 +60,7 @@ export class Company {
     this.game=game
     this.grip=null
     this.touch=null
-    this.chase=null
     this.lift=null
-    this.round=0
     this.fallen=[]
     this.helped=new Set(Array.isArray(restored)?restored.filter(i=>fallers.some(f=>f.i===i)):[])
     this.idle=0
@@ -35,8 +71,8 @@ export class Company {
     return this.lift?this.lift.time/liftTime:0
   }
   get ready(){
-    const {p,vault,lesson,handoff,done}=this.game
-    return p.hp>0 && !p.jump && !p.slide && !vault && !lesson && !handoff && !done
+    const {p,vault,lesson,done}=this.game
+    return p.hp>0 && !p.jump && !p.slide && !vault && !lesson && !done
   }
   within(person,range,angle=.1){
     const {p}=this.game
@@ -54,37 +90,24 @@ export class Company {
   get offer(){
     const game=this.game,t=game.tags
     if(!this.ready || this.grip) return null
-    if(game.index===1 && game.complete && game.objective.event==='arrest'){
+    if(this.torn!==undefined){
       return !this.slipped && this.torn<1.7 && this.within(t.friend,graspRange,-.1)?
         {kind:'grasp',person:t.friend,hold:true,label:'Don’t let go'}:null
     }
-    if(!game.canInteract || game.near || game.recipient) return null
+    if(!game.canInteract || game.near || game.action || game.ops?.busy) return null
     if(game.index===1){
       const person=this.fallen.find(a=>this.within(a,1.85))
       if(person) return {kind:'lift',person,hold:true,label:'Pull '+(person.role==='woman'?'her':'him')+' to '+(person.role==='woman'?'her':'his')+' feet'}
-      if(game.panic===undefined && this.within(t.friend,5)) return {kind:'sleeve',person:t.friend,label:'Hold Min-jae’s sleeve'}
+      // Nobody holds on to anybody before the road fills up.
+      if(game.panic===undefined && game.past?.('street') && this.within(t.friend,5)) return {kind:'sleeve',person:t.friend,label:'Hold Min-jae’s sleeve'}
       return null
     }
-    // Keep Jun-seo's hand free until he has pocketed Min-jae's copies.
-    if(game.receivedAt!=null && game.clock-game.receivedAt<.81) return null
-    if(game.pursuit || game.suspicion>.2) return null
-    const child=this.playmate
-    const sister=!this.chase && game.follow && !game.race && game.stage>2 && this.within(t.sister,4) && t.sister
-    if(child && (!sister || distance(game.p,child)<distance(game.p,sister))){
-      return {kind:'tag',person:child,label:'Tag the '+(this.round?'next child':'child')}
-    }
-    return sister?{kind:'hand',person:sister,label:'Take Eun-ji’s hand'}:null
-  }
-  get playmate(){
-    const game=this.game
-    if(this.chase || game.carrying || game.stage<3 || game.stage>5) return
-    const {kid0,kid1,kid2}=game.tags
-    return [kid0,kid1,kid2].filter(a=>a!==this.caughtBy && this.within(a,1.65))
-      .sort((a,b)=>distance(a,game.p)-distance(b,game.p))[0]
+    // On the way to the shop, and on the way anywhere else with her.
+    return !game.pursuit && game.at('letter') && !game.ops.facts.letter && this.within(t.sister,4)?
+      {kind:'hand',person:t.sister,label:'Take Eun-ji’s hand'}:null
   }
   get hint(){
     const game=this.game
-    if(this.chase) return 'You tagged one · Keep away for '+Math.max(0,this.chase.until-game.clock).toFixed(1)+' s'
     const fresh=this.grip && game.clock-this.grip.since<4.5
     if(fresh && this.grip.kind==='sleeve') return 'Min-jae is leading · Walk off or press E to let go'
     if(fresh && this.grip.kind==='hand') return 'Holding Eun-ji’s hand · E to let go'
@@ -104,12 +127,10 @@ export class Company {
     const offer=this.offer
     if(!offer) return false
     if(offer.hold) return true
-    if(offer.kind==='tag') this.tag(offer.person)
-    else this.take(offer)
+    this.take(offer)
     return true
   }
   take({kind,person}){
-    this.stopChase()
     this.grip={kind,person,since:this.game.clock,side:kind==='hand'?1:-1}
     person.waitNear=person.waypoint=null
     if(kind==='grasp') this.meet()
@@ -133,7 +154,7 @@ export class Company {
     this.touch={person,side,weight,until:this.game.clock+seconds}
   }
   get gathering(){
-    return this.game.stage || this.game.complete ? leaderSpot : this.game.chapter.steps[0]
+    return this.game.past('chant') || this.game.complete ? leaderSpot : stepOf(1,'chant')
   }
   sendLeader(){
     const {friend}=this.game.tags
@@ -164,14 +185,6 @@ export class Company {
     if(this.grip) this.updateGrip(dt,input)
     this.updateLift(dt,input)
     if(this.torn!==undefined) this.updateArrest(dt,input)
-    else if(game.index===1 && game.complete && game.objective.event==='arrest'){
-      // He starts back towards them while he calls.
-      const {friend}=game.tags,gap=distance(friend,p)
-      friend.dest=gap>1.45?point(p.x+(friend.x-p.x)*1.25/gap,p.d+(friend.d-p.d)*1.25/gap):null
-      friend.speed=2.4
-      if(!friend.dest) friend.yaw=bearing(friend,p)
-    }
-    if(this.chase) this.updateChase()
     for(const a of this.fallen) if(a.down<.92 && this.lift?.person!==a) a.down=Math.min(.92,a.down+(a.dest?0:dt*2.1))
     this.updateFallers()
     this.updateRising(dt)
@@ -186,9 +199,8 @@ export class Company {
     const {game,grip}=this,{p}=game
     const {kind,person}=grip
     if(kind==='grasp') return
-    if(!this.ready || p.hp<=0 || game.pursuit && kind==='hand' || game.race ||
-        input.interact && game.holdDuration && game.near ||
-        game.complete && ['papers','patrol','gate'].includes(game.objective.event)) return this.release()
+    if(!this.ready || p.hp<=0 || kind==='hand' && !(game.at('letter') && !game.ops.facts.letter) ||
+        input.interact && game.holdDuration && game.near) return this.release()
     const gap=distance(p,person)
     grip.apart=gap>(kind==='hand'?2.15:2)?(grip.apart||0)+dt:0
     if(!grip.met){
@@ -214,7 +226,7 @@ export class Company {
     const target=this.gathering
     person.dest=person.routineCenter=point(target.x,target.d)
     person.speed=gap>1.5?1.5:2.7
-    if(game.stage===0 && game.canInteract && !game.complete && distance(person,target)<.7 && gap<2){
+    if(game.at('chant') && game.canInteract && !game.complete && distance(person,target)<.7 && gap<2){
       game.finish()
     }
   }
@@ -230,56 +242,8 @@ export class Company {
     }
     return grip.spot=point(p.x,p.d)
   }
-  tag(child){
-    const game=this.game
-    this.round=Math.min(5,this.round+1)
-    this.caughtBy=null
-    this.chase={child,from:game.clock,until:game.clock+chaseTime}
-    this.reach(child,1,.32)
-    child.working=false
-    child.waypoint=null
-    game.emit('grasp',child)
-  }
   leave(){
     this.release()
-    this.stopChase()
-  }
-  stopChase(){
-    if(!this.chase) return
-    this.chase.child.dest=null
-    this.chase=null
-  }
-  updateChase(){
-    const {game}=this,{p,clock}=game
-    const {child,from,until}=this.chase
-    if(game.carrying || game.lesson || game.pursuit || game.complete && game.objective.event==='patrol'){
-      return this.stopChase()
-    }
-    const since=clock-from
-    if(since<1.2){
-      child.dest=null
-      child.yaw=bearing(child,p)
-      return
-    }
-    child.dest=point(p.x,p.d)
-    // Faster than a walk and slower than a sprint. The child tires in bursts.
-    child.speed=3.75+.16*this.round+.55*Math.sin(clock*2.2+child.seed)
-    const caught=distance(p,child)<.92 && canSee(game,child,p)
-    // Reaching the far end of the lane counts as an escape too.
-    if(!caught && clock<until && distance(p,point(0,29))<13) return
-    this.stopChase()
-    if(caught){
-      this.caughtBy=child
-      this.reach(child,1,.4)
-      p.landing=Math.max(p.landing,.4)
-      game.emit('grasp',child)
-      this.say('Tagged after '+since.toFixed(1)+' s · Your turn to catch another')
-    }else{
-      child.wave=1
-      this.cheer={person:child,until:clock+1.6}
-      this.say('Too quick for them · Round '+this.round+' won')
-      game.emit('ready',child)
-    }
   }
   say(text,seconds=2.8){
     this.game.raceResult=text
@@ -432,9 +396,8 @@ export class Company {
     guard3.yaw=bearing(guard3,friend)
   }
   get caller(){
-    const {index,stage,tags:t}=this.game
-    return index===0?[t.mother,t.sister,t.father,t.sister,t.shop,t.friend,t.sister][stage]:
-      stage<2?t.friend:null
+    const {index,objective,panic,tags:t}=this.game
+    return index===1 && panic===undefined?t.friend:null
   }
   // A long pause gets a glance and a wave. Repeat the invitation aloud
   // once, using the take that belongs to the scene.
@@ -447,7 +410,7 @@ export class Company {
     if(this.beckon && game.clock>=this.beckon.until) this.beckon=null
     if(game.menuBackdrop) return
     const person=this.caller
-    const settled=!input.forward && !input.right && !input.interact && !input.fire && p.speed<.2 && !this.grip && !this.chase
+    const settled=!input.forward && !input.right && !input.interact && !input.fire && p.speed<.2 && !this.grip
     if(!settled || !person?.hp || !game.canInteract || game.queue.length || game.near ||
         distance(p,person)>13 || !canSee(game,person,p)){
       this.idle=0
@@ -458,13 +421,8 @@ export class Company {
     this.idle=0
     this.calls++
     this.beckon={person,until:game.clock+1.9}
-    const line=this.calls===1 && {
-      '0,0':game.chapter.intro[0],
-      '0,2':game.objective.lines?.[0],
-      '1,0':game.chapter.intro[0]
-    }[game.index+','+game.stage]
-    if(!line) return
+    if(this.calls>1 || !game.at('chant')) return
     game.walkAndTalk=true
-    game.say([line])
+    game.say([sleeveCall])
   }
 }

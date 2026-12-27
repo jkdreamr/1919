@@ -35,7 +35,9 @@ for(const side of [1,0,-1]){
   const crossing=game.add('man',0,5,side)
   game.ai(guard,dt)
   assert.equal(game.p.hp,100)
-  assert.equal(crossing.hp,side===1?79:100)
+  // A rifle hit is a rifle hit: two at most, whoever it lands on.
+  if(side===1) assert.ok(crossing.hp<50)
+  else assert.equal(crossing.hp,100)
   assert.equal(guard.mind.rounds,side===1?4:5)
   assert.equal(events.some(([name])=>name==='enemy'),side===1)
 }
@@ -73,7 +75,7 @@ for(const grade of [-.5,.5]){
   const end=events.find(([name])=>name==='enemy')[2]
   assert.ok(Math.abs(slope-(.01-grade))<1e-6)
   assert.ok(Math.abs(end.y-1.4)<1e-6)
-  assert.equal(game.p.hp,89)
+  assert.equal(game.p.hp,100-game.rifleWound)
 }
 
 // A companion in a gully below the rifle is outside the firing lane.
@@ -83,7 +85,7 @@ for(const grade of [-.5,.5]){
   const {game,guard}=ready(field)
   game.add('enemy',0,5,-1)
   game.ai(guard,dt)
-  assert.equal(game.p.hp,89)
+  assert.equal(game.p.hp,100-game.rifleWound)
 }
 
 const idle={forward:0,right:0,crouch:false,aim:false,run:false}

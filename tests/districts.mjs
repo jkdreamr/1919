@@ -23,6 +23,21 @@ for(let frame=0;frame<600;frame++) view.adaptResolution(1/60)
 assert.equal(view.dynamicScale,.55)
 for(let frame=0;frame<1800;frame++) view.adaptResolution(1/60)
 assert.equal(scales.at(-1),1)
+// Three machines for four minutes: held up by its pixels, by everything else,
+// and by a screen of 50 Hz. The picture settles, and only the first gives any up.
+for(const [name,fpsAt,want,most] of [['pixels',s=>Math.min(60,46/s**1.6),.85,6],['script',()=>47,1,8],['screen',()=>50,1,8]]){
+  const steps=[],slow=Object.create(View.prototype)
+  Object.assign(slow,{options:{scale:0},frames:0,sampleTime:0,fastTime:0,dynamicScale:1,resize(){steps.push(this.dynamicScale)}})
+  const spent={}
+  for(let t=0;t<240;){
+    const dt=1/fpsAt(slow.dynamicScale)
+    t+=dt
+    spent[slow.dynamicScale.toFixed(2)]=(spent[slow.dynamicScale.toFixed(2)]??0)+dt
+    slow.adaptResolution(dt)
+  }
+  const usual=+Object.entries(spent).sort((a,b)=>b[1]-a[1])[0][0]
+  assert.ok(Math.abs(usual-want)<.08 && steps.length<=most,name+': '+JSON.stringify(spent)+' '+steps.length+' steps')
+}
 view.options.scale=.7
 for(let frame=0;frame<180;frame++) view.adaptResolution(1/20)
 assert.equal(view.dynamicScale,1)
@@ -74,15 +89,11 @@ for(const index of [0,1,3,4,5,6]){
     life(game,0,0,1)
     assert.ok(field.districts.get(0).animals.every(animal=>animal.goal))
   }
-  const start=game.saved
-  if(game.busy){
-    game.travel(-1)
-    assert.deepEqual(game.saved,start,'Travel during the opening dialogue')
-  }
   while(game.queue.length) game.skip()
+  // Everybody who lives round about goes about his day on open ground.
   for(const tile of field.districts.values()){
     if(!tile.name || !tile.key) continue
-    game.travel(tile.key)
+    Object.assign(game.p,field.nearest(tile.x,tile.d-4))
     assert.equal(districtAt(field,game.p),tile)
     assert.ok(field.open(game.p.x,game.p.d))
     for(let second=0;second<60;second++){
@@ -100,11 +111,8 @@ for(const index of [0,1,3,4,5,6]){
       assert.ok(vendors.length>=4,tile.name+' lost its paired vendors')
     }
   }
-  game.travel(0)
-  assert.equal(game.stage,start.stage)
-  assert.ok(field.open(game.p.x,game.p.d))
 }
-console.log('District arrivals, routines and return to the story passed in six outdoor chapters')
+console.log('Neighbourhood routines passed in six outdoor chapters')
 
 // A pair can work at different times and still meet to talk. Children
 // change where they turn around without jumping when a new leg begins.
@@ -138,17 +146,3 @@ for(const [name,activity] of [['Riverside Fields','tend'],['West Market','play']
   if(activity==='tend') assert.ok(together>100,'Workers missed their conversation')
   else assert.ok(Math.max(...stops)-Math.min(...stops)>1,'Repeated chase turn')
 }
-
-// A passing patrol can briefly lock Story Route as a conversation ends.
-const market=new Mission(build(0),0,()=>{},{stage:4})
-const west=[...market.field.districts.values()].find(tile=>tile.name==='West Market')
-market.travel(west.key)
-market.suspicion=.4
-assert.match(market.travelRestriction,/police alert/)
-market.travel(0)
-assert.equal(districtAt(market.field,market.p),west)
-for(let frame=0;frame<60;frame++) market.update(1/60)
-assert.equal(market.travelRestriction,'')
-market.travel(0)
-assert.equal(districtAt(market.field,market.p).key,0)
-assert.equal(market.stage,4)

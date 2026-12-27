@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {ImprovedNoise} from 'three/addons/math/ImprovedNoise.js'
-import {bounds,deck,groundHeight,streamHalfWidth,streamX,waterHeight} from './relief.js'
-import {houses,trailDistance} from './mountains.js'
+import {bounds,groundHeight,spring,streamHalfWidth,streamX,waterHeight} from './relief.js'
+import {cleared,houses,trailDistance} from './mountains.js'
 
 const {clamp,lerp,smoothstep}=T.MathUtils
 const noise=new ImprovedNoise()
@@ -46,9 +46,10 @@ export function landscapeHeight(x,d){
   if(!away) return h
   const ridge=1-Math.abs(noise.noise(x*.013+4,d*.013,.7))*1.7
   const fold=noise.noise(x*.034,d*.034,3.1)
-  // Keep a low saddle behind the draw, where the stream comes from.
-  const saddle=1-.72*Math.exp(-(((x-22)/34)**2))*smoothstep(d,120,190)
-  return h+smoothstep(away,2,95)*(26+24*ridge+9*fold)*saddle+Math.min(1,away/14)*fold*2.4
+  // The land falls away to the north, so the last stretch looks a long way out.
+  const saddle=1-.9*Math.exp(-((x/(30+Math.max(0,d-bounds.end)*.5))**2))*smoothstep(d,bounds.end-30,bounds.end+20)
+  const down=12*smoothstep(d,bounds.end+3,bounds.end+80)*Math.exp(-((x/(40+Math.max(0,d-bounds.end)*.5))**2))
+  return h-down+smoothstep(away,2,95)*(26+24*ridge+9*fold)*saddle+Math.min(1,away/14)*fold*2.4
 }
 
 function axis(start,end,limit,step=1){
@@ -72,19 +73,19 @@ export function groundCover(x,d){
   const wet=1-smoothstep(across,.2,6)
   const village=Math.max(0,...houses.map(h=>1-smoothstep(Math.hypot(Math.max(0,Math.abs(x-h.x)-h.w/2),Math.max(0,Math.abs(d-h.d)-h.l/2)),.4,4.4)))
   let forest=smoothstep(-d,-3,7)
-  forest=Math.max(forest,smoothstep(-x,14,21)*.92,smoothstep(d,108,122)*.85,smoothstep(Math.abs(x),42,48))
-  const crowd=Math.exp(-((x/11)**2)-((d-9)/8)**2)*.7+Math.exp(-((x/9)**2)-((d-79)/6)**2)*.8
+  forest=Math.max(forest,smoothstep(-x,14,21)*.92,smoothstep(d,108,122)*(cleared(x,d)?.2:.85),smoothstep(Math.abs(x),42,48))
+  const crowd=Math.exp(-((x/11)**2)-((d-9)/8)**2)*.7+Math.exp(-((x/9)**2)-((d-79)/6)**2)*.8+Math.exp(-((x/6)**2)-((d-297)/5)**2)*.6
   return {path:path*(1-gravel),forest:forest*(1-gravel),gravel,mud:clamp(Math.max(village*.75,crowd,wet*.55*(1-gravel)),0,1)}
 }
 
 export function terrain(art,{colour,relief}){
-  const xs=axis(-bounds.width,bounds.width,[168,168]),ds=axis(bounds.start,bounds.end,[150,262])
+  const xs=axis(-bounds.width,bounds.width,[168,168]),ds=axis(bounds.start,bounds.end,[150,bounds.end+150])
   const columns=xs.length,rows=ds.length
   const positions=new Float32Array(columns*rows*3),masks=new Float32Array(columns*rows*4)
   for(let j=0;j<rows;j++) for(let i=0;i<columns;i++){
     const k=j*columns+i,x=xs[i],d=ds[j]
     positions.set([x,landscapeHeight(x,d),-d],k*3)
-    const outside=Math.abs(x)>64||d>164||d<-50
+    const outside=Math.abs(x)>64||d>bounds.end+4||d<-50
     const {path,forest,gravel,mud}=outside?{path:0,forest:.9,gravel:0,mud:0}:groundCover(x,d)
     masks.set([path,forest,gravel,mud],k*4)
   }
@@ -207,7 +208,7 @@ export function terrain(art,{colour,relief}){
 }
 
 export function stream(art){
-  const start=bounds.start-60,end=bounds.end+40,across=14
+  const start=bounds.start-60,end=spring+4,across=14
   const positions=[],flow=[],indices=[]
   const rows=Math.floor((end-start)/.8)
   for(let j=0;j<=rows;j++){
@@ -313,8 +314,8 @@ export function rain(art,quality){
 export function mist(art,quality){
   const banks=[]
   const spacing=[26,15,11,11][quality]
-  for(let d=-30;d<150;d+=spacing) banks.push([streamX(d)+Math.sin(d)*3,waterHeight(d)+1.1,d,17,3.4,.24])
-  for(const [x,d,w,h,a] of [[0,142,34,8,.4],[-10,150,40,12,.4],[24,146,36,10,.42],[62,60,50,17,.3],[66,112,50,18,.34],[-64,20,48,17,.3],[-66,96,54,18,.32],[0,122,26,4.4,.2],[-6,20,24,2.6,.13],[4,54,22,2.4,.12],[-20,-34,34,6,.2],[18,-30,30,5,.2]])
+  for(let d=-30;d<spring-8;d+=spacing) banks.push([streamX(d)+Math.sin(d)*3,waterHeight(d)+1.1,d,17,3.4,.24])
+  for(const [x,d,w,h,a] of [[10,172,30,7,.34],[8,196,34,7,.36],[-46,188,40,12,.34],[0,336,60,11,.4],[-20,350,70,16,.4],[24,346,60,14,.38],[62,200,50,17,.34],[-64,270,50,17,.32],[64,286,50,17,.32],[62,60,50,17,.3],[66,112,50,18,.34],[-64,20,48,17,.3],[-66,96,54,18,.32],[0,122,26,4.4,.2],[-6,20,24,2.6,.13],[4,54,22,2.4,.12],[-20,-34,34,6,.2],[18,-30,30,5,.2]])
     banks.push([x,landscapeHeight(x,d)+h*.34,d,w,h,a])
   const geometry=new T.InstancedBufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute([-.5,-.5,0,.5,-.5,0,.5,.5,0,-.5,.5,0],3))

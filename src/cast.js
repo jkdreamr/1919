@@ -3,9 +3,14 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {strokes,paintSlate} from './lesson.js'
 import {statement} from './statement.js'
 import {random} from './field.js'
-import {heads,sculpt,scalp,SKIN,EYE,LASH,WATER} from './heads.js'
+import {drawnBack,hairstyle,heads,sculpt,scalp,shorn,strayHairs,SKIN,EYE,LASH,WATER} from './heads.js'
 import {addHand,crowdHand} from './handMesh.js'
 import {Coat,beats,gripStrength,tugStrength} from './coat.js'
+import {isWork,workHands} from './workHands.js'
+import {acts,direct} from './acts.js'
+import {holdOf,propMesh} from './props.js'
+import {ARM,Figure,SHOULDER,clothSurface,figures,foldTexture,narrowed,outfitOf,skinLight} from './figure.js'
+import {EYE as FAR_EYE,FACE,HAIR,SKIN as FAR_SKIN,TINTED,flatPerson,isKnown} from './afar.js'
 import {bootDetails,coatRings,coatRoll,finish,greyWhiskers,looseHair,satchel,softCap,tailored} from './tailoring.js'
 
 const { sin, cos, PI } = Math
@@ -361,9 +366,32 @@ const resistanceCoats = [
   {coat:0x645f4e, scarf:0x95aba9, strap:0x675642, bag:0x626252, roll:0x79644d, wear:.59}
 ]
 
-function wardrobe(role, seed) {
+// People whose clothes are part of the story. Set as the activity of an actor.
+const outfits={
+  // A tiger hunter from the hills: farm jacket, headcloth, no uniform at all.
+  hunter:{coat:0xa3957a,trim:0xe9dfc8,tunic:false,wrap:true,whiskers:24,grey:true,hair:0x5d5752,puttees:0xc2b497,portrait:15,face:15},
+  // An apron’s worth of town clothes on two men who own none.
+  vendor:{coat:0xcfc4a8,trim:0x4e5a5e,armed:false,tunic:false,wrap:true,cap:undefined,puttees:0xa79a7f},
+  porter:{coat:0x97866a,trim:0x5c4b3b,tunic:false,wrap:true,puttees:0x6e6049},
+  halmoni:{coat:0xd8cfba,bottom:0x716a66,trim:0x5a4a4a,hair:0xb8b3ab,height:.872,build:.94,face:18,grey:true},
+  // Up before anybody else, with her hair not yet done.
+  unpinned:{loose:true,hair:0x0e0b0d,coat:0xf4eee0,bottom:0xd9d3c4,trim:0xe6dfce},
+  // Three days after a birth: her hair is down, and the dark red ribbon says
+  // whose wife and mother she is.
+  delivered:{loose:true,hair:0x120d10,coat:0xd9b09c,bottom:0x51636b,trim:0x6b2438},
+  boy:{skirt:false,coat:0xd2c7ab,bottom:0x8f8268,height:.66,hair:0x1c1a1c},
+  // The same boy in a grown man’s jacket.
+  jacket:{skirt:false,coat:0x605f5e,bottom:0x8f8268,height:.66,build:1.22,hair:0x1c1a1c},
+  lent:{coat:0xd9d0b9,tunic:false,trim:0x6b6156},
+  interpreter:{coat:0x333b44,bottom:0x2a3037,trim:0x20262c,hat:true,skirt:false,height:.985,face:10,frames:'round'}
+}
+function wardrobe(role, seed, activity) {
+  const style=dressed(role,seed)
+  return outfits[activity]?Object.assign(style,outfits[activity]):style
+}
+function dressed(role, seed) {
   // Recurring characters retain their likeness even if spawn order changes.
-  const identity = { mother: 8, father: 10, sister: 1, mentor: 24, lee: 7, friend: 12 }[role]
+  const identity = { mother: 8, father: 10, sister: 1, mentor: 24, lee: 7, friend: 12, clerk: 41 }[role]
   let state = Math.imul((identity ?? (Number(seed) || 0)) + 17, 2654435761) >>> 0
   const random = () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
@@ -372,7 +400,7 @@ function wardrobe(role, seed) {
   const pick = values => values[Math.floor(random() * values.length)]
   const young = role === 'sister' || role === 'child'
   const skirt = ['mother', 'sister', 'woman'].includes(role) || (role === 'child' && random() > .5)
-  const guard = ['general','soldier','official','enemy'].includes(role)
+  const guard = ['general','soldier','official','enemy','clerk'].includes(role)
   // Officers in a line have consecutive seeds. Vary their silhouettes and
   // the wear of the dye independently of the animation clock.
   const uniform = role==='enemy' || role==='soldier'
@@ -399,6 +427,7 @@ function wardrobe(role, seed) {
     enemy: [kit?.coat, rankIndex%2 ? 0x756a51 : 0x605b40, 0x952c27],
     general: [0x494a3d, 0x373932, 0xa83426],
     official: [0x36414c, 0x252d34, 0x293342],
+    clerk: [0x20242c, 0x1b1e24, 0xd8d0b8],
     soldier: [kit?.coat, 0x56543c, 0x9d362a],
     prisoner: [0x948d81, 0x6a6964, 0x565658]
   }
@@ -421,7 +450,8 @@ function wardrobe(role, seed) {
     // Reuse the same combinations of trousers and wraps across waves.
     style.puttees=rankIndex%2 ? (guard?0x73674f:0x91836b) : (guard?0x4e4031:0x564d43)
     style.stubble = [.04,.19,0,.27,.1,.02,.23][serial%7]
-    style.grey = serial%7===3 || serial%11===9
+    // Conscripts are twenty. Among those who took to the hills are old men.
+    style.grey = !guard && (serial%7===3 || serial%11===9)
     if(style.grey) style.hair=0x49413d
   }
   if(role==='mentor' || role==='lee'){
@@ -431,6 +461,10 @@ function wardrobe(role, seed) {
     if(senior) Object.assign(style,{jaw:1.02,nose:1.1,brow:1.04,lips:.0245,stubble:.17})
     else Object.assign(style,{hair:0x1c181a,jaw:.93,nose:.98,lips:.0262,eyeGap:.0378})
   }
+  // Tae-sik, twenty-one, who writes the lists. The pale cap band, the band on
+  // his arm and the round glasses have to say so from across a square.
+  if(role==='clerk') Object.assign(style,{height:.972,build:.885,portrait:10,frames:'round',jaw:.9,nose:.96,lips:.0245,
+    skin:0xe4b592,hair:0x1c181a,cant:0,incline:.03})
   if(fighter){
     // Three of the five cuts are buttoned tunics. The others keep the
     // crossed farm jacket and neckcloth they left home in.
@@ -459,8 +493,16 @@ function wardrobe(role, seed) {
   }
   // Keep the fitted cap, portrait and facial rig from the character kit
   // together. The sculpted atlas uses a different UV layout.
-  style.sculpted=!!heads && !style.cap
+  style.sculpted=!!heads
+  // Faces of a line of soldiers must not repeat before the line does.
+  if(kit) style.face=(uniform?[9,12,13,11,15,14,16]:[14,13,12,15,9,11,16])[(serial+Math.floor(serial/7)*3)%7]
   return style
+}
+
+// Forty years on, or simply forty years older: white at the temples, a little
+// shorter, a little bent.
+function aged(style){
+  return Object.assign(style,{grey:true,hair:0x9d968e,height:style.height*.955,incline:(style.incline||0)+.15,cant:style.cant||0})
 }
 
 // The sixteen original portraits share landmarks in a 232 x 292 mm UV frame.
@@ -489,25 +531,47 @@ let sculptedAtlas
 const sculptedReady={value:false}
 function sculptedTexture() {
   if (!sculptedAtlas && typeof document !== 'undefined') {
-    sculptedAtlas = new THREE.TextureLoader().load('/faces.webp?v=1',()=>{sculptedReady.value=true})
+    sculptedAtlas = new THREE.TextureLoader().load('/faces.webp?v=5',()=>{sculptedReady.value=true})
     sculptedAtlas.colorSpace = THREE.SRGBColorSpace
     sculptedAtlas.anisotropy = 4
   }
   return sculptedAtlas
 }
 
+let hairAtlas
+const hairReady={value:false}
+function hairTexture(){
+  if(!hairAtlas && heads && typeof document!=='undefined'){
+    hairAtlas=new THREE.TextureLoader().load('/hair.webp?v=2',()=>{hairReady.value=true})
+    hairAtlas.anisotropy=4
+  }
+  return hairAtlas
+}
+
 // A checkpoint may face away from every close-up actor. Submit the maps
 // requested by this cast before the player turns back toward the column.
 export function uploadCastTextures(renderer){
-  for(const map of [portraitAtlas,sculptedAtlas,clothAtlas]){
+  for(const map of [portraitAtlas,sculptedAtlas,hairAtlas,clothAtlas]){
     if(map?.image) renderer.initTexture(map)
   }
 }
 
 function skinTone(skin){
-  return new THREE.Color(skin).lerp(new THREE.Color(0xc39a7c),.55)
+  // Farmers in March, not studio portraits: snow and full sun add the rest.
+  return new THREE.Color(skin).lerp(new THREE.Color(0xb9967a),.62)
 }
 
+// The order of the people in art/people/persons.py.
+function personOf({role,young,skirt,guard,kit,grey,face,phase}){
+  const named={mother:0,sister:1,father:2,friend:3,lee:4,mentor:5,clerk:10,general:23,official:16}
+  if(face!==undefined) return face
+  if(role in named) return named[role]
+  const pick=list=>list[Math.floor(phase*list.length/tau)%list.length]
+  if(young) return skirt?21:pick([8,22])
+  if(skirt) return grey?18:pick([6,19,20,7])
+  if(grey) return 17
+  return guard||kit?pick([9,12,13,11]):pick([11,14,15,16,13,9])
+}
 function portraitIndex({role, young, skirt, phase, portrait}) {
   if(portrait!==undefined) return portrait
   const named = { mother:0, sister:1, father:2, friend:3, lee:12, mentor:13, general:2 }
@@ -1003,10 +1067,10 @@ function headShape(style) {
     }
     if(style.frames){
       // Narrow wire rims follow the brow back to the ears.
-      const metal=0x67574a
+      const horn=style.frames==='round',metal=horn?0x17120f:0x67574a
       for(const side of [-1,1]){
         grid(24,6,(t,r)=>{
-          const radius=24+1.5*cos(tau*r)
+          const radius=(horn?26:24)+(horn?2.6:1.5)*cos(tau*r)
           const x=37+radius*cos(tau*t)
           point(side*x,139+radius*sin(tau*t),143-.23*x+1.5*sin(tau*r),new THREE.Color(metal))
         },side<0)
@@ -1067,7 +1131,7 @@ function headShape(style) {
       grid(30,10,(t,r)=>{
         const a=t*tau, twist=r*tau+2*a
         const lobe=1+.084*sin(5*a+tau*r)
-        const radial=(39+27*cos(twist))*lobe
+        const radial=(32+21*cos(twist))*lobe
         const shade=(.95+.38*sin(5*a+tau*r))*(.8+.2*cos(twist))
         point(radial*sin(a),109+radial*.85*cos(a),-128-39*sin(twist),
           locks.clone().multiplyScalar(shade),null,[4+t,r])
@@ -1132,13 +1196,15 @@ function headShape(style) {
 function sculptedHead(style) {
   const { role, skin, hair, skirt, young, guard, hat, trim, coat, phase } = style
   const capped = guard || ['lee','mentor','ally'].includes(role)
-  const headband = !hat && !skirt && (role === 'man' || role === 'child')
+  // Half of the men still tie their hair up. The rest had it cut by decree.
+  const headband = !hat && !skirt && role === 'man' && !style.grey && phase%1.3<.5
+  const topknot = headband || style.topknot
   const complexion = skinTone(skin)
   const locks = new THREE.Color(hair)
-  const likeness = portraitIndex(style)
+  const likeness = personOf(style)
   const {count,tag,uv:baked,color:paint,weld} = heads
-  const skull = scalp(likeness)
   const shape = sculpt(likeness,style)
+  const skull = scalp(likeness,shape)
   const positions = [], colors = [], uv = []
   const indices = Array.from(heads.index)
   const fineCount = indices.length
@@ -1150,11 +1216,11 @@ function sculptedHead(style) {
     // Bring the root of the neck over the shoulders of the jacket.
     z+=(young?22:34)*(1-smooth(y,-105,15))
     let x=shape[i*3]
-    if(kind===SKIN && y<-22){
+    if(kind===SKIN && y<-10){
       // Keep the spreading base of the neck inside the collar.
       const axis=-28+(young?22:34)*(1-smooth(y,-105,15))
-      const reach=Math.hypot(x,z-axis), limit=blend(68,48,smooth(-y,22,100))
-      const hold=reach>limit ? blend(1,limit/reach,smooth(-y,22,48)) : 1
+      const reach=Math.hypot(x,z-axis), limit=blend(66,48,smooth(-y,14,90))
+      const hold=reach>limit ? blend(1,limit/reach,smooth(-y,10,34)) : 1
       x*=hold
       z=axis+(z-axis)*hold
     }
@@ -1165,7 +1231,8 @@ function sculptedHead(style) {
       continue
     }
     if(kind===EYE) uv.push(2+(u-.5)/4,(t-.5)/4)
-    else uv.push([0,1.15,1.2,0,.94,1.05][kind],t)
+    // Men and the old have thin lashes, which hide no eye seen from above.
+    else uv.push([0,1.15,1.2,0,.94,1.05][kind],kind===LASH?t*(style.grey?2.1:skirt||young?1.15:1.5):t)
     if(kind===LASH) colors.push(.02,.012,.01)
     else if(kind===WATER) colors.push(.5,.2,.15)
     else for(let k=0;k<3;k++) colors.push(paint[i*3+k]/255)
@@ -1188,51 +1255,97 @@ function sculptedHead(style) {
       }
     }
   }
-  // Grow the hair from the edge painted on the scalp. It leaves the skin
-  // at zero thickness and gains body over the first few centimetres.
-  const cropped=capped||hat||headband
-  const drawn=skirt||headband
-  const part=skirt?0:.52+.1*sin(phase)
-  function hairPoint(t,r,extra=0){
-    const az=(t-.5)*tau
-    const edge=skull.hairline(az)-(cropped&&!headband?-.05:.05)
-    const el=edge+(PI/2-edge)*r
-    const high=smooth(el,.32,1.05)
-    const front=clamp(cos(az)*1.6)
-    let lift
-    if(drawn) lift=5.5+3.5*sin(PI*r)+(skirt?2.5*Math.abs(sin(az))*bell((el-.35)/.5):0)
-    else if(cropped) lift=1.7-.3*high
-    else lift=3+10.5*high+4*front*high+1.6*sin(az*5+phase)*high
-    lift*=smooth(r,0,.13)
-    lift+=(drawn?.7:.9)*sin(az*21+phase+3*r)*smooth(r,.1,.3)*(cropped&&!drawn?.3:1)
-    const [x,y,z]=skull.point(az,Math.min(el,PI/2-.0001),lift+extra+.7)
-    if(!cropped){
-      // Sink the parting, leaving a line of scalp between combed halves.
-      const across=skirt?x:(az-part)*90*cos(el)
-      const reach=skirt?smooth(z,-30,20):smooth(z,-10,40)
-      const groove=bell(across/3.1)*reach*smooth(r,.02,.1)
-      const [sx,sy,sz]=skull.point(az,el,.4)
-      return {x:blend(x,sx,groove),y:blend(y,sy,groove),z:blend(z,sz,groove),az,groove}
+  // Real hair, card by card. A hat or cap hides what lies under its rim.
+  const shaved=!skirt && (guard&&!style.whiskers&&!style.grey || young&&phase%3<2)
+  const cut=skirt||shaved?'':capped?'crop':hat||style.grey||topknot||role==='official'?'combed':role==='friend'?'tousled':
+    young?(phase%2<1?'fringe':'crop'):['crop','combed','tousled','crop','combed'][Math.floor(phase*7)%5]
+  const locksOf=cut&&hairstyle(cut,likeness,skull),distant=[]
+  const rim=capped?(style.wrap?186:208):hat?196:1e3
+  const cards=positions.length/3
+  const above=(...list)=>Math.min(...list.map(i=>positions[(cards+i)*3+1]*1000))>rim
+  function hairTint(x,y,z,shade){
+    const tint=locks.clone().multiplyScalar(shade)
+    if(style.grey){
+      const temple=bell((Math.abs(Math.atan2(x,z))-1.45)/.5)*bell((y-140)/60)
+      tint.lerp(new THREE.Color(0xafa397),Math.min(1,.25+temple*.6))
     }
-    return {x,y,z,az,groove:0}
+    return tint
   }
-  // Drawn hair runs back to its knot. Loose hair falls from the crown.
+  // A strip of combed strands, and the same strip with every other line.
+  function weave({cols,rows,sample,flip},from,sparse){
+    const start=positions.length/3
+    grid(cols,rows,(s,t)=>{
+      const [x,y,z,across,along,shade]=sample(s,t)
+      point(x,y,z,hairTint(x,y,z,shade),[from+Math.abs(across),along])
+    },flip)
+    if(!sparse) return
+    for(let j=0;j<rows;j+=2) for(let i=0;i<cols;i+=2){
+      const a=start+j*(cols+1)+i,c=a+2*(cols+1)
+      if(flip) distant.push(a,c,a+2,a+2,c,c+2)
+      else distant.push(a,a+2,c,a+2,c+2,c)
+    }
+  }
+  if(cut){
+    const {count:size,points,normal,uv:place,slot,index,far}=locksOf
+    const column=slot%3, row=1-Math.floor(slot/3)
+    for(let i=0;i<size;i++){
+      const [x,y,z]=[points[i*3],points[i*3+1],points[i*3+2]]
+      point(x,y,z,hairTint(x,y,z,normal[i*4+3]/127),[20+column+.002+.996*place[i*2]/65535,row+.002+.996*place[i*2+1]/65535])
+    }
+    for(const [list,out] of [[index,indices],[far,distant]]) for(let i=0;i<list.length;i+=3){
+      if(!above(list[i],list[i+1],list[i+2])) out.push(cards+list[i],cards+list[i+1],cards+list[i+2])
+    }
+  }else for(const strip of shaved?shorn(skull):drawnBack(skull)) weave(strip,4,!shaved)
+  if(!shaved) for(const strip of strayHairs(skull,skirt).slice(capped||hat?1:0)) weave(strip,5)
+  const dressed=indices.length
   const knot=skull.point(PI,-.2)
-  function strandOf(p,t){
-    if(!skirt) return t
-    return .5+Math.atan2(p.x,p.y-knot[1]+12)/tau
+  // How far the skin is from the upright through the ears, at a height.
+  const girthAt=(az,y)=>{
+    const el=Math.atan2(y-150,100)
+    return skull.radius(az,el)*cos(el)
   }
-  const layers=cropped&&!headband?[[0,4]]:[[0,4],[1.7,5]]
-  for(const [extra,island] of layers){
-    grid(cropped?44:64,cropped?9:15,(t,r)=>{
-      const p=hairPoint(t,r,extra)
-      const color=locks.clone().multiplyScalar(.92+.16*sin(p.az*9+4*r))
-      color.lerp(complexion,.5*p.groove)
-      if(style.grey){
-        const temple=bell((Math.abs(t-.5)-.222)/.063)*bell((p.y-147)/49)
-        color.lerp(new THREE.Color(0xafa397),temple*(.37+.26*sin(t*231+phase)))
+  // Linen tied round the hair, over the ears and low at the back. Measured on
+  // this head and its hair, so that it lies on both.
+  function linen(height,half,tilt=0){
+    const middle=az=>height+9*cos(az)+tilt*sin(az)
+    const girth=new Float32Array(48)
+    for(const i of new Set(indices)){
+      const x=positions[i*3]*1000,y=positions[i*3+1]*1000,z=positions[i*3+2]*1000
+      const az=Math.atan2(x,z)
+      if(Math.abs(y-middle(az))>half+1) continue
+      const k=Math.floor((az/tau+.5)*48)%48
+      girth[k]=Math.max(girth[k],Math.hypot(x,z))
+    }
+    const round=az=>{
+      let sum=0,n=0
+      const at=(az/tau+.5)*48-.5
+      for(let k=-2;k<=2;k++){
+        const r=girth[(Math.floor(at)+k+96)%48],w=1/(1+Math.abs(k-at+Math.floor(at)))
+        if(r) sum+=r*w,n+=w
       }
-      point(p.x,p.y,p.z,color,[island+(island===5?.49:1)*strandOf(p,t),r])
+      return sum/n
+    }
+    const lying=(az,y,across)=>Math.max(round(az)-(half>15?5:1)-.12*Math.max(0,across),girthAt(az,y)+1.5)
+    // It presses the hair down. A lock that crosses it would come out through it.
+    for(let i=cards*3;cut && i<(cards+locksOf.count)*3;i+=3){
+      const [x,y,z]=[0,1,2].map(k=>positions[i+k]*1000),az=Math.atan2(x,z),across=y-middle(az)
+      if(across<2-half || across>half+(half>15?99:4)) continue
+      const press=Math.min(1,(lying(az,y,across)-2)/Math.hypot(x,z))
+      positions[i]*=press
+      positions[i+2]*=press
+    }
+    const folds=half>15?9:5
+    grid(48,folds,(t,r,i,j)=>{
+      const az=(t-.5)*tau,edge=j===0||j===folds
+      const across=(edge?r*2-1:blend(-1,1,(j-1)/(folds-2))*.93)*half+1.2*sin(5*az+2*r)
+      const y=middle(az)+1.4*sin(3*az+phase)+across
+      // A raised brow pushes the forehead out against the cloth.
+      const brow=3*Math.max(0,cos(az))**2
+      const crease=half>15?1.6*sin(r*17+az*2)+1.1*sin(r*29-az*2):.6*sin(9*az+phase+4*r)
+      const radius=lying(az,y,across)+brow+(edge?-2.5:1.8+crease)
+      const shade=new THREE.Color(ivory).multiplyScalar((half>15?.74:.8)+.1*sin(17*az+6*r)*r+(half>15?.05*crease:0))
+      // Lashes begin at .93 and painted skin at -1.
+      point(radius*sin(az),y,radius*cos(az),shade,[radius*az*.0023,y*.0023])
     })
   }
   const h=new Batch()
@@ -1240,7 +1353,7 @@ function sculptedHead(style) {
   let strawEnd=0
   if(capped) {
     const cant=style.cant||0
-    if(style.wrap) tiedLinen(h)
+    if(style.wrap) linen(205,20,7)
     else if(style.kit) fieldCap(h,style)
     else {
       h.loft(coat,[0,0,0],[
@@ -1259,10 +1372,10 @@ function sculptedHead(style) {
     }
     if(style.frames){
       // Narrow wire rims follow the brow back to the ears.
-      const metal=0x67574a
+      const horn=style.frames==='round',metal=horn?0x17120f:0x67574a
       for(const side of [-1,1]){
         grid(24,6,(t,r)=>{
-          const radius=24+1.5*cos(tau*r)
+          const radius=(horn?26:24)+(horn?2.6:1.5)*cos(tau*r)
           const x=37+radius*cos(tau*t)
           point(side*x,139+radius*sin(tau*t),143-.23*x+1.5*sin(tau*r),new THREE.Color(metal),[0,0])
         },side<0)
@@ -1293,6 +1406,17 @@ function sculptedHead(style) {
             oz-.8-3*(1-r)**2+3.5*sin(PI*r),tint,[4+i*.013+t*.004,.5+.5*r])
         })
       }
+    }
+  } else if(style.gat) {
+    // Split bamboo and horsehair, lacquered. The brim is as thin as paper.
+    h.loft(0x141317,[0,.012,-.004],[
+      [.176,.255,.255,0,0,0x1d1b20],[.179,.26,.26],[.182,.257,.257,0,0,0x232127],[.187,.116,.123],
+      [.196,.101,.111],[.25,.093,.101],[.3,.087,.093],[.306,.083,.088],[.307,.03,.03]
+    ],40)
+    for(const s of [-1,1]){
+      h.line(0x1a191d,[s*.098,.186,.03],[s*.092,.075,.052],.0035)
+      h.line(0x1a191d,[s*.092,.075,.052],[s*.047,.004,.082],.0035)
+      h.line(0x1a191d,[s*.047,.004,.082],[s*.012,-.115,.108],.0045)
     }
   } else if(hat) {
     h.loft(0xb68c53,[0,0,0],[
@@ -1340,23 +1464,30 @@ function sculptedHead(style) {
         }
         h.oval(0x8d1828,x,y,z+.006,.006,.008,.006)
       }
+    } else if(style.loose) {
+      // From behind one temple round the nape to the other, down to the ribs.
+      grid(44,14,(t,r)=>{
+        const a=(t-.5)*4.1,lock=sin(23*t+3*r)+.5*sin(51*t)
+        const wide=86+34*smooth(r,0,.5)+2.6*lock,deep=92+22*smooth(r,.1,.6)+2.6*lock
+        const fall=300+50*cos(a)+16*sin(17*t)
+        point(wide*sin(a)*(1-.1*r*r),150-22*Math.abs(sin(a))-fall*r,-10-deep*cos(a)*(1-.12*r*r)+26*r*(1-cos(a)),
+          locks.clone().multiplyScalar(.92+.2*lock),[4+t*.9,.3+.7*r])
+      })
     } else {
       grid(30,10,(t,r)=>{
         const a=t*tau, twist=r*tau+2*a
         const lobe=1+.084*sin(5*a+tau*r)
-        const radial=(39+27*cos(twist))*lobe
+        const radial=(32+21*cos(twist))*lobe
         const shade=(.95+.38*sin(5*a+tau*r))*(.8+.2*cos(twist))
-        point(radial*sin(a),knot[1]-7+radial*.85*cos(a),knot[2]-9-31*sin(twist),
+        point(radial*sin(a),knot[1]-5+radial*.82*cos(a),knot[2]-7-25*sin(twist),
           locks.clone().multiplyScalar(shade),[4+t,.3+.7*r])
       })
       const y=knot[1]*.001-.008, z=knot[2]*.001-.03
-      h.line(brass,[-.092,y+.004,z],[.1,y+.024,z+.003],.0035)
-      h.oval(trim,.099,y+.025,z+.003,.0085,.0095,.0095)
+      h.line(brass,[-.064,y+.002,z],[.07,y+.016,z+.002],.003)
+      h.oval(trim,.069,y+.016,z+.002,.007,.0075,.0075)
     }
-  } else if(headband) {
-    h.loft(ivory,[0,0,0],[
-      [.19,.106,.129],[.193,.109,.132],[.224,.106,.126],[.227,.103,.123]
-    ],24)
+  } else if(topknot) {
+    if(headband) linen(184,11)
     // Twist the tied hair into a compact knot with a soft central fold.
     grid(18,8,(t,r)=>{
       const a=t*tau
@@ -1399,6 +1530,12 @@ function sculptedHead(style) {
       if(browAxis>=0) packed[i*4+3]=heads.brow[i*3+browAxis]
       else if(tag[i]===EYE) packed[i*4+3]=paint[i*3]*127/255
     }
+    // How near the cards are to the edge of the forehead, where hair thins out.
+    if(name==='lid' && cut && cut!=='fringe') for(let i=cards;i<cards+locksOf.count;i++){
+      const x=positions[i*3]*1000,y=positions[i*3+1]*1000-150,z=positions[i*3+2]*1000,az=Math.atan2(x,z)
+      const over=Math.atan2(y,Math.hypot(x,z))-skull.hairline(az)
+      packed[i*4+3]=127*(1-smooth(over,-.16,.07))*(1-smooth(Math.abs(az),1.05,1.3))
+    }
     if(name==='jaw') for(const [start,size,root] of jawRoots){
       for(let i=start;i<start+size;i++) for(let k=0;k<3;k++) packed[i*4+k]=source[root*3+k]
     }
@@ -1416,24 +1553,62 @@ function sculptedHead(style) {
       for(let k=0;k<3;k++) normal[a+k]*=l
     }else for(let k=0;k<3;k++) normal[i*3+k]=normal[a+k]
   }
+  // The neck ends on the chest. Turn it towards the chest before it does, so
+  // that no line shows where the two meet.
+  for(let i=0;i<count;i++) if(tag[i]===SKIN){
+    const w=.85*smooth(-shape[i*3+1],50,88),a=i*3
+    if(!w) continue
+    normal[a]*=1-.5*w
+    normal[a+1]=blend(normal[a+1],.5,w)
+    normal[a+2]=blend(normal[a+2],Math.max(.35,normal[a+2]),w)
+    const l=1/Math.hypot(normal[a],normal[a+1],normal[a+2])
+    for(let k=0;k<3;k++) normal[a+k]*=l
+  }
+  // The cards keep the soft normals of the whole head of hair.
+  if(cut) for(let i=0;i<locksOf.count;i++) for(let k=0;k<3;k++) normal[(cards+i)*3+k]=locksOf.normal[i*4+k]/127
   const detailedCount=indices.length
   for(const i of heads.coarse) indices.push(i)
+  for(const i of distant) indices.push(i)
+  // Knots, hats and bands are part of the silhouette at any distance.
+  indices.push(...indices.slice(dressed,detailedCount))
   geometry.setIndex(indices)
   return {geometry,likeness,detailedCount,fineCount,coarseCount:indices.length-fineCount}
 }
 
-function portrait(style,parent,material,seed,activity,cache,neckRest){
+// The distant body of somebody is often cut right after the near one, and only
+// reads the head: it needs no second.
+const recentHeads=new Map()
+function portrait(style,parent,material,seed,activity,cache,neckRest,unseen){
   // Reuse a portrait only from the preceding load. Each living head owns
   // its draw range, including if two actors happen to have the same seed.
   const role=style.role
   const key=['head',role,seed,activity].join()
-  const shape=cache?.previous?.get(key)??(style.sculpted?sculptedHead(style):headShape(style))
+  const shape=unseen?{geometry:new THREE.BufferGeometry(),likeness:0,detailedCount:0,fineCount:0,coarseCount:0}:
+    cache?.previous?.get(key)??(cache===farCache?recentHeads.get(key):null)??(style.sculpted?sculptedHead(style):headShape(style))
   cache?.previous?.delete(key)
-  cache?.parts.set(key,shape)
-  const {geometry,likeness,detailedCount,fineCount,coarseCount}=shape
-  material.userData.face=likeness
-  geometry.setDrawRange(0,detailedCount)
-  const mesh=new THREE.Mesh(geometry,material)
+  if(cache!==farCache){
+    cache?.parts.set(key,shape)
+    recentHeads.set(key,shape)
+    if(recentHeads.size>12) recentHeads.delete(recentHeads.keys().next().value)
+  }else recentHeads.delete(key)
+  material.userData.face=shape.likeness
+  let worn=shape
+  const mesh=new THREE.Mesh(shape.geometry,material)
+  mesh.userData.wear=next=>{
+    worn=next
+    mesh.geometry=next.geometry
+    mesh.geometry.setDrawRange(0,next.detailedCount)
+    mesh.userData.coarse=[next.fineCount,next.coarseCount]
+  }
+  mesh.userData.wear(shape)
+  // He takes his hat off indoors. Both heads are there from the start.
+  if(role==='father' && style.hat && style.sculpted && !unseen && cache!==farCache){
+    const without=key+',bare'
+    const bare=cache?.previous?.get(without)??sculptedHead({...style,hat:false,topknot:true})
+    cache?.previous?.delete(without)
+    cache?.parts.set(without,bare)
+    mesh.userData.hats=[shape,bare]
+  }
   const rest=v(0,style.armed||role==='friend' ? .568 : .554,.014)
   const upright=new THREE.Quaternion(), settled=new THREE.Matrix4()
   mesh.onBeforeRender=(renderer,scene,camera)=>{
@@ -1446,8 +1621,8 @@ function portrait(style,parent,material,seed,activity,cache,neckRest){
     const depth=camera.isPerspectiveCamera ?
       Math.abs(world[12]*view[2]+world[13]*view[6]+world[14]*view[10]+view[14]) : 1
     const projectedHeight=.115*style.height*camera.projectionMatrix.elements[5]
-    if(projectedHeight<.052*depth) geometry.setDrawRange(fineCount,coarseCount)
-    else geometry.setDrawRange(0,detailedCount)
+    if(projectedHeight<.052*depth) worn.geometry.setDrawRange(worn.fineCount,worn.coarseCount)
+    else worn.geometry.setDrawRange(0,worn.detailedCount)
   }
   mesh.name='Head'
   mesh.castShadow=mesh.receiveShadow=true
@@ -1485,26 +1660,26 @@ function coatSurface(rings){
   }
 }
 
-function uniform(b,style,surface){
+function uniform(b,style,surface,outfit){
   const {coat,trim,role}=style
   const shadow=new THREE.Color(coat).multiplyScalar(.54)
   const facing=new THREE.Color(coat).multiplyScalar(1.07)
   const welt=new THREE.Color(trim).multiplyScalar(.68)
   // Stiffened stand collar with a turned edge, narrow facing and front join.
-  b.loft(coat,[0,0,0],[
+  if(!outfit) b.loft(coat,[0,0,0],[
     [.477,.124,.107],[.496,.113,.098],[.519,.101,.088],
     [.541,.09,.079,0,0,shadow],[.545,.088,.078],[.547,.072,.065]
   ],16)
-  b.loft(trim,[0,0,0],[
+  if(!outfit) b.loft(trim,[0,0,0],[
     [.497,.114,.101,0,0,welt],[.501,.114,.101],[.53,.098,.088],
     [.534,.097,.086,0,0,welt],[.536,.095,.085]
   ],16)
-  b.binding(welt,[[0,.536,.086],[0,.518,.096],[0,.497,.101]],.008)
-  b.binding(facing,[[.002,.496,.11],[.002,.478,.009],[.002,.459,.006],[.001,.419,.004],[0,.371,.005],
+  if(!outfit) b.binding(welt,[[0,.536,.086],[0,.518,.096],[0,.497,.101]],.008)
+  b.binding(facing,[...outfit?[]:[[.002,.496,.11],[.002,.478,.009]],[.002,.459,.006],[.001,.419,.004],[0,.371,.005],
     [0,.33,.004],[0,.293,.004],[.001,.25,.004],[0,.208,.004],[0,.172,.004],
     [0,.13,.004],[0,.079,.004],[0,.025,.004],[0,-.042,.006],[0,-.12,.006]],.036,surface)
   // A narrow centre seam follows the hollow of the back.
-  b.binding(coat,[[0,.504,-.003],[0,.48,-.004],[0,.451,-.004],[0,.42,-.004],
+  b.binding(coat,[...outfit?[]:[[0,.504,-.003],[0,.48,-.004]],[0,.451,-.004],[0,.42,-.004],
     [0,.382,-.004],[0,.345,-.004],[0,.31,-.004],[0,.28,-.004],[0,.25,-.004],
     [0,.2,-.004],[0,.16,-.004],[0,.14,-.004],[0,.118,-.004],[0,.09,-.004],
     [0,.03,-.004],[0,-.044,-.004],[0,-.122,-.004]],.009,surface,true)
@@ -1654,13 +1829,13 @@ function physique(p,{role,young,skirt,phase,guard,grey}){
   }
 }
 
-function clothing(style) {
+function clothing(style,outfit) {
   const { role, skirt, guard, coat, skin, trim, armed, kit } = style
   const b = new Batch()
   const nape=(style.sculpted?skinTone(skin):new THREE.Color(skin).lerp(new THREE.Color(0xd59f86),.36)).multiplyScalar(.88)
   const throat=skirt||style.young?.93:1
   b.skinStart=0
-  b.loft(nape,[0,0,0],style.sculpted?[
+  if(!outfit) b.loft(nape,[0,0,0],style.sculpted?[
     // Above the collar this only backs the neck of the sculpted head.
     [.472,.103,.083],[.49,.084,.068,0,-.006],[.51,.062,.05,0,-.01],[.55,.048,.043,0,-.004],
     [.568,.046,.045,0,.004],[.582,.044,.043,0,.006],[.623,.042,.041,0,.014],[.65,.038,.037,0,.02]
@@ -1681,7 +1856,8 @@ function clothing(style) {
   const hem = skirt ? .218 : -.128
   const seam=new THREE.Color(coat).multiplyScalar(.68)
   if(role==='mentor') b.finish=finish.wool
-  const rings=b.loft(coat, [0,0,0], [
+  const breadth=style.young?.81:skirt?.825:role==='mentor'?.905:role==='lee'?.85:.877
+  const rings=!outfit && b.loft(coat, [0,0,0], [
     ...style.tunic?coatRings(style,hem):skirt?[[hem,.228,.184,0,0,seam],[.225,.228,.185],[.247,.218,.173],[.265,.202,.154]]:
       [[hem,.254,.18,0,0,seam],[hem+.008,.254,.182],[hem+.022,.249,.174],
        [-.075,.237,.168],[-.04,.226,.165],[.026,.209,.151],[.093,.191,.138],[.118,.195,.139],
@@ -1691,12 +1867,14 @@ function clothing(style) {
     [.493,.183,.111,0,-.01],[.506,.142,.098,0,-.008],[.519,.105,.083],[.526,.077,.073]
   ],style.tunic?40:guard?28:32,null,0,'coat')
   b.finish=finish.cotton
-  const surface=coatSurface(rings)
+  // Laid out in the wider space that the tailoring below is drawn in.
+  const worn=outfit&&clothSurface(outfit)
+  const surface=worn?(x,y,back)=>worn(x*breadth,y,back)/.91:coatSurface(rings)
   if (guard) {
-    uniform(b,style,surface)
+    uniform(b,style,surface,outfit)
   } else if(style.tunic) {
     tailored(b,style,surface)
-  } else {
+  } else if(!outfit) {
     // White dongjeong along the crossing edges of the jeogori.
     const edge = role === 'prisoner' ? trim : ivory
     const scarf=armed||role==='friend'
@@ -1741,8 +1919,9 @@ function clothing(style) {
     const strap = kit?.strap ?? (role === 'friend' ? trim : leather)
     // Continue the strap over the shoulder and around the back to the bag.
     const top=guard ? .517 : .506
-    const route=[[.149,top,0,.052,-.29],[.149,top-.005,.038,.052,-.28],[.148,top-.012,.062,.052,-.19],[.146,.492,.081],
-      [.144,.48,.102],[.136,.457,.119],[.12,.425,.02],
+    const route=[...worn?[[.154,.529,0,.046,-.29],[.154,.525,.03,.046,-.28],[.153,.517,.055,.048,-.19],[.15,.504,.077],
+      [.143,.485,.094],[.136,.457,.107]]:[[.149,top,0,.052,-.29],[.149,top-.005,.038,.052,-.28],[.148,top-.012,.062,.052,-.19],[.146,.492,.081],
+      [.144,.48,.102],[.136,.457,.119]],[.12,.425,.02],
       [.094,.387,.025],[.066,.35,.029],[.038,.304,.021],[.004,.25,.021],
       [-.026,.204,.014],[-.061,.154,.012],[-.093,.123,.028],[-.127,.094,.039],
       [-.157,.076,.037],[-.187,.06,.022],[-.219,.041,.015]]
@@ -1761,7 +1940,7 @@ function clothing(style) {
     b.binding(webbing,route,width,wrap)
     b.binding(webbing,route.map(([x,y,z,width,slope])=>{
       let depth=z
-      if(y>.44) depth+=.018*smooth(top-y,0,.036)
+      if(y>.44) depth=worn?z&&.007-surface(x,y,true):depth+.018*smooth(top-y,0,.036)
       else if(y>=.135) depth=.013
       return [x,y,-depth,width,slope]
     }),width,wrap,true)
@@ -1788,38 +1967,18 @@ function clothing(style) {
     }
     if(!companion) b.box(brass,-.222,.005,.158,.024,.019,.007)
     bagEnd=b.positions.length/3
-    if (armed && !style.tunic) {
+    if (armed && !style.tunic && !outfit) {
       b.loft(leather,[0,0,0],[[.038,.219,.16],[.044,.222,.162],[.098,.215,.159],[.104,.212,.155]],20)
       b.box(brass,0,.073,.17,.067,.046,.013)
       b.box(leather,0,.073,.179,.053,.033,.01)
     }
     if(kit) fieldKit(b,style,surface)
-    if (!guard && !style.tunic) {
-      b.loft(trim,[0,.513,0],[
-        [-.06,.112,.128],[-.054,.133,.145],[-.041,.14,.15],[-.033,.134,.143],
-        [-.023,.143,.141],[-.012,.137,.132],[-.007,.128,.125],[.007,.127,.118],
-        [.024,.108,.101],[.033,.088,.084]
-      ],24,null,.009,'coat')
-      if(kit?.roll){
-        // A doubled fold, with both ends wound back into the neckcloth.
-        const shadow=new THREE.Color(trim).multiplyScalar(.62)
-        b.binding(shadow,[[-.121,.517,.094],[-.078,.489,.167],[-.012,.473,.18],
-          [.052,.486,.168],[.099,.528,.104]],.045)
-        b.binding(trim,[[-.121,.52,.098],[-.078,.497,.17],[-.012,.482,.185],
-          [.052,.495,.172],[.099,.531,.108]],.042)
-      }else if(kit?.pack){
-        // Tuck the loose end beneath the second strap.
-        b.binding(trim,[[-.032,.51,.156],[-.054,.47,.185],[-.086,.443,.175],
-          [-.108,.42,.146],[-.139,.389,.115]],.058)
-      }else{
-        b.binding(trim,[[-.032,.51,.156],[-.056,.471,.186],[-.075,.446,.176],
-          [-.084,.411,.161],[-.103,.378,.151],[-.122,.344,.144],[-.126,.308,.136]],.063)
-      }
-    }
+    if (!guard && !style.tunic) neckcloth(b,trim,(x,y,z)=>v(x/breadth,y,z/.91),(x,y,back)=>surface(x/breadth,y,back)*.91,!!kit?.roll)
   }
   b.drape=new Uint8Array(b.positions.length/3)
   // The collar anchors the neck as the chin lifts or drops to the stock.
   b.drape.fill(3,b.skinStart,b.skinEnd)
+  if(b.wound) b.drape.fill(6,...b.wound)
   if(bagEnd){
     b.drape.fill(4,bagStart,bagEnd)
     b.drape.fill(5,strapStart,bagStart)
@@ -1832,15 +1991,118 @@ function clothing(style) {
   }
   // Tailor the entire jacket, including its sewn-on details, while
   // leaving the reach solver and handheld props in metre units.
-  const breadth=style.young?.81:skirt?.825:role==='mentor'?.905:role==='lee'?.85:.877
   const point=v()
   for(let i=0;i<b.positions.length;i+=3){
-    physique(point.fromArray(b.positions,i),style)
+    point.fromArray(b.positions,i)
+    if(!outfit) physique(point,style)
     b.positions[i]=point.x*breadth
     b.positions[i+1]=point.y
     b.positions[i+2]=point.z*.91
   }
   return b
+}
+
+// A square of cotton, folded over and wound round the neck twice. Every 22.5
+// degrees from the throat to the nape: radius and height of the edges, in mm.
+const WOUND=[
+  // The outer turn lies on the shoulders and hides the foot of the inner one.
+  {low:[[93,468],[99,487],[105,515],[103,536],[97,543],[94,530],[91,503],[88,487],[86,479]],
+    high:[[69,521],[72,526],[74,538],[75,555],[74,567],[72,568],[70,564],[68,558],[67,555]],rows:9,bulge:.006,tilt:.005,folds:2.4,lag:0},
+  {low:[[64,508],[67,512],[69,524],[70,541],[69,553],[67,554],[64,550],[62,544],[61,541]],
+    high:[[59,533],[62,537],[66,546],[66,565],[64,581],[61,587],[58,587],[56,584],[55,581]],rows:6,bulge:.003,tilt:-.004,folds:1.5,lag:2.1}
+]
+function neckcloth(b,dye,place,surface,tucked){
+  const sides=32,start=b.positions.length/3
+  const edge=(list,angle)=>{
+    const at=Math.abs(angle>PI?tau-angle:angle)/PI*8,i=Math.min(7,Math.floor(at)),t=smooth(at-i,0,1)*.4+(at-i)*.6
+    return [0,1].map(k=>(list[i][k]*(1-t)+list[i+1][k]*t)/1000)
+  }
+  const strip=(grid,close)=>{
+    for(let j=1;j<grid.length;j++) for(let i=0;i<grid[j].length-(close?0:1);i++){
+      const n=(i+1)%grid[j].length
+      b.triangle(grid[j-1][i],grid[j-1][n],grid[j][i],dye)
+      b.triangle(grid[j-1][n],grid[j][n],grid[j][i],dye)
+    }
+  }
+  for(const {low,high,rows,bulge,tilt,folds,lag} of WOUND){
+    const grid=[],columns=Array.from({length:sides},(_,i)=>{
+      // The folds run round with the cloth and cross it at a slant. Rows move
+      // onto the valleys, which would fall between them otherwise.
+      const angle=tau*i/sides,run=angle/PI+.14*sin(angle+.7+lag)+.06*sin(2*angle+1.9*lag+.4)+lag
+      const across=Array.from({length:rows+1},(_,j)=>j/rows)
+      for(let k=Math.ceil(run+.07*folds);k<run+.93*folds;k++){
+        const u=(k-run)/folds
+        across[THREE.MathUtils.clamp(Math.round(u*rows),1,rows-1)]=u
+      }
+      return {angle,run,across}
+    })
+    // One row more at either edge turns the hem in and gives it a thickness.
+    for(let j=-1;j<=rows+1;j++){
+      const hem=j<0||j>rows
+      grid.push(columns.map(({angle,run,across})=>{
+        const u=across[THREE.MathUtils.clamp(j,0,rows)],[r0,y0]=edge(low,angle),[r1,y1]=edge(high,angle)
+        const valley=(1-Math.abs(sin(PI*(run+u*folds))))**1.4
+        const slack=.8+.2*sin(3*angle+lag+4*u)
+        const inside=hem?.0055:0
+        const radius=r0+(r1-r0)*u+bulge*sin(PI*u)-.0088*valley*slack*sin(PI*(.12+.76*u))-inside
+        const y=y0+(y1-y0)*u+tilt*sin(angle)+.0022*sin(7*angle+lag)*(1-u)+(hem?j<0?.004:-.005:0)
+        const corner=place(radius*sin(angle),y,radius*cos(angle))
+        corner.shade=(1.06-.78*valley*slack)*(hem?.38:1)
+        // The inner turn is dark where it comes out from under the outer one.
+        if(lag) corner.shade*=.35+.65*smooth(u,.42,.8)
+        else corner.shade*=.72+.28*smooth(u,0,.25)
+        return corner
+      }))
+    }
+    strip(grid,true)
+  }
+  b.wound=[start,b.positions.length/3]
+  // The corner of the square on the back, under the turns.
+  const point=[]
+  for(let j=0;j<=6;j++){
+    const t=j/6,y=.5-.1*t,half=.057*(1-t)**.85+.003
+    point.push(Array.from({length:9},(_,i)=>{
+      const u=i/4-1,x=.008*t+u*half
+      const ripple=cos(9*u+2.4*t+.6)*(1-.7*t)
+      const corner=place(x,y+.007*u*u*t,surface(x,y,true)-.0065-.0028*ripple)
+      corner.shade=(.8+.2*ripple)*(Math.abs(u)>.99||j===6?.66:1)*(.5+.5*smooth(t,.08,.3))
+      return corner
+    }))
+  }
+  strip(point)
+  const front=(x,y,out)=>place(x,y,Math.max(surface(x,y),.088-.35*(.484-y))+out)
+  // Flat ends: thin at the knot, spread and cut on the slant below it.
+  const end=(x0,y0,x1,y1,wide,sway)=>{
+    const rows=[]
+    for(let j=0;j<=5;j++){
+      const t=j/5,half=(.007+(wide-.007)*smooth(t,0,.75))
+      rows.push(Array.from({length:5},(_,i)=>{
+        const u=1-i/2,x=x0+(x1-x0)*t+sway*sin(PI*t)+u*half
+        const y=y0+(y1-y0)*t+(t>.9?.016*u:0)
+        const crease=cos(4.4*u+1.2*t+sway*90)
+        const corner=front(x,y,.012+.0032*crease*(1-.4*t))
+        corner.shade=(.76+.24*crease)*(Math.abs(u)===1||j===5?.7:1)*(.55+.45*smooth(t,0,.25))
+        return corner
+      }))
+    }
+    strip(rows)
+  }
+  if(tucked) end(.03,.512,-.052,.474,.014,.004)
+  else{
+    end(.004,.484,-.02,.386,.02,-.007)
+    end(.012,.484,.024,.412,.017,.005)
+    // The knot: one turn of the cloth over both ends.
+    const knot=[]
+    for(let j=0;j<=4;j++) knot.push(Array.from({length:8},(_,i)=>{
+      const t=j/4,angle=tau*i/8,swell=Math.sqrt(Math.max(.002,1-(2*t-1)**2))
+      const crease=1-.16*(i%2)
+      const corner=front(.008+(.5-t)*.036,.486,.0065+.0115*swell*crease*cos(angle))
+      corner.y+=.0155*swell*crease*sin(angle)+.006*(.5-t)
+      corner.shade=(i%2?.6:1)*(.62+.38*swell)*(.8+.2*sin(angle))
+      return corner
+    }))
+    strip(knot,true)
+  }
 }
 
 // The waistband stays under the jeogori. Give the knees room to pull
@@ -2300,9 +2562,9 @@ function footPath(limb,phase,stride,run,travel,shift,style,bend,stance,footing){
   const support=Math.min(.595-.186*run,(.735+.082*run)/Math.max(.1,length))
   const lead=cos(tau*phase)*stride
   leg.position.z=(.015+.008*run)*lead
-  leg.position.y=.014*bend+.009*stride*sin(tau*phase)
+  leg.position.y=.014*bend+.009*stride*sin(tau*phase)+(limb.drop||0)
   const hipX=leg.position.x*build
-  const yaw=side*(.105-.062*stride)-(side<0?.32:.075)*stance
+  const yaw=side*(.105-.062*stride+(limb.open||0))-(side<0?.32:.075)*stance
   if(footing){
     // Fast lateral travel becomes a crossover run. Turn the knees and
     // stagger the tracks fore and aft so the swinging boot clears its mate.
@@ -2319,7 +2581,7 @@ function footPath(limb,phase,stride,run,travel,shift,style,bend,stance,footing){
     // direction lags by most of a step on a tight corner.
     const prediction=smooth(air,.25,.78)*.7
     const x=lane+distance*blend(across,footing.across,prediction)
-    const depth=distance*blend(forward,footing.forward,prediction)+side*(.12*stance-.163*footing.heading)
+    const depth=distance*blend(forward,footing.forward,prediction)+side*(.12*stance-.163*footing.heading)+(limb.stagger||0)
     const lift=stride*clearance(air,run)*(1-.34*cross)*(1-.35*guard)
     limb.boot.roll=stride*(forward+lateral*footing.heading)*stepRoll(p,contact,air,run)
     placeFoot(limb.boot,x,depth,yaw+1.04*footing.heading,lift,air,footing)
@@ -2404,13 +2666,15 @@ function gaitPose(limbs,style,cycle,stride,run,travel,shift,seated=0,fall=0,bend
     const rest=blend(.837-bend*.12-crouch,seatedHip,seated)
     for(const limb of limbs){
       const {leg,side}=limb
-      leg.position.y=.014*bend
+      leg.position.y=.014*bend+(limb.drop||0)
       leg.position.z=0
       limb.planted=false
       limb.offsetX=limb.offsetZ=limb.offsetTurn=0
-      limb.dx=limb.dz=limb.pitch=0
-      limb.dy=.075+leg.position.y
-      limb.toeOut=side*.105
+      limb.dx=limb.pitch=0
+      limb.dz=limb.stagger||0
+      // A hip that has been let go bends its knee. The sole stays down.
+      limb.dy=.075+.014*bend
+      limb.toeOut=side*(.105+(limb.open||0))
       stridePose(limb,rest,seated,fall,side*(style.skirt?.012:.028)-shift/.84)
     }
     return rest
@@ -2588,8 +2852,8 @@ function fingers(batch, skin, side, grip) {
 
 // One continuous sleeve per arm. The existing two-point reach solver
 // drives the shoulder and elbow bones independently in torso space.
-function sleeveShape(material,style,side,cache) {
-  const { coat, trim, guard, armed, skin, role }=style
+function sleeveShape(material,style,side,cache,outfit) {
+  const { coat, trim, guard, armed, role }=style,skin=style.ink??style.skin
   const loose=!guard&&!armed
   const striped=role==='sister'
   const piping=new THREE.Color(coat).multiplyScalar(.71)
@@ -2599,9 +2863,10 @@ function sleeveShape(material,style,side,cache) {
   const width=loose?1.09:1
   const drop=loose?.027:.006
   const companion=role==='mentor'||role==='lee'
-  const band=armed&&!guard&&!companion?0xcfc5ae:coat
+  const band=armed&&!guard&&!companion?0xcfc5ae:role==='clerk'&&side>0?0xe9e1cb:coat
   if(role==='mentor') sleeve.finish=finish.wool
-  sleeve.loft(coat,[0,0,0],[
+  // The sewn sleeve ends at the wrist. Only the hand is left to add.
+  if(!outfit) sleeve.loft(coat,[0,0,0],[
     [-.555,.046,.049],[-.528,.05,.054],[-.517,.054,.057,0,-.004],
     [-.507,.058,.062*width,0,-drop*.4,striped?brass:coat],
     [-.482,.06,.068*width,0,-drop*.7,striped?carmine:coat],
@@ -2620,7 +2885,7 @@ function sleeveShape(material,style,side,cache) {
     [.049,.025,.039,-side*.059,-.009],[.054,.012,.023,-side*.073,-.01]
   ],guard?14:16,null,0,'arm')
   const cuff=guard?trim:companion?new THREE.Color(coat).multiplyScalar(1.13):style.tunic?coat:ivory
-  sleeve.loft(cuff,[0,-.31,0],[
+  if(!outfit) sleeve.loft(cuff,[0,-.31,0],[
     [-.258,.036,.04],[-.257,.047,.05],[-.253,.048,.051],
     [-.226,.054,.058,0,0,piping],[-.223,.055,.059],[-.218,.054,.057]
   ],12)
@@ -2632,11 +2897,11 @@ function sleeveShape(material,style,side,cache) {
     open.skinStart=0
     fingers(open,skin,side,0)
     fingers(closed,skin,side,1)
-    for(let i=1;i<open.positions.length;i+=3) open.positions[i]-=.31
+    for(let i=1;i<open.positions.length;i+=3) open.positions[i]-=ARM
     return {rest:open.geometry(material,'Sleeve'),grip:closed.geometry(material,'Cuff')}
   })
   sleeve.finish=finish.cotton
-  if(companion) sleeve.loft(0xcbbd9f,[0,-.31,0],[[-.268,.037,.041],[-.267,.043,.046],[-.25,.045,.048]],12)
+  if(companion&&!outfit) sleeve.loft(0xcbbd9f,[0,-.31,0],[[-.268,.037,.041],[-.267,.043,.046],[-.25,.045,.048]],12)
   if(role==='lee'||style.skirt||style.young) for(let i=0;i<sleeve.positions.length;i+=3){
     // Narrower shoulders under his close tunic, and for women and children.
     const slim=1-(style.young?.2:style.skirt?.14:.1)*smooth(-sleeve.positions[i+1],-.02,.06)
@@ -2649,7 +2914,7 @@ function sleeveShape(material,style,side,cache) {
     sleeve.positions[i]-=.017*smooth(sleeve.positions[i],-.05,.05)
   const fabric=sleeve.geometry(material,'Sleeve')
   const firstFinger=fabric.attributes.position.count
-  const geometry=mergeGeometries([fabric,hand.rest])
+  const geometry=outfit?hand.rest.clone():mergeGeometries([fabric,hand.rest])
   const panel=geometry.attributes.sewing
   if(side<0 && panel){
     for(let i=0;i<panel.count;i++){
@@ -2660,7 +2925,7 @@ function sleeveShape(material,style,side,cache) {
     const target=geometry.attributes[name].clone()
     target.array.set(hand.grip.attributes[name].array,firstFinger*3)
     if(name==='position'){
-      for(let i=firstFinger;i<target.count;i++) target.setY(i,target.getY(i)-.31)
+      for(let i=firstFinger;i<target.count;i++) target.setY(i,target.getY(i)-ARM)
     }
     geometry.morphAttributes[name]=[target]
   }
@@ -2680,22 +2945,23 @@ function sleeveShape(material,style,side,cache) {
   return geometry
 }
 
-function dressArm(torso,material,style,side,cache){
+function dressArm(torso,material,style,side,cache,outfit){
   const {coat,skin,trim,skirt,guard,armed,role}=style
   const upper=new THREE.Object3D(),lower=new THREE.Object3D()
-  upper.position.set(side*(skirt?.157:.173),.451,0)
+  if(outfit) upper.position.set(side*SHOULDER[0],SHOULDER[1],0)
+  else upper.position.set(side*(skirt?.157:.173),.451,0)
   upper.name='Shoulder'
   lower.name='Cuff'
   torso.add(upper,lower)
   const striped=role==='sister'
-  const key=['arm',side,coat,skin,guard||striped?trim:0,guard,armed,striped,style.tunic,role==='mentor',style.young,style.skirt].join()
-  const geometry=pattern(cache,key,()=>sleeveShape(material,style,side,cache))
+  const key=['arm',side,coat,skin,guard||striped?trim:0,guard,armed,striped,style.tunic,role==='mentor',style.young,style.skirt,!!outfit].join()
+  const geometry=pattern(cache,key,()=>sleeveShape(material,style,side,cache,outfit))
   const arm=attach(torso,material,'Sleeve',geometry)
   arm.position.copy(upper.position)
   // Both joints are in torso space. Pass just their local transforms,
   // avoiding a bone texture upload for each arm on every frame.
   const shoulder=new THREE.Matrix4(),forearm=new THREE.Matrix4()
-  const pivot=new THREE.Matrix4().makeTranslation(0,.31,0)
+  const pivot=new THREE.Matrix4().makeTranslation(0,ARM,0)
   const offset=new THREE.Vector3()
   function poseSleeve(){
     shoulder.makeRotationFromQuaternion(upper.quaternion)
@@ -2728,11 +2994,11 @@ function dressArm(torso,material,style,side,cache){
 // have the same length, so the elbow lies in the hand's bisector plane.
 function reach(upper, lower, target, side, mix, direction, bend, rotation, flare=.64, elbowY=-1, elbowZ=elbowY>0?-.82:-.23) {
   direction.subVectors(target, upper.position)
-  const distance = Math.min(.618, direction.length())
+  const distance = Math.min(ARM*1.9935, direction.length())
   direction.normalize()
   bend.set(side * flare, elbowY, elbowZ)
   bend.addScaledVector(direction, -bend.dot(direction)).normalize()
-  bend.multiplyScalar(Math.sqrt(.31 ** 2 - distance ** 2 / 4))
+  bend.multiplyScalar(Math.sqrt(ARM ** 2 - distance ** 2 / 4))
   direction.multiplyScalar(distance / 2)
   rotation.setFromUnitVectors(downAxis, direction.add(bend).normalize())
   upper.quaternion.slerp(rotation, mix)
@@ -2785,6 +3051,23 @@ function distantLegs(root,material,style){
   }
 }
 
+function pairOfArms(root,chest,geometry,material){
+  const mesh=new THREE.InstancedMesh(geometry,material,2)
+  mesh.name='Arms'
+  mesh.castShadow=mesh.receiveShadow=true
+  // White, so that it shares the program of the legs.
+  for(let i=0;i<2;i++) mesh.setColorAt(i,new THREE.Color(1,1,1))
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  mesh.boundingSphere=new THREE.Sphere(v(0,1.2,.1),1)
+  chest.add(mesh)
+  const dispose=root.userData.dispose
+  root.userData.dispose=()=>{
+    mesh.dispose()
+    dispose()
+  }
+  return mesh
+}
+
 // The close cloth is darkened by its weave and baked folds. Match that
 // average on the plain distant panels so the swap keeps each man's tone.
 function distantDyes({coat,tunic,kit,role}){
@@ -2835,7 +3118,7 @@ function distantBody(style){
     body.line(0x6a4d33,[-.17,.95,.125],[.12,1.31,.09],.017,.017,4)
     body.line(0x6a4d33,[-.17,.95,-.12],[.12,1.31,-.1],.017,.017,4)
   }
-  if(guard && style.armed){
+  if(guard && (style.armed || role==='clerk')){
     body.loft(coat,[0,0,0],[[1.58,.117,.134],[1.673,.127,.138]],10)
     body.box(trim,0,1.599,.117,.21,.036,.064)
     body.box(0x332622,0,1.575,.16,.19,.021,.085)
@@ -2852,13 +3135,19 @@ function distantBody(style){
   return body
 }
 
-export function distantActor(role,seed,activity){
+// People past the reach of a close look, on the same rig as everybody else.
+export function distantActor(role,seed,activity,grain,stain,dampness){
+  return figures?actor(role,seed,activity,grain,stain,dampness,farCache,true):silhouette(role,seed,activity)
+}
+export function silhouette(role,seed,activity){
   const {root,material,variant}=rig(role)
-  const style=wardrobe(role,seed)
+  const style=wardrobe(role,seed,activity)
+  if(activity==='elder') aged(style)
   const {height,build,skin,phase}=style
   const {coat,band}=distantDyes(style)
   root.userData.strideProfile=gaitProfile(style)
-  const poseLegs=distantLegs(root,variant(),style)
+  const joined=variant()
+  const poseLegs=distantLegs(root,joined,style)
   root.scale.set(height*build,height,height)
   const chest=distantBody(style).mesh(root,material,'Silhouette')
   let rifle
@@ -2879,15 +3168,24 @@ export function distantActor(role,seed,activity){
   const {basket,dishes,hoe}=workTools(style,seed,activity,chest,material,true)
   const tool=basket||dishes||hoe
   const direction=v(0,0,0),upright=new THREE.Quaternion()
+  // Only a clerk's sleeves differ, by his armband. Everybody else draws both
+  // arms at once, which in a full street is a hundred draws.
+  const paired=role!=='clerk'
+  let arms
   const limbs=[-1,1].map(side=>{
     const arm=new Batch()
     arm.loft(coat,[0,0,0],[
       [-.557,.052,.054,0,0,style.tunic?coat:ivory],[-.518,.059,.066],[-.288,.069,.077,0,-.03],
-      [-.204,.073,.082],[-.1,.078,.083,0,0,style.armed&&!style.guard?band:coat],
-      [-.054,.073,.082],[.041,.05,.058,-side*.028]
+      [-.204,.073,.082],[-.1,.078,.083,0,0,style.armed&&!style.guard?band:role==='clerk'&&side>0?0xe9e1cb:coat],
+      [-.054,.073,.082],paired?[.041,.036,.05]:[.041,.05,.058,-side*.028]
     ],7)
     arm.oval(skin,0,-.591,0,.038,.072,.044,6)
-    const sleeve=arm.mesh(chest,material,'Arm',side*.181,1.28,0)
+    const sleeve=paired?new THREE.Object3D():arm.mesh(chest,material,'Arm',side*.181,1.28,0)
+    if(paired){
+      sleeve.position.set(side*.181,1.28,0)
+      chest.add(sleeve)
+      arms??=pairOfArms(root,chest,arm.geometry(joined,'Arms'),joined)
+    }
     const leg=new THREE.Object3D(),shin=new THREE.Object3D(),foot=new THREE.Object3D()
     leg.position.x=side*.089
     shin.position.y=-.41
@@ -2897,6 +3195,8 @@ export function distantActor(role,seed,activity){
   let standingHeight,previousTime
   const motion=bodyMotion(phase)
   root.userData.flagHand=limbs[1].sleeve
+  root.userData.back=chest
+  root.userData.distant=true
   root.userData.pose=({time,pace,gait,walk=0,down=0,wave=0,aim=0,riflePitch=0,rifleYaw=0,fire=0,working=false,carryingFlag=false,lookYaw=0,call=0,speaking=false,fear=0,duck=0})=>{
     const cycle=pace??(time*7.6+phase)
     const step=sin(cycle)*walk*(1-down)
@@ -2971,6 +3271,13 @@ export function distantActor(role,seed,activity){
       sleeve.rotation.x+=.068*breath-.52*reach-.36*fear
       if(side>0) sleeve.rotation.x-=call*2.01+Number(speaking)*(.73+.31*sin(time*4+phase))
       if(carryingFlag && side>0) sleeve.rotation.set(-1.43-wave*.94,0,.26)
+    }
+    if(arms){
+      limbs.forEach(({sleeve},i)=>{
+        sleeve.updateMatrix()
+        arms.setMatrixAt(i,sleeve.matrix)
+      })
+      arms.instanceMatrix.needsUpdate=true
     }
   }
   return root
@@ -3504,8 +3811,11 @@ function combatFall({root,body,torso,head,limbs,prop,rounds,style,impact,gait,fi
       limb.toeOut=toe-outward
       stridePose(limb,hip.y,0,0)
       leg.quaternion.premultiply(rotation.setFromAxisAngle(up,outward))
-      leg.morphTargetInfluences[0]=sin(shin.rotation.x)
-      leg.morphTargetInfluences[1]=1-cos(shin.rotation.x)
+      // Sewn trousers follow the joints by themselves.
+      if(leg.morphTargetInfluences){
+        leg.morphTargetInfluences[0]=sin(shin.rotation.x)
+        leg.morphTargetInfluences[1]=1-cos(shin.rotation.x)
+      }
       hemSwing.setComponent(side<0?0:1,sin(torso.rotation.x-leg.rotation.x))
 
       // Release the support hand first and settle the elbows before the
@@ -3518,7 +3828,7 @@ function combatFall({root,body,torso,head,limbs,prop,rounds,style,impact,gait,fi
       support(upper,.072)
       rotation.setFromEuler(angles.set(.155,side*.39,side*(1.08+.68*delay),'XYZ'))
       lower.quaternion.copy(joint.cuff).slerp(rotation,wrist)
-      lower.position.copy(downAxis).multiplyScalar(.31).applyQuaternion(upper.quaternion).add(upper.position)
+      lower.position.copy(downAxis).multiplyScalar(ARM).applyQuaternion(upper.quaternion).add(upper.position)
       support(lower,.048)
       arm.morphTargetInfluences[0]=blend(joint.grip,.18+.09*delay,wrist)
       limb.poseSleeve()
@@ -3545,12 +3855,106 @@ function printDeclaration(sheet){
   sheet.add(print)
 }
 
-export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={value:0}, cache) {
-  const style = wardrobe(role, seed)
+// Blood and a linen dressing, in the space of the standing body.
+const woundCloth={
+  declare:`
+    uniform float wound;
+    uniform vec2 origin;
+    uniform vec3 dressing;
+    uniform sampler2D stainMap;
+    uniform bool hasStain;
+    float fleck(vec2 p){
+      vec3 h=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+      h+=dot(h,h.yzx+33.33);
+      return fract((h.x+h.y)*h.z);
+    }
+    float wick(vec2 p){
+      vec2 a=floor(p), b=fract(p);
+      b=b*b*(3.-2.*b);
+      return mix(mix(fleck(a),fleck(a+vec2(1.,0.)),b.x),
+                 mix(fleck(a+vec2(0.,1.)),fleck(a+1.),b.x),b.y);
+    }
+  `,
+  color:`
+    #include <color_fragment>
+    float wet=0.;
+    if(dressing.z>0.){
+      vec2 offset=clothPoint.xy-dressing.xy;
+      float height=offset.y+.125*offset.x+.002*sin(52.*offset.x);
+      float edge=abs(height);
+      if(edge<.057){
+        float thread=wick(clothPoint.xy*350.);
+        float overlap=smoothstep(.003,.008,abs(height+.01));
+        float fold=.85+.07*sin(height*304.+thread)+.14*thread;
+        vec3 linen=vec3(.77,.66,.46)*fold*(.76+.24*overlap);
+        float mask=1.-smoothstep(.046,.052,edge+.003*thread);
+        diffuseColor.rgb=mix(diffuseColor.rgb,linen,dressing.z*mask);
+      }
+    }
+    if(wound>0. && clothPoint.z>.045){
+      vec2 p=clothPoint.xy-origin;
+      float extent=sqrt(wound);
+      float flow=max(0.,-p.y);
+      float capillary=wick(p*vec2(64.,45.));
+      float fibers=wick(p*vec2(327.,183.));
+      float irregular=.038*(capillary-.5)+.018*(fibers-.5);
+      float radius=length(vec2(p.x+.08*flow,p.y*.83+.19*flow))+irregular;
+      float dye=1.-smoothstep(.052*extent,.097*extent,radius);
+      float trail=abs(p.x+.014+.074*flow+.003*sin(flow*88.))+.007*(fibers-.5);
+      float seam=(1.-smoothstep(.003,.015,trail))*(1.-smoothstep(.11,.25,flow/max(.01,wound)));
+      dye=max(dye,seam*step(0.,-p.y)*wound);
+      vec2 atlas=p*vec2(2.32,1.76)+.5;
+      if(hasStain){
+        float art=texture2D(stainMap,atlas).a;
+        dye=max(dye,art*(1.-smoothstep(.06,.16,radius/max(.01,extent))));
+      }
+      vec2 dots=p*95.;
+      vec2 cell=floor(dots);
+      float speck=step(.935,fleck(cell))*(1.-smoothstep(.04,.21,length(fract(dots)-.5)));
+      dye=max(dye,speck*(1.-smoothstep(.06,.15,radius/max(.01,extent))));
+      float strength=smoothstep(0.,.15,wound)*smoothstep(.045,.09,clothPoint.z);
+      wet=dye*strength;
+      vec3 tint=mix(vec3(.27,.013,.009),vec3(.076,.0025,.004),dye);
+      tint*=.71+.34*fibers+.15*capillary;
+      diffuseColor.rgb=mix(diffuseColor.rgb,tint,wet*.97);
+    }
+  `
+}
+
+// Straps, hands and shoes of the people in the distance, by dye.
+const farCache={parts:new Map()}
+// Which part of src/figure.js's cloth a corner of a stiff part is drawn as.
+const readPart=u=>u<-7?{kind:FAR_SKIN,uv:[0,0]}:{kind:TINTED,uv:[0,0]}
+const readHead=tile=>{
+  const {wide,high}=heads,x=tile%wide,y=high-1-Math.floor(tile/wide)
+  return (u,v)=>{
+    if(u<-1) return {kind:FACE,uv:[(Math.max(.03,Math.min(.97,u+3))+x)/wide,(Math.max(.03,Math.min(.97,v))+y)/high]}
+    if(u>15) return {kind:HAIR,uv:[(u-20)/3,v/2]}
+    if(u>1.5 && u<2.5) return {kind:FAR_EYE,uv:[u-1.5,v+.5]}
+    return {kind:TINTED,uv:[0,0],shade:u>1.1&&u<1.5?.04:u>1.04&&u<1.1?.25:1}
+  }
+}
+
+// far: everything on the body is drawn at once (src/afar.js).
+export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={value:0}, cache, far=false) {
+  const style = wardrobe(role, seed, activity)
+  if(activity==='elder') aged(style)
   if(activity==='commander') style.armed=true
   if(activity==='daughter') style.coat=0x446c9b
+  // Ok-bun has been up to the elbows in the printing since spring.
+  if(activity==='printer') Object.assign(style,{coat:0x3d5f86,bottom:0x3c3f49,trim:0x2c2f38,ink:new THREE.Color(style.skin).lerp(new THREE.Color(0x15171f),.72).getHex()})
+  // The grandmother of the soy jar. Older than the war and most of the hills.
+  if(activity==='gran') Object.assign(aged(style),{coat:0xd3c8ae,bottom:0x6d6459,trim:0x6b5a4a,hair:0xb9b2a6,skin:0xc99a78,height:.885,grey:true,portrait:7})
+  // Kang Tae-sik. Everybody in the village knows the glasses.
+  if(role==='official' && seed===121) Object.assign(style,{frames:'round',face:10})
   if(activity==='injured') style.hat=false
   if(activity==='merchant') style.coat=0xdda436
+  // Dressed for the capital: the long white coat, and the horsehair hat of a
+  // married man over it.
+  if(activity==='gat'||activity==='coat'){
+    const dyes=[0xc9c2b0,0xbfb9a7,0xd2cbb8,0xb3ad9e,0xddd6c4]
+    Object.assign(style,{robe:true,hat:activity==='gat',gat:activity==='gat',coat:seed%7===5?0x37393f:dyes[seed%5]})
+  }
   const { young, skirt, phase, armed, height, build } = style
   const { root, material, variant } = rig(role)
   root.userData.strideProfile=gaitProfile(style)
@@ -3595,7 +3999,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         uniform sampler2D panels;
         uniform bool clothReady;
         uniform float dampness;
-      `+shader.fragmentShader.replace('#include <map_fragment>',`
+      `+shader.fragmentShader.replace('#include <lights_physical_pars_fragment>',skinLight).replace('#include <map_fragment>',`
+        besideLamp=bareSkin;
         vec2 foldNormal=vec2(0.);
         float cut=mod(panel.z+.01,8.);
         float surfaceKind=floor(panel.z/8.+.01);
@@ -3677,8 +4082,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   body.scale.set(height * build, height, height)
   root.add(body)
   const {coat,trim,skin:complexion,bottom,guard}=style
-  const jacketKey=['jacket',role,skirt,armed,coat,trim,complexion].join()
-  const cut=pattern(cache,jacketKey,()=>clothing(style).geometry(material,'Jacket'))
+  const outfit=outfitOf(style)
+  const jacketKey=['jacket',role,skirt,armed,coat,trim,complexion,outfit].join()
+  const cut=pattern(cache,jacketKey,()=>clothing(style,outfit).geometry(material,'Jacket'))
   const torso=attach(body,material,'Jacket',cut)
   // Signed local coordinates keep the stain attached to the front of the
   // jacket. The optional artwork contributes detail within the wet edge.
@@ -3686,10 +4092,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   const hemSwing=new THREE.Vector3()
   const bagSwing=v()
   const neckShift=v()
+  const chinPoint=v(0,.555,.1)
   const skirtFrame=new THREE.Quaternion()
   const source=new THREE.Vector2(.037+.027*cos(phase),.317+.026*sin(phase))
   const wrap=new THREE.Vector3(source.x,source.y,0)
-  if(armed) root.userData.woundPoint=()=>torso.localToWorld(v(source.x,source.y,0))
+  const woundUniforms={wound:stain,origin:{value:source},dressing:{value:wrap},stainMap:{value:stainMap??null},hasStain:{value:!!stainMap}}
+  root.userData.woundPoint=()=>torso.localToWorld(v(source.x,source.y,0))
   root.userData.dressingPoint=()=>torso.localToWorld(v(wrap.x,wrap.y,.14))
   {
     // Keep the silhouette in the shadow pass in step with the colour pass.
@@ -3697,12 +4105,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       shader.uniforms.hemSwing={value:hemSwing}
       shader.uniforms.bagSwing={value:bagSwing}
       shader.uniforms.neckShift={value:neckShift}
+      shader.uniforms.chin={value:chinPoint}
       shader.uniforms.skirtFrame={value:skirtFrame}
       shader.vertexShader=`
         varying vec3 clothPoint;
         uniform vec3 hemSwing;
         uniform vec3 bagSwing;
         uniform vec3 neckShift;
+        uniform vec3 chin;
         uniform vec4 skirtFrame;
         attribute float drape;
       `+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -3731,6 +4141,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           transformed=mix(position,waist+loose,smoothstep(.012,.132,-tail.y));
         }else if(drape==3.){
           transformed+=neckShift*smoothstep(.522,.654,position.y);
+        }else if(drape==6.){
+          // Pressed down and out where the jaw comes to rest on it.
+          vec2 away=normalize(position.xz);
+          float press=max(0.,position.y-chin.y+.018-.09*(1.-dot(away,normalize(chin.xz))));
+          transformed.y-=press*.88;
+          transformed.xz+=away*press*.22;
         }else if(drape>=4.){
           // Pin the shoulder and stretch the lower binding with the bag.
           transformed+=bagSwing*(drape==4.?1.:1.-smoothstep(.066,.235,position.y));
@@ -3742,73 +4158,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const jacket=material.clone()
     jacket.onBeforeCompile=shader=>{
       material.onBeforeCompile(shader)
-      shader.uniforms.wound=stain
       drape(shader)
-      shader.uniforms.origin={value:source}
-      shader.uniforms.dressing={value:wrap}
-      shader.uniforms.stainMap={value:stainMap??null}
-      shader.uniforms.hasStain={value:!!stainMap}
+      Object.assign(shader.uniforms,woundUniforms)
       shader.fragmentShader=`
         varying vec3 clothPoint;
-        uniform float wound;
-        uniform vec2 origin;
-        uniform vec3 dressing;
-        uniform sampler2D stainMap;
-        uniform bool hasStain;
-        float fleck(vec2 p){
-          vec3 h=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
-          h+=dot(h,h.yzx+33.33);
-          return fract((h.x+h.y)*h.z);
-        }
-        float wick(vec2 p){
-          vec2 a=floor(p), b=fract(p);
-          b=b*b*(3.-2.*b);
-          return mix(mix(fleck(a),fleck(a+vec2(1.,0.)),b.x),
-                     mix(fleck(a+vec2(0.,1.)),fleck(a+1.),b.x),b.y);
-        }
+        ${woundCloth.declare}
       `+shader.fragmentShader.replace('#include <color_fragment>',`
-        #include <color_fragment>
-        float wet=0.;
-        if(dressing.z>0.){
-          vec2 offset=clothPoint.xy-dressing.xy;
-          float height=offset.y+.125*offset.x+.002*sin(52.*offset.x);
-          float edge=abs(height);
-          if(edge<.057){
-            float thread=wick(clothPoint.xy*350.);
-            float overlap=smoothstep(.003,.008,abs(height+.01));
-            float fold=.85+.07*sin(height*304.+thread)+.14*thread;
-            vec3 linen=vec3(.77,.66,.46)*fold*(.76+.24*overlap);
-            float mask=1.-smoothstep(.046,.052,edge+.003*thread);
-            diffuseColor.rgb=mix(diffuseColor.rgb,linen,dressing.z*mask);
-          }
-        }
-        if(wound>0. && clothPoint.z>.045){
-          vec2 p=clothPoint.xy-origin;
-          float extent=sqrt(wound);
-          float flow=max(0.,-p.y);
-          float capillary=wick(p*vec2(64.,45.));
-          float fibers=wick(p*vec2(327.,183.));
-          float irregular=.038*(capillary-.5)+.018*(fibers-.5);
-          float radius=length(vec2(p.x+.08*flow,p.y*.83+.19*flow))+irregular;
-          float dye=1.-smoothstep(.052*extent,.097*extent,radius);
-          float trail=abs(p.x+.014+.074*flow+.003*sin(flow*88.))+.007*(fibers-.5);
-          float seam=(1.-smoothstep(.003,.015,trail))*(1.-smoothstep(.11,.25,flow/max(.01,wound)));
-          dye=max(dye,seam*step(0.,-p.y)*wound);
-          vec2 atlas=p*vec2(2.32,1.76)+.5;
-          if(hasStain){
-            float art=texture2D(stainMap,atlas).a;
-            dye=max(dye,art*(1.-smoothstep(.06,.16,radius/max(.01,extent))));
-          }
-          vec2 dots=p*95.;
-          vec2 cell=floor(dots);
-          float speck=step(.935,fleck(cell))*(1.-smoothstep(.04,.21,length(fract(dots)-.5)));
-          dye=max(dye,speck*(1.-smoothstep(.06,.15,radius/max(.01,extent))));
-          float strength=smoothstep(0.,.15,wound)*smoothstep(.045,.09,clothPoint.z);
-          wet=dye*strength;
-          vec3 tint=mix(vec3(.27,.013,.009),vec3(.076,.0025,.004),dye);
-          tint*=.71+.34*fibers+.15*capillary;
-          diffuseColor.rgb=mix(diffuseColor.rgb,tint,wet*.97);
-        }
+        ${woundCloth.color}
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,.48,wet*wet);
@@ -3818,7 +4174,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   }
   const lowerGarment=variant()
   let chima
-  if(skirt){
+  if(skirt && !outfit){
     const fabric=pattern(cache,['skirt',bottom,trim].join(),()=>skirtShape(style,lowerGarment))
     chima=attach(body,lowerGarment,'Skirt',fabric,0,.26,0)
   }
@@ -3841,10 +4197,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   }
   const skin=material.clone()
   skin.map=null
+  // Cards of hair are seen from both sides.
+  if(style.sculpted) skin.side=THREE.DoubleSide
   skin.normalMap=null
   skin.roughness=.63
   // UV islands tag the forehead and cheeks
   // (< -1), lashes (.94), waterline (1.05), mouth (1.32), cornea (2) and hair (4).
+  const brim={value:style.hat ? 1 : style.wrap ? 0 : style.guard||['mentor','lee','ally'].includes(role) ? .56 : 0}
   const expression=new THREE.Vector4()
   const articulation=new THREE.Vector4() // lid offset, lip spread, jaw travel, facial asymmetry
   const reaction=new THREE.Vector4() // medial brow, lateral brow, lid lift (mm), cheek tension
@@ -3863,9 +4222,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const tile=skin.userData.face
     shader.uniforms.portraits={value:portraits}
     shader.uniforms.atlasReady=sculptedReady
-    shader.uniforms.brim={value:style.hat ? 1 : style.wrap ? 0 : style.guard||['mentor','lee','ally'].includes(role) ? .56 : 0}
-    shader.uniforms.tile={value:new THREE.Vector2(tile%4,2-Math.floor(tile/4))}
+    shader.uniforms.brim=brim
+    shader.uniforms.tile={value:new THREE.Vector2(tile%heads.wide,heads.high-1-Math.floor(tile/heads.wide))}
+    shader.uniforms.hairs={value:hairTexture()}
+    shader.uniforms.hairsReady=hairReady
     shader.uniforms.whiskers={value:style.whiskers||0}
+    shader.uniforms.parted={value:Number(!!style.skirt)}
     shader.uniforms.neckRest={value:neckRest}
     shader.uniforms.locks={value:new THREE.Color(style.hair)}
     shader.uniforms.stubble={value:style.stubble||0}
@@ -3879,7 +4241,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       uniform float closure;
       uniform mat4 neckRest;
       varying vec2 portraitUV;
-      varying vec3 headPoint;
+      varying vec3 headPoint,combed;
+      varying float thinning;
     `+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       // Deltas are in millimetres. Eating can open the jaw independently
@@ -3910,11 +4273,18 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       if(uv.x < -1.) transformed=mix(transformed,(neckRest*vec4(transformed,1.)).xyz,root);
       portraitUV=uv;
       headPoint=position;
+      // Hair runs down the sides and back over the crown.
+      vec3 flow=mix(vec3(0.,-1.,-.25),vec3(0.,-.1,-1.),smoothstep(.19,.25,position.y));
+      combed=normalMatrix*(flow-normal*dot(flow,normal));
       if(uv.x>1.5 && uv.x<2.5) headPoint.z=lid.w-.55*max(0.,blink);
+      thinning=uv.x>15.?lid.w:0.;
     `)
     shader.fragmentShader=`
       varying vec2 portraitUV;
-      varying vec3 headPoint;
+      varying vec3 headPoint,combed;
+      varying float thinning;
+      uniform sampler2D hairs;
+      uniform bool hairsReady;
       uniform float brim;
       uniform float stubble;
       uniform vec3 locks;
@@ -3924,7 +4294,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       uniform bool atlasReady;
       uniform bool crying;
       uniform vec2 tile;
-      uniform float whiskers;
+      uniform float whiskers,parted;
       uniform vec4 expression;
       float grainAt(vec2 p){
         vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -3936,20 +4306,26 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       // Wrap only the skin's diffuse response. Use Three's incident light
       // after distance falloff and shadowing, including the breakfast lamp.
       float skinCoverage;
-      void shadeFace(const in IncidentLight light, const in vec3 pos,
+      void shadeFace(const in IncidentLight source, const in vec3 pos,
         const in vec3 n, const in vec3 v, const in vec3 coatNormal,
         const in PhysicalMaterial surface, inout ReflectedLight reflected){
-        RE_Direct_Physical(light,pos,n,v,coatNormal,surface,reflected);
+        IncidentLight light=source;
+        float besideLamp=skinCoverage;
+        ${narrowed}
+        // Seen edge on, the highlight of a low sun breaks into single pixels.
+        vec3 m=normalize(n+v*max(0.,.2-dot(n,v)));
+        RE_Direct_Physical(light,pos,m,v,coatNormal,surface,reflected);
         if(skinCoverage>0.){
           float nl=dot(n,light.direction);
-          vec3 spread=vec3(.27,.13,.085);
+          vec3 spread=vec3(.17,.11,.08);
           vec3 wrapped=saturate((nl+spread)/(1.+spread));
           // A little warm transmission on the far cheek, scaled by the
           // actual shadowed light so it falls away under the hat brim.
           float edge=1.-saturate(dot(n,v));
           float through=edge*edge*saturate(-nl);
           vec3 delta=wrapped/(1.+spread*.41)-saturate(nl)
-                    +vec3(.15,.04,.018)*through;
+                    +vec3(.05,.018,.01)*through;
+          delta=min(delta,0.)+max(delta,0.)/(1.+.5*glare);
           reflected.directDiffuse+=skinCoverage*delta*light.color*BRDF_Lambert(surface.diffuseColor);
         }
       }
@@ -3963,7 +4339,24 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       float hairDensity=0.;
       float trail=0.;
       float meniscus=0.;
-      if(portraitUV.x>5.5){
+      bool card=portraitUV.x>15.;
+      if(card){
+        // Tone and coverage of single strands. Past a few metres the edge is
+        // dithered, so that the outline stays soft without blending.
+        vec2 place=(portraitUV-vec2(20.,0.))/vec2(3.,2.);
+        vec4 strand=hairsReady?texture2D(hairs,place,-.5):vec4(.7,.7,.7,1.);
+        float broad=smoothstep(.0008,.004,fwidth(place.x));
+        float cut=mix(.42,.3+.32*grainAt(gl_FragCoord.xy),broad);
+        if(strand.a<cut+.4*(1.-smoothstep(.1,.45,abs(dot(normalize(vNormal),normalize(vViewPosition)))))) discard;
+        if(thinning>.02){
+          // Over the forehead every hair ends somewhere else.
+          float lane=place.x*1700.;
+          float ends=mix(grainAt(vec2(floor(lane),3.)),grainAt(gl_FragCoord.xy),.2+.8*smoothstep(.35,1.1,fwidth(lane)));
+          if(thinning>.06+.94*ends) discard;
+        }
+        hairDensity=mix(strand.g*strand.g*2.,1.,.25+.3*broad);
+        diffuseColor.rgb*=clamp(hairDensity,.25,1.9);
+      }else if(portraitUV.x>5.5){
         // Woven straw spirals over radial ribs. Filter both frequencies as
         // the brim falls below a pixel per strand.
         vec2 disc=portraitUV-vec2(6.,0.);
@@ -3978,6 +4371,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       }else if(portraitUV.x>3.5){
         float t=portraitUV.y;
         bool halo=portraitUV.x>5.;
+        // Seen edge on, thin hair piles up. It should not stand out as a fringe.
+        float grazing=1.-smoothstep(.12,.5,abs(dot(normalize(vNormal),normalize(vViewPosition))));
         float across=halo?(portraitUV.x-5.)/.49:portraitUV.x-4.;
         float u=across+.0011*sin(9.*t+across*375.)+.0016*sin(t*4.+across*40.);
         float width=fwidth(u);
@@ -3987,20 +4382,38 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         float flow=1.-smoothstep(.001,.006,width);
         float wave=sin(365.*u+1.3*sin(179.*u+6.*t))*flow;
         hairDensity=max(.12,1.+fade*(fibers-.5)*1.1+flow*(groups-.5)*.6+.2*wave);
+        // Grey never comes evenly. Dark strands remain visible across a room.
+        float silver=smoothstep(.06,.25,dot(locks,vec3(.333)));
+        float lane=u*58.+.7*sin(t*4.+u*23.),mid=fract(lane);
+        float streak=mix(grainAt(vec2(floor(lane),5.)),grainAt(vec2(floor(lane)+1.,5.)),mid*mid*(3.-2.*mid));
+        hairDensity*=mix(1.,.7+.5*streak,(.2+.6*silver)*(1.-smoothstep(.4,1.6,fwidth(lane))));
         // Single hairs leave the scalp at different heights. Beyond a few
         // metres the same edge resolves to a dither.
-        float coarse=grainAt(vec2(floor(u*620.),7.));
+        float octave=min(620.,exp2(floor(log2(.5/max(width,.00001)))));
+        float coarse=grainAt(vec2(floor(u*octave),7.));
         float reachOut=mix(coarse,mix(coarse,fibers,.6),fade);
-        if(t<.09 && t*11.<reachOut) discard;
-        if(halo && (reachOut<.62+.3*t || fade<.05)) discard;
+        float dots=grainAt(gl_FragCoord.xy);
+        reachOut=mix(mix(reachOut,dots,.3),reachOut,flow);
+        if(t<.06 && t*16.<reachOut) discard;
+        if(t>1.5){
+          // Three layers over a shaved scalp, fewer hairs in each.
+          float layer=floor(t)-2.;
+          vec2 cell=vec2(across*900.*(1.-.7*fract(t)),fract(t)*260.);
+          float dot_=mix(grainAt(floor(cell)),dots,smoothstep(.5,1.4,fwidth(cell.x)));
+          float edge=1.-smoothstep(.0,.16,fract(t));
+          if(dot_<.45+.2*layer+.3*layer*grazing+.5*edge) discard;
+          hairDensity=.9+.25*layer;
+        }
+        // Loose hairs thin out towards the skin.
+        if(halo && reachOut<.12+.86*sqrt(t)+.6*grazing) discard;
         diffuseColor.rgb*=hairDensity*.8;
       }else if(portraitUV.x>1.5){
         vec2 p=(portraitUV-vec2(2.,0.)-sight*.8)/.066;
         p.x*=1.+8.*sight.x*sight.x;
         cornea=p;
         float d=length(p);
-        float blur=clamp(fwidth(d),.036,.52);
-        float limbus=1.-smoothstep(.995-blur,.995+blur,d);
+        float blur=clamp(fwidth(d),.036,.3);
+        float limbus=1.-smoothstep(.98-blur,.98+blur,d);
         float fibers=1.;
         if(blur<.19){
           float a=atan(p.y,p.x);
@@ -4008,17 +4421,21 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           fibers+=spokes*(1.-smoothstep(.04,.19,blur));
         }
         float irisLight=(1.-smoothstep(-1.,.42,p.y))*fibers;
-        vec3 iris=vec3(.036,.018,.009)+vec3(.201,.096,.039)*irisLight;
+        vec3 iris=vec3(.008,.0045,.003)+vec3(.034,.015,.0065)*irisLight;
         iris*=1.-.83*smoothstep(.66,.97,d);
         iris=mix(vec3(.002,.001,.001),iris,smoothstep(.42-blur,.49+blur,d));
         // Lid shadow stays attached to the opening when the iris moves.
-        float lidShadow=(1.-.72*smoothstep(.45,1.05,headPoint.z))*(.72+.28*smoothstep(0.,.3,headPoint.z));
+        float lidShadow=(1.-.66*smoothstep(.42,1.,headPoint.z))*(.72+.28*smoothstep(0.,.3,headPoint.z));
         float corner=smoothstep(1.1,2.4,abs(portraitUV.x-2.)/.066);
-        vec3 sclera=mix(vec3(.58,.535,.485),vec3(.5,.26,.2),corner*corner*.7);
+        vec3 sclera=mix(vec3(.6,.53,.44),vec3(.48,.26,.2),corner*corner*.7);
         diffuseColor.rgb=mix(sclera,iris,limbus)*lidShadow;
       }else if(portraitUV.x>1.1){
-        // Teeth and the lining fall into the shade of the lips.
-        diffuseColor.rgb*=(.1+.75*smoothstep(.05,.5,expression.y))*smoothstep(.055,.095,headPoint.z);
+        // Teeth and the lining fall into the shade of the lips, and the lower
+        // row, which only shows its edge, most of all.
+        bool teeth=portraitUV.x>1.18;
+        // What light gets in has been from gum to gum first, so the shade is red.
+        float inside=(teeth?mix(.3,1.,smoothstep(.054,.059,headPoint.y)):.62)*(.42+.58*smoothstep(.03,.3,expression.y))*smoothstep(.045,.088,headPoint.z);
+        diffuseColor.rgb*=teeth?inside*mix(vec3(1.25,.52,.42),vec3(1.62,1.5,1.3),smoothstep(.2,.6,inside)):inside*vec3(1.75,.82,.78);
       }else if(portraitUV.x>.93 && portraitUV.x<.95){
         // Taper the lash roots along the existing strip. Fade the strands
         // before their spacing falls below a pixel.
@@ -4028,12 +4445,33 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         float reachOut=1.-portraitUV.y*(.75+.35*grainAt(vec2(floor(u),2.)));
         if(portraitUV.y>.3 && strand>mix(reachOut,.55,smoothstep(.3,1.2,pixel))) discard;
       }else if(portraitUV.x< -1. && atlasReady){
-        vec2 face=portraitUV+vec2(3.,0.);
-        vec4 pores=texture2D(portraits,(face+tile)/vec2(4.,3.),-.6);
+        // The end of the neck dissolves into the chest under it.
+        if(headPoint.y< -.078 && grainAt(gl_FragCoord.xy)<smoothstep(-.078,-.104,headPoint.y)) discard;
+        // Keep a tile's edge clear of its neighbours at every mip level.
+        vec2 face=clamp(portraitUV+vec2(3.,0.),.02,.98);
+        vec4 pores=texture2D(portraits,(face+tile)/vec2(${heads.wide}.,${heads.high}.),-.6);
         vec3 albedo=pores.rgb/vec3(.604,.37,.25);
         float bare=pores.a;
+        // The edge of the paint breaks up into short hairs, combed back.
+        float grown=texture2D(portraits,(face+tile)/vec2(${heads.wide}.,${heads.high}.),3.2).a;
+        if(grown<.97 && headPoint.y>.02){
+          float azimuth=atan(headPoint.x,headPoint.z+.02);
+          float strand=grainAt(vec2(floor(azimuth*150.+headPoint.y*90.),floor(headPoint.y*260.)));
+          float width=fwidth(azimuth*150.);
+          strand=mix(strand,.5,smoothstep(.5,1.6,width));
+          bare=min(bare,smoothstep(strand*.62+.16-.12*parted,strand*.62+.42+.16*parted,grown));
+        }
+        // Skin shows where the hair is parted.
+        if(parted>0. && headPoint.y>.18 && headPoint.z>-.03){
+          float seam=abs(headPoint.x+.0007*sin(headPoint.y*210.+headPoint.z*90.));
+          float soft=max(.0009,fwidth(headPoint.x));
+          bare=max(bare,.85*(1.-smoothstep(.0011-.3*soft,.0011+soft,seam))*smoothstep(-.03,.01,headPoint.z)*min(1.,.0016/soft));
+        }
         // Painted scalp takes the dye of the hair above it.
-        diffuseColor.rgb=mix(locks*(.55+.5*albedo.g),diffuseColor.rgb*albedo*vec3(1.1,1.02,.95),bare);
+        // It lies in the shade of that hair where the hair is long.
+        // Grey hair is thin and hardly shades it.
+        float ashen=smoothstep(.06,.25,dot(locks,vec3(.333)));
+        diffuseColor.rgb=mix(locks*(.55+.5*albedo.g)*(1.-.45*parted)*(1.+.75*ashen*parted),diffuseColor.rgb*albedo*vec3(1.06,1.03,.98),bare);
         vec2 mm=headPoint.xy*1000.;
         skinCoverage=bare*smoothstep(.12,.5,albedo.g);
         vec2 nose=(mm-vec2(0.,102.))/vec2(17.,30.);
@@ -4091,7 +4529,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       if(portraitUV.x< -1.) roughnessFactor=mix(mix(.86,.6-.17*gloss,skinCoverage),.24,trail);
       if(dampness>.001){
         if(portraitUV.x>3.5){
-          float straw=step(5.5,portraitUV.x);
+          float straw=card?0.:step(5.5,portraitUV.x);
           diffuseColor.rgb*=1.-dampness*mix(.23,.42,straw);
           roughnessFactor=mix(roughnessFactor,mix(.37,.56,straw),dampness);
         }else if(portraitUV.x< -1.){
@@ -4109,14 +4547,32 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       // its effect as soon as the face spans fewer than ~140 pixels.
       vec2 heightGradient=vec2(dFdx(diffuseColor.g),dFdy(diffuseColor.g));
       float nearSkin=1.-smoothstep(.0015,.006,fwidth(portraitUV.x));
+      if(card) normal=normalize(vNormal);
       if(portraitUV.x< -1.) normal=normalize(normal-vec3(clamp(heightGradient*1.5,-.25,.25)*nearSkin*skinCoverage,0.));
     `).replace('#include <opaque_fragment>',`
       vec3 viewDir=normalize(vViewPosition);
       float rim=pow(saturate(1.-abs(dot(normal,viewDir))),3.);
       if(portraitUV.x < -1.){
         vec3 fill=reflectedLight.indirectDiffuse;
-        outgoingLight+=skinCoverage*fill*(vec3(.16,.12,.1)+rim*vec3(.4,.3,.26));
+        outgoingLight+=skinCoverage*fill*(vec3(.12,.105,.095)+rim*vec3(.13,.115,.105));
         outgoingLight+=meniscus*(vec3(.095,.11,.13)+.65*fill);
+      }else if(portraitUV.x>1.1 && portraitUV.x<1.4){
+        // No sky inside a mouth.
+        outgoingLight=totalDiffuse;
+      }else if(card){
+        // Two highlights along the strands: a sharp cool one off the surface
+        // and a broad one, tinted by the hair, from inside it.
+        vec3 along=normalize(combed+vec3(1e-5));
+        vec3 halfDir=normalize(viewDir+normalize(vec3(-.3,.75,.25)));
+        float shift=.16*(hairDensity-1.)-.06;
+        float a=dot(along,halfDir)+shift,b=a+.17;
+        // Above the forehead the hair points at the eye and has no direction.
+        float open=saturate(dot(normal,halfDir)+.25)*smoothstep(.1,.5,length(combed));
+        vec3 lit=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse;
+        float light=dot(lit,vec3(.33))/max(.004,dot(diffuseColor.rgb,vec3(.33)));
+        outgoingLight*=.72+.28*open;
+        outgoingLight+=open*light*(pow(saturate(1.-a*a),70.)*(.026+.02*dampness)*vec3(.9,.95,1.)
+                      +pow(saturate(1.-b*b),16.)*.6*diffuseColor.rgb)*hairDensity;
       }else if(portraitUV.x>3.5 && portraitUV.x<5.5){
         // Across a combed lock the highlight stretches perpendicular to
         // the strand. The island's U coordinate runs across the hairs.
@@ -4127,28 +4583,31 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         float tangentDot=dot(along,halfDir)+.12*(hairDensity-1.);
         float sheen=pow(saturate(1.-tangentDot*tangentDot),14.)*saturate(dot(normal,halfDir));
         outgoingLight*=.48+.34*hairDensity;
-        outgoingLight+=hairDensity*(sheen*(.019+.018*dampness)+rim*.018)*vec3(.89,.87,.81);
+        // Hair has no light of its own: by the moon it is black.
+        vec3 falls=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)/max(diffuseColor.rgb,vec3(.012));
+        outgoingLight+=hairDensity*(sheen*(.034+.018*dampness)+rim*.012)*min(5.*mix(vec3(dot(falls,vec3(.33))),falls,.45),vec3(1.));
       }else if(portraitUV.x>1.5 && portraitUV.x<2.5){
         vec2 p=cornea+normal.xy*.24-viewDir.xy*.26+sight*2.;
         float pixel=clamp(fwidth(p.x),.012,.75);
-        // A soft sky reflection above the pupil and a small broken
-        // catchlight. Filter it out along with the iris at street scale.
-        vec2 spot=p-vec2(-.32,.23);
-        vec2 glint=spot-vec2(.17,.035);
-        float spec=exp(-dot(spot,spot)/(.018+.32*pixel*pixel))
-                  +.39*exp(-dot(glint,glint)/(.004+.16*pixel*pixel));
+        // One small catchlight, which keeps its energy when a pixel covers
+        // more than the light itself, and hardly any sky: the iris is dark.
+        vec2 spot=p-vec2(-.3,.3);
+        float spread=.018+.32*pixel*pixel;
+        float spec=pow(.018/spread,.7)*exp(-dot(spot,spot)/spread);
+        vec3 lit=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse;
+        float light=clamp(.1+dot(lit,vec3(.33))/max(.002,dot(diffuseColor.rgb,vec3(.33))),0.,1.);
         vec2 sky=(p-vec2(-.12,.39-.28*p.x*p.x))*vec2(1.4,4.4);
         float reflected=exp(-dot(sky,sky));
         float cover=(1.-smoothstep(.74,1.,headPoint.z))*(1.-smoothstep(.3,.8,expression.x));
         float sparkle=spec*(1.-smoothstep(.19,.78,pixel));
-        outgoingLight=mix(outgoingLight,totalDiffuse,.88);
-        outgoingLight+=vec3(.93,.94,1.)*cover*(1.04*sparkle+.045*reflected);
+        outgoingLight=mix(outgoingLight,totalDiffuse,.95);
+        outgoingLight+=vec3(1.,.95,.87)*cover*light*(.95*sparkle+.008*reflected);
         float film=1.-smoothstep(0.,.16,abs(headPoint.z-.06));
-        outgoingLight+=vec3(.085,.078,.074)*film*cover*reflectedLight.indirectDiffuse;
+        outgoingLight+=vec3(.05,.045,.04)*film*cover*reflectedLight.indirectDiffuse;
       }else if(portraitUV.x>1.04 && portraitUV.x<1.06){
         float water=1.-smoothstep(.0,.44,abs(portraitUV.y-.26));
         float gleam=.26+.74*smoothstep(.05,.94,cos(headPoint.x*560.));
-        outgoingLight+=vec3(.104,.096,.09)*water*gleam*(1.-smoothstep(.28,.94,expression.x));
+        outgoingLight+=1.1*reflectedLight.indirectDiffuse*water*gleam*(1.-smoothstep(.28,.94,expression.x));
       }
       if(brim>0. && portraitUV.x<3.){
         float shade=smoothstep(.076,.184,headPoint.y+.023*abs(headPoint.x)/.1);
@@ -4167,7 +4626,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const tile=skin.userData.face
     shader.uniforms.portraits={value:portraits}
     shader.uniforms.atlasReady=atlasReady
-    shader.uniforms.brim={value:style.hat ? 1 : style.wrap ? 0 : style.guard||['mentor','lee','ally'].includes(role) ? .56 : 0}
+    shader.uniforms.brim=brim
     shader.uniforms.tile={value:new THREE.Vector2(tile%4,3-Math.floor(tile/4))}
     shader.uniforms.weave={value:grain??null}
     shader.uniforms.woven={value:!!grain}
@@ -4350,7 +4809,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           fibers+=spokes*(1.-smoothstep(.04,.19,blur));
         }
         float irisLight=(1.-smoothstep(-1.,.42,p.y))*fibers;
-        vec3 iris=vec3(.036,.018,.009)+vec3(.201,.096,.039)*irisLight;
+        vec3 iris=vec3(.013,.007,.004)+vec3(.074,.034,.015)*irisLight;
         iris*=1.-.83*smoothstep(.66,.97,d);
         iris=mix(vec3(.002,.001,.001),iris,smoothstep(.42-blur,.49+blur,d));
         // Lid shadow stays attached to the opening when the iris moves.
@@ -4476,7 +4935,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         float tangentDot=dot(along,halfDir)+.12*(hairDensity-1.);
         float sheen=pow(saturate(1.-tangentDot*tangentDot),14.)*saturate(dot(normal,halfDir));
         outgoingLight*=.48+.34*hairDensity;
-        outgoingLight+=hairDensity*(sheen*(.019+.018*dampness)+rim*.018)*vec3(.89,.87,.81);
+        // Hair has no light of its own: by the moon it is black.
+        vec3 falls=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)/max(diffuseColor.rgb,vec3(.012));
+        outgoingLight+=hairDensity*(sheen*(.034+.018*dampness)+rim*.012)*min(5.*mix(vec3(dot(falls,vec3(.33))),falls,.45),vec3(1.));
       }else if(portraitUV.x>1.5 && portraitUV.x<2.5){
         vec2 p=cornea+normal.xy*.24-viewDir.xy*.26+sight*2.;
         float pixel=clamp(fwidth(p.x),.012,.75);
@@ -4519,28 +4980,71 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       #include <opaque_fragment>
     `)
   }
-  const head=portrait(style,torso,skin,seed,activity,cache,neckRest)
+  const looks=far?[role,seed,activity].join():''
+  const head=portrait(style,torso,skin,seed,activity,cache,neckRest,far&&isKnown(looks))
+  if(neckRest && !far){
+    // The shadow keeps the neck in the collar too, and passes between hairs.
+    const cast=head.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide})
+    cast.customProgramCacheKey=()=>'head'
+    cast.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,{expression:{value:expression},articulation:{value:articulation},neckRest:{value:neckRest},hairs:{value:hairTexture()},hairsReady:hairReady})
+      shader.vertexShader='attribute vec4 jaw,lid; uniform vec4 expression,articulation; uniform mat4 neckRest; varying vec2 hairUV; varying float low,thinning;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        hairUV=uv;
+        low=position.y;
+        thinning=uv.x>15.?lid.w:0.;
+        // An open mouth takes its shadow down with it.
+        transformed+=jaw.xyz*.0296*(expression.y+(1.-smoothstep(.028,.05,position.y))*(articulation.z-min(articulation.z,expression.y)));
+        if(uv.x < -1.) transformed=mix(transformed,(neckRest*vec4(transformed,1.)).xyz,1.-smoothstep(-.095,.004,position.y+.18*min(0.,position.z+.05)));
+      `)
+      shader.fragmentShader='uniform sampler2D hairs; uniform bool hairsReady; varying vec2 hairUV; varying float low,thinning;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        if(thinning>.4) discard;
+        if(low< -.06) discard; // where it dissolves into the chest
+        if(hairUV.x>15. && hairsReady && texture2D(hairs,(hairUV-vec2(20.,0.))/vec2(3.,2.)).a<.4) discard;
+        if(hairUV.x>5. && hairUV.x<5.5) discard;
+      `)
+    }
+  }
   root.userData.head=head
+  if(head.userData.hats) root.userData.bareheaded=off=>{
+    if(brim.value===Number(!off)) return
+    brim.value=Number(!off)
+    head.userData.wear(head.userData.hats[Number(off)])
+  }
+  if(activity==='blind'){
+    // Jun-seo's scarf, twice round and over both eyes.
+    const band=new Batch()
+    band.loft(0x7f8f96,[0,0,0],[[.112,.092,.126],[.116,.101,.136],[.139,.104,.14,0,0,0x6d7d85],[.143,.105,.139],[.166,.106,.137],[.17,.098,.128]],24)
+    band.oval(0x6d7d85,.02,.14,-.136,.024,.02,.02)
+    band.mesh(head,material,'Scarf')
+  }
   const dispose=root.userData.dispose
   root.userData.dispose=()=>{
-    head.geometry.dispose()
+    for(const {geometry} of head.userData.hats??[head]) geometry.dispose()
     if(torso.material!==material){
       torso.geometry.dispose()
       torso.material.dispose()
       torso.customDepthMaterial.dispose()
     }
     skin.dispose()
+    root.userData.figure?.dispose()
     dispose()
   }
   head.scale.set((young ? .955 : .868)/build**.72,young ? .87 : .754,young ? .914 : .793)
   const legs=pattern(cache,['legs',bottom,guard,armed,skirt,style.puttees].join(),()=>legShape(style,material))
   const limbs = [-1, 1].map(side => {
-    const {upper,lower,arm,poseSleeve}=dressArm(torso,variant(),style,side,cache)
-    const leg=skirt?new THREE.Group():attach(body,lowerGarment,'Leg',legs.leg)
+    const {upper,lower,arm,poseSleeve}=dressArm(torso,variant(),style,side,cache,outfit)
+    const leg=skirt||outfit?new THREE.Group():attach(body,lowerGarment,'Leg',legs.leg)
     leg.name='Leg'
     leg.position.x=side*.089
-    if(skirt) body.add(leg)
-    const shin=attach(leg,material,'Shin',legs.shin,0,-.41,0)
+    if(skirt||outfit) body.add(leg)
+    // Wraps and boots still go over the breeches. Loose trousers are tied at the ankle.
+    const wrapped=!outfit || style.puttees || guard || armed
+    const shin=wrapped?attach(leg,material,'Shin',legs.shin,0,-.41,0):new THREE.Group()
+    if(!wrapped){
+      shin.position.y=-.41
+      leg.add(shin)
+    }
     const foot=attach(shin,material,'Shoe',legs.shoe,0,-.355,0)
     let pouch
     if (role === 'sister' && side === -1) {
@@ -4554,7 +5058,34 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   let bowl, spoon, overcoat, sharedPortion, rolledCoat, settling=0, resigned=0, shallow=0
   const recovery=role==='mentor'?4.78:role==='lee'?6.39:5.45
   const footing={armed,recovery,feet:limbs.map(limb=>limb.boot)}
+  // Everything stiff that is worn, for the one mesh of somebody far away.
+  const stiff=()=>[
+    {geometry:torso.geometry,bone:2,read:readPart},
+    {geometry:head.geometry,bone:4,matrix:new THREE.Matrix4().makeScale(...head.scale.toArray()),
+      start:head.userData.coarse[0],count:head.userData.coarse[1],read:readHead(personOf(style))},
+    ...limbs.flatMap(({arm,shin,foot,side})=>[
+      {geometry:arm.geometry,bone:side>0?9:10,matrix:new THREE.Matrix4().makeTranslation(0,ARM,0),grip:armed?.92:.34,read:readPart},
+      ...shin.geometry?[{geometry:shin.geometry,bone:side>0?13:14,read:readPart}]:[],
+      {geometry:foot.geometry,bone:side>0?15:16,read:readPart}
+    ])
+  ]
+  const levels=far?flatPerson(looks,outfit,stiff):null
+  const inOne={portraits:{value:sculptedTexture()},hairs:{value:hairTexture()},atlasReady:sculptedReady,locks:{value:new THREE.Color(style.hair)}}
+  if(far) for(const node of [torso,head,...limbs.flatMap(({arm,shin,foot})=>[arm,shin,foot])]) node.layers.disableAll()
+  const figure=outfit?new Figure(outfit,body,{torso,head,limbs},material,
+    [coat,bottom,trim,role==='prisoner'?trim:ivory,skinTone(style.ink??complexion).multiplyScalar(.9),leather],
+    {dampness,levels,whole:far?inOne:undefined,
+      stripes:role==='sister',
+      band:armed&&!guard&&!['mentor','lee'].includes(role)?{color:0xcfc5ae,size:1}:role==='clerk'?{color:0xe9e1cb,size:1}:null,
+      cuff:role==='sister'?{color:brass,size:.13}:guard?{color:trim,size:.035}:skirt&&!armed?{color:ivory,size:.03}:null,
+      grime:style.wear??style.kit?.wear??.35+.4*Math.abs(sin(phase*5.7)),wound:{...woundCloth,uniforms:woundUniforms}}):null
+  root.userData.figure=figure
+  root.userData.far=far
+  // This person for a crowd: a mesh of each size, and what to draw many with.
+  root.userData.many=rows=>({levels:levels??flatPerson([role,seed,activity].join(),outfit,stiff),materials:figure.many(rows,inOne)})
+  root.userData.level=size=>figure?.level(size)
   const {prop,tip,bolt,rounds}=armed?fieldRifle(torso,material,cache):{}
+  if(far) bolt?.layers.disableAll()
   if(role==='lee'){
     const navy=0x2e323b
     overcoat=new Coat(material,navy)
@@ -4576,11 +5107,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   if(armed) root.userData.tip=tip
   if(activity==='injured') root.userData.receivingHand=limbs[0].lower
   root.userData.flagHand=limbs[1].lower
+  root.userData.back=torso
   root.userData.shoulder=(side,out)=>limbs[side<0?0:1].upper.localToWorld(out.set(0,-.055,0))
+  root.userData.armpit=(side,out)=>torso.localToWorld(out.set(side*.15,.36,-.05))
   root.userData.palm=(side,y,out)=>limbs[side<0?0:1].lower.localToWorld(out.set(0,y,0))
   const target = v(), direction = v(), bend = v()
   const rotation = new THREE.Quaternion()
   const sightLine=armed?new THREE.Euler(0,0,0,'YXZ'):null
+  const stage={},floor=new THREE.Matrix4(),toChest=new THREE.Matrix4()
   const motion=bodyMotion(phase)
   let mount=0
   let helping=0,supported=0,limp=0
@@ -4594,6 +5128,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   let speechEnergy=0, shape=0, vowel=0, articulationAge=0, speechStress=0
   let listen=0, responseAge=1, canReact=true
   const bias=sin(phase)
+  let easy=0,contrapposto=0,repose=0
+  // What the hands do when nobody needs them. Women and the old keep them
+  // together in front, older men behind the back, the young let them hang.
+  const habit=armed||activity||style.hat&&role!=='father'||['friend','sister','clerk','prisoner'].includes(role)?'':
+    skirt?(phase%2<1.35?'clasped':''):role==='father'||style.grey?'behind':['','clasped','','behind',''][Math.floor(phase*9)%5]
   const responseDelay=.06*cos(phase)
   const blinkCycle=4.08+.49*cos(phase)
   // Jitter one closure within each slot, leaving a gap at both ends.
@@ -4613,9 +5152,21 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     acting,lookYaw=0,lookPitch=0,eyeTarget,listening=false,speaking=false,pace,gait,eating=false,serving=false,flinch=0,copy=false,
     holdingPaper=true,copyDepth=.51,
     carryingFlag=false,knock=0,accept=0,offeredHand,touching=null,farewell,call=0,waiting=false,resting=false,alert=false,alive=true,
-    escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide
+    escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide,between=false,propped=0,act=null,unarmed=false
   } = {}) => {
+    // His rifle is leaning against something, and he has both hands to himself.
+    const armed=style.armed && !unarmed
     const fall = down * down * (3 - 2 * down)
+    // Work, care and rescue come as stage directions in metres (acts.js).
+    const busy=act?smooth(act.weight,0,1):0
+    if(busy){
+      root.updateMatrix()
+      floor.copy(root.matrix).invert()
+      const place=point=>point && point.applyMatrix4(floor).toArray()
+      direct(stage,act.name,time,{...act,phase,size:height,hip:blend(.84,seatedHip,sit),pace:pace??0,at:place(act.at),also:place(act.also)})
+      duck*=1-busy
+    }
+    root.userData.props=busy?stage.props:null
     wrap.z=bandage
     let pain=THREE.MathUtils.clamp(wound,0,1)
     let lowHit=0
@@ -4681,6 +5232,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const reset=frameTime<0 || frameTime>=.18 || gait!==motion.gait
     motion.gait=gait
     const breath=advanceBody(motion,gait,time,elapsed,reset,stride,sprint,fear)*live
+    const slung=busy*Number(!!acts[act?.name]?.sling)
     // Shoulder support between two adults about half a metre apart.
     // supportSide points at the other actor in this actor's local frame.
     const assistEase=reset?1:1-Math.exp(-elapsed*9)
@@ -4742,7 +5294,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const stroke=hoe?smooth(workCycle,0,.84):0
     const bow=hoe ? .14+.27*stroke :
       tending ? .35+.58*workCycle : reachForward ? .16*workCycle : 0
-    const bendAtWaist=(injured?.14+.035*breath:work*bow)+.088*wince+.105*carry+.163*supportedWalk
+    const bendAtWaist=(injured?.14+.035*breath:work*bow)+.088*wince+.105*carry+.163*supportedWalk*(1-propped)
     const neckRate=acting?(role==='mentor'?3.9:6.7):6
     turn+=(lookYaw-turn)*(1-Math.exp(-elapsed*neckRate))
     if(attending) shoulderTurn=blend(shoulderTurn,acting?turn:0,reset?1:1-Math.exp(-elapsed*3.7))
@@ -4789,11 +5341,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const nod=.087*(smooth(responseAge,.13,.32)-smooth(responseAge,.32,.67))*(1-grief)
     const emphasis=handTalk*(.47*sin(time*4.1+phase)+jaw*.52)
     const settleWeight=Math.tanh(1.8*sin(time*(.68+.1*bias)+phase+.53*sin(.91*time+phase)))
-    const restWeight=role==='mentor'?.037*settleWeight-.014*concern:.031*settleWeight
+    const restWeight=role==='mentor'?.037*settleWeight-.014*concern:.006*settleWeight+.034*contrapposto
     const shift=restWeight*live*(1-stride)*(1-.65*aim)*(1-meal)*(1-sit)
     const free=live*(1-stride)*(1-meal)*(1-handTalk)*(1-work)*(1-fear)*(1-grief)*(1-aim)*(1-paired)
     easeRest+=(Number(resting)-easeRest)*follow
     vigilance+=(Number(alert||waiting)-vigilance)*follow
+    // Long spells of standing idle, broken by looser ones.
+    const idleHands=habit && !busy ? smooth(free*(1-wave)*(1-duck)*(1-call)*(1-pain)*(1-vigilance),.55,.95)*smooth(sin(time*.083+phase*5),-.62,-.38) : 0
+    repose+=(idleHands-repose)*(reset?1:1-Math.exp(-elapsed*2.6))
     const gesture = wave * live
     const ready=vigilance*free
     const weight=sin(time*(.87+.13*cos(phase))+phase+.62*sin(.51*time+phase))
@@ -4819,7 +5374,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         mount+=clamp(change,-(2.1+showHands)*elapsed,(engaged?8:2.45)*elapsed)
       }else mount=requested
     }
-    const raise = (armed?mount:aim) * live*(1-paired)
+    const raise = (armed?mount:aim) * live*(1-paired)*(1-slung)
     const brace=armed?smooth(raise,.08,.69)*(1-sit):0
     const cheekWeld=armed?smooth(raise,.39,.94)*(1-.95*handling)*(1-sit):0
     const contact=Math.max(Math.min(1,listen+handTalk),signal,raise)
@@ -4842,7 +5397,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const crouch=(impact && impact.height<.9?.23:.157)*collapse+.035*pain*live+(armed?.49:.37)*duck+.056*lowHit
       +stance*(.023+.035*brace+.014*absorb)+.013*brace*stride
       +.029*pivot+.04*Math.abs(check)+.04*Math.abs(lateral)
-      +.047*wince+.05*carry+.076*supportedWalk
+      +.047*wince+.05*carry+.076*supportedWalk*(1-propped)+(busy?busy*stage.crouch:0)
     const transfer=(.034+.005*bias-.019*sprint)*stride*sin(cycle-1.53)*(1-pivot)
       +.036*motion.support*standing-.023*lateral-.023*soreSide*guard+.017*partnerSide*carry
     const stepping=gait && alive && !fall && sit<.001
@@ -4854,6 +5409,18 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     footing.soreSide=soreSide
     footing.limp=guard
     if(stepping) stanceGrade(footing,root,field)
+    // Nobody stands on both legs. For a while one hip carries the weight, the
+    // other drops with its knee loose and its foot ahead, then they change over.
+    const ease=standing*(1-smooth(stride,0,.3))*(1-duck)*(1-paired)*(1-busy)*(1-brace)*(1-pain)*(armed?.55:1)
+    const onLeg=Math.tanh(7*sin(time*(.15+.03*bias)+phase*2.3))
+    easy+=(ease-easy)*(reset?1:1-Math.exp(-elapsed*3))
+    contrapposto=easy*onLeg
+    for(const limb of limbs){
+      const loose=Math.max(0,-limb.side*contrapposto)
+      limb.drop=.006*easy-.028*loose
+      limb.stagger=easy*(limb.side*bias>0?.026:-.018)+.03*loose
+      limb.open=.17*loose
+    }
     const hipHeight=gaitPose(limbs,style,cycle,stride,sprint,gait,shift+transfer,sit,fall,bendAtWaist,crouch,stance,
       stepping?footing:null)
     body.rotation.x=folding ? -.5*PI*(1-smooth(folding,.02,.56)) : -PI / 2 * fall+.12*recoil
@@ -4863,6 +5430,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const depth=folding ? -.34*(1-smooth(folding,.18,.75)) : -.34*fall
     body.position.set(height*(transfer+shift),height*pelvis+ground,height*depth)
     if(folding) riseLegs(limbs,folding,body,pelvis,depth,transfer+shift,build)
+    // The hips ride along the ground ahead of the trailing boots.
+    if(busy && stage.trail) body.position.z=blend(body.position.z,-.57*height,busy)
     const counterSwing=stride*sin(cycle-.24+.44*sprint)*(1-.72*paired)
     const lean=(.061+.013*bias)*stride+.17*sprint+.097*pain*live+.067*guard+.22*collapse
       +.17*check+.06*effort+.055*pivot
@@ -4870,7 +5439,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       +.41*shoulderTurn*standing*(1-brace)
       +.52*swivel-.13*lateral*(1-brace)
     const roll=.031*counterSwing-.27*transfer-.24*lateral
-      +soreSide*(.054*guard+.092*wince)-partnerSide*(.071*carry+.091*supportedWalk)
+      +soreSide*(.054*guard+.092*wince)-partnerSide*(.071*carry+.091*supportedWalk*Number(!between))
     torso.rotation.set(
       slump*live+lean+.019*loading*stride+(.011+effort*.026)*breath+grief*.23+tremor+bendAtWaist+.075*emphasis-.34*flinch*(1-1.7*lowHit),
       twist+emphasis*.11+.13*recoil*sin(phase)+.19*work*workSide, roll+.012*breath+shift+.09*fall*sin(phase)+.17*flinch+.067*pain*live
@@ -4906,7 +5475,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       torso.rotation.y+=hitSide*(.44*flinch+.19*recoil)
       torso.rotation.z+=.17*flinch*(hitSide-1)+.12*hitSide*fall
     }
-    torso.rotation.z+=.033*weight*free+.042*labored
+    torso.rotation.z+=.012*weight*free+.042*labored-(.062+.012*bias)*contrapposto
+    torso.rotation.y+=.05*contrapposto*easy
     if(style.incline){
       torso.rotation.x+=style.incline*free
       torso.rotation.z+=style.cant*free
@@ -4915,6 +5485,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       torso.rotation.x+=brace*(.146-.047*stride-.06*loadingRound)-.067*absorb-.023*kick
       torso.rotation.y-=brace*(.39-.1*stride-.19*loadingRound+.021*bias)+.043*absorb
       torso.rotation.z+=brace*.072-.048*handling+.035*absorb
+    }
+    if(busy){
+      torso.rotation.x+=busy*(stage.bow+stage.raise)
+      torso.rotation.y+=busy*stage.twist
+      torso.rotation.z+=busy*stage.lean
     }
     hemSwing.z=sit
     if(armed || role==='friend'){
@@ -4940,6 +5515,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       -.66*roll+.024 * breath + .053 * gesture + tremor + .05*mood + .045*listen
     )
     head.rotation.x+=.24*easeRest*free-.085*ready-.12*labored
+    head.rotation.z+=.055*contrapposto+.02*bias*easy
     head.rotation.z+=.065*concern-.064*strap*(1-startle)
     if(style.incline){
       head.rotation.x-=style.incline*.76*free
@@ -4959,7 +5535,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       head.rotation.y=blend(head.rotation.y,farewell.side*(.34-.12*watching+.1*resigned),settling)
       head.rotation.z+=settling*farewell.side*.06*resigned
     }
-    head.rotation.x+=.122*wince+.235*supportedWalk-.047*carry+.28*recoil*Number(recovering)
+    if(busy){
+      head.rotation.x+=busy*(stage.nod-.2*stage.raise)
+      head.rotation.y+=busy*stage.look
+    }
+    head.rotation.x+=.122*wince+.235*supportedWalk*(between?1.5-propped:1)-.047*carry+.28*recoil*Number(recovering)
     head.rotation.y+=partnerSide*(.27*carry-.13*supportedWalk)
     head.rotation.z+=partnerSide*(.127*carry-.19*supportedWalk)
     if(activity==='read') head.rotation.x+=.42*work
@@ -5000,7 +5580,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     let vertical=.142*blend(tilt-lookPitch,pitchError,attend)+glanceY-lower+upward*attend
     // The heading from the feet misses at arm's length, especially when
     // seated or leaning over a wound. Solve from between the posed eyes.
-    const lock=eyeTarget && !armed && !copy ? (1-bite)*(1-work)*(1-grief)*(1-duck) : 0
+    const lock=eyeTarget && !armed && !copy ? (1-bite)*(1-work)*(1-grief)*(1-duck)*(1-busy) : 0
     if(lock || Math.abs(neckYaw)+Math.abs(neckPitch)>.0001){
       let yaw=0,pitch=0
       if(lock){
@@ -5028,6 +5608,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       neckShift.y-=.095
       neckShift.multiplyScalar(smooth(Math.abs(neckPitch),0,.16))
     }else if(!armed) neckShift.set(0,0,0)
+    chinPoint.set(0,-.013,.095).applyQuaternion(head.quaternion).add(head.position)
     const snap=1-Math.exp(-elapsed*42)
     gazeX+=(THREE.MathUtils.clamp(across,-.054,.054)-gazeX)*snap
     gazeY+=(THREE.MathUtils.clamp(vertical,-.032,.029)-gazeY)*snap
@@ -5054,7 +5635,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const natural=eyelids(time)
     const eyesClosing=farewell ? blend(.16,1,resigned) : role==='lee' && down<1 ? fall*.4 : fall
     const squint=Math.max(pain*.32+flinch*.48,.29*wince+.4*supportedWalk,grief*(.37+.13*breath),.16*smile+.13*watch,.17*cheekWeld+.42*absorb)
-    const restingLid=squint-.21*fear-.07*signal-.065*notice+.096*speechStress+gather*(.135+.1*smile)-.07*smile
+    const restingLid=squint-(style.skirt||style.young?.13:.05)-.21*fear-.07*signal-.065*notice+.096*speechStress+gather*(.135+.1*smile)-.07*smile
     const blink=blend(restingLid,1,Math.max(eyesClosing,natural))
     const lidLift=(gazeY*46+1.36*cheek+.51*gather)*(1-blink)
     reaction.set(inner+3.4*concern,outer-1.9*concern,lidLift,cheek)
@@ -5076,8 +5657,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     // Let the trigger hand take the rifle's weight before releasing the
     // fore-end. Combat, injury and a seated meal take both hands back.
     const freeHand=Math.max(strap,showHands)*standing*(1-brace)*(1-paired)*(1-duck)
+    if(busy){
+      // Fix the hands to the ground, whatever the back is doing.
+      body.updateMatrix()
+      torso.updateMatrix()
+      toChest.multiplyMatrices(body.matrix,torso.matrix).invert()
+    }
     if (prop) {
-      prop.visible=meal<.14 && (!down || casualty)
+      prop.visible=!unarmed && meal<.14 && (!down || casualty)
       // Aim in the pelvis frame so the barrel doesn't follow the turned
       // shoulders. Rotate about the buttplate instead of the trigger.
       const lag=stride*sin(cycle-.62)
@@ -5102,12 +5689,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         .077+.072*loadingRound-.03*kick)
       prop.position.lerp(target,brace)
       prop.position.sub(target.set(0,0,buttZ).applyQuaternion(prop.quaternion))
-      if(paired){
+      const back=Math.max(paired,slung)
+      if(back){
         // Sling the rifle along the outer edge of the pack, leaving the
         // inside shoulder and both hands free to bear the other person.
         rotation.setFromEuler(sightLine.set(1.35,0,-partnerSide*.08))
-        prop.quaternion.slerp(rotation,paired)
-        prop.position.lerp(target.set(-partnerSide*.217,.248,-.165),paired)
+        prop.quaternion.slerp(rotation,back)
+        prop.position.lerp(target.set(-partnerSide*.217,.248,-.165),back)
       }
       if(casualty && fall){
         // Rest across the belt until the fighter has a hand on the stock.
@@ -5177,8 +5765,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     for (const limb of limbs) {
       const { upper, lower, leg, shin, foot, side, pouch }=limb
       if(pouch) pouch.visible=meal<.2
-      if(chima) leg.visible=sit<.35
-      else {
+      if(skirt) leg.visible=outfit||sit<.35
+      else if(!outfit) {
         leg.morphTargetInfluences[0]=sin(shin.rotation.x)
         leg.morphTargetInfluences[1]=1-cos(shin.rotation.x)
       }
@@ -5261,6 +5849,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         lower.rotation.x-=(.83+.41*workCycle)*work
         lower.rotation.z-=.3*workCycle*work
       }
+      upper.position.y=.442+side*(.006*bias-.009*contrapposto)
+      if(habit && repose>.01){
+        // Hands that have nothing to do find each other.
+        if(habit==='clasped') target.set(side*.028+.012*contrapposto,.088+side*.012+.004*breath,.212+side*.012)
+        else target.set(side*.012,.045+side*.02,-.205)
+        reach(upper,lower,target,side,repose,direction,bend,rotation,habit==='behind'?.9:.7)
+      }
       if(!armed && !skirt && side<0 && !injured && !copy && !wave && !pouch && !activity){
         target.set(.066,.21+.17*easeRest,.172)
         reach(upper,lower,target,side,adjust*(1-signal),direction,bend,rotation)
@@ -5301,7 +5896,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
             rounds.position.y-=.05
           }
         }
-        let hold=live*(1-paired)*(side<0?1-handTalk*(1-raise)*(1-Math.max(strap,showHands)):1)
+        let hold=live*(1-paired)*(1-slung)*(side<0?1-handTalk*(1-raise)*(1-Math.max(strap,showHands)):1)
         if(casualty && fall) hold=1-smooth(fall,.56,side<0?1:.89)
         if(rise && side>0) hold=smooth(rise,0,.18)
         const flare=side<0?.72+brace*(.75-.53*handling):.39-.34*brace
@@ -5328,6 +5923,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           // would pull the wrist down through the escort on each limp.
           target.set(side*.641,.98/height-pelvis,-.131).applyQuaternion(rotation.copy(torso.quaternion).invert())
           reach(upper,lower,target,side,carry,direction,bend,rotation,.63,-.45)
+          target.set((side*.677-transfer-shift)/build,1.15/height-pelvis,.175)
+            .applyQuaternion(rotation.copy(torso.quaternion).invert())
+          reach(upper,lower,target,side,supportedWalk,direction,bend,rotation,.34,.64)
+        }else if(between){
+          // Carried by two, the other arm hangs over the second man.
           target.set((side*.677-transfer-shift)/build,1.15/height-pelvis,.175)
             .applyQuaternion(rotation.copy(torso.quaternion).invert())
           reach(upper,lower,target,side,supportedWalk,direction,bend,rotation,.34,.64)
@@ -5385,7 +5985,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       // Finger tension follows the stressed syllables. Rotate around the
       // forearm axis so the wrist stays at the solved reach target.
       const stress=handTalk*live*(.14*speechEnergy+.09*attack)
-      let grip=.13+.15*sprint+stress+.18*adjust
+      // Fingers that hold nothing curl by themselves.
+      let grip=.13+.17*free*(1+.4*side*bias)+.15*sprint+stress+.18*adjust
       if(hoe?.visible){
         // Roll the palm around the solved forearm to follow the shaft.
         rotation.copy(lower.quaternion).invert()
@@ -5413,21 +6014,39 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       if(activity==='read') grip=.59
       if(paired) grip=blend(grip,side===partnerSide?.31:.64,paired)
       if(meal>.01) grip=blend(grip,side>0?.97:.47,meal)
+      if(busy){
+        const wrist=side<0?stage.right:stage.left
+        if(wrist){
+          target.fromArray(wrist)
+          if(!stage.chest) target.applyMatrix4(toChest)
+          reach(upper,lower,target,side,busy,direction,bend,rotation,stage.trail?.9:.5,stage.kneel>.5||stage.trail?-.5:-1)
+          if(stage.palms) lower.rotateY(side*1.35*stage.palms*busy)
+          grip=blend(grip,stage.grip?.[side<0?0:1]??grip,busy)
+        }
+        if(stage.trail){
+          // The good leg is loose. The hurt one is held a little bent.
+          // Both heels stay on the ground they are pulled across.
+          const hurt=side===stage.sore
+          leg.rotation.x+=busy*(hurt?-.33:.11)
+          shin.rotation.x+=busy*(hurt?1.02:.02)
+          foot.rotation.x+=busy*(hurt?-.2:.1)
+        }
+      }
       if(touching?.side===side){
         torso.worldToLocal(target.copy(touching.target))
         reach(upper,lower,target,side,touching.weight,direction,bend,rotation)
         grip=blend(grip,.55,touching.weight)
       }
       limb.arm.morphTargetInfluences[0]=grip
-      lower.position.copy(downAxis).multiplyScalar(.31).applyQuaternion(upper.quaternion).add(upper.position)
+      lower.position.copy(downAxis).multiplyScalar(ARM).applyQuaternion(upper.quaternion).add(upper.position)
       limb.poseSleeve()
     }
     // Anchor the dish and utensil to the moving hands even while easing
     // into the seated pose. Positions here are all in the torso frame.
     if(bowl?.visible){
       const left=limbs[0].lower, right=limbs[1].lower
-      spoon.position.copy(downAxis).multiplyScalar(.31).applyQuaternion(right.quaternion).add(right.position)
-      bowl.position.copy(downAxis).multiplyScalar(.31).applyQuaternion(left.quaternion).add(left.position)
+      spoon.position.copy(downAxis).multiplyScalar(ARM).applyQuaternion(right.quaternion).add(right.position)
+      bowl.position.copy(downAxis).multiplyScalar(ARM).applyQuaternion(left.quaternion).add(left.position)
       bowl.position.x+=.071*meal
       bowl.position.y+=.043*meal
       bowl.position.z+=.008*meal
@@ -5462,6 +6081,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     return mass
   }
   const frame=new THREE.Matrix4(),from=v(),to=v()
+  if(figure){
+    // The cloth reads the joints last, whichever way the acting ended.
+    const act=root.userData.pose
+    root.userData.pose=state=>{
+      act(state)
+      figure.update(root)
+    }
+  }
   root.userData.pose()
   return root
 }
@@ -5548,6 +6175,15 @@ class WeaponBatch extends Batch {
     super.box(...args)
     for(let i=first;i<this.corners.length;i+=6) this.faces.push(i)
   }
+}
+
+// A rifle nobody is holding, standing on its butt. Lean the group.
+export function restingRifle(){
+  const root=new THREE.Group(),material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.12})
+  const {prop}=fieldRifle(root,material)
+  prop.rotation.x=PI/2
+  prop.position.y=buttZ
+  return root
 }
 
 export function droppedPistol(scene){
@@ -6149,7 +6785,82 @@ function activityHands(kind,flag){
   return root
 }
 
+// Anything from props.js held out where Jun-seo can see it. The prop can
+// change under the same hands, for a name being added to the roster.
+function heldProp(kind){
+  const {root,material}=rig('Holding',true)
+  const plan=holdOf(kind)
+  const hand=side=>{
+    const pose=side<0?plan.left:plan.right
+    if(!pose) return null
+    const wrist=handShape(root,material,side,pose)
+    if(pose==='cup') mealGrip(wrist.getObjectByName('cup hand'),false)
+    return wrist
+  }
+  const left=hand(-1),right=hand(1),owner=plan.inHand?left??right:root
+  let prop,key
+  let finger=null,touch=0,column=0,row=0
+  root.userData.show=spec=>{
+    // A finger on a name moves without the page being written again.
+    finger=spec?.finger??null
+    const next=JSON.stringify(spec,(key,value)=>key==='finger'?undefined:value)
+    if(next===key) return
+    key=next
+    prop?.removeFromParent()
+    prop=propMesh(spec)
+    owner.add(prop)
+    if(plan.inHand){
+      prop.position.fromArray(plan.inHand)
+      prop.rotation.set(...plan.lie??[0,0,0])
+      prop.scale.setScalar(plan.scale??1)
+    }
+  }
+  const [x,y,z]=plan.eye
+  root.userData.pose=({time,lift=1,walk=0,pace=0,sprint=0,still})=>{
+    const sway=still?0:walk
+    const hang=1-smooth(lift,0,1)
+    const place=(object,dx,dy,dz)=>object.position.set(x+dx+.006*sway*sin(pace),
+      y+dy+(still?0:.0022*sin(time*1.9))-.007*sway*cos(2*pace)-.42*hang,z+dz+.06*hang)
+    if(plan.inHand){
+      place(owner,0,0,0)
+      owner.rotation.set(...plan[owner===left?'leftTurn':'rightTurn']??[0,0,0])
+      owner.rotation.x-=.5*hang
+      // It hangs from the hand and is always a little behind it.
+      if(plan.hang && !still){
+        const swing=sway*(1+1.1*sprint)
+        prop.rotation.set(.05*sin(time*1.9)+.17*swing*sin(2*pace-.9),.2*sin(time*.6),.035*sin(time*1.4)+.2*swing*sin(pace-.7))
+        prop.quaternion.premultiply(owner.quaternion.clone().invert())
+      }
+      return
+    }
+    place(root,0,0,0)
+    root.rotation.set(-.35*hang,.02*sin(time*.7)*Number(!still),plan.list??0)
+    prop.rotation.x=plan.tilt
+    for(const [wrist,side] of [[left,-1],[right,1]]) if(wrist){
+      wrist.position.fromArray(plan[side<0?'leftAt':'rightAt'])
+      wrist.rotation.z=side*plan.roll
+      if(plan.left==='open') wrist.userData.flex(.35)
+    }
+    if(kind==='roster' && right){
+      // Two names to a column, read from the right, first one leaf and then the other.
+      const step=THREE.MathUtils.clamp(time-(touch||time),0,.05)
+      touch=time
+      const k=1-Math.exp(-step*9),on=finger===null?0:1
+      const to=on?(finger<8?.075:-.075)+((84+(3-Math.floor(finger%8/2))*93)/448-.5)*.148:.15
+      column+=(to-.162-column)*k
+      row+=((on?.135-finger%2*.075:0)-row)*k
+      right.position.x+=column
+      right.position.y+=row*.9
+      right.position.z-=row*.43
+    }
+  }
+  return root
+}
+
+export {Batch,handShape,riceBowl,rig}
 export function hands(kind,flag) {
+  if(isWork(kind)) return workHands(kind)
+  if(kind.startsWith('hold:')) return heldProp(kind.slice(5))
   if(['meal','papers','dispatch','fence','aid','slate','memory','flag','bury','answer','assist','company','cover','statement'].includes(kind)) return activityHands(kind,flag)
   const gift = kind === 'pouch', long = kind === 'long'
   const { root, material, variant } = rig(kind, true)
@@ -6201,7 +6912,7 @@ export function hands(kind,flag) {
     // pistol snaps over the wrists and dips as the slide returns.
     const force=(still?.18:1)*brace
     const setback=force*smooth(shotAge,0,.021)*(1-smooth(shotAge,.021,long?.146:.091))
-    const flip=smooth(shotAge,0,long?.051:.043)*(1-smooth(shotAge,.051,long?.191:.136))
+    const flip=smooth(shotAge,0,long?.045:.043)*(1-smooth(shotAge,.051,long?.235:.136))
     const catchUp=smooth(shotAge,.081,.15)*(1-smooth(shotAge,.15,long?.278:.213))
     const kick=force*(flip-.103*catchUp)
     const work=cycling*(1-lift)*(still?.22:1)
@@ -6239,8 +6950,8 @@ export function hands(kind,flag) {
     // Recoil, unlocking and the roll toward the loading hand.
     position.x+=.017*work-(long?.066:.087)*lift
     position.y+=(long?.029:.076)*lift+.008*kick-.028*work
-    position.z+=(long?.02:-.091)*lift+(long?.054:.028)*setback+.018*stroke*work
-    rotation.x+=(long?.124:.175)*kick+(long?.059:.054)*lift-(.025+.024*stroke)*work
+    position.z+=(long?.02:-.091)*lift+(long?.071:.028)*setback+.018*stroke*work
+    rotation.x+=(long?.152:.175)*kick+(long?.059:.054)*lift-(.025+.024*stroke)*work
     rotation.y+=(long?.358:-.93)*lift+.039*work+.012*twist
     rotation.z+=.042*kick+.021*twist+(long?.42:-.73)*lift+.075*turn+(.084+.075*stroke)*work
     if(plant && palm && !reload){

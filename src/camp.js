@@ -189,26 +189,30 @@ export function tentSupplies(art,x,d,kind,jar){
 export function kettleRig(art,x,d){
   const pole=(...args)=>art.shape('pole',...args)
   // An iron bail bears on the rim, with a short link up to the crossbar.
-  pole(x,1.291,d,.032,.173,.032,iron)
+  pole(x,1.5,d,.026,.6,.026,iron)
   for(const side of [-1,1]){
     pole(x+side*.165,1.111,d,.026,.416,.026,iron,0,0,side*.956)
     pole(x+side*.333,.994,d,.066,.08,.066,iron)
     for(let i=-1;i<=1;i++){
-      pole(x+side*.574+i*.033,1.309,d,.145,.031,.145,hemp,0,0,Math.PI/2)
+      pole(x+side*.463+i*.033,1.809,d,.145,.031,.145,hemp,0,0,Math.PI/2)
     }
   }
   if(d===3){
-    pole(x-.883,1.302,d,.128,.045,.127,hemp,0,0,Math.PI/2)
+    pole(x-.883,1.802,d,.128,.045,.127,hemp,0,0,Math.PI/2)
+    pole(x-.884,1.55,d-.028,.012,.5,.012,hemp)
     pole(x-.885,1.099,d-.055,.031,.455,.031,0xcf9052,0,0,-.094)
     art.shape('bowl',x-.905,.844,d-.077,.122,.061,.151,0xb47f4f,0,-1.134)
   }else{
-    art.shape('linen',x+.856,1.122,d-.059,.284,.469,.012,0x788691)
+    art.shape('linen',x+.8,1.622,d-.059,.284,.469,.012,0x788691)
   }
 }
 
 // Bed the stones unevenly around the existing flame and foot blocker.
 export function hearth(art,x,d){
   const rng=random(841*d)
+  // Snow doesn't last under a fire, and what it melted into is soot.
+  for(const [i,w] of [2.7,1.9,1.6,1.4].entries()) art.shape('shade',x+.05*Math.sin(i*2),.012+.004*i,d+.05*Math.cos(i*2),w,w*.94,1,0xffffff,0,-Math.PI/2)
+  art.shape('cobble',x,.004,d,1.16,.075,1.16,0x2b2521,.4)
   for(let i=0;i<13;i++){
     const a=(i+rng()*.22)*Math.PI*2/13
     const radius=.593+.072*rng()

@@ -3,6 +3,7 @@ import {random} from './field.js'
 import {bounds,groundHeight,streamHalfWidth,streamX} from './relief.js'
 import {groundCover,landscapeHeight} from './mountainGround.js'
 import {trailDistance} from './mountains.js'
+import {opens} from './surfaces.js'
 
 const up=new T.Vector3(0,1,0)
 const {lerp}=T.MathUtils
@@ -163,6 +164,7 @@ function leafMaterial(art,map,{ground=false}={}){
     `}
   `
   material.onBeforeCompile=shader=>{
+    opens(shader)
     Object.assign(shader.uniforms,{wind:art.wind,reach,barkMap:{value:art.tex.bark},barkRelief:{value:art.tex.bark.userData.relief},wetness:art.wetness})
     shader.vertexShader=`uniform float wind,reach; varying vec2 vWood; ${ground?'attribute vec2 tile;':''}\n`+shader.vertexShader
       .replace('#include <uv_vertex>',`#include <uv_vertex>\nvWood=uv; ${ground?'vMapUv=(tile+vec2(.01)+uv*.98)/4.;':''}`)
@@ -171,7 +173,9 @@ function leafMaterial(art,map,{ground=false}={}){
       .replace('#include <map_fragment>',`
         bool timber=vWood.x>5.;
         if(timber){
+          // The scan has orange and teal flakes that glare at arm's length.
           vec3 bark=texture2D(barkMap,vWood).rgb;
+          bark=mix(dot(bark,vec3(.3,.59,.11))*vec3(1.09,.99,.88),bark,.3);
           diffuseColor.rgb*=bark*bark*1.35*(1.-.3*wetness);
         }else{
           vec4 leaf=texture2D(map,vMapUv);
@@ -245,17 +249,17 @@ export function woods(art,plan,map){
   }
   const trees=[...plan.trees],rng=random(4021)
   const keep=[.3,.62,1,1][quality]
-  for(let d=-146;d<258;d+=4.6) for(let x=-164;x<=164;x+=4.6){
+  for(let d=-146;d<bounds.end+104;d+=4.6) for(let x=-164;x<=164;x+=4.6){
     const u=x+(rng()-.5)*4,v=d+(rng()-.5)*4,chance=rng(),kind=rng(),size=rng(),yaw=rng()*6.28
     const inside=Math.abs(u)<47.5&&v>bounds.start&&v<bounds.end
     if(inside||chance>keep*.86||Math.abs(u-streamX(v))-streamHalfWidth(v)<2) continue
-    // Leave the skyline of the pass and the bluffs open.
-    if(v>bounds.end&&Math.abs(u)<7&&v<190) continue
+    // Leave the view out over the next valley open.
+    if(v>bounds.end&&Math.abs(u)<9+(v-bounds.end)*.5) continue
     const y=landscapeHeight(u,v)
     const steep=Math.hypot(landscapeHeight(u+1,v)-y,landscapeHeight(u,v+1)-y)
     if(steep>1.15) continue
     const species=kind<.07?'birch':kind<.3-y*.003?'oak':'pine'
-    trees.push({x:u,d:v,y:y-.1,species,scale:.8+.5*size,yaw,variant:Math.floor(size*977),far:Math.abs(u)>66||v>172||v<-60})
+    trees.push({x:u,d:v,y:y-.1,species,scale:.8+.5*size,yaw,variant:Math.floor(size*977),far:Math.abs(u)>66||v>bounds.end+18||v<-60})
   }
   const shade=({variant,species})=>{
     const t=variant*.618%1
@@ -316,6 +320,15 @@ export function woods(art,plan,map){
   }}
 }
 
+// One pine that can be cut down. Its foot stands on the origin of the group.
+export function lonePine(art,map){
+  const mesh=instances(pine(41,true),leafMaterial(art,map),[{x:0,y:-.4,d:0,yaw:.4,scale:1.02}],()=>tint.setRGB(.6,.74,.52))
+  mesh.castShadow=mesh.receiveShadow=true
+  mesh.customDepthMaterial=leafDepth(map)
+  mesh.frustumCulled=false
+  return new T.Group().add(mesh)
+}
+
 // The village zelkova keeps the last gold of the year.
 export function elderCrown(art,limbs,map){
   const shape=new Shape(),rng=random(1392),leaf=new T.Color(),root=limbs.root
@@ -347,7 +360,7 @@ export function undergrowth(art,plan,map){
   for(let i=0;i<uv.count;i++) uv.setXY(i,i%2,Math.floor(i/2)%2)
   const material=leafMaterial(art,map,{ground:true})
   const {field}=plan,chunks=new Map()
-  const target=[12000,34000,64000,76000][quality]
+  const target=[20000,56000,104000,124000][quality]
   for(let i=0;i<target;i++){
     const x=(rng()-.5)*2*(bounds.width+4),d=bounds.start-6+rng()*(bounds.end-bounds.start+14)
     const pick=rng(),size=rng(),yaw=rng()*6.28,hue=rng()
@@ -376,6 +389,14 @@ export function undergrowth(art,plan,map){
     if(!chunks.has(key)) chunks.set(key,[])
     chunks.get(key).push(item)
   }
+  // The land goes on past the end of the walk, and so does what grows on it.
+  for(let i=0;i<target*.05;i++){
+    const x=(rng()-.5)*90,d=bounds.end+6+rng()*38,size=rng()
+    if(rng()<(d-bounds.end)/60) continue
+    const fern=rng()>.7,key='north'+Math.floor(x/16)+','+Math.floor(d/16)
+    if(!chunks.has(key)) chunks.set(key,[])
+    chunks.get(key).push({at:fern?tile.fern[i%2]:tile.grass[i%3],scale:fern?.62+.5*size:.3+.4*size,wide:1.5,rust:fern,x,d,y:landscapeHeight(x,d),yaw:rng()*6.28,hue:rng()})
+  }
   const group=new T.Group(),patches=[]
   for(const items of chunks.values()){
     const geometry=clump.clone()
@@ -383,13 +404,28 @@ export function undergrowth(art,plan,map){
     const mesh=instances(geometry,material,items,({hue,rust})=>rust?tint.setRGB(.95+.35*hue,.62+.2*hue,.5):tint.setRGB(.5+.3*hue,.47+.25*hue,.33+.17*hue))
     mesh.receiveShadow=true
     group.add(mesh)
-    patches.push(mesh)
+    patches.push({mesh,items})
   }
-  const reach=[24,40,56,68][quality]
+  const reach=[24,40,56,68][quality],pressed=new Set(),flat=new T.Matrix4()
   return {group,update(eye){
-    for(const mesh of patches){
+    for(const {mesh} of patches){
       const {center,radius}=mesh.boundingSphere
       mesh.visible=Math.hypot(eye.x-center.x,eye.z-center.z)<reach+radius
+    }
+  },
+  // Somebody sits or lies here now. Nothing grows through him.
+  press({x,d},room){
+    const spot=[Math.round(x*3),Math.round(d*3),room].join()
+    if(pressed.has(spot)) return
+    pressed.add(spot)
+    for(const {mesh,items} of patches){
+      const {center,radius}=mesh.boundingSphere
+      if(Math.hypot(x-center.x,d+center.z)>radius+room) continue
+      items.forEach((item,i)=>{
+        if(Math.hypot(item.x-x,item.d-d)>room) return
+        mesh.setMatrixAt(i,flat.makeScale(0,0,0).setPosition(item.x,item.y,-item.d))
+        mesh.instanceMatrix.needsUpdate=true
+      })
     }
   }}
 }
