@@ -958,7 +958,7 @@ const surfaces = new Set(['step', 'wood', 'stone', 'ash', 'grass', 'water', 'scr
 
 const own = new Set(['click', 'breath', 'inhale', 'exhale', 'hurt', 'nearMiss', 'crack'])
 // Anything a player might want to turn towards.
-const landmarks = new Set(['runnerWhistle', 'namil', 'namilShort', 'namilCall', 'plunge', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
+const landmarks = new Set(['runnerWhistle', 'namil', 'namilShort', 'namilCall', 'plunge', 'tockLow', 'tockHigh', 'drip', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
   'splinter', 'collapse', 'rubble', 'call', 'step', 'wood', 'stone', 'ash', 'grass', 'water', 'scrape', 'knock', 'door', 'pottery', 'signal'])
 
 function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, where) {
@@ -1435,6 +1435,28 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       voice.tone(230,.5,.28,.003,70)
       voice.tone(1900,.36,.16,.002,380,.09)
       voice.echo(.5)
+      break
+    case 'tockLow':
+      // A stone on a thick lid.
+      voice.noise(720,2.2,.05,.34,.001)
+      voice.tone(196,.13,.24,.002,150)
+      voice.tone(92,.42,.14,.004,70)
+      voice.echo(.22)
+      break
+    case 'tockHigh': {
+      // On a thin one it chirps, falling, like something small being let go.
+      const f=range(2500,2900)
+      voice.tone(f,.34,.2,.001,f*.2)
+      voice.tone(f*.5,.26,.08,.001,f*.14,.02)
+      voice.noise(5200,1.4,.03,.12,.001)
+      voice.echo(.4)
+      break
+    }
+    case 'drip':
+      voice.tone(410,.16,.26,.003,1150,.05)
+      voice.noise(900,.9,.2,.16,.004,.02)
+      voice.tone(640,.1,.1,.003,1500,.19)
+      voice.echo(.3)
       break
     case 'plunge':
       voice.noise(420,.6,.9,.55,.012)

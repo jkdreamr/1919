@@ -2,16 +2,18 @@ import {clamp,distance,point,random} from './field.js'
 
 // The frozen Tumen on one winter night. South is where he comes from. The
 // collision map, the ice on screen and the ice under his feet all read this.
-export const shore={south:13,north:57}
+export const shore={south:13,north:69}
 export const reedbed=point(-7.6,8.4),meet=point(-6.1,7.2),edge=point(-5,11.6)
-export const farm=point(-15,77),cartAt=point(8.2,71.5)
+export const farm=point(-15,89),cartAt=point(8.2,83.5)
 // Nam-il's way over. He is the only one who thinks it is a straight line.
-export const way=[[-5,13.4],[-4.4,17],[-.8,20.4],[3.4,23],[4.8,27.4],[1.6,31.2],[-3.2,33.8],[-5,38],[-2,42],[1.8,44.6],[2.6,49.4],[.4,56.6]]
+export const way=[[-5,13.4],[-4.4,17],[-.8,20.4],[3.4,23],[4.8,27.4],[1.6,31.2],[-3.2,33.8],[-5,38],[-2,42],[1.8,44.6],[2.4,48.6],[-.8,52],[-5.2,54.2],[-5.6,58.6],[-1.4,61.2],[2.6,63.4],[1,68.6]]
+// As far as he has ever led anybody without needing luck.
+export const known=10
 // Between these two bends the wind has swept snow over everything.
-export const drift={from:21.4,to:32.4}
+export const drift={from:21.4,to:32.4},unknown={from:50,to:68}
 export const hole=point(5.6,45.2)
 // Dead ends that look every bit as white as the way over.
-const shelves=[[1.8,18,1.6,2.1],[8.2,31.5,2,2.4],[-7.6,30.2,1.7,2.3],[1.4,37.4,1.6,1.9],[-7.2,45.4,1.8,1.7]]
+const shelves=[[1.8,18,1.6,2.1],[8.2,31.5,2,2.4],[-7.6,30.2,1.7,2.3],[1.4,37.4,1.6,1.9],[-7.2,45.4,1.8,1.7],[5.6,53.4,2.1,2.2],[-1.6,57,1.2,1.5],[-9.8,61.6,2,2.3],[7.6,60.6,1.9,2.6]]
 
 const grid=new Map(),seeds=random(4471),table=Array.from({length:512},()=>seeds())
 const at=(i,j)=>table[(i*37+j*113&511)]
@@ -43,7 +45,8 @@ export function thin(x,d){
   grid.set(key,value)
   return value
 }
-export const covered=d=>smooth(drift.from-1.4,drift.from+.8,d)*(1-smooth(drift.to-.8,drift.to+1.4,d))
+const under=({from,to},d)=>smooth(from-1.4,from+.8,d)*(1-smooth(to-.8,to+1.4,d))
+export const covered=d=>Math.max(under(drift,d),under(unknown,d))
 export const onIce=p=>p.d>shore.south && p.d<shore.north
 export const along=i=>point(...way[clamp(i,0,way.length-1)])
 // The last bend of the way somebody has already come past.

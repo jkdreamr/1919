@@ -100,11 +100,22 @@ export const actRiver=choices=>`(g,b)=>{
     if(a?.id==='haul'){plan.go=null;plan.interact=!ops.spent;plan.back=ops.active}
     return false
   }
-  if(event==='bank' && !facts.ashore){
+  if(event==='sounding'){
+    // Roll one every few steps, listen, and then go where it knocked.
     plan.near=.35
-    plan.go=p.d>55?{x:-.6,d:58.6}:follow()
     plan.face=null
-    if(held()) plan.go=null
+    const lost=will.brave && !facts.guessed
+    plan.go=!facts.bagged?null:lost?{x:-6,d:76}:p.d>67.6?{x:.6,d:71.4}:follow()
+    if(ops.stone || held()) plan.go=null
+    else if(facts.bagged && !lost && p.d<66 && !(s0-(b.rolled??-99)<13)){
+      const to=path[Math.min(s0+12,path.length-1)],turn=Math.atan2(to.x-p.x,to.d-p.d)-p.yaw
+      plan.go=null
+      plan.face={x:to.x,d:to.d,y:1}
+      if(a?.id==='roll' && Math.cos(turn)>.985){
+        press()
+        b.rolled=s0
+      }
+    }
     return false
   }
   if(!a || a.why || ops.goal && away(ops.goal)>2.9) return false

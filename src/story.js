@@ -300,7 +300,8 @@ export const chapters=[
       live('Put your feet where Nam-il puts his','cross'),
       live('Get closer to the far bank','lamp'),
       live('Get Dol-i out of the water','fallen'),
-      live('Get Dol-i to the bank','bank'),
+      live('Find a way Nam-il doesn’t know','sounding'),
+      live('See to Dol-i’s feet','bank'),
       live('Go with the cart','parting')
     ]
   }
