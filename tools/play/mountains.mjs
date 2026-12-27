@@ -85,7 +85,7 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
     a.bill!=null && (!me.bills || now.step==='greet') || a.lifted && me.bills && now.bills.some(Boolean) || a.swap && !me.sign || a.scuff && !me.scuff ||
     a.letter && !me.letter || a.pull)
   if(id==='narrows' && !now.sprung && now.step!=='pull' && !(now.step==='hold' && hot.length)){
-    const pegs=at(-8,127.4)
+    const pegs=now.ropes?.[0]==='logs' || !now.ropes?.length && g.log.jobs.includes('logs')?at(6,127):at(-8,127.4)
     if(wild || me.shootFirst && now.step==='advance'){
       Object.assign(plan,{fight:'halt',go:pegs,range:46})
       return false
