@@ -1090,7 +1090,7 @@ export class View {
       light.userData.bounce=false
     }
     const work=game.action?.at,ahead=a=>Math.cos(bearing(p,a)-p.yaw)
-    const face=close(game.speaker)?game.speaker:game.people.filter(a=>close(a) && distance(a,p)<3.2 && ahead(a)>.6).sort((a,b)=>distance(a,p)-distance(b,p))[0]
+    const face=close(game.speaker) && ahead(game.speaker)>.3?game.speaker:game.people.filter(a=>close(a) && distance(a,p)<3.2 && ahead(a)>.6).sort((a,b)=>distance(a,p)-distance(b,p))[0]
     const at=face??(work && distance(work,p)<4?work:null),dark=this.art.night.value*(1-this.art.dawn.value)
     const was=this.returned??={x:p.x,d:p.d,y:1.7,power:0},rate=dt?1-Math.exp(-dt*3.4):1
     if(at){
