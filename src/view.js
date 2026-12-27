@@ -1708,7 +1708,8 @@ export class View {
       contact.target.set(body.x+(p.x-body.x)*near,ground+.42+.7*(1-a.down),-(body.d+(p.d-body.d)*near))
       return contact
     }
-    const height=small?1.14:1.22
+    // Reach down to somebody crouching, never across his eyes.
+    const height=Math.min(small?1.14:1.22,p.y-(p.jump||0)-.35)
     contact.target.set(p.x+(a.x-p.x)*along,ground+height+(p.jump||0),-(p.d+(a.d-p.d)*along))
     return contact
   }
