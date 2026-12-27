@@ -317,7 +317,7 @@ def collar(mesh, garment, table, sky, kind):
     keep = np.r_[True, np.linalg.norm(np.diff(path, axis=0), axis=1) > .003]
     path, out = soft(path[keep], 5), soft(out[keep], 6)
     out /= np.linalg.norm(out, axis=1, keepdims=True)
-    path = path+out*.003
+    path = path+out*.0055
     size = .8 if small else 1
     for widths, thick, dye in (((-.006*size, .037*size), .0035, COAT), ((-.013*size, .012*size), .0055, EDGE)):
         q, n, tri = ribbon(None, (path, out), widths, thick, None)
@@ -334,7 +334,7 @@ def ties(mesh, cloth, table, sky, knot, small, kind):
     long = {'short': .4, 'smallshort': .3}.get(kind, .27)
     wide = .028*size if kind in ('short', 'smallshort') else .02*size
     parts = [
-        [[0, 0, 0], [.03, .012, .012], [.075, -.002, .016], [.1, -.03, .012], [.07, -.03, .02], [.02, -.008, .016]],
+        [[0, 0, .002], [.03, .004, .012], [.062, -.012, .015], [.078, -.034, .012], [.056, -.036, .02], [.012, -.01, .016]],
         [[0, 0, 0], [-.004, -.03, .008], [-.012, -.12, .004], [-.02, -long, .002]],
         [[0, 0, .003], [.012, -.03, .012], [.022, -.13, .007], [.024, -long*.88, .004]]]
     for k, part in enumerate(parts):
@@ -345,7 +345,7 @@ def ties(mesh, cloth, table, sky, knot, small, kind):
         p[:, 2] = np.maximum(lie[:, 2], at[2]-.03)+.006+lift
         n = soft(n, 8)
         t = np.linspace(0, 1, len(p))
-        width = wide*(.55+.45*smooth(t, 0, .25))
+        width = wide*(.55+.45*smooth(t, 0, .25))*(1 if k else .72)
         q, m, tri = ribbon(None, (soft(p, 2), n), (-width, width), .0025, None, .8)
         w = cloth.weights(np.repeat(np.minimum(p, [9, 9, 9]), 5, 0), table)
         mesh.add(q, m, w, TRIM, sky.at(q, m), index=(tri, tri, None))
@@ -357,6 +357,10 @@ def ties(mesh, cloth, table, sky, knot, small, kind):
 def belt(mesh, garment, table, sky, height, wide, dye, knot):
     """A band round the waist, over the folds it gathers."""
     cloth = Surface(garment, ('front', 'back'))
+    # A belt goes with the hips, whatever the arm beside it does.
+    table = table.copy()
+    table[:, [AT[k+s] for k in ('arm', 'fore', 'clav') for s in 'LR']] = 0
+    table /= table.sum(1, keepdims=True).clip(1e-6)
     centre, radius = base.outline(garment.points[np.unique(np.concatenate(
         [s.ids().ravel() for s in garment.sheets if s.name in ('front', 'back')]))], height, room=.003)
     a = np.linspace(0, 2*np.pi, 41)
@@ -382,12 +386,14 @@ def bare(mesh, wearer, sky, chest):
     n = normals(p, TRI)
     fore = BODY_W[:, [AT['foreL'], AT['foreR']]].sum(1) > .6
     down = np.minimum(np.linalg.norm(p-BIND['foreL'][:3, 3], axis=1), np.linalg.norm(p-BIND['foreR'][:3, 3], axis=1))
-    throat = (p[:, 1] > chest) & (p[:, 1] < .565) & (np.abs(p[:, 0]) < .115) & (p[:, 1]-.32*np.abs(p[:, 0]) < .56)
+    throat = (p[:, 1] > chest) & (p[:, 1] < .565) & (np.abs(p[:, 0]) < .115) & (p[:, 1]-.32*np.abs(p[:, 0]) < .53)
     wrist = fore & (down > .13) & (down < base.WRIST+.012)
     on = throat | wrist
     tri = TRI[on[TRI].all(1)]
     # Under the cloth by a hair, so that it never shows through a thin fold.
-    mesh.add(p-n*.004*(p[:, 1] < .47)[:, None]*~wrist[:, None], n, BODY_W, SKIN, sky.at(p, n), index=(tri, tri, tri))
+    # It sinks under the neck of the head, which turns by itself.
+    sink = np.where(p[:, 1] < .455, .004, .004+.012*smooth(p[:, 1], .455, .5))*~wrist
+    mesh.add(p-n*sink[:, None], n, BODY_W, SKIN, sky.at(p, n), index=(tri, tri, tri))
 
 
 class Atlas:
@@ -424,7 +430,7 @@ def tile(value, turned):
     return big.transpose(1, 0, 2) if turned else big
 
 
-def sheet_mesh(mesh, atlas, garment, name, table, sky, dye):
+def sheet_mesh(mesh, atlas, garment, name, table, sky, dye, unseen=None):
     P = garment.points
     tri = garment.triangles()
     N = normals(P, tri, garment.point)
@@ -449,9 +455,21 @@ def sheet_mesh(mesh, atlas, garment, name, table, sky, dye):
             f = f[:, ::-1] if getattr(s, 'flip', False) else f
             q = P[ids.ravel()]
             flat = np.linalg.norm(np.cross(q[f[:, 1]]-q[f[:, 0]], q[f[:, 2]]-q[f[:, 0]]), axis=1) > 1e-8
+            if unseen is not None:
+                flat &= ~unseen[ids.ravel()[f]].all(1)
             index.append(f[flat])
         point = garment.point[ids.ravel()]
         mesh.add(P[ids.ravel()], N[ids.ravel()], table[point], dye, shade[point], uv, index)
+
+
+def hidden(low, high):
+    """Points of the lower garment that nobody sees under the upper one."""
+    p, q = low.points, high.points[np.concatenate([s.ids().ravel() for s in high.sheets if s.name in ('front', 'back')])]
+    turn = lambda v: np.floor((np.arctan2(v[:, 0], v[:, 2])/(2*np.pi) % 1)*24).astype(int) % 24
+    hem = np.full(24, 9.)
+    np.minimum.at(hem, turn(q), q[:, 1])
+    hem = np.maximum(hem, np.maximum(np.roll(hem, 1), np.roll(hem, -1)))
+    return p[:, 1] > np.maximum(hem[turn(p)]+.05, .02)
 
 
 def depth(garment):
@@ -475,7 +493,7 @@ def main(cache, public, only=None):
         mesh = Mesh()
         for g, name, dye in ((below, low, BOTTOM), (above, high, COAT)):
             w = skin(g, name)
-            sheet_mesh(mesh, atlas, g, name, w, sky, dye)
+            sheet_mesh(mesh, atlas, g, name, w, sky, dye, hidden(below, above) if g is below else None)
         kind = {'smalljeogori': 'jeogori', 'elder': 'durumagi'}.get(high, high)
         collar(mesh, above, w, sky, kind)
         if high == 'belted':

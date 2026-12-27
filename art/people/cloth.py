@@ -27,9 +27,11 @@ class Solid:
         far = near[:, 0]
         # The tangent plane close by, the true distance further out.
         d = np.where(far < .02, plane, np.sign(plane)*np.maximum(np.abs(plane), far*.92))
+        # A limb was cut off here. Beyond the cut there is no inside.
+        beside = np.sqrt(np.maximum(0, far**2-plane**2))
+        d = np.where(beside > .45*far+.012, far, d)
         if thin:
             # Clothing is a sheet with open edges, not a body with an inside.
-            beside = np.sqrt(np.maximum(0, far**2-plane**2))
             d = np.where((np.abs(plane) < .022) & (beside < .012), plane, 1.)
         self.grid = d.reshape(shape).astype(np.float32)
 

@@ -984,7 +984,7 @@ export class View {
     const known=castAs[a.key??a.tag]
     const role=known?.role??a.role
     const look=known?.activity??(a.elder?'elder':a.activity)
-    const obj=distant?distantActor(role,a.seed,look):
+    const obj=distant?distantActor(role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness):
       actor(role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness,this.preparing?this.castBuffers:null)
     if(a.small) obj.scale.multiplyScalar(.73)
     actorLight(obj,this.options,this.index)
@@ -1304,7 +1304,11 @@ export class View {
         state.cast=cast
       }
       const kneeling=a===game.tags.bereaved && a.seated
-      const act=distant?null:advanceAct(state,a,dt)
+      if(obj.userData.far){
+        const near=this.options.quality>1?1.6:1
+        obj.userData.level(range<9*near?0:range<18*near?1:range<34*near?2:3)
+      }else obj.userData.level?.(Number(range>3.6))
+      const act=distant&&!obj.userData.far?null:advanceAct(state,a,dt)
       const seated=kneeling?T.MathUtils.smoothstep(game.roadTime,.42,1.24):Math.max(Number(!!a.seated),act?seatOf(state):0)
       const {gait}=state
       gait.sit??=seated

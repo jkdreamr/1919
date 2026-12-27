@@ -37,7 +37,7 @@ def arms(t, span=1.3, start=1.5):
 
 
 def jacket(body, width=.56, length=.6, hole=.24, reach=.75, cuff=.165, flare=0., neck=.085, front=.2, back=.022,
-           waist=1., drop=.03, depth=.16, stiffness=.07, slope=0.):
+           waist=1., drop=.03, depth=.2, stiffness=.07, slope=0.):
     """Front, back and two sleeves. width is the flat width across the chest,
     hole the depth of the armhole, reach centre back to wrist."""
     half = width/2
@@ -58,7 +58,7 @@ def jacket(body, width=.56, length=.6, hole=.24, reach=.75, cuff=.165, flare=0.,
         x = xs[:, None]*wide*nip
         flat = np.stack([x, -y], -1)
         fall = slope*np.maximum(0, np.abs(x)-neck)
-        start = np.stack([x, top-y-fall, np.full_like(x, sign*depth)*(1-.45*np.exp(-(y/.05)**2))], -1)
+        start = np.stack([x, top-y-fall, np.full_like(x, sign*(depth if sign < 0 else .82*depth))*(1-.45*np.exp(-(y/.05)**2))], -1)
         s = Sheet(name, flat, start)
         s.flip = sign < 0
         s.stiffness = stiffness
@@ -138,7 +138,7 @@ def trousers(body, waist=.46, seat=.6, thigh=.33, knee=.28, ankle=.12, top=.165,
     crotch = len(spaced(0, rise))-1
     below = np.maximum(0, down-rise)/long
     half = np.where(down < rise, waist/2+(seat/2-waist/2)*np.sqrt((down/rise).clip(0, 1))+(thigh-seat/2)*smooth(down, rise*.55, rise),
-                    np.interp(below, [0, .45, .92, 1], [thigh, knee, max(ankle, knee*.72), ankle]))
+                    np.interp(below, [0, .45, .92, 1], [thigh, knee, max(ankle, knee*.56), ankle]))
     sheets = []
     for name, side in (('legL', 1), ('legR', -1)):
         flat = np.stack([(across[:, None]-.5)*2*half[None], np.broadcast_to(-down, (len(across), len(down)))], -1)
@@ -149,7 +149,8 @@ def trousers(body, waist=.46, seat=.6, thigh=.33, knee=.28, ankle=.12, top=.165,
         rz = np.where(down < rise, .155-.05*legs, half/np.pi*1.02)
         x = cx+side*np.cos(a)[:, None]*rx
         inner = np.abs(across-.5)[:, None] > .25
-        x = np.where((down < rise) & inner, side*np.maximum(0, side*x)*(1-(1-legs)*.0), x)
+        # Neither leg starts on the other one's side.
+        x = np.where(inner, side*np.maximum(np.where(down < rise, 0, .012), side*x), x)
         z = -np.sin(a)[:, None]*rz*1.05
         y = np.broadcast_to(top-down, x.shape)
         start = np.stack([x, y, z], -1)
@@ -171,7 +172,7 @@ def trousers(body, waist=.46, seat=.6, thigh=.33, knee=.28, ankle=.12, top=.165,
     return g
 
 
-def tied(garment, body, sheets, height, room=.012, band=.03):
+def tied(garment, body, sheets, height, room=.012, band=.03, after=0.):
     """Hold a garment in with a belt or a tie. Returns a step for run()."""
     ids = np.unique(garment.point[np.concatenate([s.ids().ravel() for s in garment.sheets if s.name in sheets])])
     centre, radius = base.outline(body, height, room=room)
@@ -185,11 +186,74 @@ def tied(garment, body, sheets, height, room=.012, band=.03):
         q = p[near][:, [0, 2]]-centre
         r = np.linalg.norm(q, axis=1)
         limit = np.interp(np.arctan2(q[:, 0], q[:, 1]) % (2*np.pi), turn, np.r_[radius, radius[0]])
-        # Draw it in over the first half second.
-        limit = limit+.12*max(0, 1-t/.6)
+        # Draw it in gently, once the cloth below it has fallen into place.
+        limit = limit+.12*min(1, max(0, 1-(t-after)/.6))
         k = np.minimum(1, limit/r.clip(1e-6))
         g.x[ids[near], 0] = centre[0]+q[:, 0]*k
         g.x[ids[near], 2] = centre[1]+q[:, 1]*k
+    return step
+
+
+def falls(garment, row, after=1.2, least=.955):
+    """Below this row the front and back hang: no hem stays folded upwards."""
+    lines = []
+    for s in garment.sheets:
+        if s.name in ('front', 'back'):
+            ids, down = garment.point[s.ids()], -s.flat[0, :, 1]
+            at = int(np.abs(down-row).argmin())
+            for j in range(at+1, ids.shape[1]):
+                lines.append(np.stack([ids[:, at], ids[:, j], np.full(len(ids), (down[j]-down[at])*1e6).astype(int)], 1))
+    top, low, drop = np.concatenate(lines).T
+    drop = drop*1e-6*least
+
+    def step(g, t):
+        ease = min(1, max(0, (t-after)/.8))
+        if ease:
+            over = g.x[low, 1]-(g.x[top, 1]-drop)
+            on = over > 0
+            g.x[low[on], 1] -= over[on]*ease*.2
+    return step
+
+
+def sleeves(garment, on_arm, room=.02, gap=.007, after=1.):
+    """Keep the front of each sleeve ahead of its back, which the solver's
+    points alone cannot see. The top fold rests on the arm, what is too wide
+    hangs under it, and the length is not left bunched at the shoulder."""
+    pairs, columns, lengths = [], [], []
+    for s in garment.sheets:
+        if s.name in ('left', 'right'):
+            ids = garment.point[s.ids()]
+            ring = ids.shape[0]-1
+            for i in range(1, ring//2):
+                far = np.sin(np.pi*2*i/ring)
+                pairs.append(np.stack([ids[i, 1:], ids[ring-i, 1:], np.full(ids.shape[1]-1, far*gap*1e6).astype(int)], 1))
+            under = 1-np.abs(1-np.arange(ring)/(ring/2))
+            columns.append((ids[:ring], (1-.55*under)[:, None]))
+            lengths.append((ids[0], -s.flat[0, :, 1]+s.flat[0, 0, 1]))
+    pairs = np.concatenate(pairs)
+    ahead, behind, least = pairs[:, 0], pairs[:, 1], pairs[:, 2]*1e-6
+    heights = np.arange(-.4, .5, .02)
+    outer = np.array([np.abs(on_arm[np.abs(on_arm[:, 1]-y) < .015][:, 0]).max(initial=0) for y in heights])
+    outer = np.where(outer > 0, outer, outer.max())
+
+    def step(g, t):
+        short = least-(g.x[ahead, 2]-g.x[behind, 2])
+        on = short > 0
+        g.x[ahead[on], 2] += .5*short[on]
+        g.x[behind[on], 2] -= .5*short[on]
+        ease = min(1, max(0, (t-after)/.7))
+        if ease:
+            for ids, share in columns:
+                top = g.x[ids[0]]
+                over = np.abs(top[:, 0])-(np.interp(top[:, 1], heights, outer)+room+.2*(1-ease))
+                over = np.where(top[:, 1] < .4, np.maximum(over, 0), 0)
+                g.x[ids, 0] -= np.sign(top[:, 0])*over*share
+            for ids, down in lengths:
+                # From the point of the shoulder the fold may ruck up a little.
+                at = int(np.abs(down-.06).argmin())
+                low = g.x[ids[at], 1]-(down[at+1:]-down[at])*.9
+                over = np.maximum(g.x[ids[at+1:], 1]-low, 0)
+                g.x[ids[at+1:], 1] -= over*ease*.2
     return step
 
 
