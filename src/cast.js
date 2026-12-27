@@ -555,7 +555,7 @@ export function uploadCastTextures(renderer){
 
 function skinTone(skin){
   // Farmers in March, not studio portraits: snow and full sun add the rest.
-  return new THREE.Color(skin).lerp(new THREE.Color(0xb48a6c),.6)
+  return new THREE.Color(skin).lerp(new THREE.Color(0xb9967a),.62)
 }
 
 // The order of the people in art/people/persons.py.
@@ -4206,17 +4206,19 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         IncidentLight light=source;
         float besideLamp=skinCoverage;
         ${narrowed}
-        RE_Direct_Physical(light,pos,n,v,coatNormal,surface,reflected);
+        // Seen edge on, the highlight of a low sun breaks into single pixels.
+        vec3 m=normalize(n+v*max(0.,.2-dot(n,v)));
+        RE_Direct_Physical(light,pos,m,v,coatNormal,surface,reflected);
         if(skinCoverage>0.){
           float nl=dot(n,light.direction);
-          vec3 spread=vec3(.27,.13,.085);
+          vec3 spread=vec3(.17,.11,.08);
           vec3 wrapped=saturate((nl+spread)/(1.+spread));
           // A little warm transmission on the far cheek, scaled by the
           // actual shadowed light so it falls away under the hat brim.
           float edge=1.-saturate(dot(n,v));
           float through=edge*edge*saturate(-nl);
           vec3 delta=wrapped/(1.+spread*.41)-saturate(nl)
-                    +vec3(.15,.04,.018)*through;
+                    +vec3(.05,.018,.01)*through;
           delta=min(delta,0.)+max(delta,0.)/(1.+.5*glare);
           reflected.directDiffuse+=skinCoverage*delta*light.color*BRDF_Lambert(surface.diffuseColor);
         }
@@ -4276,9 +4278,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         hairDensity=max(.12,1.+fade*(fibers-.5)*1.1+flow*(groups-.5)*.6+.2*wave);
         // Grey never comes evenly. Dark strands remain visible across a room.
         float silver=smoothstep(.06,.25,dot(locks,vec3(.333)));
-        float lane=u*36.+.6*sin(t*5.+u*31.),mid=smoothstep(.2,.8,fract(lane));
-        float streak=mix(grainAt(vec2(floor(lane),5.)),grainAt(vec2(floor(lane)+1.,5.)),mid);
-        hairDensity*=mix(1.,.42+.9*streak,(.22+.62*silver)*(1.-smoothstep(.25,1.,fwidth(lane))));
+        float lane=u*58.+.7*sin(t*4.+u*23.),mid=fract(lane);
+        float streak=mix(grainAt(vec2(floor(lane),5.)),grainAt(vec2(floor(lane)+1.,5.)),mid*mid*(3.-2.*mid));
+        hairDensity*=mix(1.,.7+.5*streak,(.2+.6*silver)*(1.-smoothstep(.4,1.6,fwidth(lane))));
         // Single hairs leave the scalp at different heights. Beyond a few
         // metres the same edge resolves to a dither.
         float octave=min(620.,exp2(floor(log2(.5/max(width,.00001)))));
@@ -4304,8 +4306,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         p.x*=1.+8.*sight.x*sight.x;
         cornea=p;
         float d=length(p);
-        float blur=clamp(fwidth(d),.036,.52);
-        float limbus=1.-smoothstep(.995-blur,.995+blur,d);
+        float blur=clamp(fwidth(d),.036,.3);
+        float limbus=1.-smoothstep(.98-blur,.98+blur,d);
         float fibers=1.;
         if(blur<.19){
           float a=atan(p.y,p.x);
@@ -4313,13 +4315,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           fibers+=spokes*(1.-smoothstep(.04,.19,blur));
         }
         float irisLight=(1.-smoothstep(-1.,.42,p.y))*fibers;
-        vec3 iris=vec3(.013,.007,.004)+vec3(.074,.034,.015)*irisLight;
+        vec3 iris=vec3(.008,.0045,.003)+vec3(.034,.015,.0065)*irisLight;
         iris*=1.-.83*smoothstep(.66,.97,d);
         iris=mix(vec3(.002,.001,.001),iris,smoothstep(.42-blur,.49+blur,d));
         // Lid shadow stays attached to the opening when the iris moves.
-        float lidShadow=(1.-.72*smoothstep(.45,1.05,headPoint.z))*(.72+.28*smoothstep(0.,.3,headPoint.z));
+        float lidShadow=(1.-.66*smoothstep(.42,1.,headPoint.z))*(.72+.28*smoothstep(0.,.3,headPoint.z));
         float corner=smoothstep(1.1,2.4,abs(portraitUV.x-2.)/.066);
-        vec3 sclera=mix(vec3(.58,.535,.485),vec3(.5,.26,.2),corner*corner*.7);
+        vec3 sclera=mix(vec3(.6,.53,.44),vec3(.48,.26,.2),corner*corner*.7);
         diffuseColor.rgb=mix(sclera,iris,limbus)*lidShadow;
       }else if(portraitUV.x>1.1){
         // Teeth and the lining fall into the shade of the lips, and the lower
@@ -4360,7 +4362,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         }
         // Painted scalp takes the dye of the hair above it.
         // It lies in the shade of that hair where the hair is long.
-        diffuseColor.rgb=mix(locks*(.55+.5*albedo.g)*(1.-.45*parted),diffuseColor.rgb*albedo*vec3(1.1,1.02,.95),bare);
+        diffuseColor.rgb=mix(locks*(.55+.5*albedo.g)*(1.-.45*parted),diffuseColor.rgb*albedo*vec3(1.06,1.03,.98),bare);
         vec2 mm=headPoint.xy*1000.;
         skinCoverage=bare*smoothstep(.12,.5,albedo.g);
         vec2 nose=(mm-vec2(0.,102.))/vec2(17.,30.);
@@ -4443,7 +4445,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       float rim=pow(saturate(1.-abs(dot(normal,viewDir))),3.);
       if(portraitUV.x < -1.){
         vec3 fill=reflectedLight.indirectDiffuse;
-        outgoingLight+=skinCoverage*fill*(vec3(.16,.12,.1)+rim*vec3(.4,.3,.26));
+        outgoingLight+=skinCoverage*fill*(vec3(.12,.105,.095)+rim*vec3(.13,.115,.105));
         outgoingLight+=meniscus*(vec3(.095,.11,.13)+.65*fill);
       }else if(portraitUV.x>1.1 && portraitUV.x<1.4){
         // No sky inside a mouth.
@@ -4475,24 +4477,25 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       }else if(portraitUV.x>1.5 && portraitUV.x<2.5){
         vec2 p=cornea+normal.xy*.24-viewDir.xy*.26+sight*2.;
         float pixel=clamp(fwidth(p.x),.012,.75);
-        // A soft sky reflection above the pupil and a small broken
-        // catchlight. Filter it out along with the iris at street scale.
-        vec2 spot=p-vec2(-.32,.23);
-        vec2 glint=spot-vec2(.17,.035);
-        float spec=exp(-dot(spot,spot)/(.018+.32*pixel*pixel))
-                  +.39*exp(-dot(glint,glint)/(.004+.16*pixel*pixel));
+        // One small catchlight, which keeps its energy when a pixel covers
+        // more than the light itself, and hardly any sky: the iris is dark.
+        vec2 spot=p-vec2(-.3,.3);
+        float spread=.018+.32*pixel*pixel;
+        float spec=pow(.018/spread,.7)*exp(-dot(spot,spot)/spread);
+        vec3 lit=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse;
+        float light=clamp(.1+dot(lit,vec3(.33))/max(.002,dot(diffuseColor.rgb,vec3(.33))),0.,1.);
         vec2 sky=(p-vec2(-.12,.39-.28*p.x*p.x))*vec2(1.4,4.4);
         float reflected=exp(-dot(sky,sky));
         float cover=(1.-smoothstep(.74,1.,headPoint.z))*(1.-smoothstep(.3,.8,expression.x));
         float sparkle=spec*(1.-smoothstep(.19,.78,pixel));
-        outgoingLight=mix(outgoingLight,totalDiffuse,.88);
-        outgoingLight+=vec3(.93,.94,1.)*cover*(1.04*sparkle+.045*reflected);
+        outgoingLight=mix(outgoingLight,totalDiffuse,.95);
+        outgoingLight+=vec3(1.,.95,.87)*cover*light*(.95*sparkle+.008*reflected);
         float film=1.-smoothstep(0.,.16,abs(headPoint.z-.06));
-        outgoingLight+=vec3(.085,.078,.074)*film*cover*reflectedLight.indirectDiffuse;
+        outgoingLight+=vec3(.05,.045,.04)*film*cover*reflectedLight.indirectDiffuse;
       }else if(portraitUV.x>1.04 && portraitUV.x<1.06){
         float water=1.-smoothstep(.0,.44,abs(portraitUV.y-.26));
         float gleam=.26+.74*smoothstep(.05,.94,cos(headPoint.x*560.));
-        outgoingLight+=vec3(.104,.096,.09)*water*gleam*(1.-smoothstep(.28,.94,expression.x));
+        outgoingLight+=1.1*reflectedLight.indirectDiffuse*water*gleam*(1.-smoothstep(.28,.94,expression.x));
       }
       if(brim>0. && portraitUV.x<3.){
         float shade=smoothstep(.076,.184,headPoint.y+.023*abs(headPoint.x)/.1);
