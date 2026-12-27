@@ -14,21 +14,24 @@ const run=(game,seconds,input=idle,each)=>{
   return false
 }
 function scene(field=new Field(30,90,-20)){
-  const barks=[]
-  const game=new Battle(field,4,(name,actor,kind)=>{if(name==='bark') barks.push([kind,actor])})
-  return {game,barks,kinds:()=>barks.map(([kind])=>kind)}
+  const barks=[],cries=[]
+  const game=new Battle(field,4,(name,actor,kind)=>{
+    if(name==='bark') barks.push([kind,actor])
+    if(name==='cry') cries.push(kind.kind)
+  })
+  return {game,barks,cries,kinds:()=>barks.map(([kind])=>kind)}
 }
 
 // A companion the story needs goes down wounded, is left alone on the
 // ground, and gets up again once somebody helps him.
 {
-  const {game,kinds}=scene()
+  const {game,cries}=scene()
   const friend=game.add('lee',2,1,1)
   friend.vital=true
   for(let i=0;i<9;i++) game.damage(friend,40)
   assert.equal(friend.hp,1)
   assert.ok(friend.downed && friend.wound===1)
-  assert.deepEqual(kinds(),['hit'],'He cries out himself, there is nobody to do it for him')
+  assert.equal(cries.at(-1),'down','He cries out himself, there is nobody to do it for him')
   run(game,1)
   assert.equal(friend.down,1)
   const enemy=game.add('enemy',2,14,-1)

@@ -76,7 +76,7 @@ export class Battle {
     this.people.push(a)
     return a
   }
-  get alive(){return this.people.filter(a=>a.side===-1&&a.hp>0&&!a.fled)}
+  get alive(){return this.people.filter(a=>a.side===-1&&a.hp>0&&!a.fled&&!a.downed&&!a.yielded)}
   // Every enemy still on the field has broken and is leaving it.
   get retreating(){
     const left=this.alive
@@ -517,7 +517,7 @@ export class Battle {
       end.flight=flight
       this.damage(hit,headshot?props.long.damage:spec.damage,end,p)
       this.emit('hit',hit,{flight})
-      if(!hit.hp) this.emit('resolve',hit,{flight})
+      if(!hit.hp || hit.downed) this.emit('resolve',hit,{flight})
     } else if(range<90){
       impact.flight=flight
       this.sceneryHit(end,impact)

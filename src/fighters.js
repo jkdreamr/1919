@@ -9,7 +9,7 @@ import {campBeat} from './acting.js'
 import {inspect} from './dark.js'
 import {routePast} from './attention.js'
 import {bark,fallBack,gather,section,takeTurn,withhold} from './squads.js'
-import {bandage} from './wounded.js'
+import {bandage,cornered,giveUp,haul} from './wounded.js'
 
 const training={
   story:{spread:1.08,bead:.9,steady:.84,lead:.34,cycle:.85,reaction:1,voice:6,flank:.35},
@@ -828,6 +828,8 @@ export function maneuver(game,a,dt){
   m.suppress=null
   const hostile=a.side<0
   const unit=hostile?section(game,a):null
+  if(a.yielded || a.retreating && hostile && !a.hauls && cornered(game,a)) return giveUp(game,a,dt)
+  if(a.hauls && haul(game,a,dt,fallBack)) return false
   if(a.retreating && hostile && !(a.target===p && distance(a,p)<6.5)){
     if(clock>=m.decideAt) observe(game,a)
     fallBack(game,a,dt)
