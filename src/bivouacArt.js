@@ -4,7 +4,7 @@ import {hideMaterial,ox as figure} from './oxBody.js'
 import {clamp,distance,point} from './field.js'
 import {climate} from './nature.js'
 import {restingRifle} from './cast.js'
-import {arms,barrier,bed,boots,cows,height,hooves,hurdles,medic,naps,onRun,rubs,supper,tents} from './bivouacPlaces.js'
+import {arms,barrier,bed,boots,cows,height,hooves,hurdles,medic,naps,onRun,rubs,streamX,straws,supper,tents} from './bivouacPlaces.js'
 
 // Nureongi, two of her colleagues, the captain's lamp-lit tent and everything
 // that hangs, stands or leans in the way between it and the gully.
@@ -133,6 +133,8 @@ export class OxCamp extends SetArt {
     this.lodge()
     this.prints()
     this.stacks()
+    this.bedding()
+    this.brook()
     this.covers=['deokjae',...Object.keys(naps)].map(id=>({id,at:naps[id]??bed,mesh:this.blanket(id==='deokjae'?0x6a5140:0x6d6a55)}))
   }
   // Nobody holds a rifle at a fire. Three and three, leaning on each other.
@@ -145,6 +147,69 @@ export class OxCamp extends SetArt {
       root.rotation.y=a
       this.scene.add(root)
     }
+  }
+  // Straw, as a low mound with loose stalks lying every way on top of it.
+  bedding(){
+    const stalk=new T.BoxGeometry(.0075,.005,.32,1,1,3),{position}=stalk.attributes
+    for(let i=0;i<position.count;i++) position.setY(i,position.getY(i)-.35*position.getZ(i)**2)
+    const list=straws(),count=list.reduce((sum,{l,w,h})=>sum+Math.round(l*w*(170+900*h)),0)
+    const mesh=new T.InstancedMesh(stalk,new T.MeshLambertMaterial(),count),m=new T.Matrix4(),q=new T.Quaternion(),turn=new T.Quaternion(),size=new T.Vector3(),tone=new T.Color()
+    const mound=new T.SphereGeometry(1,20,9,0,Math.PI*2,0,Math.PI/2),under=new T.MeshLambertMaterial({color:0x7d6636})
+    let n=0,seed=77
+    const rng=()=>(seed=seed*16807%2147483647)/2147483647
+    for(const {x,d,yaw,l,w,h} of list){
+      const s=Math.sin(yaw),c=Math.cos(yaw),flat=h<.1,below=new T.Mesh(mound,under)
+      below.position.set(x,height(x,d)-.02,-d)
+      below.rotation.y=-yaw
+      below.scale.set(w*(flat?.42:.5),h*.86,l*(flat?.42:.5))
+      below.receiveShadow=true
+      this.scene.add(below)
+      for(let i=Math.round(l*w*(170+900*h));i>0;i--){
+        const a=rng()*7,r=Math.sqrt(rng())*(rng()<.12?1.25:1),u=Math.cos(a)*r*w/2,v=Math.sin(a)*r*l/2
+        const px=x+v*s+u*c,pd=d+v*c-u*s,rise=h*Math.sqrt(Math.max(0,1-r*r))
+        q.setFromAxisAngle(up,rng()*6.3).multiply(turn.setFromAxisAngle(size.set(1,0,0),(rng()-.5)*(flat?.35:1.1)))
+        mesh.setMatrixAt(n,m.compose(from.set(px,height(px,pd)+rise+.012+.03*rng(),-pd),q,size.set(1,1,.6+.9*rng())))
+        mesh.setColorAt(n++,tone.set(rng()<.3?0xd9bd78:rng()<.5?0xa98a4a:0xc4a45c).multiplyScalar(.75+.35*rng()))
+      }
+    }
+    mesh.count=n
+    mesh.frustumCulled=false
+    mesh.receiveShadow=true
+    this.scene.add(mesh)
+  }
+  // The stream has not frozen. It is a black thing that the moon breaks on.
+  brook(){
+    const rows=120,first=57,last=110.5,at=[],uv=[],index=[]
+    for(let i=0;i<=rows;i++){
+      const d=first+(last-first)*i/rows,x=streamX(d),y=height(x,d)+.13
+      for(const s of [-1,1]){
+        at.push(x+s*1.12,y,-d)
+        uv.push(s,d)
+      }
+      if(i) index.push(2*i-2,2*i-1,2*i,2*i-1,2*i+1,2*i)
+    }
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(at,3))
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    g.setIndex(index)
+    g.computeVertexNormals()
+    this.flow={value:0}
+    const water=new T.MeshStandardMaterial({color:0x0b131b,roughness:.16,metalness:.05,transparent:true,depthWrite:false,side:T.DoubleSide})
+    water.onBeforeCompile=shader=>{
+      shader.uniforms.flow=this.flow
+      shader.vertexShader='varying vec2 bank;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbank=uv;')
+      shader.fragmentShader='uniform float flow;\nvarying vec2 bank;\n'+shader.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+        {
+          vec2 w=vec2(bank.x*1.12,bank.y+flow*.9);
+          float a=w.y*7.+2.2*sin(w.x*3.1+w.y*1.3),b=w.y*17.-w.x*9.+1.6*sin(w.y*3.7+flow);
+          vec3 ripple=vec3(.16*cos(b)+.1*sin(a*.6),0.,.2*cos(a)+.12*sin(b*1.3));
+          normal=normalize(normal+(viewMatrix*vec4(ripple,0.)).xyz);
+        }`).replace('#include <opaque_fragment>',`#include <opaque_fragment>
+        gl_FragColor.a=.93*(1.-smoothstep(.62,1.,abs(bank.x)+.1*sin(bank.y*4.1)+.06*sin(bank.y*9.7)));`)
+    }
+    const mesh=new T.Mesh(g,water)
+    mesh.receiveShadow=true
+    this.scene.add(mesh)
   }
   // Wool over somebody's legs, from the belt to the shins.
   blanket(color){
@@ -192,11 +257,14 @@ export class OxCamp extends SetArt {
       this.scene.add(mesh)
       return mesh
     }
-    // Hers go deep and hold water, and the water holds the moon.
-    this.hooves=lay(900,0x9db0c4,put=>along(hooves,.42,(x,d,yaw,n)=>{
+    const step=k=>put=>along(hooves,.42,(x,d,yaw,n)=>{
       const side=(n%2?1:-1)*.17,u=x+side*Math.cos(yaw)+.05*Math.sin(n*3.1),v=d-side*Math.sin(yaw)
-      for(const s of [-1,1]) put(u+s*.034*Math.cos(yaw),v-s*.034*Math.sin(yaw),yaw+s*.12,.034,.078)
-    }))
+      for(const s of [-1,1]) put(u+s*.036*Math.cos(yaw),v-s*.036*Math.sin(yaw),yaw+s*.12,.033*k,.075*k)
+    })
+    // The lip of snow round each half, and the hole it went into.
+    this.rims=lay(900,0xb4c4d6,step(1.42))
+    this.hooves=lay(900,0x0b0e14,step(1))
+    this.hooves.renderOrder=1
     this.soles=lay(1400,0x0c0a08,put=>{
       for(let file=0;file<6;file++) along([[2+.5*file,15],[4+.6*file,27],[6+.6*file,44],[5+.6*file,62]],.7,(x,d,yaw,n)=>{
         const side=(n%2?1:-1)*.11
@@ -288,9 +356,11 @@ export class OxCamp extends SetArt {
     raised+=((f.gate?1.15:0)-raised)*(1-Math.exp(-dt*5))
     super.update(game)
     const searching=['tracks','school'].includes(game.objective?.event)
-    for(const mesh of [this.hooves,this.soles]){
+    this.flow.value=t
+    for(const mesh of [this.hooves,this.rims,this.soles]){
       mesh.visible=searching
-      mesh.material.opacity+=((mesh===this.hooves?p.crouch>.5?.7:.26:p.crouch>.5?.8:.4)-mesh.material.opacity)*(1-Math.exp(-dt*3))
+      const [low,high]=mesh===this.hooves?[.85,.5]:mesh===this.rims?[.6,.22]:[.8,.42]
+      mesh.material.opacity+=((p.crouch>.5?low:high)-mesh.material.opacity)*(1-Math.exp(-dt*3))
     }
     for(const {id,at,mesh} of this.covers){
       // Thrown off, it lies where it fell.

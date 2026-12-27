@@ -319,6 +319,15 @@ export const acts={
     s.left=[-.12+shake,hip+.24,.235]
     s.grip=[.6,.6]
   }},
+  // Hanging on to something that is going faster than he is.
+  tow:{sling:1,play(s,t,{moving=0,pace=0}){
+    const jolt=.03*moving*sin(2*pace)
+    s.bow=.26
+    s.nod=-.12
+    s.right=[-.05,1.06+jolt,.5]
+    s.left=[.06,1.01+jolt,.47]
+    s.grip=[.96,.96]
+  }},
   // A wet hem, twisted until it stops dripping, and then the next piece.
   wring:{still:1,sling:1,play(s,t){
     const one=turn(t,.32),pull=smooth(one,.12,.5)*(1-smooth(one,.78,.95))

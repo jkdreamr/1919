@@ -635,7 +635,7 @@ const lines={
 }
 
 // ---- Six: through the middle of them -------------------------------------------------
-const cross=[[7.2,112],[7,100.4]]
+const cross=[[5.4,111.7],[7,107],[7,100.4]]
 const second=ops=>ops.facts.freed?null:ops.facts.case?'case':outcome(ops).orders!=='intercepted'?'case':!captured(ops)?'medicine':null
 const lead={
   enter(ops){
@@ -698,6 +698,7 @@ const lead={
       }
       if(there){
         sleepy.yaw+=clamp(Math.atan2(Math.sin(bearing(sleepy,ox.state)-sleepy.yaw),Math.cos(bearing(sleepy,ox.state)-sleepy.yaw)),-dt*3,dt*3)
+        sleepy.pose='pat'
         if(!play(ops,'pat',dt,[
           [P('おう…お前か。','Oh… it’s you.')],
           1.2,
@@ -710,6 +711,7 @@ const lead={
           [P('便所、どっちだっけ…','Which way was the latrine…')]
         ])) return false
         facts.pat=2
+        sleepy.pose=null
         state.held=0
         state.keen=Math.max(.4,state.keen)
         sleepy.fooled=ops.clock+60
@@ -1095,14 +1097,14 @@ function seat(ops,dt){
   const lee=ops.who('lee'),tail=facts.freed?ox.along(-1.7,-.75):ox.along(-1.75,.1)
   // He catches it up rather than being on it.
   const reach=dt===1?1:Math.min(1,dt*(ops.settling?7:22))
-  Object.assign(lee,{x:lee.x+(tail.x-lee.x)*reach,d:lee.d+(tail.d-lee.d)*reach,yaw:state.yaw,walk:1.6,still:null,path:null,pose:null,duck:0,carriedBy:true})
+  Object.assign(lee,{x:lee.x+(tail.x-lee.x)*reach,d:lee.d+(tail.d-lee.d)*reach,yaw:state.yaw,walk:1.6,still:null,path:null,pose:'tow',duck:0,carriedBy:true})
   if(facts.freed) mountMan(ops)
 }
 function mountMan(ops){
   const him=ops.who('namil'),ox=ops.ox,up=Math.min(1,(ops.facts.time.up??1)),at=ox.along(-.15)
   // Somebody gives him a leg up, so it takes a second.
   if(up<1) Object.assign(at,{x:him.x+(at.x-him.x)*up*.35,d:him.d+(at.d-him.d)*up*.35})
-  Object.assign(him,{...at,yaw:ox.yaw,still:null,path:null,pose:null,seated:true,lift:.82*up,carriedBy:true})
+  Object.assign(him,{...at,yaw:ox.yaw,still:null,path:null,pose:'shiver',seated:true,lift:.82*up,carriedBy:true})
 }
 const remarks=[
   [3,[D('발이 땅에 안 닿아!','My feet aren’t touching the ground!')]],
@@ -1407,7 +1409,7 @@ const home={
     if(mansu && ops.who('mansu').d>20) put(ops,'mansu',.2,6.8,0)
     wait(ops,'mentor',-1.4,6.1,'player',{holding:'notebook'})
     const lee=ops.who('lee')
-    Object.assign(lee,{carriedBy:null,walk:0})
+    Object.assign(lee,{carriedBy:null,walk:0,pose:null})
     ops.glide(1.5,9.2,.8)
     goes(ops,'lee',[[-1.6,9]],2)
     ops.save()
@@ -1426,7 +1428,7 @@ const home={
       Object.assign(man,{...ox.along(-.15,1.25*t),lift:.82*(1-t)})
       if(t===1){
         facts.off=1
-        Object.assign(man,{carriedBy:null,lift:0,seated:false})
+        Object.assign(man,{carriedBy:null,lift:0,seated:false,pose:null})
         goes(ops,'namil',[[2.3,7.4],[1.9,5.7]],1)
       }
     }
@@ -1485,7 +1487,7 @@ const home={
 }
 
 export const oxNight={
-  version:1,sight:0,shout:0,shotRange:0,
+  version:1,sight:0,shout:0,shotRange:0,watched:'Somebody is looking',
   voices:{'Nam-il':'namil','Man-su':'mansu','Deok-jae':'deokjae','Ok-bun':'okbun','Seong-ho':'mentor','Dong-wook':'lee','Farm boy':'farm','Young soldier':'young',
     'Older soldier':'old','Sleepy soldier':'sleepy',Captain:'captain',Clerk:'clerk',Sergeant:'rouse1','Man in the tent':'rouse2',Soldier:ops=>ops.sunk?ops.who('lane'):ops.facts.dip===1?ops.who('bucket'):ops.who('cook')},
   light:(ops,p)=>lightAt(p),
@@ -1535,12 +1537,12 @@ export const oxNight={
     soldier('old',-13.7,100.1,-2.4,{seed:14,name:'Older soldier',still:{x:-13.7,d:100.1,yaw:-2.2,seated:true},pose:'mend',unarmed:true})
     soldier('farm',naps.farm.x,naps.farm.d,naps.farm.yaw,{seed:17,unarmed:true,name:'Farm boy',asleep:!facts.up,pose:facts.up?null:'sleep'})
     soldier('sleepy',naps.sleepy.x,naps.sleepy.d,naps.sleepy.yaw,{seed:26,unarmed:true,name:'Sleepy soldier',asleep:!facts.pat,pose:facts.pat?null:'sleep'})
-    soldier('lane',7.2,112,3.1,{seed:5,lantern:true})
+    soldier('lane',5.4,111.7,3.1,{seed:5,lantern:true})
     soldier('cook',naps.cook.x,naps.cook.d,naps.cook.yaw,{seed:8,unarmed:true,asleep:!facts.awake,pose:facts.awake?null:'sleep'})
     soldier('captain',13.9,103.2,-1.6,{seed:4,unarmed:true,name:'Captain'})
     soldier('clerk',12.9,102.4,2.6,{seed:47,unarmed:true,side:0,name:'Clerk',pose:'write',still:{x:12.9,d:102.4,yaw:2.6,seated:true}})
     soldier('medic',medic.x,medic.d,naps.medic.yaw,{seed:33,unarmed:true,asleep:true,pose:'sleep'})
-    for(const [i,[x,d]] of [[-3.6,114.2],[8.3,113],[2.8,103.6],[-9.4,103.2]].entries()) soldier('rouse'+(i+1),x,d,3,{seed:60+i,lantern:false,asleep:true,name:i?'Soldier':'Sergeant'})
+    for(const [i,[x,d]] of [[-3.6,114.2],[8.3,113],[2.8,103.6],[-9.4,103.2]].entries()) soldier('rouse'+(i+1),x,d+1.1,0,{seed:60+i,lantern:false,asleep:!facts.awake,pose:facts.awake?null:'sleep',name:i?'Soldier':'Sergeant'})
     ops.ox=new Ox(ops,'ox',{x:post.x-.4,d:post.d-1.1,yaw:-.9,bell:1,stuffed:0,held:1},{lures})
     if(facts.awake) ops.ox.state.held=1
   },

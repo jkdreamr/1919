@@ -196,7 +196,11 @@ const hands=choices=>`(g,b)=>{
     }
     return false
   }
-  if(event==='home' && a){a.time?hold():press();plan.go=null;return false}
+  if(event==='home'){
+    if(a){a.time?hold():press();plan.go=null}
+    else round()
+    return false
+  }
   if(a && !a.why && !(a.time && ops.goal && away(ops.goal)>2.9)) a.time?hold():press()
   return g.done
 }`

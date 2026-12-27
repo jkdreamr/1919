@@ -19,7 +19,8 @@ const wanted=(state,a)=>{
   if(!a.hp) return null
   if(a.dragging) return 'drag'
   if(a.draggedBy) return 'dragged'
-  if(held(a) || holding(a)) return null
+  // carriedBy:true is somebody riding, or being towed, with nobody's arm under him.
+  if(Array.isArray(a.carriedBy) || holding(a)) return null
   const kind=a.holding?.kind??a.holding
   const name=actOf(a)??(a.still?.low && !a.path?.length?'hide':null)??({notebook:'note',megaphone:'announce'}[kind]??(kind?'hold':null))
   if(!name || a.down>.3) return null
@@ -89,7 +90,7 @@ export function direction(view,game,state,a,dt){
     }
     out.act=act
   }
-  const pair=a.hp?a.carriedBy?a.carriedBy:a.carrying?[a.carrying]:null:null
+  const pair=a.hp?Array.isArray(a.carriedBy)?a.carriedBy:a.carrying?[a.carrying]:null:null
   if(pair) state.pair={with:pair[0],lifted:!!a.carriedBy,between:pair.length>1}
   state.hold=clamp((state.hold??0)+(pair?1:-1)*(dt||1)/.45,0,1)
   if(state.hold && state.pair){

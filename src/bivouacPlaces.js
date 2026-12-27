@@ -67,6 +67,9 @@ export const naps={farm:{x:-6.7,d:113.6,yaw:-2},sleepy:{x:-.7,d:111.75,yaw:2.4},
 export const barrier={x:-1,d:84.6,w:7.6}
 
 // Things an ox would rather be doing.
+// Hay and straw: somebody's bed, or her supper. Length along yaw, width, height.
+export const straws=()=>[...[bed,...Object.values(naps)].map(({x,d,yaw})=>({x:x-.86*Math.sin(yaw),d:d-.86*Math.cos(yaw),yaw,l:2.05,w:1,h:.07})),
+  {...heap,yaw:.6,l:1.7,w:1.4,h:.52},{x:9.5,d:103.5,yaw:-.4,l:1.1,w:1,h:.34}]
 export const lures=[
   {id:'tuft',x:-1.4,d:107.9,look:'grass'},
   {id:'trough',x:4.6,d:109.9,look:'water'},

@@ -856,7 +856,7 @@ function hud(dt){
   if(warning){
     const shooting=game.panic!==undefined && game.spotted
     $('danger').firstChild.textContent=game.pursuit>0?
-      (shooting?'Under fire · Run!':'Police searching'):'Police watching'
+      (shooting?'Under fire · Run!':'Police searching'):game.ops?.plan?.watched??'Police watching'
     const amount=game.pursuit>0?game.pursuit/4:game.suspicion
     $('danger').lastChild.style.transform='scaleX('+amount+')'
   }
