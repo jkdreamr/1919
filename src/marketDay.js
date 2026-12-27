@@ -860,6 +860,8 @@ export const marketDay={
   always(ops,dt){
     const {game}=ops
     gather(ops)
+    // How much of the village has come out so far, for the crowd in the background.
+    game.turnout=game.past('read')?1:game.at('read')?(ops.facts.lines??0)/4:0
     if(game.past('mother')) gone(ops,'minmother')
     if(game.past('share')) gone(ops,...(ops.facts.fed??[]).filter(id=>id!=='friend'))
     gone(ops,...ops.facts.home??[])
