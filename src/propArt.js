@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {distance} from './field.js'
+import {distance,random} from './field.js'
 import {OxArt} from './oxcart.js'
 import {page,propMesh} from './props.js'
 
@@ -101,14 +101,7 @@ const small={
   mat:()=>[[0,.012,0,2.5,.024,2.1,0xa88a5c],[0,.028,-.98,2.5,.012,.09,0x5c4632],[0,.028,.98,2.5,.012,.09,0x5c4632]],
   rifles:()=>[-.22,.02,.25].flatMap((d,i)=>[[-.12,.62,d,.045,1.24,.05,brown,.1*i,0,.2],[-.2,1.02,d,.022,.62,.022,iron,.1*i,0,.2],[-.02,.16,d,.05,.34,.12,0x6b4830,.1*i,0,.2]]),
   shoe:()=>[[0,.045,0,.095,.07,.25,0xa98d5b],[0,.07,-.05,.085,.05,.12,0x3c3024]],
-  heap:()=>{
-    const parts=[[0,.34,0,1.5,.68,1.35,0xb5934f,.3],[.1,.72,.05,1.05,.5,.95,0xc2a05a,.7],[-.05,1,0,.55,.34,.5,0xcba962,.2]]
-    for(let i=0;i<34;i++){
-      const a=i*2.4,r=.35+.45*((i*.61)%1),y=1.15-r*.95+.1*((i*.37)%1)
-      parts.push([r*Math.sin(a),Math.max(.05,y),r*Math.cos(a),.05,.05,.62,i%3?0xc9a75f:0xa98745,a+.8,.5*Math.sin(i),.2])
-    }
-    return parts
-  },
+  heap:()=>[],
   // The crust of a winter road has gone in, and there is black water under it.
   // It lies along the road, and the plates of ice stand up round the edge of it.
   hole:()=>[[0,.008,0,1.9,.016,0,0x4d5860,0,0,0,11],[0,.008,1,1.6,.014,0,0x4d5860,0,0,0,9],[.05,.008,-1,1.5,.014,0,0x4d5860,0,0,0,9],
@@ -193,6 +186,33 @@ function snowPrints(){
     }
   })
 }
+// Rice straw thrown in a corner: a low dome that nothing holds in shape, with
+// loose stalks lying over it and hanging out of the foot.
+function strawHeap(){
+  const rng=random(271),pieces=[]
+  const g=new T.SphereGeometry(1,34,13,0,Math.PI*2,0,Math.PI/2),at=g.attributes.position,{uv}=g.attributes
+  const lump=(x,z)=>1+.09*Math.sin(x*4.1+z*2.3+.7)+.06*Math.sin(z*7.7-x*3.1)+.035*Math.sin(x*15+z*13)
+  const skin=(x,y,z)=>[x*1.02*lump(x,z),1.12*Math.pow(y,1.12)*lump(z+y,x)-.02,z*.94*lump(z,x)]
+  for(let i=0;i<at.count;i++) at.setXYZ(i,...skin(at.getX(i),at.getY(i),at.getZ(i))),uv.setXY(i,uv.getX(i)*6,uv.getY(i)*2.2)
+  g.computeVertexNormals()
+  const tones=new Float32Array(at.count*3)
+  for(let i=0;i<at.count;i++) colour.setHex(0xffffff).multiplyScalar(.62+.38*Math.min(1,at.getY(i)*1.5)).toArray(tones,i*3)
+  g.setAttribute('color',new T.BufferAttribute(tones,3))
+  pieces.push(g.toNonIndexed())
+  for(let i=0;i<330;i++){
+    const around=rng()*Math.PI*2,low=i%3===0,up=low?.04+.1*rng():.12+.86*rng(),out=Math.sqrt(1-up*up)
+    const [x,y,z]=skin(out*Math.cos(around),up,out*Math.sin(around)),long=.22+.34*rng()
+    const stalk=new T.BoxGeometry(.011,long,.004)
+    for(let k=0;k<stalk.attributes.uv.count;k++) stalk.attributes.uv.setXY(k,.1+.8*rng(),.5)
+    const tint=colour.setHex(low||i%4?0xffeec4:0xd9b877).multiplyScalar(.8+.45*rng()),paint=new Float32Array(stalk.attributes.position.count*3)
+    for(let k=0;k<paint.length;k+=3) tint.toArray(paint,k)
+    stalk.setAttribute('color',new T.BufferAttribute(paint,3))
+    // Down the slope, more or less, the way it slid.
+    stalk.rotateX(-(low?1.35:.35+.75*up)+.5*(rng()-.5)).rotateZ(1.5*(rng()-.5)).rotateY(Math.PI/2-around+.9*(rng()-.5))
+    pieces.push(stalk.translate(x*1.015,y+.012,z*1.015).toNonIndexed())
+  }
+  return mergeGeometries(pieces)
+}
 function trodden(list){
   return mergeGeometries(list.map(([kind,x,d,w,l,yaw])=>{
     // The outline fills only part of its picture; the rest is the soft edge.
@@ -208,6 +228,7 @@ export class PropArt {
     this.glow=art.glow.bind(art)
     this.wood=new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null,color:new T.Color(1.45,1.45,1.45)})
     this.dust=new T.MeshLambertMaterial({vertexColors:true})
+    this.straw=new T.MeshLambertMaterial({vertexColors:true,map:tex?.straw??null,normalMap:tex?.straw?.userData?.relief??null,color:new T.Color(1.25,1.2,1.1),side:T.DoubleSide})
     this.snow=new T.MeshLambertMaterial({map:snowPrints(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
     this.metal=new T.MeshPhongMaterial({vertexColors:true,specular:0x55504a,shininess:26})
     // Two lanterns can throw light at once. The rest only show their flame.
@@ -289,8 +310,8 @@ export class PropArt {
       let item=this.decor.get(id)
       if(!item){
         const soft=trails[it.look],kept=!small[it.look] && !soft
-        if(!kept && !this.shared.has(it.look)) this.shared.set(it.look,soft?trodden(soft()):small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
-        const mesh=kept?propMesh({kind:it.look,...it.spec})??new T.Group():new T.Mesh(this.shared.get(it.look),soft?this.snow:it.look==='chalk'?this.dust:this.wood)
+        if(!kept && !this.shared.has(it.look)) this.shared.set(it.look,soft?trodden(soft()):it.look==='heap'?strawHeap():small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
+        const mesh=kept?propMesh({kind:it.look,...it.spec})??new T.Group():new T.Mesh(this.shared.get(it.look),soft?this.snow:it.look==='chalk'?this.dust:it.look==='heap'?this.straw:this.wood)
         mesh.rotation.order='YXZ'
         if(!kept) mesh.castShadow=!soft && !['paper','mat','hole','chalk'].includes(it.look)
         mesh.receiveShadow=true
@@ -337,10 +358,12 @@ export class PropArt {
     }
     // Oil lamps standing in a room share the same two lights.
     const lit=(this.field.props??[]).filter(prop=>prop.kind==='flame' && distance(prop,p)<30)
+    // So does a lantern that a scene has set down: `lamp` says how far it is uncovered.
+    for(const it of game.ops?.decor?.values()??[]) if(it.lamp && !it.hidden && distance(it,p)<30) lit.push(it)
     for(const [i,light] of this.lights.entries()){
       const a=held[i],lamp=this.lanterns[i],flame=lit[i-held.length]
       // Gentle up close, or the face of whoever holds it burns out.
-      light.intensity=(a?5.2:flame?4.9:0)*(.93+.07*Math.sin(t*9+i*2))
+      light.intensity=(a?5.2:flame?4.9*(flame.lamp??1):0)*(.93+.07*Math.sin(t*9+i*2))
       if(a) light.position.copy(lamp.body.position).add(place.set(0,.32,0))
       else if(flame) light.position.set(flame.x,this.field.ground(flame)+(flame.y??0)+.27*(flame.scale??1)+.2,-flame.d)
     }

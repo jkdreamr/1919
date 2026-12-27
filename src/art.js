@@ -2220,7 +2220,9 @@ export class Art {
     this.screenReflections.value=this.quality>0
     this.wetness.value=rainfall(this.index,clock)
     // Breaks in the cloud cross the pass slowly enough to read as weather.
-    const sunlight=this.index===5?.86+.3*Math.sin(clock*.11+.6)+.12*Math.sin(clock*.047):1
+    const sunlight=this.index===5?.86+.3*Math.sin(clock*.11+.6)+.12*Math.sin(clock*.047):
+      // The farm yard at the end of the lane is white, and seen from under a dark porch.
+      this.index===4?1-.36*T.MathUtils.smoothstep(14-Math.hypot(p.x+88.6,p.d+20.5),0,6):1
     this.sun.intensity=looks[this.index][6]*(1-.28*this.wetness.value)*sunlight*this.moonlight
     const look=this.dawn.value>.5?9:this.night.value>.5?8:evening?7:this.index
     Object.assign(this.scene.userData.air,{clock:t,look,night:this.night.value,dawn:this.dawn.value,evening,sunlight:sunlight*(1-.3*this.wetness.value)})

@@ -252,6 +252,8 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     plan.face=ops.cart
     return true
   }
+  // Sitting over something low, he looks at it and not over its head.
+  if(ops.seat?.eyes?.y && !a && (ops.seat.fixed || !ops.goal)) return Object.assign(plan,{go:null,face:ops.seat.eyes}),true
 }`
 
 // Share of the walk that goes back over ground crossed more than 20 s ago.
@@ -337,7 +339,8 @@ export function check(options){
   says('shocking sore throat',facts.cat>0)
   assert.equal(facts.cat>0,!c.duck,label+' cats '+facts.cat)
   says('carved her one out of a potato',c.go && !c.lie)
-  says('Just as quiet as that',c.strict && facts.warned?.includes('school'))
+  // The first line of it. A bot that runs on to the next door cuts off the last.
+  says('We haven’t finished our homework',c.strict && facts.warned?.includes('school'))
   says('nobody had to watch it',c.steer)
   says('You’d have given me the whole thing',c.share)
   assert.equal(facts.unfed.length,Math.max(0,5-facts.helpings),label)
