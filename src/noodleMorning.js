@@ -11,16 +11,16 @@ import {setOut} from './noodlePost.js'
 // ---- One: a pot, a cart and a gate --------------------------------------------
 const park=point(.35,-35.4)
 const talkRoad=[
-  [S('샘골이 도로 들어갔단다.','Spring Hollow has gone back in.'),J('…다 탔는데요?','…It burned down.'),S('논은 안 탔지. 사흘 전에 모를 냈다는구나.','The paddies didn’t. They planted the rice three days ago.')],
-  [D('모가 총알을 막아 준대요?','Does rice stop bullets?'),S('하룻밤만 더 비우라면 비운대. 어느 밤인지만 알려 달라고.','They’ll leave for one night more. If somebody tells them which night.')],
-  [J('그걸 누가 알아요?','Who’d know that?'),S('저 안에 전깃줄이 하나 들어간다.','There’s a wire goes in there.')],
+  [S('샘골이 도로 들어갔단다.','The people of Spring Hollow have gone home.'),J('…다 탔는데요?','…Home? It burned down.'),S('논은 안 탔지. 사흘 전에 모를 냈다는구나.','The rice fields didn’t. They planted them three days ago.')],
+  [D('모가 총알을 막아 준대요?','Does rice stop bullets?'),S('하룻밤만 더 비우라면 비운대. 어느 밤인지만 알려 달라고.','They’ll clear out for one more night. They only ask which night the soldiers are coming.')],
+  [J('그걸 누가 알아요?','Who’d know that?'),S('저 안에 전깃줄이 하나 들어간다.','There’s a telegraph wire going into that town.')],
   .9,
   [D('그 밑에서 국수를 팔면 됩니까?','And we’d sell noodles underneath it?'),S('하루만.','For one day.'),D('하루면 돼요. 하루면 부자 돼요.','One day’s plenty. One day and we’re rich.')]
 ]
 const talkPot=[
   [J('솥은 어디서 났는데?','Where’d you get the pot?'),D('샀지. 모아서.','Bought it. I’ve been saving.'),J('언제부터?','Since when?'),D('…겨울부터.','…Winter.')],
   [J('우리 겨울에 굶었는데.','We starved in winter.'),D('그래서 오래 걸렸어.','That’s why it took so long.')],
-  [S('나는 먼저 들어간다. 안에서는 모르는 사이다.','I’ll go in first. We don’t know each other in there.'),D('아저씨는 짚신 장수죠?','You’re the shoe man, right?'),S('어젯밤에 열두 켤레 삼았다.','I made twelve pairs last night.'),D('…안 팔리면요?','…What if nobody buys any?'),S('너희가 신어.','You’re wearing them.')]
+  [S('나는 먼저 들어간다. 안에서는 모르는 사이다.','I’ll go in first. We don’t know each other in there.'),D('아저씨는 짚신 장수죠?','You’ll be selling straw shoes, right?'),S('어젯밤에 열두 켤레 삼았다.','I made twelve pairs last night.'),D('…안 팔리면요?','…What if nobody buys any?'),S('너희가 신어.','Then you two will wear them.')]
 ]
 // The cart goes where he looks, a little later than he does.
 export function pushing(ops,input,dt=1/60){
@@ -42,8 +42,8 @@ const follow=ops=>{
 }
 const comments={
   gate:[D('여기 어때? 마차꾼들은 서서 먹고 선불이야.','How about here? Carters eat standing up and pay first.'),J('문지기가 아직 재채기해.','The gatekeeper’s still sneezing.')],
-  well:[D('우물가는 아주머니들이지. 네가 누구 집 아들인지까지 물어볼걸.','The well means housewives. They’ll want to know whose son you are.'),J('누구 집 아들인데?','Whose am I?'),D('오늘은 솥집 아들이야.','Today? The pot’s.')],
-  window:[J('여기선 들리겠다.','We’d hear it from here.'),D('저쪽도 우릴 듣지.','They’d hear us, too.')]
+  well:[D('우물가는 아주머니들이지. 네가 누구 집 아들인지까지 물어볼걸.','The well means housewives. They’ll want to know whose son you are.'),J('누구 집 아들인데?','Whose am I?'),D('오늘은 솥집 아들이야.','Today? You’re the pot’s son.')],
+  window:[J('여기선 들리겠다.','We’d hear the telegraph from here.'),D('저쪽도 우릴 듣지.','They’d hear us, too.')]
 }
 export const cart={
   from:[.35,-38.2,0,-.06],hour:'dawn',
@@ -117,7 +117,7 @@ export const cart={
       if(there(ops,'keeper')) wait(ops,'keeper',1.42,-14.6,-2.6,{pose:(facts.cue?.gate??0)>=4?'tend':null})
       ops.aim(barrow,'The cart','Push the wheel over the sill','')
       play(ops,'gate',dt,[
-        [K('站住。什么东西?','Stop. What’s all this?'),D('국수요. 국숫집이에요.','Noodles, Uncle. We’re a noodle shop.')],
+        [K('站住。什么东西?','Stop. What’s all this?'),D('국수요. 국숫집이에요.','Noodles, sir. We’re a noodle shop.')],
         [K('面呢?','Where are the noodles?'),D('…아직 없어요. 먼저 들여보내 주셔야 있어요.','…There aren’t any yet. You have to let us in first.')],
         [K('没有面的面摊。','A noodle stall with no noodles.'),K('口袋里是什么?','What’s in the sack?')],
         ()=>{game.emit('cloth',sack)},
@@ -132,7 +132,7 @@ export const cart={
       ops.glide(p.x,p.d+1.7,.7)
       game.emit('slam',barrow)
       game.queue.splice(1)
-      ops.talk(deep?[K('……','……'),D('…어르신, 갑자기 귀해 보이세요.','…Uncle, you look so distinguished all of a sudden.'),K('进去!进去!阿——嚏!','Go in! Go in! Ah— choo!'),K('头一碗给我!','And the first bowl’s mine!')]:
+      ops.talk(deep?[K('……','……'),D('…어르신, 갑자기 귀해 보이세요.','…Sir, you look so distinguished all of a sudden.'),K('进去!进去!阿——嚏!','Go in! Go in! Ah— choo!'),K('头一碗给我!','And the first bowl’s mine!')]:
         [K('慢点!…进去,进去。','Easy! …Go in, go in.'),K('头一碗给我。','First bowl’s mine.')],true)
       ops.save()
       return false
@@ -147,7 +147,7 @@ export const cart={
     if(!ops.offer('set',barrow,'Set the stall up here',{reach:2.2,front:0,height:1})) return false
     Object.assign(facts,{pitch:next,first:next,pushing:0})
     game.emit('wood',barrow)
-    ops.talk({gate:[D('좋아. 서서 먹는 사람들로 시작하지.','Good. We’ll start with the ones who stand.')],well:[D('좋아. 물도 가깝고.','Good. We’re close to the water, too.')],window:[D('좋아. …작게 말하자.','Good. …Let’s keep our voices down.')]}[next],true)
+    ops.talk({gate:[D('좋아. 서서 먹는 사람들로 시작하지.','Good. We’ll start with people who eat standing up.')],well:[D('좋아. 물도 가깝고.','Good. We’re close to the water, too.')],window:[D('좋아. …작게 말하자.','Good. …Let’s keep our voices down.')]}[next],true)
     return true
   },
   leave(ops){ops.hands=null},
@@ -159,10 +159,10 @@ export const cry=[D('국―수. 국―수. 국―… 네―!','Nooo-dles. Nooo-d
 const setting={
   onion:[
     [J('학교 때 파를 못 먹는 애가 있었어.','There was a boy at school who couldn’t eat onion.'),D('파를? 왜?','Onion? Why not?'),J('국수에서 하나씩 건져서 그릇 가에 늘어놔. 글씨 쓰듯이.','He’d fish it out and lay it along the rim, bit by bit. Like handwriting.')],
-    [D('그걸 누가 먹어.','And who eats that?'),J('민재가. 옆에 앉아서 다 먹어 줬어.','Min-jae did. Sat next to him and ate the lot.'),D('누군진 몰라도 좋은 놈이네, 민재.','Whoever he is, he’s all right, your Min-jae.'),J('…응.','…Yes.')]
+    [D('그걸 누가 먹어.','And who eats that?'),J('민재가. 옆에 앉아서 다 먹어 줬어.','Min-jae did. He sat next to him and ate every bit.'),D('누군진 몰라도 좋은 놈이네, 민재.','Whoever he is, he’s all right, your Min-jae.'),J('…응.','…Yes.')]
   ],
   price:[
-    [D('어른 오 전, 애들은 반값.','Five jeon a bowl. Children half.'),J('은지는 두 그릇 먹는데.','Eun-ji eats two.'),D('그럼 제값이네.','Then that’s full price.'),J('…깎아 달랠걸.','…She’ll haggle.'),D('얼마까지?','Down to what?'),J('공짜까지.','Free.')],
+    [D('어른 오 전, 애들은 반값.','Five jeon a bowl. Half price for children.'),J('은지는 두 그릇 먹는데.','Eun-ji eats two.'),D('그럼 제값이네.','Then that’s full price.'),J('…깎아 달랠걸.','…She’ll haggle.'),D('얼마까지?','Down to what?'),J('공짜까지.','Free.')],
     [D('…무서운 손님이네.','…I’m scared of her already.')]
   ]
 }
@@ -205,7 +205,7 @@ export const sign={
     }
     if((facts.fish??0)<3){
       look('broth','Put the anchovies in')
-      if(!facts.fish) play(ops,'fish',dt,[[D('이게 뭐야. 물고기?','What’s this. Fish?'),J('멸치. 국물은 멸치야.','Anchovies. That’s what broth is.'),D('누가 그래?','Says who?'),J('우리 어머니.','My mother.')],[D('…넣어. 듬뿍.','…Put them in. Plenty.')]])
+      if(!facts.fish) play(ops,'fish',dt,[[D('이게 뭐야. 물고기?','What’s this. Fish?'),J('멸치. 국물은 멸치야.','Anchovies. That’s what you make broth with.'),D('누가 그래?','Says who?'),J('우리 어머니.','My mother.')],[D('…넣어. 듬뿍.','…Put them in. Plenty.')]])
       if(ops.offer('fish',place('broth'),['A handful of anchovies','Another','And one more'][facts.fish??0],{reach:2.2,front:.3,height:1})){
         facts.fish=(facts.fish??0)+1
         game.emit('slosh',place('broth'))
@@ -230,7 +230,7 @@ export const sign={
     if(!facts.named){
       see(ops,lee,'Settle the name of the shop','')
       if(!play(ops,'name',dt,[
-        [D('자. 간판. ‘동욱면옥’.','Right. The sign. “Dong-wook’s”.'),J('네가 안 만드는데.','You’re not cooking.'),D('‘만주제일면옥’.','“Finest Noodles in Manchuria”.'),J('첫날인데.','It’s our first day.'),D('그러니까 아직 아무도 못 이겼지.','So nobody’s beaten us yet.')],
+        [D('자. 간판. ‘동욱면옥’.','Right. The sign. “Dong-wook’s”.'),J('네가 안 만드는데.','You’re not the one cooking.'),D('‘만주제일면옥’.','“Finest Noodles in Manchuria”.'),J('첫날인데.','It’s our first day.'),D('그러니까 아직 아무도 못 이겼지.','So nobody’s beaten us yet.')],
         [J('그냥 국수.','Just “noodles”.'),D('그건 이름이 아니라 음식이잖아.','That’s not a name, that’s a food.'),J('글씨 쓰는 사람이 정하는 거야.','Whoever holds the brush decides.'),D('…글을 배웠어야 했는데.','…I knew I should’ve learned to write.')]
       ])) return false
       facts.named=1
@@ -308,9 +308,9 @@ function tuning(ops,dt,input){
     ()=>{shoeman(ops)},
     ops=>there(ops,'mentor') && (wait(ops,'mentor',at(ops).x-.5,at(ops).d+2.9),true),
     [S('짚신 있소.','Shoes. Straw shoes.'),D('안 사요.','No, thank you.'),S('…고개 들지 말고 들어라.','…Keep your heads down and listen.')],
-    [S('저쪽은 마을 이름을 가나로 친다. 샘골은 ‘사무’.','They send the names in kana. Spring Hollow goes over as “sa-mu”.')],
+    [S('저쪽은 마을 이름을 가나로 친다. 샘골은 ‘사무’.','They spell the village names in Japanese. Spring Hollow is “sa-mu.”')],
     ops=>knock(ops,'-.-.- -',dt),
-    [S('길게, 짧게, 길게, 짧게, 길게. 쉬고, 길게.','Long, short, long, short, long. Wait. Long.')],
+    [S('길게, 짧게, 길게, 짧게, 길게. 쉬고, 길게.','Long, short, long, short, long. Pause. Long.')],
     [D('국―수. 국―수. 국―… 네―?','Nooo-dles, nooo-dles, nooo— yes?'),S('…종일 해라. 그거면 된다.','…Do that all day. That’ll do nicely.')]
   ])) return
   const knocks=ops.knocks??=new Knocks()
@@ -324,7 +324,7 @@ function tuning(ops,dt,input){
   const got=tune(said),right='-.-.--',near=got.length===6 && [...got].filter((c,i)=>c===right[i]).length>=5
   facts.tries=(facts.tries??0)+1
   if(got!==right && !near && facts.tries<4){
-    ops.talk([[D('그건 엿장수고.','That’s the toffee man.')],[D('그건 장례식이고.','That’s a funeral.')],[D('…비슷하다. 뭐랑 비슷한진 모르겠는데.','…That’s close. I couldn’t tell you to what.')]][facts.tries-1])
+    ops.talk([[D('그건 엿장수고.','That’s the candy man coming down the street.')],[D('그건 장례식이고.','That’s a funeral.')],[D('…비슷하다. 뭐랑 비슷한진 모르겠는데.','…That’s close. I couldn’t tell you to what.')]][facts.tries-1])
     return
   }
   facts.tuned=1
@@ -363,9 +363,9 @@ const verdict=(ops,bowl)=>{
   const n=ops.facts.bowls=(ops.facts.bowls??0)+1,state=bowl.glue?'soft':done(bowl.c),good=state==='right'
   if(good) ops.facts.good=(ops.facts.good??0)+1
   const noodles=good?(ops.facts.good>1?B('…이번엔 우연이 아니네.','…That one wasn’t luck.'):B('면은 됐어. …우연이겠지.','The noodles are right. …Luck, I expect.')):
-    state==='raw'?B('면이 아직 살아 있어.','These noodles are still alive.'):state==='firm'?B('한 번 덜 끓었어. 이가 먼저 알아.','One boil short. My teeth can tell.'):B('이건 면이 아니라 후회야.','This isn’t noodles. This is regret.')
-  if(n===1) return [B('……','……'),B('…이게 뭐야.','…What is this.'),J('멸치 국물이요. 저희 어머니가…','Anchovy broth. My mother…'),B('국수에 바다를 왜 넣어.','Why’ve you put the sea in it?'),noodles]
-  return bowl.broth>1?[B('국물이 넘치네. 물장수야?','It’s slopping over. Do you sell noodles or water?'),noodles]:bowl.chili?[B('누가 고추 달랬어.','Did I ask for chili?'),noodles]:[noodles]
+    state==='raw'?B('면이 아직 살아 있어.','These noodles are still alive.'):state==='firm'?B('한 번 덜 끓었어. 이가 먼저 알아.','You took them out one boil too soon. My teeth can tell.'):B('이건 면이 아니라 후회야.','This isn’t noodles. This is regret.')
+  if(n===1) return [B('……','……'),B('…이게 뭐야.','…What is this.'),J('멸치 국물이요. 저희 어머니가…','Anchovy broth. My mother…'),B('국수에 바다를 왜 넣어.','Why would you put the sea in noodles?'),noodles]
+  return bowl.broth>1?[B('국물이 넘치네. 물장수야?','The broth’s slopping over. Do you sell noodles or water?'),noodles]:bowl.chili?[B('누가 고추 달랬어.','Did I ask for chili?'),noodles]:[noodles]
 }
 export const first={
   enter(ops){
@@ -395,20 +395,20 @@ export const first={
     const on=seat(ops,service,'bong')
     see(ops,kitchen.place(k.bowl?'bowl':k.lifted?'bowl':k.pot?'pot':'board'),!facts.bowls?'Make the first bowl':'Make her another','')
     if(!on) ops.once('comes',[D('손님이다. 웃어. …그만 웃어.','Customer. Smile. …Stop smiling.')])
-    else if(!play(ops,'order',dt,[[B('국수 하나 줘 봐. 문 여는 집은 한 번은 먹어 봐야지.','One bowl. When a place opens I like to have tried it once.'),D('첫 손님이십니다!','You’re our very first customer!'),B('마지막일지도 모르지.','Maybe your last.')]])){}
+    else if(!play(ops,'order',dt,[[B('국수 하나 줘 봐. 문 여는 집은 한 번은 먹어 봐야지.','One bowl. When a new place opens, you have to try it once.'),D('첫 손님이십니다!','You’re our very first customer!'),B('마지막일지도 모르지.','Maybe your last.')]])){}
     // She has been boiling water for sixty years and can’t watch this.
     const {pot}=k
     if(pot && on){
       if(pot.foam>.62 && pot.rises<3 && !pot.told){
         pot.told=1
-        ops.talk([pot.rises===1?B('찬물!','Cold water!'):B('또 찬물! 넘친다!','Again! It’s coming over!')],true)
+        ops.talk([pot.rises===1?B('찬물!','Cold water!'):B('또 찬물! 넘친다!','Cold water again! It’s boiling over!')],true)
       }
       if(pot.foam<.3) pot.told=0
       if(pot.rises>=3 && !pot.last){
         pot.last=1
-        ops.talk([B('지금! 건져!','Now! Lift them!')],true)
+        ops.talk([B('지금! 건져!','Now! Lift them out!')],true)
       }
-      if(pot.foam<.2 && pot.rises===1) ops.chat('three',[B('세 번 끓어오르면 건진다. 할머니가 안 가르쳐 줬어?','Let it come up three times, then lift. Didn’t your grandmother teach you that?')])
+      if(pot.foam<.2 && pot.rises===1) ops.chat('three',[B('세 번 끓어오르면 건진다. 할머니가 안 가르쳐 줬어?','Let it boil up three times, then lift them out. Didn’t your grandmother teach you?')])
       if(pot.glue) ops.chat('over',[B('불도 배고팠나 보네.','I suppose the fire was hungry, too.')])
     }
     const act=kitchen.work(dt,{guests:on && quiet(ops)?[{i:'bong',label:'Put it in front of her',who:{x:bong.x,d:bong.d}}]:[]})
@@ -446,7 +446,7 @@ function children(ops,dt){
     if(there(ops,'bau')) wait(ops,'bau',spot.x-.56,spot.d+.24)
     if(!quiet(ops) || !there(ops,'jeom')) return false
     facts.asked=1
-    ops.talk([G('냄새는 얼마예요?','How much is the smell?'),D('냄새는 공짜지.','The smell’s free.'),G('그럼 여기 서 있어도 돼요?','Then can we stand here?'),D('…준서야, 얘 장사시키자.','…Jun-seo, we should hire this one.')])
+    ops.talk([G('냄새는 얼마예요?','How much is it just to smell?'),D('냄새는 공짜지.','The smell’s free.'),G('그럼 여기 서 있어도 돼요?','Then can we stand here and smell it?'),D('…준서야, 얘 장사시키자.','…Jun-seo, we should hire this one.')])
     ops.save()
     return false
   }
@@ -465,11 +465,11 @@ function children(ops,dt){
       jeom.holding='bowl'
       jeom.pose='hold'
       const right=done(act.bowl.c)==='right' && !act.bowl.glue
-      ops.talk([J('뜨거워. 불어서 먹어.','It’s hot. Blow on it.'),G('바우 먼저.','Bau first.'),...right?[]:[G('…바우가 이상하대요.','…Bau says it’s funny.'),D('말 안 한다며.','You said he doesn’t talk.')],
+      ops.talk([J('뜨거워. 불어서 먹어.','It’s hot. Blow on it.'),G('바우 먼저.','Bau first.'),...right?[]:[G('…바우가 이상하대요.','…Bau says it tastes funny.'),D('말 안 한다며.','You said he doesn’t talk.')],
         G('돈은 없고 이건 있어요. 제일 예쁜 거예요.','We’ve no money, but we’ve got this. It’s my best one.'),D('돌 하나. …장부에 적었다.','One stone. …It’s in the books.'),J('장부가 어디 있는데?','What books?'),D('여기.','In here.')],true)
     }else if(shoo || t>95){
       facts.kids=0
-      ops.talk(shoo?[J('…오 전이야.','…It’s five jeon.'),G('바우야. 맛없대. 침 뱉는 거 봤지.','Come on, Bau. It’s no good. You saw her spit it out.'),D('…내가 다 창피하네.','…Now I’m embarrassed.')]:
+      ops.talk(shoo?[J('…오 전이야.','…It’s five jeon.'),G('바우야. 맛없대. 침 뱉는 거 봤지.','Come on, Bau. It’s no good anyway. You saw the old lady spit it out.'),D('…내가 다 창피하네.','…Now I’m embarrassed.')]:
         [G('가자, 바우야. 냄새 많이 먹었다.','Come on, Bau. We’ve had plenty of smell.')],true)
     }else return false
     ops.save()
@@ -526,10 +526,10 @@ export const rush={
     const spill=k.spills??0
     if(spill>(facts.spilt??0)){
       facts.spilt=spill
-      ops.talk([[D('불은 안 먹어도 돼! 불은 공짜 손님이야!','Don’t feed the fire! It never pays!')],[D('찬물! 노래를 불러라, 찬물!','Cold water! I’ll write you a song about it!')],[D('…괜찮아. 불도 단골이지.','…It’s fine. The fire’s a regular.')]][Math.min(2,spill-1)],true)
+      ops.talk([[D('불은 안 먹어도 돼! 불은 공짜 손님이야!','Don’t feed the fire! It never pays!')],[D('찬물! 노래를 불러라, 찬물!','Cold water! Do I have to sing it? Cold water!')],[D('…괜찮아. 불도 단골이지.','…It’s fine. The fire’s a regular.')]][Math.min(2,spill-1)],true)
     }
     if(n===3) ops.chat('busy',[D('셋이야. 의자가 모자라. 의자가 모자란 집이라고!','That’s three. We’re out of seats. We’re a place that runs out of seats!')])
-    if((facts.sold??0)===2 && !n) ops.chat('shoes',[D('아저씨 신발 다섯 켤레 팔았대.','Seong-ho’s sold five pairs already.'),J('우리는?','And us?'),D('…마음은 많이 얻었지.','…We’ve won a lot of hearts.')])
+    if((facts.sold??0)===2 && !n) ops.chat('shoes',[D('아저씨 신발 다섯 켤레 팔았대.','Seong-ho’s sold five pairs of shoes already.'),J('우리는?','And us?'),D('…마음은 많이 얻었지.','…We’ve won a lot of hearts.')])
     const act=kitchen.work(dt,{guests:waiting.map(g=>({...g,i:g.i})),helper:!!k.bowl})
     if(act?.did==='give') service.give(act.guest,act.bowl),ops.save()
     if(act?.did==='helper'){
@@ -542,7 +542,7 @@ export const rush={
     return play(ops,'sum',dt,[
       [facts.first==='well'?D('말 열 마리, 셔츠 열 벌… 밥 먹을 손님이 열이네.','Ten horses, ten shirts… that’s ten customers.'):D('말이 열이면 사람도 열이고… 손님이 열이네.','Ten horses means ten men… that’s ten customers.'),J('빈 달구지 여섯.','Six empty carts.'),D('그건 손님 아니잖아.','Those aren’t customers.'),J('올 때는 안 비었대.','They won’t come back empty.')],
       .8,
-      [J('어디로 가는지만 모르네.','All we don’t know is where.'),D('…내일 아침밥 당번 너지?','…Is breakfast your turn tomorrow?'),J('어제 내가 했잖아.','I did it yesterday.'),D('그랬나. 그럼 내일도 네가 잘하겠네.','Did you? Then you’ll be in practice.')]
+      [J('어디로 가는지만 모르네.','We only don’t know where they’re going.'),D('…내일 아침밥 당번 너지?','…Is breakfast your turn tomorrow?'),J('어제 내가 했잖아.','I did it yesterday.'),D('그랬나. 그럼 내일도 네가 잘하겠네.','Did you? Then you’ll be in practice.')]
     ])
   },
   leave(ops){ops.game.held=null},
