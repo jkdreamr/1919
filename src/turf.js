@@ -2,7 +2,7 @@ import * as T from 'three'
 import {random} from './field.js'
 import {districtAt,riverX,spacing} from './districts.js'
 import {roadLayout} from './ground.js'
-import {leafLight} from './surfaces.js'
+import {leafLight,opens} from './surfaces.js'
 
 // Real blades and loose litter around the player's feet. Cards and the painted
 // ground take over where a blade is thinner than a pixel. Positions are found
@@ -46,6 +46,7 @@ function blades(scene,index,wind,textures){
   const reach={value:10},wetness={value:0},spring=scene.userData.spring??{value:1}
   const material=new T.MeshLambertMaterial({side:T.DoubleSide})
   material.onBeforeCompile=shader=>{
+    opens(shader)
     Object.assign(shader.uniforms,{wind,reach,wetness,spring,weathering:{value:textures.weathering}})
     shader.vertexShader=`
       attribute vec2 along;
@@ -175,7 +176,16 @@ function litter(scene,index,textures){
   return patches(scene,scrap,material,reach,{each:26,capacity:900,reaches:[0,6.5,9],sunk:0})
 }
 
-const cell=4
+export const cell=4
+export function* roots(field,i,j,each){
+  const rand=random(Math.imul(83492791,i)^Math.imul(50331653,j))
+  for(let k=0;k<each;k++){
+    const x=(i+rand())*cell,d=(j+rand())*cell,yaw=rand()*6.283
+    const tile=districtAt(field,{x,d})
+    if(!tile||Math.abs(x-riverX)<4||(Math.abs(x)<4.4&&Math.abs(d)<3.9)||!field.open(x,d,.04)) continue
+    yield [x,d,yaw]
+  }
+}
 function patches(scene,geometry,material,reach,{each,capacity,reaches,sunk}){
   const mesh=new T.InstancedMesh(geometry,material,capacity)
   mesh.count=0
@@ -184,11 +194,8 @@ function patches(scene,geometry,material,reach,{each,capacity,reaches,sunk}){
   scene.add(mesh)
   const squares=new Map(),pose=new T.Object3D()
   function survey(field,i,j){
-    const rand=random(Math.imul(83492791,i)^Math.imul(50331653,j)),found=[]
-    for(let k=0;k<each;k++){
-      const x=(i+rand())*cell,d=(j+rand())*cell,yaw=rand()*6.283
-      const tile=districtAt(field,{x,d})
-      if(!tile||Math.abs(x-riverX)<4||(Math.abs(x)<4.4&&Math.abs(d)<3.9)||!field.open(x,d,.04)) continue
+    const found=[]
+    for(const [x,d,yaw] of roots(field,i,j,each)){
       pose.position.set(x,-sunk,-d)
       pose.rotation.y=yaw
       pose.updateMatrix()

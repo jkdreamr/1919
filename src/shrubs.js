@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {districtAt} from './districts.js'
 import {random} from './field.js'
+import {nearbySpots} from './cover.js'
 
 // Bushes in the strip that nobody walks: against house walls, behind garden
 // walls and along fences. They stop neither a boot nor a bullet, so they only
@@ -36,43 +37,59 @@ function bush(page,quality){
   return g
 }
 
+// Every wall is asked once. The answer depends on nothing but its place.
+// Where there is fighting, a bush by a wall that somebody may crouch behind
+// stays below his knees, and he can see out.
+const room=1.3
+export function along(block,field,index){
+  const list=[]
+  const w=block.right-block.left,l=block.end-block.start,x=(block.left+block.right)/2,d=(block.start+block.end)/2
+  const long=Math.max(w,l),house=block.h>=2.9&&Math.min(w,l)>2.4,low=block.h>.85&&block.h<1.7&&long>1.5&&Math.min(w,l)<.7
+  if(!house&&!low) return list
+  const tile=districtAt(field,{x,d})
+  if(!tile) return list
+  const rng=random(Math.imul(Math.round(x*8),73856093)^Math.imul(Math.round(d*8),19349663))
+  for(const [dx,dd] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const side=dx?l:w
+    if(side<1.5) continue
+    const fx=x+dx*w/2,fd=d+dd*l/2
+    // The front that faces the lane has doors and things leaning on it.
+    const toward=(tile.x-fx)*dx+(tile.d-fd)*dd>0
+    if(toward&&(house||rng()<.6)) continue
+    const mass=rng()<(house?.4:.55),gold=rng()<.68
+    for(let s=-side/2+.7;s<side/2-.4;s+=.95+rng()*.5){
+      if(!mass||rng()<.22) continue
+      const px=fx+dx*.2+(dx?0:s),pd=fd+dd*.2+(dd?0:s)
+      if(!field.open(px+dx*.12,pd+dd*.12,.08)) continue
+      const at={x:px,d:pd},kind=gold?0:1
+      let size=(house?1.15:1)*(.8+.45*rng())*(kind?.95:1.5)
+      if(index>2&&nearbySpots(field,at,room).length) size=Math.min(size,.32+.08*rng())
+      list.push({...at,yaw:Math.atan2(dx,-dd),size,kind,shade:.85+.25*rng(),flip:rng(),there:1})
+    }
+  }
+  return list
+}
+
+// The tallest shoot of the tallest bush, for a size of one.
+export const crown=1.24
+// A bush that is in the way of somebody.
+export const crowds=(b,stands)=>b.size*crown>.5&&!!stands&&[...stands].some(([,at])=>Math.abs(at.x-b.x)<room&&Math.abs(at.d-b.d)<room&&Math.hypot(at.x-b.x,at.d-b.d)<room)
+
 export function shrubs(scene,index){
   const material=scene.userData.shrub
   if(!material||index===2||index===5) return ()=>{}
   const flowering=scene.userData.year?.shrubs==='flower'
   const pose=new T.Object3D(),tint=new T.Color(),found=new Map()
   let kinds=null,lastX,lastD
-  // Every wall is asked once. The answer depends on nothing but its place.
-  function along(block,field){
-    const list=[]
-    const w=block.right-block.left,l=block.end-block.start,x=(block.left+block.right)/2,d=(block.start+block.end)/2
-    const long=Math.max(w,l),house=block.h>=2.9&&Math.min(w,l)>2.4,low=block.h>.85&&block.h<1.7&&long>1.5&&Math.min(w,l)<.7
-    if(!house&&!low) return list
-    const tile=districtAt(field,{x,d})
-    if(!tile) return list
-    const rng=random(Math.imul(Math.round(x*8),73856093)^Math.imul(Math.round(d*8),19349663))
-    for(const [dx,dd] of [[1,0],[-1,0],[0,1],[0,-1]]){
-      const side=dx?l:w
-      if(side<1.5) continue
-      const fx=x+dx*w/2,fd=d+dd*l/2
-      // The front that faces the lane has doors and things leaning on it.
-      const toward=(tile.x-fx)*dx+(tile.d-fd)*dd>0
-      if(toward&&(house||rng()<.6)) continue
-      const mass=rng()<(house?.4:.55),gold=rng()<.68
-      for(let s=-side/2+.7;s<side/2-.4;s+=.95+rng()*.5){
-        if(!mass||rng()<.22) continue
-        const px=fx+dx*.2+(dx?0:s),pd=fd+dd*.2+(dd?0:s)
-        if(!field.open(px+dx*.12,pd+dd*.12,.08)) continue
-        list.push({x:px,d:pd,yaw:Math.atan2(dx,-dd),size:(house?1.15:1)*(.8+.45*rng()),kind:gold?0:1,shade:.85+.25*rng(),flip:rng()})
-      }
-    }
-    return list
-  }
-  return (field,p,quality)=>{
-    const x=Math.floor(p.x/8),d=Math.floor(p.d/8)
-    if(x===lastX&&d===lastD||!field.sectors) return
+  let shrinking=false,known=0
+  return (field,p,quality,dt=0)=>{
+    const x=Math.floor(p.x/8),d=Math.floor(p.d/8),stands=field.stands?.size??0
+    if(x===lastX&&d===lastD&&!shrinking&&known===stands||!field.sectors) return
+    const first=lastX===undefined
     lastX=x
     lastD=d
+    known=stands
+    shrinking=false
     if(!kinds){
       kinds=[0,1].map(page=>{
         const mesh=new T.InstancedMesh(bush(page,quality),material,420)
@@ -89,12 +106,16 @@ export function shrubs(scene,index){
       for(const block of field.sectors.get(j*128+i)??[]){
         if(seen.has(block)) continue
         seen.add(block)
-        if(!found.has(block)) found.set(block,along(block,field))
+        if(!found.has(block)) found.set(block,along(block,field,index).filter(b=>!crowds(b,field.stands)))
         for(const b of found.get(block)){
           const mesh=kinds[b.kind],range=Math.hypot(b.x-p.x,b.d-p.d)
           if(range>reach||mesh.count>=420) continue
+          // Somebody has been sent here since. It sinks away, it never blinks out.
+          if(b.there<1||!first&&crowds(b,field.stands)) b.there=Math.max(0,b.there-dt*1.6)
+          if(b.there<1&&b.there>0) shrinking=true
+          if(!b.there) continue
           // The outermost grow out of the ground rather than appear.
-          const s=b.size*(b.kind?.95:1.5)*Math.min(1,(reach-range)/14)
+          const s=b.size*b.there*Math.min(1,(reach-range)/14)
           pose.position.set(b.x,field.ground(b),-b.d)
           pose.rotation.set(0,b.yaw+(b.flip-.5)*.5,0)
           pose.scale.set(s*(b.flip>.5?1:-1),s,s)

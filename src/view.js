@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {tended} from './clearings.js'
 import {beats,bedside} from './coat.js'
 import {Art,textureSet} from './art.js'
 import './shading.js'
@@ -1055,8 +1056,7 @@ export class View {
   // Nothing grows on a floor, or where people walk from the door to the lane.
   swept(game,now){
     const {field}=this,{clearings}=this.art
-    if(this.yard?.of!==field) this.yard=Object.assign(Object.create(field),{of:field,clearings,
-      open:(x,d,r)=>!clearings.has(x,d) && !field.tidy?.(x,d) && field.open(x,d,r)})
+    if(this.yard?.of!==field) this.yard=tended(field,clearings)
     clearings.look(game,now)
     return Object.assign(Object.create(game),{field:this.yard})
   }

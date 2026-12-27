@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {random} from './field.js'
-import {leafLight,softCut} from './surfaces.js'
+import {leafLight,opens,softCut} from './surfaces.js'
 
 // Common reed in its second winter: hollow canes, blades that hang broken from
 // the joints, and grey plumes that all nod away from the wind. A clump is a
@@ -83,6 +83,7 @@ export function reedMaterial({quality,map,wind,wetness}){
   const material=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.32,alphaToCoverage:quality>0})
   material.customProgramCacheKey=()=>'reed'
   material.onBeforeCompile=shader=>{
+    opens(shader)
     Object.assign(shader.uniforms,{wind,wetness})
     shader.vertexShader='attribute vec2 part;varying vec3 reed;uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>

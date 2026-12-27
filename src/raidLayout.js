@@ -29,7 +29,11 @@ export const patrol={from:point(-53,46),to:point(-41,44.2)}
 export const bellWest={from:point(-27,68),to:point(-13.4,66.4)}
 export const bellEast={from:point(21,45),to:point(13.4,48.6)}
 
+// Where the raid puts people, and where they have to be able to see out.
+export const stands=()=>[start,junction,camp,gateSpot,stoneWall,bellApproach,runnerGate,market,northRoad,northPost,desk,...picketPosts,...garrison,...marketPosts,
+  patrol.to,bellWest.to,bellEast.to,...shelter.approach,shelter.bed,shelter.vigil,runnerStart,...runnerRoute,...marchRoute,...shortcut]
 export function layRoad(field){
+  for(const at of stands()) field.stand(at)
   const things={
     cart:place(field,{id:'cart',kind:'cart',x:-.1,d:17.2,w:2.6,l:1.3,hp:34}),
     yardSouth:place(field,{id:'yardSouth',kind:'wall',look:'yard',x:-3.4,d:14,w:.3,l:3.2,h:1.95,vaultable:false}),
