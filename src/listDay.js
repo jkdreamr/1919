@@ -238,14 +238,16 @@ export const dinner={
 
 // ---- Seventeen: a gate -----------------------------------------------------------------
 const gate=point(-64,70),post=point(-64,71.1),hinge=point(-66.9,71)
+// Bent under his end of it, with Dong-wook at the other.
+const under={x:-66.1,d:71.75,eye:1.22,fixed:true,eyes:{x:-63.1,d:71.7,y:1.1}}
 // Three knocks on the wood, and both of them lift on the third.
 const beat=.72
 function heave(ops,dt,input){
   const {facts,game}=ops,c=facts.heave??={t:-1.2,k:0,tries:0}
   const pressed=input?.interact && !ops.pressing
   ops.pressing=!!input?.interact
-  ops.aim(hinge,'Gate','Hang the village gate the way Father does','Dong-wook knocks three times. Lift on the third')
-  if(!near(ops,hinge,2.4) || game.queue.length) return false
+  ops.aim(null,'','Hang the village gate the way Father does','Dong-wook knocks three times. Lift on the third')
+  if(game.queue.length) return false
   c.t+=dt
   if(c.k<3 && c.t>=beat*c.k){
     game.emit('wood',hinge)
@@ -253,7 +255,7 @@ function heave(ops,dt,input){
   }
   const due=beat*2,room=({story:.95,resistance:.65,veteran:.5}[game.difficulty]??.65)+.12*c.tries
   if(pressed && c.t>0 && c.t<due-.15) c.early=1
-  if(c.t>due-.15 && c.t<due+room && !c.early && ops.offer('heave',hinge,'Lift!',{reach:2.6,front:.1,cost:-2})){
+  if(c.t>due-.15 && c.t<due+room && !c.early && ops.offer('heave',hinge,'Lift!',{reach:2.6,front:-1,cost:-2})){
     game.emit('slam',hinge)
     return true
   }
@@ -280,7 +282,7 @@ const hanging=[
 ]
 export const knot={
   enter(ops){
-    stage(ops,{lee:[-62.4,72.2,south,{face:gate}]},[-64.2,74,south,-.05])
+    stage(ops,{lee:[-63.1,71.7,south,{face:'player'}]},[-64.2,74,south,-.05])
     ops.set('willowGate','shut')
     ops.hitch({x:-64,d:119,yaw:0,load:'bundles'})
     for(const [key,x,d,yaw] of [['mansu',-65.4,121.6,.3],['deokjae',-62.4,121,-.3],['mentor',-66.4,115.6,south],['rifle1',-60.8,117.2,south]]){
@@ -289,7 +291,13 @@ export const knot={
     }
   },
   resume(ops){ops.game.kind=''},
-  update(ops,dt,input){return steps(ops,'knot',hanging,dt,input)}
+  update(ops,dt,input){
+    const now=ops.facts.at?.knot??0
+    // Up it goes on the third knock, and he straightens with it.
+    if(now>0 && now<4) (ops.seat??={...under}).eye=now<3?under.eye:1.55
+    return steps(ops,'knot',hanging,dt,input)
+  },
+  leave(ops){ops.seat=null}
 }
 
 // ---- Eighteen: the register ------------------------------------------------------------------

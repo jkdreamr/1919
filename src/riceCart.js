@@ -34,7 +34,7 @@ function seated(ops,dt=0){
   for(const [key,[x,z]] of [['granny',[-.34,.62]],...facts.child===1||facts.child===2?[]:[[facts.who,[.32,.55]]]]){
     const a=ops.who(key)
     if(!a || !facts.riders.includes(key)) continue
-    const at=cart.beside(x,z),gap=distance(a,at)
+    const at=cart.beside(x,z)
     if(!aboard(ops,key)){
       all=false
       if(!dt) continue
@@ -44,11 +44,13 @@ function seated(ops,dt=0){
         if((a.turn=(a.turn??0)-dt)<0) a.turn=.5,ops.send(a,[[tail.x,tail.d]],a.elder?2.6:3.2)
         continue
       }
-      // Up over the tail in one go, with somebody's hand in the back.
-      Object.assign(a,{path:null,still:null,onCart:true,lift:Math.min(.8,(a.lift||0)+dt*1.5)})
-      const step=Math.min(gap,2.6*dt)
-      if(gap>.01) a.x+=(at.x-a.x)/gap*step,a.d+=(at.d-a.d)/gap*step
-      if(gap<.12 && a.lift>=.8) facts.aboard=[...facts.aboard??[],key]
+      // Up over the tail in one go, with somebody's hand in the back. Measured
+      // along the cart: whoever sits there already would shove her off again.
+      a.hop??={k:0,x:a.x-tail.x,d:a.d-tail.d}
+      const {hop}=a,k=hop.k=Math.min(1,hop.k+dt*1.25),s=k*k*(3-2*k)
+      Object.assign(a,{path:null,still:null,onCart:true,lift:Math.max(a.lift||0,.8*Math.min(1,k*1.6)),
+        x:(tail.x+hop.x)*(1-s)+at.x*s,d:(tail.d+hop.d)*(1-s)+at.d*s})
+      if(k===1) a.hop=null,facts.aboard=[...facts.aboard??[],key]
       continue
     }
     Object.assign(a,{x:at.x,d:at.d,yaw:cart.yaw+Math.PI,still:null,path:null,beside:null,seated:true,onCart:true,hidden:false,lift:.8,walk:0,brave:true,side:0})

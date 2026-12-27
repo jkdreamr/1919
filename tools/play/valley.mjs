@@ -92,6 +92,8 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     return Object.assign(plan,{go:null,interact:false,face:who}),true
   }
   if(a?.id==='heave') return tap(),true
+  // Goes after the whistle once he has heard it twice, as anybody with ears would.
+  if(event==='tracks' && !a && facts.at?.tracks===7 && ops.clock>(bot.heard??=ops.clock+8)) return Object.assign(plan,{go:ops.who('namil'),near:2.6,face:ops.who('namil'),run:false}),true
   if(event==='register' && !facts.tied && facts.visit<0 && !facts.off){
     if(c.bind){
       const post=at(-64,71.1)
