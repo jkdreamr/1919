@@ -577,7 +577,8 @@ function farmer(ops,dt){
     return
   }
   if(!facts.fixed){
-    game.held='packet'
+    // The packet comes up to be read, and down again so that he can be looked at.
+    game.held=game.queue[0]?.startsWith('Jun-seo|“')?'packet':null
     ops.aim(a,'Old man','Put the hens right','')
     if(!quiet(ops)) return
     if(!ops.offer('fix',a,'Change the three to a two',{time:1.6,reach:2.7,height:.7,hands:'write'})) return
@@ -666,6 +667,12 @@ const carry={
       return false
     }
     if(!facts.lashed){
+      // He backs off with the door in his arms, and lays it down where he stood.
+      const bed=point(-5.3,-79),off=distance(p,bed)
+      if(off<1.2 && !(p.speed>.5)){
+        const way=off>.1?bearing(bed,p):Math.PI/2
+        ops.field.move(p,1.3*dt*Math.sin(way),1.3*dt*Math.cos(way))
+      }
       ops.aim(her.path?.length?null:her,'New mother',her.path?.length?'Give them room':'Tie her in','')
       if(her.path?.length) return false
       her.still=null
@@ -736,7 +743,7 @@ function porters(ops,dt){
   facts.gap=distance(p,f)
   const mid=point((p.x+f.x)/2,(p.d+f.d)/2),low=p.crouch>.5
   facts.sink=(facts.sink??0)+(Number(low)-(facts.sink??0))*(1-Math.exp(-dt*6))
-  board(ops,mid.x,mid.d,bearing(p,f),.62-.24*facts.sink,'arms',dt)
+  board(ops,mid.x,mid.d,bearing(p,f),.72-.32*facts.sink,'arms',dt)
   ops.aim(point(...alley.at(-1)),'The fields','Carry her out','C to lower the door')
   for(const [id,{at,lines,when}] of Object.entries(steps)) if((!when || when(facts)) && distance(mid,point(...at))<2.4) ops.chat(id,lines)
   // Walked into a wall, backwards.
