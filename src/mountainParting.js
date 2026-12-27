@@ -159,7 +159,7 @@ export const partingPhases=[
       for(const tag of everyone){
         const a=g.tags[tag]
         if(!a?.hp) continue
-        if(a.hidden || !inView(g,a) && !a.borne) Object.assign(a,{path:null,hidden:true,leaves:false,dest:null})
+        if(a.hidden || !a.borne && !g.watched(a)) Object.assign(a,{path:null,hidden:true,leaves:false,dest:null})
         else if(!a.borne) Object.assign(a,{path:a.path?.length?a.path:[[-3.4,307],[-9,308.4]],pause:0,speed:Math.max(a.speed??0,2.7),leaves:true})
         if(a.hidden && a.bears) g.tags[a.bears].hidden=true
       }

@@ -562,11 +562,16 @@ export class Mountains extends Chapter {
       }else a.dest=point(next[0],next[1])
       this.unstick(a)
     }
-    for(const a of this.people) if(a.leaves && !a.path?.length && !a.hidden && !inView(this,a)){
+    for(const a of this.people) if(a.leaves && !a.borne && !a.path?.length && !a.hidden){
+      // Round the corner, and a breath longer.
+      if(this.watched(a)) a.seenAt=this.clock
+      if(this.clock-(a.seenAt??=this.clock)<.5) continue
       Object.assign(a,{hidden:true,leaves:false,dest:null})
       if(a.bears) Object.assign(this.tags[a.bears],{hidden:true})
     }
   }
+  // Two people on one pair of legs are seen together or not at all.
+  watched(a){return inView(this,a) || !!a.bears && inView(this,this.tags[a.bears])}
   // A bystander at the start of a narrow path can pin a file of people. Go
   // round their shoulder and pick the path up again.
   unstick(a){
