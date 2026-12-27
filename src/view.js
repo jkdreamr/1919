@@ -17,6 +17,7 @@ import {deck} from './relief.js'
 import {register} from './mountains.js'
 import {fencePost} from './mission.js'
 import {Lesson} from './lesson.js'
+import {burst,objectArt} from './objectArt.js'
 
 const blankSlate=new Lesson()
 
@@ -42,6 +43,7 @@ function timberGate(scene,tex){
 const impacts={
   water:{chips:[0xb1d6df,0xe1eae6],dust:0xc6e2e2,sparks:0,count:24,force:2.3,width:.009,stretch:2.8},
   glass:{chips:[0xe1f7ff,0x95b5c2],dust:0xdde5e6,sparks:0,count:16,force:2.5,width:.018,stretch:2.4},
+  pottery:{chips:[0x9b6a49,0x432a20],dust:0xa98567,sparks:0,count:15,force:2.7,width:.022,stretch:1.7},
   canvas:{chips:[0xf1dfb9,0x725238],dust:0xddc69d,sparks:0,count:6,force:1.5,width:.007,stretch:4.6},
   wood:{chips:[0xe6b575,0x996039],dust:0xd7b277,sparks:0,count:14,force:3.1,width:.011,stretch:5},
   stone:{chips:[0xbdb8ae,0x514f4a],dust:0xc5beb1,sparks:2,count:12,force:2.9,width:.018,stretch:1.4},
@@ -488,6 +490,8 @@ export class View {
       this.pouchGlow=this.art.glow(1.8,.16,2.25,.79,0xffb171,.38)
       this.bury=burial(this.scene,this.tex)
     }
+    // Missions place their objects after the map has been built.
+    this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
     this.kneel=0
     this.lastShadow=-Infinity
     this.nature=this.field.districts?countrysideLife(this.scene,index,this.art.wind,this.tex):null
@@ -615,8 +619,9 @@ export class View {
     this.nextScar=(this.nextScar+1)%capacity
     this.scars.instanceMatrix.needsUpdate=true
   }
-  impact(point,surface,direction){
-    if(surface==='wood' && direction) this.scarWood(point,direction)
+  impact(point,surface,direction,block){
+    // Objects that can break keep their own marks.
+    if(surface==='wood' && direction && !block?.thing) this.scarWood(point,direction)
     const at={x:point.x,d:point.d,y:Math.max(this.field.ground(point)+.025,point.y??.12)}
     const {count,force,dust,sparks}=impacts[surface]
     // Scenery ejects towards the shooter. A low grazing strike throws
@@ -775,7 +780,8 @@ export class View {
         puff(at,i%3?0x4e443d:0x73655c,2.4+1.6*rng(),2.4+rng()*1.7,.44+2.1*rng(),5)
       }
     }
-    if(name==='impact' && b) this.impact(a,b.surface||'soil',b.direction)
+    if(name==='impact' && b) this.impact(a,b.surface||'soil',b.direction,b.block)
+    if(name==='object') burst(this,a,b)
     if(name==='enemy'||name==='ally'){
       // Wait for the firing pose before locating the muzzle.
       this.volleys.push(a)
@@ -999,9 +1005,11 @@ export class View {
       this.lastShadow=-Infinity
     }
     this.render(game,time,0)
+    this.objects.seal()
   }
   prepareCast(game){
     this.preparing=true
+    this.objects.sync(game.clock)
     const ready=game.index===0 || game.crowd?.length?this.prepareStreet(game):this.prepareBattle(game)
     if(!ready && !this.shadersQueued && this.art.skyReady){
       this.shadersQueued=true
@@ -1999,6 +2007,7 @@ export class View {
       this.drawHands('flag',game,t)
     }
     if(this.art.sun.shadow.needsUpdate) this.renderer.shadowMap.needsUpdate=true
+    this.objects.sync(game.clock,this.warmBattle?null:p)
     this.people(game,t,dt)
     this.nature?.(game,t,dt,this.options.quality,this.warmBattle,this.actors)
     this.field.procession?.(game,t,dt)
