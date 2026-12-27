@@ -14,7 +14,7 @@ const breakfast=[
     ops.game.emit('cloth')
     return true
   },
-  ops=>ops.game.deeds.has('riceKept')?ops.tell('theirs',[J('…쌀이 있는데요?','…But there’s rice.'),S('버들골 사람들 걸세. 샘골까지 사흘을 먹어야 해.','It’s Willow Hollow’s. It has to last them three days, to Spring Hollow.'),J('그럼 우리 건요?','Then what’s ours?')]):true,
+  ops=>ops.game.deeds.has('riceKept')?ops.tell('theirs',[J('…쌀이 있는데요?','…But there’s rice.'),S('버들골 사람들 걸세. 샘골까지 사흘을 먹어야 해.','That’s for the Willow Hollow people. It has to last them three days, all the way to Spring Hollow.'),J('그럼 우리 건요?','Then where’s ours?')]):true,
   ops=>ops.tell('handful',[J('…한 줌.','…A handful.'),D('입은 서른하난데.','And thirty-one mouths.'),J('눈 감고 있다며.','I thought your eyes were shut.'),D('귀로 셌어.','I counted by ear.')]),
   ops=>{
     ops.aim(pot,'Pot','Make breakfast for everybody at the fire','')
@@ -41,7 +41,7 @@ const breakfast=[
   ops=>{
     const {facts}=ops
     if(facts.robbed?.length) return ops.tell('robbed',[S('버들골에 '+(facts.robbed.length>1?count[facts.robbed.length]+' 집이':'한 집이')+' 쌀을 다 뺏겼네. 이름도 적혔고.',
-      (facts.robbed.length>1?['','','Two','Three','Four'][facts.robbed.length]+' houses':'One house')+' in Willow Hollow lost all their rice. And had their names written down.'),M('그럼 우리가 갖다줘야지. 우리가 먹은 게 얼만데.','Then we take them some. After all we ate of theirs.')])
+      (facts.robbed.length>1?['','','Two','Three','Four'][facts.robbed.length]+' houses':'One house')+' in Willow Hollow lost all their rice. And had their names written down.'),M('그럼 우리가 갖다줘야지. 우리가 먹은 게 얼만데.','Then we should take them some. Think how much of theirs we’ve eaten.')])
     return ops.tell('nobody',[S('버들골은 네 집 다 나왔네. 쌀독은 못 나왔고.','All four houses got out of Willow Hollow. The rice jars didn’t.'),M('감나무골에 가면 좀 꿔 줄 거야. 닭 값은 해야지.','Persimmon Hill will lend us some. We still owe them for the hens.')])
   },
   ops=>{

@@ -74,7 +74,7 @@ const night={
       facts.marks=1
       ops.talk([
         J('벽에 금이 마흔하나 있어요.','There are forty-one marks on this wall.'),
-        P('그건 자네 앞사람 걸세.','Those are the last man’s.'),
+        P('그건 자네 앞사람 걸세.','The man before you made those.'),
         J('그분은 나갔어요?','Did he get out?'),
         P('…마흔두 번째가 없잖나.','…Well, there’s no forty-second.')
       ])
@@ -95,12 +95,12 @@ const night={
     }
     ops.aim(null,'','Find out where they put Min-jae','')
     return play(ops,'night',dt,[
-      [P('두 장이면 오늘이 아흐레째네.','Two markets. That makes nine days.'),
-        J('사흘인 줄 알았는데.','I’d have said three.'),
-        P('아흐레면 우리 씨감자가 싹이 이만큼은 났겠네.','Nine. My seed potatoes will have sprouted this long.'),
+      [P('두 장이면 오늘이 아흐레째네.','That’s two markets since you came. So today is your ninth day.'),
+        J('사흘인 줄 알았는데.','I thought it was three.'),
+        P('아흐레면 우리 씨감자가 싹이 이만큼은 났겠네.','Nine days. My seed potatoes will have sprouted this long.'),
         P('…묻어 줄 사람이 있어야지.','…If there were anyone to put them in the ground.')],
       .7,
-      [J('저랑 같이 온 사람 못 보셨어요? 키는 저만 하고, 말이 빨라요.','Did you see who came in with me? My height. Talks fast.'),
+      [J('저랑 같이 온 사람 못 보셨어요? 키는 저만 하고, 말이 빨라요.','Did you see the man they brought in with me? My height. Talks fast.'),
         P('여기선 사흘이면 다 말이 느려지네.','Three days in here and everyone talks slow.'),
         J('민재야! 박민재!','Min-jae! Park Min-jae!'),
         G('黙れ！','Quiet!')],
@@ -115,11 +115,11 @@ const night={
 
 // What people say when somebody takes a knock that is already in use.
 const taken=[
-  ['old',P('그건 내 거네. 자네 건 아직 젊어야지.','That one’s mine. You’re too young for it.')],
-  ['warning',T('그건 간수라니까요.','I told you. That’s the guard.')],
-  ['printer',T('어, 그건 전데요.','Hey. That’s me.')],
+  ['old',P('그건 내 거네. 자네 건 아직 젊어야지.','That knock is mine. Yours ought to sound younger.')],
+  ['warning',T('그건 간수라니까요.','I told you. That one means the guard’s coming.')],
+  ['printer',T('어, 그건 전데요.','Hey. That’s my knock.')],
   ['teacher',S('그건 내가 쓰고 있소.','That one is in use.')],
-  ['brothers',T('형제가 웃어요. 자기들 거래요.','The brothers are laughing. That’s theirs.')]
+  ['brothers',T('형제가 웃어요. 자기들 거래요.','The brothers are laughing. They say that one’s theirs.')]
 ]
 const wallTalk={
   hour:'night',
@@ -168,7 +168,7 @@ const wallTalk={
         return guard.d>9
       },
       [T('한 번은 ‘나 여기 있다’. 그거면 다예요.','One knock is “I’m here.” That’s all there is to it.'),
-        T('밤마다 끝방까지 한 바퀴 돌아요. 누가 남았나.','Every night it goes round, down to the last cell. To see who’s left.')],
+        T('밤마다 끝방까지 한 바퀴 돌아요. 누가 남았나.','Every night we knock, cell by cell, down to the last. To see who’s left.')],
       ops=>{ops.aim(null,'','Listen to who is still here','')},
       heard('old',cells.old,'The old man'),
       heard('printer',cells.printer,'The printer'),
@@ -177,7 +177,7 @@ const wallTalk={
       [T('형제예요. 한 방에 둘이.','Brothers. Two in one cell.')],
       2.2,
       [T('…끝방은 늘 이래요. 새로 왔는데, 대답을 안 해요.','…The last cell’s always like that. He’s new. He never answers.'),
-        T('이제 그쪽 걸 정해요. 딴 사람이랑 안 겹치게.','Now pick one for yourself. Nothing that’s taken.')],
+        T('이제 그쪽 걸 정해요. 딴 사람이랑 안 겹치게.','Now pick a knock of your own. One nobody else is using.')],
       ops=>{
         ops.aim(wall,'Wall','Choose a knock that means you','Tap E in your own rhythm, then wait')
         const mine=knocking(ops,'Knock') ?? (ops.elapsed('choose',dt)>45?'LSSL':null)
@@ -193,7 +193,7 @@ const wallTalk={
         facts.mine=mine.slice(0,7)
         ops.save()
       },
-      [T('좋네요. 넘길게요.','That’ll do. Passing it on.')],
+      [T('좋네요. 넘길게요.','That’ll do. I’ll pass it on.')],
       ops=>{ops.aim(null,'','Listen','')},
       heard('mine1',cells.printer,'You',ops=>ops.facts.mine),
       heard('mine2',cells.teacher,'You',ops=>ops.facts.mine),
@@ -203,8 +203,8 @@ const wallTalk={
       .7,
       heard('friend',cells.friend,'The last cell'),
       1,
-      [J('세 번. …박, 민, 재.','Three. …Park, Min, Jae.'),
-        T('끝방이 대답했어요. 처음이에요.','The last cell answered. First time ever.')],
+      [J('세 번. …박, 민, 재.','Three knocks. …Park, Min, Jae.'),
+        T('끝방이 대답했어요. 처음이에요.','The last cell answered. That’s the first time ever.')],
       1.2
     ])
     if(ops.dots) ops.hint=ops.dots
@@ -216,12 +216,12 @@ const wallTalk={
 const queue=['cell0','cell1','cell2','cell3','cell4','cell5','cell6']
 const who={cell0:'the old man',cell1:'the printer',cell2:'the schoolmaster',cell3:'Min-jae',cell4:'the student',cell5:'the boatman',cell6:'the porter'}
 const table={
-  cell0:()=>[P('바닥을 긁게. 누룽지는 바닥에 있네.','Scrape the bottom. That’s where the crust is.'),
+  cell0:()=>[P('바닥을 긁게. 누룽지는 바닥에 있네.','Scrape the bottom. That’s where the crisp rice is.'),
     J('위부터 푸라던데요.','They told me to serve from the top.'),
-    P('그러니까 누룽지가 남지.','Which is why there’s always crust.')],
+    P('그러니까 누룽지가 남지.','That’s why there’s always some left.')],
   cell1:()=>[T('바닥에 놔 줘요. 손이 아직 자고 있어서.','On the floor, please. My hands aren’t awake yet.'),
     J('그 쌀알은 뭐예요?','What are the grains for?'),
-    T('조판요. 먹기 전에 한 줄씩 짜요. 안 잊어버리게.','Setting type. One line before I eat. So I don’t lose it.'),
+    T('조판요. 먹기 전에 한 줄씩 짜요. 안 잊어버리게.','Setting type. One line before I eat. So I don’t forget how.'),
     S('오늘도 거꾸로요.','Backwards again today.'),
     T('활자는 원래 거꾸로 짠다고 몇 번을 말해요!','Type goes in backwards! How many times?'),
     S('읽는 사람 생각도 하시오.','Do consider your readers.'),
@@ -234,14 +234,14 @@ const table={
     S('밤에 서기가 이름을 부를 거요. 들리거든 바로 대답하시오.','Tonight a clerk reads out names. When you hear yours, answer at once.'),
     J('제 이름은 저도 알아요.','I know my own name.'),
     S('그건 두고 봅시다.','We shall see about that.')],
-  cell3:()=>[M('어서 옵쇼. 처음 뵙는 분이네.','Ah, service! I don’t believe we’ve met.'),
+  cell3:()=>[M('어서 옵쇼. 처음 뵙는 분이네.','Welcome, sir, come in! I don’t believe we’ve met.'),
     K('육 년을 한 책상에 앉아 놓고.','You two shared a desk for six years.'),
-    M('이 방은 벽도 말을 해.','The walls talk in this cell.'),
-    K('…다 썼어? 걷어 오래.','…Are you done? He wants it collected.'),
+    M('이 방은 벽도 말을 해.','In this cell, even the wall talks.'),
+    K('…다 썼어? 걷어 오래.','…Finished writing? He wants the paper back.'),
     K('준서야. 밥은 먹었냐.','Jun-seo. Have you eaten?'),
     J('일곱 그릇이야. 네 건 없어.','Seven bowls. None of them’s yours.')],
   // Once the clerk has taken his paper and gone.
-  alone:()=>[M('벽이 갔어?','Has the wall gone?'),
+  alone:()=>[M('벽이 갔어?','Has the talking wall gone?'),
     J('갔어. …너 얼굴이…','It’s gone. …Your face…'),
     M('알아. 잘생겼지. 그만 봐.','I know. Handsome. Stop staring.'),
     J('저 종이는 뭐야?','What was all that paper?'),
@@ -249,17 +249,17 @@ const table={
     J('…흰쌀밥은?','…And the white rice?'),
     M('숙제하면 줘.','You get it for doing your homework.'),
     J('누구 이름 썼어?','Whose names are you writing?'),
-    M('밥 식는다. 이건 옆방 애 갖다줘. 밤새 울더라.','Your rice is getting cold. Take mine to the kid next door. He cried all night.'),
+    M('밥 식는다. 이건 옆방 애 갖다줘. 밤새 울더라.','The rice is getting cold. Take this to the kid next door. He cried all night.'),
     M('그리고 너, 여기선 나 모르는 거다.','And in here, you’ve never met me.'),
     J('육 년을 한 책상에 앉았다던데.','I hear we shared a desk for six years.'),
     M('처음 듣는 얘기네.','First I’ve heard of it.')],
   cell4:()=>[U('이거… 흰밥이에요?','Is this… white rice?'),
     J('옆방에서.','From next door.'),
-    U('형. 저 이름 댔어요. 세 개나.','Brother. I gave them names. Three.'),
+    U('형. 저 이름 댔어요. 세 개나.','I gave them names. Three of them.'),
     J('…누구?','…Whose?'),
     U('할아버지랑, 큰아버지 두 분요. 다 산소에 계세요.','My grandfather and two uncles. They’re all up in the graveyard.'),
-    U('옆방 형이 그렇게 하랬어요.','Next door told me to.')],
-  cell5:()=>[B('밥에 물이 이만큼이면, 난 노부터 찾네.','Rice this watery, I start feeling for the oar.'),
+    U('옆방 형이 그렇게 하랬어요.','The man next door told me to.')],
+  cell5:()=>[B('밥에 물이 이만큼이면, 난 노부터 찾네.','With rice this watery, I start looking for my oar.'),
     J('내일은 되게 해 달라고 할게요.','I’ll ask for it thicker tomorrow.'),
     B('됐네. 뜨는 맛에 먹지.','Don’t. At least it floats.')],
   cell6:()=>[W('마지막이구먼. 자넨?','That’s the last of it. What about you?'),
@@ -287,7 +287,7 @@ const bucket={
       ops.aim(pail,'Rice bucket','Carry the rice round','')
       play(ops,'pail',dt,[
         [G('一〇四八番。出ろ。飯だ。','One-oh-four-eight. Out. Rice.'),
-          P('자네 부르네. 번호표 안 봤나?','He means you. Haven’t you read your number?'),
+          P('자네 부르네. 번호표 안 봤나?','He means you. Haven’t you looked at your number?'),
           P('난 아흔둘일세. 나이랑 얼추 맞아.','I’m ninety-two. Close enough to my age.')]
       ])
       if(ops.offer('pail',pail,'Pick up the bucket',{height:.5})){
@@ -315,7 +315,7 @@ const bucket={
     if(Math.abs(p.d-10)<1.9 && served.includes('cell2')) ops.chat('brothers',[
       J('여긴 두 분이—','There were two of them in—'),
       S('그냥 지나가시오.','Walk on past.'),
-      S('…빈 그릇은 두고.','…Leave the bowls.')])
+      S('…빈 그릇은 두고.','…But leave their empty bowls.')])
     daughter(ops,dt)
     const next=left[0] && ops.who(left[0])
     const waiting=facts.asked && !facts.told && by(ops,ops.who('cell1'),3.2)
@@ -358,7 +358,7 @@ function typesetting(ops){
   game.emit('chalk',type)
   ops.talk(done?[
     T('하나 더. 거기 기대게.','One more. Lean it on that one.'),
-    S('…그 자는 뒤집어 봐도 사람이구려.','…That one is “person” from either side.'),
+    S('…그 자는 뒤집어 봐도 사람이구려.','…That letter says “person” even backwards.'),
     T('제 말이요.','That’s what I keep saying.')
   ]:[
     T('비스듬히. 좀 길게.','On a slant. Longer.'),
@@ -460,11 +460,11 @@ const interpret={
         facts.chalk=1
         game.emit('chalk',given)
       },
-      [K('분필은 적을 칸이 없더라.','There’s no column for chalk.'),
+      [K('분필은 적을 칸이 없더라.','There’s no column on the form for chalk.'),
         J('…밭은 찾았냐.','…Did you get your field back?'),K('내년에 준대.','Next year, they say.'),
         J('작년에도 내년이라며.','They said next year last year.')],
       ()=>{ops.send(boss,[[-4,46.6],[-4,44.4],[desk.x-.1,43.25]],2.3)},
-      [K('온다. 고개 함부로 젓지 마. 말은 몰라도 그건 알아봐.','He’s coming. Mind your head. He can’t follow the words, but he can follow that.')],
+      [K('온다. 고개 함부로 젓지 마. 말은 몰라도 그건 알아봐.','He’s coming. Don’t shake your head. He can’t follow our words, but he can follow that.')],
       ()=>{
         if(boss.path?.length) return false
         boss.still={x:desk.x-.1,d:43.25,face:'player'}
@@ -486,7 +486,7 @@ const interpret={
       ops=>rest(ops,dt),
       ...facts.dead?[
         [I('誰だ、これは。','Who is this?'),K('…年寄りです。よく寝ます。','…An old man, sir. He sleeps a great deal.'),
-          J('뭐래?','What did he say?'),K('산 이름 썼냐고.','He asked if that’s a mountain.'),
+          J('뭐래?','What did he say?'),K('산 이름 썼냐고.','He asked if that’s a living man’s name.'),
           I('住所は。','Where does he live?'),K('山の上です。眺めのいい所です。','Up on the hill, sir. It has a fine view.')]
       ]:[
         [I('一人だと？ 訳したのか、お前。','One name? Did you translate what I said?'),K('はい。一人だと。','Yes, sir. He says there is only one.')],
@@ -557,12 +557,12 @@ const roll=[
   [30,[C('ゴ・トクシュ。','Go Tokushu.'),W('하이.','Here.')]],
   [25,[C('チョウ・スイ。','Cho Sui.'),B('하이, 하이.','Yes, yes.')]],
   [20,[C('キン・エイキ。','Kin Eiki.'),U('하… 하이!','H-here!')]],
-  [15.4,[C('ボク・ビンザイ。','Boku Binzai.'),M('하이. 글씨 예쁘죠?','Here. How’s my handwriting?'),C('…次。','…Next.')]],
+  [15.4,[C('ボク・ビンザイ。','Boku Binzai.'),M('하이. 글씨 예쁘죠?','Here. Nice handwriting, isn’t it?'),C('…次。','…Next.')]],
   [10.8,[C('ヨ・ショウサイ。','Yo Shosai.'),S('その字は「ジョ」と読みます。','That character is read “Jo.”'),
     C('…ジョ・ショウサイ。','…Jo Shosai.'),S('はい。','Present.')]],
   [9.6,[C('リ・ダイショク。','Ri Daishoku.')],'gone'],
   [9.6,[C('リ・ショウショク。','Ri Shoshoku.')],'gone'],
-  [9.6,[G('昨日です。','That was yesterday.')],'stroke'],
+  [9.6,[G('昨日です。','Those two were yesterday, sir.')],'stroke'],
   [5,[C('リン・セイカン。','Rin Seikan.'),T('하이.','Here.')]],
   [.9,[C('サイ・ラクフク。','Sai Rakufuku.'),P('하이, 하이. 아직 있소.','Yes, yes. Still here.')]]
 ]
@@ -628,7 +628,7 @@ const register={
     if(guard.d<14 && !facts.kept) ops.aim(null,'','Wait until they have gone','')
     const quiet=play(ops,'after',dt,[
       [J('…그게 저예요?','…That was me?'),
-        P('외워 두게. 딴 데서 저렇게 부르거든, 그땐 대답하지 말고.','Learn it. And if you ever hear it outside, don’t answer.')],
+        P('외워 두게. 딴 데서 저렇게 부르거든, 그땐 대답하지 말고.','Learn it. And if anyone calls you that outside, don’t answer.')],
       ()=>{
         ops.send(clerk,[[-.3,4],[-.2,34.4],[-.4,39.4]],2.6)
         ops.send(guard,[[.6,5],[.3,33],[.4,38.4]],2.6)
@@ -681,19 +681,19 @@ const suds=[
   [J('그 종이. 누구 이름 썼어?','The paper. Whose name did you write?'),
     M('세 글자.','Three syllables.'),
     J('누구.','Whose?'),
-    M('우리 동네에 세 글자 아닌 사람 있냐?','Know anyone back home who isn’t three syllables?'),
+    M('우리 동네에 세 글자 아닌 사람 있냐?','Does anybody at home have a name that isn’t three syllables?'),
     J('장난하지 마.','This isn’t funny.'),
     M('…글씨는 예쁘게 썼어. 그것만 알아.','…I wrote it nicely. That’s all you need to know.')],
   [M('준서야. 나 너무 무서워.','Jun-seo. I’m so scared.')],
   [M('물. 물소리 내.','The water. Keep the water going.'),
-    M('누가 물으면 내가 시켰다고 해.','If they ask, say I made you come.'),
+    M('누가 물으면 내가 시켰다고 해.','If they ask, say I made you march.'),
     J('네가 나한테 뭘 시켜 본 적이나 있어?','When did you ever make me do anything?'),
-    M('있어. 참외 훔칠 때.','Once. The melons.'),
+    M('있어. 참외 훔칠 때.','Yes. When we stole the melons.'),
     J('그건 내가 하자고 했지.','That was my idea.'),
-    M('그럼 이건 내 거야. 약속해.','Then this one’s mine. Promise me.'),
-    J('내가 간 거야.','I went.'),
+    M('그럼 이건 내 거야. 약속해.','Then the march was my idea. Promise me.'),
+    J('내가 간 거야.','I went because I wanted to.'),
     M('준서야.','Jun-seo.'),
-    J('내가 간 거야. 내가.','I went. That was my choice.')]
+    J('내가 간 거야. 내가.','I wanted to go. Me.')]
 ]
 const bowls={
   hour:'night',
@@ -726,9 +726,9 @@ const bowls={
       if(scrubbing && !game.queue.length && ops.elapsed('topic',dt)>.7){
         facts.time.topic=0
         ops.talk([...!facts.topic && facts.kept===1?[
-          M('어젯밤에 형제 차례, 네가 쳤지.','Last night, the brothers’ turn. That was you.'),
+          M('어젯밤에 형제 차례, 네가 쳤지.','Last night, when it was the brothers’ turn to knock. That was you.'),
           J('맞게 쳤어?','Did I get it right?'),
-          M('동생이 들었으면 웃었을 거야. 늦었다고.','The little one would have laughed. You came in late.')]:[],...suds[facts.topic++]])
+          M('동생이 들었으면 웃었을 거야. 늦었다고.','The younger one would have laughed. You came in late.')]:[],...suds[facts.topic++]])
         ops.save()
       }
       // Two seconds of silence, and the man on the stool looks up.
@@ -744,7 +744,7 @@ const bowls={
       .6,
       [M('…무슨 냄새 안 나?','…Do you smell something?'),
         J('누가 밥 태우나 봐.','Somebody’s burned the rice.'),
-        M('저 정도면 잔치지.','That much? It’s a feast.')],
+        M('저 정도면 잔치지.','That much smoke? They must be cooking a feast.')],
       ()=>{
         game.emit('bell',point(0,40))
         ops.send(guard,[[.4,24],[-.5,30.5]],3.4,{lantern:true})

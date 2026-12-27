@@ -1,8 +1,8 @@
-// Anatomical heads baked by art/heads.py. All twelve likenesses share one
-// topology, so expressions and the variation between people are deltas.
+// Two dozen people baked by art/people/faces.py. They share one topology, so
+// expressions and the variation between seeds are deltas.
 async function load(){
   if(typeof document==='undefined') return null
-  const response=await fetch('/heads.bin?v=1')
+  const response=await fetch('/heads.bin?v=2')
   if(!response.ok) throw Error('Missing head models')
   const buffer=await response.arrayBuffer()
   const length=new DataView(buffer).getUint32(0,true)
@@ -66,4 +66,35 @@ export function scalp(likeness){
     return [r*cos(el)*sin(az),150+r*sin(el),r*cos(el)*cos(az)]
   }
   return {radius,hairline,point}
+}
+
+// Cards of real hair, combed once on one head and stretched over the others by
+// the difference between the two skulls. Points are millimetres, like the head.
+const styles=new Map()
+export function hairstyle(name,likeness){
+  if(!styles.has(name)){
+    const {who,slot}=heads.hair[name]
+    const points=heads[name+'Point'],skull=scalp(who),count=points.length/3
+    const polar=new Float32Array(count*4)
+    for(let i=0;i<count;i++){
+      const x=points[i*3]/64,y=points[i*3+1]/64-150,z=points[i*3+2]/64
+      const az=Math.atan2(x,z)
+      let el=Math.atan2(y,Math.hypot(x,z))
+      // Hair drawn back starts lower over the forehead and temples than on
+      // the head these cards were combed for.
+      if(name==='drawn') el-=.17*Math.max(0,cos(az*.72))*Math.max(0,1-Math.abs(el-.72)/.55)
+      polar.set([az,el,Math.hypot(x,y,z),skull.radius(az,el)],i*4)
+    }
+    styles.set(name,{polar,count,slot,normal:heads[name+'Normal'],uv:heads[name+'UV'],index:heads[name+'Index'],far:heads[name+'Far']})
+  }
+  const style=styles.get(name),{polar,count}=style,skull=scalp(likeness)
+  const points=new Float32Array(count*3)
+  for(let i=0;i<count;i++){
+    const [az,el,far,rest]=polar.subarray(i*4,i*4+4)
+    const r=far+skull.radius(az,el)-rest
+    points[i*3]=r*cos(el)*sin(az)
+    points[i*3+1]=150+r*sin(el)
+    points[i*3+2]=r*cos(el)*cos(az)
+  }
+  return {...style,points}
 }

@@ -44,10 +44,10 @@ function sheet(ops,id,dt){
 }
 const printing=[
   ops=>ops.tell('hello',met(ops)?[O('책상으론 좀 낮네. 그래도 안 흔들려.','It’s low for a table. At least it doesn’t wobble.'),D('탄약 상자야.','It’s an ammunition crate.'),O('…비었죠?','…Empty, I hope?'),D('늘.','Always.')]:
-    [O('저 남쪽 집에 불이 있던데요. 사람도 있고. 아무도 안 나오대요.','There was a house to the south with a fire. There were people. Nobody came out.'),J('…손은 괜찮아요?','…Are your hands all right?'),
-      O('여덟 개는요.','Eight of them.'),D('탄약 상자라도 쓸래요? 비었어요.','You can have the ammunition crate. It’s empty.')]),
+    [O('저 남쪽 집에 불이 있던데요. 사람도 있고. 아무도 안 나오대요.','There was a house to the south with a fire. There were people. Nobody came out.'),J('…손은 괜찮아요?','…Are your fingers all right?'),
+      O('여덟 개는요.','Eight of them are.'),D('탄약 상자라도 쓸래요? 비었어요.','You can have the ammunition crate. It’s empty.')]),
   ops=>ops.tell('school',[O('버들골에서 야학 연대요. 알림장 좀 찍어 달래서.','Willow Hollow’s opening a night school. They want notices.'),
-    ...freed(ops)?[P('만세 찍던 활자로 시간표를 찍네.','Type that set “Mansei”, and now it’s a timetable.')]:[O('만세만 찍다가 시간표는 처음이에요.','I’ve only ever printed “Mansei”. Never a timetable.')]]),
+    ...freed(ops)?[P('만세 찍던 활자로 시간표를 찍네.','This type used to print “Manse.” Now it’s printing a school timetable.')]:[O('만세만 찍다가 시간표는 처음이에요.','I’ve only ever printed “Manse.” Never a school timetable.')]]),
   (ops,dt)=>{
     const how=sheet(ops,'proof',dt)
     if(how) ops.facts.proof=1
@@ -57,7 +57,7 @@ const printing=[
     ops.game.held={kind:'handbill',seed:3}
     return ops.elapsed('read',dt)>1.6
   },
-  ops=>ops.tell('misprint',[D('버들… 룬? 버들룬이 어디야?','Willow… Hoo-low? Where’s Willow Hoo-low?'),...freed(ops)?[P('한 놈이 거꾸로 서서 자네.','One of them’s asleep on its head.')]:[O('어디 하나가 거꾸로 섰는데. 아버지는 보지도 않고 찾았는데.','One’s in upside down. Father could find it without looking.')]]),
+  ops=>ops.tell('misprint',[D('버들… 룬? 버들룬이 어디야?','Willow… Hollom? Where’s Willow Hollom?'),...freed(ops)?[P('한 놈이 거꾸로 서서 자네.','One of them’s asleep on its head.')]:[O('어디 하나가 거꾸로 섰는데. 아버지는 보지도 않고 찾았는데.','One’s in upside down. Father could find it without looking.')]]),
   ops=>{
     ops.game.held=null
     const {flips}=ops.facts
@@ -69,13 +69,13 @@ const printing=[
     }
     return !flips.some(Boolean)
   },
-  ops=>ops.tell('found',[freed(ops)?P('됐다. …간격은 내가 볼 테니.','That’s it. …I’ll see to the spacing.'):O('…됐다. 아버지 같으면 간격부터 트집 잡았을 거예요.','…There. Father would have started on the spacing.')]),
+  ops=>ops.tell('found',[freed(ops)?P('됐다. …간격은 내가 볼 테니.','That’s it. …I’ll see to the spacing.'):O('…됐다. 아버지 같으면 간격부터 트집 잡았을 거예요.','…There. Father would have started complaining about the spacing.')]),
   saved,
   (ops,dt)=>{
     const {facts}=ops,{deeds}=ops.game
     if(!freed(ops) && !deeds.has('toldOkbun') && !ops.game.queue.length && facts.job?.at===0 && ops.offer('tell',ops.who('okbun'),'Tell her about her father',{time:.8,reach:2.6,cost:.4})){
       deeds.add('toldOkbun')
-      ops.talk([J('감옥에서 봤어요. 옥분 씨 아버지.','I saw him in there. Your father.'),J('문을 못 열었어요. 못 데리고 나왔어요.','I couldn’t get him out.'),O('…간격 얘기 하던가요?','…Did he go on about the spacing?'),
+      ops.talk([J('감옥에서 봤어요. 옥분 씨 아버지.','I saw him in prison. Your father.'),J('문을 못 열었어요. 못 데리고 나왔어요.','I couldn’t get his door open. I couldn’t bring him out.'),O('…간격 얘기 하던가요?','…Did he go on about the spacing?'),
         J('활자는 다 외우고 있다고 했어요.','He said he knew every letter by heart.'),O('…네. 그 양반 맞네.','…Yes. That’s him.')])
     }
     const how=sheet(ops,'bill',dt)

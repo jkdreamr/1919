@@ -1,7 +1,9 @@
 // The way north in October 1920, played from the stream to the smoke with keys
 // and mouse only. Four players, every choice both ways between them.
 import assert from 'node:assert/strict'
-import {act,phases,playMountains} from '../tools/play/mountains.mjs'
+import {random} from '../src/field.js'
+import {act,phases,playMountains,start} from '../tools/play/mountains.mjs'
+import recordings from '../src/voiceMap.json' with {type:'json'}
 
 const together={manSu:'home',deokJae:'home',namIl:'fighting',orders:'delivered',losses:0}
 const runs=[
@@ -55,5 +57,28 @@ for(const options of only?[runs[only]]:runs){
   console.log(options.mode,options.seed,(run.clock/60).toFixed(1)+' min',run.deaths,'deaths',g.shots,'shots')
 }
 if(!only) assert.equal(answers.size,2,'one of the two answers was never heard')
+// A new recording is a little longer or shorter than the last one. What the
+// searchers look at, and when, mustn't change with it.
+const lengths=Object.values(recordings).map(take=>[take,take[1]]),watched=[]
+for(const scale of [.7,1,1.4]){
+  for(const [take,length] of lengths) take[1]=length*scale
+  for(const seed of [1,2,3,4]){
+    const {game:g,deaths}=playMountains({seed,from:'supper',until:g=>g.phase.id==='dig'})
+    assert.ok(g.phase.id==='dig' && !g.log.warned && !g.shots && !deaths,`seed ${seed} was seen in the draw, voices x${scale}`)
+  }
+  // Somebody who lies at the edge of the trees and only looks on.
+  Math.random=random(1)
+  const g=start(),seen=[]
+  g.begin('search')
+  Object.assign(g.p,{x:-12.4,d:99.4})
+  while(g.age<70){
+    g.update(1/30,{forward:0,right:0,crouch:true})
+    seen.push(g.people.filter(a=>a.side<0 && !a.hidden).map(a=>[a.x.toFixed(2),a.d.toFixed(2),a.rapt>g.clock]))
+  }
+  assert.ok(g.now.did.includes('clerkGoes') && !g.log.warned)
+  watched.push(JSON.stringify(seen))
+}
+for(const [take,length] of lengths) take[1]=length
+assert.ok(watched[0]===watched[1] && watched[1]===watched[2],'the patrol waits for the words')
 // The browser is handed the same pair of hands as text.
 assert.equal(typeof (0,eval)(act('first')),'function')

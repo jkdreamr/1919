@@ -109,7 +109,7 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
   if(id==='search'){
     if(now.step==='talk'){
       const {grandmother:old}=g.tags
-      Object.assign(plan,{go:null,face:me.spare==='bowls'?at(old.x+.8,old.d+.2):old})
+      Object.assign(plan,{go:null,face:me.spare==='bowls' && now.bundle?at(old.x+now.bundle[0],old.d+now.bundle[1]):old})
     }else{
       if(me.scuff && !g.log.scuffed && g.age<9) plan.go=at(-27.4,84)
       // Nobody looks round while an officer is asking questions.

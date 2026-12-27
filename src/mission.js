@@ -20,14 +20,13 @@ const patrolSize=3
 // Exchanges that have to finish before the next objective or battle begins.
 const unhurried=new Set(['aid','rest','dispatch','defend','aftermath'])
 const guardFall=point(-1.03,22)
-const fenceFinish=point(-1.53,16)
 // Flag bearers closest to the gap in the procession, in walking order.
 const signalRows=[7,14,21]
 const runnerRoute=[point(5.9,32),point(8.6,42.5)]
 
 const merchants=[
-  {id:'cloth',name:'cloth seller',role:'woman',seed:516,x:3.55,d:48},
-  {id:'rice',name:'rice seller',role:'man',seed:625,x:-3.65,d:55}
+  {id:'cloth',role:'woman',seed:516,x:1.42},
+  {id:'rice',role:'man',seed:625,x:-1.42}
 ]
 // Loose pairs, with openings for Min-jae and the printer. Keep the inner
 // and outer places on each side in the same order as the escape routes.
@@ -176,10 +175,6 @@ export class Mission extends Chapter {
         Object.assign(companion,this.supperSeat(companion))
       }
     }else if(checkpoint && this.index>=4 && this.stage && !checkpoint.field) this.rejoinSquad()
-    if(this.objective.event==='fence' && checkpoint?.race){
-      const {x,d,elapsed}=checkpoint.race
-      if([x,d,elapsed].every(Number.isFinite)) this.startRace(x,d,elapsed)
-    }
     if(!this.stage){
       this.say(this.chapter.intro)
       this.walkAndTalk=true
@@ -218,16 +213,6 @@ export class Mission extends Chapter {
   get canInteract(){
     return !this.vault && !this.complete && (!this.busy||this.walkAndTalk||!!this.step?.live)
   }
-  get atBreakfast(){
-    return this.index===0 && this.at('meal') && this.complete
-  }
-  get canShare(){
-    return this.atBreakfast && this.bite && this.queue.length===2 && this.shareAt==null
-  }
-  shareBowl(){
-    this.shareAt=this.clock
-    this.emit('ceramic',point(-1.3,1.5))
-  }
   reinforcing(dt){
     // Don't end an errand somebody is in the middle of.
     if(this.vault || this.helpTime || this.rearPatrol || this.bonus && this.pending===1 && this.holding.length) return false
@@ -239,14 +224,6 @@ export class Mission extends Chapter {
     const {p,tags:t}=this
     const facing=spot=>Math.cos(bearing(p,spot)-p.yaw)>=0
     const talkingTo=person=>distance(p,person)<2.55 && facing(person) && canSee(this,p,person)
-    if(this.index===0){
-      if(target.event==='meal') return !p.jump && !p.slide && distance(p,target)<1.85 &&
-        facing(target) && this.field.visible(p,target,p.y,.5) && canSee(this,p,t.mother)
-      if(target.event==='walk') return t.sister.d>3.55 && talkingTo(t.sister)
-      if(target.event==='patrol') return withinReach(this,t.shop)
-      if(target.event==='papers') return withinReach(this,t.friend)
-      if(target.approach || target.event==='gate') return distance(p,t.sister)<5.5 && canSee(this,p,t.sister)
-    }
     if(this.index===1){
       if(target.event==='chant') return talkingTo(t.friend)
     }
@@ -277,45 +254,7 @@ export class Mission extends Chapter {
     if(this.bearers) save.guided=signalRows.filter(i=>this.crowd[i].shelter)
     if(this.company?.helped.size) save.helped=[...this.company.helped]
     if(this.ops) Object.assign(save,{plan:plans[this.index].version,field:this.ops.record()})
-    if(this.race){
-      const {x,d}=this.tags.sister
-      save.race={x,d,elapsed:this.clock-this.raceStart}
-    }
     return save
-  }
-  get papersVisible(){
-    // Giving a copy lifts it out of the fold of Jun-seo's coat.
-    return this.carrying && !!this.handoff && this.clock-this.handoff.at<.56
-  }
-  get recipient(){
-    if(!this.carrying || !this.canInteract || this.near || this.handoff) return
-    return merchants.find(({id})=>{
-      const person=this.tags[id]
-      return !this.invited.has(id) && withinReach(this,person)
-    })
-  }
-  get lookout(){
-    if(!this.carrying || !this.canInteract || this.handoff || this.pursuit || this.p.jump || this.p.slide) return
-    const guard=this.tags.post
-    return merchants.find(({id})=>{
-      const seller=this.tags[id]
-      return seller.copy && !seller.signaled && distance(seller,guard)<19 &&
-        distance(seller,this.p)<12 && Math.cos(bearing(this.p,seller)-this.p.yaw)>.74 &&
-        canSee(this,seller,this.p)
-    })
-  }
-  distractPost(){
-    const merchant=this.lookout
-    if(!merchant) return
-    const seller=this.tags[merchant.id]
-    seller.signaled=true
-    seller.wave=1
-    this.emit('wood',seller)
-    const guard=this.tags.post
-    guard.diversion={x:seller.x,d:seller.d,until:this.clock+6}
-    guard.post??=point(guard.x,guard.d)
-    guard.waypoint=null
-    guard.returning=false
   }
   // Continuing a late checkpoint used to leave the squad at the chapter
   // entrance, sometimes too far away to provide covering fire.
@@ -346,13 +285,8 @@ export class Mission extends Chapter {
       }
       return a
     }
-    if(this.index<2){
-      for(const {id,role,seed,x,d} of merchants){
-        const joined=this.invited.has(id)
-        if(this.index===1 && !joined) continue
-        const person=this.index===0?add(id,role,x,d):add(id,role,Math.sign(x)*1.42,6.8)
-        Object.assign(person,{seed,activity:'merchant',flag:this.index===1,copy:this.index===0&&joined})
-      }
+    if(this.index===1){
+      for(const {id,role,seed,x} of merchants) Object.assign(add(id,role,x,6.8),{seed,activity:'merchant',flag:true})
     }
     if(this.index===0){
       add('mother','mother',-1.75,1.99)
@@ -365,7 +299,6 @@ export class Mission extends Chapter {
       this.tags.mother.activity='serve'
       this.tags.father.activity='tend'
       this.tags.shop.activity='serve'
-      for(let j=0;j<3;j++) add('kid'+j,'child',j-1,28+j).activity='play'
     }
     if(this.index===1){
       add('friend','friend',-.86,12)
@@ -450,14 +383,6 @@ export class Mission extends Chapter {
     if(!this.complete) return
     const event=this.objective.event
     const remaining=this.queue.length
-    if(this.atBreakfast && remaining===1){
-      if(this.shareAt==null) this.shareBowl()
-      this.wait=Math.max(this.wait,.86)
-    }
-    if(this.chalkPending && this.queue[0]===this.objective.lines[1]){
-      this.chalkPending=false
-      if(!this.pursuit) this.lesson=new Lesson()
-    }
     if(event==='goodbye'){
       if(remaining===4) this.coveredAt=this.clock
       if(remaining===1) fall(this.tags.lee,true)
@@ -478,11 +403,6 @@ export class Mission extends Chapter {
     this.complete=false
     this.bonus=null
     this.hold=0
-    if(this.carrying){
-      this.gateStart=this.saved.pose
-      // A checkpoint already carrying merchant credit can finish the story,
-      // but a timed run needs both deliveries in one uninterrupted trip.
-    }
     this.ops?.enter()
     this.emit('save',this.saved)
     if(this.objective.waves){
@@ -688,24 +608,11 @@ export class Mission extends Chapter {
     this.swap=this.reload=0
   }
   interact(){
-    if(this.canShare){
-      this.shareBowl()
-      return
-    }
     if(this.readingPacket){
       // The player can unfold the statement themselves, then rejoin the fight.
       if(this.unfoldAt==null){
         while(this.queue.length>2) this.skip()
       }else if(this.clock-this.unfoldAt>=.8) this.skipExchange()
-      return
-    }
-    const merchant=this.recipient
-    if(merchant && !this.vault){
-      this.invited.add(merchant.id)
-      this.handoff={person:this.tags[merchant.id],at:this.clock}
-      this.emit('paper',this.handoff.person)
-      // Keep the gate checkpoint's starting pose even when a delivery is made during a chase.
-      this.emit('save',{...this.saved,pose:this.gateStart})
       return
     }
     if(this.company?.press() || this.ops?.press()) return
@@ -718,39 +625,17 @@ export class Mission extends Chapter {
     if(step.event==='warning' && this.warned) return []
     if(step.event==='dispatch' && this.destination) return [...courier[this.destination].reply,...step.lines]
     if(step.event==='rest' && this.destination && !this.ops) return [...step.lines,...courier[this.destination].request]
-    // Fast players reach the next speaker before the previous exchange ends.
-    // Use shorter, self-contained takes so speech stays near its source.
-    if(this.index===0 && step.event==='walk'){
-      this.queue.splice(1)
-      return this.challenged?[step.lines[1]]:step.lines.slice(0,2)
-    }
     if(!this.queue.length) return step.lines
-    const current=this.queue[0]
     // If Jun-seo runs ahead, the returning scout interrupts the camp
     // introductions before Seong-ho can say the patrol is missing.
     if(step.event==='alarm' || step.event==='scouted') this.queue.splice(1)
-    if(this.index===0){
-      const fields=stepOf(0,'fields'),market=stepOf(0,'patrol')
-      if(step===fields){
-        this.queue.splice(1)
-        return step.lines
-      }
-      if(step===market){
-        if(!fields.lines.includes(current)) this.queue.splice(1)
-        else if(current===fields.lines[0]) this.queue.splice(2)
-        return market.lines
-      }
-      if(step.event==='papers'){
-        this.queue.splice(current===fields.lines[0]?2:1)
-      }
-    }
     return step.lines
   }
   finish(){
     const step=this.objective
     // A quick arrival can overlap the last exchange. Finish the active
     // take even during pursuit and let the next speaker follow it.
-    if(this.panic===undefined && this.pursuit && step.event!=='gate') this.queue.splice(1)
+    if(this.panic===undefined && this.pursuit) this.queue.splice(1)
     this.walkAndTalk=false
     this.hold=0
     this.complete=true
@@ -760,16 +645,10 @@ export class Mission extends Chapter {
       this.coverUntil=0
       this.emit('combat',false)
     }
-    // The half-second handoff finishes before the walk to the gate.
-    if(step.event!=='papers') this.event(step.event,false)
+    this.event(step.event,false)
     const lines=this.linesForStep(step)
-    this.say(this.chalkPending?lines.slice(0,2):lines)
+    this.say(lines)
     this.wait=Math.max(this.wait,.5)
-  }
-  startRace(x,d,elapsed){
-    this.race=true
-    this.raceStart=this.clock-elapsed
-    Object.assign(this.tags.sister,{x,d,speed:3.65,dest:fenceFinish,waypoint:null})
   }
   supperSeat(person){
     const {x,d}=stepOf(4,'rest')
@@ -785,50 +664,6 @@ export class Mission extends Chapter {
       else Object.assign(a,{dest,speed,waypoint:null})
     }
     switch(id){
-      case 'meal':
-        if(t.sister){
-          if(restore){
-            move(t.sister,1.35,5.4)
-            this.sharedRice=true
-          }
-          else {
-            play('ceramic',point(-.9,1))
-          }
-        }
-        else if(!restore){
-          this.wait=1.8
-          this.say([stepOf(0,'meal').lines[4]])
-          this.emit('ceramic',point(-.9,1))
-        }
-        break
-      case 'walk':
-        this.follow=true
-        if(restore){
-          const spot=followSpot(this,t.sister,1.32,2.1)
-          move(t.sister,spot.x,spot.d)
-        }
-        else this.startRace(t.sister.x,t.sister.d,0)
-        break
-      case 'fence':
-        this.race=false
-        break
-      case 'patrol':
-        if(restore) move(t.guard,-1.2,30)
-        else if(!this.suspicion && !this.pursuit) this.chalkPending=true
-        else move(t.guard,-1.2,30)
-        break
-      case 'papers':
-        this.carrying=true
-        if(!restore){
-          this.receivedAt=this.clock
-          this.pickupSpot=point(this.p.x,this.p.d)
-          play('paper',t.friend)
-        }
-        move(t.guard,1.2,43,2.8)
-        break
-      case 'gate':
-        this.carrying=false
-        break
       case 'chant':
         move(t.friend,-.55,24,2.25)
         play('crowd')
@@ -970,15 +805,12 @@ export class Mission extends Chapter {
     for(const routine of this.routines) routine(dt)
     for(const a of this.people){
       // Keep his torso turned toward the rail even as he speaks to Jun-seo.
-      if(a===this.tags.father && a.working && this.objective.event==='fence') continue
       if(a.partner && !a.seated && !a.walk && a.hp && a.partner.hp && canSee(this,a,a.partner)){
         a.yaw=bearing(a,a.partner)
       }
       if(a.side || !a.hp || a.hidden || a.walk || a.down || a.seated || a.march || a.partner) continue
       if(a===this.tags.bereaved || a===this.tags.officer || a.role==='enemy') continue
-      const meal=this.index===0 && !this.past('walk') && a===this.tags.mother
-      const companion=a===this.tags.sister && this.follow
-      if((companion || meal || a===this.speaker && !a.listeningUntil) &&
+      if(a===this.speaker && !a.listeningUntil &&
         distance(a,this.p)<4.5 && canSee(this,a,this.p)){
         a.yaw=bearing(a,this.p)
         a.gaze=this.p
@@ -1101,11 +933,6 @@ export class Mission extends Chapter {
       if(this.objective.event==='goodbye' && !input.still){
         kneelBeside(this,dt)
       }
-      if(this.atBreakfast && this.interactionTime>=1.65 && !this.bite){
-        this.bite=true
-        this.emit('ceramic',point(-.9,1))
-      }
-      if(this.atBreakfast && this.clock-this.shareAt>=.5) this.sharedRice=true
     }
     if(this.bonus) this.advanceBonus(dt,input)
     // Stay with the people Jun-seo is answering, with free look and skip
@@ -1142,75 +969,6 @@ export class Mission extends Chapter {
       this.hold+=dt
       if(this.hold>=this.holdDuration) this.finish()
     }else this.hold=0
-    if(this.index===0){
-      const t=this.tags
-      for(const {id} of merchants){
-        const person=t[id]
-        const wave=this.carrying && !this.invited.has(id) && distance(this.p,person)<15 &&
-          canSee(this,person,this.p) && Math.cos(bearing(person,this.p)-person.yaw)>0
-        person.wave=wave?.72:Math.max(0,person.wave-dt*1.7)
-      }
-      if(this.handoff && this.clock-this.handoff.at>=.56){
-        this.handoff.person.copy=true
-        if(this.clock-this.handoff.at>1) this.handoff=null
-      }
-      if(this.at('walk') && !this.complete){
-        if(!this.outside){
-          this.outside=distance(t.sister,this.objective)<=.2
-          t.sister.dest=this.outside?null:this.objective
-        }
-        // Call the race as she reaches the door. Save the longer chalk
-        // exchange for players who linger outside.
-        if(!this.challenged && !this.queue.length && t.sister.d>2.25 &&
-            distance(t.sister,this.p)<4.5 && canSee(this,this.p,t.sister)){
-          this.challenged=true
-          this.walkAndTalk=true
-          this.say(this.objective.lines.slice(0,1))
-        }else if(this.challenged && !this.askedForChalk && !this.queue.length && this.near){
-          this.askedForChalk=true
-          this.say(this.objective.lines.slice(2))
-        }
-      }
-      if(this.past('walk')) this.sharedRice=true
-      // Min-jae can finish his warning on the way to the gate. Keep the
-      // other shoulder free for Eun-ji, then stop at the end of the lane.
-      if(this.carrying){
-        const friend=t.friend
-        if(this.pickupSpot && distance(this.p,this.pickupSpot)<4 && this.p.d>=this.pickupSpot.d-.45){
-          // Head up the street first so he doesn't cut across the player
-          // to reach his usual position just behind the left shoulder.
-          if(input.forward || input.right){
-            friend.dest=point(-2.15,46)
-            friend.speed=3.6
-          }else friend.dest=null
-        }else{
-          this.pickupSpot=null
-          friend.dest=faced(this.p,friend)?null:followSpot(this,friend,-1.15,-.95)
-          if(friend.dest) friend.speed=clamp(distance(friend,friend.dest)*2,2.4,6)
-        }
-      }else if(this.objective.event==='gate' && this.complete && !t.friend.routineCenter){
-        t.friend.routineCenter=point(t.friend.x,t.friend.d)
-        t.friend.dest=null
-      }
-      if(this.race){
-        // She eases up if he falls behind and digs in when he passes her.
-        t.sister.speed=clamp(3.65+.55*(this.p.d-t.sister.d),3.15,5.1)
-        const playerAtFence=distance(this.p,stepOf(0,'fence'))<2.75
-        if(playerAtFence || distance(t.sister,fenceFinish)<.65){
-          this.race=false
-          const seconds=(this.clock-this.raceStart).toFixed(1)
-          this.raceResult=(playerAtFence?'You reached the fence first':'Eun-ji beat you to the fence')+' · '+seconds+' s'
-          this.resultUntil=this.clock+2.3
-          t.sister.wave=1
-          t.sister.dest=null
-        }
-      }else if(this.follow){
-        const s=t.sister
-        s.wave=Math.max(0,s.wave-dt)
-        s.dest=this.at('fence') && this.raceResult?fenceFinish:faced(this.p,s)?null:followSpot(this,s,1.32,2.1)
-        if(s.dest) s.speed=clamp(distance(s,s.dest)*2,2.8,6)
-      }
-    }
     if(this.complete && this.objective.event==='rest'){
       for(const a of [this.tags.mentor,this.tags.lee]){
         if(a.dest && distance(a,a.dest)<.25) a.dest=null
@@ -1304,7 +1062,6 @@ export class Mission extends Chapter {
         (this.objective.event!=='crackdown'||this.panic!==undefined)
       if(!moving && this.queue.length) return
       if(this.objective.event==='door') this.emit('door')
-      if(this.objective.event==='papers') this.event('papers',false)
       if(['door','statement','rest'].includes(this.objective.event)){
         this.kind=this.stowed
         this.statementAt=null
@@ -1323,8 +1080,7 @@ export class Mission extends Chapter {
   }
   get farewellSide(){return this.farewell && farewellSide(this)}
   get locked(){
-    return !!this.ops?.cutting||!!this.lesson||!!this.chalkPending||this.complete&&(['goodbye'].includes(this.objective?.event)||
-      this.objective?.event==='rest' && (!this.destination || this.wait>0) ||
-      this.atBreakfast && (this.wait>0 || this.queue.length>1))
+    return !!this.ops?.cutting||!!this.lesson||this.complete&&(['goodbye'].includes(this.objective?.event)||
+      this.objective?.event==='rest' && (!this.destination || this.wait>0))
   }
 }

@@ -74,6 +74,7 @@ export class Brain {
         if(this.stuck>1.8){this.stuck=.5;this.side=-this.side}
       }
     }
+    if(plan.jump) out.jump=game.clock%.4<.1
     if(plan.back) out.forward=-1
     if(plan.strafe) out.right=plan.strafe
     if(enemy){

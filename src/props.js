@@ -537,6 +537,12 @@ export const builders={
     for(let i=0;i<4;i++) s.rod([0,.1,0],[.03*cos(i*1.6),.17+.01*i,.03*sin(i*1.6)],.004,0x6d8b45,.002,6)
     return {tool:true}
   },
+  // Firewood, as thick as a thumb, with the bark still on it.
+  stick(s){
+    s.rod([0,-.16,0],[.012,.2,.004],.0125,grainy(dark),.0115,7).rod([.012,.2,.004],[-.006,.47,.012],.0115,grainy(dark),.007,7)
+    s.rod([.01,.24,.004],[.07,.33,.01],.006,grainy(wood),.003,6)
+    return {tool:true}
+  },
   axe(s){
     s.rod([0,-.12,0],[0,.52,0],.015,grainy(pale),.013)
     s.box(.02,.07,.12,0x54565a,0,.49,.05).box(.008,.095,.03,0xa4a8aa,0,.49,.115)
@@ -749,6 +755,8 @@ export const holds={
   rope:{left:'grip',right:'grip',eye:[0,-.13,-.42],tilt:1.25,leftAt:[-.105,-.11,.03],rightAt:[.137,-.01,.03],roll:.5},
   jacket:{left:'open',right:'open',eye:[0,-.215,-.45],tilt:.4,leftAt:[-.185,.035,.09],rightAt:[.185,.035,.09],roll:.4},
   tool:{right:'grip',eye:[.17,-.24,-.42],inHand:[0,0,-.025],lie:[-.25,0,0],rightTurn:[0,0,-.12]},
+  // Under the left arm, points first.
+  armful:{left:'grip',eye:[-.27,-.29,-.5],tilt:.16,leftAt:[.03,.05,.08],roll:.2},
   load:{left:'grip',right:'grip',eye:[0,-.34,-.52],tilt:.2,leftAt:[-.225,.115,.08],rightAt:[.225,.115,.08],roll:.45}
 }
 export const holdOf=kind=>holds[kind]??(propKinds.includes(kind)?propMesh(kind).userData.tool?holds.tool:holds.load:null)

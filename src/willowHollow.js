@@ -13,7 +13,7 @@ const pit=places.ladder
 const descend={
   enter(ops){
     ops.talk([
-      S('개 짖는 소리가 안 나는구나.','No dogs.'),
+      S('개 짖는 소리가 안 나는구나.','I don’t hear any dogs barking.'),
       ...ops.who('namil')?[N('밥때라 그렇죠. 개도 밥은 먹어야죠.','It’s mealtime. Dogs eat too.'),
         S('남일아. 한번 불어 봐라.','Nam-il. Give them the whistle.')]:
         [J('비가 와서 그럴 거예요.','It’s the rain.'),S('비 온다고 개가 안 짖든?','Since when does a dog mind rain?')]
@@ -130,11 +130,11 @@ const listen={
       J('쌀이요?','Rice?'),
       R('두 섬. 댁들 거요. 그 휘파람이 맡기고 갔잖아.','Two sacks. Yours. That whistler of yours left it with me.'),
       J('다른 집은요?','Where’s everybody else?'),
-      R('그저께 다 건넜지. 난 이걸 업고 못 건너서.','Over the river, two days ago. I couldn’t carry this.'),
-      J('저놈들이 그거 찾으러 온 건데요.','That’s what they came here for.'),
+      R('그저께 다 건넜지. 난 이걸 업고 못 건너서.','They all crossed the river two days ago. I couldn’t cross with this on my back.'),
+      J('저놈들이 그거 찾으러 온 건데요.','That rice is what the soldiers came for.'),
       R('그러니까 안 줬지.','Well, they didn’t get it.')])) return false
     if(ops.once('grandma',[
-      B('할머니가 안 간대요. 그래서 엄마도 안 간대요. 그래서 나만 왔어요.','Grandma won’t leave. So Mum won’t leave. So I came by myself.')])) return false
+      B('할머니가 안 간대요. 그래서 엄마도 안 간대요. 그래서 나만 왔어요.','Grandma won’t leave. So Mama won’t leave. So I came by myself.')])) return false
     return true
   },
   leave(ops){
@@ -150,10 +150,10 @@ const listen={
 function reunion(ops){
   const {manSu,deokJae}=went(ops)
   const first=R('문 닫아요. 김치 쉬어요.','Shut that lid. The kimchi will turn.')
-  if(!ops.game.raid) return [first,J('…만수 형 댁이죠? 나오세요.','…This is Man-su’s house, isn’t it? Come out.'),R('그 양반은 왜 안 오고 총각이 와?','Why’s he sent you and not come himself?'),J('강에서 수레 봐요.','He’s with the cart, at the river.')]
+  if(!ops.game.raid) return [first,J('…만수 형 댁이죠? 나오세요.','…This is Man-su’s house, isn’t it? Come out.'),R('그 양반은 왜 안 오고 총각이 와?','Why did my husband send you and not come himself?'),J('강에서 수레 봐요.','He’s with the cart, at the river.')]
   if(deokJae==='home') return manSu==='home'?
     [first,K('누나!','Sis!'),R('…이 웬수. 신발 어쨌어.','…You pest. Where are your shoes?'),K('수레에. 매형이 끌고 강으로 갔어.','On the cart. Man-su took it to the river.'),
-      R('마누라는 구덩이에 두고?','With his wife in a hole in the ground?')]:
+      R('마누라는 구덩이에 두고?','And left his wife down in a hole?')]:
     [first,K('누나… 매형이…','Sis… Man-su, he…'),R('신발부터 신어. 발 시리다.','Put your shoes on. Your feet are cold.'),K('누나.','Sis.'),R('들었어.','I heard you.')]
   if(manSu==='home') return [first,R('덕재는요? 데리고 온댔는데.','Where’s Deok-jae? He said he’d bring him home.'),
     J('…만수 형은 강에 있어요.','…Man-su’s at the river.'),R('덕재는 물었어요.','I asked about Deok-jae.'),J('…쌀은 제가 들게요.','…I’ll carry the rice.')]
@@ -193,9 +193,9 @@ const dishes={
         facts.bowls++
         game.emit('ceramic',places.basin)
         ops.talk([
-          [B('아저씨 설거지 잘하네.','You’re good at that, mister.'),J('…밀린 게 있어서.','…I’m behind on mine.')],
+          [B('아저씨 설거지 잘하네.','You’re good at that, mister.'),J('…밀린 게 있어서.','…I’ve got some to catch up on.')],
           [S('준서야! 뭐 하냐!','Jun-seo! What are you doing in there?'),J('설거지요!','The dishes!'),S('…그래.','…Right.')],
-          [Y('엎어 놔라. 그래야 마르지.','Upside down. Or they won’t dry.'),Y('됐다. 등 대라.','There. Now turn round.')]
+          [Y('엎어 놔라. 그래야 마르지.','Upside down. Or they won’t dry.'),Y('됐다. 등 대라.','There. Now give me your back.')]
         ][facts.bowls-1])
         if(facts.bowls===3) ops.save()
       }
@@ -215,7 +215,7 @@ const dishes={
         ops.save()
         for(const name of ['bokrye','makdong','makmother']) Object.assign(ops.who(name),{still:null}),ops.join(name)
         ops.talk([...has(ops,'deokjae')?[K('총은 제가 들게요.','I’ll take your rifle.'),J('쏘지 마.','Don’t fire it.'),K('…한 번도요?','…Not even once?')]:
-          [S('총은 이리 다오. 그 손으론 못 쏜다.','Give me the rifle. You’ve no hand for it.')]])
+          [S('총은 이리 다오. 그 손으론 못 쏜다.','Give me the rifle. You can’t shoot with her on your back.')]])
       }
       return false
     }
@@ -228,9 +228,9 @@ const dishes={
         facts.tied=p.x<1.5?-1:1
         if(facts.tied>0){
           game.emit('wood',places.grannyDoor)
-          ops.talk([J('두 번 감고… 한 번은 내 쪽으로.','Twice round… and once back toward me.'),Y('네가 봄에 묶은 대문. 여태 안 열린다.','That gate you tied in spring. It hasn’t opened since.'),J('…푸는 법은 저도 몰라요.','…I don’t know how to undo it either.')])
+          ops.talk([J('두 번 감고… 한 번은 내 쪽으로.','Twice around… then once toward me.'),Y('네가 봄에 묶은 대문. 여태 안 열린다.','That gate you tied in spring. It hasn’t opened since.'),J('…푸는 법은 저도 몰라요.','…I don’t know how to undo it either.')])
         }
-      }else if(p.x<8) ops.chat('wind',Y('문 묶어라. 바람 들면 장판 운다.','Tie the door. The draught gets under the mats.'))
+      }else if(p.x<8) ops.chat('wind',Y('문 묶어라. 바람 들면 장판 운다.','Tie the door. The wind gets in under the floor mats.'))
       return false
     }
     return idle(ops) || ops.elapsed('go',dt)>5
@@ -318,7 +318,7 @@ const boots={
       ops.offer('hand',girl,'Hold her hand',{time:99,reach:2.4,front:-.2,height:.6,hands:'company'})
       facts.noise=clamp((facts.noise??0)+dt*(holding?-.4:t>1.2?.2:0),0,1.02)
       him.notice=facts.noise
-      if(facts.noise>.5) ops.chat('breath',B('…아저씨, 얘 숨소리.','…Mister. Her breathing.'))
+      if(facts.noise>.5) ops.chat('breath',B('…아저씨, 얘 숨소리.','…Mister. They’ll hear her breathing.'))
       if(facts.noise>1){
         facts.found=1
         ops.talk([Z('…今のは何だ。','…What was that?')],true)
@@ -444,13 +444,13 @@ const notebook={
         T('애들 셋. 선생 하나.','Three children. One teacher.'),
         J('네가 그걸 어떻게 알아.','How do you know that?'),
         T('…난 적기만 했어.','…I only wrote it down.'),
-        J('…나도 적어.','…So do I.')])
+        J('…나도 적어.','…I write things down too.')])
       return false
     }
     ops.hint='Take his notebook, leave him, or don’t'
     ops.title='Decide about Tae-sik'
     if(input.aim && gap<9 && Math.cos(Math.atan2(him.x-p.x,him.d-p.d)-p.yaw)>.985)
-      ops.chat('aimed',T('쏴. 내 이름은 네가 적고.','Go on. You can write mine.'))
+      ops.chat('aimed',T('쏴. 내 이름은 네가 적고.','Shoot me. You can write my name down.'))
     if(him.hp<=0 || him.wound>0 && him.stun>0){
       // Nobody says anything about it. The shot has said enough.
       Object.assign(him,{hp:0,down:1,vital:false})
@@ -465,7 +465,7 @@ const notebook={
       game.deeds.add('notebookTaken')
       game.emit('paper',him)
       him.side=0
-      ops.talk([T('…뒤쪽에 내일 게 있어. 먼저 써 놨어.','…Tomorrow’s is at the back. I’d already written it.'),
+      ops.talk([T('…뒤쪽에 내일 게 있어. 먼저 써 놨어.','…Tomorrow’s list is at the back. I’d already written it.'),
         J('방앗간 뒤 움집. 두 식구.','The dugout behind the mill. Two people.'),
         T('그건 아직 아무도 안 봤어.','Nobody’s seen that page yet.')])
       walk(ops,'taesik',[[-5,38],[-6.4,33],[-20,26],[-44,14]],2.1)
@@ -527,7 +527,7 @@ const school={
         facts.open=1
         ops.set('schoolDoor','open',p)
         game.emit('door',door)
-        ops.talk([A(...deed(ops,'teacherFreed')?['그 목소리, 아는 목소리요.','I know that voice.']:['…조선 사람이오?','…You are Korean?']),J('엎드려서 나와요!','Get down and come out!'),P('발 냄새 선생님이다!','It’s the teacher with the feet!')])
+        ops.talk([A(...deed(ops,'teacherFreed')?['그 목소리, 아는 목소리요.','I know that voice.']:['…조선 사람이오?','…You are Korean?']),J('엎드려서 나와요!','Get down and come out!'),P('발 냄새 선생님이다!','It’s the teacher with the smelly feet!')])
       }
       return false
     }
@@ -595,7 +595,7 @@ const school={
         teacher.down=1
         teacher.wound=.6
         game.emit('blast',teacher)
-        ops.talk([A('…발이 말을 안 듣는구려.','…My foot isn’t listening.'),J('책 꼭 잡으세요.','Hold on to the book.')],true)
+        ops.talk([A('…발이 말을 안 듣는구려.','…My foot won’t do as it’s told.'),J('책 꼭 잡으세요.','Hold on to the book.')],true)
         ops.save()
       }
       return false

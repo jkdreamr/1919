@@ -101,7 +101,7 @@ export const crossingPhases=[
       if(step==='letter') return g.mark(g.tags.namIl,'Nam-il wants you to hold something','He won’t say what it is')
       if(step==='hide') return g.mark(g.now.nook,'Get off the path and keep still',g.wary>.3?'Lower. Don’t move':'They’re coming along the crest')
       if(step==='climb') return g.markPath('Get the wounded along the ridge','',14,20.6)
-      g.markPath('Reach the bridge before the column does','',18)
+      g.markPath('Reach the bridge before the soldiers do','',18)
     },
     action(g){
       const {step}=g.now
@@ -517,10 +517,10 @@ export const crossingPhases=[
         g.log.lee='hit'
         now.second=clock+size(g,11,8,6)
       }
-      if(!now.second) return
+      if(!now.second && !now.freed) return
       const quiet=!marksman?.hp || marksman.retreating
-      if(quiet && !now.freed || clock>now.second){
-        if(!now.freed && !quiet && chilBok?.hp){
+      if(!now.freed && (quiet || clock>now.second)){
+        if(!quiet && chilBok?.hp){
           // Nobody made him keep his head down.
           Object.assign(chilBok,{vital:false,downed:false})
           g.strikeDown(marksman,chilBok,200)
@@ -528,7 +528,6 @@ export const crossingPhases=[
           g.talk('chilBok')
         }
         now.freed=true
-        now.second=Infinity
         now.shooter=false
         const rest=[[34,226],[38.6,226],[41.2,234],[41,243]]
         for(const [i,b] of [dol,chilBok,lee].entries()) if(b?.hp) Object.assign(b,{pinned:false,staged:false,dest:null,path:rest.map(([x,d])=>[x+(d>240?i*1.2:0),d]),speed:2.5,pause:clock+i*.5})
