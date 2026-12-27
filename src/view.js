@@ -31,11 +31,14 @@ import {burst,objectArt} from './objectArt.js'
 import {SetArt} from './setArt.js'
 import {RiverArt} from './riverArt.js'
 import {OxCamp} from './bivouacArt.js'
+import {NoodleArt} from './noodleArt.js'
 import {sets} from './sets.js'
 import {grave} from './ashesPlaces.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,woundedFirst} from './staging.js'
 
 const blankSlate=new Lesson()
+// Places on the open map that bring their own furniture.
+const elsewhere=['river','bivouac','town']
 
 const impacts={
   water:{chips:[0xb1d6df,0xe1eae6],dust:0xc6e2e2,sparks:0,count:24,force:2.3,width:.009,stretch:2.8},
@@ -450,10 +453,10 @@ export class View {
     this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality)
     this.field=build(index,this.art,barricades)
     climate.rain=null
-    this.valley=this.field.elevation && barricades!=='bivouac'?new MountainStage(this):null
+    this.valley=this.field.elevation && barricades!=='bivouac' && !this.field.town?new MountainStage(this):null
     this.nextPlume=this.nextBreath=0
     this.art.finish()
-    this.bell=index===4 && !['river','bivouac'].includes(barricades)?warningBell(this.scene,this.tex):null
+    this.bell=index===4 && !elsewhere.includes(barricades)?warningBell(this.scene,this.tex):null
     if(index===4){
       this.orders=new T.Mesh(new T.BoxGeometry(.24,.016,.16),new T.MeshLambertMaterial({color:0xe6d4a7}))
       const seal=new T.Mesh(new T.BoxGeometry(.038,.004,.04),new T.MeshLambertMaterial({color:0x92331d}))
@@ -483,7 +486,7 @@ export class View {
       this.pouchGlow=this.art.glow(1.8,.16,2.25,.79,0xffb171,.38)
       this.bury=burial(this.scene,this.tex)
     }
-    this.sets=['river','bivouac'].includes(barricades)?null:sets[index]?new SetArt(this.scene,this.tex,sets[index]):null
+    this.sets=elsewhere.includes(barricades)?null:sets[index]?new SetArt(this.scene,this.tex,sets[index]):null
     this.props=[0,1,2,4,5,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
     // Missions place their objects after the map has been built.
     this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
@@ -500,6 +503,7 @@ export class View {
     // The ice goes in after the snow has been laid, so that it stays bare.
     if(barricades==='river') this.sets=new RiverArt(this.scene,this.tex)
     if(barricades==='bivouac') this.sets=new OxCamp(this.scene,this.tex,this.field)
+    if(barricades==='town') this.sets=new NoodleArt(this.scene,this.tex,this.field,this.art)
     this.art.snow=this.season?.snow
     this.relight()
     const {scene}=this

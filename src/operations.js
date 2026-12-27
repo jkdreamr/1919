@@ -654,7 +654,8 @@ export class Operations {
     this.cutting=false
     this.facts.beat=game.step.event
     if(beat.from){
-      const [x,d,yaw,pitch=0]=beat.from
+      // Where a scene opens may depend on where the last one was put down.
+      const [x,d,yaw,pitch=0]=typeof beat.from==='function'?beat.from(this):beat.from
       game.company?.leave()
       Object.assign(this.p,{x,d,yaw,pitch,speed:0,sprint:0,walk:0,slide:0,jump:0,vy:0,crouch:0})
     }

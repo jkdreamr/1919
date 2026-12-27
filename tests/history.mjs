@@ -27,7 +27,7 @@ for (const entry of historyEntries) {
 // The ending shows every entry that has an image.
 assert.deepEqual(historyEntries.filter(e => e.image).map(e => e.title), [fixed[1], fixed[2]])
 
-const chapter = historyEntries.find(e => e.title.startsWith('Chapter V'))
+const chapter = historyEntries.find(e => e.title.startsWith('Chapter VIII'))
 assert.match(chapter.body, /fictional composite/)
 assert.match(chapter.body, /ford/)
 console.log('history ok:', historyEntries.length, 'entries')
