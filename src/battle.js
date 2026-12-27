@@ -582,7 +582,10 @@ export class Battle {
       a.mind.stepAt=this.clock
     }
     a.wound=1
-    if(fallen) goDown(this,a)
+    if(fallen){
+      goDown(this,a)
+      this.emit('cry',a,{kind:'down',flight:at.flight})
+    }else if(a.hp) this.emit('cry',a,{kind:'hit',flight:at.flight})
     if(shooter){
       const yaw=bearing(shooter,a)
       const lateral=(at.x-a.x)*Math.cos(a.yaw)-(at.d-a.d)*Math.sin(a.yaw)
@@ -596,6 +599,9 @@ export class Battle {
         mate.mind.stepAt=this.clock+.16*mate.mind.tempo
       }
       this.emit('fall',a,{flight:at.flight})
+      // A man shot through the head makes no sound, whoever fired.
+      const instant=at!==a && at.y>(a.headOffset?a.headOffset.y-.09:heightOf(a)-.22)
+      this.emit('cry',a,{kind:instant?'instant':'death',flight:at.flight})
       a.marked=true
       if(a.side>0) closeUp(this,a)
     }

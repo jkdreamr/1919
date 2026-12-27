@@ -6,7 +6,7 @@ export class Trace {
   constructor(clock){
     this.calls=[]
     this.last={}
-    for(const name of ['play','shout','loop','speak','stopLine','combat','house']) this[name]=(...args)=>{
+    for(const name of ['play','shout','cry','loop','speak','stopLine','combat','house']) this[name]=(...args)=>{
       this.calls.push([+clock().toFixed(3),name,...args.map(a=>a?.hp===undefined && a?.x===undefined?a:this.name(a))])
       return Promise.resolve()
     }
