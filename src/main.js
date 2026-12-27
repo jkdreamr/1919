@@ -684,11 +684,12 @@ function subtitle(line){
   for(const id of ahead(game)) sound.cacheLine(id)
   $('dialogue').hidden=!visible
   // The recordings know some people by their trade or their age. Here they are who they are.
-  named.textContent=called[game.index]?.[speaker]??(speaker==='Shopkeeper'?'Mi-ja':speaker)
+  if(speaker==='Child' && original.startsWith('미나예요')) game.introduced=true
+  named.textContent=called[game.index]?.[speaker]??(speaker==='Shopkeeper'?'Mi-ja':speaker==='Child' && (game.introduced||game.ops?.facts?.woken)?'Mi-na':speaker)
   named.className=visible?sideOf(line?active:game.overheardFrom):''
   $('spoken').hidden=options.subtitles!==2
   $('spoken').textContent=original||''
-  $('caption').textContent=en||''
+  $('caption').textContent=whole(en)
 }
 const called={6:{Mother:'Sun-a’s mother'},7:{Mother:'Chan’s mother'},8:{'Old woman':'Tae-sik’s mother'}}
 // The chapters carry the story over themselves. A card only says where and
@@ -725,8 +726,11 @@ function memorial(i){
     photo(e)+'<p>'+e.body+'</p>'+btn(i===entries.length?'Historical Archive':'Continue','next')+' &nbsp; &nbsp; '+btn('Main Menu','home'),'chapter')
   nextPage=()=>i<entries.length?memorial(i+1):page('archive')
 }
+// A name keeps its two halves on one line: Dol-i, never Dol- and i.
+const whole=text=>(text||'').replace(/(\p{L}-)(?=\p{Ll})/gu,'$1\u2060')
 function hudText(id,value){
   const node=$(id)
+  value=whole(value)
   if(node.textContent!==value) node.textContent=value
 }
 const markerPosition=new Vector3()

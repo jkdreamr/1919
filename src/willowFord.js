@@ -520,7 +520,7 @@ function ashore(ops,name){
 }
 // One family after the other, and how many that makes.
 const families=[['bonggu','geumsun','buni','teacher'],['makdong','makmother','granny'],['bokrye'],['millgirl','miller'],['okbun'],['bereaved']]
-const called={bonggu:['봉구','Bong-gu'],geumsun:['금순이','Geum-sun'],buni:['분이','Bun-i'],teacher:['서 선생님','the schoolmaster'],
+const called={bonggu:['봉구','Bong-gu'],geumsun:['금순이','Geum-sun'],buni:['분이','Bun-i'],teacher:['선생님','the schoolmaster'],
   makdong:['갑수','Gap-su'],makmother:['갑수 어머니','his mother'],granny:['할머니','his grandmother'],bokrye:['복례 아주머니','Bok-rye'],
   millgirl:['연이','Yeon-i'],miller:['방앗간 아저씨','the miller'],okbun:['옥분이','Ok-bun'],bereaved:['순아 어머니','Sun-a’s mother']}
 const count={
@@ -577,7 +577,7 @@ const count={
       const seen=near.some(a=>Math.abs(Math.atan2(Math.sin(bearing(p,a)-p.yaw),Math.cos(bearing(p,a)-p.yaw)))<Math.max(.13,Math.min(1.2,.5/distance(a,p))))
       if(seen && idle(ops)){
         const [ko,en]=numbers[facts.counted.push(...family)-1],names=i=>family.map(name=>called[name][i]).join(', ').replace(/^./,c=>c.toUpperCase())
-        ops.talk([J(names(0)+'. '+ko+'.',names(1)+'. '+en+'.'),
+        ops.talk([J(names(0)+'.',names(1)+'.'),J(ko+'.',en+'.'),
           ...family[0]==='bereaved'?[H('…순아도 적어 주세요.','…Write Sun-a down too.'),J('네.','I will.')]:[]])
         // Whoever isn't busy with somebody else looks up.
         for(const a of faces) if(!a.pose) a.still={...a.still,face:'player'}

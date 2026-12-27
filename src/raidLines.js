@@ -81,8 +81,8 @@ export const lines={
   cart:'Man-su|수레는 또 만들면 돼. 덕재는 하나뿐이고.|I can build another cart. There’s only one Deok-jae.',
   empty:'Dong-wook|만수 형, 덕재는… 우리가 꼭 데려올게.|Man-su, we’ll… we’ll go back for Deok-jae. I promise.',
   neither:'Dong-wook|수레만 돌아왔네.|Only the cart came back.',
-  time:'Seong-ho|놈들보다 먼저 읽었다. 새벽 전에 다 옮긴다.|We read it before they did. We’ll have everyone out before dawn.',
-  hurry:'Seong-ho|놈들도 이걸 읽었다. 시간이 없다.|They’ve read this too. We don’t have long.',
+  time:'Seong-ho|명령서가 우리 손에 있다. 오늘 밤에 읽는다.|We have their orders now. We’ll read them tonight.',
+  hurry:'Seong-ho|명령서가 놈들 손에 들어갔다. 시간이 없다.|They have their orders now. We don’t have long.',
 
   loss:'Rifleman|한 명 당했다! 엄호해!|Man down! Cover us!',
   withdraw:'Soldier|下がれ！ 退却だ！|Back! Fall back!'

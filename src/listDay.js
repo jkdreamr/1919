@@ -402,7 +402,7 @@ export const register={
       if(there(ops,stop)){
         const at=ops.elapsed('at'+facts.visit,dt)
         if(facts.visit<0){
-          if(at>1) ops.once('read',[Z('開けろ！ 名簿の順に回る。','Open up! We go in the order of the register.'),Z(facts.order.map(id=>listed[id][0]).join('、')+'。',facts.order.map(id=>listed[id][1]).join('. ')+'.')])
+          if(at>1) ops.once('read',[Z('開けろ！ 名簿の順に回る。','Open up! We go in the order of the register.'),...facts.order.map(id=>Z(listed[id][0]+'。',listed[id][1]+'.'))])
           if(facts.tied && at>9) ops.chat('undo',[C('軍曹殿、結び目が… 解けません。','Sergeant, the knot… It won’t come undone.'),Z('切れ。','Cut it.')])
           if(at>(facts.tied?15:4)*({story:1.4,resistance:1,veteran:.85}[ops.game.difficulty]??1)){
             facts.visit=0

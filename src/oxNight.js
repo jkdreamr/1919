@@ -220,7 +220,12 @@ const why=ops=>{
     going,
     [D('쉰 명이 자는 데를… 알았어. 나도 가.','There are fifty men up there. …All right. I’m coming too.')],
     .6,
-    [S('총은 두고 가라. 한 방이면 쉰 명이 깬다.','Leave the rifles here. One shot wakes all fifty.')]
+    [S('총은 두고 가라. 한 방이면 쉰 명이 깬다.','Leave the rifles here. One shot wakes all fifty.')],
+    .5,
+    // What the day was fought for. Up there he finds out what the names are.
+    went.orders==='intercepted'?
+      [J('오늘 뺏은 명령서는요?','What about the orders we took today?'),S('이름만 죽 적혀 있더라. 다녀와서 읽자.','It’s only a long list of names. We’ll read it when you’re back.')]:
+      [D('놈들 명령서는 뭐가 적혔는지도 몰라요.','We still don’t know what’s in their orders.'),S('그럼 위에서 귀를 열어 둬라.','Then keep your ears open up there.')]
   ]
 }
 // How she is led: a bean while she is close, Man-su's tune when she isn't.
@@ -665,7 +670,8 @@ const lead={
         1.8,
         [J('…마을 이름이에요. 우리한테 쌀을 준 마을이요.','…They’re naming villages. The ones that gave us rice.')], // voice: whisper
         .7,
-        [D('그걸 왜 찾아?','What do they want with them?'),J('…새벽에 거기로 간대요.','…That’s where they’re marching at dawn.')], // voice: whisper
+        [...read?[D('명령서가 그거였어?','So that’s what their orders are?')]:[D('우리가 뺏은 종이… 이름만 적혀 있던 거.','The orders we took… That list of names.')], // voice: whisper
+          J('…새벽에 거기로 간대요.','…That’s where they’re marching at dawn.')], // voice: whisper
         1
       ])){
         facts.brush=2
@@ -1355,10 +1361,10 @@ const home={
     facts.telling=1
     return play(ops,'telling',dt,[
       .4,
-      [J('놈들이 새벽에 떠나요. 우리한테 쌀을 준 마을을 다 찾아간대요.','They march at dawn. Against every village that gave us rice.')],
+      [J('놈들이 새벽에 떠나요. 우리한테 쌀을 준 마을을 다 찾아간대요.','They march at dawn. To every village that gave us rice.')],
       1.6,
       [facts.case?S('가져온 명단을 읽어 보자. 불 가까이 와라.','Then we read the list you brought. Come to the fire.'):went.orders==='intercepted'?
-        S('오늘 뺏은 종이를 읽어 보자. 불 가까이 와라.','Then we read the papers we took today. Come to the fire.'):S('전령이 흘린 종이가 있다. 불 가까이 와라.','Their messenger dropped a page. Come to the fire, and we’ll read it.')],
+        S('그럼 그 이름들이… 오늘 뺏은 명령서를 읽어 보자. 불 가까이 와라.','Then those names… We’ll read the orders we took today. Come to the fire.'):S('전령이 흘린 종이가 있다. 불 가까이 와라.','Their messenger dropped a page. Come to the fire, and we’ll read it.')],
       1.2
     ])
   },
