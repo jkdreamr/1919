@@ -8,8 +8,6 @@ const live=(title,event,lines=[])=>({title,event,lines,live:true})
 const fight=(title,d,waves,lines,event)=>({title,d,waves,lines,event})
 const roadDefense=(...args)=>({...fight(...args),columns:true})
 
-export const raidMemory='Jun-seo|이 종이 한 장이 우리를 살렸다. 그날, 민재가 내게 건넨 것도 종이 한 장이었다.|One sheet of paper saved us. That day, Min-jae had handed me a single sheet, too.'
-
 // Jun-seo answers Eun-ji's question in the fields after the last lesson.
 export const promise={
   father:'Jun-seo|아버지랑 대문부터 달아야지. 설거지도 내가 할게.|I’ll help Father hang the gate first. And I’ll do the dishes.',
@@ -258,6 +256,7 @@ export const chapters=[
     ]
   },
   {
+    ground:'settlement',
     name:'The Forgotten',part:'Final chapter',date:'Late 1920  ·  Gando',
     stakes:'Japanese troops hunting the independence army are burning Korean villages. Get the families out.',
     context:'During the Gando massacre Japanese forces killed Korean civilians and destroyed homes and schools in Manchuria.',
@@ -294,6 +293,24 @@ export const chapters=[
         'Jun-seo|분필이 반 토막 남았네. 네 이름부터 써 볼까?|Half a stick of chalk left. Shall we start with your name?',
         'Child|미나예요. 제 이름은 미나예요.|Mi-na. My name’s Mi-na.'
       ],'remember')
+    ]
+  },
+  // The night after the raid, on the same ground. It has no card of its own.
+  {
+    name:'The Stolen Orders',part:'Chapter V',date:'Spring 1920  ·  Manchuria',map:4,
+    stakes:'',
+    context:'Villages in Manchuria fed, clothed and hid the independence armies. This company and these villages are fictional.',
+    start:[1.5,.4,-.75,-.06],
+    intro:[],
+    steps:[
+      live('See what the runner was carrying','list'),
+      live('Tie the bandage','bind'),
+      live('Dish out what there is','supper'),
+      live('Make the camp look lived in','coats'),
+      live('Get out of the light','grove'),
+      live('Take them across the fields','lanterns'),
+      live('Draw them off the bridge','bait'),
+      live('Write down who came','dawn')
     ]
   }
 ]
