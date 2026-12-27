@@ -18,6 +18,8 @@ const J=line('Jun-seo'),Y=line('Yeong-i'),D=line('Dol'),O=line('Ok-bun'),L=line(
   U=line('Sun-deok'),K=line('Mak-dong'),R=line('Dol-i'),Z=line('Washerwoman')
 const deed=(ops,...ids)=>ids.some(id=>ops.game.deeds?.has(id))
 const idle=ops=>!ops.game.queue.length
+// The last line may still be sounding. Nobody has to stand and wait for the end of it.
+const closing=ops=>ops.game.queue.length<2
 const south=Math.PI,north=0
 const near=(ops,at,r)=>distance(ops.p,at)<r
 // Nam-il's letter reached Jun-seo's jacket, or never got written.
@@ -56,8 +58,10 @@ export function roster(ops){
   if(deed(ops,'chalkShared')) add('강분이','Kang Bun-i','away',N('용정에서 선생님 해요. 분필은 꼭 반으로 잘라 쓴대요.','She’s a teacher in Yongjeong. She still breaks every piece of chalk in half.'))
   if(deed(ops,'yunsOut')) add('윤갑수','Yun Gap-su','away',N('의원 차렸대요. 누가 와도 발부터 본대요.','He’s a doctor now. Whoever comes in, he looks at their feet first.'))
   // There are two of them, and always were.
-  deed(ops,'dolSafe')?add('돌이','Dol','here',D('네!','Here!'),R('네!','Here!'),Y('둘이에요?','There are two?')):
-    add('돌이','Dol','lost',R('…그건 제가 할게요. 이름이 같으니까.','…I’ll take that one. It’s my name too.'),R('네!','Here!'))
+  const doli=[...deed(ops,'kite')?[J('돌아. 연을 아직도 띄우냐.','Dol-i. Still flying that kite?'),R('지붕은 고쳤는데, 아버지가 아직 못 찾으셔서요.','I fixed the roof. Father still hasn’t found us.')]:[],
+    ...deed(ops,'doorGiven')?[Y('진짜 문 타고 강 건넜어요?','Did you really cross a river on a door?'),R('…반쯤.','…Halfway.')]:[]]
+  deed(ops,'dolSafe')?add('돌이','Dol','here',D('네!','Here!'),R('네!','Here!'),Y('둘이에요?','There are two?'),...doli):
+    add('돌이','Dol','lost',R('…그건 제가 할게요. 이름이 같으니까.','…I’ll take that one. It’s my name too.'),R('네!','Here!'),...doli)
   // A name somebody asked for in time, or the only thing they knew to write.
   deed(ops,'grandmotherSafe')?add('간난이','Gan-nan','lost',Y('간장 할머니!','The soy sauce grandmother!'),us):
     add('샘골 할머니','The grandmother from Spring Hollow','lost',Y('이름이 없어요.','There’s no name.'),J('…아무도 안 여쭤봤어.','…Nobody asked her.'),us)
@@ -73,6 +77,11 @@ export function roster(ops){
 // What Ok-bun has set in type, with her father at the end of the line.
 // Ok-bun has type for names. For the grandmother she set the village she came from.
 const set={'샘골 할머니':'샘골댁','날짜 묻던 어른':'','임성관':''}
+// The open page of the book, with his finger on the name he is reading.
+const book=(list,at)=>{
+  const page=Math.min(Math.floor(at/16),Math.floor((list.length-1)/16))*16
+  return {kind:'roster',names:list.slice(page,page+16).map(({ko})=>ko==='임성관'?ko:set[ko]??ko),finger:at<list.length?at-page:null}
+}
 const printed=ops=>[...roster(ops).map(({ko})=>set[ko]??ko).filter(Boolean),'임성관']
 
 const seats=[[23.4,26.2],[24.5,26.9],[26.5,26.4],[27.5,27],[25.5,27.6]],girlSeat=[24.5,28.2]
@@ -132,6 +141,16 @@ function knocked(ops,at,label,dt){
   ops.taps=ops.echo=undefined
   return true
 }
+// What she asks on the way, whenever nobody else is talking.
+function stroll(ops){
+  const {facts,p}=ops
+  if(!idle(ops) || p.d<41) return
+  if(!facts.gun){
+    facts.gun=1
+    ops.talk([Y('할아버지, 총 있어요?','Mister, have you got a gun?'),J('없어.','No.'),Y('총도 없이 어떻게 이겼어요?','Then how did you win?'),
+      J('내가 이긴 거 아니야. 라디오에서 들었어.','I didn’t win it. I heard it on the radio.'),Y('좋겠다. 우린 라디오도 없는데.','Lucky. We haven’t even got a radio.')])
+  }
+}
 const beats={
   arrive:{
     resume(ops){ops.field.hang?.()},
@@ -168,10 +187,15 @@ const beats={
         }
         return p.d<50
       }
-      if(facts.hung) return idle(ops) || p.d<50
+      if(facts.hung){
+        // Two knots, and her questions while he has a rope in each hand.
+        const n=facts.knots??0
+        if(n>1) return true
+        ops.aim(ropes[n],'','Tie it off','')
+        if(ops.offer('knot'+n,ropes[n],'Tie this side',{time:2.8,reach:2.1,front:.1,height:1.6,hands:'fence'})) facts.knots=n+1,game.emit('cloth',ropes[n]),ops.save()
+        return p.d<50
+      }
       ops.aim(point(noodles.x,noodles.d+1),'',undefined,'Hold E on a rope to pull that side up')
-      if(!facts.started && !idle(ops)) return p.d<50
-      facts.started=1
       const [a,b]=facts.ropes,tilt=a-b
       for(const [i,rope] of ropes.entries()) ops.offer('rope'+i,rope,'Pull this side up',{time:9,reach:2.1,front:.1,height:1.6,hands:'fence'})
       const pulling=ops.active && ops.holding?.startsWith('rope')
@@ -206,39 +230,40 @@ const beats={
   print:{
     enter(ops){
       ops.guide(ops.who('girl'),[[.6,51.6],[.3,50.2],[.7,46.4]],3)
-      ops.talk([Y('할아버지, 총 있어요?','Mister, have you got a gun?'),J('없어.','No.'),Y('총도 없이 어떻게 이겼어요?','Then how did you win?'),
-        J('내가 이긴 거 아니야. 라디오에서 들었어.','I didn’t win it. I heard it on the radio.'),Y('좋겠다. 우린 라디오도 없는데.','Lucky. We haven’t even got a radio.')])
     },
-    resume(ops){ops.field.print?.(printed(ops),[printed(ops).length-1,0])},
+    resume(ops){ops.field.print?.(printed(ops),[printed(ops).length-1,0],!ops.facts.corner)},
     update(ops,dt){
-      const {p,facts}=ops,dol=ops.who('dol')
+      const {p,facts,game}=ops,dol=ops.who('dol')
       if(dol && distance(p,dol)<5.6 && idle(ops)) ops.once('lamps',[D('스물하나. 스물둘.','Twenty-one. Twenty-two.'),J('속으로 세던 애가.','You used to do that in your head.'),
         D('이젠 소리 내도 되잖아요.','I can say it out loud now.')])
       const range=distance(p,street.board)
+      if(range>5.4 && !facts.asked) stroll(ops)
       ops.aim(range<3.4?null:point(street.board.x+.3,street.board.d+1.7),'Ok-bun','See what Ok-bun has printed',facts.asked&&!facts.found?'Look at one letter and press E':'')
       if(p.d<43) return true
       if(!facts.asked){
-        if(range<4.6 && idle(ops)){
+        if(range<4.6){
           facts.asked=1
           ops.talk([...deed(ops,'typeSaved')?[O('그날 빼낸 활자예요. 하나도 안 잃어버렸어요.','It’s the type we carried out that day. I never lost a piece.')]:[],O('다 박았어요. 한 자도 안 빼고.','It’s all printed. Every last name.'),O('한 글자가 누웠어요. 찾아봐요.','One letter’s lying down. See if you can find it.')])
         }
         return false
       }
       if(facts.found){
-        if(!idle(ops)) return false
-        // The old man's doorway, and where the door went.
-        const rode=deed(ops,'doorGiven')
-        if(rode || deed(ops,'dolHauled')) return !ops.once('door',[Y('저긴 왜 문이 없어요?','Why hasn’t that house got a door?'),...rode?
-          [J('돌이가 타고 강을 건넜어.','Dol-i rode it across a river.'),Y('거짓말.','You’re making that up.'),J('학교 가서 물어봐.','Ask him at school.')]:
-          [J('주인이 지고 강을 건넜어.','The owner carried it over a river.'),Y('집은요?','And the house?'),J('그건 무거워서.','Too heavy.')]])
-        return true
+        // Father and daughter don't need him for the rest of it.
+        ops.aim(null,'',undefined,'')
+        const corner=point(street.board.x+.62,street.board.d+.1)
+        if(!facts.corner && ops.offer('corner',corner,'Press the loose corner down',{time:2.4,reach:3.2,front:.4,height:1.1,hands:'lay'})){
+          facts.corner=1
+          game.emit('cloth',corner)
+          ops.field.print?.(printed(ops),[printed(ops).length-1,0],false)
+        }
+        return !!facts.corner || closing(ops)
       }
       const at=ops.letter=letterSpot(printed(ops).length-1,0)
       const turn=bearing(p,at)-p.yaw,rise=Math.atan2(at.y-p.y,distance(p,at))-p.pitch
       const off=Math.hypot(Math.atan2(Math.sin(turn),Math.cos(turn)),rise)
-      const long=ops.elapsed('letter',idle(ops)?dt:0)
+      const long=ops.elapsed('letter',closing(ops)?dt:0)
       if(long>15) ops.chat('hint',[O('맨 끝 이름이요.','Try the very last name.')])
-      if(idle(ops) && ops.offer('this',street.board,'This one',{reach:3.4,front:.55,height:1.5})){
+      if(closing(ops) && ops.offer('this',street.board,'This one',{reach:3.4,front:.55,height:1.5})){
         if(off<.085 || long>36){
           facts.found=1
           ops.save()
@@ -260,16 +285,23 @@ const beats={
     resume(ops){
       ops.prop('table','table',street.platform.x,street.platform.d,{y:.43})
       for(const i of [0,1]) ops.prop('bowl'+i,ops.facts.eaten&&i?'bowl':'rice',street.platform.x-.22+i*.44,street.platform.d,{y:.73})
+      ops.prop('saltjar','jar',street.platform.x+.6,street.platform.d+.42,{y:.42,size:.8})
+      if(ops.facts.salted) ops.prop('salt','sack',street.platform.x+.55,street.platform.d-.5,{y:.42})
     },
     update(ops,dt){
       const {p,facts,game}=ops,her=ops.who('minmother'),knows=game.destination==='minjae'
-      if(facts.done) return idle(ops)
+      if(facts.done) return closing(ops)
       ops.aim(facts.sat?null:street.meal,'Min-jae’s mother',undefined,'')
       if(!ops.said('min')){
-        if(near(ops,street.meal,4.6) && idle(ops)) ops.once('min',[B('민재냐?','Min-jae?'),J('준서예요.','It’s Jun-seo.'),B('알아. 그냥 불러 본 거야.','I know. I just like saying it.')])
+        stroll(ops)
+        // The old man's doorway, and where the door went.
+        const rode=deed(ops,'doorGiven')
+        if(idle(ops) && p.d>42 && (rode || deed(ops,'dolHauled'))) ops.once('door',[Y('저긴 왜 문이 없어요?','Why hasn’t that house got a door?'),...rode?
+          [J('돌이가 타고 강을 건넜어.','Dol-i rode it across a river.'),Y('거짓말.','You’re making that up.'),J('학교 가서 물어봐.','Ask him at school.')]:
+          [J('주인이 지고 강을 건넜어.','The owner carried it over a river.'),Y('집은요?','And the house?'),J('그건 무거워서.','Too heavy.')]])
+        if(near(ops,street.meal,4.6) && closing(ops)) ops.once('min',[B('민재냐?','Min-jae?'),J('준서예요.','It’s Jun-seo.'),B('알아. 그냥 불러 본 거야.','I know. I just like saying it.')])
         return p.d<33
       }
-      if(!idle(ops)) return false
       if(!facts.salted){
         ops.title='Give her what Min-jae went for'
         if(ops.offer('salt',her,'Give her the salt',{time:.8,reach:3.2,height:.7,front:.2,hands:'lay'})){
@@ -283,9 +315,17 @@ const beats={
         }
         return p.d<33
       }
+      // Two measures, one gourd at a time, while they talk about how far it is.
+      const n=facts.measures??0,jar=point(street.platform.x+.6,street.platform.d+.42)
+      if(n<2){
+        ops.aim(jar,'','Fill her salt jar','')
+        if(ops.offer('measure'+n,jar,n?'Two measures':'One measure',{time:2.4,reach:3.2,front:.1,height:.7,hands:'ladle'})) facts.measures=n+1,game.emit('cloth',jar)
+        return p.d<33
+      }
       if(!facts.sat){
         if(ops.once('second',knows?[B('거기 앉아. 이제 네 자리야.','Sit there. It’s your place now.')]:[B('거긴 민재 자리다. 오늘 장날이잖니.','That’s Min-jae’s place. It’s market day.')])) return false
         ops.title='Have something to eat'
+        if(!closing(ops)) return p.d<33
         // Two pages, with nothing on them but his own name.
         if(!knows && !facts.told && ops.offer('pages',her,'Give her Min-jae’s two pages',{time:.9,reach:3.2,height:.7,front:.2,hands:'papers'})){
           facts.told=1
@@ -308,6 +348,11 @@ const beats={
           ops.prop('bowl1','bowl',street.platform.x+.22,street.platform.d,{y:.73})
           ops.talk([J('…짜요.','…It’s salty.'),B('바다까지 갔다 온 거라 그래.','Well, it came all the way from the sea.')])
         }
+        return false
+      }
+      if(!facts.finished){
+        game.held='rice'
+        if(ops.offer('rest',her,'Eat it all',{time:2.6,reach:4,front:-1,height:.7})) facts.finished=1
         return false
       }
       if(knows && !facts.washed){
@@ -334,12 +379,12 @@ const beats={
       const {p,facts}=ops,her=ops.who('mija'),kept=letter(ops)
       ops.aim(facts.read?null:her,'Mi-ja',undefined,'')
       if(!facts.greeted){
-        if(!near(ops,her,4.2) || !idle(ops)) return p.d<28
+        if(!near(ops,her,4.2) || !closing(ops)) return p.d<28
         facts.greeted=1
         ops.talk([M('봐라. 내가 썼다.','Look. I wrote that myself.'),J('‘네’가 좀 큰데요.','The last letter’s a bit big.'),M('거기서부터 신이 나서.','That’s where I started enjoying it.')])
         return false
       }
-      if(!idle(ops)) return facts.read && p.d<28
+      if(!closing(ops)) return facts.read && p.d<28
       if(!facts.given){
         if(kept){
           ops.title='Give Mi-ja the letter'
@@ -352,6 +397,7 @@ const beats={
         ops.save()
         return false
       }
+      if(!idle(ops)) return facts.read && p.d<28
       // Slowly, with her finger under the line. She doesn't want help.
       if(!facts.read && ops.elapsed('reads',dt)<1.4) return false
       if(ops.once('reading',kept?[M('어, 머, 니.','Mo. Ther.'),M('비가. 와서. 이 편지가. 갑니다.','It rained. So this letter. Is on its way.'),
@@ -409,10 +455,11 @@ const beats={
           J('어머니가 해 지기 전에 오랬는데.','Mother said to be home before dark.'),F('아직 안 졌다. 여기 좀 잡아라.','It isn’t dark yet. Hold this for me.')])
         return false
       }
-      if(!idle(ops)) return false
       ops.aim(facts.turns===3?null:post,'','Hang the gate with Father',facts.turns===2?'The last turn has a side. Stand where you want the end':'')
       if(!facts.turns){
-        if(ops.offer('hold',post,'Hold the gate up',{time:1.8,reach:2.4,hands:'fence'})){
+        // He takes the weight and Father looks for the pin. That takes as long as it takes.
+        if(ops.active && ops.holding==='hold' && Math.floor(ops.held/.9)!==Math.floor((ops.held-dt)/.9)) game.emit('wood',post)
+        if(ops.offer('hold',post,'Hold the gate up',{time:3.6,reach:2.4,hands:'fence'})){
           facts.turns=.5
           game.emit('wood',post)
           ops.talk([F('저 말뚝 여섯 개는 여태 섰다.','Those six stakes are still standing.'),deed(ops,'magpies')?J('까치가 박은 거니까요.','Well. Magpies put them in.'):J('참나무잖아요.','They’re oak.')])
@@ -421,7 +468,7 @@ const beats={
       }
       if(facts.turns<2){
         const once=facts.turns<1
-        if(ops.offer('turn'+facts.turns,post,once?'Wind it round once':'Wind it round twice',{time:1.1,reach:2.4,hands:'fence'})){
+        if(ops.offer('turn'+facts.turns,post,once?'Wind it round once':'Wind it round twice',{time:1.7,reach:2.4,hands:'fence'})){
           facts.turns=once?1:2
           game.emit('wood',post)
           if(!once) ops.talk([F('한 번은?','And the last turn?')])
@@ -431,6 +478,7 @@ const beats={
       if(facts.turns===2){
         // The end nearer to him, or the end nearer to the house.
         // Whichever one he looks straight at.
+        if(!closing(ops)) return false
         const mine=point(1.3,13.85),far=point(.7,12.4)
         if(ops.offer('near',mine,'Bring the end toward you',{time:.9,reach:2.6,front:.2,hands:'fence'})){
           facts.turns=3
@@ -459,7 +507,7 @@ const beats={
         return false
       }
       ops.aim(point(0,10.4),'','Go in','')
-      return p.d<12
+      return p.d<12 && closing(ops)
     },
     leave(ops){ops.set('homeGate','open')}
   },
@@ -468,29 +516,31 @@ const beats={
       const {basin}=street
       ops.field.marks?.(ops.facts.rubbed?1:0)
       ops.field.props=[{kind:'basin',x:basin.x,d:basin.d,y:.4}]
-      if(!ops.facts.clean) for(let i=0;i<4;i++) ops.prop('mine'+i,'bowl',basin.x+.52+(i%2)*.18,basin.d+.1+(i>>1)*.2,{y:.02})
+      if(!ops.facts.clean) for(let i=ops.facts.washedUp??0;i<4;i++) ops.prop('mine'+i,'bowl',basin.x+.52+(i%2)*.18,basin.d+.1+(i>>1)*.2,{y:.02})
     },
     update(ops,dt){
       const {facts,game}=ops,him=ops.who('father')
       if(him && !him.path && him.still?.x!==3.2) him.still={x:3.2,d:6.4,face:'player'}
       if(!facts.clean){
         ops.aim(street.basin,'','Do the dishes','')
-        if(near(ops,street.basin,4.5)) ops.once('four',[J('…왜 네 개예요?','…Why are there four bowls?'),F('네 식구니까.','There are four of us.')])
-        if(!idle(ops)) return false
-        if(ops.active && ops.holding==='dish' && Math.floor(ops.held/.62)!==Math.floor((ops.held-dt)/.62)) game.emit('slosh',street.basin)
-        if(ops.offer('dish',street.basin,'Wash the bowls',{time:3.6,reach:2.2,height:.5,front:.1,hands:'wash'})){
-          facts.clean=1
-          for(let i=0;i<4;i++) ops.unprop('mine'+i)
+        if(near(ops,street.basin,4.5) && closing(ops)) ops.once('four',[J('…왜 네 개예요?','…Why are there four bowls?'),F('네 식구니까.','There are four of us.')])
+        // One at a time. There are four, and it was only ever one he owed her.
+        const n=facts.washedUp??0
+        if(ops.active && ops.holding?.startsWith('dish') && Math.floor(ops.held/.62)!==Math.floor((ops.held-dt)/.62)) game.emit('slosh',street.basin)
+        if(ops.offer('dish'+n,street.basin,['Wash a bowl','And the second','And the third','And the last'][n],{time:1.9,reach:2.2,height:.5,front:.1,hands:'wash'})){
+          facts.washedUp=n+1
+          ops.unprop('mine'+n)
           game.emit('ceramic',street.basin)
-          ops.save()
-          ops.talk([F('은지가 시키디?','Did Eun-ji put you up to it?'),J('…내기했어요.','…We had a bet.')])
+          if(n===1) ops.talk([F('은지가 시키디?','Did Eun-ji put you up to it?'),J('…내기했어요.','…We had a bet.')])
+          if(n===3) facts.clean=1,ops.save()
         }
         return false
       }
-      if(!idle(ops)) return false
       if(!facts.counted){
         ops.aim(street.tally,'','Look at the wall','')
-        if(ops.offer('count',street.tally,'Count the marks',{reach:2.2,height:.55,front:.2})){
+        if(!closing(ops)) return false
+        // Six times five, with his finger on the wall.
+        if(ops.offer('count',street.tally,'Count the marks',{time:3.6,reach:2.2,height:.55,front:.2,hands:'lay',kneel:.3})){
           facts.counted=1
           ops.talk([J('…서른.','…Thirty.'),F('은지가 그은 건 서른하나였다.','Eun-ji made thirty-one.'),F('감옥에서 와 보니 하나가 없어.','I came home from prison and one was gone.'),
             F('그래서 네가 살아 있는 줄 알았다.','That’s how I knew you were alive.'),F('벽 새로 바를 때마다 다시 그었지. 서른 개로.','Every time I plastered, I drew them again. Thirty.')])
@@ -500,6 +550,7 @@ const beats={
       }
       if(!facts.rubbed){
         ops.aim(street.tally,'','Rub one out','')
+        if(ops.game.queue.length>2) return false
         if(ops.offer('rub',street.tally,'Rub one out',{reach:2.2,height:.55,front:.2,time:.8,hands:'lay',kneel:.3})){
           facts.rubbed=1
           game.emit('cloth',street.tally)
@@ -509,7 +560,7 @@ const beats={
         }
         return false
       }
-      return true
+      return closing(ops)
     },
     leave(ops){
       const him=ops.who('father')
@@ -535,8 +586,6 @@ const beats={
     enter(ops){
       ops.facts.name=0
       ops.talk([N('한준서 학생. 지각이에요.','Han Jun-seo. You’re late.'),J('대문 다느라.','I was hanging a gate.'),N('말대꾸. 맨 앞줄.','Talking back. Front row.'),
-        ...deed(ops,'kite')?[J('돌아. 연을 아직도 띄우냐.','Dol-i. Still flying that kite?'),R('지붕은 고쳤는데, 아버지가 아직 못 찾으셔서요.','I fixed the roof. Father still hasn’t found us.')]:[],
-        ...deed(ops,'doorGiven')?[Y('진짜 문 타고 강 건넜어요?','Did you really cross a river on a door?'),R('…반쯤.','…Halfway.')]:[],
         N('자, 이름 부르자. 대답 못 하시는 분은?','All right, names. And if somebody can’t answer?'),C('우리가 해요!','We do it for them!')])
     },
     update(ops,dt){
@@ -544,8 +593,9 @@ const beats={
       // He came in along the wall. Whoever answers sits on his left.
       const all=point(25.3,26.9),turned=Math.cos(bearing(p,all)-p.yaw)>.6
       ops.aim(close?turned?null:all:street.front,close?'The class':'Front row','Read them the names','')
-      if(!idle(ops)) return false
-      if(close) game.held='roster'
+      if(close) game.held=book(list,facts.name)
+      // The next name comes when he is ready for it, not when the last answer has died away.
+      if(!closing(ops)) return false
       const next=list[facts.name],ahead=point(p.x+Math.sin(p.yaw),p.d+Math.cos(p.yaw))
       if(next){
         if(next.knock){
@@ -560,6 +610,7 @@ const beats={
         return false
       }
       // Whoever counts does not count himself. She has never heard of that rule.
+      if(!idle(ops)) return false
       if(!facts.called){
         if(ops.elapsed('names',dt)<1.2) return false
         facts.called=1
@@ -585,7 +636,7 @@ const beats={
       if(!facts.chalk){
         ops.aim(her,'Mi-na',undefined,'')
         if(ops.once('next',[N('한 분 빠졌는데요.','There’s somebody missing.'),J('…다 불렀어.','…That’s everyone.'),N('‘다음에’라고 하셨잖아요. 스물다섯 해 전에.','You said “next time.” Twenty-five years ago.')])) return false
-        if(idle(ops) && ops.offer('chalk',her,'Take the chalk',{reach:3,time:.5,front:.2,hands:'assist'})){
+        if(closing(ops) && ops.offer('chalk',her,'Take the chalk',{reach:3,time:.5,front:.2,hands:'assist'})){
           facts.chalk=1
           game.held='chalk'
           ops.save()
@@ -597,7 +648,7 @@ const beats={
         ops.aim(near(ops,street.writing,1.5)?null:street.writing,'','Write her name','')
         game.held='chalk'
         if(!facts.begun){
-          if(near(ops,street.writing,1.7) && idle(ops) && ops.offer('begin',street.slate,'Write on the board',{reach:3,height:1.4})) facts.begun=1
+          if(near(ops,street.writing,1.7) && closing(ops) && ops.offer('begin',street.slate,'Write on the board',{reach:3,height:1.4})) facts.begun=1
           return false
         }
         ops.seat??={...street.writing,eye:1.57,fixed:true,face:street.slate}
@@ -614,6 +665,8 @@ const beats={
         }
         if(!over) return false
         facts.written=1
+        // They answer behind his back. He can turn round to them.
+        ops.seat=null
         ops.talk([N('앉은 사람은 뭐 하고 있죠?','What’s the one sitting down doing?'),C('쉬어요!','Resting!'),Y('은, 지. 누구예요?','Eun. Ji. Who’s that?'),
           U('우리 선생님.','Our teacher.'),J('한은지.','Han Eun-ji.'),C('네!','Here!')])
         return false

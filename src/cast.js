@@ -6670,8 +6670,11 @@ function heldProp(kind){
   }
   const left=hand(-1),right=hand(1),owner=plan.inHand?left??right:root
   let prop,key
+  let finger=null,touch=0,column=0,row=0
   root.userData.show=spec=>{
-    const next=JSON.stringify(spec)
+    // A finger on a name moves without the page being written again.
+    finger=spec?.finger??null
+    const next=JSON.stringify(spec,(key,value)=>key==='finger'?undefined:value)
     if(next===key) return
     key=next
     prop?.removeFromParent()
@@ -6708,6 +6711,18 @@ function heldProp(kind){
       wrist.position.fromArray(plan[side<0?'leftAt':'rightAt'])
       wrist.rotation.z=side*plan.roll
       if(plan.left==='open') wrist.userData.flex(.35)
+    }
+    if(kind==='roster' && right){
+      // Two names to a column, read from the right, first one leaf and then the other.
+      const step=THREE.MathUtils.clamp(time-(touch||time),0,.05)
+      touch=time
+      const k=1-Math.exp(-step*9),on=finger===null?0:1
+      const to=on?(finger<8?.075:-.075)+((84+(3-Math.floor(finger%8/2))*93)/448-.5)*.148:.15
+      column+=(to-.15-column)*k
+      row+=((on?.135-finger%2*.075:0)-row)*k
+      right.position.x+=column
+      right.position.y+=row*.9
+      right.position.z-=row*.43
     }
   }
   return root

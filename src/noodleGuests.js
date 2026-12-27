@@ -120,7 +120,8 @@ export class Service {
         this.perch(a,i,Math.min(1,g.t/.7))
         if(g.t>.8 && !game.queue.length){ops.talk(def.ask);go('ask')}
       }else if(g.s==='ask'){
-        if(!game.queue.length) go('wait')
+        // He has said what he wants. The others may go on talking.
+        if(!def.ask.some(l=>game.queue.includes(l))) go('wait')
       }else if(g.s==='wait'){
         if(g.t>26 && def.nag) ops.chat('nag'+g.id,def.nag)
       }else if(g.s==='eat'){
@@ -144,6 +145,7 @@ export class Service {
           home(g.id)
           go('gone')
           facts.sold=(facts.sold??0)+1
+          facts.k.dirty=(facts.k.dirty??0)+1
         }
       }
       if(['come','sit','ask','wait'].includes(g.s)) waiting++
@@ -157,7 +159,9 @@ export class Service {
   give(id,bowl){
     const {ops}=this,g=this.list.find(g=>g.id===id),def=guests[id],flaw=wrong(bowl,def.want)
     const {table}=ops.facts
-    ops.talk(def[flaw]??def.good,true)
+    // Thanks can wait for the end of somebody else’s story: that is what they are here for.
+    const tale=this.list.some(h=>guests[h.id].eat.flat().some(l=>ops.game.queue.slice(1).includes(l)))
+    ops.talk(def[flaw]??def.good,!tale)
     if(flaw==='mild'){
       // He sends it back for more, once. Then he has had what he asked for.
       if(!ops.said('mild'+id)){

@@ -77,6 +77,58 @@ const works={
       left.rotation.set(-.55*down,.3,.12)
     }
   },
+  // An ink stick going round on a wet stone.
+  grind(root,material,left,right){
+    const stone=new Batch()
+    stone.box(0x23211f,0,0,0,.105,.022,.17)
+    stone.box(0x100f0f,0,.0115,.012,.08,.002,.115)
+    const slab=stone.mesh(root,material,'Ink stone')
+    const stick=new Batch()
+    stick.box(0x151313,0,0,0,.017,.075,.024)
+    stick.box(0x9a7a3c,0,.03,0,.018,.01,.025)
+    stick.mesh(right,material,'Ink stick',-.034,-.07,-.05)
+    root.userData.pose=({time=0,action=0})=>{
+      const down=smooth(action,0,.12)*(1-smooth(action,.93,1)),turn=time*5.4
+      slab.position.set(.015,-.255-.25*(1-down),-.45)
+      slab.rotation.set(.42,.05,0)
+      right.position.set(.06+.024*cos(turn),-.105-.28*(1-down)+.006*sin(turn),-.405+.026*sin(turn))
+      right.rotation.set(-.3,.25,-.16)
+      left.position.set(-.115,-.235-.25*(1-down),-.41)
+      left.rotation.set(-.25,-.12,.3)
+      left.userData.flex?.(.4)
+    }
+  },
+  // A wet cloth, back and forth, and never a look to either side.
+  wipe(root,material,left,right){
+    left.visible=false
+    const rag=new Batch()
+    rag.oval(0xb9ab8c,0,0,0,.085,.012,.06,16)
+    rag.oval(0xa99a7b,.045,.006,.028,.05,.011,.036,12)
+    rag.mesh(right,material,'Cloth',-.05,-.035,-.085)
+    root.userData.pose=({time=0,action=0})=>{
+      const down=smooth(action,0,.14)*(1-smooth(action,.9,1)),sweep=sin(time*4.6)
+      right.position.set(.12+.15*sweep*down,-.45+.23*down,-.42-.04*down-.03*cos(time*4.6)*down)
+      right.rotation.set(-.55*down,.25-.2*sweep*down,-.2)
+      right.userData.flex?.(.3)
+    }
+  },
+  // Straw rope, rolled between two palms. It grows out of the bottom.
+  twist(root,material,left,right){
+    const straw=new Batch()
+    for(let i=0;i<9;i++) straw.line(0xc9aa62,[.012*sin(i*2.1),.03,.01*cos(i*1.7)],[.045*sin(i*2.4),.15+.02*sin(i*5),.035*cos(i*2.9)-.02],.0028,.0016,5)
+    for(let i=0;i<10;i++) straw.line(0xb8964f,[.006*sin(i*1.9),.03-.035*i,.006*cos(i*1.9)],[.006*sin(i*1.9+1.9),-.005-.035*i,.006*cos(i*1.9+1.9)],.008,.008,6)
+    const rope=straw.mesh(root,material,'Straw')
+    root.userData.pose=({time=0,action=0})=>{
+      const up=smooth(action,0,.1)*(1-smooth(action,.94,1)),rub=sin(time*6.2)
+      rope.position.set(.004*rub,-.2-.3*(1-up)-.02*(action*4%1),-.42)
+      rope.rotation.set(.12,rub*1.4,0)
+      for(const [side,hand] of [[-1,left],[1,right]]){
+        hand.position.set(side*.052,-.21-.3*(1-up),-.36-side*.035*rub)
+        hand.rotation.set(.1,-side*.12,-side*1.35)
+        hand.userData.flex?.(.12)
+      }
+    }
+  },
   // Both hands on a bar that will not move.
   pull(root,material,left,right){
     root.userData.pose=({action=0,time=0})=>{
@@ -249,8 +301,12 @@ const works={
 export const isWork=kind=>Object.hasOwn(works,kind)
 export function workHands(kind){
   const {root,material}=rig(kind,true)
-  const pose=['lay','write','tie'].includes(kind)?'pinch':kind==='push'?'open':'grip'
-  const left=handShape(root,material,-1,kind==='write'?'open':pose),right=handShape(root,material,1,kind==='key'?'pinch':pose)
+  // Wrist by wrist, for work that isn't done with two fists.
+  const [l,r]={
+    lay:['pinch','pinch'],write:['open','pinch'],grind:['open','pinch'],wipe:['open','open'],twist:['open','open'],
+    tie:['pinch','pinch'],push:['open','open'],key:['grip','pinch']
+  }[kind]??['grip','grip']
+  const left=handShape(root,material,-1,l),right=handShape(root,material,1,r)
   works[kind](root,material,left,right)
   root.userData.pose({})
   return root
