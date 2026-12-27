@@ -718,7 +718,8 @@ function showWays(){
   if(roads.hidden) return false
   while(roads.children.length<ways.length) roads.append(document.createElement('span'))
   const half=Math.atan(Math.tan(view.camera.fov*Math.PI/360)*view.camera.aspect)
-  const rows=[]
+  // A sign is as big in a small window as in a large one.
+  const rows=[],wide=Math.max(17,16000/innerWidth),high=Math.max(4.8,3300/innerHeight)
   for(const [i,label] of [...roads.children].entries()){
     const way=ways[i]
     label.hidden=!way
@@ -731,7 +732,7 @@ function showWays(){
     let x=edge?50+Math.sign(angle)*41:clamp(50+pos.x*50,9,91)
     let y=edge?47:clamp(50-pos.y*50,24,46)
     // Two names on one spot are stacked, never printed over each other.
-    while(rows.some(row=>Math.abs(row.x-x)<17 && Math.abs(row.y-y)<4.6)) y-=4.8
+    while(rows.some(row=>Math.abs(row.x-x)<wide && Math.abs(row.y-y)<high-.1)) y-=high
     rows.push({x,y})
     label.className=edge?(angle<0?'left':'right'):''
     label.style.left=x+'%'
