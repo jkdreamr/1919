@@ -374,6 +374,8 @@ const outfits={
   vendor:{coat:0xcfc4a8,trim:0x4e5a5e,armed:false,tunic:false,wrap:true,cap:undefined,puttees:0xa79a7f},
   porter:{coat:0x97866a,trim:0x5c4b3b,tunic:false,wrap:true,puttees:0x6e6049},
   halmoni:{coat:0xd8cfba,bottom:0x716a66,trim:0x5a4a4a,hair:0xb8b3ab,height:.872,build:.94,face:18,grey:true},
+  // Up before anybody else, with her hair not yet done.
+  unpinned:{loose:true},
   boy:{skirt:false,coat:0xd2c7ab,bottom:0x8f8268,height:.66,hair:0x1c1a1c},
   // The same boy in a grown man’s jacket.
   jacket:{skirt:false,coat:0x605f5e,bottom:0x8f8268,height:.66,build:1.22,hair:0x1c1a1c},
@@ -1449,6 +1451,15 @@ function sculptedHead(style) {
         }
         h.oval(0x8d1828,x,y,z+.006,.006,.008,.006)
       }
+    } else if(style.loose) {
+      // From behind one temple round the nape to the other, down to the ribs.
+      grid(44,14,(t,r)=>{
+        const a=(t-.5)*4.1,lock=sin(23*t+3*r)+.5*sin(51*t)
+        const wide=86+34*smooth(r,0,.5)+2.6*lock,deep=92+22*smooth(r,.1,.6)+2.6*lock
+        const fall=300+50*cos(a)+16*sin(17*t)
+        point(wide*sin(a)*(1-.1*r*r),150-22*Math.abs(sin(a))-fall*r,-10-deep*cos(a)*(1-.12*r*r)+26*r*(1-cos(a)),
+          locks.clone().multiplyScalar(.92+.2*lock),[4+t*.9,.3+.7*r])
+      })
     } else {
       grid(30,10,(t,r)=>{
         const a=t*tau, twist=r*tau+2*a
@@ -6675,8 +6686,11 @@ function heldProp(kind){
   }
   const left=hand(-1),right=hand(1),owner=plan.inHand?left??right:root
   let prop,key
+  let finger=null,touch=0,column=0,row=0
   root.userData.show=spec=>{
-    const next=JSON.stringify(spec)
+    // A finger on a name moves without the page being written again.
+    finger=spec?.finger??null
+    const next=JSON.stringify(spec,(key,value)=>key==='finger'?undefined:value)
     if(next===key) return
     key=next
     prop?.removeFromParent()
@@ -6713,6 +6727,18 @@ function heldProp(kind){
       wrist.position.fromArray(plan[side<0?'leftAt':'rightAt'])
       wrist.rotation.z=side*plan.roll
       if(plan.left==='open') wrist.userData.flex(.35)
+    }
+    if(kind==='roster' && right){
+      // Two names to a column, read from the right, first one leaf and then the other.
+      const step=THREE.MathUtils.clamp(time-(touch||time),0,.05)
+      touch=time
+      const k=1-Math.exp(-step*9),on=finger===null?0:1
+      const to=on?(finger<8?.075:-.075)+((84+(3-Math.floor(finger%8/2))*93)/448-.5)*.148:.15
+      column+=(to-.162-column)*k
+      row+=((on?.135-finger%2*.075:0)-row)*k
+      right.position.x+=column
+      right.position.y+=row*.9
+      right.position.z-=row*.43
     }
   }
   return root

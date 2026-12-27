@@ -498,11 +498,15 @@ export class Raid extends Battle {
     a.cooldown=Math.max(a.cooldown,1.9)
     return true
   }
+  // How wide the soldiers shoot at anybody but the player. The raid is long and
+  // his friends are out on an open road.
+  get scatter(){return 1.05}
   // Rifles rested on the roadblock carry further than a man firing on the run.
   playerHitChance(range,a){
     const base=super.playerHitChance(range)
-    if(a?.unit!=='picket' || !a.guardPoint || this.difficulty==='story') return base
-    return base*clamp(range/13,1,2.3)
+    // From the far side of the crossroads he is only a coat in the smoke.
+    if(a?.unit!=='picket' || !a.guardPoint || this.difficulty==='story') return base*(range>30?.6:1)
+    return base*clamp(range/13,1,1.8)
   }
   // Follow a set of points on foot, dropping the errand for a fight.
   patrol(a,path,speed,dt){
@@ -847,11 +851,13 @@ export class Raid extends Battle {
     summon(this,this.unit(unit),to,{at})
   }
   // It takes them a while to come down off the pass. That is the time there is
-  // to bandage somebody, fill a magazine and get behind a wall.
+  // to bandage somebody, fill a magazine and get behind a wall. Nobody waits
+  // it out once all of that is done.
   retreatStep(dt){
     const {tail,mentor,column}=this
     if(!mentor){
-      tail.quiet=(tail.quiet??lull)-dt
+      const ready=this.ammo.long===6 && !this.reload && !this.people.some(a=>a.downed && a.side>0)
+      tail.quiet=(tail.quiet??lull)-dt*(ready && lull-(tail.quiet??lull)>7?3:1)
       if(tail.quiet>0) return
       this.callRearGuard()
       return this.mark()

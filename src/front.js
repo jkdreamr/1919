@@ -74,6 +74,9 @@ export function seriesTime(series){
   return series.results.reduce((sum,battle)=>sum+battle.time-fastBonus*battle.fast,series.lost)
 }
 
+// Enough of them to do a fair part of the shooting, and to pay for it.
+const ranks=5
+
 export class Front extends Battle {
   constructor(field,front,emit,stage=0,elapsed=0,splits=[],tries=0){
     super(field,front.index,emit)
@@ -93,7 +96,7 @@ export class Front extends Battle {
     Object.assign(this.p,field.nearest(x,d),{cooldown:0})
     this.p.yaw=bearing(this.p,this.objective)
     // Whoever keeps falling at the same crossing gets one more man for it, then two.
-    for(const offset of [-3,-1.5,1.5,3,-4.5,4.5].slice(0,4+clamp(tries-1,0,2))){
+    for(const offset of [-3,-1.5,1.5,3,-4.5,4.5,6].slice(0,ranks+clamp(tries-1,0,2))){
       const pos=field.nearest(this.p.x+offset,this.p.d)
       const ally=this.add('ally',pos.x,pos.d,1)
       ally.yaw=this.p.yaw
@@ -105,6 +108,11 @@ export class Front extends Battle {
     this.startStage()
   }
   get objective(){return this.front.steps[this.stage]}
+  // These men know the ground. They come up level with him and shoot straight,
+  // and the soldiers answer them as they answer him.
+  get forward(){return this.fighting}
+  get drill(){return .8}
+  get scatter(){return .6}
   get rallyPoint(){
     if(this.flank && distance(this.p,this.flank)<distance(this.p,this.contact)) return this.flank
     return this.contact
@@ -177,12 +185,12 @@ export class Front extends Battle {
     spaceActors(this)
   }
   // Whoever fell stays behind on the road. Others from the company come up at
-  // each crossing, from the rear, until there are four beside him again.
+  // each crossing, from the rear, until the squad is whole again.
   fillRanks(){
     if(!this.stage || this.front.relay || this.front===breakthrough) return
     const {p,advance}=this
     const beside=this.people.filter(a=>a.side===1 && a.hp && !a.down && !a.hidden && !a.shelter)
-    const places=[-1.5,1.5,-3,3].slice(0,Math.max(0,4-beside.length)).map(x=>point(x,p.d-16*advance))
+    const places=[-1.5,1.5,-3,3,0].slice(0,Math.max(0,ranks-beside.length)).map(x=>point(x,p.d-16*advance))
     for(const pos of arrive(this,places,{min:12})){
       const ally=this.add('ally',pos.x,pos.d,1)
       ally.yaw=bearing(ally,p)
@@ -230,7 +238,8 @@ export class Front extends Battle {
       if(this.flanked) this.coverFire(6)
     }else if(this.index===5){
       this.contact.copy=true
-      this.contact.dest=this.field.nearest(0,d-7)
+      // To the rear on his own side of the road, not out in front of the rifles.
+      this.contact.dest=this.field.nearest(x,d-9*this.advance)
       this.contact.speed=4.5
       if(this.pending && this.clock<this.deadline){
         this.shortenEncounter()

@@ -59,7 +59,13 @@ export const sunShadow=`
   float sunVisibility(vec3 at,vec3 n,vec3 toSun){
     float slope=clamp(1.-dot(n,toSun),0.,1.);
     float texel=sunShape.x*sunFarShape.z;
-    vec3 c=(nearFromView*vec4(at+n*texel*(.7+2.2*slope),1.)).xyz;
+    float lift=texel*(.7+2.2*slope);
+    // A chin is no wider than that. Read this far out, the shade under a jaw
+    // or a collar would already be in the sun.
+    #ifdef BODY
+      lift=min(lift,.014);
+    #endif
+    vec3 c=(nearFromView*vec4(at+n*lift,1.)).xyz;
     float edge=max(abs(c.x-.5),abs(c.y-.5));
     float inside=c.z<1.?1.-smoothstep(.455,.49,edge):0.;
     float turn=sunNoise();
@@ -85,7 +91,9 @@ export const sunShadow=`
     float reach=(.02+sunShape.z*5.)/sunShape.x;
     float total=0.,found=0.;
     vec2 d=dir;
-    int search=sunShape.w>10.?8:5;
+    // A face at arm's length is where too few samples show as speckles.
+    float close=1.-smoothstep(2.4,7.,length(at));
+    int search=sunShape.w>10. || close>.3?8:5;
     for(int i=0;i<search;i++){
       float z=unpackRGBAToDepth(texture(sunNearDepth,c.xy+d*reach*sqrt((float(i)+turn)/float(search))));
       if(z<c.z){ total+=z; found+=1.; }
@@ -95,7 +103,7 @@ export const sunShadow=`
     float gap=max(0.,c.z-total/found)*sunShape.y;
     float wide=clamp(gap*sunShape.z,texel*.9,.7)/sunShape.x;
     float lit=0.;
-    int taps=int(sunShape.w);
+    int taps=int(min(28.,sunShape.w*(1.+1.6*close)));
     for(int i=0;i<taps;i++){
       lit+=texture(sunNear,vec3(c.xy+dir*wide*sqrt((float(i)+turn)/float(taps)),c.z));
       dir=spin*dir;

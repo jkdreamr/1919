@@ -58,7 +58,7 @@ export const glasses={
     const {facts}=ops,k=facts.k
     facts.table=[null,null,null]
     facts.guest=null
-    facts.k={...fresh(),cut:k?.cut??0,made:k?.made??0}
+    facts.k={...fresh(),cut:k?.cut??0,made:k?.made??0,dirty:k?.dirty??0}
     if(!facts.setout) setOut(ops)
     ops.talk([D('한가하네. 이게 부자의 기분이구나.','It’s quiet. So this is how rich people feel.'),J('얼마 벌었는데?','How much have we made?'),D('장부에 있어.','It’s in the books.'),J('장부 어디 있냐니까.','And where are the books?'),D('머릿속에. 불이 나도 안 타.','In my head. Fireproof.')])
   },
@@ -76,7 +76,7 @@ export const glasses={
     const on=facts.left?true:seat(ops,service,'taesik')
     if(!facts.ordered){
       see(ops,on?{...him,y:1.3}:kitchen.place(k.cut?'pot':'board'),on?'A customer':'Get the next pot ready','')
-      kitchen.work(dt,{})
+      kitchen.work(dt,{chores:true})
       if(!on || !play(ops,'sits',dt,[
         // The steam has got him. He takes them off and wipes them.
         ()=>{facts.fog=1;him.pose='tend'},
@@ -104,7 +104,9 @@ export const glasses={
       him.eating=true
       ops.save()
     }
-    see(ops,{...him,y:1.3},facts.left?'':'','')
+    // Whoever is looked at and has nothing to hide goes on working.
+    see(ops,{...him,y:1.3},facts.left?'':facts.came?'Keep working':'',facts.left||ops.active?'':k.dirty>0?'Bowls in the water, dough on the board':k.cut<6?'Dough on the board':'A cloth for the counter')
+    kitchen.work(dt,{only:['board'],chores:true,ahead:6})
     if(!facts.left){
       if(facts.rim) facts.table[1]={code:code(facts.tsBowl,1,1)}
       else facts.table[1]=null
@@ -179,7 +181,8 @@ export const wire={
     const {facts}=ops,h=pitches.window
     facts.pitch='window'
     facts.table=[null,null,null]
-    facts.k={...fresh(),cut:3}
+    // Whatever he cut while he was being looked at.
+    facts.k={...fresh(),cut:Math.max(3,Math.min(6,facts.k?.cut??0))}
     facts.ten=0
     wait(ops,'lee',h.x-1.34,h.d-.3)
     wait(ops,'mentor',-2.4,35.6,2.2,{seated:true})

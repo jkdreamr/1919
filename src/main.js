@@ -139,13 +139,12 @@ function chapterMenu(){
     nav(entries)+back(),'panel chapters')
 }
 function frontMenu(){
-  const scenes=['camp','dispatch','lantern','rear','relay']
   const types=['Rally','Dispatch','Escort','Retreat','Sprint']
   const entries=fronts.map((front,i)=>{
     const best=read('front'+i)
     const fast=read('fast'+i)||0
     const record=best?'Best '+formatTime(best):'Play'
-    return btn('<img alt="" src="/scenes/'+scenes[i]+'.webp">'+
+    return btn('<img alt="" src="/scenes/front'+i+'.webp">'+
       '<small>'+types[i]+'</small><span>'+front.name+'</span><p>'+front.brief+'</p>'+
       '<strong>'+record+' &nbsp; ›</strong>'+(best?'<em>'+fast+' / '+front.steps.length+' fast stages</em>':''),'deploy'+i)
   })
@@ -855,8 +854,10 @@ function hud(dt){
   $('danger').hidden=!warning
   if(warning){
     const shooting=game.panic!==undefined && game.spotted
+    // The police in the towns, the army in the burnt village and over the river.
+    const they=[0,1,2,10].includes(game.index)?'Police':'Soldiers'
     $('danger').firstChild.textContent=game.pursuit>0?
-      (shooting?'Under fire · Run!':'Police searching'):game.ops?.watched??game.ops?.plan?.watched??'Police watching'
+      (shooting?'Under fire · Run!':they+' searching'):game.ops?.watched??game.ops?.plan?.watched??they+' watching'
     const amount=game.pursuit>0?game.pursuit/4:game.suspicion
     $('danger').lastChild.style.transform='scaleX('+amount+')'
   }
@@ -940,7 +941,7 @@ function hud(dt){
       if(series && split.early) hint+=' · −'+fastBonus+' s'
     }
   }
-  if(game.index===2 && game.fighting){
+  if(game.index===2 && game.fighting && !game.ops){
     if(game.inShadow) hint=game.shadowRecovery<1?'Muzzle flash · Position exposed':'In shadow · Gunfire gives you away'
     else hint=game.brokenLamps.size?'Move under a broken lamp to spoil distant aim':'Shoot a lamp to put part of the corridor in shadow'
   }
@@ -1100,8 +1101,9 @@ function hud(dt){
     if(!aim && game.exposedAtCover) action='Exposed  ·  Right mouse to peek'
   }
   if(!action && !waiting && !game.reload && !p.jump && !p.slide && p.crouch<.1){
-    // Nobody is told to climb away from the work in front of him.
-    const landing=game.vaultLanding(p.yaw),work=game.ops?.goal
+    // Nobody is told to climb away from the work in front of him, nor to climb
+    // the bed he is sitting beside. In a quiet scene he has to walk up to it.
+    const landing=!aim && (game.fighting || !game.ops || keys.has('KeyW')) && game.vaultLanding(p.yaw),work=game.ops?.goal
     if(landing && !(work && distance(p,work)<3.3 && distance(landing,work)>distance(p,work)-.6)) action='Space  ·  Vault'
   }
   if(game.choosing) action='Send the courier\n[1]  Find Father        [2]  Tell Min-jae’s mother'

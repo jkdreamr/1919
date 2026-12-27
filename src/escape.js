@@ -81,12 +81,12 @@ function buckets(ops,dt){
   }
 }
 
-function free(ops,id){
+function free(ops,id,word){
   const a=ops.who(id),{door,speed,line}=inmates[id]
   ops.set(door,'open',ops.p)
   Object.assign(a,{cellD:null,guided:true,speed,seated:false,dest:null,freed:true})
   ops.join(id)
-  ops.once('free'+id,[line])
+  ops.once('free'+id,[word??line])
   ops.save()
 }
 const freed=ops=>Object.keys(inmates).filter(id=>ops.who(id).freed)
@@ -200,7 +200,11 @@ const cells={
     gatekeeper(ops)
     keeper(ops)
   },
-  resume(ops){ops.stealth=true},
+  resume(ops){
+    ops.stealth=true
+    // Ten nights with a nail. He has been standing behind an open door since the bell.
+    if(ops.game.deeds.has('nail') && !ops.who('cell6').freed) free(ops,'cell6','Porter|핀이 빠졌네. 자네 못이 밥값은 했어.|The pin’s out. That nail of yours was worth its weight in rice.')
+  },
   alarm(ops){ops.talk([G('鍵を守れ！','Guard the keys!')],true)},
   update(ops,dt){
     const {facts,p}=ops
@@ -243,12 +247,14 @@ const cells={
       }
     }
     const way=(id,x)=>point(x,ops.passable(id)?46.7:44.4)
-    const out=p.x>1.2 || ops.passable('hatch') && !ops.passable('yard')?way('hatch',5):way('yard',-4)
+    // Whichever room he walked through last is the way he is taking them.
+    if(Math.abs(p.x)>1.4 && p.d>37) facts.out=p.x>0?1:0
+    const out=facts.out ?? (ops.passable('hatch') && !ops.passable('yard'))?way('hatch',5):way('yard',-4)
     const waiting=locked(ops)
     if(!facts.keys) ops.aim(p.d<37.5?point(0,38.4):p.x>1.2?out:keyHook,p.x>1.2?'Bolted door':'Keys','Find a way out to the yard',
       p.d<37?'Lit guardroom on the left · Dark wash-house on the right':'The keys hang on the guardroom wall · The wash-house is unwatched')
     else{
-      const next=waiting.length && (p.d<38 || !freed(ops).length)?nearest(ops,waiting):null
+      const next=waiting.length && (p.d<38 || !freed(ops).some(id=>id!=='cell6'))?nearest(ops,waiting):null
       ops.aim(next??out,next?'Locked cell':'Yard',
         waiting.length?'Open the cells, or leave with who you have':'Lead them out to the yard',
         freed(ops).length?'They follow you and stay as low as you do':'Hold E at a cell door')
@@ -314,7 +320,9 @@ const yard={
     }
     const calmGate=!gateman?.hp || !gateman.calm || distance(gateman,gate)>12
     const goal=open.length?(open.includes(gate)?point(0,73.6):point(17.4,63)):facts.called||calmGate?point(0,71):point(15.2,63)
-    if(outside(p)) ops.aim(left.length?null:point(6,85),'Trees','Wait for the others','They are coming through the wall')
+    // He turns round for them, and there is the roof burning.
+    if(outside(p)) ops.aim(!left.length?point(6,85):ops.passable('gate')?point(0,72):point(16,63),left.length?'The others':'Trees',
+      left.length?'Cover them until they are through':'Get to the trees',left.length?'They are coming through the wall':'')
     else ops.aim(goal,goal.x>10?'Drain grating':'Main gate',together.length?'Get everyone over to the other side of the wall':'Get out of the yard',
       ops.tension?'They have seen you · Get to a way out':
         light(ops,p)>.45?'You are in the light · Shoot the lamp or stay low':'Gate ahead, watched · Old drain in the east wall, slow and dark')
@@ -353,6 +361,12 @@ const slope={
         Object.assign(a,{down:0,still:null})
         ops.send(a,[[5,84.4]],1.9)
         ops.talk([J('같이 가요. 이번엔 같이 가요.','Come on. Together, this time.')],true)
+        ops.save()
+      }else if(distance(p,a)>7 && ops.game.deeds.has('nail') && ops.who('cell6').hp){
+        facts.lifted=1
+        Object.assign(a,{down:0,still:null})
+        ops.send(a,[[5,84.4]],1.9)
+        ops.talk(['Porter|놔두게. 이 양반도 쌀가마보다 가볍네.|Leave him to me. He’s lighter than a sack of rice, too.'],true)
         ops.save()
       }else if(distance(p,trees)<4 && ops.once('leftWeak')) ops.talk([{cell0:'Prisoner',cell1:'Printer',cell4:'Student'}[facts.weak]+'|가요! 가!|Go! Go on!'])
     }

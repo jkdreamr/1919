@@ -11,6 +11,7 @@ import {Household} from './households.js'
 import {manners} from './manners.js'
 import {Lesson} from './lesson.js'
 import {OxCart} from './oxcart.js'
+import {workFor} from './handWork.js'
 
 // How to write a chapter that isn't a list of waves.
 //
@@ -255,12 +256,13 @@ export class Operations {
     if(game.complete || p.jump || p.slide || game.vault || at.hidden) return false
     const gap=distance(p,at)
     const facing=gap<.45?1:Math.cos(bearing(p,at)-p.yaw)
-    if(gap>reach || facing<front) return false
+    // What he already has hold of comes with him when he steps back.
+    if(gap>(pull && this.holding===id?reach+1.4:reach) || facing<front) return false
     // Stop short of the thing itself, but never reach through a wall.
     const near=Math.max(0,1-.75/Math.max(gap,.76))
     const edge=point(p.x+(at.x-p.x)*near,p.d+(at.d-p.d)*near)
     if(!field.visible(p,edge,p.y-.3,height)) return false
-    this.candidates.push({id,at,label,time,why,pull,until,hands,kneel,cost:cost+gap*(1.6-facing)})
+    this.candidates.push({id,at,label,time,why,pull,until,hands:hands??(time?workFor(label):undefined),kneel,cost:cost+gap*(1.6-facing)})
     return false
   }
   // How straight the player is looking at something y metres off the ground.
@@ -393,7 +395,8 @@ export class Operations {
       }
     }
     if(this.riding) Object.assign(p,this.cart.beside(...this.riding))
-    const target=this.riding?this.armed?.34:-.1:seat?(seat.eye??1.05)-1.57:this.flat?-.6:0
+    // `perch` is how high he sits on what is carrying him.
+    const target=this.riding?this.armed?.34:this.perch??-.1:seat?(seat.eye??1.05)-1.57:this.flat?-.6:0
     this.lift=(this.lift??target)+(target-(this.lift??target))*(1-Math.exp(-dt*5))
     if(Math.abs(this.lift)>.004) p.y+=this.lift
   }

@@ -125,6 +125,11 @@ export function groundMaterial({index,quality,textures,wetness,ripple,evening,sc
       vec4 lift=vec4(-9.);
       vec3 tones[4],bumps[4];
       for(int i=0;i<4;i++){tones[i]=vec3(0.);bumps[i]=vec3(0.);}
+      // Below the lip of the river bank nothing keeps its grass or its snow, and
+      // the last hand above the water is always wet.
+      float below=smoothstep(-.03,-.15,place.y),soggy=smoothstep(-.12,-.3,place.y);
+      turf*=1.-below;
+      worn=mix(worn,.55,below);
       float raw0=clamp(1.-worn*.9-turf*.5,.0,1.),raw1=worn,raw2=scree*.95*(1.-.6*turf),raw3=turf*1.05;
       ${read(0,'raw0')}
       ${read(1,'raw1')}
@@ -142,6 +147,7 @@ export function groundMaterial({index,quality,textures,wetness,ripple,evening,sc
       float moist=clamp(.55*rut+.5*(broad.b-.4)+.35*(patchy.r-.5)-.3*height,0.,1.);
       earth*=mix(vec3(1.14,1.12,1.08),vec3(.62,.57,.52),moist${winter?'*(1.-.75*share.w)':''});
       earth*=1.+.24*berm;
+      earth*=mix(vec3(1.),vec3(.44,.4,.36),soggy);
       earth*=.78+.44*broad.g+.3*grit.b*(1.-share.w);
       #if TERRAIN_CHAPTER == 0 || TERRAIN_CHAPTER == 1
         // March: last year's straw first, and new green in the damp.
@@ -168,6 +174,7 @@ export function groundMaterial({index,quality,textures,wetness,ripple,evening,sc
       float cavity=.55+.45*smoothstep(-.75,.35,height+.3*share.w);
       float rough=mix(.93,.8,rut)-.1*share.y*smoothstep(.4,.7,patchy.r);
       ${winter?'rough=mix(rough,.55,share.w);':''}
+      rough=mix(rough,.42,soggy);
       diffuseColor.rgb=earth;
       float pool=0.,ring=0.,trough=0.,fade=0.;
       ${wet?`

@@ -38,11 +38,14 @@ export const doli=[
 ]
 
 export class Lesson {
-  // custom: {paths,title,name} writes somebody else's name on the same slate.
+  // custom: {paths,title,name} writes somebody else's name on the same slate,
+  // or with ink in a book when it says {paper:true}.
   constructor(finale=false,custom){
     this.finale=finale
     Object.assign(this,custom)
     this.paths??=finale?mina:strokes
+    // The painter only ever sees the strokes, so they say what they are written on.
+    if(this.paper) this.paths=Object.assign([...this.paths],{paper:true})
     this.count=0
     this.age=0
     this.last=-1
@@ -66,25 +69,33 @@ export class Lesson {
 }
 
 export function paintSlate(ctx,count,remember,paths=strokes){
-  ctx.fillStyle=remember?'#29211d':'#253532'
+  const {paper}=paths
+  ctx.fillStyle=remember?'#29211d':paper?'#dccda9':'#253532'
   ctx.fillRect(0,0,640,280)
   ctx.lineCap=ctx.lineJoin='round'
+  if(paper){
+    // The columns of a ledger, ruled in thin red.
+    ctx.strokeStyle='#a5533d55'
+    ctx.lineWidth=2
+    for(const x of [14,626]) ctx.strokeRect(x,-4,0,288)
+    for(const y of [12,268]) ctx.strokeRect(0,y,640,0)
+  }
   paths.forEach(([,x,y,...points],index)=>{
-    ctx.lineWidth=10
-    ctx.strokeStyle=index<count?'#f1e8ca':index===count?'#e4ae58':'#ffffff39'
+    ctx.lineWidth=paper && index<count?15:10
+    ctx.strokeStyle=index<count?paper?'#1d1814':'#f1e8ca':index===count?paper?'#b0522f':'#e4ae58':paper?'#5a432a33':'#ffffff39'
     ctx.beginPath()
     ctx.moveTo(x,y)
     for(let i=0;i<points.length;i+=2) ctx.lineTo(points[i],points[i+1])
     ctx.stroke()
     if(index===count){
-      ctx.fillStyle='#fff3cd'
+      ctx.fillStyle=paper?'#7c2f18':'#fff3cd'
       ctx.beginPath()
       ctx.arc(x,y,8,0,Math.PI*2)
       ctx.fill()
     }
   })
   for(let j=1;j<8800;j++){
-    ctx.fillStyle=j%3?'#1516134c':'#fffadf18'
+    ctx.fillStyle=paper?j%3?'#8a6b3a1c':'#fffadf30':j%3?'#1516134c':'#fffadf18'
     ctx.fillRect((j*43.377)%640,(j*j*.1563)%280,1+j%4,1)
   }
   if(remember){

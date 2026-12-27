@@ -113,7 +113,7 @@ export const barks={
     light:['Soldier|あそこ、灯りが見える。|There’s a light over there.'],
     fooled:['Soldier|誰もいない… 騙されたか。|Nobody here… Did they trick us?'],
     where:['Soldier|どこに隠れた？|Where’d he hide?'],
-    wounded:['Soldier|お母さん…|Mother…','Soldier|痛い… 痛い…|It hurts… it hurts…'], // voice: weak
+    wounded:['Soldier|お母さん…|Mother…','Soldier|痛い… 痛い…|It hurts… it hurts…','Soldier|水… 水を…|Water… some water…'], // voice: weak
     contact:['Soldier|いたぞ！|There he is!','Soldier|前に敵！|Enemy in front!'],
     cover:['Soldier|撃つぞ、行け！|I’ll cover you, go!'],
     reload:['Soldier|弾を込める！|Loading!'],
@@ -131,7 +131,7 @@ export const barks={
     light:['Conscript|あっちに灯りが！|A light, over there!'],
     fooled:['Conscript|人じゃない… 空っぽだ。|That’s not a man… it’s empty.'],
     where:['Conscript|どこだ… どこにいる？|Where… where are you?'],
-    wounded:['Conscript|母さん… 母さん…|Mama… Mama…','Conscript|死にたくない…|I don’t want to die…'], // voice: weak
+    wounded:['Conscript|母さん… 母さん…|Mama… Mama…','Conscript|死にたくない…|I don’t want to die…','Conscript|帰りたい… 家に…|I want to go home…'], // voice: weak
     contact:['Conscript|あそこだ！|Over there!','Conscript|て、敵です！|E-enemy, sir!'],
     cover:['Conscript|援護します！|Covering!'],
     reload:['Conscript|弾、弾をくれ！|Rounds, give me rounds!'],
@@ -216,8 +216,15 @@ export function throatOf(a){
   const voice=voiceOf(a)
   return doubles[voice]?.[(a.seed??0)>>1&1]??voice
 }
-// What a hurt man says, if he says anything.
-export const lastWords=a=>turn(a,(others[throatOf(a)]??barks[a.role==='woman'?'':voiceOf(a)]?.wounded))
+// What a hurt man says, if he says anything. Never the words of the last man
+// who lay there, as long as there are others.
+let before
+export function lastWords(a){
+  const said=others[throatOf(a)]??barks[a.role==='woman'?'':voiceOf(a)]?.wounded
+  let line=turn(a,said)
+  if(line && line===before) line=turn(a,said)
+  return before=line
+}
 export {cries}
 
 function turn(a,said){

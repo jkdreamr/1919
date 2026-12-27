@@ -62,6 +62,8 @@ try{
       const {game,view}=window.__1919
       view.field.procession?.crowd.step(game)
       for(const e of view.effects) e.age+=1/30
+      view.air.pass?.(1/30)
+      view.burstLight.intensity*=.74
       view.art.dated=false
       return true
     }

@@ -102,9 +102,12 @@ export function storyRoutines(game){
   if(game.index===2){
     for(let i=0;i<7;i++){
       const a=t['cell'+i],side=i%2?1:-1
-      a.cellD=a.d
+      if(a.freed) continue
+      // Paced from the middle of his own cell. Paced from where a save happened
+      // to catch him, he would walk through a wall a little further every time.
+      const d=a.cellD=i*5
       const pace=a.wound?.36:.6+i*.04
-      route(a,pace,[[a.x,a.d,a.yaw,2.4],[a.x,a.d+side*1.26,a.yaw,1.7],[a.x,a.d-side*.47,a.yaw,1.3]])
+      route(a,pace,[[a.x,d,a.yaw,2.4],[a.x,d+side*1.26,a.yaw,1.7],[a.x,d-side*.47,a.yaw,1.3]])
     }
   }
   if(game.index===4){

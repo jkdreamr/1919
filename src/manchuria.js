@@ -1,7 +1,8 @@
 import {everybody} from './companyLife.js'
 import {ankle,light,packet,parting,watch} from './longNight.js'
 import {hens,press} from './newYear.js'
-import {homes,knot,dinner,lane,neighbours,register,school} from './willow.js'
+import {dinner,knot,register,school} from './listDay.js'
+import {homes,lane,neighbours} from './willow.js'
 import {flight,wall} from './riceCart.js'
 import {dawn} from './cartMorning.js'
 import {hide,layFarm,lure,tracks} from './whistle.js'
@@ -10,7 +11,7 @@ import {cart,roster,supper,range,jars,farJars} from './winter.js'
 // Chapter V: a winter and a spring with the people of the cold open, while
 // they are alive and funny. The scenes are in the files named after them.
 export const manchuria={
-  version:'iv1',
+  version:'iv2',
   scoped:true,
   // Older checkpoints counted nine steps of road fighting.
   stages:[0,3,3,4,4,4,5,5,5],

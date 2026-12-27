@@ -223,9 +223,9 @@ export class Field {
     throw Error('No navigable ground')
   }
   // Rounding at a corner can put either endpoint across a wall.
-  reachableTiles(a){
+  reachableTiles(a,reach=1){
     const nearby=[]
-    for(let dx=-1;dx<=1;dx++) for(let dd=-1;dd<=1;dd++){
+    for(let dx=-reach;dx<=reach;dx++) for(let dd=-reach;dd<=reach;dd++){
       const candidate=point(Math.round(a.x)+dx,Math.round(a.d)+dd)
       if(this.open(candidate.x,candidate.d,.39) && this.visible(a,candidate,.1,.1,.339)){
         nearby.push(candidate)
@@ -256,7 +256,9 @@ export class Field {
     // Grow only the part of the reverse search needed by nearby walkers.
     const search=this.grid.get(goal)
     const {next,queue}=search
-    const nearby=this.reachableTiles(a)
+    let nearby=this.reachableTiles(a)
+    // Whoever has squeezed in between two things has to come out first.
+    if(!nearby.length) nearby=this.reachableTiles(a,3)
     if(!nearby.length) return a
     const origin=nearby[0]
     const start=key(origin.x,origin.d)

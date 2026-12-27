@@ -2,7 +2,7 @@ import * as T from 'three'
 import {Clearings,mow} from './clearings.js'
 import {almanac} from './almanac.js'
 import {reedClump,reedMaterial} from './reeds.js'
-import {thatchEdges,tileRows} from './roofs.js'
+import {rickStraw,thatchEdges,tileRows} from './roofs.js'
 import {groundMaterial} from './ground.js'
 import {opens,barkMaterial,chamfered,clayMaterial,stoneMaterial,poleMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial,pebbleMaterial,onggiMaterial,basketMaterial} from './surfaces.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -11,6 +11,7 @@ import {random} from './field.js'
 import {paintSlate,strokes} from './lesson.js'
 import {passCliffs,rainfall,rainCover} from './nature.js'
 import {riverX,spacing} from './districts.js'
+import {fringe,lay} from './stream.js'
 import {prisonFloor,prisonFinishes} from './prison.js'
 import {campFinishes} from './camp.js'
 import {ashfall} from './ashfall.js'
@@ -58,7 +59,7 @@ function noise(seed,scale=1){
 }
 // Keep the dome in the scene even while its panorama is in flight. A flat
 // clear colour behind fully fogged scenery would outline every distant roof.
-function sky(index,scene,evening,night,dawn,overcast){
+function sky(index,scene,evening,night,dawn,overcast,image=index){
   const sphere=new T.SphereGeometry(175,96,48,Math.PI/2)
   const uv=sphere.attributes.uv
   for(let i=0;i<uv.count;i++) uv.setY(i,Math.max(0,2*uv.getY(i)-1))
@@ -66,7 +67,7 @@ function sky(index,scene,evening,night,dawn,overcast){
   const dome=new T.Mesh(sphere,mat)
   dome.renderOrder=-10
   dome.rotation.y=index===0?-.18:.12
-  mat.map=new T.TextureLoader().load('/skies/'+index+'.webp')
+  mat.map=new T.TextureLoader().load('/skies/'+image+'.webp')
   mat.map.colorSpace=T.SRGBColorSpace
   mat.map.wrapS=T.RepeatWrapping
   const panorama={value:0}
@@ -1258,6 +1259,7 @@ export class Art {
     floor.receiveShadow=true
     scene.add(floor)
     this.floor=floor
+    this.earth=earth
     if(index!==2){
       this.sky=sky(index,scene,this.evening,this.night,this.dawn,this.overcast)
       scene.add(this.sky)
@@ -1275,10 +1277,25 @@ export class Art {
     scene.add(light,light.target)
     this.sun=light
     if(index===2){
-      const dome=new T.HemisphereLight(ambient,0x4b3832,.95)
+      const vault=new T.HemisphereLight(ambient,0x4b3832,.95)
       const fill=new T.DirectionalLight(0xbdd1ec,.27)
       fill.position.set(3,3,5)
-      scene.add(dome,fill)
+      scene.add(vault,fill)
+      // Past the yard wall there is weather again, the same as everywhere else.
+      const soil=new T.Mesh(new T.PlaneGeometry(420,420),groundMaterial({
+        index,quality,textures,spacing,wetness:this.wetness,ripple:this.ripple,evening:this.evening,
+        screenReflections:this.screenReflections,cover:this.year.cover
+      }))
+      const at=soil.geometry.attributes.uv
+      for(let i=0;i<at.count;i++) at.setXY(i,at.getX(i)*100,at.getY(i)*100)
+      soil.rotation.x=-Math.PI/2
+      soil.position.set(0,-.024,-60)
+      soil.receiveShadow=true
+      const dome=sky(index,scene,this.evening,{value:1},{value:0},this.overcast,3)
+      dome.rotation.y=.675
+      dome.position.set(0,0,-60)
+      dome.onBeforeRender=()=>dome.userData.update(.03)
+      scene.add(soil,dome)
     }else scene.add(this.ambient=new T.AmbientLight(0xf0e2d0,0))
     this.quality=quality
     // Low and the first-person hands read the chapter grade from here.
@@ -1286,6 +1303,11 @@ export class Art {
     scene.onBeforeRender=renderer=>{
       renderer.toneMappingExposure=scene.userData.air.look+.5
     }
+  }
+  // One stretch of the river, a district long.
+  river(d){
+    this.wetland=true
+    fringe(this,d)
   }
   road(){
     const rand=this.rng,from=this.grass.indices.length
@@ -2105,8 +2127,8 @@ export class Art {
         const shelter=name==='campCanvas'?'tent':name==='coverGranite'?'granite':name
         this.scene.userData.rainCover?.add(shelter,mesh,x,d)
         if(distant[name]) lod.push({mesh,near:near[name],far:distant[name],fine:!treeParts.has(name)})
-        if((name==='tile'||name==='thatch')&&this.quality>1){
-          const rows=new T.Mesh(...(name==='tile'?[tileRows(items),coverTiles]:[thatchEdges(items),looseStraw]))
+        if((name==='tile'||name==='thatch'||name==='rick')&&this.quality>1){
+          const rows=new T.Mesh(...(name==='tile'?[tileRows(items),coverTiles]:[(name==='rick'?rickStraw:thatchEdges)(items),looseStraw]))
           rows.receiveShadow=true
           group.add(rows)
           lod.push({mesh:rows,near:rows.geometry})
@@ -2123,6 +2145,7 @@ export class Art {
       }
     }
     this.batches={}
+    if(this.wetland) lay(this,this.earth)
     if(this.grass.positions.length){
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(this.grass.positions,3))

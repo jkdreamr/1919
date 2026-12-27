@@ -384,7 +384,7 @@ export function atmosphere(scene,options,fires=[],flashMap,elevation){
     centers.needsUpdate=sizes.needsUpdate=colors.needsUpdate=true
     if(elevation) floors.needsUpdate=true
   }
-  return {puff,update,clear(){particles.length=0}}
+  return {puff,update,clear(){particles.length=0},pass(dt){for(const e of particles) e.age+=dt}}
 }
 
 // Viewed nearly end-on, individual tongues of gas reach past a tight core.

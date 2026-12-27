@@ -161,7 +161,7 @@ export const chapters=[
     start:[111,32,-1.57,-.1],
     intro:[],
     steps:[
-      live('Stay awake on Man-su’s cart','cart'),
+      live('Keep Man-su’s cart out of the holes','cart'),
       live('See what the old soldier wants','roster'),
       live('Make supper for everybody at the fire','supper'),
       live('Learn the rifle on something that isn’t a man','range'),
@@ -175,7 +175,7 @@ export const chapters=[
       live('Send word to one house','parting'),
       live('Help Ok-bun print the notices','press'),
       live('See what Man-su is bringing','hens'),
-      live('Teach the first lesson','school'),
+      live('Teach the first lesson, and watch your back','school'),
       live('Eat with Gap-su’s family','dinner'),
       live('Hang the village gate the way Father does','knot'),
       live('Get to the houses before the list does','register'),
@@ -424,7 +424,7 @@ const renamed={
   3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'}
 }
 const halfway={
-  4:['roster','range','lure','light','hens','register','lane','flight'],
+  4:['roster','range','lure','packet','light','hens','register','lane','flight'],
   7:['grove'],
   11:['school','tracks','ditch','lines','lead','wake','ride','home']
 }

@@ -354,9 +354,6 @@ const beats={
       Object.assign(ops.facts,{class:0,round:0,score:0,rubbed:[],calling:0})
       ops.talk([
         E('한준서 학생. 지각이에요.','Han Jun-seo. You’re late.'),
-        E('자, 이건 입. 이건 선 사람. 이건 앉은 사람.','Now. This letter’s a mouth. This one’s a man standing. This one’s a man sitting down.'),
-        Ma('앉아서 뭐 해요?','What’s he sitting down for?'),
-        E('쉬어요.','Resting.'),
         E('부르면 뛰어요! 꼴찌가 다 지우기!','When I call one, run to it! Last one there has to rub them all out!')
       ])
     },
@@ -369,15 +366,14 @@ const beats={
       put(ops,'makdong',27.4,30.9,-.5)
       if(facts.class<4) put(ops,'master',25.2,20,-right)
       facts.calling=0
-      if(facts.class===2) facts.class=1
+      if(facts.class===2) facts.spelt=0
     },
     update(ops,dt){
       const {facts,p,game}=ops,{sister,master}=game.tags,kids=['dol','sundeok','makdong']
       if(!facts.class){
         for(const name of kids) look(ops,name,sister,dt)
-        const shown=letters[Math.min(2,Math.floor(ops.elapsed('show',dt)/1.7))]
-        look(ops,'sister',game.queue.length===4?shown:p,dt)
-        ops.aim(null,'','Join Eun-ji’s class','')
+        look(ops,'sister',p,dt)
+        ops.aim(null,'','Join Eun-ji’s class','Three letters on the grass. Each one is somebody')
         if(game.queue.length) return false
         facts.class=1
       }
@@ -386,7 +382,8 @@ const beats={
         const words={ㅅ:['선 사람!','Man standing!'],ㅁ:['입!','Mouth!'],ㄴ:['앉은 사람!','Man sitting!']}[call]
         const id='call'+facts.round,limit=[4.4,3.6,3.3,2.9,2.7][facts.round]
         if(!facts.calling){
-          if(ops.elapsed('breath',dt)<.55) return false
+          // The questions come between two calls, while everybody is out of breath.
+          if(game.queue.length || ops.elapsed('breath',dt)<.55) return false
           facts.calling=1
           facts.time.breath=facts.time[id]=0
           ops.talk([E(...words)],true)
@@ -404,6 +401,7 @@ const beats={
         facts.calling=0
         facts.round++
         facts.score+=there
+        if(facts.round===2) ops.talk([Ma('앉아서 뭐 해요?','What’s he sitting down for?'),E('쉬어요.','Resting.')],true)
         if(there) game.emit('chalk',spot)
         else{
           facts.missed=(facts.missed??0)+1
@@ -414,10 +412,21 @@ const beats={
         facts.class=2
         ops.talk([
           ...facts.score>3?[E('상으로 떡 하나.','You win one rice cake.'),Ma('떡 있어요?','There’s rice cake?'),E('… 말이 그렇다고.','…It’s just something you say.')]:[],
-          E('붙이면 말이 돼요. 선 사람 위에, 앉은 사람 밑에.','Put them together and they say something. Standing man on top, sitting man below.'),
-          Su('… 선!','…“Seon”!'),
-          Do('조선 할 때 선! 우리나라!','“Seon,” like in “Joseon”! That’s our country!')
+          E('붙이면 말이 돼요. 선 사람 위에, 앉은 사람 밑에.','Put them together and they say something. Standing man on top, sitting man below.')
         ],there)
+        facts.spelt=0
+      }
+      // Two letters make a word, and here a word is something you run.
+      if(facts.class===2 && facts.spelt<2){
+        const next=['ㅅ','ㄴ'][facts.spelt],spot=mark(next)
+        look(ops,'sister',p,dt)
+        ops.aim(null,'','Run the word',facts.spelt?'ㅅ + …   ·   Now the man sitting below':'Standing man first, then the man sitting below')
+        if(distance(p,spot)>1.7) return false
+        facts.spelt++
+        game.emit('chalk',spot)
+        if(facts.spelt<2) return false
+        for(const [i,name] of kids.entries()) send(ops,name,[[spot.x+[-1.2,1.2,.2][i],spot.d+[1,.7,1.7][i]]],3.6)
+        ops.talk([Su('… 선!','…“Seon”!'),Do('조선 할 때 선! 우리나라!','“Seon,” like in “Joseon”! That’s our country!')],true)
       }
       if(facts.class===2){
         for(const name of kids) if(!ops.who(name).path?.length) look(ops,name,sister,dt)
@@ -661,6 +670,11 @@ const beats={
       ops.aim(null,'','Teach Mi-ja to write her name','')
       if(!ops.lesson && game.queue.length>1) return false
       ops.lesson=1
+      // She asks while he has his hands full, and he says yes the way one does.
+      if(!game.queue.length) ops.once('promise',[
+        E('오빠, 내일 꼭 깨워 줘. 나도 갈래.','Wake me tomorrow, please. I want to go too.'),
+        J('알았어, 한 선생님.','Yes, Teacher Han.')
+      ])
       if(!ops.write('미자  ·  Mi-ja',strokes,'Write Mi-ja’s name with Eun-ji')) return false
       return true
     },
@@ -991,11 +1005,12 @@ const beats={
   // This morning they were only tied in. They have to stand like a fence
   // before it gets light.
   mend:{
-    enter(ops){Object.assign(ops.facts,{mend:0,struck:0,missed:0})},
+    enter(ops){Object.assign(ops.facts,{mend:0,struck:0,missed:0,nerve:0})},
     resume(ops){
       const {facts,game}=ops
       put(ops,'father',-2.62,16,-right)
       ops.beat0=null
+      Object.assign(facts,{nerve:0,box:0})
       if(facts.mend<2) return
       const [a,b]=arrive(game,[point(-.4,40),point(.7,41)],{min:18})
       put(ops,'guard',a.x,a.d,Math.PI,{lantern:true,hidden:false})
@@ -1005,6 +1020,9 @@ const beats={
     update(ops,dt){
       const {facts,game,p,clock}=ops,{father,guard,taesik}=game.tags
       const posts=Math.max(3,6-lost(facts)),all=Math.min(5,posts)*2
+      // Nobody mends a fence and stops to listen. As long as they are being
+      // asked, there is one more stake to see to.
+      const asked=facts.mend===2 && !guard.path?.length
       if(facts.mend<3) look(ops,'father',fencePost,dt)
       if(!facts.mend){
         ops.aim(toolbox,'Toolbox','See what Father is doing out here','')
@@ -1030,10 +1048,10 @@ const beats={
         send(ops,'taesik',[[.8,30],[.5,17.7]],1.8,{hidden:false})
       }
       // Father strikes, then the player. Two hammers, one stake.
-      const at=stakeRow[Math.min(5,Math.floor(facts.struck/2))]
-      ops.aim(at,'Stake','Drive in the stakes with Father',facts.mend<3?'Strike after Father does':'')
+      const at=stakeRow[Math.floor(facts.struck/2)%6]
+      ops.aim(at,'Stake',asked?'Don’t stop hammering':'Drive in the stakes with Father',facts.mend<3?asked && facts.missed?'He’s looking at the toolbox':'Strike after Father does':'')
       const beat=ops.beat0??=clock+1.4,age=clock-beat
-      if(facts.mend<3 && facts.struck<all && near(ops,at,3.2)){
+      if(facts.mend<3 && (asked || facts.struck<all) && near(ops,at,3.2)){
         if(age>0 && ops.rung!==beat){
           ops.rung=beat
           game.emit('wood',at)
@@ -1041,11 +1059,13 @@ const beats={
         if(age>.28 && age<1.02 && ops.offer('hit'+facts.struck+'-'+facts.missed,at,'Strike',{reach:3.2,front:.2,height:.8})){
           facts.struck++
           facts.missed=0
+          facts.nerve=Math.max(0,(facts.nerve??0)-.12)
           ops.strike=clock
           game.emit('wood',at)
           ops.beat0=clock+.62
         }else if(age>1.3){
           facts.missed++
+          if(asked) facts.nerve=Math.min(1,(facts.nerve??0)+.3)
           ops.beat0=clock+.3
         }
       }
@@ -1060,9 +1080,15 @@ const beats={
         T('… 말뚝에 번호가 있네요.','…These stakes have numbers on them.'),
         D('세다가 까먹을까 봐.','So I don’t lose count.')
       ],true)
-      if(speaking(ops,'Officer','Tae-sik','Dae-hyun') || facts.struck<all/2 && ops.elapsed('stare',dt)<12) return false
+      ops.watched='He’s watching your hands'
+      game.suspicion=facts.nerve>.1?facts.nerve:0
+      if(facts.nerve>=1) facts.box=1
+      if(!facts.box && speaking(ops,'Officer','Tae-sik','Dae-hyun') || facts.struck<all/2 && !facts.box && ops.elapsed('stare',dt)<12) return false
       facts.mend=3
-      ops.talk(facts.struck<all/2?[
+      ops.watched=null
+      game.suspicion=0
+      game.queue.length=Math.min(game.queue.length,1)
+      ops.talk(facts.box || facts.struck<all/2?[
         F('その箱を開けろ。','Open that box.'),
         T('… 釘だけです。','…Only nails, sir.'),
         F('… 行くぞ。','…Move along.'),
@@ -1138,15 +1164,13 @@ const beats={
           E('설거지는 오빠.','Jun-seo’s doing the dishes.'),
           J('나라 찾으면 한댔지.','I said when we get the country back.'),
           E('그럼 적어 놔야지. 하나!','Then I’m writing it down. That’s one!'),
-          E('깨우는 거 안 잊었지?','You didn’t forget about waking me?'),
-          J('안 잊었어.','I didn’t forget.'),
-          E('해 뜨기 전이야. 뜬 다음 말고.','Before the sun’s up. Not after.')
+          E('해 뜨기 전에 깨워. 뜬 다음 말고.','Wake me before the sun’s up. Not after.')
         ],true)
         ops.save()
       }
       ops.aim(null,'','Say good night','')
       // One chalk mark by the door for every wash he owes.
-      if(!facts.tally && !ops.counted && game.queue.length<5){
+      if(!facts.tally && !ops.counted && game.queue.length<3){
         ops.counted=true
         send(ops,'sister',[[1.5,2.3],[1.05,3]],1.8,{seated:false})
       }
@@ -1260,9 +1284,6 @@ export const village={
     letter:({facts})=>[
       Mi('겨우 두 글자야? 이걸 평생 무서워했네.','Only two letters? I’ve been afraid of that my whole life.'),
       facts.given?E('여기. 읽어 봤어.','Here. I read it.'):E('그거 빨래 아니지.','That wasn’t laundry.'),
-      E('오빠, 내일 꼭 깨워 줘. 나도 갈래.','Wake me tomorrow, please. I want to go too.'),
-      J('알았어, 한 선생님.','Yes, Teacher Han.'),
-      E('분필은 반으로 쪼개면 두 개잖아. 하나는 오빠 거.','Break it in half and there are two. One’s yours.'),
       E('안 깨우면 분필 반쪽 안 줘.','If you don’t wake me, you don’t get your half of the chalk.')
     ],
     mend:()=>[

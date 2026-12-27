@@ -770,7 +770,8 @@ export function countryside(field,art,index,skip){
     if(kind==='farm'){
       for(let row=-5;row<=5;row++){
         const crop=ruined?0x584d42:row%2?0xc3a44f:0x9e9b43
-        box(x+row*1.85,.13,d,1.53,.26,19,crop)
+        // No two furrows were turned at the same place.
+        box(x+row*1.85,.13,d+.55*Math.sin(row*2.4+x)+.4*Math.sin(row*5.1+d),1.53,.26,19,crop)
       }
       if(!ruined){
         for(let k=0;k<3;k++) art?.shape('rick',x+7-k*2.45,1.12+k%2*.12,d+8+(k%2)*.5,2.05,2.3+k%2*.25,2.05,[0xd8c08a,0xc9ae78,0xe0cb9a][k],k*2.1)
@@ -898,14 +899,18 @@ export function countryside(field,art,index,skip){
       }
     }
     const d=j*spacing+32
-    art?.shape('water',riverX,-.028,d,7.8,.064,64,0x536e74)
+    art?.river(d)
     for(const side of [-1,1]){
       field.block(riverX,d+side*17.5,7.6,29,.15)
-      box(riverX+side*4.05,.043,d,.42,.15,64,0x716452)
       timber(riverX,.74,d+side*2.84,10,.11,.16,beam)
       for(let k=-2;k<=2;k++) pole(riverX+k*2.25,.42,d+side*2.84,.17,.85,.17,beam)
     }
     for(let k=-10;k<=10;k++) timber(riverX+k*.47,.056,d,.45,.11,5.8,beam)
+    // Two trunks carry the planks, on posts driven into the bed.
+    for(const side of [-1,1]){
+      pole(riverX,-.12,d+side*2.1,.26,9.6,.26,beam,0,0,Math.PI/2)
+      for(const post of [-1,1]) pole(riverX+post*1.9,-.5,d+side*2.1,.24,.9,.24,beam)
+    }
   }
   for(let k=-540;k<=540;k+=9){
     for(const s of [-1,1]){

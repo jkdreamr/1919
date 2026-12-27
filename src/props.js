@@ -311,10 +311,16 @@ export const builders={
     return {grip:[.1,.012,0]}
   },
   // A full soy jar, tied down with cloth. Heavy, round and in the way.
-  jar(s,{size=1}){
+  // With `salt` it stands open, that many measures full.
+  jar(s,{size=1,salt}){
     const k=size,clay=(x,y,z)=>tint.set(y>.29*k?0x4a3024:0x5a392a).multiplyScalar(.82+.26*Math.abs(sin(x*31+4*sin(y*19)+z*23))).getHex()
     s.turned([[0,.002],[.1,.002],[.105,.012],[.15,.09],[.178,.18],[.172,.25],[.14,.305],[.122,.318],[.128,.332],[.134,.338],[.126,.342]].map(([x,y])=>[x*k,y*k]),clay,40)
     for(const [y,r] of [[.23,.1765],[.245,.1735]]) s.add(new T.TorusGeometry(r*k,.0022*k,5,44),0x6d4835,at(0,y*k,0,PI/2))
+    if(salt!==undefined){
+      s.turned([[.126,.342],[.117,.337],[.109,.322],[.124,.3],[.158,.25],[.164,.18],[0,.14]].map(([x,y])=>[x*k,y*k]),0x3a251b,40)
+      if(salt) s.ball(.15*k,.014*k,.15*k,(x,y,z)=>sin(x*410+z*130)*sin(z*370)>.45?0xd5d0c2:0xf0ece0,at(0,(.17+.055*salt)*k,0),(x,y,z)=>.86+.1*sin(x*31)*cos(z*27))
+      return {grip:[.17*k,.17*k,0]}
+    }
     s.ball(.128*k,.022*k,.128*k,(x,y,z)=>sin(x*240)*sin(z*240)>.3?0xcdbd9b:0xded0b0,at(0,.342*k,0),(x,y,z)=>.84+.16*sin(Math.atan2(x,z)*9))
     for(let i=0;i<14;i++){
       const a=i/14*2*PI

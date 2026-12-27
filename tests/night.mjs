@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {playNight} from '../tools/play/night.mjs'
 import {retraced} from '../tools/play/campaign.mjs'
+import {idle} from '../tools/play/idle.mjs'
 import * as T from 'three'
 import {build} from '../src/world.js'
 import {chapters} from '../src/story.js'
@@ -33,11 +34,18 @@ assert.equal(kind.facts.ridge.sent,0,'nobody came down for a quiet village')
 assert.equal(kind.deeds.has('grandmotherSafe'),kind.said('You’re the first who ever asked'))
 assert.ok(kind.said('It’s two hens') && kind.said('I’m small') && !kind.said('More lanterns behind us'))
 const village=['hollow','doors','carry'].reduce((sum,id)=>sum+kind.per[id],0)
-assert.ok(village>240 && village<420,'the village took '+village.toFixed(0)+' s')
+assert.ok(village>180 && village<420,'the village took '+village.toFixed(0)+' s')
 // In at the last gate with empty hands and out with a door is all he walks twice.
 const back=retraced(kind.track)
 assert.ok(back.share<.06,'walked the village twice over: '+JSON.stringify(back))
 for(const save of kind.saves) spots[JSON.parse(save).step]??=save
+
+// --- Nobody stands about listening for long, except at the end of it all ---
+const {stretches,beats}=idle(7)
+const dull=stretches.filter(({event,long})=>event!=='dawn' && long>10.5).map(({event,long,line})=>event+' '+long.toFixed(1)+' s “'+line+'”')
+assert.deepEqual(dull,[],'nothing to do but listen')
+const opening=beats.get('list')
+assert.ok(opening.still<opening.time*.5,'the first scene is '+opening.still.toFixed(0)+' s of listening in '+opening.time.toFixed(0))
 
 // --- Somebody who isn't, and who stops playing at every step ---
 const rough={old:0,hen:'no',clock:'no',lamp:0,hush:0,tuck:0,swing:0,patient:0,low:0,gentle:0}

@@ -12,9 +12,11 @@ import {Visit} from './visit.mjs'
 
 // What somebody can decide in the valley, and what a kind, careful player does.
 export const careful={praise:false,quiet:true,tidy:true,cover:true,letter:true,go:true,tell:true,send:'father',
-  clean:true,gentle:true,chalk:true,sly:true,doors:true,sweep:true,fetch:true,tie:true}
+  clean:true,gentle:true,chalk:true,sly:true,doors:true,sweep:true,fetch:true,tie:true,
+  steer:true,water:2,lids:true,duck:true,lie:true,strict:true,bind:true,rifle:false,share:true}
 export const careless={praise:true,quiet:false,tidy:false,cover:false,letter:false,go:false,tell:false,send:'minjae',
-  clean:false,gentle:false,chalk:false,sly:false,doors:false,sweep:false,fetch:false,tie:false}
+  clean:false,gentle:false,chalk:false,sly:false,doors:false,sweep:false,fetch:false,tie:false,
+  steer:false,water:1,lids:false,duck:false,lie:false,strict:false,bind:false,rifle:true,share:false}
 
 // The hands that know what they want. A string, so the browser runs the same
 // ones: it is rebuilt there with only the game, the bot and the plan.
@@ -30,20 +32,86 @@ export const act=(choices={})=>`(game,bot,plan)=>{
   const use=()=>{
     plan.go=null
     plan.face=a.at
-    if(a.time) plan.interact=!ops.spent
-    else tap()
+    if(a.time){
+      plan.interact=!ops.spent && !(a.until && c.clean && game.helpTime>a.until+.2)
+      plan.back=!!a.pull && plan.interact
+    }else tap()
     return true
   }
   // Walk over to one thing and leave everything else on the way alone.
   const want=(q,id)=>{
     if(a?.id===id) return use()
     plan.go=q
-    plan.near=.9
+    plan.near=.6
     plan.face=q
     return true
   }
   bot.sloppy=event==='hide' && !c.tidy
   if(bot.scene!==event) bot.scene=event,bot.leg=0,bot.acted?.clear()
+  // The rope in his hands: away from the side the next hole is on.
+  if(event==='cart' && facts.reins){
+    const next=[...ops.decor].filter(([id,h])=>/^hole/.test(id) && h.x<ops.cart.x+.3).map(([,h])=>h).sort((m,n)=>n.x-m.x)[0]
+    const side=next?next.d-32:0,off=(next?side>0?side-1.4:side+1.4:0)-(facts.lane??0)
+    plan.go=null
+    plan.face=at(ops.cart.x-20,32)
+    if(c.steer && Math.abs(off)>.12) plan.strafe=Math.sign(off)
+    if(a?.id==='potato' && c.steer) tap()
+    return true
+  }
+  // Holding on past the moment is what a careless hand does.
+  if(!c.clean && ['wind','blow','loop'].includes(a?.id)) return use()
+  // They stand side by side on the ground. He looks down at the one he means.
+  const low=(x,d)=>({x,d,y:.2})
+  if(event==='supper' && facts.pan && facts.at?.supper===1) return (facts.water??0)<c.water?want(low(-.55,2.35),'water'):want(low(-1.15,2.05),'lid')
+  if(a?.id==='peek'){
+    plan.go=null
+    plan.face=a.at
+    if(c.lids && facts.boil.t>facts.boil.rest+.3) tap()
+    return true
+  }
+  if(event==='supper' && ops.title==='Catch the bowls'){
+    Object.assign(plan,{go:null,face:ops.who('lee')})
+    if(a?.id==='catch' && c.clean) tap()
+    return true
+  }
+  if(event==='packet' && facts.whisper && !ops.said('called')){
+    bot.lowUntil=0
+    plan.crouch=c.duck && !!ops.hush
+    plan.go=null
+    if(ops.regard) plan.face=ops.who('lamp2')
+    return true
+  }
+  if(event==='light' && facts.back && !facts.clear && ops.title.startsWith('Lie low')){
+    bot.lowUntil=0
+    plan.crouch=c.lie
+    plan.go=c.lie?null:at(-86.5,-28.3)
+    return true
+  }
+  if(event==='school' && facts.class && !facts.class.over && facts.class.up>0 && c.strict){
+    const who=ops.who(['bonggu','cow','lee'][Math.min(2,facts.class.n)])
+    return Object.assign(plan,{go:null,interact:false,face:who}),true
+  }
+  if(a?.id==='heave') return tap(),true
+  if(event==='register' && !facts.tied && facts.visit<0 && !facts.off){
+    if(c.bind){
+      const post=at(-64,71.1)
+      if(ops.holding || away(post)<1.5 && ['loop','tie'].includes(a?.id)) return use()
+      return Object.assign(plan,{go:post,near:1.1,face:post,run:true}),true
+    }
+    return Object.assign(plan,{go:at(-64,82),run:true}),true
+  }
+  if(event==='dawn' && facts.at?.dawn===1) return (facts.gourds??0)<c.water+1?want(low(-.75,2.2),'gourd'):want(at(-2,3),'lid')
+  if(event==='dawn' && a?.id?.startsWith('send-')){
+    const id=c.rifle?'rifle':'supper',page=ops.decor.get(id)
+    plan.go=null
+    plan.face={x:page.x,d:page.d,y:.86}
+    if(a.id==='send-'+id) tap()
+    return true
+  }
+  if(event==='dawn' && ops.title.startsWith('Half for him')){
+    if(c.share) return want(ops.who('lee'),'share')
+    if(a?.id==='all') return use()
+  }
   if(event==='range' && ops.title==='Answer him') return c.praise?want(ops.who('deokjae'),'truth'):want(ops.who('mansu'),'breeze')
   if(event==='lure' && c.quiet && !facts.alarm){
     const him=ops.who('elder')
@@ -113,11 +181,11 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     if(a?.id==='pull'){
       plan.go=null
       plan.face=a.at
-      const enough=c.clean?1.4+.3*Math.sin(bot.time):3
+      const enough=c.clean?ops.bite+.35+.2*Math.sin(bot.time):3
       plan.interact=!ops.spent && ops.held<enough
       return true
     }
-    if(a && ['ink','lay','tell'].includes(a.id)) return use()
+    if(a && ['ink','tell'].includes(a.id)) return use()
   }
   if(event==='hens' && ops.hens?.left.length){
     const hen=ops.hens.left.reduce((x,y)=>away(x)<away(y)?x:y)
@@ -141,7 +209,9 @@ export const act=(choices={})=>`(game,bot,plan)=>{
   if(a?.id==='spoon' && c.sly){
     plan.go=null
     plan.face=a.at
-    if(facing(ops.who('granny'),p)<.5) tap()
+    // Her head turns to whoever is talking, and her back to the bowls.
+    const at=ops.who('granny').still?.face
+    if(typeof at==='string' || at?.x===-70) tap()
     return true
   }
   if(event==='register' && !c.doors && !facts.alarm && (facts.warned?.length??0)>=2){
@@ -249,6 +319,19 @@ export function check(options){
   same('praised',c.praise)
   assert.equal(said('I’m a good shot, remember?'),c.praise,label)
   same('namilWrote',c.letter)
+  // What went wrong one evening is what somebody mentions the next morning.
+  const says=(text,want)=>assert.equal(said(text),!!want,text+' '+label)
+  says('That was my stomach',facts.water===3 || facts.unfed.includes('lee'))
+  says('like a jar of honey',!c.clean)
+  says('shocking sore throat',facts.cat>0)
+  assert.equal(facts.cat>0,!c.duck,label+' cats '+facts.cat)
+  says('carved her one out of a potato',c.go && !c.lie)
+  says('Just as quiet as that',c.strict && facts.warned?.includes('school'))
+  says('nobody had to watch it',c.steer)
+  says('You’d have given me the whole thing',c.share)
+  assert.equal(facts.unfed.length,Math.max(0,5-facts.helpings),label)
+  assert.equal(facts.letter,c.rifle?'rifle':'supper',label)
+  assert.equal(!!facts.tied,c.bind,label)
   same('metOkbun',c.go)
   same('chalkShared',c.chalk)
   same('grannyAte',c.sly)

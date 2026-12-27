@@ -63,6 +63,18 @@ export const actNoodles=choices=>`(g,b)=>{
     if(k.cut) return use('pot','drop')
     return k.roll?use('board','cut'):use('board','stretch','pull')
   }
+  // Small work, for as long as somebody is talking: cut the next one, wash the last one.
+  const potter=(...ids)=>{
+    if(!a || a.why || !ids.includes(a.id)) return
+    if(!a.time) return press()
+    plan.interact=!ops.spent
+    plan.back=a.id==='stretch' && ops.active
+  }
+  const tidy=()=>{
+    const small=['scrub','stretch','cut','wipe'],it=ops.kitchen.list?.find(it=>small.includes(it.id))
+    if(it) plan.face=it.at
+    potter(...small)
+  }
   if(event==='cart'){
     if(facts.pushing){
       plan.near=.3
@@ -86,6 +98,7 @@ export const actNoodles=choices=>`(g,b)=>{
   }
   if(event==='sign'){
     plan.go=null
+    if(!facts.tuned && ops.kitchen.list?.length && (facts.cue?.tune??0)<4 && a?.id!=='chop') return tidy(),false
     if(!facts.tuned && a?.id===undefined && (facts.chops??0)>=6){
       // Long, short, long, short, long, long.
       if(ops.knocks && !talking && (facts.cue?.tune??0)>=7){
@@ -104,6 +117,8 @@ export const actNoodles=choices=>`(g,b)=>{
   }
   if(event==='first'){
     if((facts.good??0)<2 && (facts.bowls??0)<4) cook({onion:1},'bong')
+    // The next pot, while she is telling them about her mother-in-law.
+    else if(!facts.asked && !k.bowl) !k.lifted && (k.cut<3 || k.pot || k.dirty<1)?cook():tidy()
     else if(facts.asked && facts.kids===undefined){
       if(will.kids) cook({onion:0},'jeom')
       else{
@@ -111,16 +126,18 @@ export const actNoodles=choices=>`(g,b)=>{
         plan.face={x:who.x,d:who.d,y:1.1}
         if(a?.id==='price') press()
       }
-    }
+    }else if(facts.kids!==undefined && !k.bowl) tidy()
     return false
   }
   if(event==='rush'){
     const next=facts.serve?.find(s=>s.s==='wait')?.id
+    if(!next && !k.bowl && k.lifted) return tidy(),false
     cook({pyo:{onion:3},cop:{onion:1,chili:will.clumsy && !facts.said.mildcop?1:4},wang:{onion:1,chili:will.clumsy?1:0}}[next],next)
     return false
   }
   if(event==='glasses'){
     if(!facts.tsBowl) cook({onion:will.onion?1:0},facts.ordered?'taesik':undefined)
+    else if(!k.bowl) tidy()
     return false
   }
   if(event==='wire'){
@@ -185,6 +202,12 @@ export const actNoodles=choices=>`(g,b)=>{
       if(a?.id==='serve') press()
       return false
     }
+    if(!facts.laid && (facts.cue?.ox??0)<13){
+      plan.go=null
+      potter('wipe')
+      return false
+    }
+    if(facts.form) potter('pencil')
     if(!facts.laid || facts.form){plan.go=facts.form || p.d>36?null:{x:7.6,d:35.6};plan.near=.7;return false}
     if(!ops.seat){
       plan.go={x:8.3,d:34.6}
@@ -233,7 +256,7 @@ export const actNoodles=choices=>`(g,b)=>{
   if(event==='hill'){
     plan.go=null
     plan.face=facts.cloth && {...facts.cloth,y:.1}
-    if(a?.id==='back') plan.interact=!ops.spent
+    potter('back','tally','recount','twist')
     return false
   }
   return g.done
