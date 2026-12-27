@@ -48,6 +48,27 @@ export function planting(index,year){
       put('grass',x,d,-.014,turn,width,height*size,burnt?0x9a8a78:dry?0xffe2b4:green,light)
     }
   }
+  // Barley is drilled, two lines to a bed. The beds are where districts.js and
+  // the farmyard (field.drills) put them.
+  function rows(put,field,cellX,cellD,quality,bare,radius){
+    const px=cellX*8+4,pd=cellD*8+4,step=[.62,.46,.36][quality]
+    const line=(x,d0,d1,key,lift)=>{
+      if(Math.abs(x-px)>radius+6) return
+      const from=Math.max(d0,Math.floor((pd-radius-6)/step)*step),to=Math.min(d1,pd+radius+6)
+      for(let n=Math.ceil(from/step);n*step<to;n++){
+        const rng=random(Math.imul(n,83492791)^Math.imul(key,2654435))
+        const u=x+rng()*.1-.05,d=n*step+rng()*.16-.08,size=.72+rng()*.55,turn=rng()*6.28,light=.62+rng()*.5,thin=rng()
+        if((u-px)**2+(d-pd)**2>(radius+6)**2 || thin<.07 || bare(u,d,.1) || !field.open(u,d,.05)) continue
+        // A tall crop stands closer than a young one.
+        put('grass',u,d,lift,turn,(standing[0]<.5?.42:.8)*size,standing[0]*size*1.25,standing[1],light)
+      }
+    }
+    for(const [i,[x,from,to,lift]] of (field.drills??[]).entries()) line(x,from,to,i+7,lift)
+    for(const tile of field.districts?.values()??[]) if(tile.kind==='farm' && Math.abs(tile.x-px)<radius+34 && Math.abs(tile.d-pd)<radius+34){
+      for(const s of [-1,1]) for(const t of [-1,1]) for(let row=-5;row<=5;row++) for(const side of [-1,1])
+        line(tile.x+s*16+row*1.85+side*.4,tile.d+t*16-9.2,tile.d+t*16+9.2,tile.key*97+row*4+side+s*31+t*57,.14)
+    }
+  }
   return (put,field,cellX,cellD,quality,snowed)=>{
     const bare=(x,d,r)=>!!field.clearings?.has(x,d,r,true)
     const span=spans[quality],radius=span*8
@@ -68,21 +89,21 @@ export function planting(index,year){
         const road=tile.kind==='story'?u:Math.min(u,v)
         if(road<(snowed?4.2:2.9) || (u<4.8 && d<5 && d>-4 && Math.abs(x)<5)) continue
         const crop=tile.kind==='farm'&&u>6&&u<26&&v>6&&v<25.5
-        const height=burnt?.3:crop?standing[0]:tile.kind==='grove'?.95:road<5?.49:.71
-        const spread=size*(burnt||snowed?.5:crop?1.09:1.24)
+        if(crop&&!burnt) continue
+        const height=burnt?.3:tile.kind==='grove'?.95:road<5?.49:.71
+        const spread=size*(burnt||snowed?.5:1.24)
         const strip=Math.cos(x*.8+d*.23)+Math.sin(x*.32-d*.79)
         const green=index===4?0xe2d6b2:index===5?0xd8e8c8:0xe8f4d2
         const straw=index===4?0xffdcaa:0xffe6b8
-        const hex=burnt?0x9a8a78:crop?standing[1]:kind+strip*.31>.32?green:straw
+        const hex=burnt?0x9a8a78:kind+strip*.31>.32?green:straw
         // Include a half-cell diagonal so plants finish fading before the
         // grid moves.
         const dist=(x-cellX*8-4)**2+(d-cellD*8-4)**2
         if(dist>(radius+6)**2) continue
-        const high=(snowed?.9:height)*size,y=crop?.17:0
+        const high=(snowed?.9:height)*size,y=0
         put('grass',x,d,y,turn,spread,high,hex,light)
         if(burnt||dist>17**2||snowed) continue
         if(quality&&dist<13**2) put('fine',x,d,y,turn,spread,high,hex,light)
-        if(crop) continue
         if(quality && strip>-.96){
           // A shorter, wider fringe grows where several tufts overlap.
           const skirt=size*(.89+.37*chance)
@@ -95,6 +116,7 @@ export function planting(index,year){
         put('flower',x,d,0,turn,scale,scale,hue,1)
       }
     }
+    if(!burnt&&!snowed) rows(put,field,cellX,cellD,quality,bare,radius)
     // Share the remaining meadow instances and their contact shadows.
     for(let i=cellX-span;i<=cellX+span;i++) for(let j=cellD-span;j<=cellD+span;j++){
       const seed=Math.imul(73856093,i)^Math.imul(19349663,j)

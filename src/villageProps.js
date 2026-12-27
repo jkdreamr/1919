@@ -115,9 +115,9 @@ Object.assign(builders,{
   },
   // As many of them as go under one arm.
   armful(s){
-    for(const [i,[y,z,turn]] of [[0,0,.03],[.066,.012,-.05],[.034,.068,.06]].entries())
-      s.box(.86,.062,.062,x=>x>.33?0xd9c08d:sin(x*17+i)>.4?0xa67f51:0xb78f5e,0,y,z,0,turn)
-    return {grip:[0,.03,.03]}
+    for(const [i,[x,y,turn]] of [[0,0,.03],[.066,.014,-.045],[.03,.066,.07]].entries())
+      s.box(.056,.056,.86,(u,v,z)=>z<-.33?0xd9c08d:sin(z*17+i)>.4?0xa67f51:0xb78f5e,x,y,-.12+i*.05,0,turn)
+    return {grip:[.03,.03,0]}
   },
   // Three legs and a brass telescope.
   transit(s){

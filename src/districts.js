@@ -777,6 +777,7 @@ export function countryside(field,art,index,skip){
       }
       for(let k=-4;k<=4;k++) pole(x+s*10,.54,d+k*2.4,.13,1.12,.13,beam)
       timber(x+s*10,.64,d,.14,.09,19.6,beam)
+      field.block(x+s*10,d,.12,19.6,.9,true,'wood')
     }else if(kind==='grove'){
       for(let k=0;k<10;k++){
         tree(x+rng()*19-9.5,d+rng()*19-9.5,.74+rng()*1.2,region<4&&k%3===0)

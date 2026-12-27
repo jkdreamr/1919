@@ -25,7 +25,7 @@ export function patrol(game,dt){
   }
   const alerted=game.pursuit>0
   if(witness){
-    const rate=papers ? (p.crouch>.6?.8:2.1) : march ? 1.5 : .75
+    const rate=march ? 1.5 : .75
     game.suspicion=clamp(game.suspicion+dt*rate,0,1)
     if(game.suspicion===1){
       if(!alerted){
