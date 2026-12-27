@@ -1,4 +1,4 @@
-import {point} from './field.js'
+import {bearing,distance,point} from './field.js'
 import {setPage} from './book.js'
 import {dots,read,same,timing} from './rhythm.js'
 import {ahead,by,play,tail} from './cues.js'
@@ -13,6 +13,7 @@ const U=say('Student'),B=say('Boatman'),W=say('Porter'),G=say('Guard'),C=say('Cl
 
 export const bunk=[-3.2,-.5,1.35,-.02]
 export const tub=point(-1.95,16.35)
+const under=point(2.62,.35)
 const marks=point(-3.25,-2.3),pane=point(-3.95,.2),wall=point(-3.25,2.3),bars=point(-2.6,.25)
 // Nobody in here has a face at night, so everybody has a knock.
 export const knocks={old:'',printer:'LS',teacher:'LLL',brothers:'SLS',friend:'LL',warning:'S'}
@@ -218,7 +219,10 @@ const who={cell0:'the old man',cell1:'the printer',cell2:'the schoolmaster',cell
 const table={
   cell0:()=>[P('바닥을 긁게. 누룽지는 바닥에 있네.','Scrape the bottom. That’s where the crisp rice is.'),
     J('위부터 푸라던데요.','They told me to serve from the top.'),
-    P('그러니까 누룽지가 남지.','That’s why there’s always some left.')],
+    P('그러니까 누룽지가 남지.','That’s why there’s always some left.'),
+    P('사발 밑에 못 하나 있네. 끝방 짐꾼한테. 문을 아는 사람이야.','There’s a nail under my bowl. It’s for the porter, last door. He understands doors.'),
+    J('걸리면요?','And if they catch me with it?'),
+    P('밥에서 나왔다고 하게. 여기 밥이면 믿을 걸세.','Say you found it in the rice. With this rice, they’ll believe you.')],
   cell1:()=>[T('바닥에 놔 줘요. 손이 아직 자고 있어서.','On the floor, please. My hands aren’t awake yet.'),
     J('그 쌀알은 뭐예요?','What are the grains for?'),
     T('조판요. 먹기 전에 한 줄씩 짜요. 안 잊어버리게.','Setting type. One line before I eat. So I don’t forget how.'),
@@ -253,8 +257,8 @@ const table={
     M('그리고 너, 여기선 나 모르는 거다.','And in here, you’ve never met me.'),
     J('육 년을 한 책상에 앉았다던데.','I hear we shared a desk for six years.'),
     M('처음 듣는 얘기네.','First I’ve heard of it.')],
-  cell4:()=>[U('이거… 흰밥이에요?','Is this… white rice?'),
-    J('옆방에서.','From next door.'),
+  cell4:ops=>[...ops.facts.white>0?[U('이거… 흰밥이에요?','Is this… white rice?'),
+    J('옆방에서.','From next door.')]:[],
     U('형. 저 이름 댔어요. 세 개나.','I gave them names. Three of them.'),
     J('…누구?','…Whose?'),
     U('할아버지랑, 큰아버지 두 분요. 다 산소에 계세요.','My grandfather and two uncles. They’re all up in the graveyard.'),
@@ -262,11 +266,82 @@ const table={
   cell5:()=>[B('밥에 물이 이만큼이면, 난 노부터 찾네.','With rice this watery, I start looking for my oar.'),
     J('내일은 되게 해 달라고 할게요.','I’ll ask for it thicker tomorrow.'),
     B('됐네. 뜨는 맛에 먹지.','Don’t. At least it floats.')],
-  cell6:()=>[W('마지막이구먼. 자넨?','That’s the last of it. What about you?'),
+  cell6:ops=>[...ops.facts.nail===3?[W('오늘 밥엔 건더기가 있구먼.','There’s something solid in today’s rice.'),
+      J('씹지 마세요.','Don’t bite it.'),
+      W('이만하면 빗장 핀이 빠지겠네. 며칠 밤만 주게.','This’ll work the pin out of that bolt. Give me a few nights.')]:[],
+    W('자넨 먹었나?','And you? Have you eaten?'),
     J('전 벌써 먹었어요.','I already ate.'),
     W('언제?','When?'),
     J('…아까요.','…Before.'),
     W('어머니가 그러시지? 벌써 먹었다고.','Your mother says that, doesn’t she? That she already ate.')]
+}
+// He walks behind with his eyes on the boy's hands, and every few steps he looks
+// into a cell instead. Whatever goes from one hand to another goes then.
+function eyes(ops,guard,dt){
+  const {p}=ops,turning=ops.facts.stern?2.2:3.1
+  if(guard.trailing || guard.path?.length || ops.searching){
+    ops.facts.time.eyes=0
+    return ops.eyed=true
+  }
+  const time=ops.elapsed('eyes',dt)
+  if(time>3.2+turning) ops.facts.time.eyes=0
+  if(time<3.2) return ops.eyed=true
+  const away=bearing(guard,p)+(p.x>guard.x?-1:1)*2.2
+  guard.yaw+=Math.atan2(Math.sin(away-guard.yaw),Math.cos(away-guard.yaw))*Math.min(1,dt*7)
+  return ops.eyed=time<3.45
+}
+// Seen once, somebody covers for him. Seen twice, it's gone.
+function smuggle(ops,guard,dt){
+  const {facts,game,p}=ops
+  if(facts.nail===undefined && facts.served.includes('cell0') && game.queue.length<2){
+    if(p.d>6.5){facts.nail=0;return}
+    ops.aim(under,'Nail','Take the nail while the guard looks away',ops.eyed?'He is watching your hands':'He has looked away')
+    if(ops.offer('nail',under,'Take the nail',{time:.6,height:.5,hands:'lay',cost:-1})){
+      if(!ops.eyed){
+        facts.nail=1
+        game.emit('switch',under)
+        ops.talk([P('넣어 두게. 짤랑거리지 않게.','Put it away. And don’t let it jingle.')],true)
+        ops.save()
+      }else if(!facts.stern){
+        facts.stern=1
+        ops.talk([G('何をしている。','What are you doing?'),J('사발이 미끄러졌어요.','The bowl slipped.')],true)
+      }else{
+        facts.nail=0
+        game.emit('ceramic',under)
+        ops.talk([G('出せ。','Hand it over.'),P('…아깝네. 벽에서 뽑는 데 석 달 걸렸는데.','…Pity. That took me three months to get out of the wall.')],true)
+        ops.save()
+      }
+    }
+    return true
+  }
+  // Between the empty cell and the last one he wants to see those hands.
+  if(facts.nail===1 && p.d>11.6 && facts.served.includes('cell2') && (ops.searching || !game.queue.length)){
+    if(!ops.searching){
+      ops.searching=true
+      facts.time.search=0
+      ops.talk([G('待て。手を見せろ。','Wait. Show me your hands.')],true)
+    }
+    const time=ops.elapsed('search',dt),gap=distance(guard,p)
+    if(gap>1.5 && !guard.path?.length) game.walk(guard,p,1.5,dt)
+    else guard.yaw=bearing(guard,p)
+    ops.aim(null,'','Get rid of the nail before he reaches you','Drop it in the rice')
+    const below=point(p.x+Math.sin(p.yaw)*.7,p.d+Math.cos(p.yaw)*.7)
+    if(ops.offer('drop',below,'Drop it in the rice',{reach:2,front:-1,height:.5,cost:-9})){
+      facts.nail=2
+      game.emit('tap',below)
+      ops.searching=false
+      ops.talk([G('…何の音だ。','…What was that noise?'),J('누룽지요.','The crisp part, sir.'),G('…行け。','…Move.')],true)
+      ops.save()
+    }else if(time>5.2 && gap<1.8 || time>9){
+      facts.nail=0
+      ops.searching=false
+      game.p.pain=.35
+      game.emit('fall',p)
+      ops.talk([G('これは何だ。','And what’s this?'),J('밥에서 나왔어요.','It was in the rice.'),G('なら俺が食ってやる。行け。','Then I’ll have it. Move.')],true)
+      ops.save()
+    }
+    return true
+  }
 }
 const bucket={
   hour:null,
@@ -298,15 +373,22 @@ const bucket={
       }
       return false
     }
-    tail(ops,guard,p,dt,{gap:3.6})
+    if(!ops.searching) tail(ops,guard,p,dt,{gap:3.6})
+    eyes(ops,guard,dt)
+    if(smuggle(ops,guard,dt)) return false
     const {served}=facts,left=queue.filter(id=>!served.includes(id))
     // Nobody has the ladle put in his hand while somebody is still talking.
     if(game.queue.length<2) for(const id of left){
-      const a=ops.who(id),at=point(Math.sign(a.x)*2.6,a.d)
-      if(!ops.offer('serve'+id,at,'Fill a bowl for '+who[id],{time:.9,reach:1.75,hands:'ladle'})) continue
+      const a=ops.who(id),at=point(Math.sign(a.x)*2.6,a.d),treat=id==='cell4' && facts.white===1
+      if(!ops.offer('serve'+id,at,treat?'Slip him the white rice':'Fill a bowl for '+who[id],{time:.9,reach:1.75,hands:'ladle'})) continue
       served.push(id)
       game.emit('ceramic',at)
-      ops.talk(table[id]())
+      if(treat && ops.eyed){
+        facts.white=0
+        ops.talk([G('白米だと？ 誰にもらった。','White rice? Who gave you that?'),J('…제 거예요.','…It’s mine.'),G('もう違う。','Not any more.')],true)
+      }
+      if(id==='cell6' && facts.nail===2) facts.nail=3,game.deeds.add('nail')
+      ops.talk(table[id](ops))
       ops.save()
     }
     typesetting(ops)
@@ -321,9 +403,12 @@ const bucket={
     const waiting=facts.asked && !facts.told && by(ops,ops.who('cell1'),3.2)
     if(waiting) ops.aim(ops.who('cell1'),'Printer','Tell him about his daughter, or go on','')
     else if(served.includes('cell1') && !(facts.strokes>1) && by(ops,ops.who('cell1'),3.6)) ops.aim(type,'Rice grains','Finish the printer’s line, or go on','')
+    else if(served.length && game.queue.length>1 && by(ops,ops.who(served.at(-1)),3.6)) ops.aim(ops.who(served.at(-1)),'',
+      left.includes('cell3')?'Take the rice down to the last cell':'Finish the round','')
     else if(next) ops.aim(point(Math.sign(next.x)*2.6,next.d),left[0]==='cell3'?'Last cell':'Next cell',
       left.includes('cell3')?'Take the rice down to the last cell':'Finish the round',(left.length===1?'One bowl':left.length+' bowls')+' left in the bucket')
     else ops.aim(null,'','','')
+    if(left[0]==='cell4' && facts.white===1 && game.queue.length<2) ops.aim(point(Math.sign(next.x)*2.6,next.d),'Next cell','Slip the boy Min-jae’s white rice',ops.eyed?'The guard is watching your hands':'He has looked away')
     return !left.length && play(ops,'back',dt,[.8,[G('一〇四八番。来い。','One-oh-four-eight. This way.')]])
   }
 }
@@ -343,7 +428,7 @@ function collecting(ops){
     ops.send(a,[[-.4,20],[0,34],[0,37.6],[-.3,40],[-2.2,40],[desk.x+1.7,desk.d+.3]],2.7)
   }else if(facts.collect===2 && a.d>19 && !game.queue.length){
     facts.collect=3
-    if(by(ops,ops.who('cell3'),6)) ops.talk(table.alone())
+    if(by(ops,ops.who('cell3'),6)) ops.talk(table.alone()),facts.white=1
     else facts.collect=4
     ops.save()
   }

@@ -10,7 +10,7 @@ export const SKIN=4, TINTED=6, FACE=7, EYE=8, HAIR=9, PLAIN=10
 const LIMB=[0,0,0,0,5,0,0,1,2,1,2,3,4,3,4,3,4,3,4,3,4,3,4]
 const HEAD=5
 
-const point=new THREE.Vector3(),normal=new THREE.Vector3(),turn=new THREE.Matrix3(),place=new THREE.Matrix4()
+const point=new THREE.Vector3(),fist=new THREE.Vector3(),normal=new THREE.Vector3(),turn=new THREE.Matrix3(),place=new THREE.Matrix4()
 const plain={kind:TINTED,uv:[0,0]}
 
 class Merger{
@@ -58,7 +58,8 @@ class Merger{
       const i=list?list[c]:c
       if(known[i]<0){
         point.fromBufferAttribute(position,i)
-        if(curl) point.x+=curl.getX(i)*grip,point.y+=curl.getY(i)*grip,point.z+=curl.getZ(i)*grip
+        // The other end of the morph is a whole hand, not a difference.
+        if(curl) point.lerp(fist.fromBufferAttribute(curl,i),grip)
         const {kind,uv:[u,v],shade=1}=read?.(uv.getX(i),uv.getY(i))??plain
         known[i]=this.corner(point.applyMatrix4(place),normal.fromBufferAttribute(facing,i).applyMatrix3(turn).normalize(),
           u,v,kind,220,(color?.getX(i)??1)*shade,(color?.getY(i)??1)*shade,(color?.getZ(i)??1)*shade)
@@ -146,9 +147,9 @@ class Merger{
   }
 }
 
-// Of each size: the cut of the cloth and the grids, in metres, that the cloth
-// and the stiff parts are welded to. Welded cloth loses its fine folds.
-const SIZES=[[1,0,.011],[2,.021],[2,.047],[2,.085]]
+// The grid in metres that each size is welded to. In the largest only the stiff
+// parts are, because welded cloth loses its fine folds.
+const CUT=2, SIZES=[.011,.021,.047,.085]
 const people=new Map()
 
 export const isKnown=key=>people.has(key)
@@ -156,11 +157,15 @@ export const isKnown=key=>people.has(key)
 // Returns a function from size to geometry. Each is cut when first needed.
 export function flatPerson(key,outfit,parts){
   if(!people.has(key)){
-    const gear=new Merger(),cut=[]
+    const gear=new Merger(),cut=[],welded=[]
     for(const part of parts()) gear.part(part)
     people.set(key,size=>{
-      const [level,cell,fine]=SIZES[size]
-      return cut[size]??=(cell?gear.copy().cloth(outfit,level).weld(cell):gear.weld(fine).cloth(outfit,level)).geometry()
+      if(cut[size]) return cut[size]
+      if(!size) return cut[0]=gear.weld(SIZES[0]).cloth(outfit,CUT).geometry()
+      // A coarse size is cut from the next finer one, if there is one.
+      const from=welded[size-1]??welded[size-2]??(welded[0]??=gear.copy().cloth(outfit,CUT))
+      welded[size]=from.weld(SIZES[size])
+      return cut[size]=welded[size].geometry()
     })
   }
   return people.get(key)

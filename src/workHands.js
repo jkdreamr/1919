@@ -4,6 +4,7 @@ import {Batch,handShape,riceBowl,rig} from './cast.js'
 // What Jun-seo's hands do when they are not fighting: ladling, washing up,
 // laying grains, hauling a rope. `action` runs 0 to 1 while E is held.
 const smooth=THREE.MathUtils.smoothstep,{sin,cos,PI}=Math
+const offset=new THREE.Vector3()
 const wood=0x7a5636,dark=0x3d2b1f,hemp=0xb89b69
 
 const works={
@@ -87,6 +88,94 @@ const works={
       }
     }
   },
+  // Reach out, close on it, bring it in.
+  grab(root,material,left,right){
+    root.userData.pose=({action=0,time=0})=>{
+      const out=smooth(action,0,.24),shut=smooth(action,.2,.34),load=smooth(action,.36,.9)
+      const strain=shut*(1-load)*.0035*sin(time*39)
+      for(const [side,hand] of [[-1,left],[1,right]]){
+        const late=side<0?.03*sin(PI*out):0
+        hand.position.set(side*(.19-.06*shut)+strain,-.42+.22*out-late+.05*load,-.3-.27*out+.16*load+late)
+        hand.rotation.set(-.5+.18*out+.14*load,side*(.12-.3*shut),-side*(.2+.42*shut))
+        hand.userData.flex?.(.12+.8*shut)
+      }
+    }
+  },
+  // Flat palms and his weight behind them.
+  push(root,material,left,right){
+    root.userData.pose=({action=0,time=0})=>{
+      const out=smooth(action,0,.2),shove=smooth(action,.24,.95)
+      const strain=out*(1-shove)*.003*sin(time*37)
+      for(const [side,hand] of [[-1,left],[1,right]]){
+        hand.position.set(side*(.16+.02*(1-out))+strain,-.44+.25*out-side*.018,-.3-.14*out-.2*shove)
+        hand.rotation.set(-.2+1.12*out-.1*shove,-side*.2,-side*.12)
+        hand.userData.flex?.(.08)
+      }
+    }
+  },
+  // A ring of keys. The right hand finds the lock, the left holds the door still.
+  key(root,material,left,right){
+    const ring=new Batch(),iron=0x4b4a48
+    for(let i=0;i<14;i++){
+      const at=k=>[-.03+.026*sin(k*PI/7),-.035+.026*cos(k*PI/7),-.045]
+      ring.line(iron,at(i),at(i+1),.0024,.0024,6)
+    }
+    ring.line(iron,[-.032,-.012,-.05],[-.034,-.012,-.135],.0034,.003,7)
+    ring.box(iron,-.034,-.022,-.127,.004,.017,.013)
+    for(const [x,z] of [[-.05,.012],[-.02,.02],[-.008,-.006]]){
+      ring.line(iron,[-.032,-.06,-.045],[x,-.125,-.045+z],.0028,.0024,6)
+      ring.box(iron,x,-.12,-.052+z,.012,.012,.003)
+    }
+    ring.mesh(right,material,'Keys')
+    root.userData.pose=({action=0})=>{
+      const out=smooth(action,0,.26),turn=smooth(action,.42,.62)-.55*smooth(action,.64,.7)+.55*smooth(action,.74,.86)
+      right.position.set(.2-.09*out,-.4+.22*out,-.32-.17*out-.045*smooth(action,.28,.4))
+      right.rotation.set(-.3+.12*out,.12*out,.05-.85*turn)
+      left.position.set(-.21+.03*out,-.42+.27*out,-.34-.17*out)
+      left.rotation.set(-.3+.25*out,.25,1.05*out)
+      left.userData.flex?.(.2+.72*out)
+    }
+  },
+  // Two ends of a cord, over and under, then drawn tight.
+  tie(root,material,left,right){
+    const cord=new Batch()
+    for(let i=0;i<8;i++) cord.line(hemp,[-.012*i,.008*sin(i*1.3),-.05-.007*i],[-.012*i-.012,.008*sin(i*1.3+1.3),-.057-.007*i],.0052,.0052,7)
+    cord.mesh(right,material,'Right end')
+    const other=new Batch()
+    for(let i=0;i<8;i++) other.line(hemp,[.012*i,.008*cos(i*1.3),-.05-.007*i],[.012*i+.012,.008*cos(i*1.3+1.3),-.057-.007*i],.0052,.0052,7)
+    other.mesh(left,material,'Left end')
+    root.userData.pose=({action=0})=>{
+      const up=smooth(action,0,.14)*(1-smooth(action,.95,1)),turn=smooth(action,.1,.76)*PI*4,taut=smooth(action,.78,.9)
+      right.position.set(.085+.03*cos(turn)*(1-taut)+.055*taut,-.42+.24*up+.026*sin(turn)*(1-taut),-.38+.018*sin(turn*.5))
+      right.rotation.set(-.2+.12*sin(turn),.3,-.35-.25*cos(turn)*(1-taut))
+      left.position.set(-.085-.022*cos(turn+1.2)*(1-taut)-.055*taut,-.42+.235*up+.018*cos(turn)*(1-taut),-.385)
+      left.rotation.set(-.2-.1*cos(turn),-.3,.35+.2*sin(turn)*(1-taut))
+    }
+  },
+  // A pine branch for a broom.
+  sweep(root,material,left,right){
+    const pine=new Batch()
+    pine.line(dark,[0,0,.12],[0,-.03,-.5],.0125,.008,8)
+    for(let i=0;i<26;i++){
+      const along=-.24-.4*(i/26),s=i%2?1:-1,spread=.06+.13*sin(PI*Math.min(1,i/21))
+      pine.line(dark,[0,-.018,along+.05],[s*spread,-.04-.02*sin(i),along-.05],.0036,.002,5)
+      for(let k=0;k<7;k++){
+        const u=.3+k*.115,x=s*spread*u,z=along+.05-.1*u
+        for(const t of [-1,0,1]) pine.line([0x5f7f4c,0x779759,0x4e6b41][(i+k+t+3)%3],[x,-.03,z],[x+s*.03*t+.012*sin(k*2.3),-.03+.022*sin(i+k*1.7+t),z-.06],.0036,.0014,4)
+      }
+    }
+    const branch=pine.mesh(root,material,'Branch')
+    root.userData.pose=({action=0})=>{
+      const up=smooth(action,0,.12)*(1-smooth(action,.94,1)),swing=sin(action*PI*7)*up
+      branch.position.set(.03+.09*swing,-.5+.26*up,-.34)
+      branch.rotation.set(-.1-.05*Math.abs(swing),-.62*swing,0,'YXZ')
+      for(const [side,hand,along] of [[1,right,.05],[-1,left,-.13]]){
+        hand.position.copy(branch.position).add(offset.set(side*.012,.004,along).applyEuler(branch.rotation))
+        hand.rotation.set(-.15,-.62*swing-side*.25,-side*.95)
+        hand.userData.flex?.(.93)
+      }
+    }
+  },
   // A rope coming in hand over hand.
   haul(root,material,left,right){
     const rope=new Batch()
@@ -160,8 +249,8 @@ const works={
 export const isWork=kind=>Object.hasOwn(works,kind)
 export function workHands(kind){
   const {root,material}=rig(kind,true)
-  const pose=kind==='lay'||kind==='write'?'pinch':'grip'
-  const left=handShape(root,material,-1,kind==='write'?'open':pose),right=handShape(root,material,1,pose)
+  const pose=['lay','write','tie'].includes(kind)?'pinch':kind==='push'?'open':'grip'
+  const left=handShape(root,material,-1,kind==='write'?'open':pose),right=handShape(root,material,1,kind==='key'?'pinch':pose)
   works[kind](root,material,left,right)
   root.userData.pose({})
   return root

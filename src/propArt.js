@@ -140,7 +140,7 @@ export class PropArt {
     this.metal=new T.MeshPhongMaterial({vertexColors:true,specular:0x55504a,shininess:26})
     // Two lanterns can throw light at once. The rest only show their flame.
     this.lights=[0,1].map(()=>{
-      const light=new T.PointLight(0xffa85c,0,8.5,1.6)
+      const light=new T.PointLight(0xffa85c,0,8.5,1.25)
       scene.add(light)
       return light
     })
@@ -265,7 +265,8 @@ export class PropArt {
     const lit=(this.field.props??[]).filter(prop=>prop.kind==='flame' && distance(prop,p)<30)
     for(const [i,light] of this.lights.entries()){
       const a=held[i],lamp=this.lanterns[i],flame=lit[i-held.length]
-      light.intensity=(a?9:flame?6:0)*(.93+.07*Math.sin(t*9+i*2))
+      // Gentle up close, or the face of whoever holds it burns out.
+      light.intensity=(a?5.2:flame?4.9:0)*(.93+.07*Math.sin(t*9+i*2))
       if(a) light.position.copy(lamp.body.position).add(place.set(0,.32,0))
       else if(flame) light.position.set(flame.x,this.field.ground(flame)+(flame.y??0)+.27*(flame.scale??1)+.2,-flame.d)
     }

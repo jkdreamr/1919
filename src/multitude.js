@@ -21,8 +21,9 @@ const wardrobes=[
   {role:'man',seed:1073,look:'gat'},{role:'man',seed:1181,look:'coat'},
   {role:'woman',seed:1290},{role:'man',seed:1399}
 ]
-// Whose way of standing and moving each of them shares.
-const manner=[0,1,2,3,1,0,3,7,0,2,7,3]
+// Whose way of standing and moving each of them shares: five ways, or three
+// where acting them all out would hold up the start of the scene.
+const manyWays=[0,1,2,3,1,0,3,7,0,2,7,3],fewWays=[0,1,0,3,1,0,3,1,0,0,1,3]
 
 const approach=(value,goal,step)=>value+Math.max(-step,Math.min(step,goal-value))
 
@@ -248,22 +249,30 @@ export function multitude(field,art,trunks){
   for(const a of crowd.people) lots[a.kind]++
   // The nearest wearer of each outfit gets the full character rig.
   const stand={index:1,speed:0,length:0,run:0,forward:1,across:0,dx:0,dz:0,turn:0,spin:0,bank:0,sit:0}
+  const shared={parts:new Map()}
   const rigs=quality?wardrobes.map(({role,seed,look=''})=>{
-    const obj=actor(role,seed,look,tex.linen,tex.stain,{value:0},null)
+    const obj=actor(role,seed,look,tex.linen,tex.stain,{value:0},shared)
     actorLight(obj,{quality},1)
     obj.visible=false
     group.add(obj)
     return {obj,gait:{...stand}}
   }):[]
+  // How far each size of body reaches, and how many frames it holds a pose.
+  const reach=[[0,0,9],[0,6.5,16],[3,7.5,18],[9,18,34]][quality],hold=quality<2?[1,2,3,4]:quality<3?[1,1,3,4]:[1,1,2,3]
+  // Everybody keeps a row, so that people far off can hold a pose for a frame or two.
   const joints=jointTexture(capacity)
-  const manners={}
+  crowd.people.forEach((a,i)=>a.row=i)
+  let frame=0
+  const manners={},manner=quality<2?fewWays:manyWays
   const kinds=figures?wardrobes.map(({role,seed,look=''},i)=>{
-    const obj=distantActor(role,seed,look,tex.linen,tex.stain,{value:0}),{figure}=obj.userData
+    const obj=rigs[i]?.obj??distantActor(role,seed,look,tex.linen,tex.stain,{value:0}),{figure}=obj.userData
     if(manner[i]===i) manners[i]=new Acted(obj,field,i*3.1)
-    const [cloth,depth]=figure.many(joints)
+    const {levels,materials:[cloth,depth]}=obj.userData.many(joints)
     actorLight({traverse:visit=>visit({material:cloth})},{quality},1)
     const sizes=[0,1,2,3].map(size=>{
-      const {index,attributes}=figure.levels(size)
+      if(size<3 && !reach[size]) return null
+      const {index,attributes}=levels(size)
+      manners[manner[i]].wears(attributes)
       const shape=new T.BufferGeometry().setIndex(index)
       for(const [name,data] of Object.entries(attributes)) shape.setAttribute(name,data)
       const row=new T.InstancedBufferAttribute(new Float32Array(lots[i]),1).setUsage(T.DynamicDrawUsage)
@@ -282,6 +291,7 @@ export function multitude(field,art,trunks){
     })
     return {sizes,manner:manner[i],height:figure.body.scale.clone()}
   }):[]
+  const bodies=kinds.flatMap(({sizes})=>sizes.filter(Boolean))
   for(const kind of kinds) kind.scale=kind.height.clone().divide(kinds[kind.manner].height)
   const {flags,poles,flutter,time}=pennants(tex.flag,capacity)
   const shades=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
@@ -292,9 +302,7 @@ export function multitude(field,art,trunks){
   group.add(flags,poles,shades)
 
   const rigRange=[0,6,7,8.5][quality]
-  // How far each size of body reaches.
-  const reach=[[0,0,9],[0,6.5,16],[4.5,10,22],[9,18,34]][quality]
-  const body=new T.Object3D(),prop=new T.Object3D(),tint=new T.Color(),hand=new T.Vector3()
+  const whole=new T.Matrix4(),prop=new T.Object3D(),hand=new T.Vector3()
   let counts={}
   const raise=(x,y,z,yaw,pitch,roll,width,phase,gust,pole=true)=>{
     const i=flags.count++
@@ -302,7 +310,7 @@ export function multitude(field,art,trunks){
     prop.position.set(x,y,z)
     prop.scale.setScalar(1)
     prop.updateMatrix()
-    if(pole) poles.setMatrixAt(poles.count++,body.matrix.copy(prop.matrix).multiply(lift))
+    if(pole) poles.setMatrixAt(poles.count++,whole.copy(prop.matrix).multiply(lift))
     hand.set(0,.95-width/3,0).applyMatrix4(prop.matrix)
     prop.position.copy(hand)
     prop.scale.setScalar(width)
@@ -317,8 +325,9 @@ export function multitude(field,art,trunks){
     crowd.step(game,dt)
     time.value=t
     const {p}=game,sin=Math.sin(p.yaw),cos=Math.cos(p.yaw)
-    for(const {sizes} of kinds) for(const mesh of sizes) mesh.count=0
+    for(const mesh of bodies) mesh.count=0
     let people=0
+    frame++
     flags.count=poles.count=shades.count=0
     const nearest=wardrobes.map(()=>null)
     const seen=[]
@@ -339,18 +348,15 @@ export function multitude(field,art,trunks){
       const kind=kinds[a.kind]
       const rig=rigs[a.kind]?.wearer===a?rigs[a.kind]:null
       const z=-a.d,yaw=Math.PI-a.yaw
-      shades.setMatrixAt(shades.count,body.matrix.makeRotationX(-Math.PI/2).scale(hand.set(1.05,1.05,1)).setPosition(a.x,.02,z))
-      shades.count++
-      body.rotation.set(0,yaw,0)
-      body.position.set(a.x,0,z)
-      body.scale.setScalar(a.size)
-      if(!rig && kind) body.scale.multiply(kind.scale)
-      body.updateMatrix()
+      // Lying flat, all of the same size: only the place differs.
+      const under=shades.instanceMatrix.array,at=shades.count++*16
+      under[at]=1.05; under[at+5]=under[at+10]=0; under[at+6]=-1.05; under[at+9]=1; under[at+15]=1
+      under[at+12]=a.x; under[at+13]=.02; under[at+14]=z
       if(rig){
         const {obj,gait}=rig
-        obj.scale.copy(body.scale)
+        obj.scale.setScalar(a.size)
         obj.userData.level(Number(a.range>3))
-        obj.position.copy(body.position)
+        obj.position.set(a.x,0,z)
         obj.rotation.y=yaw
         gait.speed=a.walk*1.35
         gait.run=a.lean===1?1:0
@@ -361,13 +367,23 @@ export function multitude(field,art,trunks){
         obj.updateMatrixWorld(true)
         if(a.flag) obj.userData.flagHand.localToWorld(hand.set(0,-.31,0))
       }else if(kind){
-        const size=reach.findIndex(far=>a.range<far),mesh=kind.sizes[size<0?3:size]
-        const i=mesh.count++,row=people++,rows=joints.image.data
-        manners[kind.manner].write(rows,row,{...a,run:Number(a.lean>.6)},t+a.trait*9)
-        mesh.setMatrixAt(i,body.matrix)
-        mesh.setColorAt(i,tint.setScalar(a.shade))
-        mesh.geometry.attributes.row.setX(i,row)
-        if(a.flag) Acted.hand(rows,row,hand).applyMatrix4(body.matrix)
+        const size=a.range<reach[0]?0:a.range<reach[1]?1:a.range<reach[2]?2:3,mesh=kind.sizes[size]
+        const i=mesh.count++,{row}=a,rows=joints.image.data
+        const every=hold[size]
+        people++
+        a.run=Number(a.lean>.6)
+        if(a.drawn!==frame-1||(frame+row)%every===0) manners[kind.manner].write(rows,row,a,t+a.trait*9)
+        a.drawn=frame
+        // Everybody stands upright, so a turn and a size make up the matrix.
+        const out=mesh.instanceMatrix.array,to=i*16,{scale}=kind,s=Math.sin(yaw)*a.size,c=Math.cos(yaw)*a.size
+        out[to]=c*scale.x; out[to+2]=-s*scale.x
+        out[to+5]=a.size*scale.y
+        out[to+8]=s*scale.z; out[to+10]=c*scale.z
+        out[to+12]=a.x; out[to+14]=z; out[to+15]=1
+        const dye=mesh.instanceColor.array
+        dye[i*3]=dye[i*3+1]=dye[i*3+2]=a.shade
+        mesh.geometry.attributes.row.array[i]=row
+        if(a.flag) Acted.hand(rows,row,hand).applyMatrix4(whole.fromArray(out,to))
       }
       if(a.flag){
         const {x,y}=hand
@@ -383,6 +399,7 @@ export function multitude(field,art,trunks){
     for(const rig of rigs) counts.rigs+=Number(rig.obj.visible)
     if(people) joints.needsUpdate=true
     for(const {sizes} of kinds) sizes.forEach((mesh,size)=>{
+      if(!mesh) return
       mesh.visible=mesh.count>0
       counts.sizes[size]+=mesh.count
       counts.triangles+=mesh.count*mesh.geometry.index.count/3

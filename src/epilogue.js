@@ -490,7 +490,7 @@ const beats={
       if(!idle(ops)) return false
       if(!facts.counted){
         ops.aim(street.tally,'','Look at the wall','')
-        if(ops.offer('count',street.tally,'Count the marks',{reach:2.2,height:1.1,front:.2})){
+        if(ops.offer('count',street.tally,'Count the marks',{reach:2.2,height:.55,front:.2})){
           facts.counted=1
           ops.talk([J('…서른.','…Thirty.'),F('은지가 그은 건 서른하나였다.','Eun-ji made thirty-one.'),F('감옥에서 와 보니 하나가 없어.','I came home from prison and one was gone.'),
             F('그래서 네가 살아 있는 줄 알았다.','That’s how I knew you were alive.'),F('벽 새로 바를 때마다 다시 그었지. 서른 개로.','Every time I plastered, I drew them again. Thirty.')])
@@ -500,7 +500,7 @@ const beats={
       }
       if(!facts.rubbed){
         ops.aim(street.tally,'','Rub one out','')
-        if(ops.offer('rub',street.tally,'Rub one out',{reach:2.2,height:1.1,front:.2,time:.8,hands:'lay'})){
+        if(ops.offer('rub',street.tally,'Rub one out',{reach:2.2,height:.55,front:.2,time:.8,hands:'lay',kneel:.3})){
           facts.rubbed=1
           game.emit('cloth',street.tally)
           ops.field.marks?.(1)

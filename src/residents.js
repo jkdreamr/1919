@@ -102,9 +102,12 @@ export function storyRoutines(game){
   if(game.index===2){
     for(let i=0;i<7;i++){
       const a=t['cell'+i],side=i%2?1:-1
-      a.cellD=a.d
+      if(a.freed) continue
+      // Paced from the middle of his own cell. Paced from where a save happened
+      // to catch him, he would walk through a wall a little further every time.
+      const d=a.cellD=i*5
       const pace=a.wound?.36:.6+i*.04
-      route(a,pace,[[a.x,a.d,a.yaw,2.4],[a.x,a.d+side*1.26,a.yaw,1.7],[a.x,a.d-side*.47,a.yaw,1.3]])
+      route(a,pace,[[a.x,d,a.yaw,2.4],[a.x,d+side*1.26,a.yaw,1.7],[a.x,d-side*.47,a.yaw,1.3]])
     }
   }
   if(game.index===4){
@@ -471,8 +474,9 @@ function streetLife(game,people){
 
 export function neighborhood(game,dt){
   const {field,p}=game
-  // Nobody hoes a field in the dark.
-  if(!field.districts || game.ops?.facts.night>.4 || game.ops?.facts.hour==='dawn') return []
+  // Nobody hoes a field in the dark, and after curfew nobody walks home.
+  const {night,hour}=game.ops?.facts??{}
+  if(!field.districts || night>.4 || hour==='night' || hour==='dawn') return []
   const i=Math.round(p.x/spacing),j=Math.round((p.d-32)/spacing)
   const local=[]
   for(let dx=-1;dx<=1;dx++) for(let dd=-1;dd<=1;dd++){

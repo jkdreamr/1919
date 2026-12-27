@@ -49,7 +49,9 @@ function listen(game,a){
       m.wing=mate
       nearest=gap
     }
-    if(a.side>0 && gap<9 && (mate.hp<50 || mate.stun>0 || mate.mind?.pressure>.7)) m.support=mate
+    // Somebody who is being shot at. A man who sits bandaged behind a wall
+    // doesn't need the whole squad round him.
+    if(a.side>0 && gap<9 && !mate.spent && (mate.stun>0 || mate.mind?.pressure>(mate.hp<50?.25:.7))) m.support=mate
     const report=mate.mind?.report
     if(!report || clock-report.t>1.8 || clock-report.t<.2 || report.t<=(call?.t??m.heardAt)) continue
     const range=m.skill.voice+(mate.mind.rank==='officer'?5:0)

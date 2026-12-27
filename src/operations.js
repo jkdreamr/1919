@@ -11,6 +11,7 @@ import {Household} from './households.js'
 import {manners} from './manners.js'
 import {Lesson} from './lesson.js'
 import {OxCart} from './oxcart.js'
+import {workFor} from './handWork.js'
 
 // How to write a chapter that isn't a list of waves.
 //
@@ -37,6 +38,11 @@ const extras=['key','unit','calm','post','round','leg','path','pace','hidden','r
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
   'guide','still','beside','leaving','pose','holding','eating','onCart','strain','afraid','glad','dummy','staged','chasing','elder','lift','small','name','partnerKey','far','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
 const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
+// Down behind something, or up again.
+const stoop=({duck=0},low,dt)=>{
+  const now=duck+(Number(low)-duck)*(1-Math.exp(-dt*6))
+  return low || now>.005?now:0
+}
 
 export class Operations {
   constructor(game,plan,saved){
@@ -255,7 +261,7 @@ export class Operations {
     const near=Math.max(0,1-.75/Math.max(gap,.76))
     const edge=point(p.x+(at.x-p.x)*near,p.d+(at.d-p.d)*near)
     if(!field.visible(p,edge,p.y-.3,height)) return false
-    this.candidates.push({id,at,label,time,why,pull,until,hands,kneel,cost:cost+gap*(1.6-facing)})
+    this.candidates.push({id,at,label,time,why,pull,until,hands:hands??(time?workFor(label):undefined),kneel,cost:cost+gap*(1.6-facing)})
     return false
   }
   // How straight the player is looking at something y metres off the ground.
@@ -429,6 +435,8 @@ export class Operations {
   }
   stride(a,dt){
     if(a.stun>0) return true
+    // Up from behind a wall first.
+    if(a.side===0 && a.duck && !a.duckUntil) a.duck=stoop(a,false,dt)
     const goal=a.path[0]
     const last=a.path.length===1
     const gap=distance(a,goal)
@@ -512,6 +520,7 @@ export class Operations {
       return
     }
     a.seated=!!still.seated
+    if(still.low || a.duck && !a.duckUntil) a.duck=stoop(a,!!still.low,dt)
     // Name a person instead of handing them over: they move, and saves stay small.
     const at=still.face==='player'?this.p:typeof still.face==='string'?this.who(still.face):still.face
     const yaw=at?bearing(a,at):still.yaw??a.yaw

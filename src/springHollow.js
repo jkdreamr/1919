@@ -209,7 +209,7 @@ const wake={
     Object.assign(ops.who('lee'),point(-1.3,-128.4))
     // What stands on the ridge, and what they have come to do about it.
     ops.talk([D('열한 집이다. 다 잔다.','Eleven houses. All asleep.'),J('종을 치면 한 번에 깨는데요.','One bell would wake them all.'),
-      D('저기도 깨지. …능선 봐.','It would wake them too. …Look up at the ridge.')])
+      D('저기도 깨지. …능선 봐.','And the soldiers. …Look up at the ridge.')])
   },
   resume(ops){
     sling(ops)
@@ -315,7 +315,7 @@ function potter(ops,dt){
     return
   }
   // He wakes up at the top of his voice, unless somebody stops him.
-  ops.aim(a,'The potter',facts.hushed?'Show him what’s coming':'Hush him','')
+  ops.aim(a,'The potter',facts.hushed?'Point him at the lanterns on the ridge':'Hush him','')
   if(!facts.hushed){
     if(ops.offer('hush',a,'Finger to your lips',{reach:3.4,front:.2,height:1.3})){
       facts.hushed=1
@@ -378,7 +378,7 @@ function weds(ops,dt){
   }
   if(facts.wedLamp===1){
     const lit=ops.elapsed('lamp',dt)
-    ops.aim(front(hollow.wedWindow),'Their window','They’ve lit a lamp','')
+    ops.aim(front(hollow.wedWindow),'Their window','Get that lamp put out','It shows from the ridge')
     if(ops.offer('dark',hollow.wedWindow,'Rap on the window',{reach:3,front:.1,height:1.4})){
       facts.wedLamp=2
       ops.knuckle=ops.clock
@@ -404,7 +404,7 @@ function weds(ops,dt){
     return
   }
   // Both jackets are on inside out. There is nothing to say about it.
-  ops.aim(facts.clock?null:groom,'The newly-weds','Don’t mention the jackets','')
+  ops.aim(facts.clock?null:groom,'The newly-weds',facts.clock?'':'See them off','Don’t mention the jackets')
   if(facts.wedOut===1){
     if(!play(ops,'jackets',dt,[1.7,[J('…저쪽 감나무 밑으로 가세요.','…If you’d wait under the persimmon tree.'),U('이거 하나만 들고 갈게요.','We’re only taking the one thing.')]])) return
     facts.wedOut=2
@@ -419,7 +419,7 @@ function weds(ops,dt){
     }
     if(linger<9 && near(ops,groom,6)) return
   }else if(facts.clock==='seen'){
-    ops.aim(groom,'The clock','It strikes in ten minutes','')
+    ops.aim(groom,'The clock','Stop the clock, or have them leave it','It strikes in ten minutes')
     if(ops.offer('pendulum',groom,'Hold the pendulum still',{time:1.5,reach:2.6,height:1,hands:'fence'})){
       facts.clock='held'
       ops.talk([R('첫날밤부터 한 번도 안 멈췄는데.','It hasn’t stopped once since the wedding.'),J('이따 다시 가게 하세요.','You can start it again later.')])
@@ -468,7 +468,7 @@ const doors={
       }
     }
     if(!facts.mother) return false
-    ops.aim(hollow.rope,'Last house','One more on Dong-wook’s side',facts.heardOld && !facts.farmer?'The old man hasn’t moved':'')
+    ops.aim(hollow.rope,'Last house','Go to the last house, across the lane',facts.heardOld && !facts.farmer?'The old man hasn’t moved':'')
     return near(ops,hollow.rope,3.4) && quiet(ops) && facts.ongran
   }
 }
@@ -476,7 +476,7 @@ const doors={
 function dol(ops,dt){
   const {facts,game}=ops,a=ops.who('dol'),door=hollow.dolDoor
   if(facts.dolOut) return
-  ops.aim(front(facts.dolAsks?hollow.pane:door),'Next door','Somebody small is up','')
+  ops.aim(front(facts.dolAsks?hollow.pane:door),'Next door',facts.dolAsks?'Talk to him through the paper':'Knock next door','Somebody small is up')
   if(!facts.dolAsks){
     const n=knock(ops,door,'dol',3)
     if(n===1) ops.talk([B('누구세요.','Who is it?'),J('준서라고 해. 나와야 돼.','My name’s Jun-seo. You have to come out.'),

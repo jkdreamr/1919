@@ -58,7 +58,7 @@ const foot=[
       J('그 말 하면 도로 건네줄 거야.','Thank me and I’ll take you back across the river.'),N('…이 자식 봐라.','…Listen to him.')])
   },
   hush('after',.8),
-  ops=>ops.tell('brother',ops.facts.caught?[D('…사발 하나였어. 그거 하나 때문에.','…It was one thing. All that, because we missed one thing.'),S('다음엔 하나도 안 남기면 되네.','Next time we leave nothing out.')]:
+  ops=>ops.tell('brother',ops.facts.caught?[D('…하나였어. 그거 하나 때문에.','…It was one thing. All that, because we missed one thing.'),S('다음엔 하나도 안 남기면 되네.','Next time we leave nothing out.')]:
     [D('처남, 연기 좋던데.','Good acting, brother-in-law.'),J('연기 아니었어.','I wasn’t acting.')]),
   ops=>ops.tell('porridge',ops.facts.taken?[S('이 집 주인 이름을 아나?','The man who lived here. Do you know his name?'),N('…못 물어봤어요.','…I never asked.'),
     S('버들골에 가서 묻지. 이름은 있어야 하네.','We’ll ask at Willow Hollow. He has to have a name.')]:
@@ -505,7 +505,7 @@ const calling=[
         ops.game.deeds.add('toldOkbun')
         ops.once('told',ops.game.deeds.has('printerLeft')?[J('봤어요. 담 밑에서… 못 데리고 나왔어요.','I saw him. At the wall. I didn’t get him out.'),J('옥분 씨한테 뭐라고 전하려다가, 됐다고 했어요.','He started to give me a message for you. Then he said never mind.'),
           O('…됐다고요.','…Never mind.'),O('…우리 아버지 맞네요. 평생 ‘됐다’예요.','…That’s him. His whole life it’s been “never mind”.')]:
-          [J('봤어요. 문을 못 열었어요.','I saw him. I couldn’t get his door open.'),J('손을 다쳤어요. 활자는 다 외운다고 했고요.','His hands are hurt. He said he still knows all the type by heart.'),O('…골랐겠죠. 남한테 안 맡겨요.','…He would. He never let anyone else pick the letters.')])
+          [J('봤어요. 문을 못 열었어요.','I saw him. I couldn’t get his door open.'),J('손을 다쳤어요. 활자는 다 외운다고 했고요.','His hands are hurt. He said he still knows all the type by heart.'),O('…외우겠죠. 남한테 안 맡겼으니까.','…He would. He never let anyone else pick the letters.')])
       }
     }
     if(!near(ops,yard.gate,2.6)) return false

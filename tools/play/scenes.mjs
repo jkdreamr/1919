@@ -240,6 +240,17 @@ Object.assign(scenes,{
   troop:lineup(soldiers,[[0,-3.6,1.6,0,1.4,1],[1.5,-13,1.6,0,1.6,1.1]]),
   faces:portraits(villagers.slice(0,3).concat(villagers.slice(5,8))),
   warriors:portraits(soldiers),
+  // Everybody the market knows by name, from the front and then from the side,
+  // at 1.2, 3 and 8 m. Best with --part=1, in plain daylight.
+  row:{width:1280,height:720,async setup({game}){
+    const {add}=await company(game)
+    const cast=[['mother',{}],['woman',{seed:118,elder:true}],['woman',{seed:64}],['woman',{seed:191}],['woman',{seed:205,elder:true}],['sister',{}],
+      ['woman',{seed:52,activity:'printer'}],['woman',{seed:311}],['man',{seed:417}],['father',{bare:true}],['friend',{}],['man',{seed:204}]]
+    const all=cast.map(([role,props],i)=>add(role,(i-5.5)*.62,0,Math.PI,{side:0,hp:100,fixed:true,...props}))
+    const {x,d}=at
+    return {cameras:[...[-2.5,0,2.5].map(k=>[x+k,d-1.2,1.5,x+k,d,1.42]),[x-1.6,d-3,1.55,x-1.6,d,1.3],[x+1.6,d-3,1.55,x+1.6,d,1.3],[x,d-8,1.6,x,d,1.2]],times:[1.4,2.2],
+      tick(dt,clock){all.forEach((a,i)=>{a.yaw=clock<1.5?Math.PI:Math.PI+(i%2?1.15:-1.15)})}}
+  }},
   // One of each: man, woman, child, soldier, fighter at 1.2, 3 and 10 m.
   five:{width:1280,height:720,async setup({game}){
     const {add}=await company(game)
@@ -279,6 +290,24 @@ Object.assign(scenes,{
       scare(add(role,s,far-1.2,role==='child'?0:Math.PI,{side:0,seed}),true)
     return {people:runs,cameras:[[x,d-3,1.6,x,d+1,.6],[x-1,d-1.4,1.2,x-1,d+.8,.5],[x+1.4,d-1.2,1.2,x+1.4,d+.8,.5]],times:[1.2,3.4],
       tick(dt){runs.forEach((a,i)=>walk(a,-.4,-[3.6,3.2,3.4][i]*.35,dt))}}
+  }},
+  // Shot two, eight and twenty seconds ago.
+  pools:{width:1280,height:720,async setup({game,view}){
+    const {add}=await company(game)
+    const {x,d}=at
+    const laid=[['enemy',3,-1.9,-1,2],['man',5231,0,0,8],['ally',12,1.9,0,20]].map(([role,seed,s,side,age])=>({a:add(role,s,1.2,Math.PI*.8,{side,seed,hp:0,down:1,marked:true}),age}))
+    let shed
+    const round=v=>+v.toFixed(2)
+    return {report:()=>view.marks.map(m=>({x:round(m.x-x),d:round(m.d-d),age:round(m.age),waits:!!m.fallen,down:laid.map(({a})=>view.actors.get(a)?.down)})),
+      people:[],cameras:[[x-1.2,d-.3,1.6,x-1,d+2,.1],[x+1.2,d-.3,1.6,x+1,d+2,.1],[x,d+2.2,2.6,x,d+2.5,0]],times:[2.5],
+      tick(){
+        if(shed) return
+        shed=true
+        for(const {a,age} of laid){
+          view.stain(a,1.18,undefined,a,true)
+          view.marks.at(-1).age=age
+        }
+      }}
   }},
   // The same people drawn close and from afar, side by side, and in a crowd
   // at the distances where the lighter body takes over.

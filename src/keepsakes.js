@@ -39,6 +39,7 @@ function decals(art,map,places){
   mesh.userData.localTexture=true
   mesh.receiveShadow=true
   art.scene.add(mesh)
+  return mesh
 }
 function writer(art){
   const put=(...args)=>art.shape(...args)
@@ -227,7 +228,7 @@ function firstLetters(art,burnt){
       }
     }
   })
-  decal(art,map,x,y,d,1.12,.28,Math.PI)
+  decal(art,map,x,y,d,1.12,.28,Math.PI).name='firstLetters'
 }
 
 function hoppingSquares(art,burnt){

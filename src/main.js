@@ -748,7 +748,13 @@ function hudLabel(node,value){
 // Whoever in the squad the player is looking at, close enough to know him.
 function facedFriend(){
   const {p}=game
-  return game.people.find(a=>a.side>0 && a.hp && !a.hidden && !a.down && nameOf(game,a).en && distance(a,p)>1.6 && distance(a,p)<9 && Math.abs(Math.sin(bearing(p,a)-p.yaw))*distance(a,p)<.4 && Math.cos(bearing(p,a)-p.yaw)>0)
+  let first=null,range=9
+  // The nearest face in front of him is the one a name would be read on.
+  for(const a of game.people){
+    const far=distance(a,p),turn=bearing(p,a)-p.yaw
+    if(far<range && a.hp && !a.hidden && Math.cos(turn)>0 && Math.abs(Math.sin(turn))*far<.4) first=a,range=far
+  }
+  return range>1.6 && first?.side>0 && !first.down && nameOf(game,first).en?first:null
 }
 function showBearers(){
   const guides=$('guides')
@@ -775,8 +781,9 @@ function showBearers(){
     marker.hidden=!!bearer.shelter || said || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95 || bearer===looked && pos.y>.46
     if(marker.hidden) continue
     marker.style.left=(50+pos.x*50)+'%'
-    // Below the line of help, wherever his head is.
-    marker.style.top=clamp(50-pos.y*50,$('race').hidden?27:31,88)+'%'
+    // Below the line of help and the gold marker, wherever his head is. Those
+    // two don't shrink with a small window.
+    marker.style.top='max('+clamp(50-pos.y*50,$('race').hidden?27:31,88)+'%,11rem)'
   }
   if(!game.marching) return ''
   if(guided===game.bearers.length) return 'All three marchers turned back'
@@ -933,7 +940,7 @@ function hud(dt){
       if(series && split.early) hint+=' · −'+fastBonus+' s'
     }
   }
-  if(game.index===2 && game.fighting){
+  if(game.index===2 && game.fighting && !game.ops){
     if(game.inShadow) hint=game.shadowRecovery<1?'Muzzle flash · Position exposed':'In shadow · Gunfire gives you away'
     else hint=game.brokenLamps.size?'Move under a broken lamp to spoil distant aim':'Shoot a lamp to put part of the corridor in shadow'
   }
@@ -1030,7 +1037,7 @@ function hud(dt){
       const pos=markerPosition.set(target.x,game.field.ground(target)+2.4,-target.d).project(view.camera)
       marker.style.left=clamp(50+pos.x*50,13,87)+'%'
       // Never across the line of help at the top.
-      marker.style.top=clamp(50-pos.y*50,hint?31:26,39)+'%'
+      marker.style.top=clamp(50-pos.y*50,hint?34:26,39)+'%'
       marker.dataset.label=label+' · '+Math.max(1,Math.round(distance(p,target)))+' m'
       // Close enough to look them in the face. Get out of the way.
       if(distance(p,target)<3.2 && Math.abs(angle)<.7) marker.hidden=true
@@ -1092,7 +1099,12 @@ function hud(dt){
     action=aim?'Release right mouse to duck':'Right mouse  ·  Aim over cover'
     if(!aim && game.exposedAtCover) action='Exposed  ·  Right mouse to peek'
   }
-  if(!action && !waiting && !game.reload && !p.jump && !p.slide && p.crouch<.1 && game.vaultLanding(p.yaw)) action='Space  ·  Vault'
+  if(!action && !waiting && !game.reload && !p.jump && !p.slide && p.crouch<.1){
+    // Nobody is told to climb away from the work in front of him, nor to climb
+    // the bed he is sitting beside. In a quiet scene he has to walk up to it.
+    const landing=(game.fighting || !game.ops || keys.has('KeyW')) && game.vaultLanding(p.yaw),work=game.ops?.goal
+    if(landing && !(work && distance(p,work)<3.3 && distance(landing,work)>distance(p,work)-.6)) action='Space  ·  Vault'
+  }
   if(game.choosing) action='Send the courier\n[1]  Find Father        [2]  Tell Min-jae’s mother'
   $('action').classList.toggle('choice',!!game.choosing)
   const actionNode=$('action')

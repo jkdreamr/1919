@@ -147,8 +147,7 @@ export const hollowPhases=[
       const {step,bills:up}=g.now
       if(step==='greet') g.mark(g.tags.grandmother,'Tell the old woman what is coming')
       else if(step==='bowls') g.mark(bowls,'Wrap her bowls so they survive the pass','There are ten. She has counted')
-      else if(step==='days') g.mark(g.tags.grandmother,'')
-      else if(step==='pot') g.mark(pot,'Take the pot, so nobody else can use it',g.now.did.includes('tear') && up.some(Boolean)?'Handbills still on the walls: '+up.filter(Boolean).length:'')
+      else if(step==='pot') g.mark(pot,g.queue.length>1?'Clear out the hollow':'Take the pot, so nobody else can use it',g.now.did.includes('tear') && up.some(Boolean)?'Handbills still on the walls: '+up.filter(Boolean).length:'')
       else if(step==='carry') g.markPath('Carry the pot up the lane with Dong-wook','He has the other handle')
       else if(step==='lash') g.mark(g.tags.sunDal??pack,'Lash the pot to Sun-dal’s frame')
       else g.mark(point(-7.4,81.6),'See them off before dark')
@@ -163,7 +162,7 @@ export const hollowPhases=[
       const bill=bills.findIndex((at,i)=>up[i] && g.at(at,2.2))
       if(bill>=0 && step!=='carry' && step!=='lash') return {title:'Tear the handbill down',bill}
       if(step==='bowls' && g.at(bowls,2.3)) return {title:'Wrap the bowls in straw',time:3,wrapped:true}
-      if(step==='pot' && g.at(pot,2.3) && !g.queue.length) return {title:'Take one handle',lifted:true}
+      if(step==='pot' && g.at(pot,2.3) && g.queue.length<2) return {title:'Take one handle',lifted:true}
       if(step==='lash' && g.at(g.tags.sunDal??pack,2.6)) return {title:'Lash it down',time:1.7,lash:true}
     },
     use(g,{bill,wrapped,lifted,lash}){
@@ -173,8 +172,13 @@ export const hollowPhases=[
         g.emit('paper')
         if(!now.bills.some(Boolean)) g.deeds.add('billsDown')
       }else if(wrapped){
+        // The rest of the argument goes on over her head while he clears the walls.
         g.once('wrapped')
-        g.step('days')
+        g.once('news')
+        g.once('tear')
+        g.talk('list','days','pot')
+        g.step('pot')
+        g.checkpoint()
       }
       else if(lifted){
         Object.assign(now,{pair:'lee',empty:true,pace:.66})
@@ -206,15 +210,11 @@ export const hollowPhases=[
           g.step('bowls')
         }
       }else if(now.step==='bowls'){
-        if(g.hold && g.once('list')) g.talk('list')
+        if(g.hold && g.once('news')) g.talk('early','tear')
       }else if(now.step==='days'){
-        if(g.once('list')) g.talk('list')
-        if(g.queue.length) return
-        if(g.once('early')) return g.talk('early','days','pot')
+        // Where older saves stood and listened.
+        g.once('tear')
         g.step('pot')
-        g.checkpoint()
-      }else if(now.step==='pot'){
-        if(!g.queue.length && g.once('tear')) g.talk('tear')
       }else if(now.step==='carry'){
         // She walks up the lane behind them. The boy runs ahead of her.
         now.march.who.grandmother??=[-3.4,1.6]
@@ -256,7 +256,7 @@ export const hollowPhases=[
       const {step,fed}=g.now
       if(step==='walk') g.markPath('Walk backwards into the pines',g.now.wrong>.5?'Your toes point at the hill. Turn your back to the pines':'Prints that come out of the pines, not prints that go in',9)
       else if(step==='share') g.mark(g.tags[closest(g,hungry(g))]??g.p,'Share out the cold millet',fed.length?'':'Walk round the circle')
-      else if(step==='boy') g.mark(g.tags.dol,'The boy is shivering')
+      else if(step==='boy') g.mark(g.tags.dol,'Do up Dol’s jacket. He’s shivering')
       else if(step==='sign') g.mark(scratch,'','He has scratched a shop sign in the dirt')
       else g.mark(g.tags.lee,step==='sit'?'Sit with Dong-wook a while':'')
     },
@@ -322,7 +322,8 @@ export const hollowPhases=[
           halt(g)
           for(const a of g.people) a.heel=false
           now.pace=null
-          now.light='night'
+          // Dark enough to miss a fire, light enough to see who isn't eating.
+          now.light='nightfall'
           const seats={lee:[-28.8,83.9],haeSu:[-26.4,82.6],giTae:[-24.9,84.4],chilBok:[-25,86.2],sunDal:[-27.2,88],mentor:[-29.4,86.8],lookout:[-23.4,81.4],...guestSeat}
           for(const [tag,[x,d]] of Object.entries(seats)) if(tags[tag]) g.put(tags[tag],x,d,{seated:!['lookout','mentor'].includes(tag)})
           for(const [tag] of packing) if(tags[tag]) g.remove(tags[tag])
@@ -405,7 +406,7 @@ export const hollowPhases=[
         const waiting=!g.now.heardOut && !loud && !near
         g.mark(near || !waiting?grandmother:edge,'Find Dol’s grandmother before the patrol does',loud?'They know you’re here':g.wary>.35?'Get down. Keep still':
           g.clock>g.now.heardOut+2 && g.clock<g.now.heardOut+asks?'They’re all looking at the officer. Cross behind them':waiting && g.at(edge,5)?'Lanterns between you and the pipe. Wait for your moment':'Listen for her pipe. Three knocks')
-      }else if(step==='talk' || step==='rise') g.mark(grandmother,step==='talk'?'Asking won’t get her to move':'',step==='talk'?'Her bowls, or your back':'')
+      }else if(step==='talk' || step==='rise') g.mark(grandmother,step==='talk'?'Get her to come with you':'',step==='talk'?'Pick up her bowls, or offer her your back':'')
       else g.markPath('Walk her up to the others',loud?'':'Slowly. There are lanterns behind you',14)
     },
     action(g){

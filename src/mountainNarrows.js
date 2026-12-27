@@ -137,7 +137,7 @@ export const narrowsPhases=[
       const {step,climb:part,pinned,ropes:left}=g.now
       const far=part>.8?'She’s nearly at the top':part>.45?'She’s halfway up':'She has the whole hill still to climb'
       if(step==='wait') return g.mark(pegs,'Keep still. Let them come','If you fire, it’s a battle')
-      if(step==='call') return g.mark(point(-1.2,97.8),'Nobody answers him',far)
+      if(step==='call') return g.mark(point(-1.2,97.8),'Keep still. Nobody answers him',far)
       if(step==='advance'){
         const rope=ropes.find(rope=>rope.id===left[0])
         return g.mark(rope?rope.stone:point(0,112),rope?'Pull when the first man passes the white stone':'No more ropes. Hold them off if they see you',far)
@@ -148,7 +148,8 @@ export const narrowsPhases=[
     },
     action(g){
       const {step,ropes:left}=g.now
-      if(!left.length || !['wait','call','advance','back'].includes(step) || !g.at(pegs,2.8)) return
+      // The line at the top tells him to wait until they come. So does this.
+      if(!left.length || step!=='advance' || !g.at(pegs,2.8)) return
       return {title:ropes.find(rope=>rope.id===left[0]).title,pull:left[0]}
     },
     use(g,{pull}){
@@ -366,7 +367,7 @@ export const narrowsPhases=[
     },
     describe(g){
       const {step}=g.now
-      if(step==='choose') g.mark(g.tags.giTae,'One roll of bandage is left','Gi-tae’s leg, or Sun-dal’s arm')
+      if(step==='choose') g.mark(g.tags.giTae,'Bandage Gi-tae’s leg or Sun-dal’s arm','There’s only one roll left')
       else if(step==='eyes') g.mark(g.tags.chilBok,'Cover Chil-bok’s eyes')
       else g.mark(g.tags.mentor,step==='book'?this.home(g)?'Put Hae-su in the book':'Write down who isn’t here':'')
     },

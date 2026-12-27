@@ -12,6 +12,7 @@ import {chest} from './company.js'
 import {campBeat,campActing} from './acting.js'
 import {build,alarmBell,sidearm} from './world.js'
 import {packetHook} from './prisonYard.js'
+import {PrisonFire} from './prisonNight.js'
 import {PropArt,lightLamps} from './propArt.js'
 import {Season} from './season.js'
 import {actor,distantActor,hands,keepsake,flagCloth,droppedPistol,uploadCastTextures} from './cast.js'
@@ -453,7 +454,7 @@ export class View {
     this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality,barricades)
     this.field=build(index,this.art,barricades)
     climate.rain=null
-    this.valley=this.field.elevation && barricades!=='bivouac' && !this.field.town?new MountainStage(this):null
+    this.valley=this.field.elevation && barricades!=='bivouac' && !this.field.town && !this.field.settlement?new MountainStage(this):null
     this.nextPlume=this.nextBreath=0
     this.art.finish()
     this.bell=index===4 && !elsewhere.includes(barricades)?warningBell(this.scene,this.tex):null
@@ -476,6 +477,7 @@ export class View {
       this.packet.rotation.z=.06
       this.scene.add(this.packet)
     }else this.sidearm=this.packet=null
+    this.prisonFire=index===2?new PrisonFire(this.scene,this.art):null
     this.pouch=this.pouchGlow=this.bury=null
     if(index===3){
       this.pouch=keepsake()
@@ -542,7 +544,16 @@ export class View {
     // Batch ground marks and airborne droplets separately so a volley costs
     // two draw calls even when every particle slot is occupied.
     const stainMaterial={map:this.tex.stain,transparent:true,depthWrite:false}
-    const ground=new T.MeshPhongMaterial({...stainMaterial,specular:0x241516,shininess:34,opacity:.9})
+    const ground=new T.MeshPhongMaterial({...stainMaterial,specular:0x1a0c0b,shininess:34,opacity:.9})
+    // Where it lies thin the snow shines through, and it is red. Deep, it is nearly black.
+    ground.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float soaked=texture2D(map,vMapUv,3.3).a;
+        diffuseColor.a=max(diffuseColor.a,.75*soaked);
+        diffuseColor.rgb=vColor.rgb*(1.+2.5*(1.-smoothstep(.2,.75,soaked)));
+      `)
+    }
     this.pools=new T.InstancedMesh(new T.PlaneGeometry(.94,.7),ground,80)
     this.markColor=new T.Color()
     this.pools.setColorAt(0,this.markColor)
@@ -766,7 +777,8 @@ export class View {
     }
     const puff=this.puff
     const rng=this.fxRandom
-    if(name==='fall') this.stain(a,a.impact?1.18:1,undefined,a.impact?a:null,true)
+    // Nobody bleeds from being thrown off an ox or pulled down from behind.
+    if(name==='fall' && a!==this.player && !a.quietly) this.stain(a,a.impact?1.18:1,undefined,a.hp===0&&this.actors.has(a)?a:null,true)
     if(name==='hurt') this.shake=.11
     // Scripted allies can also receive an impact at their jacket without
     // a scenery material. Keep the cloth response at the contact height.
@@ -936,8 +948,11 @@ export class View {
         if(!entry?.obj.visible || entry.down<1) continue
         const wound=entry.obj.userData.woundPoint?.()
         if(wound){
-          mark.x=wound.x
-          mark.d=-wound.z
+          // It runs out from under one side of the body.
+          const along=wound.x-entry.x,up=-wound.z-entry.d,length=Math.hypot(along,up)||1
+          const side=(mark.fallen.seed&1?.2:-.2)/length
+          mark.x=wound.x+up*side
+          mark.d=-wound.z-along*side
         }
         mark.fallen=null
       }
@@ -951,7 +966,7 @@ export class View {
       pose.scale.set(scale,scale*mark.width,1)
       pose.updateMatrix()
       this.pools.setMatrixAt(count,pose.matrix)
-      this.pools.setColorAt(count++,this.markColor.setRGB(.062-.038*dry,.0022,.002))
+      this.pools.setColorAt(count++,this.markColor.setRGB(.07-.026*dry,.0022,.002))
     }
     this.pools.count=count
     if(count){
@@ -1007,7 +1022,7 @@ export class View {
     const entry={obj,shade,flag,distant,dress:a.activity,x:a.x,d:a.d,yaw:a.yaw,pace:obj.userData.strideProfile.phase,walk:a.walk||0,gait}
     this.actors.set(a,entry)
     if((!a.hp||a.wound)&&!a.marked){
-      this.stain(a,1,undefined,null,!a.hp)
+      this.stain(a,1,undefined,!a.hp&&a.down>=1?a:null,!a.hp)
       // Nobody saw it happen, so it has long since spread.
       if(this.marks.length) this.marks.at(-1).age=60
       a.marked=true
@@ -1263,7 +1278,7 @@ export class View {
       // Preserve the full rescue and fall poses. Both rifle rigs have a
       // muzzle socket so distant patrols can fire along the same sightline.
       const police=game.index===1 && a.role==='enemy'
-      const simplify=involved(a) ? false : game.mountain || police ? a.hp && !a.down && !a.wound && !a.support && !a.seated :
+      const simplify=involved(a) || a.bare ? false : game.mountain || police ? a.hp && !a.down && !a.wound && !a.support && !a.seated :
         !a.side && a.role!=='enemy' && !a.small && !a.story && !a.down && !a.stumble
       // Stagger the procession by person so a row does not switch rigs
       // and upload all its detailed faces on the same frame.
@@ -1457,6 +1472,7 @@ export class View {
       }
       if(farewell && a.hp) eyeTarget=this.camera.position
       // With his weight on two others his feet only brush the ground.
+      obj.userData.bareheaded?.(!!a.bare)
       obj.userData.pose({time:t,walk:state.walk*(grasp?.between?1-.5*grasp.carried:1),pace:state.pace,gait:state.gait,aim:state.aim,fire:a.fire,down:state.down,
         reload:loading?action:0,cycleBolt:loading?0:action,
         riflePitch:state.riflePitch,rifleYaw,duck:a.duck,bandage,
@@ -1626,7 +1642,7 @@ export class View {
     const wanted=game.held && (game.held.kind??game.held)
     if(wanted) kind=holdOf(wanted)?game.kind:wanted
     else if(game.signalTime && !game.canWhistle) kind=game.front.prop
-    else if(game.helpTime) kind=game.action?.hands??(game.bonus?.bell?'answer':'aid')
+    else if(game.helpTime) kind=game.action?.hands==='none'?game.kind:game.action?.hands??(game.bonus?.bell?'answer':'aid')
     else if(game.clock-(game.ops?.knuckle??-9)<1.2) kind='answer'
     else if(game.ops?.hands && !kind) kind=game.ops.hands
     else if(meal) kind='meal'
@@ -1956,8 +1972,8 @@ export class View {
     return this.focus
   }
   // Eyes get used to a dark room, and to the yard again.
-  widen(p,dt){
-    const {ambient}=this.art,room=this.field.dim?.find(({x,d,w,l})=>Math.abs(p.x-x)<w/2 && Math.abs(p.d-d)<l/2)
+  widen(p,dt,hour){
+    const {ambient}=this.art,room=this.field.dim?.find(({x,d,w,l,at})=>(!at || at===hour) && Math.abs(p.x-x)<w/2 && Math.abs(p.d-d)<l/2)
     if(!ambient) return
     ambient.intensity+=((room?.fill??0)-ambient.intensity)*(dt?1-Math.exp(-dt*(room?2.2:3)):1)
     this.scene.userData.air.fill=ambient.intensity
@@ -2081,7 +2097,7 @@ export class View {
     if(game.curtain) this.art.dated=false
     // Behind a black screen it can be another hour at once.
     if(game.curtain) this.art.dated=false
-    this.widen(p,dt)
+    this.widen(p,dt,facts?.hour)
     this.art.animate(t,p,dt,game.clock,evening,facts?.night??Number(facts?.hour==='night'),facts?.dawn??Number(facts?.hour==='dawn'))
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
@@ -2093,6 +2109,7 @@ export class View {
     this.bell?.(game,c)
     if(this.sidearm){
       this.sidearm.visible=!game.kind && !game.tags?.guard?.hp && game.statementAt==null
+      this.prisonFire.update(game,dt)
       this.packet.visible=game.statementAt==null && !game.ops?.facts.packet
       lightLamps(this.art.lamps,game)
     }
@@ -2181,7 +2198,7 @@ export class View {
     this.hud.environmentRotation.set(-c.rotation.x,this.scene.environmentRotation.y-c.rotation.y,-c.rotation.z,'XYZ')
     // The hands stand in the same sun, shade and sky as everyone else.
     this.key.intensity=this.art.sun.intensity
-    this.bounce.intensity=this.index===2?.86:0
+    this.bounce.intensity=this.index===2?.86:.9*(this.art.ambient?.intensity??0)
     if(this.warmBattle && game.index>=4) this.drawHands('short',game,t)
     if(!menu) this.held(game,t)
     this.warmBattle=false

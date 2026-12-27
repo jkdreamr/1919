@@ -173,7 +173,9 @@ function leafMaterial(art,map,{ground=false}={}){
       .replace('#include <map_fragment>',`
         bool timber=vWood.x>5.;
         if(timber){
+          // The scan has orange and teal flakes that glare at arm's length.
           vec3 bark=texture2D(barkMap,vWood).rgb;
+          bark=mix(dot(bark,vec3(.3,.59,.11))*vec3(1.09,.99,.88),bark,.3);
           diffuseColor.rgb*=bark*bark*1.35*(1.-.3*wetness);
         }else{
           vec4 leaf=texture2D(map,vMapUv);
@@ -387,6 +389,14 @@ export function undergrowth(art,plan,map){
     if(!chunks.has(key)) chunks.set(key,[])
     chunks.get(key).push(item)
   }
+  // The land goes on past the end of the walk, and so does what grows on it.
+  for(let i=0;i<target*.05;i++){
+    const x=(rng()-.5)*90,d=bounds.end+6+rng()*38,size=rng()
+    if(rng()<(d-bounds.end)/60) continue
+    const fern=rng()>.7,key='north'+Math.floor(x/16)+','+Math.floor(d/16)
+    if(!chunks.has(key)) chunks.set(key,[])
+    chunks.get(key).push({at:fern?tile.fern[i%2]:tile.grass[i%3],scale:fern?.62+.5*size:.3+.4*size,wide:1.5,rust:fern,x,d,y:landscapeHeight(x,d),yaw:rng()*6.28,hue:rng()})
+  }
   const group=new T.Group(),patches=[]
   for(const items of chunks.values()){
     const geometry=clump.clone()
@@ -394,13 +404,28 @@ export function undergrowth(art,plan,map){
     const mesh=instances(geometry,material,items,({hue,rust})=>rust?tint.setRGB(.95+.35*hue,.62+.2*hue,.5):tint.setRGB(.5+.3*hue,.47+.25*hue,.33+.17*hue))
     mesh.receiveShadow=true
     group.add(mesh)
-    patches.push(mesh)
+    patches.push({mesh,items})
   }
-  const reach=[24,40,56,68][quality]
+  const reach=[24,40,56,68][quality],pressed=new Set(),flat=new T.Matrix4()
   return {group,update(eye){
-    for(const mesh of patches){
+    for(const {mesh} of patches){
       const {center,radius}=mesh.boundingSphere
       mesh.visible=Math.hypot(eye.x-center.x,eye.z-center.z)<reach+radius
+    }
+  },
+  // Somebody sits or lies here now. Nothing grows through him.
+  press({x,d},room){
+    const spot=[Math.round(x*3),Math.round(d*3),room].join()
+    if(pressed.has(spot)) return
+    pressed.add(spot)
+    for(const {mesh,items} of patches){
+      const {center,radius}=mesh.boundingSphere
+      if(Math.hypot(x-center.x,d+center.z)>radius+room) continue
+      items.forEach((item,i)=>{
+        if(Math.hypot(item.x-x,item.d-d)>room) return
+        mesh.setMatrixAt(i,flat.makeScale(0,0,0).setPosition(item.x,item.y,-item.d))
+        mesh.instanceMatrix.needsUpdate=true
+      })
     }
   }}
 }
