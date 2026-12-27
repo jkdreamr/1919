@@ -178,7 +178,7 @@ export function animalRig(scene,shade){
     reset(){
       for(const mesh of pool) mesh.visible=false
     },
-    draw(animal,t,near,range=0){
+    draw(animal,t,near,range=0,clock=0){
       const {dog,pattern,size}=animal
       if(!material){
         material=new T.MeshLambertMaterial({map:atlas,vertexColors:true,side:T.DoubleSide})
@@ -212,10 +212,22 @@ export function animalRig(scene,shade){
       mesh.geometry=model
       mesh.visible=true
       mesh.position.set(animal.x,animal.y??0,-animal.d)
-      mesh.rotation.y=PI-animal.heading
+      mesh.rotation.set(0,PI-animal.heading,0,'YXZ')
       mesh.scale.setScalar(size)
-      animate(mesh,animal,t)
-      shadows(mesh,animal,near,range)
+      const fallen=animal.fellAt!=null
+      animate(mesh,animal,fallen?animal.fellAt:t)
+      shadows(mesh,animal,near&&!fallen,range)
+      if(fallen){
+        const fraction=smooth(saturate((clock-animal.fellAt)/(dog?.48:.31)))
+        const roll=(animal.phase<3?-1:1)*fraction*PI/2
+        const center=dog?.39:.23
+        const height=dog?.14:.105
+        mesh.rotation.z=roll
+        mesh.position.y+=size*height*Math.abs(sin(roll))
+        const sideways=center*size*sin(roll)
+        mesh.position.x+=cos(mesh.rotation.y)*sideways
+        mesh.position.z-=sin(mesh.rotation.y)*sideways
+      }
     }
   }
 }

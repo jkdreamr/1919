@@ -104,7 +104,7 @@ for(const [index,c] of chapters.entries()){
     if(!seen.has(m.stage)){
       seen.add(m.stage)
       const restored=new Mission(field,index,()=>{},save)
-      assert.equal(restored.objective,step)
+      assert.deepEqual(restored.objective,step)
       assert.equal(restored.kind,m.kind)
       if(step.waves){
         const unprotected=new Mission(field,index,()=>{},save)
@@ -142,16 +142,21 @@ for(const [index,c] of chapters.entries()){
   assert.equal(seen.size,c.steps.length)
 }
 
-// Stop in the open instead of following the scripted escape.
-for(const [index,stage,x,d] of [[0,6,-1.8,42],[1,2,0,24]]){
+// Standing in the open is safe in the market, dangerous after the crackdown.
+for(const [index,stage,x,d] of [[0,6,-1.8,42],[1,1,0,24],[1,2,0,24]]){
   let injuries=0
   const game=new Mission(build(index),index,name=>{
     if(name==='hurt') injuries++
   },{stage,pose:[x,d,0,0]})
   for(let i=0;i<720 && game.p.hp;i++) game.update(1/60)
-  assert.ok(injuries>=4)
-  assert.equal(game.p.hp,0)
-  assert.ok(game.travelBlocked)
+  if(index===1 && stage===2){
+    assert.ok(injuries>=4)
+    assert.equal(game.p.hp,0)
+    assert.ok(game.travelBlocked)
+  }else{
+    assert.equal(injuries,0)
+    assert.equal(game.p.hp,100)
+  }
 }
 
 const crowd=new Mission(build(1),1,()=>{})
@@ -187,8 +192,12 @@ assert.ok(delivery.carrying)
 for(let i=0;i<240;i++) delivery.update(1/60,{...idle,crouch:true})
 assert.equal(delivery.suspicion,0)
 assert.equal(delivery.p.hp,100)
-for(let i=0;i<150;i++) delivery.update(1/60,idle)
-assert.ok(delivery.pursuit>0 && delivery.p.hp<100)
+for(let i=0;i<600;i++) delivery.update(1/60,idle)
+assert.equal(delivery.pursuit,0)
+assert.equal(delivery.suspicion,0)
+assert.equal(delivery.p.hp,100)
+delivery.pursuit=3
+delivery.p.hp=78
 const health=delivery.p.hp
 delivery.sinceHit=5
 delivery.update(1/60,idle)
@@ -205,6 +214,15 @@ assert.equal(family.queue[0],openingLine,'Interrupted a voice lagging behind the
 family.playingLine=null
 family.update(1/60,idle)
 assert.notEqual(family.queue[0],openingLine,'Reply did not start when the line finished')
+assert.ok(family.locked && family.bite && !family.sharedRice)
+while(family.queue.length>2) family.skip()
+assert.ok(family.canShare)
+family.interact()
+assert.ok(!family.canShare && !family.sharedRice)
+for(let i=0;i<36;i++) family.update(1/60,idle)
+assert.ok(family.sharedRice && family.stage===0)
+family.skip()
+for(let i=0;i<55;i++) family.update(1/60,idle)
 assert.ok(family.queue.length && family.canInteract && !family.locked)
 assert.equal(family.stage,1)
 assert.ok(family.travelBlocked)
@@ -227,10 +245,12 @@ assert.match(sprint.raceResult,/You reached the fence first/)
 const fence=new Mission(build(0),0,()=>{},{stage:2,pose:[-1.6,15,0,0]})
 for(let i=0;i<40;i++) fence.update(1/60,{...idle,interact:true})
 assert.ok(fence.hold>0 && !fence.complete)
+assert.equal(fence.queue[0],fence.objective.lines[0])
 fence.update(1/60,idle)
 assert.equal(fence.hold,0)
 for(let i=0;i<73;i++) fence.update(1/60,{...idle,interact:true})
 assert.ok(fence.complete)
+assert.ok(!fence.queue.slice(1).includes(fence.objective.lines[0]))
 console.log('Patrol damage, concealment, crowd spacing, walk-and-talk and hold interactions passed')
 
 const lesson=new Mission(build(0),0,()=>{},{stage:4,pose:[1,35,.7,0]})
@@ -240,6 +260,14 @@ lesson.walkAndTalk=true
 lesson.interact()
 assert.deepEqual(lesson.queue.slice(0,2),fields.lines.slice(0,2))
 assert.ok(lesson.locked&&lesson.travelBlocked)
+while(lesson.queue[0]!==lesson.objective.lines[0]){
+  assert.ok(lesson.queue.length && !lesson.lesson)
+  lesson.skip()
+}
+assert.ok(!lesson.lesson)
+lesson.skip()
+assert.equal(lesson.queue[0],lesson.objective.lines[1])
+assert.ok(lesson.lesson)
 lesson.trace('D')
 assert.equal(lesson.lesson.count,0)
 for(const key of 'SDDSDSSD') lesson.trace(key)
@@ -273,6 +301,8 @@ const march=new Mission(build(1),1,()=>{},null,[...retry.invited])
 assert.ok(march.tags.cloth.flag&&march.tags.rice.flag)
 assert.equal(crowd.tags.cloth,undefined)
 march.skip()
+// Let Min-jae walk into the procession before placing Jun-seo beside him.
+for(let frame=0;frame<240;frame++) march.update(1/60,idle)
 Object.assign(march.p,{x:0,d:11})
 march.interact()
 for(let frame=0;frame<70;frame++) march.update(1/60,{...idle,fire:true})
@@ -288,8 +318,9 @@ for(let frame=0;frame<95;frame++) cell.update(1/60,{...idle,interact:true})
 assert.deepEqual(signals.slice(3),[null,null,null])
 assert.ok(cell.complete && cell.queue[0].startsWith('Jun-seo|'))
 
-for(const activity of ['assist','bury','cover']){
+for(const activity of ['assist','bury','cover','fence']){
   const rig=hands(activity)
+  if(activity==='fence') rig.userData.pose({action:.5,knot:new Vector3(0,-.1,-.54)})
   rig.traverse(node=>{
     if(!node.isMesh) return
     node.geometry.computeBoundingSphere()
@@ -335,7 +366,7 @@ const crossing=new Mission(pass,5,()=>{},{stage:3,pose:[0,25,0,0]})
 assert.ok(crossing.pending)
 const originalCount=crossing.alive.length
 const focus={...idle,aim:true,run:true}
-assert.ok(crossing.focusTime(.1,focus)<.1)
+assert.equal(crossing.focusTime(.1,focus),.1)
 for(let frame=0;frame<165;frame++) crossing.focusTime(1/60,focus)
 assert.equal(crossing.slow,false)
 for(let frame=0;frame<440;frame++) crossing.focusTime(1/60,idle)
@@ -350,9 +381,9 @@ crossing.reloadKey()
 for(let frame=0;frame<60;frame++) crossing.update(1/60)
 crossing.focus=.2
 crossing.reloadKey()
-assert.ok(crossing.reload>.9)
-assert.ok(crossing.focus>.5)
-for(let frame=0;frame<12;frame++) crossing.update(1/60)
+assert.ok(crossing.reload<.9)
+assert.equal(crossing.focus,.2)
+for(let frame=0;frame<60;frame++) crossing.update(1/60)
 assert.equal(crossing.ammo.long,6)
 Object.assign(crossing.p,{x:0,d:37})
 crossing.update(1/60)
@@ -381,7 +412,7 @@ for(const hz of [24,60,120]){
   for(const savedFighter of [true,false]){
     for(const stopSignal of [true,false]){
       const calls=[]
-      const battle=new Mission(pass,5,(event,a)=>{if(event==='call') calls.push(a)},
+      const battle=new Mission(pass,5,(event,a)=>{if(event==='signal') calls.push(a)},
         {stage:7,pose:[-.2,32,Math.PI,0],savedFighter})
       for(const enemy of battle.alive) enemy.hp=0
       for(let frame=0;frame<3*hz && battle.round===1;frame++) battle.update(1/hz)
@@ -576,8 +607,16 @@ for(const rate of [24,60,120]){
   assert.ok(low.p.y<1.04 && !low.p.slide)
   const slide=new Battle(new Field(),4,()=>{})
   for(let i=0;i<rate;i++) slide.tick(dt,run)
+  slide.field.elevation=(x,d)=>d*.25
   slide.tick(dt,{...run,crouch:true})
   assert.ok(slide.p.slide>0 && 1.57-slide.p.y<4*dt)
+  const downhill=new Battle(new Field(),4,()=>{})
+  downhill.field.elevation=(x,d)=>-d*.25
+  downhill.field.open=x=>x<=0
+  downhill.lastDirection=.15
+  Object.assign(downhill.p,{x:0,jump:.35,speed:5})
+  downhill.tick(dt,{forward:0,right:0})
+  assert.ok(Math.abs(downhill.p.speed-5*Math.cos(.15))<1e-6)
 }
 console.log('Running jump momentum, vault safety and firing on landing passed')
 
@@ -902,7 +941,8 @@ for(const rate of [24,60,120]){
       assert.ok(market.field.open(guard.x,guard.d))
     }
     assert.ok(guard.d<47,'Officer stuck behind stall')
-    assert.equal(!!market.pursuit,!crouch)
+    assert.equal(market.pursuit,0)
+    assert.equal(market.p.hp,100)
   }
   const awning=new Mission(build(0),0,()=>{},{stage:4,pose:[2.32,33,0,0]})
   const sister=awning.tags.sister
@@ -939,11 +979,13 @@ console.log('Independent police patrols and lookout gestures at 24, 60 and 120 H
 // Breathing and looking around alone used to pass a pose audit while the
 // market cast stayed planted. Measure actual travel in successive windows.
 for(const [index,stage,pose,ids] of [
-  [0,5,[-1.09,39.66,0,0],['cloth','rice','father','friend','shop','mother']],
+  // Observe from outside Min-jae’s greeting range throughout his route.
+  [0,5,[-1.09,38.66,0,0],['cloth','rice','father','friend','shop','mother']],
   [1,1,[0,18,0,0],['friend']],
   [2,0,[0,0,0,0],['cell0','cell1','cell2','cell3','cell4','cell5','cell6']],
   [3,0,[0,39,Math.PI,0],['shop']],
-  [4,0,[0,0,0,0],['mentor','lee','scout']],
+  [4,0,[0,0,0,0],['mentor','lee']],
+  [4,1,[0,2,0,0],['scout']],
   [6,7,[1,45,0,0],['survivor']]
 ]){
   const scene=new Mission(build(index),index,()=>{},{stage,pose})
@@ -1033,6 +1075,14 @@ for(const hz of [24,60,120]){
   assert.ok(slide.p.slide>0 && slide.splits[0].rush)
   assert.equal(slide.healthRestored,13)
   assert.equal(slide.p.hp,100)
+  const iron=new Breakthrough(camp,()=>{},null,true)
+  iron.hits=3
+  Object.assign(iron.p,{x:3,d:9.16,yaw:0,sprint:1,speed:5.9,hp:61})
+  iron.sinceHit=10
+  iron.update(dt,{...run,crouch:true})
+  assert.ok(iron.splits[0].rush && iron.sprintBonus)
+  assert.equal(iron.p.hp,61)
+  assert.ok(new Breakthrough(camp,()=>{},iron).iron)
   for(const seconds of [0,3]){
     const walking=new Breakthrough(camp,()=>{})
     walking.hits=3
@@ -1144,7 +1194,7 @@ for(const hz of [24,60,120]){
   const guard=game.add('enemy',0,8,-1)
   guard.yaw=0
   guard.cooldown=0
-  game.report={x:0,d:14}
+  guard.rally={x:0,d:14}
   game.tick(1/hz,idle)
   assert.equal(guard.target,null)
   const crossing=game.add('man',0,4)

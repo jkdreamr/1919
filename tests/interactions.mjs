@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {canSee,checkGaze} from '../src/attention.js'
 import {Battle} from '../src/battle.js'
-import {distance,Field} from '../src/field.js'
+import {bearing,distance,Field} from '../src/field.js'
 import {Front,fronts} from '../src/front.js'
 import {Mission} from '../src/mission.js'
 import {patrol} from '../src/patrol.js'
@@ -284,9 +284,9 @@ fields.update(1/60,idle)
 assert.equal(fields.exchange,null)
 
 for(const hz of [24,60,120]){
-  // A guard cannot read papers behind him or follow a hidden turn by sight.
-  const delivery=new Mission(build(0),0,()=>{},{stage:6,pose:[0,16,0,0]})
-  const guard=delivery.tags.guard
+  // Police only fire after the crackdown. They cannot see a hidden turn.
+  const delivery=new Mission(build(1),1,()=>{},{stage:2,pose:[0,16,0,0]})
+  const guard=delivery.tags.guard0
   delivery.field=new Field()
   delivery.people=[guard]
   delivery.locals=[]
@@ -300,7 +300,7 @@ for(const hz of [24,60,120]){
   advance(2)
   assert.equal(delivery.suspicion,0)
   guard.yaw=0
-  advance(1.5)
+  advance(1)
   assert.ok(delivery.pursuit>0 && guard.seesPlayer)
   delivery.field.block(0,12,18,.6)
   delivery.p.x=5
@@ -328,24 +328,56 @@ for(const hz of [24,60,120]){
   patrol(street,1/hz)
   assert.ok(!street.papersVisible && !street.spotted)
 
+  const market=new Mission(build(0),0,()=>{},{stage:5,pose:[-1.94,40.6,0,0]})
+  market.p.yaw=bearing(market.p,market.tags.friend)
+  market.interact()
+  for(let i=0;i<8*hz;i++) market.update(1/hz,idle)
+  assert.ok(market.carrying && !market.papersVisible)
+  assert.ok(distance(market.p,market.tags.friend)<2.2)
+  assert.equal(market.suspicion,0)
+  assert.equal(market.p.hp,100)
+  Object.assign(market.p,{x:2.1,d:47})
+  market.p.yaw=bearing(market.p,market.tags.cloth)
+  const witness=market.tags.guard
+  Object.assign(witness,{x:2.1,d:43,yaw:0,dest:null})
+  market.people=[witness,market.tags.cloth]
+  market.locals=[]
+  patrol(market,1/hz)
+  assert.ok(market.watched && !market.spotted)
+  market.interact()
+  for(let frame=0;frame<hz*6;frame++){
+    market.clock+=1/hz
+    patrol(market,1/hz)
+    assert.equal(witness.fire,0)
+    assert.equal(witness.aim,0)
+    if(frame===hz){
+      assert.ok(market.pursuit>0)
+      assert.deepEqual(market.lastSighting,{x:2.1,d:47})
+      market.p.d=55
+    }
+  }
+  assert.equal(market.p.hp,100)
+  assert.equal(market.pursuit,0)
+  assert.equal(market.suspicion,0)
+
   // A civilian in the line of fire blocks the closer guard. A second
   // guard with a clear angle can take the same volley.
-  street.field=new Field()
-  Object.assign(street.p,{x:0,d:8,crouch:0,y:1.57})
-  Object.assign(officer,{x:0,d:4,yaw:0})
-  Object.assign(street.tags.cloth,{x:0,d:6})
-  street.pursuit=4
-  street.suspicion=1
-  street.nextVolley=0
-  patrol(street,1/hz)
-  assert.equal(street.p.hp,100)
-  assert.ok(street.tags.cloth.duckUntil>street.clock)
-  const second=street.add('enemy',4,3)
+  delivery.field=new Field()
+  Object.assign(delivery.p,{x:0,d:8,crouch:0,y:1.57})
+  Object.assign(guard,{x:0,d:4,yaw:0})
+  const bystander=delivery.add('woman',0,6)
+  delivery.pursuit=4
+  delivery.suspicion=1
+  delivery.nextVolley=0
+  patrol(delivery,1/hz)
+  assert.equal(delivery.p.hp,100)
+  assert.ok(bystander.duckUntil>delivery.clock)
+  const second=delivery.add('enemy',4,3)
   second.yaw=0
-  patrol(street,1/hz)
-  assert.equal(street.p.hp,78)
+  patrol(delivery,1/hz)
+  assert.equal(delivery.p.hp,78)
   assert.equal(second.fire,1)
-  assert.equal(officer.fire,0)
+  assert.equal(guard.fire,0)
 
   const camp=build(4)
   for(const fraction of [.5,1]){
@@ -368,6 +400,8 @@ for(const hz of [24,60,120]){
     for(let i=0;i<=hz;i++) rescue.update(1/hz,{...idle,interact:true})
     const target=rescue.retreat
     assert.ok(target && scout.bandaged && !rescue.treating)
+    assert.equal(rescue.retreating,scout)
+    assert.ok(!rescue.squad.includes(scout))
     rescue.respite=1
     assert.equal(rescue.canPush,false)
     rescue.push()
@@ -378,6 +412,7 @@ for(const hz of [24,60,120]){
     rescue.p.d=scout.d+fraction*(target.d-scout.d)
     for(let i=0;i<12*hz && rescue.retreat;i++) rescue.update(1/hz,idle)
     assert.ok(rescue.extracted && distance(scout,target)<1)
+    assert.ok(rescue.squad.includes(scout))
     assert.equal(rescue.pending,1)
     rescue.respite=1
     assert.ok(rescue.canPush)
@@ -408,6 +443,12 @@ for(const hz of [24,60,120]){
   }
   Object.assign(defense.p,{x:-1,d:70})
   defense.interact()
+  const startY=defense.p.y
+  for(let i=0;i<hz/2;i++) defense.update(1/hz,idle)
+  assert.ok(defense.p.y>1.04 && defense.p.y<startY)
+  for(let i=0;i<hz/2;i++) defense.update(1/hz,idle)
+  assert.equal(defense.p.y,1.04)
+  assert.equal(woman.partner,child)
   defense.skipExchange()
   assert.ok(defense.lesson.finale)
   for(const key of 'SDDSSSD') defense.trace(key)

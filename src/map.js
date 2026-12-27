@@ -1,5 +1,102 @@
 import {halfSize,riverX,spacing} from './districts.js'
 import {random} from './field.js'
+import {trails,streamX,streamHalfWidth,supplies,register} from './mountains.js'
+
+export function paintValley(canvas,game){
+  const ctx=canvas.getContext('2d')
+  canvas.width=canvas.height=1000
+  const east=x=>500+x*7
+  const north=d=>780-5*d
+  ctx.fillStyle='#d6bd93'
+  ctx.fillRect(0,0,1000,1000)
+  for(let d=-42;d<=155;d++){
+    for(let x=-58;x<58;x++){
+      const h=game.field.elevation(x,d)
+      ctx.fillStyle='rgba(86,72,33,'+Math.min(.4,Math.max(0,h)*.04)+')'
+      ctx.fillRect(east(x),north(d),7,5)
+    }
+    ctx.fillStyle='#628992'
+    ctx.fillRect(east(streamX(d)-streamHalfWidth(d)),north(d),14*streamHalfWidth(d),5)
+  }
+  for(const [width,...path] of trails){
+    ctx.beginPath()
+    ctx.strokeStyle='#ede0bd'
+    ctx.lineWidth=width*9
+    for(const [x,d] of path) ctx.lineTo(east(x),north(d))
+    ctx.stroke()
+  }
+  function dot(a,r,color){
+    ctx.fillStyle=color
+    ctx.beginPath()
+    ctx.arc(east(a.x),north(a.d),r,0,Math.PI*2)
+    ctx.fill()
+  }
+  for(const a of game.field.scenery.trees) dot(a,5,'#48553793')
+  ctx.fillStyle='#724934'
+  for(const {x,d,w,l} of game.field.scenery.houses) ctx.fillRect(east(x-w/2),north(d+l/2),7*w,5*l)
+  ctx.textAlign='center'
+  ctx.lineWidth=7
+  ctx.strokeStyle='#dfcca7'
+  ctx.font='bold 30px Georgia'
+  const labels=[[-35,37,'Pine ridge'],[0,38,'Road'],[37,37,'Streambed'],[-35,75,'Scout'],[0,80,'Farm'],[36,75,'Ford'],
+    [0,115,'North draw'],[34,105,'Bridge'],[0,8,'Fork'],[0,-32,'Camp']]
+  for(const [x,d,label] of labels){
+    ctx.fillStyle='#382c22'
+    ctx.strokeText(label,east(x),north(d)-20)
+    ctx.fillText(label,east(x),north(d)-20)
+  }
+  ctx.font='bold 24px Georgia'
+  if(game.stage===5 && game.fireAt && !game.rosterSaved && !game.aidBurning){
+    dot(register,11,'#ac3517')
+    ctx.fillText('Register',east(register.x),north(register.d)-42)
+  }
+  if(game.stage===5) for(const [i,a] of game.sections.entries()){
+    if(game.gathered[i]) continue
+    ctx.fillStyle='#702514'
+    ctx.fillText('Wounded',east(a.x),north(a.d)-17)
+  }
+  if(game.stage===3) for(const [i,a] of game.flanks.entries()){
+    if(!game.assaults[i] || game.progress[i]>=1) continue
+    dot(a,10,'#8b3320')
+    ctx.fillStyle='#702514'
+    ctx.fillText('Post',east(a.x),north(a.d)-17)
+  }
+  for(const [i,pos] of supplies.entries()){
+    if(!game.supplies[i]) continue
+    ctx.fillStyle='#663622'
+    ctx.fillRect(east(pos.x)-9,north(pos.d)-9,18,18)
+    ctx.fillText('Ammo',east(pos.x),north(pos.d)+34)
+  }
+  for(const a of game.evacuating) if(!a.missing) dot(a,7,a.pinned?'#992e1c':'#284b35')
+  if(game.stage===4 || game.stage===7){
+    for(const a of game.evacuating){
+      if(!a.missing || a.rallied) continue
+      dot(a,12,'#9f4217')
+      ctx.fillStyle='#fff3bf'
+      ctx.fillText('?',east(a.x),north(a.d)+8)
+    }
+  }
+  dot(game.goal,14,'#a42c19')
+  dot(game.goal,8,'#fff3bf')
+  if(game.leeStranded){
+    const lee=game.tags.lee
+    dot(lee,12,'#9f2417')
+    ctx.fillStyle='#542518'
+    ctx.fillText('Dong-wook',east(lee.x),north(lee.d)-18)
+  }
+  ctx.translate(east(game.p.x),north(game.p.d))
+  ctx.rotate(game.p.yaw)
+  ctx.beginPath()
+  ctx.moveTo(0,-24)
+  ctx.lineTo(15,17)
+  ctx.lineTo(0,10)
+  ctx.lineTo(-15,17)
+  ctx.closePath()
+  ctx.strokeStyle='#fff1cd'
+  ctx.stroke()
+  ctx.fillStyle='#152f54'
+  ctx.fill()
+}
 
 // The map is drawn from the live district layout, with north at the top.
 export function paintMap(canvas,game){

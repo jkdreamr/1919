@@ -3,6 +3,7 @@ export const distance = (a,b) => Math.hypot(a.x-b.x,a.d-b.d)
 export const bearing = (a,b) => Math.atan2(b.x-a.x,b.d-a.d)
 export const point = (x,d) => ({x,d})
 export const rifleHeight=1.3
+export const seatedDrop=a=>a.small?.31:a.role==='child'||a.role==='sister'?.43:.596
 // A braced rifleman folds lower at the hips than a passing civilian.
 export const duckDrop=a=>(a.side?.78:.52)*(a.duck||0)
 export const chestDrop=a=>.65*(a.duck||0)
@@ -36,11 +37,25 @@ export class Field {
   open(x,d,r=.34) {
     const nearby=r>1?this.blocks:this.sectors.get(Math.floor(d/16)*128+Math.floor(x/16))
     return Math.abs(x)<=this.width-r && d>=this.start+r && d<this.end-r &&
-      !nearby?.some(b=>x>b.left-r && x<b.right+r && d>b.start-r && d<b.end+r)
+      !nearby?.some(b=>!b.destroyed && x>b.left-r && x<b.right+r && d>b.start-r && d<b.end+r)
+  }
+  ground(p){
+    return this.elevation?this.elevation(p.x,p.d):0
+  }
+  rise(a,b){
+    return this.elevation?this.ground(b)-this.ground(a):0
   }
   move(p,dx,dd) {
+    let stride=1
+    if(this.elevation){
+      const slope=(this.elevation(p.x+dx,p.d+dd)-this.ground(p))/(Math.hypot(dx,dd)||1)
+      stride=clamp(1-slope*.72,.55,1.05)
+      dx*=stride
+      dd*=stride
+    }
     if(this.open(p.x+dx,p.d)) p.x+=dx
     if(this.open(p.x,p.d+dd)) p.d+=dd
+    return stride
   }
   vaultLanding(p,angle,approach=0){
     const dx=Math.sin(angle),dd=Math.cos(angle)
@@ -57,6 +72,7 @@ export class Field {
       const nearby=this.sectors.get(Math.floor(d/16)*128+Math.floor(x/16))
       if(!nearby) return null
       for(const block of nearby){
+        if(block.destroyed) continue
         if(x<=block.left-.38||x>=block.right+.38||d<=block.start-.38||d>=block.end+.38) continue
         if(!block.vaultable) return null
         crossed=true
@@ -66,6 +82,25 @@ export class Field {
   }
   // First intersection of a ray with collidable scenery.
   ray(x,d,y,vx,vd,vy,max=100,pad=0,impact) {
+    if(this.elevation && !pad){
+      y+=this.elevation(x,d)
+      const surface=impact && this.shotSurface || this.elevation
+      const increment=1/Math.max(.001,Math.hypot(vx,vd))
+      for(let t=Math.min(increment,max);t>0;t=Math.min(t+increment,max)){
+        if(y+vy*t<surface(x+vx*t,d+vd*t)){
+          let lo=Math.max(0,t-increment),hi=t
+          for(let i=0;i<6;i++){
+            const mid=(lo+hi)/2
+            if(y+vy*mid<surface(x+vx*mid,d+vd*mid)) hi=mid
+            else lo=mid
+          }
+          max=hi
+          if(impact) impact.surface=this.groundMaterial?.(x+vx*hi,d+vd*hi)??'soil'
+          break
+        }
+        if(t>=max) break
+      }
+    }
     const ix=1/(vx || 1e-8), id=1/(vd || 1e-8), iy=1/(vy || 1e-8)
     const endX=x+vx*max,endD=d+vd*max
     for(let i=Math.floor(Math.min(x,endX)/16);i<=Math.floor(Math.max(x,endX)/16);i++){
@@ -75,26 +110,34 @@ export class Field {
       }
     }
     if(impact && this.overheadShot) max=this.overheadShot(x,d,y,vx,vd,vy,max,impact)
-    if(impact?.surface==='wood') impact.direction={x:vx,d:vd,y:vy}
+    // Keep the incident direction for debris from both player and NPC shots.
+    if(impact) impact.direction={x:vx,d:vd,y:vy}
     return max
   }
   trace(blocks,x,d,y,ix,id,iy,max,pad,impact,vx,vd,vy){
     for(const b of blocks) {
+      if(b.destroyed) continue
       const a=(b.left-pad-x)*ix,c=(b.right+pad-x)*ix
       const u=(b.start-pad-d)*id,v=(b.end+pad-d)*id
-      const enter=Math.max(0,Math.min(a,c),Math.min(u,v),Math.min(-y*iy,(b.h-y)*iy))
-      if(enter<max && enter<=Math.min(Math.max(a,c),Math.max(u,v),Math.max(-y*iy,(b.h-y)*iy))){
+      const base=this.elevation&&!pad ? b.base??=this.elevation((b.left+b.right)/2,(b.start+b.end)/2) : 0
+      const local=y-base
+      const enter=Math.max(0,Math.min(a,c),Math.min(u,v),Math.min(-local*iy,(b.h-local)*iy))
+      if(enter<max && enter<=Math.min(Math.max(a,c),Math.max(u,v),Math.max(-local*iy,(b.h-local)*iy))){
         // Padded paths are movement queries and keep the full footprint.
-        const hit=!pad && b.intersect ? b.intersect(x,d,y,vx,vd,vy,max) : enter
+        const hit=!pad && b.intersect ? b.intersect(x,d,local,vx,vd,vy,max) : enter
         if(hit>=max) continue
         max=hit
-        if(impact) impact.surface=b.surface
+        if(impact){
+          impact.surface=b.surface
+          impact.block=b
+        }
       }
     }
     return max
   }
   visible(a,b,from=1.4,to=1.3,pad=0) {
-    return this.ray(a.x,a.d,from,b.x-a.x,b.d-a.d,to-from,1,pad)===1
+    if(!pad && this.obscured?.(a,b)) return false
+    return this.ray(a.x,a.d,from,b.x-a.x,b.d-a.d,to-from+(pad?0:this.rise(a,b)),1,pad)===1
   }
   // Return an actual clear point on the player. A guard's eyes can see
   // over a rim before the lower line from the rifle clears it.
@@ -131,21 +174,8 @@ export class Field {
     }
     throw Error('No navigable ground')
   }
-  // Cache a flood from each moving destination for everyone following it.
-  route(a,b) {
-    if(this.visible(a,b,.25,.25,.339)) return b
-    const dest=this.nearest(Math.round(b.x),Math.round(b.d))
-    const key=(x,d)=>d*2048+x
-    const goal=key(dest.x,dest.d)
-    if(!this.grid.has(goal)){
-      if(this.grid.size>=14) this.grid.clear()
-      this.grid.set(goal,{next:new Map([[goal,dest]]),queue:[dest],cursor:0})
-    }
-    // Grow only the part of the reverse search needed by nearby walkers.
-    const search=this.grid.get(goal)
-    const {next,queue}=search
-    // Rounding at a stall corner can put the search origin on the other
-    // side of the stall. Expand to a tile the walker can actually reach.
+  // Rounding at a corner can put either endpoint across a wall.
+  reachableTiles(a){
     const nearby=[]
     for(let dx=-1;dx<=1;dx++) for(let dd=-1;dd<=1;dd++){
       const candidate=point(Math.round(a.x)+dx,Math.round(a.d)+dd)
@@ -153,8 +183,32 @@ export class Field {
         nearby.push(candidate)
       }
     }
+    return nearby.sort((u,v)=>distance(a,u)-distance(a,v))
+  }
+  // Cache a flood from each moving destination for everyone following it.
+  route(a,b) {
+    if(this.visible(a,b,.25,.25,.339)) return b
+    const dest=this.nearest(Math.round(b.x),Math.round(b.d))
+    const key=(x,d)=>d*2048+x
+    let goal=key(dest.x,dest.d)
+    let alternatives
+    if(this.open(b.x,b.d) && !this.visible(b,dest,.2,.2,.339)){
+      // A corner can split the visible tiles into disconnected regions.
+      // Seed one reverse search with every clear approach to this endpoint.
+      alternatives=this.reachableTiles(b)
+      if(alternatives.length) goal=alternatives.map(t=>key(t.x,t.d)).join(',')
+    }
+    if(!this.grid.has(goal)){
+      if(this.grid.size>=(this.elevation?64:14)) this.grid.delete(this.grid.keys().next().value)
+      const queue=alternatives?.length?alternatives:[dest]
+      const next=new Map(queue.map(t=>[key(t.x,t.d),t]))
+      this.grid.set(goal,{next,queue,cursor:0})
+    }
+    // Grow only the part of the reverse search needed by nearby walkers.
+    const search=this.grid.get(goal)
+    const {next,queue}=search
+    const nearby=this.reachableTiles(a)
     if(!nearby.length) return a
-    nearby.sort((u,v)=>distance(a,u)-distance(a,v))
     const origin=nearby[0]
     const start=key(origin.x,origin.d)
     // A stranded walker must not flood the entire square kilometre in one frame.
@@ -172,7 +226,15 @@ export class Field {
     let p=nearby.find(tile=>next.has(key(tile.x,tile.d)))||a
     for(let i=0;i<6;i++){
       const q=next.get(key(p.x,p.d))
-      if(!q || !this.visible(a,q,.2,.2,.339)) break
+      if(!q) break
+      if(!this.visible(a,q,.2,.2,.339)){
+        // When a corner cuts off the very first step, two equally short
+        // routes may join behind it. Pick the one heading toward the goal.
+        if(i===0) for(const tile of nearby){
+          if(next.get(key(tile.x,tile.d))===q && distance(tile,b)<distance(p,b)) p=tile
+        }
+        break
+      }
       p=q
     }
     return p

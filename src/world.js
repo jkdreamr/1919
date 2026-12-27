@@ -1,6 +1,11 @@
 import {Field,random,point} from './field.js'
 import {graniteSolid} from './coverGranite.js'
 import {cellFront,gateHardware} from './cellBlock.js'
+import {supplyCases,tentSupplies,kettleRig,hearth,passBridge} from './camp.js'
+import {mountains} from './mountains.js'
+import {mountainArt} from './mountainArt.js'
+import {multitude} from './multitude.js'
+import {familyYard,declarations} from './keepsakes.js'
 import {countryside,halfSize,coveredRoof,marketStand,doorstep} from './districts.js'
 
 export const alarmBell=point(-4.8,57)
@@ -34,7 +39,12 @@ function corridorShot(x,d,y,vx,vd,vy,limit,impact){
 }
 
 // The collision map and the static art share this single plan.
-export function build(index, art) {
+export function build(index, art, barricades=false) {
+  if(index===5 && barricades==='mountains'){
+    const battlefield=mountains()
+    if(art) mountainArt(art,battlefield.scenery)
+    return battlefield
+  }
   const prison=index===2, home=index===0||index===3, street=index===1
   const burnt=index===3||index===6, forest=index===4||index===5
   const field=prison?new Field(3.8,36):new Field(halfSize,32+halfSize,32-halfSize)
@@ -43,6 +53,7 @@ export function build(index, art) {
     field.block(alarmBell.x,alarmBell.d,.52,.52,2.3,false,'metal')
   }
   const rand=random(home?382:888+index)
+  const trunks=[], sheets=[]
   const debris=random(716)
   const box=(...args)=>art?.shape('box',...args)
   const timber=(...args)=>art?.shape('timber',...args)
@@ -63,6 +74,8 @@ export function build(index, art) {
   function crate(x,d,n=1){
     field.block(x,d,1.6,1.1,n*.9,n===1,'wood')
     shadow(x,d,2.9,2.3)
+    if(!art) return
+    if(forest) return supplyCases(art,x,d,n)
     for(let i=0;i<n;i++){
       const y=.45+i*.9
       for(let row=-2;row<=2;row++){
@@ -413,6 +426,23 @@ export function build(index, art) {
     }
     jar(facade+side*.364,d-2,.92)
     jar(facade+side*.658,d-1.5,.67)
+    if(burnt && household!==2){
+      // What hung or stood by this family's door is still in its place.
+      const ash=0x2a2320
+      if(household===0) for(let row=0;row<6;row++){
+        const z=d+.86+row*.19,h=.2+.09*(row*5%4)
+        pole(facade,2.74-h/2,z,.012,h,.012,ash)
+        if(row%2) art.shape('fruit',facade,2.7-h,z,.09,.08,.09,0x3b221a)
+      }else if(household===1) for(let j=0;j<3;j++){
+        const x=facade+side*.564,z=d+.81+j*.66
+        if(j===1){jar(x,z,.94);continue}
+        art.shape('bowl',x,0,z,.5,.22,.5,0x4d3529)
+        for(let k=0;k<9;k++) rock(x+.36*Math.cos(k*2.4),.03,z+.3*Math.sin(k*2.4),.17,.04,.13,k%3?0x563a2c:0x7d5a45,k)
+      }else{
+        timber(facade,1.35,d+1.3,.074,.064,1.95,ash,0,.62)
+        art.shape('linen',facade,1.05,d+.92,.3,.5,.018,0x3d4348,Math.PI/2)
+      }
+    }
     if(!burnt&&household===0){
       // Strings of persimmons curing under the eaves.
       for(let row=0;row<6;row++){
@@ -547,6 +577,8 @@ export function build(index, art) {
         // The back of the house looks out on the next alley.
         panel(x-side*(w*.5+.067),d+k*l*.224,true,1.772,false,0xbda584)
       }
+      // On the pier between the first two bays, at reading height.
+      if(street && !trade && Math.abs(x)<11) sheets.push([face+side*.081,1.52,d+l*.159+.42,side*Math.PI/2])
       timber(face,2.49,d,.177,.121,l,accent)
       timber(face,2.614,d,.14,.117,l,beam)
       timber(face+side*.19,.287,d,.589,.16,l*.913,beam)
@@ -575,21 +607,22 @@ export function build(index, art) {
     // Keep the route seed in step with the eight original crown offsets.
     if(!pine) for(let i=0;i<16;i++) rand()
     art?.tree(x,d,s,pine,earlyBloom)
+    trunks.push({x,d})
     shadow(x,d,3.6*s,3.6*s)
   }
-  function campTent(x,d){
+  function campTent(x,d,kind,canvas,flap){
     field.block(x,d,4.2,4.6,2.3,false,'canvas')
     shadow(x,d,6,6)
     for(const side of [-1,1]){
-      art?.shape('tent',x+side*1.079,1.174,d,4.779,3.204,2,0xd8be89,side*Math.PI/2,-.743)
+      art?.shape('campCanvas',x+side*1.079,1.174,d,4.779,3.204,2,canvas,side*Math.PI/2,-.743)
       for(const offset of [-2.26,0,2.26]){
         timber(x+side*1.08,1.139,d+offset,3.212,.064,.083,wood,0,0,-side*.827)
         pole(x+side*2.195,.137,d+offset,.081,.31,.081,wood,0,0,-side*.156)
         for(let k=0;k<3;k++) pole(x+side*2.197,.164+k*.027,d+offset,.103,.024,.103,0xd6b070)
       }
-      art?.shape('tentEnd',x,1.16,d+side*2.294,4.216,2.321,.58,side===1?0x9e865a:0xb29561)
+      art?.shape('tentEnd',x,1.16,d+side*2.294,4.216,2.321,.58,canvas)
       if(side<0){
-        art?.shape('tentEnd',x,.891,d-2.317,1.777,1.78,.22,0x231d19)
+        art?.shape('tentEnd',x,.891,d-2.317,1.777,1.78,.22,flap)
         for(const sign of [-1,1]){
           pole(x+sign*.448,.896,d-2.347,.103,2.027,.082,0xc9b17f,0,0,.464*sign)
           for(let j=-1;j<=1;j++) pole(x+sign*(.448-j*.296),.896+j*.592,d-2.347,.132,.071,.13,beam,0,0,.464*sign)
@@ -598,13 +631,7 @@ export function build(index, art) {
       pole(x,1.18,d+side*2.39,.092,2.52,.092,beam)
     }
     timber(x,2.34,d,.13,.12,5.15,wood)
-    for(let j=0;j<2;j++){
-      art?.shape('quilt',x-1.812,.104+j*.166,d-2.642,.572,.194,.498,0x807454,j*.215)
-    }
-    art?.shape('basket',x+1.774,0,d-2.634,.447,.382,.448,0xbc9962)
-    art?.shape('rice',x+1.774,.372,d-2.634,.391,.104,.389,0xcfb493)
-    jar(x-1.24,d-2.82,.84)
-    for(let i=0;i<5;i++) pole(x+.8+i*.14,.12,d-2.87,.17,1,.17,wood,0,1.57)
+    if(art) tentSupplies(art,x,d,kind,jar)
   }
   function mountainPass(){
     const rng=random(218)
@@ -637,14 +664,7 @@ export function build(index, art) {
       }
     }
     // A timber crossing above the pass is visible on the way back down.
-    for(const side of [-1,1]){
-      timber(0,6.15,17+side*.84,23,.36,.28,beam)
-      timber(side*7.5,4.16,17,6,.41,.52,wood,0,0,-side*.74)
-      timber(side*9.36,3.1,17,.48,6.2,.54,beam)
-      for(let i=-10;i<=10;i+=2) timber(i,6.9,17+side*.89,.12,1.32,.12,beam)
-      timber(0,7.49,17+side*.89,22,.12,.13,wood)
-    }
-    for(let i=-32;i<=32;i++) timber(i*.34,6.39,17,.326,.14,2.28,i%3?wood:beam)
+    if(art) passBridge(art)
 
     // A pair of lamps under the eaves marks the exit through the mist.
     const gate=74
@@ -737,6 +757,7 @@ export function build(index, art) {
     }
   }
   if(home) house(0,.35,8,6.4,false,true)
+  if(home && art) familyYard(art,burnt)
   if(home||street){
     if(!burnt && home){
       for(const s of [-1,1]){
@@ -799,6 +820,7 @@ export function build(index, art) {
       pole(-4.3,2.82,d,.18,5.7,.18,beam)
       timber(-4.3,5.3,d,1.8,.12,.15,wood)
       if(i<6) art?.wire(-4.8,5.44,d)
+      trunks.push({x:-4.3,d})
     }
     for(const x of [-2.55,2.55]){
       pole(x,2.122,62,.384,3.62,.384,0x98442f)
@@ -842,13 +864,23 @@ export function build(index, art) {
       }
     }
     if(index===4){
-      campTent(-7,5)
-      campTent(7.4,7)
-      campTent(8.6,13)
+      // Stagger the breastworks on the two cross streets. Leave the centre
+      // lane open to the courier, with vaultable cases at either shoulder.
+      if(barricades){
+        for(const side of [-1,1]){
+          for(const [x,d] of [[17,30],[27,34],[39,30],[51,34],[61,30]]){
+            crate(side*x,d)
+            crate(side*x,d+Math.sign(d-32)*1.1,2)
+          }
+        }
+      }
+      campTent(-7,5,'kitchen',0xd6bb8b,0x72593f)
+      campTent(7.4,7,'bedding',0x708089,0x444955)
+      campTent(8.6,13,'stores',0xa69f74,0xb99664)
       for(const d of [3,38]){
         for(const side of [-1,1]) pole(-2+side*.72,.65,d,.075,1.63,.075,wood,0,0,side*.22)
         timber(-2,1.31,d,2.12,.08,.09,beam)
-        pole(-2,1.08,d,.026,.45,.026,0x292425)
+        if(art) kettleRig(art,-2,d)
         art?.shape('bowl',-2,.637,d,.691,.361,.691,0x372e27)
         pole(-2,1,d,.71,.055,.71,0x514946)
         art?.shape('broth',-2,1.029,d,.621,.01,.621,0xdaaa72)
@@ -871,7 +903,11 @@ export function build(index, art) {
       for(let i=0;i<5;i++){
         timber(-2+.08*Math.sin(i*3),.05+i*.022,d,.089,.086,.86,0x39261c,i*1.3)
       }
-      for(let i=0;i<9;i++) rock(-2+Math.sin(i*.7)*.68,.1,d+Math.cos(i*.7)*.68,.34,.3,.32,0x4c443c)
+      if(forest){
+        if(art) hearth(art,-2,d)
+      }else{
+        for(let i=0;i<9;i++) rock(-2+Math.sin(i*.7)*.68,.1,d+Math.cos(i*.7)*.68,.34,.3,.32,0x4c443c)
+      }
     }
     if(index===6){
       for(const [x,d] of [[-8,6],[9,13],[8,27],[-10,35],[-9,53],[9,63]]){
@@ -913,5 +949,8 @@ export function build(index, art) {
       }
     }
   }
+  if(street && art) declarations(art,sheets)
+  // Drawn only once the view passes it the mission each frame.
+  if(street && art?.scene) field.procession=multitude(field,art,trunks)
   return field
 }

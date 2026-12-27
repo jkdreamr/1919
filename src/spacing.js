@@ -24,9 +24,12 @@ function shift(field,a,nx,nd,amount){
 
 function separate(field,a,b){
   const dx=b.x-a.x,dd=b.d-a.d
-  const limit=radius(a)+radius(b)
+  const paired=a.support && a.support===-b.support
+  const limit=paired ? .52 : radius(a)+radius(b)
   const squared=dx*dx+dd*dd
   if(squared>=limit*limit) return false
+  // People on opposite sides of a thin fence cannot push one another.
+  if(!field.visible(a,b,.25,.25)) return false
   const length=Math.sqrt(squared)
   const nx=length?dx/length:1,nd=length?dd/length:0
   const overlap=limit-length+.001
@@ -61,7 +64,8 @@ function finishStride(a,clock){
 export function spaceActors(game){
   const actors=[game.p]
   for(const a of [...game.people,...game.locals]){
-    if(a.hp&&!a.hidden) actors.push(a)
+    // The dying man stays where he lies while his friend kneels against him.
+    if(a.hp&&!a.hidden&&!(a.down&&a===game.tags?.lee&&game.farewellSide)) actors.push(a)
   }
   for(let pass=0;pass<5;pass++){
     let touching=false

@@ -688,9 +688,9 @@ function crowd(voice, duration) {
   }
 }
 
-function effect(mix, name, time, pan, gain, listener, openBolt) {
-  // Player shots originate at the listener, so their world bearing is
-  // undefined. For other shooters invert the game's clamped distance gain.
+function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0) {
+  // The player's own muzzle stays centred. Propagation uses actual range
+  // even when two nearby shooters have the same clamped volume.
   if (name === 'shot' || name === 'pistol') {
     pan = 0
     mix.pistol = name === 'pistol'
@@ -700,13 +700,10 @@ function effect(mix, name, time, pan, gain, listener, openBolt) {
     fade(mix.reload, 0, 0.005)
     mix.reload = null
   }
-  if (name === 'enemy' || name === 'ally') {
-    time += (12 / Math.max(0.24, gain) - 3) / 343 + range(-0.006, 0.006)
+  if (name === 'enemy' || name === 'ally' || name.startsWith('impact') ||
+      name === 'nearMiss' || name === 'hit' || name === 'resolve' || name === 'fall') {
+    time += metres / 343
   }
-  // Let the strike through just behind the muzzle blast. Hit confirmation
-  // has a shorter delay so it still reads as part of the trigger pull.
-  if (name.startsWith('impact')) time += 0.043 + (1 - clamp(gain)) * 0.12
-  if (name === 'hit' || name === 'resolve') time += 0.035 + (1 - clamp(gain)) * 0.057
   const dry = name === 'click' || name === 'breath' || name === 'hurt' || name === 'nearMiss'
   const voice = new Voice(mix, mix.effects, time, pan, gain, dry ? 0 : 0.87)
   const pitch = range(0.91, 1.12)
@@ -794,6 +791,13 @@ function effect(mix, name, time, pan, gain, listener, openBolt) {
       voice.noise(1250 * pitch, 0.77, 0.19, 0.21, 0.004, range(0.019, 0.049))
       take(voice, 'wood', 0.22, range(1.27, 1.73), 0.009)
       break
+    case 'impact-water':
+      voice.noise(325 * pitch, 1.1, 0.12, 0.91, 0.002)
+      voice.noise(3180 * pitch, 0.68, 0.18, 0.5, 0.003)
+      for (let i = 0; i < 4; i++) {
+        voice.noise(range(1260, 4020), 2.4, 0.043, 0.12, 0.003, range(0.08, 0.25))
+      }
+      break
     case 'impact-soil':
       voice.noise(261 * pitch, 0.57, 0.23, 0.82, 0.003)
       voice.noise(980 * pitch, 0.62, 0.14, 0.34, 0.002)
@@ -857,6 +861,9 @@ function effect(mix, name, time, pan, gain, listener, openBolt) {
       voice.tone(2690 * pitch, 1.1, 0.012, 0.042, 2630 * pitch)
       take(voice, 'cloth', 0.19, 1.24 * pitch)
       break
+    case 'grasp':
+      take(voice, 'cloth', 0.27, 1.12 * pitch)
+      break
     case 'soil':
       // Ashes uses this cue for burial. Elsewhere it follows a half-second slide.
       if (listener?.index === 3) earth(voice, true)
@@ -901,6 +908,18 @@ function effect(mix, name, time, pan, gain, listener, openBolt) {
       break
     case 'beckon':
       take(voice, 'cloth', 0.28, 1.15)
+      break
+    case 'patrol':
+      for(let i=0;i<5;i++){
+        take(voice,'step',.6,i%2?.93:.82,i*.23)
+        voice.noise(680,1.3,.12,.2,.008,.035+i*.23)
+      }
+      break
+    case 'signal':
+      for(const delay of [0,.26]){
+        voice.tone(2400*pitch,.17,.16,.01,2340*pitch,delay,'sine',31)
+        voice.noise(2800,2,.17,.09,.01,delay)
+      }
       break
     case 'whistle':
       // Sustain the falling note past the initial volley.
@@ -1444,20 +1463,21 @@ export class Sound {
     this.mix?.setHouse(inside)
   }
 
-  play(name, pan = 0, gain = 1, openBolt = false) {
+  play(name, pan = 0, gain = 1, openBolt = false, metres = 0, flight = 0) {
     if (!this.mix || this.stopped || gain <= 0 || !this.levels[2]) return
     if (this.voices[name]) {
+      const onset = this.ctx.currentTime + flight + metres / 343
       const source = this.ctx.createBufferSource()
       source.buffer = this.voices[name]
-      const voice = new Voice(this.mix, this.mix.effects, this.ctx.currentTime, pan, gain * .62, .8)
+      const voice = new Voice(this.mix, this.mix.effects, onset, pan, gain * .62, .8)
       source.connect(voice.input)
-      this.mix.run(source, this.ctx.currentTime, source.buffer.duration)
+      this.mix.run(source, onset, source.buffer.duration)
       return
     }
     // Reserve room for player feedback, even under a dense volley.
     const background = name === 'enemy' || name === 'ally' || name.startsWith('impact')
-    if (name !== 'whistle' && this.mix.sources.size > (background ? 90 : 155)) return
-    effect(this.mix, name, this.ctx.currentTime, pan, Math.min(gain, 3), this, openBolt)
+    if (name !== 'whistle' && name !== 'signal' && this.mix.sources.size > (background ? 90 : 155)) return
+    effect(this.mix, name, this.ctx.currentTime + flight, pan, Math.min(gain, 3), this, openBolt, metres)
   }
 
   dispose() {

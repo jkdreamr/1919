@@ -10,6 +10,18 @@ const wood=0x653e2c, endgrain=0x432418
 const {smoothstep:smooth,lerp}=T.MathUtils
 export const rifleSight=.043, pistolSight=.031
 
+// CC0 scans packed for these two props (see docs/weapons.md). Walnut keeps
+// tone, open pores and oil in RGB; steel keeps tone, hairlines and height.
+// Load with the module so both decode before a weapon is first raised.
+function scan(name){
+  if(typeof document==='undefined') return null
+  const texture=new T.TextureLoader().load('/surfaces/'+name+'.webp')
+  texture.wrapS=texture.wrapT=T.RepeatWrapping
+  texture.anisotropy=8
+  return texture
+}
+const walnutScan=scan('stock_walnut'), steelScan=scan('gun_steel')
+
 // Turn the profile along the bore. Only blend normals on the curved
 // surface, keeping the circular end caps and milled cuts sharp.
 function turned(b,color,profile,sides=16,y=0,x=0){
@@ -174,14 +186,33 @@ export function weaponMesh(batch,parent,material,name){
 }
 
 export function weaponShader(shader){
-  shader.vertexShader='attribute vec4 rimDistance; attribute vec2 finish; varying vec4 rim; varying vec2 surface;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+  shader.uniforms.walnutScan={value:walnutScan}
+  shader.uniforms.steelScan={value:steelScan}
+  shader.vertexShader='attribute vec4 rimDistance; attribute vec2 finish; varying vec4 rim; varying vec2 surface; varying vec3 place,facing;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     rim=rimDistance;
     surface=finish;
+    place=position;
+    facing=normal;
   `)
-  shader.fragmentShader='uniform float dampness; varying vec4 rim; varying vec2 surface;\n'+shader.fragmentShader
+  shader.fragmentShader=`uniform float dampness; uniform sampler2D walnutScan,steelScan;
+    varying vec4 rim; varying vec2 surface; varying vec3 place,facing;
+    // Project along the three prop axes. The grain follows the bore on
+    // every side of the stock, without stretching round its belly.
+    vec3 project(sampler2D tile,vec2 size,vec3 weight){
+      vec3 p=place;
+      vec3 t=texture2D(tile,p.xz/size).rgb*weight.y
+        +texture2D(tile,p.yz/size+vec2(.37,.11)).rgb*weight.x
+        +texture2D(tile,p.xy/size+vec2(.71,.53)).rgb*weight.z;
+      return dot(t,vec3(1.))<.004?vec3(.5,0.,.5):t;
+    }
+`+shader.fragmentShader
     .replace('#include <map_fragment>',`
       vec4 patina=texture2D(map,vMapUv);
+      vec3 weight=pow(abs(normalize(facing)),vec3(5.));
+      weight/=weight.x+weight.y+weight.z;
+      vec3 timber=project(walnutScan,vec2(.135,.31),weight);
+      vec3 plate=project(steelScan,vec2(.115),weight);
       float walnut=surface.x;
       float rubbed=surface.y;
       float exposed=smoothstep(-.65,.85,normalize(vNormal).y);
@@ -190,41 +221,128 @@ export function weaponShader(shader){
       float film=wet*(.6+.63*patina.b);
       float dist=min(min(rim.x,rim.y),min(rim.z,rim.w));
       float width=clamp(fwidth(dist),.15,1.8);
-      float lip=1.-smoothstep(.0,.56+.83*width,dist);
-      float scuff=(.43+.57*rubbed)*(.86*patina.a+lip*(.19+1.08*patina.b));
-      float pores=patina.r-.52;
+      float lip=1.-smoothstep(.0,.42+.8*width,dist);
       float brushed=patina.g-.63;
-      vec3 grain=vec3(.84,.77,.74)+pores*vec3(1.46,1.57,1.54)+rubbed*vec3(.15,.14,.09);
-      float blue=1.+1.96*brushed+.42*(patina.b-.5);
-      diffuseColor.rgb*=max(vec3(.08),mix(vec3(blue),grain,walnut))*(1.-film*mix(.1,.24,walnut));
+      // Bluing goes from the corners first, in broken patches rather than
+      // a drawn outline, and thins to grey where a hand carries the arm.
+      float chafe=lip*smoothstep(.22,.6,plate.r+.3*rubbed+.3*(patina.b-.5));
+      float scuff=clamp((.3+.7*rubbed)*(.62*plate.g+.4*patina.a)+.8*chafe,0.,1.);
+      float thin=rubbed*smoothstep(.3,.85,plate.r);
+      float pit=1.-smoothstep(.36,.7,plate.b);
+      vec3 grain=mix(vec3(.43,.36,.31),vec3(1.62,1.55,1.44),timber.r);
+      grain*=1.-timber.g*vec3(.52,.58,.62);
+      // Palm oil and grime darken the wrist, then burnish its high grain.
+      grain*=mix(vec3(1.),vec3(.86,.78,.70)+.32*timber.r,rubbed);
+      // Knocks from carts and rock: short dents where the scan's pores bunch.
+      float bruise=smoothstep(.71,.93,patina.a)*walnut;
+      grain*=1.-.3*bruise;
+      // Dry road dust lies on upward faces and washes off in rain.
+      float dust=(1.-dampness)*exposed*exposed*smoothstep(.42,.86,patina.b+.3*timber.g)*(1.-.75*rubbed);
+      vec3 blued=vec3(.8+.36*plate.r)+.55*brushed;
+      blued*=mix(vec3(1.),vec3(1.09,1.,.88),thin);
+      diffuseColor.rgb*=mix(blued,grain,walnut)*(1.-film*mix(.1,.24,walnut));
     `)
     .replace('#include <color_fragment>',`
       #include <color_fragment>
-      diffuseColor.rgb+=vec3(.21,.214,.205)*(scuff+.14*rubbed*patina.b)*(1.-walnut);
+      vec3 bare=vec3(.235,.232,.218)*(scuff+.3*thin);
+      diffuseColor.rgb+=bare*(1.-walnut);
+      // Old rust stays in the pits after the surface has been wiped down.
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.062,.034,.02),.62*pit*(1.-walnut));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.18,.125),.17*dust);
     `)
     .replace('#include <roughnessmap_fragment>',`
-      float steel=.48-.11*rubbed-.12*scuff+.11*(patina.b-.5)-.28*brushed;
-      float wood=.69-.105*rubbed-.26*pores;
-      float floorRoughness=mix(.45,.26,smoothstep(.0,.2,rubbed));
-      float roughnessFactor=clamp(mix(steel,wood,walnut)-film*.18-bead*.22,floorRoughness,.84);
+      float steel=.43-.1*rubbed+.2*(.5-plate.r)+.1*plate.g-.09*chafe-.16*brushed+.36*pit;
+      float wood=.66-.17*rubbed+.2*timber.g+.12*(.5-timber.r)-.1*(timber.b-.3);
+      float roughnessFactor=clamp(mix(steel,wood,walnut)+.16*dust-film*.18-bead*.22,.24,.88);
     `)
     .replace('#include <metalnessmap_fragment>',`
-      float metalnessFactor=(.39+.15*rubbed+.18*scuff)*(1.-walnut);
+      float metalnessFactor=clamp(.55+.12*rubbed+.24*scuff-.5*pit,0.,1.)*(1.-walnut);
     `)
     .replace('#include <normal_fragment_maps>',`
       // Roll light over the machined corners without moving a sight edge.
       vec2 slope=vec2(dFdx(dist),dFdy(dist));
       vec3 bevel=vec3(slope,0.)/max(.45,length(slope));
-      float relief=.11*walnut*pores+.33*bead;
-      vec3 slopeDetail=vec3(dFdx(relief),dFdy(relief),0.);
-      normal=normalize(normal-lip*(.22+.23*rubbed)*(bevel-dot(bevel,normal)*normal)-slopeDetail);
+      normal=normalize(normal-lip*(.22+.23*rubbed)*(bevel-dot(bevel,normal)*normal));
+      // Heights in metres: open grain, corrosion pits and beads of rain.
+      float relief=mix(-.00005*pit-.000012*plate.g,-.00009*timber.g-.00012*bruise,walnut)+.00022*bead;
+      vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
+      vec3 rx=cross(py,normal),ry=cross(normal,px);
+      float area=dot(px,rx);
+      normal=normalize(abs(area)*normal-sign(area)*(dFdx(relief)*rx+dFdy(relief)*ry));
     `)
 }
 
 function pin(b,x,y,z,r){
-  b.line(black,[x,y,z],[x+.001,y,z],r,r,10)
-  b.line(steel,[x-.0003,y,z],[x+.0003,y,z],r*.78,r*.78,10)
+  b.line(black,[x,y,z],[x+.001,y,z],r,r,18)
+  b.line(steel,[x-.0003,y,z],[x+.0003,y,z],r*.82,r*.72,18)
   b.box(oil,x-.0005,y,z,.0004,.001,r*1.4)
+}
+
+// A machined block with its four long corners broken. Same outer size as
+// the box it replaces, so nothing seated against it has to move.
+function milled(b,color,x,y,z,w,h,d,cut=.0014){
+  const u=w/2,v=h/2
+  const outline=[[u-cut,-v],[u,-v+cut],[u,v-cut],[u-cut,v],[-u+cut,v],[-u,v-cut],[-u,-v+cut],[-u+cut,-v]]
+  const at=(i,end)=>new T.Vector3(x+outline[i%8][0],y+outline[i%8][1],z+end*d/2)
+  const quad=(p,q,r,s)=>{
+    b.faces?.push(b.corners.length)
+    b.triangle(p,q,r,color)
+    b.triangle(p,r,s,color)
+  }
+  for(let i=0;i<8;i++) quad(at(i,1),at(i,-1),at(i+1,-1),at(i+1,1))
+  for(const [i,j,k,l] of [[0,1,6,7],[1,2,5,6],[2,3,4,5]]){
+    quad(at(i,1),at(j,1),at(k,1),at(l,1))
+    quad(at(l,-1),at(k,-1),at(j,-1),at(i,-1))
+  }
+}
+
+// Cut a line into the crown of a turned part. Points give millimetres
+// round the crown and forward along the bore from the centre of the mark.
+function engrave(b,points,z,radiusX,radiusY,wide=.42){
+  const seat=(across,along)=>{
+    const angle=across*.001/radiusX
+    const lift=1+.00009/radiusY
+    return new T.Vector3(radiusX*lift*Math.sin(angle),radiusY*lift*Math.cos(angle),z-along*.001)
+  }
+  for(let i=1;i<points.length;i++){
+    const [ax,ay]=points[i-1],[bx,by]=points[i]
+    const length=Math.hypot(bx-ax,by-ay)
+    const nx=-(by-ay)/length*wide/2,ny=(bx-ax)/length*wide/2
+    const p=seat(ax+nx,ay+ny),q=seat(ax-nx,ay-ny),r=seat(bx-nx,by-ny),s=seat(bx+nx,by+ny)
+    b.triangle(p,q,r,oil)
+    b.triangle(p,r,s,oil)
+  }
+}
+
+// Type 38 receiver ring: sixteen-petal crest nearest the muzzle, the two
+// gas vents, then the model mark. The crest is whole: see docs/weapons.md.
+function receiverMarks(b){
+  const x=.025,y=.022,crest=-.1885
+  for(const [inner,outer] of [[1.1,1.1],[4.2,4.75]]){
+    const ring=[]
+    for(let i=0;i<=64;i++){
+      const angle=i*Math.PI/32
+      const radius=lerp(inner,outer,Math.abs(Math.sin(8*angle)))
+      ring.push([radius*Math.sin(angle),radius*Math.cos(angle)])
+    }
+    engrave(b,ring,crest,x,y,.3)
+  }
+  for(let i=0;i<16;i++){
+    const angle=i*Math.PI/8
+    engrave(b,[[1.3*Math.sin(angle),1.3*Math.cos(angle)],[4.1*Math.sin(angle),4.1*Math.cos(angle)]],crest,x,y,.24)
+  }
+  for(const side of [-1,1]){
+    const vent=[]
+    for(let i=0;i<=10;i++) vent.push([side*4.6+.62*Math.sin(i*Math.PI/5),.62*Math.cos(i*Math.PI/5)])
+    engrave(b,vent,-.1805,x,y,1.3)
+  }
+  // 三八式, read from the firer's side.
+  for(const [z,strokes] of [
+    [-.1785,[[[-1.4,1.25],[1.4,1.25]],[[-1.1,0],[1.1,0]],[[-1.7,-1.25],[1.7,-1.25]]]],
+    [-.1739,[[[-.4,1.3],[-.7,0],[-1.6,-1.3]],[[.4,1.3],[.7,0],[1.6,-1.3]]]],
+    [-.1693,[[[-1.7,.75],[1.6,.75]],[[.4,1.5],[.6,0],[1.1,-1.2],[1.7,-1.3],[1.75,-.7]],
+      [[-1.3,-.1],[.1,-.1]],[[-.6,-.1],[-.6,-1.2]],[[-1.6,-1.35],[.2,-1.05]],[[1.05,1.6],[1.45,1.2]]]]
+  ]) for(const stroke of strokes) engrave(b,stroke,z,x,y,.38)
 }
 
 function sights(b,h,rear,front){
@@ -250,17 +368,17 @@ function rifle(b,end){
     [-.029,.019,.023,0,-.029],[.006,.024,.023,0,-.023],
     [.038,.027,.022,0,-.022],[.167,.028,.022,0,-.022],
     [.205,.027,.022,0,-.016],[.32,.024,.021,0,-.013],
-    [.431,.022,.020,0,-.012],[.559,.018,.017,0,-.008]
-  ],20)
-  turned(b,blue,[[.18,.016,.016],[.549,.013,.013],[end,.011,.011]])
+    [.431,.022,.020,0,-.012],[.553,.018,.017,0,-.008],[.559,.0165,.0155,0,-.008]
+  ],36)
+  turned(b,blue,[[.18,.016,.016],[.549,.013,.013],[end-.0015,.011,.011],[end,.0098,.0098]],28)
   turned(b,oil,[[end,.007,.007],[end+.0002,.007,.007]],12)
   turned(b,wood,[
-    [.273,.021,.016,0,.005],[.304,.024,.017,0,.005],
+    [.273,.0195,.0145,0,.005],[.2745,.021,.016,0,.005],[.304,.024,.017,0,.005],
     [.42,.022,.016,0,.004],[.535,.018,.012,0,.003]
-  ])
-  for(const [z,w,h,y] of [[.301,.027,.033,-.006],[.435,.024,.028,-.006],[.535,.020,.023,-.005]]){
-    turned(b,blue,[[z,w,h,0,y,steel],[z+.001,w+.001,h+.001,0,y],
-      [z+.015,w+.001,h+.001,0,y],[z+.016,w,h,0,y]],14)
+  ],32)
+  for(const [z,w,h,y] of [[.301,.0264,.0302,-.006],[.435,.0238,.0278,-.0059],[.535,.0197,.0219,-.0055]]){
+    turned(b,blue,[[z,w-.001,h-.001,0,y],[z+.0009,w+.0006,h+.0006,0,y],
+      [z+.0151,w+.0006,h+.0006,0,y],[z+.016,w-.001,h-.001,0,y]],36)
     pin(b,-w-.0013,y,-z-.008,.0034)
   }
   for(const s of [-1,1]){
@@ -271,7 +389,7 @@ function rifle(b,end){
   b.line(steel,[0,-.021,-.601],[0,-.021,-.609],.005)
 
   // The open channel runs under the bolt and the cartridge stack.
-  b.box(black,0,-.04,-.114,.043,.012,.109)
+  milled(b,black,0,-.04,-.114,.043,.012,.109,.002)
   b.box(oil,0,.001,-.114,.036,.005,.104)
   b.box(blue,0,-.046,-.014,.013,.004,.068)
   b.line(blue,[0,-.045,-.045],[0,-.066,-.038],.005)
@@ -279,28 +397,29 @@ function rifle(b,end){
   b.line(blue,[0,-.067,.013],[0,-.042,.02],.005)
   b.line(steel,[0,-.045,-.009],[0,-.06,-.016],.0035)
   for(const s of [-1,1]){
-    b.box(blue,s*.020,-.0005,-.111,.008,.024,.131)
+    milled(b,blue,s*.020,-.0005,-.111,.008,.024,.131,.0017)
     b.box(steel,s*.018,.012,-.11,.004,.002,.124)
     b.box(black,s*.024,.002,-.117,.002,.01,.105)
     b.box(wear,s*.023,.0117,-.114,.001,.0006,.094)
   }
-  turned(b,blue,[[.031,.021,.018],[.034,.024,.021],[.060,.024,.021],[.063,.022,.018]])
-  turned(b,blue,[[.16,.022,.019],[.163,.025,.022],[.197,.025,.022],[.202,.022,.018]])
-  b.box(black,-.025,.004,-.052,.009,.016,.042)
+  turned(b,blue,[[.031,.0225,.0195],[.0322,.024,.021],[.0615,.024,.021],[.063,.0225,.0195]],36)
+  turned(b,blue,[[.16,.0236,.0206],[.1614,.025,.022],[.1995,.025,.022],[.202,.0225,.0195],[.206,.0205,.0178]],40)
+  receiverMarks(b)
+  milled(b,black,-.025,.004,-.052,.009,.016,.042,.0022)
   b.box(steel,-.029,.008,-.048,.003,.005,.026)
   for(const z of [-.052,-.183]) pin(b,-.027,-.011,z,.0055)
 
   // Tangent sight bed, stepped slider and the graduation cuts on its leaf.
-  b.box(black,0,.018,-.24,.030,.014,.091)
-  b.box(blue,0,.026,-.24,.025,.005,.084)
+  milled(b,black,0,.018,-.24,.030,.014,.091,.002)
+  milled(b,blue,0,.026,-.24,.025,.005,.084,.001)
   b.box(oil,0,.029,-.247,.012,.002,.057)
   for(let i=0;i<9;i++){
     const w=i%2?.005:.009
     b.box(steel,-.011+w*.5,.0301,-.222-i*.006,w,.0005,.0011)
   }
-  b.box(blue,0,.029,-.26,.031,.006,.01)
+  milled(b,blue,0,.029,-.26,.031,.006,.01,.0014)
   pin(b,-.016,.026,-.26,.004)
-  turned(b,blue,[[.629,.012,.012],[.632,.015,.015],[.66,.015,.015]],12)
+  turned(b,blue,[[.629,.012,.012],[.632,.015,.015],[.66,.015,.015]],24)
   b.box(blue,0,.018,-.645,.014,.016,.027)
   sights(b,rifleSight,-.207,-.645)
 }
@@ -325,23 +444,23 @@ function rifleBolt(b){
     [0,.016,.016],[.006,.015,.015],[.012,.011,.011],[.016,.004,.004]],16,-.024,.067)
 }
 
-function cartridges(b){
+function cartridges(b,charger){
   // Equal triangle counts let a partial refill shorten the draw range.
   for(let i=0;i<6;i++){
     const y=.011*i
     turned(b,0xc18b43,[[-.028,.0056,.0056,0,0,0xf2c278],[-.026,.0056,.0056],
       [-.024,.005,.005],[.012,.005,.005],[.016,.0037,.0037]],8,y)
     b.line(0xb76036,[0,y,-.016],[0,y,-.032],.0036,.0007,8)
-    b.box(blue,0,y,.029,.014,.011,.002)
-    for(const side of [-1,1]) b.box(steel,side*.006,y,.026,.002,.011,.006)
+    charger.box(blue,0,y,.029,.014,.011,.002)
+    for(const side of [-1,1]) charger.box(steel,side*.006,y,.026,.002,.011,.006)
   }
 }
 
 function pistol(b,end){
   // Frame rails, dust cover, barrel bushing and recoil spring housing.
-  b.box(black,0,-.018,-.178,.039,.016,.188)
-  b.box(blue,0,-.025,-.246,.034,.011,.062)
-  turned(b,steel,[[.137,.013,.013],[.2,.013,.013],[.201,.01,.01],[end,.010,.010]])
+  milled(b,black,0,-.018,-.178,.039,.016,.188,.0016)
+  milled(b,blue,0,-.025,-.246,.034,.011,.062,.0022)
+  turned(b,steel,[[.137,.013,.013],[.2,.013,.013],[.201,.01,.01],[end,.010,.010]],24)
   turned(b,oil,[[end,.007,.007],[end+.0001,.007,.007]],12)
   turned(b,black,[[.235,.011,.011],[.311,.011,.011]],12,-.016)
   b.line(blue,[0,-.027,-.205],[0,-.062,-.20],.006,.005,10)
@@ -351,11 +470,10 @@ function pistol(b,end){
   // Sloped backstrap with two oiled wood scales and recessed screws.
   b.loft(blue,[0,0,0],[[-.151,.018,.031,0,-.101],[-.135,.018,.032,0,-.104],
     [-.074,.018,.032,0,-.119],[-.043,.018,.029,0,-.125],[-.025,.019,.048,0,-.124],
-    [-.019,.019,.054,0,-.124]],16)
+    [-.019,.019,.054,0,-.124]],28)
   for(const s of [-1,1]){
     b.loft(wood,[s*.014,0,0],[[-.145,.005,.021,0,-.103],[-.141,.007,.025,0,-.104],
-      [-.065,.007,.024,0,-.122],[-.057,.004,.017,0,-.124]],12)
-    b.line(steel,[s*.016,-.146,-.095],[s*.016,-.074,-.112],.001)
+      [-.065,.007,.024,0,-.122],[-.057,.004,.017,0,-.124]],24)
   }
   for(const [y,z] of [[-.07,-.121],[-.132,-.106]]) pin(b,-.021,y,z,.004)
   b.box(blue,-.021,-.021,-.168,.005,.008,.049)
@@ -365,15 +483,16 @@ function pistol(b,end){
   pin(b,-.019,-.03,-.103,.003)
   pin(b,-.018,-.053,-.152,.006)
   // A cocked hammer and tang below the travel of the slide.
-  b.line(black,[0,-.026,-.094],[0,-.027,-.057],.010,.007,12)
-  b.line(blue,[0,-.027,-.062],[0,-.025,-.048],.007,.007,16)
-  for(let i=0;i<10;i++){
-    const y=-.135+i*.006
-    b.box(steel,0,y,-.072-i*.0015,.012,.001,.002)
+  b.line(black,[0,-.026,-.094],[0,-.027,-.057],.010,.007,24)
+  b.line(blue,[0,-.027,-.062],[0,-.025,-.048],.007,.0055,24)
+  // Shallow cross cuts on the backstrap keep it from slipping when wet.
+  for(let i=0;i<19;i++){
+    const y=-.137+i*.0032
+    b.box(oil,0,y,-.0722-(y+.135)*.25,.0115,.0007,.0012)
   }
-  b.line(blue,[0,-.025,-.085],[0,-.019,-.057],.007,.004,12)
-  b.box(steel,0,-.018,-.051,.013,.005,.018)
-  for(let i=0;i<5;i++) b.box(black,0,-.0151,-.044-i*.003,.013,.001,.0016)
+  b.line(blue,[0,-.025,-.085],[0,-.019,-.057],.007,.004,20)
+  milled(b,blue,0,-.018,-.051,.0115,.005,.018,.0016)
+  for(let i=0;i<7;i++) b.box(oil,0,-.0154,-.0438-i*.0021,.0085,.0003,.0008)
 }
 
 function slide(b,end){
@@ -415,6 +534,7 @@ function magazine(b){
   // The floor plate sits flush with the base of the grip.
   b.box(black,0,0,0,.034,.006,.058)
   b.box(steel,0,.003,0,.032,.002,.057)
+  b.emptyCount=b.corners.length
   b.line(0xca9049,[0,.107,-.010],[0,.107,-.035],.006)
   b.line(0xae6140,[0,.107,-.035],[0,.107,-.045],.005,.002)
 }
@@ -429,30 +549,94 @@ function emptyCase(b,long){
 
 export function weaponParts(Batch,long,end){
   const body=new Batch(),action=new Batch(),ammo=new Batch(),spent=new Batch()
+  const charger=long?new Batch():null
   emptyCase(spent,long)
   if(long){
     rifle(body,end)
     rifleBolt(action)
-    cartridges(ammo)
+    cartridges(ammo,charger)
   }else{
     pistol(body,end)
     slide(action,end)
     magazine(ammo)
   }
-  return {body,action,ammo,spent}
+  return {body,action,ammo,spent,charger}
 }
 
-// Run off the existing firing clocks. The case follows the opening action
-// until released, then spins out to the right, clear of the sight line.
-export function ejectCase(spent,long,action,cycle,fire){
-  const phase=long ? (cycle-.43)/.55 : (.82-fire)/.82
-  spent.visible=long ? cycle>.23 && phase<1 : fire>0 && fire<.9
-  if(!spent.visible) return
-  const t=Math.max(0,phase)
-  const chamber=action.position.z-(long ? .119 : .162)
-  const release=long ? -.087 : -.113
-  spent.position.set(.82*t,.007+.65*t-.39*t*t,(phase<0?chamber:release)+.15*t)
-  spent.rotation.set(-2.2*t,11*t,4*t)
+// Extract in the chamber, then follow a ballistic arc in view space.
+// The spent case must not go back down with the bolt or slide.
+export function caseFlight(spent,long,item,action){
+  const port=new T.Vector3()
+  const orientation=new T.Quaternion()
+  item.parent.add(spent)
+  let previous=-1
+  return (age,shot)=>{
+    const t=age-(long?.28:.033)
+    spent.visible=t>(long?-.078:-.024) && t<(long?.34:.2)
+    if(!spent.visible){
+      previous=-1
+      return
+    }
+    if(previous!==shot || t<=0){
+      const z=t<0?action.position.z-(long?.119:.162):long?-.086:-.113
+      item.updateMatrix()
+      port.set(.006,.007,z).applyMatrix4(item.matrix)
+      orientation.copy(item.quaternion)
+      if(t>=0) previous=shot
+    }
+    spent.position.copy(port)
+    if(t<0){
+      spent.quaternion.copy(item.quaternion)
+      return
+    }
+    const spin=Math.sin(shot*2.4)
+    spent.position.x+=(long?1.93:2.32)*t
+    spent.position.y+=(1.76+.24*spin-4.905*t)*t
+    spent.position.z+=(.47+.13*spin)*t
+    spent.rotation.set(-14*t,(36+8*spin)*t,22*t)
+    spent.quaternion.premultiply(orientation)
+  }
+}
+
+// Bake finger movement on the fitted sculpt, including its nail plates.
+// Two GPU targets per hand keep the wrist and cuff fixed and let pressure
+// at the trigger change independently of the other fingers opening.
+function gripTargets(wrist,cup){
+  const mesh=wrist.children[0]
+  const g=mesh.geometry
+  const {position,normal}=g.attributes
+  const open=position.clone(),press=position.clone()
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+    const finger=smooth(-x,.002,cup?.054:.036)
+    const thumb=finger*smooth(y,-.007,.013)*smooth(z,cup?-.041:-.013,cup?-.016:.007)
+    const tip=finger-thumb
+    const index=tip*(cup?smooth(-z,.053,.078):smooth(y,-.022,-.007))
+    const little=tip*smooth(-y,.023,.064)
+    // Uncurl from the little finger first, extending toward the muzzle.
+    // The thumb peels off the wrist of the stock in the opposite direction.
+    open.setXYZ(i,x-.008*tip+.012*thumb,
+      y+.011*thumb-.009*little+.005*index,
+      z-.021*tip-.007*index+.012*thumb)
+    press.setXYZ(i,x+.004*tip-.003*thumb,
+      y+.004*little-.008*thumb,
+      z+.007*index+.002*tip-.006*thumb)
+  }
+  g.morphAttributes.position=[open,press]
+  g.morphAttributes.normal=[]
+  for(const target of g.morphAttributes.position){
+    g.setAttribute('position',target)
+    g.deleteAttribute('normal')
+    g.computeVertexNormals()
+    g.morphAttributes.normal.push(g.attributes.normal)
+  }
+  g.setAttribute('position',position)
+  g.setAttribute('normal',normal)
+  mesh.updateMorphTargets()
+  wrist.userData.grip=(release,pressure)=>{
+    mesh.morphTargetInfluences[0]=release
+    mesh.morphTargetInfluences[1]=pressure*(1-release)
+  }
 }
 
 // Fit only the two weapon-specific clones. The skin shader reads local
@@ -497,56 +681,103 @@ export function fitHands(left,right,long){
     }
   }
   support.computeVertexNormals()
+  gripTargets(left,long)
+  gripTargets(right,false)
 }
 
-export function workRifle(bolt,rounds,left,right,cycle,reload,count){
-  // Leave the action open from the last shot through the automatic refill.
-  // A manual refill can also start while the bolt is still travelling.
-  const empty=count===6
-  const lift=smooth(cycle,0,.19)-(empty ? 0 : smooth(cycle,.79,1))
-  const travel=smooth(cycle,.23,.45)-(empty ? 0 : smooth(cycle,.58,.81))
-  const reach=Math.max(lift,smooth(reload,0,.19))-smooth(reload,.79,1)
-  const pull=Math.max(travel,smooth(reload,.1,.25))-smooth(reload,.68,.84)
-  const angle=.65*reach
-  bolt.position.set(0,0,-.049+.082*pull)
+export function workRifle(bolt,rounds,charger,left,right,cycle,reload,count,loadOnStroke,fire){
+  // Grip, unlock, hit the rear stop, feed, cam down, then release. The
+  // wrist rides the knob for the entire time the metal is moving.
+  const open=count===6 || loadOnStroke
+  const stroke=open?Math.min(.5,cycle):cycle
+  const grip=smooth(stroke,0,.14)-smooth(stroke,.87,1)
+  const lift=smooth(stroke,.14,.30)-smooth(stroke,.73,.87)
+  const pull=smooth(stroke,.30,.48)-smooth(stroke,.55,.73)
+  const reach=Math.max(grip,smooth(reload,0,.08))*(1-smooth(reload,.91,1))
+  const unlock=Math.max(lift,smooth(reload,.08,.15))*(1-smooth(reload,.84,.91))
+  const travel=Math.max(pull,smooth(reload,.15,.24))*(1-smooth(reload,.72,.84))
+  const angle=1.04*unlock
+  bolt.position.set(0,0,-.049+.082*travel)
   bolt.rotation.z=angle
-  // Rotate the contact point round the bolt axis with the handle.
   const x=.067*Math.cos(angle)+.024*Math.sin(angle)
   const y=.067*Math.sin(angle)-.024*Math.cos(angle)
   const arc=4*reach*(1-reach)
-  right.position.set(lerp(.021,x+.025,reach)+.032*arc,lerp(-.037,y+.012,reach),
-    lerp(.036,bolt.position.z+.023,reach))
-  right.rotation.set(-.265+.225*reach,.07,-.10+.21*reach)
+  right.position.set(lerp(.021,x+.025,reach)+.027*arc,
+    lerp(-.037,y+.012,reach)+.016*arc,lerp(.036,bolt.position.z+.023,reach))
+  right.rotation.set(-.265+.225*reach,.07-.08*travel,-.10+.14*reach+.18*unlock)
   left.position.set(-.042,-.036,-.349)
   left.rotation.set(-.06,-.09,.69)
 
-  const loading=smooth(reload,.23,.34)-smooth(reload,.59,.70)
-  // Keep the top cartridge in the open receiver until the bolt covers it.
-  rounds.visible=reload>=.34 && reload<.84 && count>0
-  if(!loading&&!rounds.visible) return
-  const approach=1-smooth(reload,.34,.46)
-  const press=smooth(reload,.46,.59)
-  const depth=.011*count
-  rounds.geometry.setDrawRange(0,rounds.geometry.attributes.position.count/6*count)
-  rounds.position.set(.47*approach,.022+.13*approach-(depth+.010)*press,-.114+.173*approach)
-  right.position.x=lerp(right.position.x,rounds.position.x+.050-.004*press,loading)
-  right.position.y=lerp(right.position.y,rounds.position.y+depth+.011+.008*press,loading)
-  right.position.z=lerp(right.position.z,rounds.position.z+.010,loading)
-  right.rotation.z+=(.49+.19*press)*loading
+  // Retrieve at the chest, lift the column over the receiver, seat with
+  // the thumb and clear the chamber before the forward stroke.
+  const fetch=smooth(reload,.24,.35)
+  const present=smooth(reload,.35,.48)
+  const loading=fetch-smooth(reload,.62,.72)
+  const press=smooth(reload,.49,.61)
+  const free=4*loading*(1-loading)
+  right.userData.grip(Math.max(arc,free,.32*loading*(1-press)),
+    Math.max(fire,.38*reach,press*loading))
+  left.userData.grip(0,Math.max(.72*reach,fire))
+  rounds.visible=reload>=.35 && reload<.84 && count>0
+  charger.visible=reload>=.35 && reload<.95 && count>1
+  if(loading || rounds.visible || charger.visible){
+    const away=1-present
+    const depth=.011*count
+    const lead=.5*away
+    const arc=.13*Math.sin(Math.PI*present)
+    rounds.geometry.setDrawRange(0,rounds.geometry.attributes.position.count/6*count)
+    rounds.position.set(lead,.022+arc-.29*away*away-(depth+.010)*press,-.114+.27*away)
+    const carry=.05-.004*press
+    right.position.x=lerp(right.position.x,lead+carry,loading)
+    right.position.y=lerp(right.position.y,rounds.position.y+depth+.011+.008*press,loading)
+    right.position.z=lerp(right.position.z,rounds.position.z+.010,loading)
+    right.rotation.z+=(.49+.19*press)*loading
+  }
+  // The cartridge rims slide through the guide. The empty strip stays
+  // in the bridge until the forward stroke knocks it out to the left.
+  if(charger.visible){
+    const t=Math.max(0,reload-.735)
+    charger.geometry.setDrawRange(0,charger.geometry.attributes.position.count/6*count)
+    charger.position.set(rounds.position.x-3.4*t,rounds.position.y+(.011*count+.010)*press+
+      t*(2.41-14*t),rounds.position.z+.72*t)
+    charger.rotation.set(-11*t,23*t,15*t)
+  }
+  return reach
 }
 
-export function workPistol(slide,mag,left,right,fire,reload){
+export function workPistol(slide,mag,left,right,age,reload,empty){
   right.position.set(.02,-.050,-.112)
   right.rotation.set(-.08,.02,-.05)
-  // Withdraw, exchange below frame, and seat. The hand travels along
-  // the grip with the magazine through both halves of the stroke.
-  const hold=smooth(reload,.03,.22)-smooth(reload,.74,.98)
-  const out=smooth(reload,.21,.42)-smooth(reload,.48,.72)
-  const away=smooth(out,.51,1)
-  mag.position.set(-.077*away,-.153-.25*out-.096*away,-.101+.058*out+.086*away)
-  left.position.set(lerp(-.046,mag.position.x-.023,hold),
-    lerp(-.065,mag.position.y+.020,hold),lerp(-.129,mag.position.z+.004,hold))
-  left.rotation.set(-.2,-.16+.1*hold,.23-.15*hold)
-  const stroke=smooth(fire,.44,.83)*(1-smooth(fire,.9,1))
-  slide.position.z=.049*stroke
+  const hold=smooth(reload,.03,.19)-smooth(reload,.76,.98)
+  const withdraw=empty?smooth(reload,.12,.29):smooth(reload,.19,.33)
+  const insert=smooth(reload,.56,.73)
+  const out=withdraw-insert
+  const drop=empty && reload<.44
+  const away=smooth(reload,empty?.27:.32,.425)-smooth(reload,.455,.56)
+  const seat=smooth(reload,.73,.77)-smooth(reload,.77,.82)
+  // Keep the magazine on the axis of the well until the feed lips clear.
+  // Retain a partial magazine. On empty, let it fall while the support
+  // hand reaches for the replacement. Exchange only below the frame.
+  mag.geometry.setDrawRange(0,drop?mag.userData.emptyCount:Infinity)
+  mag.position.set((drop?.24:.11)*away,-.153-.143*out-.37*away,-.101+.033*out+.22*away)
+  mag.rotation.z=(drop?.82:-.26)*away
+  if(drop){
+    const fetch=smooth(reload,.03,.29)
+    left.position.set(-.046+.133*fetch,-.065-.581*fetch,-.129+.285*fetch)
+  }else{
+    left.position.set(lerp(-.046,mag.position.x-.023,hold),
+      lerp(-.065,mag.position.y+.020+.009*seat,hold),lerp(-.129,mag.position.z+.004,hold))
+  }
+  left.rotation.set(-.2+.16*out,-.16+.1*hold,.23-.15*hold-.26*away)
+  // A dry pistol locks back until the fresh magazine is home.
+  const stroke=smooth(age,0,.033)*(1-smooth(age,.041,.087))
+  const locked=empty?smooth(age,0,.033)*(1-smooth(reload,.8,.85)):0
+  slide.position.z=.049*Math.max(stroke,locked)
+  const squeeze=1-smooth(age,.06,.18)
+  // Roll the firing thumb up to the catch after seating a fresh magazine.
+  const release=empty?smooth(reload,.74,.8)-smooth(reload,.8,.89):0
+  right.rotation.z+=.095*release
+  right.position.y+=.005*release
+  right.userData.grip(.16*hold+.41*release,Math.max(squeeze,seat))
+  left.userData.grip(4*hold*(1-hold),Math.max(squeeze,.68*hold,seat))
 }

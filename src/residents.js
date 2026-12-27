@@ -5,7 +5,7 @@ import {attention,canSee,reachedPoint} from './attention.js'
 function turn(a,yaw,dt){
   const delta=yaw-a.yaw
   const angle=Math.atan2(Math.sin(delta),Math.cos(delta))
-  const limit=(a.role==='child'?8:5)*dt
+  const limit=(a.role==='child'||a.activity==='merchant'?8:5)*dt
   a.yaw+=clamp(angle,-limit,limit)
 }
 
@@ -46,8 +46,23 @@ export function storyRoutines(game){
       const answering=cell && a===t.cell3 && game.objective?.event==='answer' && !game.complete
       const range=distance(game.p,a)
       const speaking=game.speaker===a || game.playerTalking && a.listeningUntil>game.clock
-      const greeting=game.handoff?.person===a || speaking || a===t.shop && game.lesson ||
-        a===t.father && game.hold>0 || a===t.daughter && game.panic!==undefined
+      if(a===t.father && game.stage===2 && range<6 && !game.complete){
+        const post=posts[0]
+        const spot={x:post[0],d:post[1]}
+        if(distance(a,spot)>.24) game.walk(a,spot,1.5,dt)
+        else {
+          turn(a,post[2],dt)
+          a.working=true
+          a.gaze=game.hold?null:game.p
+        }
+        return
+      }
+      // Stop the idle route before the interaction prompt comes into range.
+      const offering=a===t.friend && (game.pickupSpot || game.objective?.event==='papers' && (game.complete || range<2.2))
+      const selling=a===t.shop && game.objective?.event==='patrol' && (game.complete || range<2.2)
+      const expecting=a.activity==='merchant' && game.carrying && !a.copy && range<3.8
+      const greeting=offering || selling || expecting || game.handoff?.person===a || speaking || a===t.shop && game.lesson ||
+        a===t.daughter && game.panic!==undefined
       if(game.speaker===a) a.listeningUntil=game.clock+4
       if(greeting && !showing && !answering && range<4.8 && canSee(game,a,game.p)){
         turn(a,bearing(a,game.p),dt)
@@ -91,8 +106,9 @@ export function storyRoutines(game){
         if(game.clock>=deadline) nextPost()
         return
       }
-      turn(a,heading,dt)
-      if(Math.cos(a.yaw-heading)<.45) return
+      const approaching=a===t.friend && game.objective?.event==='papers' && range<3 && canSee(game,a,game.p)
+      turn(a,approaching?bearing(a,game.p):heading,dt)
+      if(!approaching && Math.cos(a.yaw-heading)<.45) return
       // The entire cell is blocked to players. Prisoners have a separate
       // strip between their bedding and the bars, clear of the water bowl.
       const oldX=a.x,oldD=a.d
@@ -104,7 +120,7 @@ export function storyRoutines(game){
   if(game.index===0){
     route(t.mother,.79,[[-1.75,1.99,2.36,1.6],[-2.54,2.22,left,2.8],[-2.36,.77,right,2.1]],()=>game.stage>=2)
     route(t.sister,1.35,[[1.35,5.4,Math.PI,1.2],[1.85,6.26,0,1.3],[.89,5.63,Math.PI,1.1]],()=>game.stage===1 && game.outside)
-    route(t.father,.84,[[-2.46,15.6,left,3.1],[-2.48,17.05,left,2.3],[-2.2,16.35,0,1]])
+    route(t.father,.84,[[-2.67,15.85,left,3.1],[-2.48,17.05,left,2.3],[-2.2,16.35,0,1]])
     route(t.shop,.94,[[2.02,36,right,1.9],[2.02,37.25,right,2.4],[1.85,35.17,right,2.1]])
     route(t.friend,1.12,[[-2,42,Math.PI,1.4],[-1.68,43.15,0,1.7],[-1.87,41.35,Math.PI,1.2]])
     route(t.kid0,2.4,[[-2.04,27.2,right,1.7],[-.86,28.4,0,.6],[.65,27.1,0,1.1]])
@@ -379,11 +395,13 @@ function perform(a,game,dt){
     a.x=x
     a.d=d
     a.refuge=null
+    a.stepAside=0
+    a.passUntil=game.clock
   }
   // Run along the worker's known clear lane, then crouch and look back.
   const range=distance(a,game.p)
   const alarm=(game.fighting || game.pursuit>0 || game.panic!==undefined) &&
-    range<(a.alarmed?31:25) && a.activity!=='inspect'
+    range<(a.alarmed?31:25)
   if(alarm){
     if(!a.refuge){
       const threat=nearestThreat(game,a)
@@ -405,9 +423,11 @@ function perform(a,game,dt){
   const gap=Math.hypot(x-a.x,d-a.d)
   const oldX=a.x,oldD=a.d
   a.seated=alarm && gap<(a.seated?1.2:.52)
-  if(!returningToView && !a.seated){
-    const yielding=a.stepAside && game.clock<a.nextDecision
-    const limit=dt*(alarm?3.25+a.phase:yielding ? .6 : a.activity==='play' ? 3.6 : 2.1)
+  // A sidestep owns the feet until the player passes. Don't pull the
+  // resident back to work between frames or turn them away mid-stride.
+  const yielding=!alarm && a.stepAside && game.clock<a.passUntil
+  if(!returningToView && !a.seated && !yielding){
+    const limit=dt*(alarm?3.25+a.phase:a.activity==='play' ? 3.6 : 2.1)
     const follow=Math.min(1,limit/Math.max(.001,gap))
     game.field.move(a,(x-a.x)*follow,(d-a.d)*follow)
   }
@@ -415,6 +435,7 @@ function perform(a,game,dt){
   let yaw=returning?bearing(end,start):bearing(start,end)
   const catchingUp=!returningToView && gap>.5
   if(a.seated) yaw=canSee(game,a,a.threat)?bearing(a,a.threat):a.yaw
+  else if(yielding) yaw=a.pathYaw+Math.PI
   else if(alarm || catchingUp || detour && !atWork) yaw=bearing(a,{x,d})
   else if(atWork){
     if(a.neighbor && (!returning || a.activity==='play') && canSee(game,a,a.neighbor)) yaw=bearing(a,a.neighbor)
@@ -426,7 +447,7 @@ function perform(a,game,dt){
   a.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(dt*8,1)
   const speed=Math.hypot(a.x-oldX,a.d-oldD)/dt
   a.walk=speed<.05?0:Math.min(1,speed*.78)
-  a.working=atWork&&!alarm&&!catchingUp&&!a.walk
+  a.working=atWork&&!alarm&&!yielding&&!catchingUp&&!a.walk
   a.alarmed=alarm
   a.visiting=a.working&&!returning
 }

@@ -4,7 +4,7 @@
   "type": "module",
   "version": "1.0.0",
   "scripts": {
-    "test": "node tests/campaign.mjs && node tests/districts.mjs && node tests/dialogue.mjs && node tests/interactions.mjs",
+    "test": "node tests/campaign.mjs && node tests/districts.mjs && node tests/dialogue.mjs && node tests/interactions.mjs && node tests/company.mjs && node tests/physical-interactions.mjs && node tests/story.mjs && node tests/raid.mjs && node tests/fighters.mjs && node tests/tactics.mjs && node tests/gunplay.mjs && node tests/movement.mjs && node tests/multitude.mjs && node tests/mountains.mjs && node tests/withdrawal.mjs && node tests/farewell.mjs && node tests/history.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"

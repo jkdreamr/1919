@@ -493,6 +493,75 @@ function bracken(ctx){
   }
 }
 
+// A moving 16 m patch records footfalls at 8 samples per metre. Keep the
+// old impressions in world space while the player moves across the grid.
+function trampledGround(){
+  const size=128
+  let pressure=new Uint8Array(size*size),previous=new Uint8Array(size*size)
+  const map=new T.DataTexture(pressure,size,size,T.RedFormat)
+  map.magFilter=map.minFilter=T.LinearFilter
+  const origin=new T.Vector2()
+  const head=new T.Vector3()
+  function press(x,z,radius){
+    const u=(x-origin.x)*8-.5,v=(z-origin.y)*8-.5,r=radius*8
+    for(let j=Math.max(0,Math.floor(v-r));j<=v+r && j<size;j++){
+      for(let i=Math.max(0,Math.floor(u-r));i<=u+r && i<size;i++){
+        const weight=2*(1-((i-u)**2+(j-v)**2)/(r*r))
+        const k=j*size+i
+        if(weight>0) pressure[k]=Math.max(pressure[k],255*Math.min(1,weight))
+      }
+    }
+  }
+  function update(p,actors,dt){
+    const x=Math.round(p.x)-8,z=Math.round(-p.d)-8
+    const dx=(x-origin.x)*8,dz=(z-origin.y)*8
+    origin.set(x,z)
+    const temp=pressure
+    pressure=previous
+    previous=temp
+    const release=Math.exp(-dt*3.4)
+    for(let j=0;j<size;j++){
+      for(let i=0;i<size;i++){
+        const valid=i+dx>=0 && i+dx<size && j+dz>=0 && j+dz<size
+        pressure[j*size+i]=valid?previous[(j+dz)*size+i+dx]*release:0
+      }
+    }
+    if(!p.jump) press(p.x,-p.d,.46)
+    for(const {obj} of actors.values()){
+      if(!obj.visible) continue
+      const pos=obj.position
+      if(Math.abs(pos.x-p.x)>9 || Math.abs(pos.z+p.d)>9) continue
+      press(pos.x,pos.z,.48)
+      if(!obj.userData.head) continue
+      obj.userData.head.localToWorld(head.set(0,.13,0))
+      if(head.y>.95) continue
+      const steps=Math.ceil(Math.hypot(head.x-pos.x,head.z-pos.z)/.23)
+      for(let i=1;i<=steps;i++){
+        press(pos.x+(head.x-pos.x)*i/steps,pos.z+(head.z-pos.z)*i/steps,.63)
+      }
+    }
+    map.image.data=pressure
+    map.needsUpdate=true
+  }
+  function bind(material){
+    const compile=material.onBeforeCompile
+    material.onBeforeCompile=shader=>{
+      compile(shader)
+      shader.uniforms.printMap={value:map}
+      shader.uniforms.printOrigin={value:origin}
+      shader.vertexShader='uniform sampler2D printMap; uniform vec2 printOrigin;\n'+shader.vertexShader
+        .replace('#include <project_vertex>',`
+          vec2 footUV=((instanceMatrix*vec4(transformed,1.)).xz-printOrigin)/16.;
+          vec2 edge=abs(footUV-.5);
+          float imprint=texture2D(printMap,footUV).r*(1.-smoothstep(.41,.5,max(edge.x,edge.y)));
+          transformed.y*=1.-.97*imprint;
+          #include <project_vertex>
+        `)
+    }
+  }
+  return {update,bind,map}
+}
+
 // Reuse the same buffers as the player crosses the district grid.
 function meadow(scene,wind,index){
   // The district simulation can run headlessly, without a rendering surface.
@@ -645,7 +714,9 @@ function meadow(scene,wind,index){
       float range=distance(cameraPosition.xz,instanceMatrix[3].xz);
       float reach=length(instanceMatrix[1].xyz)<.25*length(instanceMatrix[0].xyz)?11.:radius;
       transformed.y-=1.22*smoothstep(reach-5.,reach,range);
-      vColor.rgb*=.22+1.41*position.y;
+      #if defined(USE_COLOR) || defined(USE_INSTANCING_COLOR)
+        vColor.rgb*=.22+1.41*position.y;
+      #endif
     `)
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')
@@ -661,6 +732,11 @@ function meadow(scene,wind,index){
       `)
   }
   const grass=new T.InstancedMesh(blades,mat,6200)
+  const prints=trampledGround()
+  prints.bind(mat)
+  if(flowers) prints.bind(flowers.material)
+  if(fine) prints.bind(fine.material)
+  mat.addEventListener('dispose',()=>prints.map.dispose())
   grass.userData.localTexture=true
   grass.receiveShadow=true
   grass.frustumCulled=false
@@ -737,7 +813,8 @@ function meadow(scene,wind,index){
     }
   }
   let lastX,lastD,lastQuality
-  return (field,p,quality)=>{
+  return (field,p,quality,actors,dt)=>{
+    prints.update(p,actors,dt)
     const cellX=Math.floor(p.x/8),cellD=Math.floor(p.d/8)
     if(lastX===cellX&&lastD===cellD&&lastQuality===quality) return
     // Only the antialiased renderer has multisample coverage for leaf edges.
@@ -855,10 +932,10 @@ export function countrysideLife(scene,index,wind,textures={grain:null,glow:null}
     pieces.setColorAt(pieces.count++,tint.setHex(color))
   }
   const sin=Math.sin
-  return (game,t,dt,quality,warm)=>{
+  return (game,t,dt,quality,warm,actors)=>{
     const {p,field}=game
     weather(game,quality)
-    grow(field,p,quality)
+    grow(field,p,quality,actors,dt)
     pieces.count=0
     shade.count=0
     const tile=districtAt(field,p)

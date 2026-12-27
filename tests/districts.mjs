@@ -109,6 +109,14 @@ console.log('District arrivals, routines and return to the story passed in six o
 // A pair can work at different times and still meet to talk. Children
 // change where they turn around without jumping when a new leg begins.
 const village=new Mission(build(0),0,()=>{})
+// The nearest clear tile beside this post is in an isolated courtyard.
+// A second tile connects the lane to the same destination.
+{
+  const start={x:22,d:7},target={x:20.5,d:7.6}
+  const waypoint=village.field.route(start,target)
+  assert.deepEqual(waypoint,{x:21,d:7})
+  assert.deepEqual(village.field.route(waypoint,target),target)
+}
 for(const [name,activity] of [['Riverside Fields','tend'],['West Market','play']]){
   const tile=[...village.field.districts.values()].find(t=>t.name===name)
   Object.assign(village.p,{x:tile.x,d:tile.d})

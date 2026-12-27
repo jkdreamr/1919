@@ -34,7 +34,7 @@ function turbulence(){
 // Persistent fires share the atmosphere's noise texture, but keep their own
 // batch so a street of burning roofs can't exhaust the transient puff pool.
 function burning(scene,options,fires,noise){
-  const sources=fires.map((fire,i)=>({...fire,seed:i*2.4+fire.d*.31}))
+  const sources=fires.map((fire,i)=>({...fire,source:fire,seed:i*2.4+fire.d*.31}))
   const smokeCount=[5,8,12],flameCount=[3,5,7]
   const capacity=fires.length*(smokeCount[2]+1+flameCount[2])
   const geometry=new T.InstancedBufferGeometry()
@@ -147,7 +147,7 @@ function burning(scene,options,fires,noise){
     material.uniforms.time.value=time
     material.uniforms.wind.value=.66+.25*sin(time*.82)
     let count=0
-    for(const f of sources) f.range=p?Math.hypot(p.x-f.x,p.d-f.d):0
+    for(const f of sources) f.range=f.source.lit===false?Infinity:p?Math.hypot(p.x-f.x,p.d-f.d):0
     sources.sort((a,b)=>b.range-a.range)
     lamp.intensity=0
     const closest=sources.at(-1)
@@ -212,7 +212,7 @@ function burning(scene,options,fires,noise){
 
 // Billboards share one depth-sorted batch. A premultiplied fragment with
 // zero output alpha adds light, so bursts can glow through their own smoke.
-export function atmosphere(scene,options,fires=[]){
+export function atmosphere(scene,options,fires=[],flashMap,elevation){
   const capacity=256
   const rng=random(806)
   const noise=turbulence()
@@ -230,12 +230,15 @@ export function atmosphere(scene,options,fires=[]){
   const centers=stream('centerAngle')
   const sizes=stream('sizePhase')
   const colors=stream('tint')
+  const floors=new T.InstancedBufferAttribute(new Float32Array(capacity),1)
+  geometry.setAttribute('floorHeight',floors.setUsage(T.DynamicDrawUsage))
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,premultipliedAlpha:true,
-    uniforms:{noiseMap:{value:noise},density:{value:0}},
+    uniforms:{noiseMap:{value:noise},flashMap:{value:flashMap},density:{value:0}},
     vertexShader:`
       uniform float density;
       attribute vec4 centerAngle,sizePhase,tint;
+      attribute float floorHeight;
       varying vec4 color;
       varying vec2 coord;
       varying float phase,glow,height;
@@ -244,39 +247,45 @@ export function atmosphere(scene,options,fires=[]){
         vec2 offset=position.xy*sizePhase.xy;
         vec4 view=viewMatrix*vec4(centerAngle.xyz,1.);
         view.xy+=mat2(cos(a),sin(a),-sin(a),cos(a))*offset;
-        height=dot(view.xyz,viewMatrix[1].xyz)+cameraPosition.y;
+        height=dot(view.xyz,viewMatrix[1].xyz)+cameraPosition.y-floorHeight;
         gl_Position=projectionMatrix*view;
         coord=uv-.5;
         phase=sizePhase.z;
         glow=sizePhase.w;
         color=tint;
         float fog=view.z*density;
-        color.a*=exp(-fog*fog)*smoothstep(.22,.74,-view.z);
+        color.a*=exp(-fog*fog)*smoothstep(.22,max(.74,.43*sizePhase.x),-view.z);
       }
     `,
     fragmentShader:`
-      uniform sampler2D noiseMap;
+      uniform sampler2D noiseMap,flashMap;
       varying vec4 color;
       varying vec2 coord;
       varying float phase,glow,height;
       void main(){
         float radius=length(coord);
         if(radius>.5) discard;
-        vec2 uv=coord+vec2(phase*.24,-phase*.43);
-        vec2 eddy=texture2D(noiseMap,uv).rg-.5;
-        float grain=texture2D(noiseMap,uv*1.91+eddy*.42+phase*.37).r;
-        float cloud=.56*grain+.44*eddy.x+.22;
         float alpha=color.a*smoothstep(-.02,.11,height);
         vec3 light=color.rgb;
-        if(glow>.5){
-          float rim=radius*(1.53-.96*cloud);
-          float hot=exp(-rim*rim*120.);
-          light=mix(light,vec3(1.,.85,.52),hot);
-          alpha*=(.76*hot+.49*exp(-rim*rim*21.))*(1.-smoothstep(.34,.5,radius));
+        if(glow>1.5){
+          vec4 flash=texture2D(flashMap,coord+.5);
+          light*=flash.rgb;
+          alpha*=flash.a;
         }else{
-          float coverage=cloud+.46-1.63*radius;
-          alpha*=smoothstep(.16,.85,coverage)*(1.-smoothstep(.28,.5,radius));
-          light*=.58+.74*cloud+.46*coord.y;
+          vec2 uv=coord+vec2(phase*.24,-phase*.43);
+          vec2 eddy=texture2D(noiseMap,uv).rg-.5;
+          float grain=texture2D(noiseMap,uv*1.91+eddy*.42+phase*.37).r;
+          float cloud=.56*grain+.44*eddy.x+.22;
+          if(glow>.5){
+            float rim=radius*(1.53-.96*cloud);
+            float hot=exp(-rim*rim*120.);
+            light=mix(light,vec3(1.,.85,.52),hot);
+            alpha*=(.76*hot+.49*exp(-rim*rim*21.))*(1.-smoothstep(.34,.5,radius));
+          }else{
+            float coverage=cloud+.46-1.63*radius;
+            alpha*=smoothstep(.16,.85,coverage)*(1.-smoothstep(.28,.5,radius));
+            light*=.58+.74*cloud+.46*coord.y;
+          }
         }
         gl_FragColor=vec4(light,1.);
         #include <colorspace_fragment>
@@ -297,13 +306,14 @@ export function atmosphere(scene,options,fires=[]){
   const mist=new T.Color(),rainColor=new T.Color(0xd1dae0)
   let windTime=0
   function puff(at,color,size,life,rise,spread,style={}){
-    const {glow=false,opacity=1,ambient=false}=typeof style==='boolean'?{glow:style}:style
+    const {glow=false,flash,opacity=1,ambient=false,jet,speed=0}=typeof style==='boolean'?{glow:style}:style
     // Leave headroom for short-lived events even among dense chimneys.
     const limit=options.quality?capacity-banks.length:96
     if(particles.length>=limit*(ambient?.63:1)) return
     particles.push({
-      x:at.x,y:at.y??1.15,z:-at.d,color:new T.Color(color),size,life,rise,glow,opacity,
-      age:0,dx:(rng()-.5)*spread,dz:(rng()-.5)*spread,phase:rng()*13,
+      x:at.x,y:at.y??1.15,z:-at.d,color:new T.Color(color),size,life,rise,glow:flash?2:Number(glow),opacity,
+      age:0,dx:(rng()-.5)*spread+(jet?jet.x*speed:0),dy:jet?jet.y*speed:0,
+      dz:(rng()-.5)*spread+(jet?jet.z*speed:0),phase:rng()*13,
       spin:rng()-.5,angle:rng()*Math.PI*2
     })
   }
@@ -324,7 +334,9 @@ export function atmosphere(scene,options,fires=[]){
         const range=Math.hypot(dx,dz)
         if(range<7 || range>=26) continue
         const fade=T.MathUtils.smoothstep(range,7,14)*(1-T.MathUtils.smoothstep(range,20,26))
-        centers.setXYZW(count,p.x+dx,b.y,dz-p.d,0)
+        const ground=elevation?.(p.x+dx,p.d-dz)??0
+        floors.setX(count,ground)
+        centers.setXYZW(count,p.x+dx,ground+b.y,dz-p.d,0)
         sizes.setXYZW(count,b.width,b.y*2.3,b.phase+windTime*.08,0)
         colors.setXYZW(count,mist.r,mist.g,mist.b,wetness*fade*(quiet?.05:.135))
         count++
@@ -337,7 +349,7 @@ export function atmosphere(scene,options,fires=[]){
       const t=e.age/e.life
       const drag=Math.exp(-t*4)
       e.x+=dt*(e.dx*drag+(e.glow?0:wind*t))
-      e.y+=dt*e.rise*(.68+.62*drag)
+      e.y+=dt*(e.rise*(.68+.62*drag)+e.dy*drag)
       e.z+=dt*e.dz*drag
       e.range=p?(e.x-p.x)**2+(e.z+p.d)**2:0
       particles[alive++]=e
@@ -349,8 +361,9 @@ export function atmosphere(scene,options,fires=[]){
       const scale=e.size*(e.glow?.91+.62*t:.35+1.45*Math.sqrt(t))
       const fade=e.glow?(1-t)**2:Math.min(1,t*14)*(1-t)**1.45
       const alpha=e.opacity*fade*(e.glow && quiet?.14:1)
+      floors.setX(count,elevation?.(e.x,-e.z)??0)
       centers.setXYZW(count,e.x,e.y,e.z,e.angle+e.spin*t*1.65)
-      sizes.setXYZW(count,scale,scale*(e.glow?1:1.17),e.phase+t*.94,Number(e.glow))
+      sizes.setXYZW(count,scale,scale*(e.glow?1:1.17),e.phase+t*.94,e.glow)
       colors.setXYZW(count,e.color.r,e.color.g,e.color.b,alpha)
       count++
     }
@@ -359,11 +372,13 @@ export function atmosphere(scene,options,fires=[]){
     if(!count) return
     material.uniforms.density.value=scene.fog.density
     centers.needsUpdate=sizes.needsUpdate=colors.needsUpdate=true
+    if(elevation) floors.needsUpdate=true
   }
   return {puff,update,clear(){particles.length=0}}
 }
 
-// Warm bloom surrounding a torn, white-hot center for the first-person layer.
+// Viewed nearly end-on, individual tongues of gas reach past a tight core.
+// The same mipmapped texture serves the hands and the distant rifle batch.
 export function flashTexture(){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=192
@@ -377,17 +392,25 @@ export function flashTexture(){
     ctx.fillStyle=gradient
     ctx.fillRect(-radius,-radius,radius*2,radius*2)
   }
-  halo(96,'rgba(255,124,22,.63)')
+  halo(88,'rgba(255,98,12,.16)')
   ctx.globalCompositeOperation='lighter'
-  for(let i=0;i<26;i++){
+  for(let i=0;i<11;i++){
     ctx.save()
-    ctx.rotate(i*2.4)
-    ctx.translate(7+rng()*20,0)
-    ctx.scale(1,.09+.47*rng())
-    halo(12+rng()*43,'rgba(255,161,38,.47)')
+    ctx.rotate(i*2.4+rng()*1.3)
+    const length=24+rng()*55
+    const width=.12+rng()*.56
+    for(let j=0;j<12;j++){
+      const t=j/12
+      ctx.translate(length/12,(rng()-.5)*6)
+      ctx.save()
+      ctx.scale(1,width)
+      ctx.globalAlpha=.72-.46*t
+      halo((13+rng()*14)*(1-.69*t),t<.32?'#ffd990':'#ff791c')
+      ctx.restore()
+    }
     ctx.restore()
   }
-  halo(25,'#fffec2')
+  halo(21,'#fffbd3')
   const texture=new T.CanvasTexture(canvas)
   texture.colorSpace=T.SRGBColorSpace
   return texture
