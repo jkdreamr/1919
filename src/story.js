@@ -332,6 +332,26 @@ export const chapters=[
   }
 ]
 
+// The evening of the raid, between Chapter V's fight and its night. Built and
+// spoken in src/oxNight.js, on its own hillside.
+chapters[11]={
+  name:'Gone to Get the Ox',part:'Chapter V',date:'Spring 1920  ·  Manchuria',map:4,ground:'bivouac',
+  stakes:'The cart went over at the crossroads. Somebody was in front of it.',
+  context:'The company, the column and the ox are fictional. An ox was often the most valuable thing a farming family owned.',
+  start:[1.4,.6,-.25,-.06],intro:[],
+  steps:[
+    live('Help Seong-ho count','count'),
+    live('Learn to lead an ox','school'),
+    live('Find which way they led her','tracks'),
+    live('Follow the stream up to their camp','ditch'),
+    live('Get Nureongi off the picket line','lines'),
+    live('Lead her out through the tents','lead'),
+    live('Get your breath back','wake'),
+    live('Hold on','ride'),
+    live('Come home','home')
+  ]
+}
+
 // What Jun-seo did for people that a later chapter may speak of. Missions add
 // the id to game.deeds, and main.js hands them on with the save.
 export const deeds={
@@ -377,6 +397,17 @@ export const deeds={
   chilBokHome:'Park Chil-bok crossed the bridge',
   legBound:'The last bandage went on Gi-tae’s leg',
   armBound:'The last bandage went on Sun-dal’s arm',
+  farmBoyTied:'He tied up a boy who had asked him to, so nobody could say the boy had slept',
+  farmBoyLeft:'A farm boy let the ox go and took the blame with his hands free',
+  namilFetched:'Nam-il came down the hill sitting on an ox',
+  caseFetched:'He took the orders back from beside a hand that went on writing',
+  medicine:'The column’s medic slept on a bag of beans, and Ok-bun has his tin',
+  cleanAway:'They took the ox and nothing else',
+  bootsTaken:'Dong-wook is wearing the boots of a boy who wrote home that he was warm',
+  bootsBack:'Dong-wook gave a barefoot soldier his boots back, hole and all',
+  letterSaid:'He told a frightened soldier, in the soldier’s own words, that it was warm here',
+  thirdOx:'A sentry counted three oxen, and one of them was a friend',
+  oxHome:'Nureongi was the twenty-third',
   letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket',
   springHollow:'Spring Hollow was empty before the column reached it',
   chilSeong:'Heo Chil-seong left his lamp and his field, and had two hens written down, not three',
@@ -403,7 +434,8 @@ const renamed={
 }
 const halfway={
   4:['roster','range','lure','light','hens','register','lane','flight'],
-  7:['grove']
+  7:['grove'],
+  11:['school','tracks','ditch','lines','lead','wake','ride','home']
 }
 export function stageOf(save,index=save?.index){
   const steps=chapters[index]?.steps
