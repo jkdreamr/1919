@@ -526,7 +526,7 @@ let sculptedAtlas
 const sculptedReady={value:false}
 function sculptedTexture() {
   if (!sculptedAtlas && typeof document !== 'undefined') {
-    sculptedAtlas = new THREE.TextureLoader().load('/faces.webp?v=3',()=>{sculptedReady.value=true})
+    sculptedAtlas = new THREE.TextureLoader().load('/faces.webp?v=4',()=>{sculptedReady.value=true})
     sculptedAtlas.colorSpace = THREE.SRGBColorSpace
     sculptedAtlas.anisotropy = 4
   }
@@ -4263,6 +4263,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         float flow=1.-smoothstep(.001,.006,width);
         float wave=sin(365.*u+1.3*sin(179.*u+6.*t))*flow;
         hairDensity=max(.12,1.+fade*(fibers-.5)*1.1+flow*(groups-.5)*.6+.2*wave);
+        // Grey never comes evenly. Dark strands remain visible across a room.
+        float silver=smoothstep(.06,.25,dot(locks,vec3(.333)));
+        float lane=u*36.+.6*sin(t*5.+u*31.),mid=smoothstep(.2,.8,fract(lane));
+        float streak=mix(grainAt(vec2(floor(lane),5.)),grainAt(vec2(floor(lane)+1.,5.)),mid);
+        hairDensity*=mix(1.,.42+.9*streak,(.22+.62*silver)*(1.-smoothstep(.25,1.,fwidth(lane))));
         // Single hairs leave the scalp at different heights. Beyond a few
         // metres the same edge resolves to a dither.
         float octave=min(620.,exp2(floor(log2(.5/max(width,.00001)))));
@@ -5501,7 +5506,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const natural=eyelids(time)
     const eyesClosing=farewell ? blend(.16,1,resigned) : role==='lee' && down<1 ? fall*.4 : fall
     const squint=Math.max(pain*.32+flinch*.48,.29*wince+.4*supportedWalk,grief*(.37+.13*breath),.16*smile+.13*watch,.17*cheekWeld+.42*absorb)
-    const restingLid=squint-.21*fear-.07*signal-.065*notice+.096*speechStress+gather*(.135+.1*smile)-.07*smile
+    const restingLid=squint-(style.skirt||style.young?.13:.05)-.21*fear-.07*signal-.065*notice+.096*speechStress+gather*(.135+.1*smile)-.07*smile
     const blink=blend(restingLid,1,Math.max(eyesClosing,natural))
     const lidLift=(gazeY*46+1.36*cheek+.51*gather)*(1-blink)
     reaction.set(inner+3.4*concern,outer-1.9*concern,lidLift,cheek)
