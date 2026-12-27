@@ -9,10 +9,12 @@ export const after=part=>order[order.indexOf(part)+1]
 // have no cards.
 // The picture on each card in public/scenes.
 const scenes={0:'village',1:'march',2:'prison',3:'ashes',9:'ice',4:'camp',10:'noodles',5:'dispatch',6:'end',8:'home'}
+// What a title in Korean says to somebody who can't read it.
+export const meanings={1:'Manse · Long live Korea',4:'Dongnipgun · The Independence Army'}
 export const titles=order.slice(1).filter(part=>part!==7 && part!==11).map(part=>part==='raid'?
   {level:'raid',part:'Chapter VI',name:raid.name,date:'Spring 1920  ·  Manchuria',scene:'rear',
     stakes:raid.stakes,context:raid.context}:
-  {level:part,part:chapters[part].part,name:chapters[part].name,date:chapters[part].date,scene:scenes[part],stakes:chapters[part].stakes,context:chapters[part].context})
+  {level:part,part:chapters[part].part,name:chapters[part].name,means:meanings[part],date:chapters[part].date,scene:scenes[part],stakes:chapters[part].stakes,context:chapters[part].context})
 export const mapOf=index=>chapters[index].map??index
 export const titleOf=part=>titles.find(card=>card.level===part)
 

@@ -9,7 +9,7 @@ import {Mountains} from './withdrawal.js'
 import {canSee} from './attention.js'
 import {Raid,raid} from './raid.js'
 import {raidSave,readRaidSave} from './raidSave.js'
-import {after,carried,mapOf,opening,order,titleOf,titles} from './campaign.js'
+import {after,carried,mapOf,meanings,opening,order,titleOf,titles} from './campaign.js'
 import {namesOf,openBook} from './book.js'
 import {Front,fronts,fastBonus,seriesTime,Breakthrough,breakthrough} from './front.js'
 import {prepareHands} from './handMesh.js'
@@ -419,6 +419,7 @@ function resumeRaid(carry){
   const kept=world?.version===2 && world.stage===1 && world.part==='rest'
   deploy(raid,kept?{opening:true,stage:1,splits:[{seconds:0}],world,carry}:{opening:true,part:'whole',carry})
 }
+const titled=(name,means)=>'<h2>'+name+'</h2>'+(means?'<em>'+means+'</em>':'')
 function prepareScene(){
   if(openingFence) view.renderer.getContext().deleteSync(openingFence)
   openingFence=null
@@ -447,7 +448,7 @@ function prepareScene(){
     brief=game.stage?game.objective.title:game.chapter.stakes
   }
   if((!game.front || game.campaign) && !game.stage && mode!=='dead') cardFor=brief?3.4:2.2
-  screen('loading','<small role="status">'+place+'</small><h2>'+title+'</h2>'+(brief?'<p>'+brief+'</p>':''),'arrival')
+  screen('loading','<small role="status">'+place+'</small>'+titled(title,!game.front && meanings[game.index])+(brief?'<p>'+brief+'</p>':''),'arrival')
 }
 function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,iron=false,world,part,carry,tries}={}){
   pausedFrom=null
@@ -703,7 +704,7 @@ function interlude(part,carry){
   // The page he has just written, beside the one about to begin.
   const done=order.indexOf(part)-1
   const names=[...order[done]===7?[...namesOf('raid',carry),...namesOf(11,carry)]:[],...namesOf(order[done],carry)]
-  screen('interlude',(names.length?'<canvas class="book" role="img" aria-label="Names in Jun-seo’s book"></canvas><div>':'<div>')+'<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+c.stakes+'</p>'+
+  screen('interlude',(names.length?'<canvas class="book" role="img" aria-label="Names in Jun-seo’s book"></canvas><div>':'<div>')+'<h3>'+c.part+' · '+c.date+'</h3>'+titled(c.name,c.means)+'<p>'+c.stakes+'</p>'+
     btn('Continue','next')+'<div class="reading"><p>'+c.context+'</p>'+reading+'</div></div>','chapter')
   const canvas=menu.querySelector('.book')
   if(canvas){
