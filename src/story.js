@@ -339,6 +339,7 @@ chapters[11]={
   steps:[
     live('Help Seong-ho count','count'),
     live('Learn to lead an ox','school'),
+    live('Find which way they led her','tracks'),
     live('Follow the stream up to their camp','ditch'),
     live('Get Nureongi off the picket line','lines'),
     live('Lead her out through the tents','lead'),
@@ -398,7 +399,8 @@ export const deeds={
   namilFetched:'Nam-il came down the hill sitting on an ox',
   caseFetched:'He took the orders back from beside a hand that went on writing',
   medicine:'The column’s medic slept on a bag of beans, and Ok-bun has his tin',
-  cleanAway:'They took the ox and nothing else',
+  bootsTaken:'Dong-wook is wearing the boots of a boy who wrote home that he was warm',
+  thirdOx:'A sentry counted three oxen, and one of them was a friend',
   oxHome:'Nureongi was the twenty-third',
   letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket',
 }

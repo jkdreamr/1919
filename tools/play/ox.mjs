@@ -7,7 +7,7 @@ import {Mission} from '../../src/mission.js'
 import {build} from '../../src/world.js'
 import {chapters} from '../../src/story.js'
 import {random} from '../../src/field.js'
-import {hurdles} from '../../src/bivouacPlaces.js'
+import {hurdles,signs} from '../../src/bivouacPlaces.js'
 
 // What the player had left of the raid when he counted heads.
 export const evenings={
@@ -20,9 +20,9 @@ export const evenings={
 }
 // tie: do as the boy asks. free: untie Nam-il first. second: take the case or the tin.
 // spare: beans before she needs them. lean: steer. listen: let people finish.
-export const usualOx={tie:1,free:1,second:1,spare:0,lean:1,listen:1,clumsy:0}
+export const usualOx={tie:1,free:1,second:1,boots:0,spare:0,lean:1,listen:1,clumsy:0}
 const hands=choices=>`(g,b)=>{
-  const will=${JSON.stringify({...usualOx,...choices})},hurdles=${JSON.stringify(hurdles)}
+  const will=${JSON.stringify({...usualOx,...choices})},hurdles=${JSON.stringify(hurdles)},signs=${JSON.stringify(signs)}
   const {plan}=b,{ops,p}=g,a=g.action,event=g.objective?.event,{facts}=ops
   const away=q=>Math.hypot(p.x-q.x,p.d-q.d)
   Object.assign(plan,{interact:false,fight:false,near:1.1,crouch:false,run:false,back:false,face:null,go:ops.goal,strafe:0,tap:null})
@@ -46,6 +46,19 @@ const hands=choices=>`(g,b)=>{
       return false
     }
     const s=ox.state,gap=away(ox.muzzle)
+    if(event==='lead' && facts.tally===1){
+      plan.go=null
+      if(facts.hush && a?.id==='moo' && (facts.counted2?(b.two??=g.clock,g.clock-b.two>.9):will.clumsy && !facts.tries)) press()
+      if(!facts.counted2) b.two=null
+      return false
+    }
+    if(event==='lead' && facts.hook===1){
+      plan.go=away(s.snag?ox.muzzle:s)>1.9?ox.muzzle:null
+      plan.near=1.6
+      plan.face={...ox.muzzle,y:1.4}
+      plan.interact=a?.id==='unhook' && !ops.spent && (!talking || !!will.clumsy && !facts.late)
+      return false
+    }
     // Beans before the grass, the tune when she has stopped listening.
     const lure=ox.lure,low=s.keen<(lure?.72:.34)
     plan.near=.5
@@ -86,8 +99,27 @@ const hands=choices=>`(g,b)=>{
     if(gap>3.1) plan.go=null
     return false
   }
+  if(event==='tracks'){
+    const at=signs[facts.sign]
+    if(!at){plan.near=1.2;return false}
+    // He follows the prints with his eyes. That is what they are there for.
+    plan.go=at
+    plan.near=1.1
+    plan.face={...at,y:.05}
+    plan.crouch=away(at)<2.2 && !(will.clumsy && facts.sign===1 && !ops.said('boots') && (plan.go={x:6,d:27},1))
+    return false
+  }
   if(event==='ditch'){
     plan.near=.5
+    if(will.boots && ops.said('boots') && !facts.boots){
+      const at={x:-18.7,d:95.4}
+      plan.go=a?.id==='boots'?null:at
+      plan.near=1.4
+      plan.face={...at,y:.3}
+      plan.crouch=true
+      if(a?.id==='boots') hold()
+      return false
+    }
     const lamp=ops.who('bank')
     if(away(lamp)<11 && !(will.clumsy && !facts.late)) plan.crouch=true
     if(facts.dip===1) plan.go=null
@@ -138,6 +170,7 @@ const hands=choices=>`(g,b)=>{
     }
     return false
   }
+  if(event==='home' && a){a.time?hold():press();plan.go=null;return false}
   if(a && !a.why && !(a.time && ops.goal && away(ops.goal)>2.9)) a.time?hold():press()
   return g.done
 }`

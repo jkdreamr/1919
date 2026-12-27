@@ -2,7 +2,8 @@ import * as T from 'three'
 import {SetArt} from './setArt.js'
 import {ox as figure} from './oxcart.js'
 import {clamp,distance,point} from './field.js'
-import {barrier,cows,height,hurdles,medic,onRun,supper,tents} from './bivouacPlaces.js'
+import {climate} from './nature.js'
+import {barrier,boots,cows,height,hooves,hurdles,medic,onRun,supper,tents} from './bivouacPlaces.js'
 
 // Nureongi, two of her colleagues, the captain's lamp-lit tent and everything
 // that hangs, stands or leans in the way between it and the gully.
@@ -35,6 +36,8 @@ const sets=[
   {id:'barrier',far:60,look:'wood',parts:[beam(barrier.w/2,0,0,barrier.w,.11,.11,0xb8ab90),...rows(5,i=>beam(.8+1.5*i,0,0,.5,.116,.116,0x7a2f22)),beam(-.35,0,0,.5,.3,.3,0x57534c)],
     at:game=>({x:barrier.x-barrier.w/2,d:barrier.d,y:1.12,yaw:0,roll:raised})},
   {id:'supper',far:16,parts:[[0,.03,0,.24,.06,.24,0x8f8672,0,0,0,14],[0,.085,0,.17,.1,.15,0xf0e8d6,0,0,0,10]],at:game=>game.objective?.event==='school' && !facts(game).robbed?{...supper,y:.02}:null},
+  {id:'boots',far:18,parts:[-1,1].flatMap(s=>[[s*.13,.2,0,.03,.42,.03,pale],[s*.13,.5,.01,.1,.34,.12,0x3a2f27,0,0,0,9],[s*.13,.68,.07,.095,.09,.26,0x33291f,0,.12]]),at:game=>facts(game).boots?null:{...boots,yaw:.6}},
+  {id:'dung',far:16,parts:rows(6,i=>[.09*Math.sin(i*2.4),.03+.02*(i%2),.09*Math.cos(i*2.1),.17,.06,.15,0x3d3222,i,0,0,9]),at:game=>['tracks','school'].includes(game.objective?.event)?{x:-2.9,d:31.6}:null},
   {id:'tin',far:14,parts:[[0,.09,0,.34,.18,.24,0xb9b3a2],[0,.1,.122,.1,.03,.01,0x9c2a20],[0,.1,.122,.03,.1,.01,0x9c2a20],[0,.19,0,.35,.02,.25,0x8e8877]],at:game=>facts(game).box?null:{x:medic.x-.42,d:medic.d+.55,yaw:.5}},
   {id:'bag',far:14,parts:[[0,.1,0,.32,.2,.26,0x9a8a66,0,0,0,9],[0,.22,0,.1,.08,.1,0x867650,0,0,0,8]],at:game=>facts(game).box?{x:medic.x-.42,d:medic.d+.55,yaw:.5}:null}
 ]
@@ -94,6 +97,8 @@ export class OxCamp extends SetArt {
   constructor(scene,tex,field){
     super(scene,tex,sets)
     this.field=field
+    // A clear night. They can see their breath, and each other.
+    climate.rain=0
     this.coat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
     const brown=this.coat.clone()
     brown.color.set(0xa98a72)
@@ -123,6 +128,47 @@ export class OxCamp extends SetArt {
     this.halter=new T.Mesh(new T.CylinderGeometry(.013,.013,1,6),new T.MeshLambertMaterial({color:0xb39a68}))
     scene.add(this.halter)
     this.lodge()
+    this.prints()
+  }
+  // Two halves of a hoof where she walked, and boots up the road. Low to the
+  // ground they stand out. Standing up, in the dark, it is all just mud.
+  prints(){
+    const half=new T.CircleGeometry(1,9)
+    half.rotateX(-Math.PI/2)
+    const mark=()=>new T.MeshBasicMaterial({color:0x0c0a08,transparent:true,opacity:.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
+    const along=(path,step,put)=>{
+      let n=0
+      for(let i=1;i<path.length;i++){
+        const [ax,ad]=path[i-1],[bx,bd]=path[i],long=Math.hypot(bx-ax,bd-ad),yaw=Math.atan2(bx-ax,bd-ad)
+        for(let s=0;s<long;s+=step) put(ax+(bx-ax)*s/long,ad+(bd-ad)*s/long,yaw,n++)
+      }
+    }
+    const lay=(count,list)=>{
+      const mesh=new T.InstancedMesh(half,mark(),count),m=new T.Matrix4(),q=new T.Quaternion(),size=new T.Vector3(),flat=new T.Quaternion()
+      let i=0
+      const e=.12
+      list((x,d,yaw,w,l)=>{
+        if(i>=count) return
+        const y=height(x,d),normal=to.set(height(x-e,d)-height(x+e,d),2*e,height(x,d+e)-height(x,d-e)).normalize()
+        flat.setFromUnitVectors(up,normal)
+        q.setFromAxisAngle(up,-yaw)
+        mesh.setMatrixAt(i++,m.compose(from.set(x,y+.02,-d),flat.multiply(q),size.set(w,1,l)))
+      })
+      mesh.count=i
+      mesh.frustumCulled=false
+      this.scene.add(mesh)
+      return mesh
+    }
+    this.hooves=lay(900,put=>along(hooves,.42,(x,d,yaw,n)=>{
+      const side=(n%2?1:-1)*.17,u=x+side*Math.cos(yaw)+.05*Math.sin(n*3.1),v=d-side*Math.sin(yaw)
+      for(const s of [-1,1]) put(u+s*.034*Math.cos(yaw),v-s*.034*Math.sin(yaw),yaw+s*.12,.03,.066)
+    }))
+    this.soles=lay(1400,put=>{
+      for(let file=0;file<6;file++) along([[2+.5*file,15],[4+.6*file,27],[6+.6*file,44],[5+.6*file,62]],.7,(x,d,yaw,n)=>{
+        const side=(n%2?1:-1)*.11
+        put(x+side*Math.cos(yaw)+.1*Math.sin(n*7+file),d-side*Math.sin(yaw)+.12*Math.sin(n*5+file*3),yaw+.1*side,.045,.13)
+      })
+    })
   }
   // The one tent with a light in it.
   lodge(){
@@ -184,6 +230,11 @@ export class OxCamp extends SetArt {
     // The pole takes a moment to go up.
     raised+=((f.gate?1.15:0)-raised)*(1-Math.exp(-dt*5))
     super.update(game)
+    const searching=['tracks','school'].includes(game.objective?.event)
+    for(const mesh of [this.hooves,this.soles]){
+      mesh.visible=searching
+      mesh.material.opacity+=((p.crouch>.5?.92:.42)-mesh.material.opacity)*(1-Math.exp(-dt*3))
+    }
     const state=f.ox??game.ops?.ox?.state
     this.ox.root.visible=!!state
     this.halter.visible=false
@@ -191,8 +242,9 @@ export class OxCamp extends SetArt {
       this.walk(this.ox,state,t)
       this.straw.visible=!!state.stuffed
       this.bell.rotation.z=state.stuffed?0:.35*Math.sin((state.rolled??0)*4.4)*Math.min(1,(state.speed??0))
-      if(state.held && !f.loose){
-        from.set(-10.5,this.field.ground({x:-10.5,d:113.2})+1,-113.2)
+      if(state.snag || state.held && !f.loose){
+        if(state.snag) from.set(6.9,this.field.ground({x:6.9,d:110.9})+1.75,-110.9)
+        else from.set(-10.5,this.field.ground({x:-10.5,d:113.2})+1,-113.2)
         this.ox.head.getWorldPosition(to)
         this.halter.visible=true
         this.halter.position.copy(from).add(to).multiplyScalar(.5)

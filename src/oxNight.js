@@ -1,7 +1,8 @@
 import {bearing,clamp,distance,point} from './field.js'
-import {ahead,by,play} from './cues.js'
+import {by,play} from './cues.js'
+import {inView} from './arrivals.js'
 import {Ox} from './ox.js'
-import {barrier,canvas,clear,climb,desk,door,fireAt,gap,heap,hurdles,kitchen,lane,length,lightAt,lookout,lures,medic,onRun,post,stopAt,streamX,supper,wagon,wheel} from './bivouacPlaces.js'
+import {barrier,boots,canvas,clear,climb,desk,door,fireAt,gap,heap,hurdles,kitchen,lane,length,lightAt,lookout,lures,medic,mouth,onRun,post,signs,stopAt,streamX,supper,tents,wheel} from './bivouacPlaces.js'
 
 // The evening of the raid. Everybody who was fetched out of the road has been
 // fetched, and it still doesn't come out right when Seong-ho counts, because
@@ -13,7 +14,7 @@ import {barrier,canvas,clear,climb,desk,door,fireAt,gap,heap,hurdles,kitchen,lan
 //   medicine   if there was nothing left to put right. It costs the beans.
 const say=name=>(ko,en)=>name+'|'+ko+'|'+en
 const J=say('Jun-seo'),D=say('Dong-wook'),M=say('Man-su'),K=say('Deok-jae'),S=say('Seong-ho'),O=say('Ok-bun'),N=say('Nam-il')
-const F=say('Farm boy'),Y=say('Young soldier'),V=say('Older soldier'),C=say('Soldier'),P=say('Sleepy soldier'),W=say('Captain'),I=say('Clerk'),G=say('Sergeant')
+const F=say('Farm boy'),Y=say('Young soldier'),V=say('Older soldier'),C=say('Soldier'),P=say('Sleepy soldier'),W=say('Captain'),I=say('Clerk'),G=say('Sergeant'),T=say('Man in the tent')
 
 const outcome=ops=>ops.game.raid??{manSu:'home',deokJae:'home',namIl:'fighting',orders:'intercepted',losses:0}
 const has=(ops,name)=>ops.game.deeds.has(name)
@@ -332,7 +333,50 @@ const school={
   skip(ops){ops.facts.beans??=12}
 }
 
-// ---- Three: up the stream ---------------------------------------------------------
+// ---- Three: which way they took her -------------------------------------------
+// Fifty pairs of boots went up the road. She didn't, because of the gravel.
+// He has to get down on his heels to tell one from the other in the dark.
+const tracks={
+  enter(ops){
+    const {facts}=ops
+    facts.sign=0
+    const {mansu}=ops.game.tags
+    if(mansu && outcome(ops).manSu==='home') mansu.still=null
+  },
+  update(ops,dt){
+    const {facts,p,game}=ops,mansu=three(ops).includes('mansu'),n=facts.sign,at=signs[n],low=p.crouch>.6
+    follow(ops,dt,1.5)
+    if(!facts.looked && quiet(ops)) ops.chat('gravel',mansu?[M('길로는 안 갔어. 자갈을 싫어하거든.','She didn’t go by the road. She hates gravel.'),D('쉰 명이 소 하나 때문에 돌아갔다고?','Fifty men went round for a cow?'),M('아니. 줄 잡은 놈 하나만.','No. Just the one who had the rope.')]:
+      [D('길은 군화 자국뿐인데.','There’s nothing on the road but boots.'),J('자갈을 싫어한대요. 만수 형이.','She hates gravel. Man-su told me.'),D('그럼 줄 잡은 놈만 고생했겠네.','Then somebody had a long walk on the end of a rope.')])
+    if(!at){
+      ops.aim(mouth,'Stream','Get down to the water','')
+      return by(ops,mouth,3) && quiet(ops)
+    }
+    const lost=ops.elapsed('sign'+n,dt)>(n?15:22)
+    ops.aim(lost?at:null,lost?'Hoofprint':'','Find which way they led her',low?'':'Hold C to look closely at the ground')
+    // Somebody is always sure it's this way.
+    if(n<2 && p.x>4.6 && p.d>22) ops.chat('boots',[D('여기 많다!','There’s loads here!'),J('…소가 장화를 신었어요?','…Since when does she wear boots?')])
+    if(!low || !quiet(ops) || distance(p,at)>2.5 || distance(p,at)>.7 && Math.cos(bearing(p,at)-p.yaw)<.4 || ops.elapsed('look'+n,dt)<.7) return false
+    facts.sign=n+1
+    facts.looked=1
+    ops.save()
+    game.emit('grass',at)
+    const him=ops.who('mansu'),lee=ops.who('lee')
+    if(n===0) ops.talk([J('여기요. 발굽이에요.','Here. A hoof.'),D('어떻게 알아?','How can you tell?'),J('…둘로 갈라졌잖아요.','…It’s in two halves.')])
+    if(n===1){
+      if(mansu) him.pose='tend',ops.talk([M('…아직 따뜻해.','…Still warm.'),D('그걸 왜 만져.','Why would you touch it?'),M('식었으면 못 따라잡아.','If it was cold we’d be too late.'),D('…그 손으로 콩 만지지 마.','…Then don’t touch the beans with that hand.')])
+      else game.emit('step',lee),ops.talk([D('…밟았다.','…I’ve stepped in it.'),J('따뜻해요?','Is it warm?'),D('…어.','…Yes.'),J('그럼 맞게 왔네요.','Then we’re going the right way.')])
+    }
+    if(n===2) ops.talk(mansu?[M('여기서 섰네. 한참.','She stopped here. For a good long while.'),J('왜요?','What for?'),M('풀이 좋잖아. 쟤는 이런 자리를 안 잊어.','Look at that grass. She never forgets a place like this.')]:
+      [D('싹 뜯어 먹었네. 여기서 한참 섰나 봐.','Eaten right down. She must have stood here for ages.'),J('풀이 좋네요.','It’s good grass.'),D('줄 잡은 놈 속 터졌겠다.','I bet the one with the rope enjoyed that.')])
+    if(n===3) ops.talk([D('…불빛 봐. 쉰 명 맞네.','…Look at the lights. It’s fifty, all right.'),mansu?M('물로 가자. 물은 소리를 먹어.','We’ll go by the water. Water eats the noise.'):J('물로 가요. 발소리가 묻혀요.','By the stream. It’ll cover our feet.')])
+    return false
+  },
+  leave(ops){for(const id of ['mansu','lee']) if(ops.who(id)?.pose==='tend') ops.who(id).pose=null},
+  skip(ops){Object.assign(ops.facts,{sign:4,looked:1})}
+}
+
+// ---- Four: up the stream ---------------------------------------------------------
 const beat=[[-15.9,86.4],[-15.9,104.6]]
 const ditch={
   from:[streamX(83)+.2,83,.02,0],
@@ -369,6 +413,15 @@ const ditch={
         ops.save()
       }
     }
+    // Two of them, upside down on sticks, belonging to somebody who is writing home.
+    if(facts.letter===2 && !facts.boots && !facts.dip){
+      if(by(ops,boots,6)) ops.chat('boots',[D('…저 장화, 나한테 맞겠는데.','…Those boots would fit me.'),J('구멍 났대요.','One’s got a hole in it.'),D('내 건 구멍에 신발이 조금 붙어 있는 거야.','Mine’s a hole with a bit of shoe round it.')])
+      if(ops.said('boots') && ops.offer('boots',boots,'Take the boy’s boots',{time:.9,reach:2.1,front:.3,height:.5,hands:'lay',kneel:.35})){
+        facts.boots=1
+        game.emit('cloth',boots)
+        done(ops,'bootsTaken')
+      }
+    }
     // Somebody wants water, and this is where the water is.
     const him=ops.who('bucket')
     if(p.d>99.4 && !facts.dip && facts.letter===2){
@@ -400,7 +453,7 @@ const ditch={
   skip(ops){Object.assign(ops.facts,{letter:2,dip:2,station:[climb.x,climb.d,1]})}
 }
 
-// ---- Four: her, and whoever sits up with her ---------------------------------------
+// ---- Five: her, and whoever sits up with her ---------------------------------------
 const lines={
   enter(ops){
     const {facts}=ops
@@ -551,7 +604,7 @@ const lines={
   }
 }
 
-// ---- Five: through the middle of them -------------------------------------------------
+// ---- Six: through the middle of them -------------------------------------------------
 const cross=[[7.2,112],[7,100.4]]
 const second=ops=>ops.facts.freed?null:outcome(ops).orders!=='intercepted'?'case':!captured(ops)?'medicine':null
 const lead={
@@ -567,8 +620,8 @@ const lead={
   update(ops,dt){
     const {facts,p,game}=ops,ox=ops.ox,{state}=ox,mansu=three(ops).includes('mansu')
     follow(ops,dt)
-    if(ops.sunk || caught(ops,awake(ops,dt,facts.pat===2?[]:['lane','cook','farm'].filter(id=>id!=='farm')))) return caught(ops) && false
-    const did=ox.offers()
+    if(ops.sunk || caught(ops,awake(ops,dt,facts.pat===1 || state.held?[]:['lane']))) return caught(ops) && false
+    const busy=facts.tally===1 || facts.hook===1,did=busy?null:ox.offers()
     if(did==='hum' && facts.pat===1) ops.who('sleepy').notice=1
     // Which side of her is the dark one just now?
     const eyes=ops.watcher
@@ -631,17 +684,26 @@ const lead={
         state.keen=Math.max(.4,state.keen)
         sleepy.fooled=ops.clock+60
         ops.send(sleepy,[[-6.6,110.2],[-7,106.6],[-12.4,107.4]],1.3)
+        ops.send(ops.who('bank'),[[-15.4,107],[-14.6,111.4]],1.5)
         ops.save()
       }
       return false
     }
-    if(facts.pat===2 && distance(sleepy,p)>6) ops.chat('sleeve',[D('얘가 내 소매 먹었어.','She’s eaten my sleeve.'),mansu?M('콩 아끼라 그랬지.','Then feed her faster.'):J('반만 먹었어요.','Only half of it.')])
+    if(facts.pat===2 && !facts.tally && ox.x>.4 && quiet(ops)) facts.tally=1
+    if(facts.tally===1) return tally(ops,dt) && false
+    if(facts.tally===2 && !facts.hook && ox.x>4.4){
+      state.held=1
+      if(quiet(ops)) facts.hook=1
+      return false
+    }
+    if(facts.hook===1) return unhook(ops,dt) && false
+    if(facts.brush===2 && ox.d<101) ops.chat('sleeve',[D('얘가 내 소매 먹었어.','She’s eaten my sleeve.'),mansu?M('그러니까 콩을 제때 줘야지.','That’s what you get for being slow with the beans.'):J('반만 먹었어요.','Only half of it.')])
     round(ops,'lane',cross,1.05,3)
 
     // ---- A hand, a brush and somebody else's voice ----
     const boss=ops.who('captain')
-    if(by(ops,door,8.5) && !facts.brush) facts.brush=1
-    if(facts.brush===1 && ox.d<98.5 && quiet(ops)) facts.brush=2
+    if(facts.hook===2 && quiet(ops) && !facts.brush) facts.brush=1
+    if(facts.brush===1 && ox.d<97 && quiet(ops)) facts.brush=2
     if(facts.brush===1){
       const read=outcome(ops).orders!=='intercepted'
       if(play(ops,'brush',dt,read?[
@@ -672,7 +734,7 @@ const lead={
       const left=22-ops.elapsed('stuck',dt)
       state.ate=Math.min(state.ate??0,7)
       if(second(ops)==='case' && !facts.case) ops.aim(canvas,'Loose canvas','He’s busy with the ox. Reach in for the orders','Or get her moving while you can')
-      if(second(ops)==='case' && !facts.case && ops.offer('reach',canvas,'Reach in under the canvas',{time:3,reach:2.1,front:.1,height:.9,hands:'lay',kneel:.2})){
+      if(second(ops)==='case' && !facts.case && ops.offer('reach',canvas,'Reach in under the canvas',{time:3,reach:2.1,front:.1,height:.9,hands:'lay',kneel:.2,cost:-3})){
         facts.case=1
         game.emit('paper',canvas)
         ops.game.raid={...outcome(ops),orders:'intercepted',known:true}
@@ -691,7 +753,7 @@ const lead={
     // Only if there was nothing else to put right, and only if he has beans to leave.
     if(second(ops)==='medicine' && !facts.box){
       if(by(ops,medic,5.2) && facts.brush!==1) ops.chat('box',[D('저 약통. 덕재한테 필요한 거잖아.','That tin. That’s what our wounded need.'),J('베고 자는데요.','He’s using it as a pillow.')])
-      if((facts.beans??0)>0 && ops.said('box') && ops.offer('swap',medic,'Swap his pillow for the bag of beans',{time:3.2,reach:2.1,front:.1,height:.8,hands:'lay',kneel:.2})){
+      if((facts.beans??0)>0 && ops.said('box') && ops.offer('swap',medic,'Swap his pillow for the bag of beans',{time:3.2,reach:2.1,front:.1,height:.8,hands:'lay',kneel:.2,cost:-3})){
         facts.box=1
         facts.beans=0
         game.emit('cloth',medic)
@@ -710,7 +772,93 @@ const lead={
   skip(ops){Object.assign(ops.facts,{pat:2,brush:2,stuck:2,at:lane.length-1})}
 }
 
-// ---- Six: what she has been chewing ------------------------------------------------------
+// He counts them every hour, by ear, because it is cold and they are at the
+// other end of the rope. There ought to be three.
+function tally(ops,dt){
+  const {facts,game}=ops,ox=ops.ox,{state}=ox,man=ops.who('bank'),mansu=three(ops).includes('mansu'),him=ops.who(mansu?'mansu':'lee')
+  state.held=1
+  state.chewing=Math.max(state.chewing,.4)
+  const t=ops.elapsed('tally',dt),again=facts.tries>0
+  ops.aim(him,mansu?'Man-su':'Dong-wook','The man at the rope is counting oxen',facts.counted2?'Two so far':'')
+  if(!facts.hush){
+    if(!play(ops,'hush',dt,[.4,[D('가만. 저 사람 저기서 뭐 해?','Wait. What’s that one doing over there?'),J('…세는데요. 소요.','…Counting. The oxen.')],.5])) return false
+    facts.hush=1
+    facts.time.tally=0
+    ops.save()
+    return false
+  }
+  // One. Two. And a gap where the third should be.
+  if(t>.6 && !facts.counted1){facts.counted1=1;ops.talk([C('一…','One…')])}
+  if(t>2.6 && !facts.counted2){facts.counted2=1;game.emit('snort',man);ops.talk([C('二…','Two…')])}
+  const reset=()=>{
+    facts.tries=(facts.tries??0)+1
+    facts.counted1=facts.counted2=0
+    facts.time.tally=-2.4
+  }
+  if(ops.offer('moo',him,mansu?'Give Man-su the nod':'Give Dong-wook the nod',{reach:10,front:-1,height:1.2,cost:-3})){
+    if(!facts.counted2 || t<2.9){
+      game.emit('low',him)
+      reset()
+      ops.talk([C('…四？ もう一回。','…Four? Start again.'),...facts.tries>1?[]:[D('너무 빨랐어. 둘 다음이야.','Too soon. After two.')]])
+      return false
+    }
+    mansu?game.emit('low',him):ops.talk([D('…음머.','…Moo.')])
+    facts.tally=2
+    state.held=0
+    state.keen=Math.max(.55,state.keen)
+    state.look=.6
+    ops.talk(mansu?[C('…三。よし。','…Three. Good.'),D('…진짜보다 낫다.','…You’re better than the real one.'),M('…봤어? 방금 쟤가 나 봤어.','…Did you see that? She looked at me.')]:
+      [C('…三。…三番目、風邪ひいてるな。','…Three. …That one’s catching a cold.'),J('…늘었어요.','…You’re getting better.')])
+    ops.send(man,[[-15.4,107],[-15.9,103]],1.2)
+    done(ops,'thirdOx')
+    return true
+  }
+  if(t>7.4){
+    ops.talk([C('…二？ おい、一頭足りないぞ！','…Two? Hey, there’s one missing!')],true)
+    man.notice=1
+    facts.time.tally=-1.4
+    facts.counted1=facts.counted2=0
+    facts.tries=(facts.tries??0)+1
+    caught(ops,man)
+  }
+  return false
+}
+// Her horn, somebody's guy rope, and everybody who is asleep on the other end.
+function unhook(ops,dt){
+  const {facts,game}=ops,ox=ops.ox,{state}=ox,at=ox.along(1.05),need=3.4
+  state.held=1
+  state.snag=1
+  if(ops.once('snag')) game.emit('creak',at),ops.talk([D('…뿔에 걸렸어. 천막 줄.','…Her horn’s caught. It’s a tent rope.')])
+  ops.aim(at,'Tent rope','Lift the rope off her horn',facts.lift>.2?'Stop when somebody stirs':'')
+  ops.offer('unhook',at,'Lift the rope off',{time:need,reach:2.5,front:-.1,height:1.4,hands:'pull'}) && (facts.lift=1)
+  const pulls=ops.active && ops.holding==='unhook',listening=game.queue.length>0
+  if(pulls){
+    ops.held=Math.max(ops.held,(facts.lift??0)*need)
+    facts.lift=Math.max(facts.lift??0,ops.held/need)
+    ops.shaking=(ops.shaking??0)+(listening && ops.clock-(ops.stirred??0)>.9?dt:-dt)
+    if(!listening) for(const [k,share,...line] of [[1,.24,'…地震か。','…Earthquake?'],[2,.5,'…牛だろ。','…It’ll be the ox.'],[3,.76,'牛が地震を起こすのか。','Since when does an ox do earthquakes?']]) if(facts.lift>share && !(facts.stirs>=k)){
+      facts.stirs=k
+      ops.stirred=ops.clock
+      game.emit('cloth',tents.find(t=>t.id==='c'))
+      ops.talk([T(...line)])
+      break
+    }
+  }else ops.shaking=Math.max(0,(ops.shaking??0)-dt)
+  if(ops.shaking>.9){
+    ops.shaking=0
+    Object.assign(facts,{lift:0,stirs:0})
+    caught(ops,ops.who('rouse2'))
+    return false
+  }
+  if(!(facts.lift>=1)) return false
+  facts.hook=2
+  Object.assign(state,{held:0,snag:0,keen:Math.max(.5,state.keen)})
+  ops.talk([T('いいから寝ろ。','Just go to sleep.')])
+  ops.save()
+  return true
+}
+
+// ---- Seven: what she has been chewing ------------------------------------------------------
 const wake={
   enter(ops){
     const {facts}=ops
@@ -726,7 +874,7 @@ const wake={
     if(!facts.awake){
       state.chewing=1
       if(!play(ops,'wake',dt,[
-        three(ops).includes('mansu')?[M('먼저 내려가 있을게. 부르면 와.','I’ll go on down. Come when I sing.')]:[D('밑에서 덕재가 불러 줄 거야. 부르면 가면 돼.','They’ll sing for her from down there. We just follow.')],
+        three(ops).includes('mansu')?[M('먼저 내려가 있을게. 부르면 와.','I’ll go on down. Come when I sing.')]:[D(outcome(ops).deokJae==='home'?'밑에서 덕재가 불러 줄 거야. 우린 따라만 가면 돼.':'밑에서 옥분이가 불러 준댔어. 우린 따라만 가면 돼.','They’ll sing for her from down there. We just follow.')],
         1.4,
         [J('다 왔어요.','We’ve done it.'),D('쟤 아까부터 뭐 먹어?','What’s she been chewing?')],
         1.3,
@@ -740,10 +888,13 @@ const wake={
         ()=>{facts.awake=1;rouse(ops)}
       ])) return false
     }
+    // He is at the other end of her by the time it matters.
+    const tail=facts.freed?ox.along(-1.7,-.75):ox.along(-1.75,.1)
+    if(!lee.path?.length && distance(lee,tail)>.5) ops.send(lee,[[tail.x,tail.d]],4)
     ops.talking??=ops.talk([facts.freed?D('꼬리 잡아! 꼬리!','Her tail! Grab her tail!'):D('타! 타라고!','Get on! Get on!')],true)??1
     const at=facts.freed?ox.along(-1.25):ox.along(0)
     ops.aim(at,'Nureongi',facts.freed?'Grab her tail':'Get on','')
-    if(!ops.offer('mount',at,facts.freed?'Grab her tail':'Get on her back',{reach:3.2,front:-1,height:1.2}) && ops.elapsed('mount',dt)<9) return false
+    if(!ops.offer('mount',at,facts.freed?'Grab her tail':'Get on her back',{reach:3.2,front:-1,height:1.2}) && ops.elapsed('mount',dt)<9 || distance(lee,tail)>1.6 && ops.elapsed('late',dt)<3) return false
     game.emit('low',ox.muzzle)
     return true
   },
@@ -770,7 +921,7 @@ function rouse(ops){
   }
 }
 
-// ---- Seven: down ----------------------------------------------------------------------------
+// ---- Eight: down ----------------------------------------------------------------------------
 const low=kind=>['line','pole','branch'].includes(kind)
 const ride={
   enter(ops){
@@ -781,6 +932,8 @@ const ride={
     ops.astride=true
     ops.ox.state.held=1
     ops.ducked=0
+    const {x,d,yaw}=ops.ox.state
+    ops.settling=ops.facts.ride.s?null:{x,d,yaw,t:0}
   },
   update(ops,dt,input){
     const {facts,p,game}=ops,ox=ops.ox,{state}=ox,r=facts.ride,rides=!facts.freed,lee=ops.who('lee'),him=ops.who('namil')
@@ -838,6 +991,9 @@ const ride={
       }
     }
     seat(ops,dt)
+    // Man-su has gone down by the short way, and nobody sees him arrive.
+    const ahead=three(ops).includes('mansu') && ops.who('mansu')
+    if(ahead && r.s>20 && ahead.d>40 && !inView(game,ahead) && !inView(game,lookout)) put(ops,'mansu',.2,6.8,0)
     shouts(ops,dt)
     chase(ops,dt)
     if(r.s<length-.4) return false
@@ -853,7 +1009,17 @@ const ride={
 }
 // Everybody who is on her, or holding on to some part of her.
 function seat(ops,dt){
-  const {facts,p}=ops,ox=ops.ox,{state}=ox,r=facts.ride,at=onRun(r.s,r.o),nose=onRun(r.s+1.4,r.o),yaw=bearing(at,nose)
+  const {facts,p}=ops,ox=ops.ox,{state}=ox,r=facts.ride,at=onRun(r.s,r.o),nose=onRun(r.s+1.4,r.o)
+  let yaw=bearing(at,nose)
+  // She starts from where she is standing, whatever the path says.
+  const from=ops.settling
+  if(from){
+    from.t=Math.min(1,from.t+dt/2.2)
+    const u=from.t*from.t*(3-2*from.t),off=Math.atan2(Math.sin(yaw-from.yaw),Math.cos(yaw-from.yaw))
+    Object.assign(at,{x:from.x+(at.x-from.x)*u,d:from.d+(at.d-from.d)*u})
+    yaw=from.yaw+off*u
+    if(from.t===1) ops.settling=null
+  }
   const k=dt===1?1:1-Math.exp(-dt*9),turned=Math.atan2(Math.sin(yaw-state.yaw),Math.cos(yaw-state.yaw))*k
   state.yaw+=turned
   // Where she looks, he looks, unless he'd rather not.
@@ -869,7 +1035,9 @@ function seat(ops,dt){
   Object.assign(p,{x:mine.x,d:mine.d,speed:0})
   ops.mounted=facts.freed?0:1
   const lee=ops.who('lee'),tail=facts.freed?ox.along(-1.7,-.75):ox.along(-1.75,.1)
-  Object.assign(lee,{...tail,yaw:state.yaw,walk:1.6,still:null,path:null,pose:null,duck:0,carriedBy:true})
+  // He catches it up rather than being on it.
+  const reach=dt===1?1:Math.min(1,dt*(ops.settling?7:22))
+  Object.assign(lee,{x:lee.x+(tail.x-lee.x)*reach,d:lee.d+(tail.d-lee.d)*reach,yaw:state.yaw,walk:1.6,still:null,path:null,pose:null,duck:0,carriedBy:true})
   if(facts.freed) mountMan(ops)
 }
 function mountMan(ops){
@@ -1002,13 +1170,50 @@ function chaseSlow(ops,dt){
   }
 }
 
-// ---- Eight: twenty-three ----------------------------------------------------------------------
+// ---- Nine: twenty-three ----------------------------------------------------------------------
+// The place where the yoke rubs. Somebody has been there before them.
+function shoulder(ops,dt){
+  const {facts,game,p}=ops,ox=ops.ox,mansu=outcome(ops).manSu==='home',[id,L]=coach(ops),him=ops.who(id),sore=ox.along(.55,.42)
+  if(!facts.sore){
+    if(!play(ops,'sore',dt,[[mansu?M('어깨 좀 보자. 준서야, 불 좀 가져와 봐.','Let me see that shoulder. Jun-seo, bring a light.'):L('어깨 까졌다며. 불 좀 비춰 봐.','You said her shoulder was raw. Bring the light over.')]])) return false
+    facts.sore=1
+  }
+  if(!facts.lamp){
+    ops.aim(lampAt,'Lamp','Bring the lamp','')
+    if(ops.offer('lamp',lampAt,'Take the lamp',{reach:2.1,front:.1,height:.3})){
+      facts.lamp=1
+      game.held='lantern'
+    }
+    return false
+  }
+  const to=ox.along(1,1.15)
+  if(!mansu ? false : distance(him,to)>.5) him.still={x:to.x,d:to.d,face:sore}
+  ops.aim(sore,'Her right shoulder','Hold the light to her shoulder','')
+  if(!facts.lit){
+    if(ops.offer('light',sore,'Hold the light up',{time:1.4,reach:2.3,front:.1,height:1.1})) facts.lit=1
+    return false
+  }
+  if(!play(ops,'grease',dt,[
+    1,
+    [L('…누가 기름을 발라 놨네.','…Somebody’s greased it.')],
+    1.2,
+    [J('자고 있던 애요.','The boy who was asleep.')],
+    2,
+    [L('…꼼꼼하게도 발랐다.','…He’s done it properly, too.')],
+    1.8,
+    [mansu?M('멍에를 새로 깎아야겠다. 이번엔 맞게.','I’ll have to cut her a new yoke. One that fits.'):id==='deokjae'?K('매형도 알고 있었어요. 멍에 안 맞는 거. 맨날 내일 깎는댔어요.','He knew the yoke was wrong. He was always going to cut a new one tomorrow.'):O('만수 아저씨가 맨날 내일 깎는댔는데. 새 멍에.','Man-su was always going to cut her a new yoke. Tomorrow.')],
+    1
+  ])) return false
+  game.held=null
+  return true
+}
+const lampAt=point(-3,6.2)
 const home={
   enter(ops){
     const {facts}=ops,[id]=coach(ops),mansu=outcome(ops).manSu==='home'
     Object.assign(ops.ox.state,{held:1,load:null,speed:0})
     facts.station=[.2,9,3.1]
-    if(mansu) put(ops,'mansu',.2,7.1,0)
+    if(mansu && ops.who('mansu').d>20) put(ops,'mansu',.2,6.8,0)
     wait(ops,'mentor',-2,4.6)
     const lee=ops.who('lee')
     Object.assign(lee,{carriedBy:null,walk:0})
@@ -1019,7 +1224,6 @@ const home={
       goes(ops,'namil',[[2.4,7.4]],1)
     }
     goes(ops,'lee',[[-1.6,9]],2)
-    for(const a of ops.people) if(a.side<0) a.hidden=true
     ops.save()
   },
   resume(ops){
@@ -1030,6 +1234,12 @@ const home={
   update(ops,dt){
     const {facts,p,game}=ops,ox=ops.ox,{state}=ox,went=outcome(ops),mansu=went.manSu==='home',kid=went.deokJae==='home'
     const [id]=coach(ops),him=ops.who(id)
+    // Up on the hill they are looking for a bell that has stopped.
+    for(const a of ops.people) if(a.side<0 && a.staged && !a.hidden){
+      a.running=0
+      if(!inView(game,a)) a.hidden=true
+      else if(!a.path?.length && a.d<84) ops.send(a,[[a.x+3,Math.min(a.d+30,86)]],1.8)
+    }
     ops.aim(him,'','Get your breath back','')
     if(mansu){
       him.still={x:.2,d:Math.min(7.1,ox.along(1.75).d),yaw:0}
@@ -1053,6 +1263,7 @@ const home={
       ...facts.freed?[[N('내가 소 다음이에요?','I come after the ox?'),S('온 순서대로다.','In order of arrival.')]]:[],
       ...facts.box?[[O('이거 어디서 났어? …아니, 말하지 마.','Where did you get this? …No, don’t tell me.')]]:[],
       ...facts.case?[[S('…저쪽도 아침이면 안다. 이게 없어진 걸.','…By morning they’ll know it’s gone.')]]:[],
+      ()=>shoulder(ops,dt),
       1,
       ...kid?['Deok-jae|…형, 우리 진짜 왔네.|…Brother. We really made it back.'].map(line=>[line]):[],
       ...mansu && kid?[['Man-su|수레는 또 만들면 돼. 덕재는 하나뿐이고.|I can build another cart. There’s only one Deok-jae.'],[K('누렁이는요?','What about Nureongi?'),D('하나는 저 위에 있대.','“One” lives up in Japan, apparently.')]]:
@@ -1060,17 +1271,21 @@ const home={
       1,
       ['Dong-wook|살아 있으니까 배고프네. 누구 국수 없어?|I’m alive, so I’m hungry. Nobody’s got noodles?'],
       1.2,
+      ...facts.boots?[[D('…구멍은 진짜네.','…He wasn’t lying about the hole.'),J('따뜻하다는 거는요?','And about being warm?')],1.6]:[],
       [J('깡통 있잖아요.','You’ve got the tin.'),D('…쟤가 보고 있잖아.','…She’s looking at me.')],
       1.4
     ])
   },
-  leave(ops){done(ops,'oxHome')}
+  leave(ops){
+    ops.game.held=null
+    done(ops,'oxHome')
+  }
 }
 
 export const oxNight={
   version:1,sight:0,shout:0,shotRange:0,
   voices:{'Nam-il':'namil','Man-su':'mansu','Deok-jae':'deokjae','Ok-bun':'okbun','Seong-ho':'mentor','Dong-wook':'lee','Farm boy':'farm','Young soldier':'young',
-    'Older soldier':'old','Sleepy soldier':'sleepy',Captain:'captain',Clerk:'clerk',Sergeant:'rouse1',Soldier:ops=>ops.sunk?ops.who('lane'):ops.facts.dip===1?ops.who('bucket'):ops.who('cook')},
+    'Older soldier':'old','Sleepy soldier':'sleepy',Captain:'captain',Clerk:'clerk',Sergeant:'rouse1','Man in the tent':'rouse2',Soldier:ops=>ops.sunk?ops.who('lane'):ops.facts.dip===1?ops.who('bucket'):ops.who('cook')},
   light:(ops,p)=>lightAt(p),
   steer(ops,input){
     if(ops.astride) return {...input,forward:0,right:0,run:false,jump:false}
@@ -1080,7 +1295,10 @@ export const oxNight={
   },
   always(ops,dt){
     const {facts}=ops,ox=ops.ox,event=ops.game.step?.event
-    for(const a of ops.people) if(a.staged && a.hp && !a.hidden && a.still && !a.path?.length) ops.rest(a,dt)
+    for(const a of ops.people) if(a.staged && a.hp && !a.hidden && !a.path?.length && !a.running){
+      a.walk=0
+      if(a.still) ops.rest(a,dt)
+    }
     ops.rideLift=ops.mounted?.86-.5*(ops.ducked?1:0):0
     if(ox && !ops.astride && !ops.black){
       ox.update(dt)
@@ -1119,5 +1337,5 @@ export const oxNight={
     ops.ox=new Ox(ops,'ox',{x:post.x-.4,d:post.d-1.1,yaw:-.9,bell:1,stuffed:0,held:1},{lures})
     if(facts.awake) ops.ox.state.held=1
   },
-  beats:{count,school,ditch,lines,lead,wake,ride,home}
+  beats:{count,school,tracks,ditch,lines,lead,wake,ride,home}
 }

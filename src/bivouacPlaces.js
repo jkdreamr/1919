@@ -8,7 +8,7 @@ export const streamX=d=>-21+.9*Math.sin(d*.13)
 export function height(x,d){
   const slope=7.6*smooth(14,87,d)+.22*Math.sin(x*.31+d*.13)*smooth(16,30,d)*(1-smooth(74,86,d))
   // Hills either side, and banks that keep the firelight in the gully.
-  const hills=.09*Math.max(0,Math.abs(x)-25)**1.35
+  const rise=.09*Math.max(0,Math.abs(x)-25)**1.35,hills=17*(1-Math.exp(-rise/17))
   const banks=2.3*smooth(6.4,11,Math.abs(x))*(1-smooth(10,24,d))
   const bed=1.25*(1-smooth(.9,2.7,Math.abs(x-streamX(d))))*smooth(58,72,d)*(1-smooth(107,111,d))
   return slope+hills+banks-bed
@@ -19,6 +19,11 @@ export const lookout=point(2.1,10.6)
 export const gap=point(.2,14.6)
 export const supper=point(2.3,12.5)
 
+// What she left on the way up, for anybody who gets down to look.
+export const signs=[{x:1.5,d:20.4,kind:'print'},{x:-2.9,d:31.6,kind:'dung'},{x:-4.4,d:47.6,kind:'tuft'},{x:-16.6,d:60.4,kind:'print'}]
+export const mouth=point(-19.6,64)
+export const hooves=[[.8,15.8],[1.5,20.4],[.6,25.6],[-2.9,31.6],[-6.6,39],[-4.4,47.6],[-8.6,54],[-16.6,60.4],[-19.4,63.4]]
+export const boots=point(-18.7,95.4)
 export const wagon={x:-12.4,d:115.6,yaw:Math.PI/2}
 export const wheel=point(-14.2,116.5)
 export const post=point(-10.3,113.6)

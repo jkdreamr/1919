@@ -1395,7 +1395,7 @@ export class Art {
     this.night={value:0}
     this.dawn={value:0}
     this.batches={}
-    this.grass={positions:[],colors:[],indices:[]}
+    this.grass={positions:[],colors:[],indices:[],floors:[]}
     this.bladeTint=new T.Color()
     this.rng=random(628)
     const [zenith,low,mist,ground,sun,ambient,strength,density]=looks[index]
@@ -1626,8 +1626,10 @@ export class Art {
     }
   }
   blade(x,d,h,crop=false,floor=0){
-    const {positions,colors,indices}=this.grass
+    const {positions,colors,indices,floors}=this.grass
     const start=positions.length/3
+    // On a hillside the wind still has to know how tall a blade is.
+    if(floor) for(let i=0;i<5;i++) floors[start+i]=floor
     const angle=this.rng()*Math.PI*2
     const dx=Math.cos(angle),dz=Math.sin(angle)
     const spread=.5+.5*Math.sin(x*73+d*91)
@@ -2488,17 +2490,20 @@ export class Art {
       g.setAttribute('position',new T.Float32BufferAttribute(this.grass.positions,3))
       g.setAttribute('color',new T.Float32BufferAttribute(this.grass.colors,3))
       g.setIndex(this.grass.indices)
+      const {floors}=this.grass,hilly=floors.length>0
+      if(hilly) g.setAttribute('floorHeight',new T.Float32BufferAttribute(Float32Array.from({length:this.grass.positions.length/3},(_,i)=>floors[i]??0),1))
       this.grass=null
       const grass=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+      grass.customProgramCacheKey=()=>hilly?'hillGrass':'grass'
       grass.onBeforeCompile=s=>{
         s.uniforms.wind=this.wind
-        s.vertexShader='uniform float wind;\n'+s.vertexShader
+        s.vertexShader='uniform float wind;\n'+(hilly?'attribute float floorHeight;\n':'')+s.vertexShader
           .replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(0.,1.,0.);')
           .replace('#include <begin_vertex>',`
             #include <begin_vertex>
             float gust=sin(wind+position.x*.8+position.z*.51);
             float flutter=sin(wind*2.35+position.z*4.6+position.x*3.1);
-            float flex=max(0.,position.y-.078);
+            float flex=max(0.,position.y-${hilly?'floorHeight-':''}.078);
             transformed.xz+=flex*flex*vec2(gust*.26+flutter*.064,flutter*.079);
           `)
         s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')
@@ -2511,7 +2516,7 @@ export class Art {
     // family home (near the origin) has a furnished, walkable interior.
     for(const fire of this.fires){
       const indoors=this.index===3 && Math.abs(fire.x)<4 && Math.abs(fire.d)<4
-      fire.y=fire.size===1.45 && !indoors?2.92:.025
+      fire.y??=fire.size===1.45 && !indoors?2.92:.025
     }
     const count=[260,850,850,1100][this.quality]
     const points=new T.BufferGeometry()
