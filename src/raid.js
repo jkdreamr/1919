@@ -8,7 +8,7 @@ import {tend} from './fighters.js'
 import {findCover} from './cover.js'
 import {able,bandage} from './wounded.js'
 import {fallen,unnamed} from './squadNames.js'
-import {observe} from './contacts.js'
+import {gunfire,observe} from './contacts.js'
 import {summon} from './squads.js'
 import {fireRifle,trackContact} from './npcFire.js'
 import {Rescue} from './rescue.js'
@@ -27,7 +27,7 @@ export const raid={
   index:4,name:'The Stolen Orders',prop:'aid',barricades:true,
   steps:[
     {title:'Get the two men off the road',waves:[12]},
-    {title:'The scout and the runner',waves:[8]},
+    {title:'The scout and the messenger',waves:[8]},
     {title:'Warn the camp',waves:[10]},
     {title:'Bring everyone home',waves:[6]}
   ]
@@ -766,6 +766,9 @@ export class Raid extends Battle {
       this.walk(lee,distance(lee,goal)>1.5?goal:p,2.55,dt)
     }else lee.yaw=p.yaw
     const close=together<1.4
+    // Down on one knee together while the rounds go over.
+    const low=!lee.walk && gunfire(this,lee)?.58:0
+    for(const a of [lee,scout]) a.duck=Math.max(0,(a.duck||0)+clamp(low-(a.duck||0),-dt*4,dt*4))
     Object.assign(lee,{support:close?1:0,supportWeight:close?1:0,aim:0})
     Object.assign(scout,{support:close?-1:0,supportWeight:close?1:0})
     if(!close) return
@@ -918,7 +921,7 @@ export class Raid extends Battle {
       if(orders.state!=='taken'){
         const at=this.packet||this.runner||junction
         // Somebody is already bringing it.
-        if(orders.state!=='fetched') list.push({x:at.x,d:at.d,y:2,label:this.packet?'Orders':'Runner'})
+        if(orders.state!=='fetched') list.push({x:at.x,d:at.d,y:2,label:this.packet?'Orders':'Messenger'})
       }
       if(rescue.unresolved && rescue.hand) list.push({...rescue.chest,y:1.1,label:'Man-su & Deok-jae'})
       return list
@@ -950,7 +953,7 @@ export class Raid extends Battle {
       if(taken) return 'Free Nam-il'
     }
     if(this.stage===2 && this.warned) return this.mentor?'Hold the road for the rear guard':'Get ready for the rear guard'
-    if(this.stage===3 && this.waitingFor) return 'Cover them in'
+    if(this.stage===3 && this.waitingFor) return 'Cover them while they get in'
     return this.objective.title
   }
   get hint(){

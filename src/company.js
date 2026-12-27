@@ -60,9 +60,7 @@ export class Company {
     this.game=game
     this.grip=null
     this.touch=null
-    this.chase=null
     this.lift=null
-    this.round=0
     this.fallen=[]
     this.helped=new Set(Array.isArray(restored)?restored.filter(i=>fallers.some(f=>f.i===i)):[])
     this.idle=0
@@ -73,8 +71,8 @@ export class Company {
     return this.lift?this.lift.time/liftTime:0
   }
   get ready(){
-    const {p,vault,lesson,handoff,done}=this.game
-    return p.hp>0 && !p.jump && !p.slide && !vault && !lesson && !handoff && !done
+    const {p,vault,lesson,done}=this.game
+    return p.hp>0 && !p.jump && !p.slide && !vault && !lesson && !done
   }
   within(person,range,angle=.1){
     const {p}=this.game
@@ -96,33 +94,20 @@ export class Company {
       return !this.slipped && this.torn<1.7 && this.within(t.friend,graspRange,-.1)?
         {kind:'grasp',person:t.friend,hold:true,label:'Don’t let go'}:null
     }
-    if(!game.canInteract || game.near || game.recipient || game.action || game.ops?.busy) return null
+    if(!game.canInteract || game.near || game.action || game.ops?.busy) return null
     if(game.index===1){
       const person=this.fallen.find(a=>this.within(a,1.85))
       if(person) return {kind:'lift',person,hold:true,label:'Pull '+(person.role==='woman'?'her':'him')+' to '+(person.role==='woman'?'her':'his')+' feet'}
-      if(game.panic===undefined && this.within(t.friend,5)) return {kind:'sleeve',person:t.friend,label:'Hold Min-jae’s sleeve'}
+      // Nobody holds on to anybody before the road fills up.
+      if(game.panic===undefined && game.past?.('street') && this.within(t.friend,5)) return {kind:'sleeve',person:t.friend,label:'Hold Min-jae’s sleeve'}
       return null
     }
-    // Keep Jun-seo's hand free until he has pocketed Min-jae's copies.
-    if(game.receivedAt!=null && game.clock-game.receivedAt<.81) return null
-    if(game.pursuit || game.suspicion>.2) return null
-    const child=this.playmate
-    const sister=!this.chase && game.follow && !game.race && game.past('fence') && this.within(t.sister,4) && t.sister
-    if(child && (!sister || distance(game.p,child)<distance(game.p,sister))){
-      return {kind:'tag',person:child,label:'Tag the '+(this.round?'next child':'child')}
-    }
-    return sister?{kind:'hand',person:sister,label:'Take Eun-ji’s hand'}:null
-  }
-  get playmate(){
-    const game=this.game
-    if(this.chase || game.carrying || !game.past('fence') || game.past('papers')) return
-    const {kid0,kid1,kid2}=game.tags
-    return [kid0,kid1,kid2].filter(a=>a!==this.caughtBy && this.within(a,1.65))
-      .sort((a,b)=>distance(a,game.p)-distance(b,game.p))[0]
+    // On the way to the shop, and on the way anywhere else with her.
+    return !game.pursuit && game.at('letter') && !game.ops.facts.letter && this.within(t.sister,4)?
+      {kind:'hand',person:t.sister,label:'Take Eun-ji’s hand'}:null
   }
   get hint(){
     const game=this.game
-    if(this.chase) return 'You tagged one · Keep away for '+Math.max(0,this.chase.until-game.clock).toFixed(1)+' s'
     const fresh=this.grip && game.clock-this.grip.since<4.5
     if(fresh && this.grip.kind==='sleeve') return 'Min-jae is leading · Walk off or press E to let go'
     if(fresh && this.grip.kind==='hand') return 'Holding Eun-ji’s hand · E to let go'
@@ -142,12 +127,10 @@ export class Company {
     const offer=this.offer
     if(!offer) return false
     if(offer.hold) return true
-    if(offer.kind==='tag') this.tag(offer.person)
-    else this.take(offer)
+    this.take(offer)
     return true
   }
   take({kind,person}){
-    this.stopChase()
     this.grip={kind,person,since:this.game.clock,side:kind==='hand'?1:-1}
     person.waitNear=person.waypoint=null
     if(kind==='grasp') this.meet()
@@ -202,7 +185,6 @@ export class Company {
     if(this.grip) this.updateGrip(dt,input)
     this.updateLift(dt,input)
     if(this.torn!==undefined) this.updateArrest(dt,input)
-    if(this.chase) this.updateChase()
     for(const a of this.fallen) if(a.down<.92 && this.lift?.person!==a) a.down=Math.min(.92,a.down+(a.dest?0:dt*2.1))
     this.updateFallers()
     this.updateRising(dt)
@@ -217,9 +199,8 @@ export class Company {
     const {game,grip}=this,{p}=game
     const {kind,person}=grip
     if(kind==='grasp') return
-    if(!this.ready || p.hp<=0 || game.pursuit && kind==='hand' || game.race ||
-        input.interact && game.holdDuration && game.near ||
-        game.complete && ['papers','patrol','gate'].includes(game.objective.event)) return this.release()
+    if(!this.ready || p.hp<=0 || kind==='hand' && !(game.at('letter') && !game.ops.facts.letter) ||
+        input.interact && game.holdDuration && game.near) return this.release()
     const gap=distance(p,person)
     grip.apart=gap>(kind==='hand'?2.15:2)?(grip.apart||0)+dt:0
     if(!grip.met){
@@ -261,56 +242,8 @@ export class Company {
     }
     return grip.spot=point(p.x,p.d)
   }
-  tag(child){
-    const game=this.game
-    this.round=Math.min(5,this.round+1)
-    this.caughtBy=null
-    this.chase={child,from:game.clock,until:game.clock+chaseTime}
-    this.reach(child,1,.32)
-    child.working=false
-    child.waypoint=null
-    game.emit('grasp',child)
-  }
   leave(){
     this.release()
-    this.stopChase()
-  }
-  stopChase(){
-    if(!this.chase) return
-    this.chase.child.dest=null
-    this.chase=null
-  }
-  updateChase(){
-    const {game}=this,{p,clock}=game
-    const {child,from,until}=this.chase
-    if(game.carrying || game.lesson || game.pursuit || game.complete && game.objective.event==='patrol'){
-      return this.stopChase()
-    }
-    const since=clock-from
-    if(since<1.2){
-      child.dest=null
-      child.yaw=bearing(child,p)
-      return
-    }
-    child.dest=point(p.x,p.d)
-    // Faster than a walk and slower than a sprint. The child tires in bursts.
-    child.speed=3.75+.16*this.round+.55*Math.sin(clock*2.2+child.seed)
-    const caught=distance(p,child)<.92 && canSee(game,child,p)
-    // Reaching the far end of the lane counts as an escape too.
-    if(!caught && clock<until && distance(p,point(0,29))<13) return
-    this.stopChase()
-    if(caught){
-      this.caughtBy=child
-      this.reach(child,1,.4)
-      p.landing=Math.max(p.landing,.4)
-      game.emit('grasp',child)
-      this.say('Tagged after '+since.toFixed(1)+' s · Your turn to catch another')
-    }else{
-      child.wave=1
-      this.cheer={person:child,until:clock+1.6}
-      this.say('Too quick for them · Round '+this.round+' won')
-      game.emit('ready',child)
-    }
   }
   say(text,seconds=2.8){
     this.game.raceResult=text
@@ -464,8 +397,7 @@ export class Company {
   }
   get caller(){
     const {index,objective,panic,tags:t}=this.game
-    if(index===0) return {meal:t.mother,walk:t.sister,fence:t.father,fields:t.sister,patrol:t.shop,papers:t.friend,gate:t.sister}[objective.event]
-    return panic===undefined?t.friend:null
+    return index===1 && panic===undefined?t.friend:null
   }
   // A long pause gets a glance and a wave. Repeat the invitation aloud
   // once, using the take that belongs to the scene.
@@ -478,7 +410,7 @@ export class Company {
     if(this.beckon && game.clock>=this.beckon.until) this.beckon=null
     if(game.menuBackdrop) return
     const person=this.caller
-    const settled=!input.forward && !input.right && !input.interact && !input.fire && p.speed<.2 && !this.grip && !this.chase
+    const settled=!input.forward && !input.right && !input.interact && !input.fire && p.speed<.2 && !this.grip
     if(!settled || !person?.hp || !game.canInteract || game.queue.length || game.near ||
         distance(p,person)>13 || !canSee(game,person,p)){
       this.idle=0
@@ -489,13 +421,8 @@ export class Company {
     this.idle=0
     this.calls++
     this.beckon={person,until:game.clock+1.9}
-    const line=this.calls===1 && {
-      '0,meal':game.chapter.intro[0],
-      '0,fence':game.objective.lines?.[0],
-      '1,chant':sleeveCall
-    }[game.index+','+game.objective.event]
-    if(!line) return
+    if(this.calls>1 || !game.at('chant')) return
     game.walkAndTalk=true
-    game.say([line])
+    game.say([sleeveCall])
   }
 }

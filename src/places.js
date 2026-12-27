@@ -71,6 +71,8 @@ export function printShop(field,art,burnt=false){
   const {x,d}=press,wood=shell(field,art,press,{burnt,straw:false})
   if(burnt) return
   lowTable(field,art,bench.x,bench.d,.86,1.5,.82,wood)
+  // Nobody climbs over a press.
+  field.blocks.at(-1).vaultable=false
   lowTable(field,art,-25.6,75.6,.9,1.2,.82,wood)
   field.block(-26.1,78.45,.36,3.9,1.9,false,'wood')
   if(!art) return
@@ -91,6 +93,8 @@ export function printShop(field,art,burnt=false){
 export function places(field,art,index){
   if(index===0){
     schoolhouse(field,art)
+    // Her classroom: the children have swept it, or nobody could read the floor.
+    field.sweep(25.2,33.4,12.6,8.6)
     // Eun-ji's writing desk, by the window.
     lowTable(field,art,desk.x,desk.d,.86,.58,.31,0x7d4c30)
   }

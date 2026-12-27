@@ -48,7 +48,8 @@ export function landscapeHeight(x,d){
   const fold=noise.noise(x*.034,d*.034,3.1)
   // The land falls away to the north, so the last stretch looks a long way out.
   const saddle=1-.9*Math.exp(-((x/(30+Math.max(0,d-bounds.end)*.5))**2))*smoothstep(d,bounds.end-30,bounds.end+20)
-  return h+smoothstep(away,2,95)*(26+24*ridge+9*fold)*saddle+Math.min(1,away/14)*fold*2.4
+  const down=12*smoothstep(d,bounds.end+3,bounds.end+80)*Math.exp(-((x/(40+Math.max(0,d-bounds.end)*.5))**2))
+  return h-down+smoothstep(away,2,95)*(26+24*ridge+9*fold)*saddle+Math.min(1,away/14)*fold*2.4
 }
 
 function axis(start,end,limit,step=1){
@@ -78,7 +79,7 @@ export function groundCover(x,d){
 }
 
 export function terrain(art,{colour,relief}){
-  const xs=axis(-bounds.width,bounds.width,[168,168]),ds=axis(bounds.start,bounds.end,[150,262])
+  const xs=axis(-bounds.width,bounds.width,[168,168]),ds=axis(bounds.start,bounds.end,[150,bounds.end+150])
   const columns=xs.length,rows=ds.length
   const positions=new Float32Array(columns*rows*3),masks=new Float32Array(columns*rows*4)
   for(let j=0;j<rows;j++) for(let i=0;i<columns;i++){

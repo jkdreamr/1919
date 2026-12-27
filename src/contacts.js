@@ -49,7 +49,9 @@ function listen(game,a){
       m.wing=mate
       nearest=gap
     }
-    if(a.side>0 && gap<9 && (mate.hp<50 || mate.stun>0 || mate.mind?.pressure>.7)) m.support=mate
+    // Somebody who is being shot at. A man who sits bandaged behind a wall
+    // doesn't need the whole squad round him.
+    if(a.side>0 && gap<9 && !mate.spent && (mate.stun>0 || mate.mind?.pressure>(mate.hp<50?.25:.7))) m.support=mate
     const report=mate.mind?.report
     if(!report || clock-report.t>1.8 || clock-report.t<.2 || report.t<=(call?.t??m.heardAt)) continue
     const range=m.skill.voice+(mate.mind.rank==='officer'?5:0)
@@ -94,6 +96,15 @@ function audible(game,a,b,range){
   believe(m,'heard',m.sound,clock,(shot?.7:.5)*(obscured?.7:1))
   if(shot && m.evidence.kind==='heard') m.evidence.shot=true
   return true
+}
+
+// The last rifle on the other side that he can hear from where he stands,
+// whatever is in between. It says where the fight is and no more than that.
+export function gunfire(game,a){
+  const {clock,p}=game
+  const last=game.gunfire?.[a.side<0?1:-1]
+  const shot=a.side<0 && p.shotAt>(last?.at??-Infinity)?{x:p.x,d:p.d,at:p.shotAt}:last
+  return shot && clock-shot.at<5 && clock>=shot.at && distance(a,shot)<130?shot:null
 }
 
 // Men a mission keeps waiting (a.held) are still men. A round past the ear,

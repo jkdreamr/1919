@@ -129,9 +129,9 @@ function swaddle(){
     mesh.castShadow=true
     group.add(mesh)
   }
-  lump(0,0,.03,.085,.078,.19,0x9c8f79)
-  lump(0,.012,.1,.066,.06,.13,0x8d8069)
-  lump(0,.012,-.14,.076,.072,.08,0xa79a83)
+  lump(0,0,.03,.085,.078,.19,0xcdc1a8)
+  lump(0,.012,.1,.066,.06,.13,0xb5a68a)
+  lump(0,.012,-.14,.076,.072,.08,0xdcd2bd)
   lump(0,.045,-.15,.05,.045,.054,0xb98268)
   return group
 }
@@ -154,7 +154,7 @@ export class HollowArt{
     this.root.add(this.stretcher)
     const flat=new T.Group()
     flat.add(new T.Mesh(this.leaf,this.wood),new T.Mesh(this.sheet,this.paper))
-    flat.rotation.set(PI/2,0,PI/2)
+    flat.rotation.set(PI/2,PI/2,0)
     flat.position.set(leafWide/2,-.03,-leafHigh/2)
     this.flat=flat
     this.lash=lashing()
@@ -176,7 +176,7 @@ export class HollowArt{
     flicker(this.pot,0,false)
     this.egg=new T.Mesh(new T.SphereGeometry(.028,12,9).scale(.8,1,.8),new T.MeshLambertMaterial({color:0xd9bf9c}))
     this.root.add(this.jar,this.hole,this.pot,this.egg)
-    for(const [i,[x,d]] of [[4.62,-121.6],[4.66,-108.4],[4.55,-97.3],[4.6,-97.95],[5.05,-86.5],[4.85,-74.3],[-5.5,-79.3]].entries())
+    for(const [i,[x,d]] of [[4.62,-121.6],[4.66,-108.4],[4.55,-97.3],[4.6,-97.95],[5.05,-88.5],[4.85,-80.3],[-5.5,-79.3]].entries())
       this.mesh(shoeParts(),{x,d,y:.2,yaw:(x>0?PI/2:-PI/2)+.25*sin(i*3),scale:i===4?.72:1})
     this.panes()
     this.strings()
@@ -236,7 +236,7 @@ export class HollowArt{
     }
     // Exactly over the lattice that the house was built with.
     this.wed=make(point(5.78,-95.816),.2)
-    this.farm=make(point(5.98,-72.754),-.2)
+    this.farm=make(point(5.98,-78.754),-.2)
     const hole=new T.Mesh(new T.CircleGeometry(.055,14).rotateY(-PI/2),new T.MeshBasicMaterial({color:0x050404,side:T.DoubleSide}))
     hole.position.set(6.21,1.22,-(hollow.pane.d+.08))
     this.root.add(hole)

@@ -37,6 +37,11 @@ const extras=['key','unit','calm','post','round','leg','path','pace','hidden','r
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
   'guide','still','beside','leaving','pose','holding','eating','onCart','strain','afraid','glad','dummy','staged','chasing','elder','lift','small','name','partnerKey','far','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
 const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
+// Down behind something, or up again.
+const stoop=({duck=0},low,dt)=>{
+  const now=duck+(Number(low)-duck)*(1-Math.exp(-dt*6))
+  return low || now>.005?now:0
+}
 
 export class Operations {
   constructor(game,plan,saved){
@@ -428,6 +433,8 @@ export class Operations {
   }
   stride(a,dt){
     if(a.stun>0) return true
+    // Up from behind a wall first.
+    if(a.side===0 && a.duck && !a.duckUntil) a.duck=stoop(a,false,dt)
     const goal=a.path[0]
     const last=a.path.length===1
     const gap=distance(a,goal)
@@ -511,6 +518,7 @@ export class Operations {
       return
     }
     a.seated=!!still.seated
+    if(still.low || a.duck && !a.duckUntil) a.duck=stoop(a,!!still.low,dt)
     // Name a person instead of handing them over: they move, and saves stay small.
     const at=still.face==='player'?this.p:typeof still.face==='string'?this.who(still.face):still.face
     const yaw=at?bearing(a,at):still.yaw??a.yaw

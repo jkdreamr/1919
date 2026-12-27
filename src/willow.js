@@ -42,7 +42,7 @@ const morning=[
     ops.game.emit('chalk')
     return true
   },
-  ops=>ops.tell('sickle',[P('낫이다!','It’s a sickle!'),J('…맞아. 낫 놓고 기역 자.','…Yes. That’s how you remember it.'),Q('선생님. 분필이 왜 반밖에 없어요?','Teacher. Why have you only got half a chalk?')]),
+  ops=>ops.tell('sickle',[P('낫이다!','It’s a sickle!'),J('…맞아. 낫 놓고 기역 자.','…Yes. It’s shaped like a sickle. That’s how you remember it.'),Q('선생님. 분필이 왜 반밖에 없어요?','Teacher. Why have you only got half a stick of chalk?')]),
   hush('half',1.4),
   lines('two',J('반으로 부러뜨리면 두 개니까.','Break it in half and you’ve got two.'),Q('그럼 나머지 하나는요?','Where’s the other one, then?')),
   hush('other',2.8),
@@ -50,7 +50,7 @@ const morning=[
   hush('better',1.6),
   ops=>{
     const her=ops.who('buni')
-    ops.once('small',[U('저는 제 이름도 몰라요. 쓰는 거요.','I don’t know my name. Not how to write it.')])
+    ops.once('small',[U('저는 제 이름도 몰라요. 쓰는 거요.','I don’t even know my name. How to write it, I mean.')])
     ops.aim(her,'Bun-i','Sit down by Bun-i and write it with her','')
     return ops.offer('sit',her,'Hold the slate for her',{reach:2.1,height:.6})
   },
@@ -149,7 +149,7 @@ const table=[
   },
   ops=>ops.tell('hands',[B('아저씨는 왜 손을 떨어요?','Why do your hands shake, mister?'),D('제 손이 아직 봄인 줄 모르나 봐요.','Nobody’s told them it’s spring.')]),
   hush('hands',1),
-  ops=>ops.tell('rumour',[W('강 건너온 아낙이 하나 있어요. 건너는 사람마다 붙잡고 물어봐요.','There’s a woman come over the river. She stops everybody who crosses.'),W('우리 태식이 못 봤냐고. 글씨 잘 쓰는 애라고.','Have you seen my Tae-sik, she says. He has such nice handwriting.')]),
+  ops=>ops.tell('rumour',[W('강 건너온 아낙이 하나 있어요. 건너는 사람마다 붙잡고 물어봐요.','There’s a woman who came over the river. She stops everybody who crosses.'),W('우리 태식이 못 봤냐고. 글씨 잘 쓰는 애라고.','“Have you seen my Tae-sik?” she says. “He has such nice handwriting.”')]),
   hush('pen',2.8),
   ops=>ops.tell('cap',[D('아는 사람이야?','Somebody you know?'),J('…같은 반이었어.','…We were at school together.'),G('순사 모자 쓴 걸 봤다는 사람이 있는데, 그 말은 차마 못 해 줬다.','Somebody saw him in a policeman’s cap. I hadn’t the heart to tell her.')]),
   hush('cap',2.2)
@@ -183,19 +183,19 @@ const hanging=[
     return false
   },
   ops=>{
-    ops.aim(post,'Gate','Hang the village gate the way Father does','Twice round, then once toward you')
+    ops.aim(post,'Gate','Hang the village gate the way Father does','Twice around, then once toward you')
     if(!ops.offer('tie',post,'Tie it with Father’s knot',{time:1.6,reach:2.2,front:.2})) return false
     ops.facts.tied=1
     ops.game.emit('cloth')
     return true
   },
-  lines('who',D('그건 무슨 매듭이야?','What sort of knot is that?'),J('우리 집 매듭.','Ours.'),D('풀 땐 어떻게 풀어?','How do you undo it?'),J('…안 물어봤어.','…I never asked.')),
+  lines('who',D('그건 무슨 매듭이야?','What sort of knot is that?'),J('우리 집 매듭.','My family’s.'),D('풀 땐 어떻게 풀어?','How do you undo it?'),J('묶은 사람이 풀어.','Whoever tied it undoes it.')),
   hush('knot',1),
   (ops,dt)=>{
     if(ops.once('short')) ops.game.emit('namilShort',point(-70,60))
     return ops.elapsed('short',dt)>2.4
   },
-  lines('long',D('…긴 게 없네.','…There’s no long one.'))
+  lines('long',D('…긴 게 없네.','…Only two short. There’s no long one.'))
 ]
 export const knot={
   enter(ops){
@@ -229,9 +229,9 @@ function go(ops,stop){
 }
 const there=(ops,stop)=>unit(ops).some(a=>distance(a,point(visit[stop][0],visit[stop][1]))<3.2)
 const knocks={
-  bokrye:[J('군인들이에요. 뒤로요. 지금요.','Soldiers. Out the back. Now.'),R('쌀독은? 두 섬 줬으면 됐지, 저것들한테까지?','What about my rice jar? I gave you two sacks. They’re not having the third.'),J('독은 못 뛰어요.','The jar can’t run.')],
+  bokrye:[J('군인들이에요. 뒤로요. 지금요.','Soldiers. Out the back. Now.'),R('쌀독은? 두 섬 줬으면 됐지, 저것들한테까지?','What about my rice jar? I’ve given you two sacks already. Now that lot gets the rest?'),J('독은 못 뛰어요.','The jar can’t run.')],
   yun:[G('난 놔두고 가라. 벌써 살 만큼 살았다.','Leave me. I’ve already lived long enough.'),J('거짓말이 서투르시네요.','You’re a poor liar, ma’am.'),G('…이놈 봐라.','…Listen to him.')],
-  mill:[Y('방아가 돌고 있는데.','The mill’s still turning.'),J('놔두세요. 사람 있는 줄 알게.','Leave it. They’ll think you’re in.'),Y('…머리 좋네.','…That’s not stupid.')],
+  mill:[Y('방아가 돌고 있는데.','The mill’s still turning.'),J('놔두세요. 사람 있는 줄 알게.','Leave it. They’ll think you’re in.'),Y('…머리 좋네.','…Clever.')],
   school:[Q('숙제 안 끝났는데요.','We haven’t finished our homework.'),J('오늘은 숙제 없어.','There’s no homework today.'),P('진짜요?!','Really?!'),J('쉿.','Shh.')]
 }
 // Men who have somewhere to be keep going there after they lose sight of him.
@@ -281,7 +281,7 @@ export const register={
     const {facts,p}=ops,lee=ops.who('lee')
     if(!lee.path && !lee.still) put(ops,'lee',-67,116.4,{yaw:south})
     ops.prop('cord','knot',post.x,gate.d+.16,{y:1.05,hidden:!facts.tied || facts.visit>=0})
-    ops.once('whistled',[D('준서야, 총은 수레에 있어. 북쪽.','Jun-seo, the rifles are on the cart. North end.'),J('집집마다 알려야 돼.','Somebody has to tell the houses.')])
+    ops.once('whistled',[D('준서야, 총은 수레에 있어. 북쪽.','Jun-seo, the rifles are on the cart. North end.'),J('집집마다 알려야 돼.','Somebody has to warn every house.')])
     whistle(ops,dt)
     // --- The soldiers.
     const men=unit(ops),stop=facts.visit<0?'gate':facts.order[facts.visit]
@@ -334,7 +334,7 @@ export const register={
     if(yun.state==='leaving' && !facts.risen && !ops.game.deeds.has('grannyAte') && gran.d>107){
       Object.assign(yun,{held:true})
       gran.seated=true
-      ops.once('legs',[G('다리가 말을 안 듣네.','My legs have stopped listening.')])
+      ops.once('legs',[G('다리가 말을 안 듣네.','My legs won’t do as they’re told.')])
       ops.aim(gran,'Old Mrs Yun','Help the old lady up','')
       if(ops.offer('arm',gran,'Take her arm',{time:1.3,reach:2.2,height:.6,cost:-1})){
         facts.risen=1
@@ -342,7 +342,7 @@ export const register={
         gran.seated=false
         ops.talk([J('드셨다면서요.','You said you’d eaten.'),G('…거짓말이었다.','…I lied.')],true)
       }
-    }else if(yun.state==='leaving' && ops.game.deeds.has('grannyAte') && gran.d>107) ops.chat('legs',[G('밥값은 해야지.','I had my rice. I can walk.')])
+    }else if(yun.state==='leaving' && ops.game.deeds.has('grannyAte') && gran.d>107) ops.chat('legs',[G('밥값은 해야지.','You fed me. The least I can do is walk.')])
     const cartside=distance(p,ops.cart)<6.5
     const out=Object.values(ops.homes).every(home=>home.settled)
     if(facts.alarm && cartside) return true
@@ -384,7 +384,7 @@ function softly(ops,dt){
     facts.quiet=false
     return true
   }
-  if(!dirty.length && cart.d>marks[2].d+5) ops.chat('listen',[K('…안 따라와요.','…They aren’t following.'),D('쉿. 그 말 하면 따라와.','Shh. That’s how you make them.')])
+  if(!dirty.length && cart.d>marks[2].d+5) ops.chat('listen',[K('…안 따라와요.','…They aren’t following.'),D('쉿. 그 말 하면 따라와.','Shh. Say that and they will.')])
   return cart.d>bend[1]-6 && near(ops,cart,9) && !ops.game.queue.length
 }
 

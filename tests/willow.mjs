@@ -63,7 +63,7 @@ const listen=options=>{
   // Walks past him, leaves the page unread, sends the slow ones first.
   const {deeds,said,spoke}=listen({seed:2,part:'final',raid:'alone',tae:'leave',order:['yuns','rice','pupils'],answer:false,wrongEnd:true})
   assert.ok(deeds.has('taesikLeft') && !deeds.has('millSafe'))
-  assert.ok(said('He carried me out') && !said('It said two people'))
+  assert.ok(said('He carried me out') && !said('The notebook said two people'))
   assert.ok(!spoke('Nam-il') && !spoke('Deok-jae') && !spoke('Man-su'),'the dead don’t speak')
 }
 {

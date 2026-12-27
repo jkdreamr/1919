@@ -6,7 +6,7 @@ import {inView} from '../../src/arrivals.js'
 
 const taps={KeyZ:g=>g.requestCover(),KeyX:g=>g.directFire(),KeyV:g=>g.rally(false),KeyH:g=>g.rally(true),KeyB:g=>g.flankTarget(),
   KeyR:g=>g.reloadKey(),KeyQ:g=>g.switch(),KeyE:g=>g.interact?.(),
-  KeyF:g=>{if(!g.front && (g.queue.length || g.complete && g.wait>0)) g.skip?.()}}
+  KeyF:g=>{if(!g.hearsOut && !g.front && (g.queue.length || g.complete && g.wait>0)) g.skip?.()}}
 
 export class Pilot {
   constructor(game,{hz=60,...skill}={}){

@@ -24,7 +24,7 @@ const second=(ops,dt)=>{
     1.4,
     [T('……','……')],
     ...bare?[
-      [D('어, 파를 안 넣었네. 저희 주방장이 가끔 귀가…','Oh, he’s left out the onion. Our cook’s hearing isn’t…'),T('…이대로가 좋소.','…I like it like this.')],
+      [D('어, 파를 안 넣었네. 저희 주방장이 가끔 귀가…','Oh, he’s left out the onion. Our cook doesn’t always hear…'),T('…이대로가 좋소.','…I like it like this.')],
       1.6
     ]:[
       // Along the rim, one by one, like handwriting.
@@ -36,9 +36,9 @@ const second=(ops,dt)=>{
       2.6,
       ()=>{facts.rim=0;facts.ateOnion=1},
       1.4,
-      [T('…맵네.','…It’s hot.'),D('그건 파인데요.','That’s onion, sir.')]
+      [T('…맵네.','…It’s spicy.'),D('그건 파인데요.','That’s onion, sir.')]
     ],
-    [T('…국물이 멸치군.','…Anchovy.'),D('저 친구 어머니 솜씨예요. 이상하죠?','His mother’s idea. Odd, isn’t it?'),T('아니.','No.')],
+    [T('…국물이 멸치군.','…This broth’s made with anchovies.'),D('저 친구 어머니 솜씨예요. 이상하죠?','That’s how his mother makes it. Odd, isn’t it?'),T('아니.','No.')],
     1.2,
     [T('가게 이름이 뭐요.','What’s this place called?'),D('동욱면옥이요!','Dong-wook’s!'),J('그냥 국수요.','Just “noodles”.')],
     [T('…둘 중에 어느 쪽이오.','…Which of the two?'),D('아직 재판 중입니다.','It’s still before the court.'),T('…그런 건 오래 걸리오.','…Those take a long time.')],
@@ -131,13 +131,13 @@ export const glasses={
         [M('なぜ返事をしない。','Why doesn’t he answer?'),T('……','……'),T('耳が聞こえないそうです。','They say he’s deaf, Sergeant.')],
         1.1,
         [M('ほう。聞こえない。','Is he. Deaf.'),M('ちょうどいい。十杯だ。そいつに運ばせろ。','Perfect. Ten bowls. Have him carry them in.')],
-        [D('…열? 열 그릇이요? 십?','…Ten? Ten bowls? Ten?'),T('…저 창 밑으로 옮겨서 하시오. 식으면 화내니까.','…Set up under that window. He’s angry when it’s cold.')],
+        [D('…열? 열 그릇이요? 십?','…Ten? Ten bowls? Ten?'),T('…저 창 밑으로 옮겨서 하시오. 식으면 화내니까.','…Move your cart under that window. He gets angry if his food’s cold.')],
         ()=>{goes(ops,'sarge',[[1,at(ops).d>25?37:30],[3.8,39.95],[7.2,39.95],[9.4,41.8],[town.table.x+1.6,42.4]],2.4)},
         1.4,
         ()=>{facts.permit=1;game.emit('scrape',him);him.pose='write'},
         2.4,
         ()=>{him.pose=null;him.eating=true;facts.table[1]=null},
-        [T('하루짜리요.','It’s good for one day.'),D('글씨가… 우와.','That handwriting. Look at that.')],
+        [T('하루짜리요.','A permit. It’s good for one day.'),D('글씨가… 우와.','That handwriting… wow.')],
         1
       ])) return false
       facts.left=1
@@ -171,8 +171,8 @@ export const glasses={
 }
 
 // ---- Six: ten bowls and an iron finger ---------------------------------------------------
-const misheard={rain:[J('비 온대.','It’s going to rain.'),D('누가 물어봤어?','Who asked?')],persimmon:[J('…감 얘기야. 여드레에 온대.','…It’s about persimmons. They’re coming on the eighth.'),D('전쟁하는 놈들이 감을 먹어?','They’re fighting a war and ordering persimmons?')],
-  willow:[J('야나… 버들이다. 다른 동네야.','“Yana”… that’s Willow. That’s somewhere else.')]}
+const misheard={rain:[J('비 온대.','The telegraph says rain.'),D('누가 물어봤어?','Who asked?')],persimmon:[J('…감 얘기야. 여드레에 온대.','…This one’s about persimmons. They’re coming on the eighth.'),D('전쟁하는 놈들이 감을 먹어?','They’re fighting a war and ordering persimmons?')],
+  willow:[J('야나… 버들이다. 다른 동네야.','“Yana”… that means willow. That’s a different village.')]}
 export const wire={
   from:[pitches.window.x,pitches.window.d,.35,-.1],
   enter(ops){
@@ -203,7 +203,7 @@ export const wire={
     // What has come down the wire so far, for whoever would rather look.
     const word=w.word
     ops.dots=word?marks(w):''
-    ops.once('ten',[D('열 그릇. 한 솥에 셋이니까… 몇 솥이야?','Ten bowls. Three to a pot, so… how many pots?'),J('네 솥.','Four.'),D('장부 담당이 그걸 모르면 어떡해.','And I’m the one who does the books.'),S('짚신 있소. …귀는 창에다 두고.','Straw shoes. …Keep an ear to that window.')])
+    ops.once('ten',[D('열 그릇. 한 솥에 셋이니까… 몇 솥이야?','Ten bowls. Three to a pot, so… how many pots?'),J('네 솥.','Four.'),D('장부 담당이 그걸 모르면 어떡해.','What kind of bookkeeper doesn’t know that?'),S('짚신 있소. …귀는 창에다 두고.','Straw shoes. …Keep an ear to that window.')])
     if(facts.ten<10){
       const act=kitchen.work(dt,{batch:3,finish:true,only:['board','pot','water']})
       if(act?.did==='lift'){
@@ -211,7 +211,7 @@ export const wire={
         facts.ten+=n
         facts.tenC=Math.min(facts.tenC??9,k.lifted.glue?1:k.lifted.c)
         k.lifted=null
-        ops.talk([[D('셋! 고명은 내가 할게.','Three! I’ll do the trimmings.')],[D('여섯. 우리 진짜 가게 같다.','Six. We look like a real shop.')],[D('아홉. 하나 남았다.','Nine. One to go.')],[D('열! 두 그릇은 내 거고.','Ten! And two for me.')]][Math.min(3,Math.ceil(facts.ten/3)-1)])
+        ops.talk([[D('셋! 고명은 내가 할게.','Three! I’ll put the toppings on.')],[D('여섯. 우리 진짜 가게 같다.','Six. We look like a real shop.')],[D('아홉. 하나 남았다.','Nine. One to go.')],[D('열! 두 그릇은 내 거고.','Ten! And two for me.')]][Math.min(3,Math.ceil(facts.ten/3)-1)])
         if(facts.ten>=10) facts.k.cut=0
         ops.save()
       }
@@ -279,7 +279,7 @@ function telling(ops,dt,input){
   const n=number(said)
   facts.wrong=(facts.wrong??0)+Number(n!==12)
   if(n!==12 && facts.wrong<3){
-    ops.talk(n===3?[S('…사흘?','…The third?'),D('사흘은 지났는데.','The third’s been and gone.')]:n===21?[S('…스무하루?','…The twenty-first?'),J('거꾸로 쳤다.','I did it backwards.')]:
+    ops.talk(n===3?[S('…사흘?','…The third?'),D('사흘은 지났는데.','The third’s been and gone.')]:n===21?[S('…스무하루?','…The twenty-first?'),J('거꾸로 쳤다.','I tapped it backwards.')]:
       facts.wrong===1?[S('뭐라고?','What was that?'),J('짧은 게 하나였고… 그다음은 둘.','One short one, it was… and then two.')]:[S('안 들려.','Can’t hear you.'),D('달구지 영감이 뭐랬더라. 새벽에 빈 달구지.','What did the carter say? Empty carts, before light.')])
     return
   }
@@ -314,7 +314,7 @@ function balance(ops,dt,input){
   facts.lost=(facts.lost??0)+1
   game.emit('ceramic',p)
   load(ops)
-  ops.talk([[D('아홉 그릇도 많아.','Nine’s still a lot.')],[D('여덟… 여덟은 복이 있는 숫자래.','Eight… I hear eight’s lucky.')],[D('준서야. 국수는 그릇에 담는 거야.','Jun-seo. It goes in the bowls.')]][facts.lost-1],true)
+  ops.talk([[D('아홉 그릇도 많아.','Nine’s still a lot.')],[D('여덟… 여덟은 복이 있는 숫자래.','Eight… I hear eight’s lucky.')],[D('준서야. 국수는 그릇에 담는 거야.','Jun-seo. Noodles go in the bowls.')]][facts.lost-1],true)
 }
 export const tray={
   enter(ops){
@@ -323,7 +323,7 @@ export const tray={
     ops.set('postdoor','closed')
     facts.lost=0
     facts.tray=0
-    ops.talk([D('기억해. 넌 귀가 안 들려.','Remember, you can’t hear.'),J('응.','Right.'),D('방금 들었잖아.','You just heard me.'),J('……','……'),D('그래. 그거야.','There. That’s it.')])
+    ops.talk([D('기억해. 넌 귀가 안 들려.','Remember, you’re deaf.'),J('응.','Right.'),D('방금 들었잖아.','You just heard me.'),J('……','……'),D('그래. 그거야.','There. That’s it.')])
   },
   resume(ops){
     const {facts}=ops
@@ -411,7 +411,7 @@ function deaf(ops,dt){
   }
   if(test.s===0){
     ops.aim(sarge,'Sergeant','','')
-    if(quiet(ops)) ops.once('oi',[M('おい。耳の悪いの。','Oi. You with the ears.')])
+    if(quiet(ops)) ops.once('oi',[M('おい。耳の悪いの。','Hey. You, the deaf one.')])
     if(test.t>2.6 && quiet(ops)){
       Object.assign(test,{s:1,t:0,yaw:p.yaw})
       game.emit('coin',behind)

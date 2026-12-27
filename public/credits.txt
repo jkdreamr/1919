@@ -330,3 +330,10 @@ isaiah658, [Ambient Bird Sounds](https://opengameart.org/content/ambient-bird-so
 Ylmir, [Rain (loopable)](https://opengameart.org/content/rain-loopable)
 RandomMind, [Sea and river wave sounds](https://opengameart.org/content/sea-and-river-wave-sounds)
 PagDev, [Fireplace Sound loop](https://opengameart.org/content/fireplace-sound-loop)
+
+People — bodies, faces, skin, brows and hair, reshaped, retopologised and repacked under CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+Data Collection AB, Joel Palmius, Jonas Hauquier, [MakeHuman](http://www.makehumancommunity.org) base mesh, targets, skeleton, skins, eyebrows and hair (short01, short02, short04)
+culturalibre, submitted to the MakeHuman community packs, hair (culturalibre_hair_02)
+RehmanPolanski, submitted to the MakeHuman community packs, hair (rehmanpolanski_hair_bun_brown)
+The clothes are our own patterns, cut and sewn in art/people.

@@ -78,7 +78,7 @@ const ford={
       if(!within(ops,bank,6)) return false
       facts.held=1
       post(ops)
-      const rifle=has(ops,'deokjae')?[K('여기요. 한 발도 안 쐈어요.','Here. Not one shot.'),K('세 번 참았어요.','I didn’t three times.')]:[S('받아라. 이제 손이 비었구나.','Here. You’ve got your hands back.')]
+      const rifle=has(ops,'deokjae')?[K('여기요. 한 발도 안 쐈어요.','Here. Not one shot.'),K('세 번 참았어요.','I wanted to, three times.')]:[S('받아라. 이제 손이 비었구나.','Here. Your hands are free now.')]
       ops.talk([...rifle,...crew(ops),
         ...has(ops,'namil')?[N('줄은 하나야. 한 번에 한 집씩.','There’s one rope. One family at a time.')]:[S('줄은 하나다. 한 번에 한 집씩.','There’s one rope. One family at a time.')],
         S('누구부터 보낼지는 네가 정해라.','You say who goes first.')])
@@ -234,7 +234,7 @@ function mourning(ops){
 function crew(ops){
   if(!has(ops,'mansu')) return []
   const {deokJae}=went(ops)
-  if(deokJae!=='home' && ops.game.raid) return [M('여보. 덕재는…','Love. Deok-jae…'),R('알아. 건너가서 울자.','I know. We’ll cry on the other side.')]
+  if(deokJae!=='home' && ops.game.raid) return [M('여보. 덕재는…','Dear. Deok-jae…'),R('알아. 건너가서 울자.','I know. We’ll cry on the other side.')]
   return [M('수레 부서졌지, 소 뺏겼지. 그래도 마누라는 남았네.','Cart’s smashed. Ox is gone. Still got the wife.'),R('왜 마누라가 맨 끝이야?','Why does the wife come last?')]
 }
 // Tomorrow's page said there were two people here.
@@ -247,7 +247,7 @@ function dugout(ops,dt){
       facts.climb=0
       game.deeds.add('millSafe')
       game.emit('knock',at)
-      ops.talk([J('연이야. 준서 선생님이야.','Yeon-i. It’s Teacher.'),V('…여기 있는 줄은 어떻게 아셨소?','…How did you know we were here?'),J('누가 적어 놨어요. 이제 나오세요.','Somebody wrote it down. You can come out now.')])
+      ops.talk([J('연이야. 준서 선생님이야.','Yeon-i. It’s Teacher Jun-seo.'),V('…여기 있는 줄은 어떻게 아셨소?','…How did you know we were here?'),J('누가 적어 놨어요. 이제 나오세요.','Somebody wrote it down. You can come out now.')])
       ops.save()
     }
     return
@@ -272,7 +272,7 @@ function start(ops,id){
   }
   if(id==='last'){
     facts.time.last=0
-    ops.talk([S('마지막이다. 너도 같이 건너라.','That’s the last of them. Go over with her.'),S('문은 내가 닫고 가마.','I’ll get the door.')],true)
+    ops.talk([S('마지막이다. 너도 같이 건너라.','That’s the last of them. Go over with her.'),S('문은 내가 닫고 가마.','I’ll shut the door and follow.')],true)
   }
   // Nobody comes back to this with one round in the rifle.
   if(!ops.standing().length) ops.game.ammo.long=6
@@ -304,7 +304,7 @@ function wade(ops,id,dt){
         facts.hurt=hurt.key
         hurt.wound=1
         game.emit('hit',hurt)
-        ops.talk([J('팔이에요! 계속 가요!','It’s the arm! Keep going!')],true)
+        ops.talk([J('팔이에요! 계속 가요!','It’s only my arm! Keep going!')],true)
       }
     }
   }else if(!seen) facts.stuck=0
@@ -322,12 +322,16 @@ function wade(ops,id,dt){
     a.pose=a.leg>=trail.length?null:a.key==='bokrye' && !facts.riceLost?'carry':'cling'
     if(held && a.leg<trail.length) brace(ops,a)
     else if(!ahead || distance(a,ahead)>1.15 || a.d>ahead.d){
+      a.queued=0
       if(a.leg>=trail.length) continue
       const goal=point(...trail[a.leg])
       // Short arms have to stay closer to it.
       if(a.role==='child' && goal.x<-2.5) goal.x-=.12
       game.walk(a,goal,pace*(a.d>river.south && a.d<river.north?.52:1.25),dt)
       if(distance(a,goal)<.55 && ++a.leg===trail.length) ops.send(a,[landing(a)],3)
+    }else if((a.queued=(a.queued??0)+dt)>.7){
+      // Somebody in front has stopped. He doesn't stand up straight and wait.
+      brace(ops,a)
     }
     ahead=a
   }
@@ -346,7 +350,7 @@ function wade(ops,id,dt){
   for(const a of list) a.brave=false
   facts.stuck=0
   if(id==='yuns') ops.talk([Y('아이고, 버선 다 젖었네.','Oh, now my socks are soaked.')])
-  if(id==='pupils') ops.talk([P('선생님! 우리 건넜어요!','Teacher! We did cross!'),A('‘건넜습니다.’','“We have crossed.”')])
+  if(id==='pupils') ops.talk([P('선생님! 우리 건넜어요!','Teacher! We made it across!'),A('‘건넜습니다.’','“We have crossed.”')])
   if(id==='rice') ops.talk([facts.riceLost?R('…반 가마 남았어.','…Half a sack left.'):R('쌀 안 젖었어!','The rice is dry!')])
   ops.save()
 }
@@ -538,7 +542,7 @@ const count={
     if(!facts.gaveBook){
       ops.aim(him,'Seong-ho','Hear him out','')
       if(!idle(ops)) return false
-      if(ops.once('book',[S('이거 들고 있어라.','Hold on to this.'),S('글씨는 네가 낫다.','You have the better hand.'),J('제가 갈게요.','I’ll go.'),
+      if(ops.once('book',[S('이거 들고 있어라.','Hold on to this.'),S('글씨는 네가 낫다.','Your handwriting’s better.'),J('제가 갈게요.','I’ll go.'),
         S('너는 다시 세라. 다시 세면 맞을 때도 있다.','You count again. Sometimes it comes right the second time.')])) return false
       facts.gaveBook=1
       game.held='roster'
@@ -587,9 +591,9 @@ const count={
       ops.aim(man,'','Somebody is in the water','')
       if(man.d<157 && man.path) return false
       if(ops.once('miller',[V('날 업고 나오셨어요. 그러곤 다시 들어가셨어요.','He carried me out. Then he went back in.'),
-        ...deed(ops,'notebookTaken')?[J('…두 사람이라고 적혀 있었는데.','…It said two people.'),V('연이는 물 뜨러 갔어요. 안 왔어요.','Yeon-i went for water. She didn’t come back.')]:[],
+        ...deed(ops,'notebookTaken')?[J('…두 사람이라고 적혀 있었는데.','…The notebook said two people.'),V('연이는 물 뜨러 갔어요. 안 왔어요.','Yeon-i went for water. She didn’t come back.')]:[],
         V('지붕이 무너졌어요.','The roof came down.')])) return false
-    }else if(ops.once('fell',[only(ops,'namil',N('…지붕 내려앉는 소리다.','…That was a roof.'))[0]??O('…지붕 내려앉는 소리야.','…That was a roof.')])) return false
+    }else if(ops.once('fell',[only(ops,'namil',N('…지붕 내려앉는 소리다.','…That’s a roof coming down.'))[0]??O('…지붕 내려앉는 소리야.','…That’s a roof coming down.')])) return false
     if(!idle(ops)) return false
     // He knows. So does the player.
     const teacher=ops.who('teacher')
@@ -599,7 +603,7 @@ const count={
       game.held=null
       game.kind='long'
       game.ammo={long:6,short:9}
-      ops.talk([J('이어서 세 주세요. 두 자리 비워 놓고요.','Carry on for me. Leave two places.'),A('돌아와서 직접 쓰시오.','Come back and write them yourself.')])
+      ops.talk([J('이어서 세 주세요. 두 자리 비워 놓고요.','Carry on counting for me. Leave two places empty.'),A('돌아와서 직접 쓰시오.','Come back and write them yourself.')])
       return true
     }
     return false
@@ -769,7 +773,7 @@ const roof={
       if(ops.offer('take',girl,'Hold out your hand',{time:1,reach:2.6,front:-.1,height:.6,hands:'assist'})){
         facts.has=1
         girl.brave=false
-        ops.talk([J('엄마한텐 내가 말할게. 데리고 간다고.','I’ll tell her myself. That I took you.')])
+        ops.talk([J('엄마한텐 내가 말할게. 데리고 간다고.','I’ll tell your mama myself. That you’re with me.')])
         carry(ops,'child')
         game.kind='short'
         game.ammo.short=9
@@ -990,7 +994,7 @@ const hearth={
       unload(ops)
       girl.still={x:hers.x,d:hers.d,face:fire,seated:true}
       game.kind=''
-      ops.talk([...mourning(ops),A('두 자리 비어 있소.','There are two places left.')])
+      ops.talk([...mourning(ops),A('두 자리 비어 있소.','There are still two empty places.')])
       ops.save()
       return false
     }
@@ -1034,9 +1038,9 @@ const hearth={
       ops.talk([J('이름이 뭐야?','What’s your name?'),
         C('말하면 잡아간댔어요. 적어 간댔어요.','Mama said if I tell, they’ll take us. They’ll write it down.'),
         J('그건 저 사람들 종이고.','That was their paper.'),C('이건요?','And this one?'),
-        J('여기 적힌 사람은, 없어지면 내가 찾으러 가.','Anybody in this one, if they get lost, I go and look.'),
+        J('여기 적힌 사람은, 없어지면 내가 찾으러 가.','If anybody written in this one goes missing, I go and look for them.'),
         // A quarter from the spring, and the quarter he kept.
-        ...deed(ops,'chalkShared') && ops.who('buni')?.hp?[U('이것도 써요. 붙이면 도로 반이에요.','Use mine too. Put them together, it’s half again.')]:[],
+        ...deed(ops,'chalkShared') && ops.who('buni')?.hp?[U('이것도 써요. 붙이면 도로 반이에요.','Use mine too. Put them together and it’s half a stick again.')]:[],
         J('분필이 반 토막 남았네. 네 이름부터 써 볼까?','Half a stick of chalk left. Shall we start with your name?'),
         C('미나예요. 제 이름은 미나예요.','Mi-na. My name’s Mi-na.'),
         J('이건 입. 이건 선 사람. 이건 앉은 사람.','This is a mouth. A man standing. A man sitting down.'),

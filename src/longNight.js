@@ -35,10 +35,10 @@ const foot=[
   },
   ops=>{
     const him=ops.who('namil')
-    ops.aim(him,'Nam-il','Bind his ankle before it swells','Twice round, then once toward you')
+    ops.aim(him,'Nam-il','Bind his ankle before it swells','Twice around, then once toward you')
     return ops.offer('wind',him,'Wind the cloth round, twice',{time:1.5,reach:2.3,height:.6})
   },
-  lines('taught',J('두 번 감고…','Twice round…'),N('누구한테 배웠냐?','Who taught you that?')),
+  lines('taught',J('두 번 감고…','Twice around…'),N('누구한테 배웠냐?','Who taught you that?')),
   ops=>{
     const him=ops.who('namil')
     ops.aim(him,'Nam-il','Bind his ankle before it swells','Once toward you')
@@ -46,11 +46,11 @@ const foot=[
   },
   ops=>{
     Object.assign(ops.who('namil'),{pose:null,wound:0})
-    return ops.tell('gates',[J('대문 다는 사람한테.','A man who hangs gates.'),N('고맙단 말은 안 할 거다.','I’m not going to say it, you know.'),
-      J('그 말 하면 도로 건네줄 거야.','Say it and I’ll take you back across.'),N('…이 자식 봐라.','…Listen to him.')])
+    return ops.tell('gates',[J('대문 다는 사람한테.','A man who hangs gates.'),N('고맙단 말은 안 할 거다.','I’m not going to thank you, you know.'),
+      J('그 말 하면 도로 건네줄 거야.','Thank me and I’ll take you back across the river.'),N('…이 자식 봐라.','…Listen to him.')])
   },
   hush('after',.8),
-  ops=>ops.tell('brother',ops.facts.caught?[D('…사발 하나였어. 그거 하나 때문에.','…All that over a few things in a yard.'),S('다음엔 하나도 안 남기면 되네.','Next time we leave nothing.')]:
+  ops=>ops.tell('brother',ops.facts.caught?[D('…하나였어. 그거 하나 때문에.','…It was one thing. All that, because we missed one thing.'),S('다음엔 하나도 안 남기면 되네.','Next time we leave nothing out.')]:
     [D('처남, 연기 좋던데.','Good acting, brother-in-law.'),J('연기 아니었어.','I wasn’t acting.')]),
   ops=>ops.tell('porridge',ops.facts.taken?[S('이 집 주인 이름을 아나?','The man who lived here. Do you know his name?'),N('…못 물어봤어요.','…I never asked.'),
     S('버들골에 가서 묻지. 이름은 있어야 하네.','We’ll ask at Willow Hollow. He has to have a name.')]:
@@ -92,7 +92,7 @@ function sees(ops,a,dt){
 const walkers=ops=>['lamp0','lamp1','lamp2'].map(key=>ops.who(key))
 const watching=[
   lines('rule',S('등불이 보이거든 세게. 하나면 사람이고, 셋이면 군대야.','If you see lights, count them. One is a person. Three is an army.'),
-    J('둘이면요?','And two?'),S('내외가 싸우는 거네.','A quarrel.')),
+    J('둘이면요?','And two?'),S('내외가 싸우는 거네.','A husband and wife having a quarrel.')),
   (ops,dt)=>{
     const man=ops.who('cow')
     ops.aim(null,'','Watch the far road and count','Look at a light until you are sure')
@@ -233,7 +233,7 @@ const envelopes=[
     return ops.tell('year',[S('셋이었지?','There were three, weren’t there?'),J('네. 셋이요.','Yes. Three.'),S('늘 세네. 정미년부터.','I always count. Ever since nineteen-seven.')])
   },
   hush('year',1.5),
-  lines('gift',S('군대를 해산하던 날, 봉투를 하나씩 주더군. 은사금이라고.','The day they disbanded the army they gave every man an envelope. A gift, they called it.'),
+  lines('gift',S('군대를 해산하던 날, 봉투를 하나씩 주더군. 은사금이라고.','The day they disbanded the army, they gave every man an envelope. The Emperor’s gift, they called it.'),
     J('얼마였는데요?','How much was in it?'),S('안 열어 봤네.','I never opened it.')),
   hush('gift',2.2),
   lines('gate',S('총소리가 나니까 누가 그러더군. 문은 자기가 붙들고 있겠다고.','When the shooting started somebody said he’d hold the gate for me.'),
@@ -243,10 +243,10 @@ const envelopes=[
   hush('twelve',3),
   lines('mine',J('저도…','I…')),
   hush('mine',2.8),
-  lines('keeps',J('…아닙니다.','…No. Nothing.'),S('급할 거 없네. 봉투는 안 상해.','There’s no hurry. An envelope keeps.')),
+  lines('keeps',J('…아닙니다.','…No. Nothing.'),S('급할 거 없네. 봉투는 안 상해.','There’s no hurry. An envelope won’t spoil.')),
   hush('keeps',2),
   ops=>ops.tell('packet',lit(ops) && teacher(ops)?[says('Schoolmaster')('자네, 벽 두드리던 학생이지.','You’re the one who knocked on the wall.'),
-      J('…민재도 보셨어요?','…Did you see Min-jae, sir?'),says('Schoolmaster')('봤네. 책상 앞에 앉혀 놓더군. 이름을 대라고.','I saw him. They’d sat him at the desk. Names, they said.'),
+      J('…민재도 보셨어요?','…Did you see Min-jae, sir?'),says('Schoolmaster')('봤네. 책상 앞에 앉혀 놓더군. 이름을 대라고.','I saw him. They sat him at a desk and told him to write down names.'),
       S('자네가 가져온 그 봉투, 아직도 안 열어 봤나?','That packet you brought with you… still haven’t opened it?')]:
     [S('자네는 잘 때도 그 봉투를 안고 자더군.','You sleep with that packet in your arms.'),J('…민재 겁니다.','…It’s Min-jae’s.')]),
   lines('afraid',J('제 이름이 적혀 있을까 봐요.','I was afraid I’d find my name inside.')),
@@ -268,7 +268,7 @@ const envelopes=[
   hush('look',2.6),
   lines('three',J('석 자면 된다더니.','He said three syllables would do.')),
   hush('three',3.4),
-  lines('hand',S('글씨가 곧군.','He had a straight hand.'),J('…아뇨. 엉망이에요. 늘 급했거든요.','…No, he didn’t. It’s terrible. He was always in a hurry.')),
+  lines('hand',S('글씨가 곧군.','He wrote a steady hand.'),J('…아뇨. 엉망이에요. 늘 급했거든요.','…No, he didn’t. It’s terrible. He was always in a hurry.')),
   hush('hand',1.8),
   ops=>{
     ops.game.held={kind:'roster',names:['한준서','이동욱','남일']}
@@ -320,7 +320,7 @@ const calling=[
     if(freed(ops)) put(ops,'printer',rest0.x+1.4,rest0.d-.5,{seated:true,yaw:-1.9,holding:'handbill'})
     return sees(ops,her,dt) || ops.elapsed('sat',dt)>9
   },
-  lines('sits',J('하나요. …앉았어요.','One. …It’s sat down.'),S('군인은 안 앉네.','Soldiers don’t sit.'),J('다친 사람 아닐까요.','What if it’s somebody hurt?'),
+  lines('sits',J('하나요. …앉았어요.','One light. …It’s sat down.'),S('군인은 안 앉네.','Soldiers don’t sit.'),J('다친 사람 아닐까요.','What if it’s somebody hurt?'),
     S('나가 보든지. 문은 내가 붙들고 있겠네.','Go and see, if you like. I’ll hold the gate.')),
   saved,
   (ops,dt)=>{
@@ -370,12 +370,12 @@ const calling=[
     ops.aim(yard.gate,'Gate',freed(ops)?'Get them in out of the cold':'Get her in out of the cold','')
     if(!freed(ops)){
       const t=ops.elapsed('walk2',dt)
-      if(t>2.5) ops.chat('ask',[O('준서 씨도 거기 있었다면서요. 우리 아버지 봤어요?','They say you were in there too. Did you see my father?')])
+      if(t>2.5) ops.chat('ask',[O('준서 씨도 거기 있었다면서요. 우리 아버지 봤어요?','They say you were in that prison too. Did you see my father?')])
       if(ops.said('ask') && !ops.said('told') && !ops.game.queue.length && ops.offer('tell',ahead(ops),'Tell her',{reach:3,front:-1,time:.8})){
         ops.game.deeds.add('toldOkbun')
         ops.once('told',ops.game.deeds.has('printerLeft')?[J('봤어요. 담 밑에서… 못 데리고 나왔어요.','I saw him. At the wall. I didn’t get him out.'),J('옥분 씨한테 뭐라고 전하려다가, 됐다고 했어요.','He started to give me a message for you. Then he said never mind.'),
           O('…됐다고요.','…Never mind.'),O('…우리 아버지 맞네요. 평생 ‘됐다’예요.','…That’s him. His whole life it’s been “never mind”.')]:
-          [J('봤어요. 문을 못 열었어요.','I saw him. I couldn’t get his door open.'),J('손을 다쳤어요. 활자는 다 외운다고 했고요.','His hands are hurt. He told me he picked the type himself.'),O('…골랐겠죠. 남한테 안 맡겨요.','…He would have. He never let anyone else near it.')])
+          [J('봤어요. 문을 못 열었어요.','I saw him. I couldn’t get his door open.'),J('손을 다쳤어요. 활자는 다 외운다고 했고요.','His hands are hurt. He said he still knows all the type by heart.'),O('…외우겠죠. 남한테 안 맡겼으니까.','…He would. He never let anyone else pick the letters.')])
       }
     }
     if(!near(ops,yard.gate,2.6)) return false
@@ -460,21 +460,21 @@ const goodbyes=[
     ops.game.sendCourier(to)
     ops.courier=false
     ops.unprop(to==='father'?'cord':'sheet')
-    ops.talk([to==='father'?J('이 매듭 보시면 아실 거예요.','He’ll know the knot when he sees it.'):J('한 장은 제가 갖고 있을게요.','I’ll keep the other one.')])
+    ops.talk([to==='father'?J('이 매듭 보시면 아실 거예요.','When my father sees this knot, he’ll know.'):J('한 장은 제가 갖고 있을게요.','I’ll keep the other one.')])
     ops.save()
     return true
   },
   hush('sent',.8),
   ops=>{
-    if(ops.facts.refused) return ops.tell('noLetter',[N('…그 동네면, 가게 하는 아주머니 있어. 별일 없나 보고만 와.','…There’s a woman keeps a shop there. Just see that she’s all right.'),N('안부는 됐고.','No message.')])
-    return ops.tell('dropped',[N('야. 가는 길이면 이것도. 누가 떨어뜨렸더라.','You. If you’re going that way. Somebody dropped this.'),says('Courier')('누구한테?','Who’s it for?'),
-      N('장터에서 가게 하는 아주머니. 안경 잃어버렸다고 할 거야. 읽어 줘.','Woman who keeps the shop by the market. She’ll say she’s lost her glasses. Read it to her.')])
+    if(ops.facts.refused) return ops.tell('noLetter',[N('…그 동네면, 가게 하는 아주머니 있어. 별일 없나 보고만 와.','…If it’s that village, there’s a woman who keeps a shop. Just see that she’s all right.'),N('안부는 됐고.','No message.')])
+    return ops.tell('dropped',[N('야. 가는 길이면 이것도. 누가 떨어뜨렸더라.','You. If you’re going that way, take this too. Somebody dropped it.'),says('Courier')('누구한테?','Who’s it for?'),
+      N('장터에서 가게 하는 아주머니. 안경 잃어버렸다고 할 거야. 읽어 줘.','The woman who keeps the shop by the market. She’ll say she’s lost her glasses. Read it to her.')])
   },
   hush('knows',1.8),
   ops=>{
     const {deeds}=ops.game
     if(deeds.has('letterSoft')) return ops.tell('waiting',[J('…그분, 아직 기다리셔.','…She’s still waiting, you know.'),N('누가 물어봤냐.','Did I ask?')])
-    if(deeds.has('letterTrue')) return ops.tell('told2',[J('…찾지 말란 말은 전했어.','…I read her the part about not looking.'),N('…잘했네.','…Good.')])
+    if(deeds.has('letterTrue')) return ops.tell('told2',[J('…찾지 말란 말은 전했어.','…I read her the part where you said not to look for you.'),N('…잘했네.','…Good.')])
     return ops.tell('nobody2',[J('…나한테도 안경 잃어버렸다고 하셨어.','…She told me she’d lost her glasses too.'),N('원래 없어.','She never had any.')])
   },
   hush('out2',2),

@@ -188,6 +188,13 @@ Object.assign(scenes,{
       cameras:[[x-1.9,d-.4,1.35,x-1.9,d+2,.6],[x+1.9,d-.4,1.35,x+1.9,d+2,.6],[x-1.9,d+1.9,1.4,x-1.9,d+4.2,.55],[x+1.9,d+1.9,1.4,x+1.9,d+4.2,.55],[x-4.6,d+1.4,1.3,x-1.2,d+2.3,.6]],
       times:[2.2,2.75]}
   }},
+  // What people do with their hands when a rifle points at them.
+  scared:{width:960,height:540,async setup({game}){
+    const {add}=await company(game)
+    const people=[['woman','palms'],['man','palms'],['child','palms'],['woman','yield']].map(([role,pose],i)=>add(role,(i-1.5)*1.15,2.8,Math.PI,{side:0,pose,afraid:true}))
+    const {x,d}=at
+    return {tick(){},people,cameras:[[x-.1,d-.3,1.5,x-.1,d+2.8,.9],[x+3.4,d+1.4,1.4,x,d+2.9,.9]],times:[1.6]}
+  }},
   // The clerk among people he could be mistaken for, and Ok-bun with her press.
   names:{width:960,height:540,async setup({game}){
     const {add,walk}=await company(game)
@@ -215,6 +222,99 @@ Object.assign(scenes,{
       }}
   }},
   bound:one('scout',{pose:'bound',side:1},[1.2,6.9])
+})
+
+// The bar for people: ten villagers seen from 5 and 15 m, and faces from 1.5 m.
+const villagers=[['man',-2.6,1.2,2.6,{seed:204}],['woman',-1.7,2.6,3.5,{seed:311}],['man',-.6,.7,3,{seed:417}],['child',.1,1.7,2.7,{seed:15,small:true}],
+  ['woman',.7,1.2,3.4,{seed:632}],['man',1.8,2.4,-2.6,{seed:745}],['mother',2.7,.9,-2.8],['father',3.4,2.2,-2.5],['friend',-3.7,2.4,2.4],['man',-.3,3.6,3.1,{seed:851,elder:true}]]
+const soldiers=[['enemy',-2.4,1,2.8,{side:-1,seed:3}],['enemy',-1.2,1.4,3.2,{side:-1,seed:4}],['ally',.2,.8,3,{seed:12}],['lee',1.3,1.3,-2.9],['mentor',2.4,.9,-2.7],['general',-3.4,2,2.6,{side:-1}],['clerk',3.4,2,-2.5]]
+const lineup=(cast,cameras,times=[1.4])=>({width:1280,height:720,async setup({game}){
+  const {add}=await company(game)
+  for(const [role,x,d,yaw,props] of cast) add(role,x,d,yaw,{side:0,hp:100,fixed:true,...props})
+  return {cameras:cameras.map(([x,d,y,lx,ld,ly])=>[at.x+x,at.d+d,y,at.x+lx,at.d+ld,ly]),times}
+}})
+const portraits=(cast,dy=0)=>lineup(cast.map(([role,,,,props],i)=>[role,i*3-9,(i%2)*2,Math.PI-.25,props]),
+  cast.map((_,i)=>[i*3-9.35,(i%2)*2-1.44,1.56+dy,i*3-9,(i%2)*2,1.46+dy]))
+Object.assign(scenes,{
+  crowd:lineup(villagers,[[0,-3.4,1.6,0,1.6,1],[-1.5,-13,1.6,0,1.6,1.1]]),
+  troop:lineup(soldiers,[[0,-3.6,1.6,0,1.4,1],[1.5,-13,1.6,0,1.6,1.1]]),
+  faces:portraits(villagers.slice(0,3).concat(villagers.slice(5,8))),
+  warriors:portraits(soldiers),
+  // One of each: man, woman, child, soldier, fighter at 1.2, 3 and 10 m.
+  five:{width:1280,height:720,async setup({game}){
+    const {add}=await company(game)
+    const cast=[['man',{seed:417}],['woman',{seed:311}],['child',{seed:5015}],['enemy',{side:-1,seed:3}],['ally',{seed:12}]]
+    cast.forEach(([role,props],i)=>add(role,(i-2)*.95,[.5,.1,-.25,.15,.6][i],Math.PI+(i-2)*.12-.12,{side:0,hp:100,fixed:true,...props}))
+    const {x,d}=at
+    const close=[[-1,.5,1.52],[0,.1,1.42],[1,-.25,.98],[2,.15,1.52],[3,.6,1.54]].map(([i,far,y])=>[x+(i-1)*.95-.3,d+far-1.16,y+.03,x+(i-1)*.95+.02,d+far,y-.05])
+    return {cameras:[...close,[x,d-3,1.5,x,d+.4,.98],[x+.5,d-10,1.6,x,d,1]],times:[1.4]}
+  }},
+  // The ways a body moves, one of each, seen from the side they matter.
+  motion:{width:1280,height:720,async setup({game}){
+    const {add,walk}=await company(game)
+    const {x,d}=at
+    const walker=add('man',-4.4,3.2,Math.PI/2,{side:0,seed:204}),runner=add('ally',-6.6,4.9,Math.PI/2,{side:0,seed:12})
+    const lady=add('woman',-3.4,1.9,Math.PI/2,{side:0,seed:311})
+    add('ally',-2.6,.6,Math.PI*.8,{side:0,seed:33,duck:1,fixed:true})
+    add('enemy',-1.2,.5,Math.PI*1.12,{side:-1,seed:3,aim:1,fixed:true})
+    add('fighter',.1,.4,Math.PI,{side:0,wound:.8,hp:40,fixed:true})
+    add('woman',1.3,.6,Math.PI,{side:0,fear:1,duck:.7,seed:632,fixed:true})
+    add('man',2.5,.7,Math.PI*1.1,{side:0,fear:.9,seed:745,fixed:true})
+    const shot=add('enemy',2.2,2.6,Math.PI,{side:-1,seed:4}),lying=add('ally',3.6,1.6,Math.PI*.7,{side:0,seed:50,hp:0,down:1})
+    return {people:[shot,lying],cameras:[[x-1.4,d-2.3,1.5,x-1.4,d+1.5,.9],[x+2,d-1.9,1.5,x+2,d+1.2,.8]],times:[1.2,2.05,2.6],
+      tick(dt,t){
+        walk(walker,1.35,0,dt)
+        walk(runner,3.9,0,dt)
+        walk(lady,1.2,0,dt)
+        if(t>1.6) shot.hp=0,shot.down=Math.min(1,shot.down+dt*1.25)
+      }}
+  }},
+  // What the shooting does to people without a rifle.
+  fright:{width:1280,height:720,async setup({game}){
+    const {add,walk}=await company(game)
+    const {x,d}=at
+    const scare=(a,arrived)=>Object.assign(a,{afraid:true,duck:arrived?1:.4,fright:{spot:{x:a.x,d:a.d},arrived,eyes:[],at:0,look:1e9,last:0}})
+    const runs=[['man',417,-2.4],['woman',311,-1.1],['child',5015,.2]].map(([role,seed,s])=>scare(add(role,s,3.4,Math.PI*.9,{side:0,seed}),false))
+    for(const [role,seed,s,far] of [['man',5231,-2.2,2],['woman',5342,-.8,2.2],['child',5051,-.6,1.4],['man',5453,.7,2.1],['woman',5564,2,2],['child',5067,3,2.1]])
+      scare(add(role,s,far-1.2,role==='child'?0:Math.PI,{side:0,seed}),true)
+    return {people:runs,cameras:[[x,d-3,1.6,x,d+1,.6],[x-1,d-1.4,1.2,x-1,d+.8,.5],[x+1.4,d-1.2,1.2,x+1.4,d+.8,.5]],times:[1.2,3.4],
+      tick(dt){runs.forEach((a,i)=>walk(a,-.4,-[3.6,3.2,3.4][i]*.35,dt))}}
+  }},
+  // Shot two, eight and twenty seconds ago.
+  pools:{width:1280,height:720,async setup({game,view}){
+    const {add}=await company(game)
+    const {x,d}=at
+    const laid=[['enemy',3,-1.9,-1,2],['man',5231,0,0,8],['ally',12,1.9,0,20]].map(([role,seed,s,side,age])=>({a:add(role,s,1.2,Math.PI*.8,{side,seed,hp:0,down:1,marked:true}),age}))
+    let shed
+    const round=v=>+v.toFixed(2)
+    return {report:()=>view.marks.map(m=>({x:round(m.x-x),d:round(m.d-d),age:round(m.age),waits:!!m.fallen,down:laid.map(({a})=>view.actors.get(a)?.down)})),
+      people:[],cameras:[[x-1.2,d-.3,1.6,x-1,d+2,.1],[x+1.2,d-.3,1.6,x+1,d+2,.1],[x,d+2.2,2.6,x,d+2.5,0]],times:[2.5],
+      tick(){
+        if(shed) return
+        shed=true
+        for(const {a,age} of laid){
+          view.stain(a,1.18,undefined,a,true)
+          view.marks.at(-1).age=age
+        }
+      }}
+  }},
+  // The same people drawn close and from afar, side by side, and in a crowd
+  // at the distances where the lighter body takes over.
+  distance:{width:1280,height:720,async setup({game,view}){
+    const {add,walk}=await company(game)
+    const {x,d}=at
+    const cast=[['man',417],['woman',311],['child',5015],['enemy',3],['ally',12],['mother',1],['clerk',2]]
+    const make=view.makeModel.bind(view)
+    view.makeModel=(a,distant)=>make(a,a.far??distant)
+    cast.forEach(([role,seed],i)=>{
+      add(role,(i-3)*1.1-.26,1.2,Math.PI,{side:role==='enemy'?-1:0,seed,hp:100,fixed:true,far:false})
+      add(role,(i-3)*1.1+.26,1.2,Math.PI,{side:role==='enemy'?-1:0,seed:seed+(role==='woman'||role==='man'||role==='child'?9000:0),hp:100,fixed:true,far:true})
+    })
+    const walkers=[]
+    for(let i=0;i<30;i++) walkers.push(add(i%3?'man':'woman',(i%6-2.5)*1.3+.4*Math.sin(i*7),9+Math.floor(i/6)*4+Math.cos(i*5),Math.PI,{side:0,seed:7000+i*31}))
+    return {people:walkers,cameras:[[x-1.6,d-1.4,1.5,x-1.6,d+1.2,1.05],[x+1.8,d-1.4,1.5,x+1.8,d+1.2,1.05],[x,d+2.6,1.6,x,d+14,1]],times:[1.3,2.2],
+      tick(dt){walkers.forEach((a,i)=>{if(i%2) walk(a,0,-1.2,dt)})}}
+  }}
 })
 
 export async function stage(name,{game,view}){

@@ -100,7 +100,7 @@ const back=(target='back')=>btn('Back',target,'class="back"')
 const nav=items=>'<nav>'+items.join('')+'</nav>'
 const controls=[
   ['Move','W A S D'],['Look','Mouse or arrow keys'],['Interact','E'],['Tie fence, give aid or knock','Hold E'],['Advance line / skip exchange','Tap / hold F'],
-  ['Write with chalk','S / D or hold E'],['Pass a copy to a merchant','E'],['Raise the Taegeukgi','Hold left mouse'],['Sprint','Hold Shift'],['Crouch','Hold C'],['Jump or vault a fence or crate','Space'],['Fire','Left mouse'],
+  ['Write with chalk','S / D or hold E'],['Pass a copy to a merchant','E'],['Raise the Korean flag','Hold left mouse'],['Sprint','Hold Shift'],['Crouch','Hold C'],['Jump or vault a fence or crate','Space'],['Fire','Left mouse'],
   ['Slide','C while sprinting'],['Aim','Right mouse'],['Front Lines slow time','Aim + Shift'],['Reload','R'],['Front Lines quick reload','Tap R in the gold band'],
   ['Call squad to hold here','H'],['Send squad ahead','V'],['Request covering fire','Z'],
   ['Peek over low cover','Hold C + right mouse'],['Signal a recruited merchant','Face the seller + X'],['Direct squad fire','Aim at a soldier + X'],
@@ -241,7 +241,7 @@ function page(name){
       series.lost+=game.runTime-checkpointTime
       series.retries++
     }
-    return deploy(front,{stage,elapsed:checkpointTime,splits,series,opening:!!game.campaign,world:game.saved,part:game.part,carry:game.carry})
+    return deploy(front,{stage,elapsed:checkpointTime,splits,series,opening:!!game.campaign,world:game.saved,part:game.part,carry:game.carry,tries:(game.tries??0)+1})
   }
   if(name==='continue' && checkpoint?.opening) return deploy(raid,{...checkpoint,opening:true})
   if(name==='continue'&&checkpoint) return start(checkpoint.index,checkpoint)
@@ -443,7 +443,7 @@ function prepareScene(){
   }
   screen('loading','<small role="status">'+place+'</small><h2>'+title+'</h2>'+(brief?'<p>'+brief+'</p>':''),'arrival')
 }
-function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,iron=false,world,part,carry}={}){
+function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,iron=false,world,part,carry,tries}={}){
   pausedFrom=null
   sound.pause(false)
   sound.stopLine()
@@ -454,7 +454,7 @@ function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,ir
   const field=replay?view.restartBreakthrough():view.load(front.index,front.barricades)
   if(front===raid) game=new Raid(field,event,stage,elapsed,splits,world,part)
   else if(front===breakthrough) game=new Breakthrough(field,event,retry,iron)
-  else game=new Front(field,front,event,stage,elapsed,splits)
+  else game=new Front(field,front,event,stage,elapsed,splits,tries)
   game.series=series
   game.difficulty=options.difficulty
   if(front===raid){
@@ -558,7 +558,7 @@ function finishRaid(){
   const pair=both?(way||'You held the road')+'. Man-su and Deok-jae came home.':
     deokJae==='home'?'Deok-jae came home. Man-su didn’t.':manSu==='home'?'Man-su came home. Deok-jae didn’t.':'Man-su and Deok-jae never came home.'
   const scout=namIl==='lost'?namIlFell?'Nam-il died on the road.':'Nam-il was taken north.':namIl==='hurt'?'Nam-il limped in on Dong-wook’s arm.':'Nam-il walked in on his own feet.'
-  const paper=orders==='intercepted'?'The orders never reached the post.':'The post read the orders before you did.'
+  const paper=orders==='intercepted'?'The orders never reached the Japanese post.':'The Japanese post read the orders before you did.'
   const men=fallen.length?(fallen.length===1?'One rifleman':fallen.length+' riflemen')+' did not come home.':''
   screen('victory','<h2>The Stolen Orders</h2><p>'+pair+' '+scout+' '+paper+' '+men+'</p>'+
     '<h3>'+(west?'Nam-il':'The orders')+' first · '+formatTime(game.runTime)+
@@ -748,7 +748,13 @@ function hudLabel(node,value){
 // Whoever in the squad the player is looking at, close enough to know him.
 function facedFriend(){
   const {p}=game
-  return game.people.find(a=>a.side>0 && a.hp && !a.hidden && !a.down && nameOf(game,a).en && distance(a,p)>1.6 && distance(a,p)<9 && Math.abs(Math.sin(bearing(p,a)-p.yaw))*distance(a,p)<.4 && Math.cos(bearing(p,a)-p.yaw)>0)
+  let first=null,range=9
+  // The nearest face in front of him is the one a name would be read on.
+  for(const a of game.people){
+    const far=distance(a,p),turn=bearing(p,a)-p.yaw
+    if(far<range && a.hp && !a.hidden && Math.cos(turn)>0 && Math.abs(Math.sin(turn))*far<.4) first=a,range=far
+  }
+  return range>1.6 && first?.side>0 && !first.down && nameOf(game,first).en?first:null
 }
 function showBearers(){
   const guides=$('guides')
@@ -775,15 +781,16 @@ function showBearers(){
     marker.hidden=!!bearer.shelter || said || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95 || bearer===looked && pos.y>.46
     if(marker.hidden) continue
     marker.style.left=(50+pos.x*50)+'%'
-    // Below the line of help, wherever his head is.
-    marker.style.top=clamp(50-pos.y*50,$('race').hidden?27:31,88)+'%'
+    // Below the line of help and the gold marker, wherever his head is. Those
+    // two don't shrink with a small window.
+    marker.style.top='max('+clamp(50-pos.y*50,$('race').hidden?27:31,88)+'%,11rem)'
   }
   if(!game.marching) return ''
   if(guided===game.bearers.length) return 'All three marchers turned back'
   return 'Optional · Hold left mouse beside marked marchers to send them back · '+guided+'/3'
 }
 const storyLabels=[
-  {meal:'Breakfast',walk:'Eun-ji',fields:'Fields',patrol:'Chalk stall',papers:'Min-jae',gate:'Village gate'},
+  [],
   {chant:'Min-jae',crackdown:'Front of the march',aid:'Printer'},
   ['','','','','','','Pistol','','Packet','','',''],
   [],
@@ -792,7 +799,7 @@ const storyLabels=[
   ['Mother','Shelter','','Ruins','','Injured man','','Survivor','Child']
 ]
 function storyHint(step){
-  const {index,near,company,tags,p}=game
+  const {index,near,company}=game
   if(index===1){
     if(step.event==='chant'){
       if(company.grip) return 'Min-jae is leading you · Release W to follow automatically'
@@ -804,12 +811,6 @@ function storyHint(step){
       if(!company.grip) return 'Walk to the front of the march and press E'
     }
     if(step.event==='aid') return 'Face the printer on the ground · Hold E beside him'
-  }
-  if(index===0){
-    if(step.event==='walk') return 'Follow Eun-ji outside and face her to start the race'
-    if(step.approach && distance(p,tags.sister)>=5.5) return 'Wait for Eun-ji to catch up'
-    if(step.event==='patrol') return 'Walk to the red awning · Face the seller and press E'
-    if(step.event==='papers') return 'Min-jae has news from Seoul · Press E at the blue awning'
   }
   if(step.approach) return 'Walk to the marker'
   if(!near) return 'Move close to the marker and press E'
@@ -850,13 +851,12 @@ function hud(dt){
   }
   let task=waiting?'':step.title
   if(step.event==='chant' && game.company?.grip) task='Follow Min-jae through the crowd'
-  if(game.race) task='Race Eun-ji to the fence'
   const warning=game.suspicion>0 || game.pursuit>0
   $('danger').hidden=!warning
   if(warning){
     const shooting=game.panic!==undefined && game.spotted
     $('danger').firstChild.textContent=game.pursuit>0?
-      (shooting?'Under fire · Run!':'Police searching'):game.ops?.plan?.watched??'Police watching'
+      (shooting?'Under fire · Run!':'Police searching'):game.ops?.watched??game.ops?.plan?.watched??'Police watching'
     const amount=game.pursuit>0?game.pursuit/4:game.suspicion
     $('danger').lastChild.style.transform='scaleX('+amount+')'
   }
@@ -972,22 +972,6 @@ function hud(dt){
     const side=game.courtyard.x<0?'west':'east'
     hint=game.coveringCourtyard?'Hit a soldier to send the family across':'Fire from the '+side+' side of the lanterns to free the family early'
   }
-  if(game.race) hint='Hold Shift to run · '+(game.clock-game.raceStart).toFixed(1)+' s'
-  if(game.index===0 && step.event==='meal' && !game.complete && !game.near){
-    hint='Walk to the table with W · Look at the bowls and press E'
-  }
-  if(game.index===0 && step.event==='papers' && game.complete){
-    hint='Taking the declaration'
-  }
-  if(game.carrying && !waiting){
-    hint=game.invited.size===2?'Both sellers have a copy':'Two sellers would take a copy · '+game.invited.size+' of 2'
-    const lure=game.tags.post.diversion
-    if(game.pursuit) hint='Police checking the stall · Move on to the gate'
-    else if(game.papersVisible) hint='Passing a copy'
-    else if(game.handoff) hint='Copy delivered · The seller will join the march'
-    else if(game.recipient && game.watched) hint=p.crouch>.6?'Keep the exchange low':'In sight · Hold C for a discreet handoff'
-    else if(lure) hint='Sentry distracted · '+(lure.until-game.clock).toFixed(1)+' s · Slip past'
-  }
   const signal=showBearers()
   if(signal && !game.near && !game.complete && (game.company.grip || !hint)) hint=signal
   if(!waiting && !game.pursuit && !(game.resultUntil>game.clock) && game.company?.hint && !game.near && !signal){
@@ -1053,7 +1037,7 @@ function hud(dt){
       const pos=markerPosition.set(target.x,game.field.ground(target)+2.4,-target.d).project(view.camera)
       marker.style.left=clamp(50+pos.x*50,13,87)+'%'
       // Never across the line of help at the top.
-      marker.style.top=clamp(50-pos.y*50,hint?31:26,39)+'%'
+      marker.style.top=clamp(50-pos.y*50,hint?34:26,39)+'%'
       marker.dataset.label=label+' · '+Math.max(1,Math.round(distance(p,target)))+' m'
       // Close enough to look them in the face. Get out of the way.
       if(distance(p,target)<3.2 && Math.abs(angle)<.7) marker.hidden=true
@@ -1090,12 +1074,10 @@ function hud(dt){
   }
   if(game.orderUntil>game.clock) heading+='   ·   '+game.orderStatus
   hudText('heading',game.mountain && game.parting?'':heading)
-  const actions={meal:game.index===0?'Eat breakfast':'Look at the bowls',walk:'Race Eun-ji',
-aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
-    chant:'March with Min-jae',crackdown:'Chant for independence',gate:'Leave the village',arrest:'Ask Min-jae for help',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
+  const actions={meal:'Look at the bowls',aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',
+    chant:'March with Min-jae',crackdown:'Chant for independence',arrest:'Ask Min-jae for help',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
   const prompt=actions[step.event]||step.title
   let action=game.near&&!waiting&&!step.approach?(game.holdDuration?'Hold E':'E')+'  ·  '+prompt:''
-  if(game.canShare) action='E  ·  Share your rice with Mother'
   if((game.mountain || game.ops) && game.action) action=(game.action.time?'Hold E':'E')+'  ·  '+game.action.title
   if(game.readingPacket){
     if(game.unfoldAt==null) action='E  ·  Open the packet'
@@ -1105,9 +1087,6 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
   if(!action && contact) action=(contact.hold?'Hold E':'E')+'  ·  '+contact.label
   $('advance').hidden=turned>3 || !!game.front || game.fighting || !!game.lesson || !!game.choosing ||
     !(game.queue.length || game.complete && game.wait>0)
-  const recipient=game.recipient
-  if(recipient) action='E  ·  Give the '+recipient.name+' a copy'
-  else if(game.lookout) action='X  ·  Signal the '+game.lookout.name+' to distract the sentry'
   if(game.closeToBonus && game.bonus.aid) action='Hold E  ·  Help the wounded fighter'
   if(game.closeToBonus && game.bonus.bell) action='Hold E  ·  Ring the warning bell'
   if(game.front && game.near && game.front!==raid) action=game.front===breakthrough?'':'Hold E  ·  '+game.front.action
@@ -1120,7 +1099,11 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
     action=aim?'Release right mouse to duck':'Right mouse  ·  Aim over cover'
     if(!aim && game.exposedAtCover) action='Exposed  ·  Right mouse to peek'
   }
-  if(!action && !waiting && !game.reload && !p.jump && !p.slide && p.crouch<.1 && game.vaultLanding(p.yaw)) action='Space  ·  Vault'
+  if(!action && !waiting && !game.reload && !p.jump && !p.slide && p.crouch<.1){
+    // Nobody is told to climb away from the work in front of him.
+    const landing=game.vaultLanding(p.yaw),work=game.ops?.goal
+    if(landing && !(work && distance(p,work)<3.3 && distance(landing,work)>distance(p,work)-.6)) action='Space  ·  Vault'
+  }
   if(game.choosing) action='Send the courier\n[1]  Find Father        [2]  Tell Min-jae’s mother'
   $('action').classList.toggle('choice',!!game.choosing)
   const actionNode=$('action')
@@ -1165,12 +1148,12 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
   $('drops').hidden=options.reduced
   $('injury').style.opacity=(100-p.hp)/130+Math.max(0,.85-game.sinceHit)
   $('fallback').hidden=!!document.pointerLockElement
-  $('dialogue').classList.toggle('meal',!!game.complete && (step.event==='rest'||game.index===0&&step.event==='meal'))
+  $('dialogue').classList.toggle('meal',!!game.complete && step.event==='rest')
   subtitle(game.queue[0])
 }
 const down=code=>Number(keys.has(code))
 function look(dx,dy){
-  if(mode!=='play'||(game.locked&&!game.atBreakfast&&!(options.still&&game.objective?.event==='goodbye'))) return
+  if(mode!=='play'||(game.locked&&!(options.still&&game.objective?.event==='goodbye'))) return
   const p=game.p
   p.yaw+=dx
   p.pitch=clamp(p.pitch-dy,-1.42,1.42)
@@ -1252,10 +1235,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyV'||e.code==='KeyH') game.rally(e.code==='KeyH')
   if(e.code==='KeyZ') game.requestCover()
   if(e.code==='KeyB') game.flankTarget()
-  if(e.code==='KeyX'){
-    if(game.carrying) game.distractPost()
-    else game.directFire()
-  }
+  if(e.code==='KeyX') game.directFire()
 })
 document.addEventListener('keyup',e=>{
   keys.delete(e.code)

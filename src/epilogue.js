@@ -34,12 +34,12 @@ export function roster(ops){
   deed(ops,'printerFreed')?add('임성관','Im Seong-gwan','here',L('네. 아직 서 있네.','Here. Still on my feet.')):add('임성관','Im Seong-gwan','lost',us)
   // On the prison register they were Go Tokushu, Cho Sui and Kin Eiki.
   if(raid || deed(ops,'porterFreed','boatmanFreed','studentFreed','namesKept')){
-    deed(ops,'porterFreed')?add('고덕수','Go Deok-su','away',N('서울역에 계세요. 쌀가마가 그 빗장보다 무겁대요.','He’s at Seoul Station. A sack of rice weighs more than that bar did, he says.')):add('고덕수','Go Deok-su','lost',us)
-    deed(ops,'boatmanFreed')?add('조수','Jo Su','away',N('아직 배 저으세요. 이젠 낮에 건넌대요.','Still rowing. He crosses in daylight now.')):add('조수','Jo Su','lost',us)
+    deed(ops,'porterFreed')?add('고덕수','Go Deok-su','away',N('서울역에 계세요. 쌀가마가 그 빗장보다 무겁대요.','He’s a porter at Seoul Station. He says a sack of rice weighs more than that prison bar.')):add('고덕수','Go Deok-su','lost',us)
+    deed(ops,'boatmanFreed')?add('조수','Jo Su','away',N('아직 배 저으세요. 이젠 낮에 건넌대요.','He still rows his boat. He crosses in daylight now.')):add('조수','Jo Su','lost',us)
     deed(ops,'studentFreed')?add('김영기','Kim Yeong-gi','away',N('편지 왔어요. 이름을 맞게 적었느냐고.','He wrote. He wants to know if he spelled your name right.')):add('김영기','Kim Yeong-gi','lost',us)
     add('날짜 묻던 어른','The old man who asked what day it was','lost',C('장날이요!','Market day!'))
     // Nobody ever learned what they were called. They had a knock.
-    if(deed(ops,'namesKept')) list.push({ko:'',en:'Knock for the two brothers',state:'lost',knock:true,answer:[Y('그건 이름이 아니잖아요.','That’s not a name.'),J('그 형제 거야.','It was theirs.')]})
+    if(deed(ops,'namesKept')) list.push({ko:'',en:'Knock for the two brothers',state:'lost',knock:true,answer:[Y('그건 이름이 아니잖아요.','That’s not a name.'),J('그 형제 거야.','It was how the two brothers knocked.')]})
   }
   if(raid) raid.manSu==='home' && !deed(ops,'manSuFell')?
     add('오만수','Oh Man-su','away',N('신의주에 계세요. 아직도 수레가 첫째래요.','He’s up in Sinuiju. The cart still comes first.')):
@@ -67,7 +67,7 @@ export function roster(ops){
   add('이동욱','Lee Dong-wook','lost',C('네!','Here!'))
   add('최성호','Choi Seong-ho','lost',C('네!','Here!'))
   // She has known for a long time. Today she says it for him.
-  add('박민재','Park Min-jae','lost',...ops.facts.told||ops.game.destination==='minjae'?[B('네.','Here.')]:[Y('세 글자다!','Three letters!'),us])
+  add('박민재','Park Min-jae','lost',...ops.facts.told||ops.game.destination==='minjae'?[B('네.','Here.')]:[Y('세 글자다!','Three syllables!'),us])
   return list
 }
 // What Ok-bun has set in type, with her father at the end of the line.
@@ -138,10 +138,10 @@ const beats={
     update(ops,dt){
       const {p,facts}=ops
       ops.aim(point(0,58),'','Walk home','')
-      if(p.d<67 && ops.once('stop',[Y('할아버지, 거기선 이제 안 서도 돼요.','You don’t have to stop there any more, mister.')])) return false
+      if(p.d<67 && ops.once('stop',[Y('할아버지, 거기선 이제 안 서도 돼요.','You don’t have to stop there for the police any more, mister.')])) return false
       if(near(ops,street.post,4.4) && !facts.bundle && ops.offer('bundle',street.post,'Open your bundle',{time:.8,reach:3,hands:'papers'})){
         facts.bundle=1
-        ops.talk([Y('거기 아무도 없는데.','There’s nobody there.'),J('…손이 먼저 그러네.','…My hands got there first.')])
+        ops.talk([Y('거기 아무도 없는데.','There’s nobody there.'),J('…손이 먼저 그러네.','…My hands did it by themselves.')])
       }
       if(p.d>59.4 || !idle(ops)) return false
       return true
@@ -220,7 +220,7 @@ const beats={
       if(!facts.asked){
         if(range<4.6 && idle(ops)){
           facts.asked=1
-          ops.talk([...deed(ops,'typeSaved')?[O('그날 빼낸 활자예요. 하나도 안 잃어버렸어요.','It’s the type we got out that day. I never lost a piece.')]:[],O('다 박았어요. 한 자도 안 빼고.','It’s all printed. Every last name.'),O('한 글자가 누웠어요. 찾아봐요.','One letter’s lying down. See if you can find it.')])
+          ops.talk([...deed(ops,'typeSaved')?[O('그날 빼낸 활자예요. 하나도 안 잃어버렸어요.','It’s the type we carried out that day. I never lost a piece.')]:[],O('다 박았어요. 한 자도 안 빼고.','It’s all printed. Every last name.'),O('한 글자가 누웠어요. 찾아봐요.','One letter’s lying down. See if you can find it.')])
         }
         return false
       }
@@ -290,7 +290,7 @@ const beats={
         if(!knows && !facts.told && ops.offer('pages',her,'Give her Min-jae’s two pages',{time:.9,reach:3.2,height:.7,front:.2,hands:'papers'})){
           facts.told=1
           ops.save()
-          ops.talk([J('감옥에서 쓴 거예요. 이름 대라고 했을 때.','He wrote this in prison. They wanted names.'),B('…박민재. 박민재. 박민재.','…Park Min-jae. Park Min-jae. Park Min-jae.'),
+          ops.talk([J('감옥에서 쓴 거예요. 이름 대라고 했을 때.','He wrote this in prison. They’d told him to give them names.'),B('…박민재. 박민재. 박민재.','…Park Min-jae. Park Min-jae. Park Min-jae.'),
             B('…글씨는 참 못 쓴다.','…What terrible handwriting.')])
           return false
         }
@@ -344,7 +344,7 @@ const beats={
         if(kept){
           ops.title='Give Mi-ja the letter'
           if(!ops.offer('give',her,'Give her Nam-il’s letter',{time:.8,reach:2.8,hands:'papers'})) return p.d<28
-          ops.talk([J('남일이 형이 맡긴 거예요. 비 오면 드리랬어요.','Nam-il left it with me. For when it rained.'),M('…안경 좀 가져오고.','…Let me get my glasses.'),
+          ops.talk([J('남일이 형이 맡긴 거예요. 비 오면 드리랬어요.','Nam-il left it with me. He said to give it to you when it rained.'),M('…안경 좀 가져오고.','…Let me get my glasses.'),
             J('안경 없으시잖아요.','You haven’t got any glasses.'),M('이젠 있다.','I have now.')])
         }else ops.talk([M('이거, 네가 읽어 줬던 거. 이젠 내가 읽는다.','You read me this once. I can do it myself now.')])
         facts.given=1
@@ -357,7 +357,7 @@ const beats={
       if(ops.once('reading',kept?[M('어, 머, 니.','Mo. Ther.'),M('비가. 와서. 이 편지가. 갑니다.','It rained. So this letter. Is on its way.'),
         ...deed(ops,'socksGiven')?[M('버선은. 발 젖은 애. 줬습니다.','The socks. I gave. To a boy with wet feet.'),M('…한 켤레 더 떠야겠네.','…I’ll have to make another pair.')]:
           deed(ops,'socks')?[M('버선은. 딱. 맞습니다.','The socks. Fit. Just right.')]:[],
-        ...deed(ops,'letterSoft')?[M('지난번 뒷장에. 찾지 말라고. 썼는데.','On the last page. I wrote. Don’t look for me.'),M('…비었다며?','…You told me it was blank.'),J('…글씨가 작아서요.','…The writing was very small.')]:
+        ...deed(ops,'letterSoft')?[M('지난번 뒷장에. 찾지 말라고. 썼는데.','Last time. On the back page. I wrote. Don’t look for me.'),M('…비었다며?','…You told me it was blank.'),J('…글씨가 작아서요.','…The writing was very small.')]:
           deed(ops,'letterTrue')?[M('찾지 말라는. 그 말은. 지웁니다.','Don’t look for me. I’m crossing. That out.')]:[M('찾아와도. 됩니다.','You can come. And find me.')]]:
         [M('강. 건너는. 일을. 합니다.','I take. People. Over a river.'),M('…많이도 건네줬더라.','…He took a great many of them.')])) return false
       if(!facts.read){
@@ -424,7 +424,7 @@ const beats={
         if(ops.offer('turn'+facts.turns,post,once?'Wind it round once':'Wind it round twice',{time:1.1,reach:2.4,hands:'fence'})){
           facts.turns=once?1:2
           game.emit('wood',post)
-          if(!once) ops.talk([F('한 번은?','And once more?')])
+          if(!once) ops.talk([F('한 번은?','And the last turn?')])
         }
         return false
       }
@@ -610,7 +610,7 @@ const beats={
           facts.count=count
           ops.field.chalk?.(eunji,count)
           // They were up to the round one when school stopped.
-          if(count===1) ops.once('ring',deed(ops,'lesson')?[K('…떡이다.','…It’s the rice cake.')]:[R('…동그라미. 할 차례였는데.','…The round one. We were up to that.')])
+          if(count===1) ops.once('ring',deed(ops,'lesson')?[K('…떡이다.','…It’s the rice cake.')]:[R('…동그라미. 할 차례였는데.','…The round letter. That one was next.')])
         }
         if(!over) return false
         facts.written=1
