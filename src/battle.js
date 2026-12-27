@@ -60,7 +60,7 @@ export class Battle {
     this.ammo={long:6,short:9}
     this.reload=0
     this.swap=0
-    this.dressing=0
+    this.binding=0
     this.kick=0
     this.focus=1
     this.slow=false
@@ -87,19 +87,19 @@ export class Battle {
     return (this.index===0 || this.index===3) && Math.abs(x)<4 && d>-2.85 && d<3.55
   }
   get fighting(){return this.pending>0||this.people.some(a=>a.side===-1 && a.hp>0 && !a.retreating && !a.fled)}
-  get handsBusy(){return !!(this.vault || this.signalTime || this.helpTime || this.hold || this.dressing)}
+  get handsBusy(){return !!(this.vault || this.signalTime || this.helpTime || this.hold || this.binding)}
   canAid(person){
     const {p}=this
     return !this.vault && !p.jump && !p.slide && distance(p,person)<1.5 &&
       Math.cos(bearing(p,person)-p.yaw)>.1 && this.field.visible(p,person,p.y,.35)
   }
   get treating(){
-    if(this.dressing) return this.patient
+    if(this.binding) return this.patient
     if(this.signalTime && this.front.prop==='aid') return this.contact
     if(this.helpTime && this.bonus?.aid) return this.tags.casualty
     if(this.hold && this.objective?.event==='aid') return this.tags.printer
   }
-  get aidProgress(){return this.dressing || this.signalTime || this.helpTime || (this.hold?this.hold/this.holdDuration:0)}
+  get aidProgress(){return this.binding || this.signalTime || this.helpTime || (this.hold?this.hold/this.holdDuration:0)}
   get covering(){return this.clock<this.coverUntil && this.fighting}
   get arcade(){return this.front && !this.opening}
   requestCover(){

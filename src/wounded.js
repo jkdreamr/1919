@@ -167,14 +167,14 @@ function within(game){
 export function dress(game,dt,input){
   const a=game.patient=within(game)
   if(!input.interact) game.handsOff=true
-  if(!a || !input.interact || input.fire || !game.handsOff && !game.dressing){
-    game.dressing=0
+  if(!a || !input.interact || input.fire || !game.handsOff && !game.binding){
+    game.binding=0
     return
   }
   a.tendedAt=game.clock
-  game.dressing=Math.min(1,game.dressing+dt/dressTime)
-  if(game.dressing<1) return
-  game.dressing=0
+  game.binding=Math.min(1,game.binding+dt/dressTime)
+  if(game.binding<1) return
+  game.binding=0
   game.handsOff=false
   game.helped=(game.helped||0)+1
   bandage(a)
