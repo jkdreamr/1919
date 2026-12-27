@@ -156,7 +156,7 @@ export const chapters=[
   },
   {
     name:'독립군',part:'Chapter V',date:'Winter 1919  ·  Manchuria',
-    stakes:'You are in Manchuria, with nobody left and nowhere to go. A carter called Man-su is taking you to a small company of independence fighters in the hills. You want to join them.',
+    stakes:'You are in Manchuria, with nobody left and nowhere to go. A carter called Man-su is taking you to a small company of independence fighters in the hills, and you want to join them.',
     context:'Korean villages across the border fed, clothed and hid the independence armies. Fighters trained there under difficult conditions. This company and these villages are fictional.',
     start:[111,32,-1.57,-.1],
     intro:[],
