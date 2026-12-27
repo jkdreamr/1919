@@ -40,8 +40,8 @@ export function finalPlayer({tae='take',order=['pupils','yuns','rice'],dig=true,
       if(p.x>9.4 && p.d>73) plan.crouch=true
       const next=['bonggu','buni','geumsun'].find(name=>facts.shutter && !facts.saved.includes(name))
       if(next && !facts.lift){
-        plan.go=point(12,74.2)
-        if(distance(p,plan.go)<.8) plan.face=ops.who(next)
+        Object.assign(plan,{go:point(12,74.2),near:.5})
+        if(distance(p,plan.go)<1.4) plan.face=ops.who(next)
         if(action?.id?.startsWith('lift-')) return press()
       }
     }
