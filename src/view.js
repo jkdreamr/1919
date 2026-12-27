@@ -943,7 +943,7 @@ export class View {
     // spawn numbers. Reuse a model of the same role in that case.
     const reserved=reserve?.get(a.seed) || reserve?.values().next().value
     if(reserved) reserve.delete(reserved.userData.seed)
-    const prepared=!distant && this.preparedModels.get(a.seed)
+    const prepared=distant?null:this.preparedModels.get(a.seed)
     const obj=reserved || (prepared?.userData.dress===a.activity && prepared) || this.makeModel(a,distant)
     // Ground contact is batched. This carries each body's resting place.
     const shade=new T.Object3D()

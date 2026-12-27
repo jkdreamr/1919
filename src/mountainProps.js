@@ -31,7 +31,7 @@ export function dress(g){
     const up=now.bills??[true,true,true]
     bills.forEach((at,i)=>{if(up[i]) put('bill'+i,'handbill',at.wall,at.d,{y:1.22,yaw:facing[i],pitch:east,seed:i+1})})
     if(!log.pot) put('pot','cauldron',pot.x,pot.d,{cold:true,lid:true})
-    if(!now.did?.includes('wrapped') && log.pot!=='carried'){
+    if(!now.did.includes('wrapped') && log.pot!=='carried'){
       put('tray','desk',bowls.x+.3,bowls.d,{yaw:east})
       stack(put,'bowl',{x:bowls.x+.3,d:bowls.d},10,.21)
     }else if(step!=='farewell' || tags.grandmother?.hp) give('grandmother','sack')
@@ -60,7 +60,7 @@ export function dress(g){
     else if(step==='book' || step==='taught') give('mentor',{kind:'roster',names:names(log)})
     if(tags.haeSu?.hp && step!=='count') pose('haeSu','warm')
   }else if(phase.id==='ridge'){
-    if(step==='letter' && now.did?.includes('ahead')) busy?held='letter':give('namIl','letter')
+    if(step==='letter' && now.did.includes('ahead')) busy?held='letter':give('namIl','letter')
   }else if(phase.id==='name'){
     if(['comes','book'].includes(step)) give('mentor',{kind:'roster',names:names(log)})
   }else if(phase.id==='breakfast' || phase.id==='north'){

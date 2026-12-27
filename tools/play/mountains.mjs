@@ -1,213 +1,203 @@
-// A first visit to the mountains, or a hurried one. Same rules as Visit: it
-// reads what is on screen and answers with input.
-import {build} from '../../src/world.js'
+// Plays the way north through the mountains with the shared Pilot, no renderer.
+//   node tools/play/mountains.mjs [seed] [first|sprint|careless] [json choices] [v]
+import {fileURLToPath} from 'node:url'
 import {Mountains,phases} from '../../src/withdrawal.js'
-import {distance,point} from '../../src/field.js'
-import {Visit} from './visit.mjs'
+import {build} from '../../src/world.js'
+import {random} from '../../src/field.js'
+import {Pilot} from './headless.mjs'
 
-const calmFoes=(g,r)=>g.people.filter(a=>a.side<0 && a.hp && a.calm && !a.hidden && !a.fled && distance(a,g.p)<r)
-export const start=(save,difficulty='resistance',extra={})=>new Mountains(build(5,null,'mountains'),()=>{},save??{index:5,stage:0,fresh:true,mountain:true,...extra},[],undefined,difficulty)
+export {phases}
+// What a player can choose with hands or feet, and what this one does unless
+// told otherwise. back: walks into the pines heels first. scuff: rubs out the
+// sign. jobs: the two dug before light. pull: metres past the white stone
+// when the rope goes. creep: tries the picket at the bridge unseen.
+export const choices={back:true,scuff:false,jobs:['pine','logs'],pull:1,dress:'giTae',spare:'back',bills:true,sign:true,letter:true,creep:false,shootFirst:false}
 
-export class Journey extends Visit {
-  // pull: how many metres past the stone he is before the rope is pulled.
-  constructor(game,options={}){
-    super(game,options)
-    Object.assign(this,{pull:1,dress:'giTae',jobs:['pine','logs'],spare:'back',bills:true,sign:true,...options})
-    this.track=[]
-    this.listen=0
+// Go where the marker is, do what the prompt says. A string, so the browser
+// can run the same hands: it is rebuilt there with only the game and brain.
+// first: reads, strolls, runs a third of the way. sprint: skips every line.
+// careless: runs through the dark and shoots whatever it sees.
+export const act=(mode='first',picked={})=>`(g,b)=>{
+  const me=${JSON.stringify({...choices,...picked})},hurry=${mode==='sprint'},wild=${mode==='careless'}
+  if(g.done) return true
+  b.beat=(b.beat??0)+1
+  if(b.beat%5) return false
+  const {p,now,clock,field}=g,id=g.phase.id,{plan}=b
+  const gap=(a,c)=>Math.hypot(a.x-c.x,a.d-c.d),at=(x,d)=>({x,d})
+  const foes=g.people.filter(a=>a.side<0 && a.hp && !a.hidden && !a.retreating && !a.fled)
+  const hot=foes.filter(a=>!a.calm && gap(a,p)<50)
+  const sees=(a,h=p.y-.3)=>field.visible(a,p,1.5,h)
+  Object.assign(plan,{go:null,face:null,near:.8,fight:false,range:40,crouch:false,interact:false,run:hurry||wild||(clock+3)%12<4})
+  if(hurry && g.queue.length && !hot.length) plan.tap='KeyF'
+  if(g.lesson){plan.interact=true;return false}
+  if(g.veiled || !g.goal) return false
+  const goal=at(g.goal.x,g.goal.d),a=g.action
+  const press=()=>{
+    if(a.time){plan.interact=true;plan.go=null;plan.face=goal}
+    else if(clock-(b.pressed??-9)>.6){b.pressed=clock;plan.tap='KeyE'}
   }
-  look(at,plan){
-    plan.face=at
-    return plan
-  }
-  decide(){
-    const g=this.game,{p,now}=g
-    if(!this.track.length || this.time-this.track.at(-1).t>=1) this.track.push({x:p.x,d:p.d,t:this.time})
-    const id=g.phase.id
-    const hot=g.people.some(a=>a.side<0 && a.hp && !a.hidden && !a.calm && !a.retreating && distance(a,p)<50)
-    const plan={near:.6,fight:false,crouch:false,interact:false,run:this.hurry||(this.time+this.pace)%13<3}
-    if(this.hurry && g.queue.length && !hot) plan.tap='KeyF'
-    if(g.lesson){
-      plan.interact=true
-      return plan
+  plan.go=goal
+  if(gap(p,goal)<2){plan.go=null;plan.face=goal}
+  // Hurt, or loading in the open: get behind something first.
+  const shelter=()=>{
+    plan.fight='halt'
+    const hurt=p.hp<(b.hiding?82:52),watched=hot.some(a=>gap(a,p)<42 && sees(a))
+    b.hiding=hurt
+    if(wild || !watched && !hurt || !hurt && !g.reload) return false
+    let spot=null,cost=Infinity
+    for(let i=0;i<16;i++) for(const r of [1.2,2.4,4,6.5,9]){
+      const c=at(p.x+r*Math.sin(i*Math.PI/8),p.d+r*Math.cos(i*Math.PI/8))
+      if(!field.open(c.x,c.d,.4) || !field.visible(p,c,.3,.3,.3)) continue
+      const value=r+9*hot.filter(a=>field.visible(a,c,1.5,1)).length
+      if(value<cost){cost=value;spot=c}
     }
-    if(g.veiled) return plan
-    const goal=point(g.objective?.x??p.x,g.objective?.d??p.d)
-    plan.go=goal
-    const {action}=g
-    if(id==='narrows' && !now.sprung && now.step!=='pull') return this.atTheRopes(plan)
-    if(hot && !g.quiet) return super.decide()
-    const wanted=action && this.wants(g,action)
-    if(wanted){
-      if(action.time){
-        plan.interact=true
-        plan.go=null
-      }else if(!(this.time-this.lastTap<.7)){
-        plan.tap='KeyE'
-        this.lastTap=this.time
-      }
-      return plan
-    }
-    const special=this[id]?.(g,plan,goal)
-    if(special) return special
-    // Stand still and listen when there is nowhere to go yet.
-    if(distance(p,goal)<2.2){
-      plan.go=null
-      plan.face=goal
-    }
-    return plan
-  }
-  wants(g,action){
-    if(action.job && !this.jobs.includes(action.job)) return false
-    if(action.dress && action.dress!==this.dress) return false
-    if(action.how && action.how!==this.spare) return false
-    if(action.bill!=null && (!this.bills || g.now.step==='greet')) return false
-    if(action.lifted && this.bills && g.now.bills.some(Boolean)) return false
-    if(action.swap && !this.sign) return false
-    if(action.letter && this.refuse) return false
+    if(!spot) return false
+    const there=gap(p,spot)<.8
+    Object.assign(plan,{go:spot,near:.4,run:true,crouch:there,fight:hurt && !there?false:'halt'})
     return true
   }
-  atTheRopes(plan){
-    const g=this.game,{now,p}=g
-    const pegs=point(-8,127.4)
-    plan.go=distance(p,pegs)>1.2?pegs:null
-    plan.crouch=true
-    plan.run=false
-    if(!plan.go) plan.face=point(0,108)
-    if(now.step==='advance' && g.action?.pull){
-      const men=g.unit(now.round===1?'first':'second').filter(a=>a.calm && a.tag!=='officer')
-      const lead=Math.max(...men.map(a=>a.d))
-      if(lead>=(now.ropes[0]==='pine'?107.4:116.4)+this.pull && !(this.time-this.lastTap<1.2)){
-        plan.tap='KeyE'
-        this.lastTap=this.time
-      }
-    }
-    return plan
+  const fight=()=>{
+    if(shelter()) return
+    // Whatever has to be done under fire is done when nobody is looking.
+    if(a && !a.cache && !a.loot && !(a.time>.8 && hot.some(a=>gap(a,p)<38 && sees(a)) && !a.raise)) press()
   }
-  hamlet(g,plan){
-    const left=g.now.bills?.findIndex(Boolean)??-1
-    if(this.bills && g.now.step==='pot' && left>=0 && g.now.did.includes('tear')){
-      plan.go=[point(-6,28.6),point(5.2,38.4),point(-7.4,41.4)][left]
-      return plan
+  // Low and slow. If one of them could see him, out of his sight until he
+  // looks somewhere else, but not all night.
+  const quietly=()=>{
+    const near=foes.filter(a=>a.calm && gap(a,p)<22)
+    if(wild || !near.length && !(g.wary>0)) return
+    Object.assign(plan,{crouch:true,run:false})
+    const danger=near.some(a=>gap(a,p)<14 && Math.cos(Math.atan2(p.x-a.x,p.d-a.d)-a.yaw)>-.1 && !(a.pause>clock+1) && field.visible(a,p,1.5,.8))
+    if(!danger && !(clock<b.lowUntil) || b.hid>24 || gap(p,goal)<2.4) return
+    if(danger) b.lowUntil=clock+1.4
+    b.hid=(b.hid??0)+.083
+    if(!danger) return void(plan.go=null)
+    let spot=null,cost=Infinity
+    for(let i=0;i<16;i++) for(const r of [0,1.5,3,5,7.5]){
+      const c=at(p.x+r*Math.sin(i*Math.PI/8),p.d+r*Math.cos(i*Math.PI/8))
+      if(!field.open(c.x,c.d,.4) || !field.visible(p,c,.3,.3,.3)) continue
+      const value=r+7*near.filter(a=>field.visible(a,c,1.5,.8)).length+9*near.filter(a=>gap(a,c)<8).length
+      if(value<cost){cost=value;spot=c}
     }
+    Object.assign(plan,{go:spot,near:.5})
   }
-  dig(g,plan){
-    if(g.now.step!=='work') return
-    const next=this.jobs.find(job=>!g.log.jobs.includes(job))
-    if(next) plan.go={pine:point(-6.2,112.8),logs:point(3.4,123.4),bank:point(9.6,127.6)}[next]
-    return plan
-  }
-  overhang(g,plan){
-    if(g.now.step!=='choose') return
-    plan.go=point(g.tags[this.dress].x,g.tags[this.dress].d)
-    plan.near=1.4
-    return plan
-  }
-  supper(g,plan){
-    if(g.now.step!=='share') return
-    plan.near=1.6
-    return plan
-  }
-  search(g,plan,goal){
-    const {now,p}=g
-    if(now.step==='talk'){
-      plan.go=null
-      const {grandmother}=g.tags
-      plan.face=this.spare==='bowls'?point(grandmother.x+.8,grandmother.d+.2):grandmother
-      return plan
+  const wanted=a && !(a.job && !me.jobs.includes(a.job) || a.dress && a.dress!==me.dress || a.how && a.how!==me.spare ||
+    a.bill!=null && (!me.bills || now.step==='greet') || a.lifted && me.bills && now.bills.some(Boolean) || a.swap && !me.sign || a.scuff && !me.scuff ||
+    a.letter && !me.letter || a.pull)
+  if(id==='narrows' && !now.sprung && now.step!=='pull'){
+    const pegs=at(-8,127.4)
+    if(wild || me.shootFirst && now.step==='advance'){
+      Object.assign(plan,{fight:'halt',go:pegs,range:46})
+      return false
     }
-    const near=calmFoes(g,19)
-    plan.run=false
-    if(near.length || g.wary>0){
-      plan.crouch=true
-      // Wait while one of them faces this way.
-      const facing=near.some(a=>distance(a,p)<15 && Math.cos(Math.atan2(p.x-a.x,p.d-a.d)-a.yaw)>.1 && g.field.visible(a,p,1.5,1))
-      this.held=facing?(this.held??0)+.2:0
-      if(facing && this.held<14) plan.go=null
-    }
-    return plan
-  }
-  ridge(g,plan){
-    if(g.now.step==='hide'){
-      plan.crouch=true
-      plan.near=1
-    }
-    return plan
-  }
-  bridge(g,plan){
-    // Fire from cover on the ones who haven't noticed.
-    const {now}=g
-    if(now.step==='picket' && !this.creep && (g.log.lure?now.lured && g.since>22:g.since>8)){
-      plan.go=point(12.4,219.2)
-      plan.near=1.4
-      plan.crouch=distance(g.p,plan.go)<4
-      plan.fight='halt'
-      plan.range=30
-      return plan
-    }
-    if(now.step==='picket'){
-      plan.go=point(8.4,217.4)
-      plan.crouch=true
-      plan.run=false
-      return plan
-    }
-    plan.fight='halt'
-    return plan
-  }
-  // Play on until the chapter ends. After a death, carry on from the last save.
-  journey({limit=3600,until,trace=false,difficulty}={}){
-    const {game}=this
-    let saved
-    const keep=g=>{
-      const {emit}=g
-      g.emit=(name,...args)=>{
-        if(name==='save'){
-          saved=structuredClone(args[0])
-          this.savedAt=this.time
-        }
-        emit?.call(g,name,...args)
-      }
-      return g
-    }
-    keep(game)
-    game.checkpoint()
-    this.deaths=0
-    this.legs=[]
-    this.lost=0
-    let id='',from=0,step=''
-    while(this.time<limit){
-      const g=this.game
-      if(g.phase.id!==id){
-        if(id) this.legs.push([id,Math.round(this.time-from)])
-        id=g.phase.id
-        from=this.time
-      }
-      if(trace && step!==id+':'+g.now.step){
-        step=id+':'+g.now.step
-        console.log(this.time.toFixed(0).padStart(5),step.padEnd(22),'at',g.p.x.toFixed(1),g.p.d.toFixed(1),'hp',Math.round(g.p.hp),'|',g.objective?.title,'|',g.hint)
-      }
-      this.brain.plan=this.decide()
-      for(let i=0;i<6 && !g.done && g.p.hp>0;i++) this.frame()
-      if(g.p.hp<=0){
-        this.deaths++
-        this.lost=Math.max(this.lost,this.time-this.savedAt)
-        if(trace) console.log(this.time.toFixed(0).padStart(5),'DIED',step,'lost',Math.round(this.time-this.savedAt),'s')
-        if(this.deaths>30) return false
-        this.time+=5
-        this.game=keep(start(saved,difficulty??g.difficulty))
-        this.shown=null
-        this.sheltering=false
-        this.brain.seen.clear()
-        this.brain.stuck=0
-        continue
-      }
-      if(until?.(g)) return true
-      if(g.done){
-        this.legs.push([id,Math.round(this.time-from)])
-        return true
-      }
+    Object.assign(plan,{go:gap(p,pegs)>1.2?pegs:null,crouch:true,run:false,face:at(0,108)})
+    if(now.step==='advance' && a?.pull){
+      const lead=Math.max(...g.unit(now.round===1?'first':'second').filter(a=>a.calm && a.tag!=='officer').map(a=>a.d))
+      if(lead>=(now.ropes[0]==='pine'?107.4:116.4)+me.pull && clock-(b.pressed??-9)>1.2){b.pressed=clock;plan.tap='KeyE'}
     }
     return false
   }
+  if(hot.length && !g.quiet && g.now.step!=='pull'){fight();return false}
+  if(wanted){press();return false}
+  if(id==='wade' && now.step==='shoe') plan.near=1.6
+  if(id==='hamlet' && me.bills && now.step==='pot' && now.did.includes('tear') && now.bills.some(Boolean))
+    plan.go=[at(-6,28.6),at(5.2,38.4),at(-7.4,41.4)][now.bills.findIndex(Boolean)]
+  if(id==='supper'){
+    if(now.step==='share') plan.near=1.6
+    plan.back=me.back && now.step==='walk'
+  }else plan.back=false
+  if(id==='search'){
+    if(now.step==='talk'){
+      const {grandmother:old}=g.tags
+      Object.assign(plan,{go:null,face:me.spare==='bowls'?at(old.x+.8,old.d+.2):old})
+    }else{
+      if(me.scuff && !g.log.scuffed && g.age<9) plan.go=at(-27.4,84)
+      // Nobody looks round while an officer is asking questions.
+      if(!now.heardOut || now.did.includes('clerkGoes')) quietly()
+    }
+  }
+  if(id==='dig' && now.step==='work'){
+    const next=me.jobs.find(job=>!g.log.jobs.includes(job))
+    if(next) plan.go={pine:at(-6.2,112.8),logs:at(3.4,123.4),bank:at(9.6,127.6)}[next]
+  }
+  if(id==='overhang' && now.step==='choose'){
+    plan.go=at(g.tags[me.dress].x,g.tags[me.dress].d)
+    plan.near=1.4
+  }
+  if(id==='ridge' && now.step==='hide') Object.assign(plan,{crouch:!wild,near:1,fight:wild?'halt':false})
+  if(id==='bridge'){
+    if(now.step==='picket'){
+      // Lie down behind the bank, wait for the whistle, then fire first. Or
+      // don't, and see whether they can be got round.
+      if(me.creep) quietly()
+      else if(g.log.lure?now.lured && g.since>22:g.since>8 || wild) Object.assign(plan,{go:at(12.4,219.2),near:1.4,crouch:gap(p,at(12.4,219.2))<4,fight:'halt',range:30})
+      else Object.assign(plan,{go:at(8.4,217.4),crouch:true,run:false})
+    }else plan.fight='halt'
+  }
+  return false
+}`
+
+export const start=(save,emit=()=>{},difficulty='resistance',extra={})=>
+  new Mountains(build(5,null,'mountains'),emit,save??{index:5,stage:0,fresh:true,mountain:true,...extra},[],undefined,difficulty)
+
+// raid, valley and deeds are what the chapters before this one hand over.
+export function playMountains({seed=1,mode='first',difficulty='resistance',skill=.45,reload=false,limit=2400,from,until,watch,raid,valley,deeds,...picked}={}){
+  Math.random=random(seed*977)
+  const run={clock:0,deaths:0,per:{},saves:[],conjured:[],track:[],lost:0}
+  const hands=(0,eval)(act(mode,picked))
+  let kept=0
+  const make=save=>{
+    const g=run.game=start(save,(event,data)=>{
+      if(event!=='save') return
+      run.saves.push(JSON.stringify(data))
+      kept=run.clock
+    },difficulty,{raid,valley,deeds})
+    if(run.pilot) run.conjured.push(...run.pilot.conjured)
+    run.pilot=new Pilot(g,{seed:seed+run.deaths,skill})
+    run.pilot.watch=g=>{
+      run.clock+=1/60
+      run.per[g.phase.id]=(run.per[g.phase.id]||0)+1/60
+      if(run.clock-(run.track.at(-1)?.t??-1)>=1) run.track.push({x:g.p.x,d:g.p.d,t:run.clock})
+      watch?.(g,run)
+    }
+    return g
+  }
+  let g=make()
+  if(from) g.begin(from)
+  let {stage}=g
+  const over=()=>g.done || until?.(g)
+  while(!over() && run.clock<limit && run.deaths<25){
+    run.pilot.play({},(g,b)=>hands(g,b) || until?.(g) || reload && g.stage!==stage,20)
+    if(g.p.hp>0 && (over() || !reload || g.stage===stage)) continue
+    if(g.p.hp<=0){
+      run.deaths++
+      run.lost=Math.max(run.lost,run.clock-kept)
+    }
+    g=make(JSON.parse(run.saves.at(-1)))
+    stage=g.stage
+  }
+  run.conjured.push(...run.pilot.conjured)
+  return run
 }
-export {phases}
+
+if(process.argv[1]===fileURLToPath(import.meta.url)){
+  const [,,seed=1,mode='first',json='{}',verbose]=process.argv
+  const script=[],options=JSON.parse(json)
+  let line,step
+  const run=playMountains({seed:+seed,mode,...options,watch(g,run){
+    const [last]=g.queue,here=g.phase.id+':'+g.now.step
+    if(here!==step && verbose){
+      step=here
+      script.push(run.clock.toFixed(0).padStart(5)+'  ['+here+'] '+(g.goal?.title??'')+(g.hint?' · '+g.hint:'')+'   hp '+g.p.hp.toFixed(0)+' at '+g.p.x.toFixed(0)+' '+g.p.d.toFixed(0))
+    }
+    if(!last || last===line) return
+    line=last
+    const [who,,text]=last.split('|')
+    if(verbose) script.push(run.clock.toFixed(0).padStart(5)+'  '+who+' “'+text+'”')
+  }})
+  const {game:g}=run
+  if(verbose) console.log(script.join('\n'))
+  console.log(mode,seed,g.done?'done':'stuck at '+g.phase.id+':'+g.now.step,(run.clock/60).toFixed(1)+' min','deaths',run.deaths,'longest replay',run.lost.toFixed(0)+' s',
+    'shots',g.shots,'\n ',Object.entries(run.per).map(([k,v])=>k+' '+v.toFixed(0)).join(' '),'\n  deeds',[...g.deeds].join(' '),'· lost',(g.log.lost??[]).join(' '))
+  if(run.conjured.length) console.log('  appeared or vanished in view:',run.conjured.map(c=>c.what+' '+c.who+' at '+c.range+' m, '+phases[c.stage].id).join('; '))
+}

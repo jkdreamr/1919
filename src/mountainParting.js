@@ -128,9 +128,9 @@ export const partingPhases=[
           if(second) now.said=true
           g.checkpoint()
         }
-        if(m.at>m.end-2.4){
+        if(m.at>m.end-3){
+          // He lies where his legs gave out. Nobody is moved to a better spot.
           Object.assign(g.lower({lying:true}),{down:1,yaw:-1.3,bandaged:true})
-          g.put(lee,1.9,298.6,{down:1,lying:true,yaw:-1.3})
           g.next()
         }
       }else if(now.step==='cairn' && now.stone && !g.queue.length && g.since>1.4){
@@ -154,7 +154,6 @@ export const partingPhases=[
       const {lee}=g.tags
       for(const tag of everyone) if(g.tags[tag]?.hp) Object.assign(g.tags[tag],{path:null,hidden:true,leaves:false,dest:null})
       if(g.log.lee!=='gone') Object.assign(lee,{down:1,lying:true,bandaged:true,vital:false,hp:60,support:0,dest:null,yaw:-1.3,seated:false})
-      if(distance(lee,{x:1.9,d:298.6})>3) g.put(lee,1.9,298.6,{down:1,lying:true,yaw:-1.3})
       g.complete=false
       g.coveredAt=null
       g.coatSide=null
@@ -205,7 +204,10 @@ export const partingPhases=[
       Object.assign(mentor,{dest:g.field.nearest(-.8,298.4),speed:1.25})
       g.step('comes')
     },
-    describe(g){g.mark(g.tags.mentor,g.now.step==='book'?'Write his name':'')},
+    describe(g){
+      const book=g.now.step==='book'
+      g.mark(book?g.tags.mentor:g.tags.lee,book?'Write his name':'')
+    },
     action(g){
       if(g.now.step==='book' && !g.queue.length && g.beside(g.tags.mentor,3.4)) return {title:'Take the book',book:true}
     },
@@ -221,7 +223,10 @@ export const partingPhases=[
     update(g){
       const {now}=g
       if(now.step==='comes'){
-        if(g.tags.mentor.dest || g.since<2.5) return
+        const {mentor}=g.tags
+        // Seong-ho comes as far as the two of them and no further.
+        if(distance(mentor,g.p)<2.2) mentor.dest=null
+        if(mentor.dest || g.since<2.5) return
         if(g.once('shallI')) return g.talk('shallI')
         if(!g.queue.length) g.step('book')
       }else if(now.step==='written' && !g.queue.length && g.since>3.4) g.fade(()=>g.next())

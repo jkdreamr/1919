@@ -104,7 +104,7 @@ export const crossingPhases=[
       const {now,p,tags}=g
       if(now.step==='climb'){
         g.chat([[5,'voice'],...g.lean?[[11,'heavy']]:[[11,'roof']]])
-        if(now.march.at>19 && !g.queue.length){
+        if(now.march.at>17.4 && !g.queue.length){
           if(g.once('below')) return g.talk('below')
           g.step('count')
         }
@@ -185,7 +185,8 @@ export const crossingPhases=[
     },
     describe(g){
       const {now,things,tags}=g,{step,frozen}=now
-      if(step==='picket') return g.mark(point(20,225),g.unit('picket').length+' men are holding the bridge shut',g.unit('picket').some(a=>a.calm)?now.lured?'Nam-il has drawn two of them off':'They haven’t seen you':'')
+      const men=g.unit('picket').length
+      if(step==='picket') return g.mark(point(20,225),men>1?men+' men are holding the bridge shut':'One man is still holding the bridge shut',g.unit('picket').some(a=>a.calm)?now.lured?'Nam-il has drawn two of them off':'They haven’t seen you':'')
       if(step==='timbers') return g.mark(point(29,226),'Clear the timbers so the children can cross','Pull them down, or shoot them apart')
       if(step==='cross') return g.mark(frozen?tags.dol:point(18,214),frozen?'Dol has stopped on the bridge':'Keep the road shut until they’re over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='shield') return g.mark(g.now.shooter && tags.marksman?.hp?tags.marksman:tags.lee,g.now.shooter?'Get that rifle off them':'Bring them over',g.now.crossed.length+' of '+g.now.total+' across')
@@ -195,14 +196,14 @@ export const crossingPhases=[
     },
     action(g){
       const {step}=g.now,{timbers,gap}=g.things
-      if((step==='picket'||step==='timbers') && timbers.state==='whole' && Math.abs(g.p.d-226)<2.6 && Math.abs(g.p.x-30)<2.2) return {title:'Drag the timbers aside',time:3.4,timbers:true}
+      if((step==='picket'||step==='timbers') && timbers.state==='whole' && Math.abs(g.p.d-226)<2.9 && Math.abs(g.p.x-30)<3.4) return {title:'Drag the timbers aside',time:3.4,timbers:true}
       if(step==='drop' && gap.state!=='whole' && g.at([39.8,226.6],2.6)) return {title:'Knock out the wedge',time:2,wedge:true}
     },
     use(g,{timbers,wedge}){
       if(timbers) g.build('timbers','broken')
       if(wedge){
         g.build('gap')
-        g.emit('collapse',g.things.gap)
+        g.crash(g.things.gap,.5)
         g.log.bridge='down'
         for(const a of g.hostile) Object.assign(a,{guardPoint:g.field.nearest(Math.min(a.x,17+Math.random()*4),219+Math.random()*3)})
         g.now.dropped=g.clock
@@ -252,7 +253,7 @@ export const crossingPhases=[
           // A bird that can't whistle, somewhere down by the old terraces.
           if(g.once('whistled')){
             now.lured=true
-            g.emit('whistle',tags.namIl)
+            g.emit('namil',tags.namIl)
             if(!g.queue.length) g.talk('lure')
             const two=g.unit('picket').slice(0,2)
             for(const [i,a] of two.entries()) Object.assign(a,{path:[[17+i,218],[14+i,211.6-i]],waitFor:true,guardPoint:null,speed:1.35,watching:null})

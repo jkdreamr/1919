@@ -73,10 +73,10 @@ export class MountainStage{
     mesh.userData.localTexture=true
     this.root.add(mesh)
     let shown=''
-    return {mesh,show(text){
+    return {mesh,show(text,rubbed){
       mesh.visible=!!text
-      if(!text || text===shown) return
-      shown=text
+      if(!text || text+rubbed===shown) return
+      shown=text+rubbed
       const ctx=canvas.getContext('2d')
       ctx.clearRect(0,0,1024,288)
       let state=11
@@ -92,6 +92,15 @@ export class MountainStage{
       state=11
       ctx.strokeStyle='#2d2019'
       write(ctx,text,58,36,206,{rng,weight:.085})
+      // One pass of a boot, back and forth.
+      if(rubbed) for(let i=0;i<34;i++){
+        const x=90+i*26,sweep=ctx.createLinearGradient(x-46,0,x+46,0)
+        sweep.addColorStop(0,'#8a6d5000')
+        sweep.addColorStop(.5,i%3?'#8f7355':'#7d6147')
+        sweep.addColorStop(1,'#8a6d5000')
+        ctx.fillStyle=sweep
+        ctx.fillRect(x-46,26+9*Math.sin(i*2.3),92,232)
+      }
       map.needsUpdate=true
     }}
   }
@@ -323,7 +332,8 @@ export class MountainStage{
     this.pack.rotation.set(0,rotation.y,0)
   }
 
-  // Three columns of it, too black and too wide for a kitchen.
+  // Three columns of it, too black and too wide for a kitchen. The same thing
+  // stands over Spring Hollow from the morning on.
   horizon(){
     const canvas=document.createElement('canvas')
     canvas.width=canvas.height=128
@@ -342,20 +352,32 @@ export class MountainStage{
       mesh.userData={x,z,size,tall,i}
       this.smoke.add(mesh)
     }
-    this.root.add(this.smoke)
+    this.village=this.smoke.clone()
+    const roofs=this.field.scenery.houses.slice(0,3)
+    for(const [n,mesh] of this.village.children.entries()){
+      const {i}=mesh.userData,house=roofs[Math.floor(n/13)]
+      mesh.material=mesh.material.clone()
+      mesh.material.color.set(i<2?0x9c4a22:i<4?0x3a2f2b:0x4d4c4e)
+      mesh.userData={...mesh.userData,x:house.x,z:-house.d,size:.55+.1*(n%2),tall:.72,ground:this.ground(house.x,house.d)+2.4}
+    }
+    this.root.add(this.smoke,this.village)
   }
-  drawHorizon(game){
-    const near=game.phase.id==='north' || game.phase.id==='breakfast' && game.now.step==='done'
-    this.smoke.visible=near
-    if(!near) return
-    const seen=smoothstep(game.p.d,298,314)
-    for(const mesh of this.smoke.children){
-      const {x,z,size,tall,i}=mesh.userData
+  plume(group,game,seen){
+    for(const mesh of group.children){
+      const {x,z,size,tall,i,ground=-13}=mesh.userData
       const t=(i/13+game.clock*.011)%1
-      mesh.position.set(x+t*t*26+1.4*Math.sin(i*2.1+game.clock*.1),-13+58*t*tall,z)
+      mesh.position.set(x+t*t*26+1.4*Math.sin(i*2.1+game.clock*.1),ground+58*t*tall,z)
       mesh.scale.setScalar(size*(5+22*t))
       mesh.material.opacity=seen*.62*smoothstep(t,0,.1)*(1-smoothstep(t,.55,1))
     }
+  }
+  drawHorizon(game){
+    this.village.visible=['overhang','ridge'].includes(game.phase.id)
+    if(this.village.visible) this.plume(this.village,game,1)
+    const near=game.phase.id==='north' || game.phase.id==='breakfast' && game.now.step==='done'
+    this.smoke.visible=near
+    if(!near) return
+    this.plume(this.smoke,game,smoothstep(game.p.d,298,314))
   }
 
   once(key,age){
@@ -383,7 +405,7 @@ export class MountainStage{
       this.shoe.rotation.set(.12*Math.sin(t*2.3),drift.d*.8,.14*Math.sin(t*1.9))
     }
     const word=game.log.sign==='jun'?'준이면옥':'이준면옥'
-    this.sign.show(game.phase.id==='supper' && now.did?.includes('shop')?word:'')
+    this.sign.show(game.phase.id==='supper' && now.did.includes('shop') || game.phase.id==='search'?word:'',!!game.log.scuffed)
     this.drawPine(game)
     this.drawLogs(game)
     this.drawBank(game)

@@ -24,7 +24,7 @@ const order=new Map(phases.map((phase,i)=>[phase.id,i]))
 
 const actorKeys=['tag','role','side','x','d','hp','yaw','down','wound','hidden','story','vital','downed','guardPoint','rally','exit',
   'unit','retreating','fled','activity','seed','escortSide','bandaged','seated','dest','speed','watch','support','supportWeight',
-  'name','calm','beat','watching','bowl','shot','lantern','path','waitFor','leaves','looted','borne','bears','lying','look','perch','held']
+  'name','calm','beat','training','heel','watching','bowl','shot','lantern','path','waitFor','leaves','looted','borne','bears','lying','look','perch','held']
 
 // Everything on the way that can be built, felled or broken. Collision, sight,
 // bullets, routes and the art all read the same state.
@@ -59,7 +59,7 @@ export class Mountains extends Chapter {
     this.shells=[]
     this.things=Object.fromEntries(works.map(spec=>[spec.id,place(field,{...spec,staged:true,state:spec.id==='timbers'?'whole':'absent'})]))
     if(save?.version>=2 && order.has(save.phase)) this.restore(save)
-    else if(save?.mountain) this.inherit(save)
+    else if(save?.mountain && !save.fresh) this.inherit(save)
     else this.enter('wade')
   }
   get difficultyScale(){return this.difficulty==='veteran'?1.25:this.difficulty==='story'?.7:1}
@@ -110,7 +110,7 @@ export class Mountains extends Chapter {
     this.talk(key)
   }
   once(key){
-    const did=this.now.did??=[]
+    const {did}=this.now
     if(did.includes(key)) return false
     did.push(key)
     return true
@@ -118,7 +118,7 @@ export class Mountains extends Chapter {
   // Things said on the way, each at its own place on the path, never two at once.
   chat(list){
     const at=this.now.march?.at??0
-    const next=list.find(([metres,key])=>at>=metres && !this.now.did?.includes(key))
+    const next=list.find(([metres,key])=>at>=metres && !this.now.did.includes(key))
     if(next && !this.queue.length && this.once(next[1])) this.talk(next[1])
   }
   dialogue(dt){
@@ -146,7 +146,7 @@ export class Mountains extends Chapter {
   enter(id){
     this.stage=order.get(id)
     const {march:path}=this.now
-    this.now={began:this.clock}
+    this.now={began:this.clock,did:[]}
     // Whoever is walking keeps walking until the next scene says otherwise.
     if(path && this.phase.walking) this.now.march=path
     this.hold=0
@@ -334,10 +334,19 @@ export class Mountains extends Chapter {
     const angle=Math.random()*Math.PI*2,off=Math.random()*spread
     const x=at.x+off*Math.sin(angle),d=at.d+off*Math.cos(angle)
     this.shells.push({x,d,at:this.clock+2.1})
-    this.emit('gun',{x:4,d:Math.max(bounds.start,at.d-90)})
-    this.emit('incoming',{x,d})
+    this.emit('far',{x:4,d:Math.max(bounds.start,at.d-90)})
+  }
+  // Timber gives way with a crack and arrives with a thump.
+  crash(thing,after){
+    this.emit('impact-wood',thing)
+    this.thump={thing,at:this.clock+after}
   }
   fallOfShot(){
+    if(this.thump?.at<this.clock){
+      this.emit('impact-wood',this.thump.thing)
+      this.emit('fall',this.thump.thing,{animal:true})
+      this.thump=null
+    }
     for(const s of this.shells) if(!s.burst && this.clock>=s.at){
       s.burst=true
       this.emit('blast',point(s.x,s.d))
@@ -543,7 +552,7 @@ export class Mountains extends Chapter {
     for(const side of Math.random()<.5?[1,-1]:[-1,1]){
       const yaw=bearing(a,a.dest??this.p)
       const around=point(a.x+1.5*side*Math.cos(yaw)+.7*Math.sin(yaw),a.d-1.5*side*Math.sin(yaw)+.7*Math.cos(yaw))
-      if(!this.field.open(around.x,around.d) || !this.field.visible(a,around,.2,.2,.34)) continue
+      if(distance(around,this.p)<.9 || !this.field.open(around.x,around.d) || !this.field.visible(a,around,.2,.2,.34)) continue
       a.waypoint=around
       a.pathTime=this.clock+1.4
       break
@@ -627,6 +636,11 @@ export class Mountains extends Chapter {
       a.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*2.4))
     }
   }
+  // Backwards over soft ground, so the prints tell the other story.
+  walk(a,dest,speed,dt){
+    super.walk(a,dest,speed,dt)
+    if(a.heel) a.yaw+=Math.PI
+  }
   attend(a,dt){
     const speaking=this.queue.length && this.actorFor(this.queue[0].split('|')[0])
     const turn=(a.look??bearing(a,speaking && speaking!==a?speaking:this.now.look??this.p))-a.yaw
@@ -651,6 +665,7 @@ export class Mountains extends Chapter {
     if(this.locked || this.veiled) input={...input,forward:0,right:0,jump:false,interact:false,fire:false}
     if(this.lean) input={...input,run:false,jump:false,pace:.56}
     else if(this.now.pace) input={...input,run:false,jump:false,pace:this.now.pace}
+    if(this.now.low) input={...input,crouch:true}
     this.tick(dt,input)
     this.dialogue(dt)
     this.drapes()

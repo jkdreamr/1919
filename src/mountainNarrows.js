@@ -137,7 +137,7 @@ export const narrowsPhases=[
       const {now}=g
       now.ropes.shift()
       g.build(pull)
-      g.emit('timber',g.things[pull])
+      g.crash(g.things[pull],pull==='pine'?1.7:1.2)
       const rope=ropes.find(rope=>rope.id===pull)
       const men=this.coming(g)
       const lead=Math.max(-Infinity,...men.map(a=>a.d))
@@ -214,7 +214,8 @@ export const narrowsPhases=[
         if(!g.queue.length && Math.max(...enemies.map(a=>a.d))>86 && g.once('still')) g.talk('still')
         if(enemies.every(a=>!a.path?.length || a.unit==='rear') && !g.queue.length){
           g.step('call')
-          g.talk('callA')
+          const {sign,scuffed,joke}=g.log
+          g.talk(!sign || scuffed?'callNobody':sign==='jun'?'callJun':'callLee',joke==='cats'?'callCats':joke?'callHeadache':'callAgain','callA')
         }
       }else if(now.step==='call'){
         if(g.queue.length) now.quietAt=clock
