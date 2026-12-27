@@ -1072,7 +1072,7 @@ function furrow(quality){
     const drill=.72+.28*Math.cos(2*Math.PI*(2*x-.5))
     const wander=.05*Math.sin(z*31)+.028*Math.sin(z*73+1)
     const clod=.62+.3*rng()+.2*Math.sin(z*97+x*11)*Math.sin(x*17-z*41)
-    pos.setXYZ(i,x*1.18+wander*side+rng()*.03-.015,side*end*(.62*drill+.62*clod)-.65,z*1.04)
+    pos.setXYZ(i,x*1.25+wander*side+rng()*.03-.015,side*end*(.62*drill+.62*clod)-.5,z*1.04)
   }
   g.computeVertexNormals()
   return g
@@ -1706,7 +1706,7 @@ export class Art {
         #include <uv_vertex>
         vec3 point=(instanceMatrix*vec4(position,1.)).xyz;
         vMapUv=vec2(point.x,-point.z)*.52;
-        crest=clamp(position.y+.65,0.,1.2);
+        crest=clamp(position.y+.5,0.,1.2);
         spot=point.xz;
       `)
       shader.vertexShader='varying float crest;\nvarying vec2 spot;\n'+shader.vertexShader

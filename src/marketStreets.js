@@ -300,7 +300,7 @@ export const streets={
     truce:true,
     enter(ops){
       Object.assign(ops.facts,{wash:0,hits:0,miss:0})
-      ops.talk([K('어느 쪽이야?','Which way?'),O('뒷길. 우물 지나서.','Round the back. Past the washing place.')])
+      ops.talk([K('어느 쪽이야?','Which way?'),O('뒷길. 빨래터 지나서.','Round the back. Past the washing place.')])
     },
     resume(ops){
       const {facts}=ops

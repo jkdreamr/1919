@@ -2,7 +2,7 @@
 // names all the same. New ones go at the end: a save remembers the number.
 const names=[
   ['박치수','Park Chi-su'],['김순돌','Kim Sun-dol'],['최만복','Choi Man-bok'],['정용팔','Jung Yong-pal'],
-  ['강판석','Kang Pan-seok'],['윤갑수','Yoon Gap-su'],['조덕만','Cho Deok-man'],['임춘길','Lim Chun-gil'],
+  ['강판석','Kang Pan-seok'],['윤갑석','Yoon Gap-seok'],['조덕만','Cho Deok-man'],['임춘길','Lim Chun-gil'],
   ['서창식','Seo Chang-sik'],['권태호','Kwon Tae-ho'],['신복동','Shin Bok-dong'],['황두식','Hwang Du-sik'],
   ['안병태','Ahn Byeong-tae'],['송기철','Song Gi-cheol'],['장쇠돌','Jang Soe-dol'],['한만길','Han Man-gil'],
   ['배칠성','Bae Chil-seong'],['문용구','Moon Yong-gu'],['유판돌','Yoo Pan-dol'],['노상근','Noh Sang-geun'],

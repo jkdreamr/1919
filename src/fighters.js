@@ -255,7 +255,9 @@ function regroup(game,a,dt,center){
   const m=a.mind
   const hostile=a.side<0
   const calling=hostile && a.hurry
-  if(distance(a,center)>3.8){
+  // Once he has caught up he lets a few steps go by before he sets off again.
+  const apart=distance(a,center)
+  if(m.apart=apart>(m.apart || hostile?3.4:4.7)){
     game.walk(a,center,calling||(hostile?2.2:3.7),dt)
     m.step=null
     return
@@ -1023,7 +1025,7 @@ export function maneuver(game,a,dt){
       watch(game,a,dt,e)
       return false
     }
-    if(m.support && distance(a,m.support)>2.3) game.walk(a,m.support,3,dt)
+    if(m.support && distance(a,m.support)>2.3 && (hostile || distance(a,p)<10)) game.walk(a,m.support,3,dt)
     else regroup(game,a,dt,hostile?m.anchor?.until>clock?m.anchor:m.rally:p)
     m.goal=hostile?'duty':'follow'
     return false

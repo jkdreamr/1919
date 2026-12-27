@@ -25,15 +25,15 @@ export const finalChapter={
   cast,
   things(ops){
     ops.put('schoolDoor','gate',schoolDoor.x,schoolDoor.d,{w:.2,l:1.7,look:'door'})
-    ops.put('schoolShutter','barricade',schoolWindow.x,schoolWindow.d,{w:1.7,l:.26,h:2.1})
-    ops.put('schoolBeam','barricade',schoolDoor.x+1,schoolDoor.d,{w:.8,l:1.9,h:1.7,state:'broken'})
+    ops.put('schoolShutter','barricade',schoolWindow.x,schoolWindow.d,{w:1.7,l:.26,h:2.1,look:'boards'})
+    ops.put('schoolBeam','barricade',schoolDoor.x+1,schoolDoor.d,{w:.8,l:1.9,h:1.7,look:'rafters',state:'broken'})
     ops.put('ownCart','cart',0,133.1,{w:2.6,l:1.3})
     // What the roof brings down over the hatch.
-    ops.put('hatchBeam','barricade',-8.6,45.2,{w:2.2,l:.7,h:1.2,state:'broken'})
+    ops.put('hatchBeam','barricade',-8.6,45.2,{w:2.2,l:.7,h:1.2,look:'rafters',state:'broken'})
     // And inside, first across one side and then across the other.
-    ops.put('crawlWest','barricade',-12.1,49.9,{w:2.7,l:.6,h:.8,state:'broken'})
-    ops.put('crawlEast','barricade',-9.2,49.9,{w:3,l:.6,h:.8,state:'broken'})
-    ops.put('hatchFall','barricade',-11,46.2,{w:1.9,l:.8,h:1.5,state:'broken'})
+    ops.put('crawlWest','barricade',-12.1,49.9,{w:2.7,l:.6,h:.8,look:'rafters',state:'broken'})
+    ops.put('crawlEast','barricade',-9.2,49.9,{w:3,l:.6,h:.8,look:'rafters',state:'broken'})
+    ops.put('hatchFall','barricade',-11,46.2,{w:1.9,l:.8,h:1.5,look:'rafters',state:'broken'})
   },
   // Dusk takes most of the light. A lantern lights its owner better than it
   // lights anybody else.

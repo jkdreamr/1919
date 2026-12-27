@@ -856,7 +856,7 @@ function hud(dt){
   if(warning){
     const shooting=game.panic!==undefined && game.spotted
     $('danger').firstChild.textContent=game.pursuit>0?
-      (shooting?'Under fire · Run!':'Police searching'):game.ops?.plan?.watched??'Police watching'
+      (shooting?'Under fire · Run!':'Police searching'):game.ops?.watched??game.ops?.plan?.watched??'Police watching'
     const amount=game.pursuit>0?game.pursuit/4:game.suspicion
     $('danger').lastChild.style.transform='scaleX('+amount+')'
   }
@@ -1037,7 +1037,7 @@ function hud(dt){
       const pos=markerPosition.set(target.x,game.field.ground(target)+2.4,-target.d).project(view.camera)
       marker.style.left=clamp(50+pos.x*50,13,87)+'%'
       // Never across the line of help at the top.
-      marker.style.top=clamp(50-pos.y*50,hint?31:26,39)+'%'
+      marker.style.top=clamp(50-pos.y*50,hint?34:26,39)+'%'
       marker.dataset.label=label+' · '+Math.max(1,Math.round(distance(p,target)))+' m'
       // Close enough to look them in the face. Get out of the way.
       if(distance(p,target)<3.2 && Math.abs(angle)<.7) marker.hidden=true
@@ -1099,7 +1099,11 @@ function hud(dt){
     action=aim?'Release right mouse to duck':'Right mouse  ·  Aim over cover'
     if(!aim && game.exposedAtCover) action='Exposed  ·  Right mouse to peek'
   }
-  if(!action && !waiting && !game.reload && !p.jump && !p.slide && p.crouch<.1 && game.vaultLanding(p.yaw)) action='Space  ·  Vault'
+  if(!action && !waiting && !game.reload && !p.jump && !p.slide && p.crouch<.1){
+    // Nobody is told to climb away from the work in front of him.
+    const landing=game.vaultLanding(p.yaw),work=game.ops?.goal
+    if(landing && !(work && distance(p,work)<3.3 && distance(landing,work)>distance(p,work)-.6)) action='Space  ·  Vault'
+  }
   if(game.choosing) action='Send the courier\n[1]  Find Father        [2]  Tell Min-jae’s mother'
   $('action').classList.toggle('choice',!!game.choosing)
   const actionNode=$('action')

@@ -793,7 +793,7 @@ const lead={
     }
     // Only if there was nothing else to put right, and only if he has beans to leave.
     if(second(ops)==='medicine' && !facts.box){
-      if(by(ops,medic,6.6) && facts.brush===2) ops.chat('box',[D('저 약통. 덕재한테 필요한 거잖아.',outcome(ops).deokJae==='home'?'That medicine tin. That’s what Deok-jae needs.':'That medicine tin. That’s what our wounded need.'),J('베고 자는데요.','He’s using it as a pillow.')])
+      if(by(ops,medic,6.6) && facts.brush===2) ops.chat('box',[outcome(ops).deokJae==='home'?D('저 약통. 덕재한테 필요한 거잖아.','That medicine tin. That’s what Deok-jae needs.'):D('저 약통. 우리 부상자들 줘야지.','That medicine tin. That’s what our wounded need.'),J('베고 자는데요.','He’s using it as a pillow.')])
       if((facts.beans??0)>0 && ops.said('box') && ops.offer('swap',medic,'Swap his pillow for the bag of beans',{time:3.2,reach:2.1,front:.1,height:.8,hands:'lay',kneel:.2,cost:-3})){
         facts.box=1
         facts.beans=0
@@ -1220,7 +1220,7 @@ function still(ops,dt){
     1.8,
     ()=>{state.ears=1},
     1.3,
-    ...outcome(ops).manSu==='home'?[]:[[D('…덕재다. 만수 형 노래야.',outcome(ops).deokJae==='home'?'…That’s Deok-jae. He’s singing Man-su’s song.':'…That’s Man-su’s song. Somebody’s singing it.')],.6],
+    ...outcome(ops).manSu==='home'?[]:[[outcome(ops).deokJae==='home'?D('…덕재다. 만수 형 노래야.','…That’s Deok-jae. He’s singing Man-su’s song.'):D('…만수 형 노래야. 누가 부르네.','…That’s Man-su’s song. Somebody’s singing it.')],.6],
     ()=>{game.emit('low',ox.muzzle)},
     .7
   ])) {

@@ -506,6 +506,11 @@ export const builders={
     for(const y of [.72,.76,.5]) s.ball(.007,.007,.005,iron,at(.012*(y*50%2),y,.067))
     return {}
   },
+  // Burnt through at one end, and still as heavy as it was.
+  beam(s){
+    s.box(1.9,.15,.17,grainy(0x4a3a30,30),-.1,.075,0,0,0,.02).box(.44,.13,.15,grainy(0x211d1b,30),1.02,.09,.01,0,.06,.05)
+    return {}
+  },
   // Tools are modelled upright with the hand at the origin.
   hammer(s){
     s.rod([0,-.06,0],[0,.235,0],.0125,grainy(pale),.0115)
@@ -756,7 +761,7 @@ export const holds={
   jacket:{left:'open',right:'open',eye:[0,-.215,-.45],tilt:.4,leftAt:[-.185,.035,.09],rightAt:[.185,.035,.09],roll:.4},
   tool:{right:'grip',eye:[.17,-.24,-.42],inHand:[0,0,-.025],lie:[-.25,0,0],rightTurn:[0,0,-.12]},
   // Under the left arm, points first.
-  armful:{left:'grip',eye:[-.27,-.29,-.5],tilt:.16,leftAt:[.03,.05,.08],roll:.2},
+  armful:{left:'grip',eye:[-.3,-.33,-.5],tilt:.1,leftAt:[.025,.045,.1],roll:.2},
   load:{left:'grip',right:'grip',eye:[0,-.34,-.52],tilt:.2,leftAt:[-.225,.115,.08],rightAt:[.225,.115,.08],roll:.45}
 }
 export const holdOf=kind=>holds[kind]??(propKinds.includes(kind)?propMesh(kind).userData.tool?holds.tool:holds.load:null)

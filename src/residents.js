@@ -471,8 +471,9 @@ function streetLife(game,people){
 
 export function neighborhood(game,dt){
   const {field,p}=game
-  // Nobody hoes a field in the dark.
-  if(!field.districts || game.ops?.facts.night>.4 || game.ops?.facts.hour==='dawn') return []
+  // Nobody hoes a field in the dark, and after curfew nobody walks home.
+  const {night,hour}=game.ops?.facts??{}
+  if(!field.districts || night>.4 || hour==='night' || hour==='dawn') return []
   const i=Math.round(p.x/spacing),j=Math.round((p.d-32)/spacing)
   const local=[]
   for(let dx=-1;dx<=1;dx++) for(let dd=-1;dd<=1;dd++){

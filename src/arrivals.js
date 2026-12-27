@@ -17,10 +17,23 @@ const free=(game,spot,taken)=>game.field.open(spot.x,spot.d,.42) &&
   !taken.some(other=>distance(other,spot)<1) &&
   !game.people.some(a=>a.hp && !a.hidden && distance(a,spot)<1)
 
+// How far it is on foot, and not as the crow flies.
+function onFoot(field,from,to){
+  let at=from,sum=0
+  for(let i=0;i<60 && sum<200;i++){
+    const next=field.route(at,to),step=distance(at,next)
+    if(step<.1) return Infinity
+    sum+=step
+    if(next===to || distance(next,to)<1.5) return sum
+    at=next
+  }
+  return Infinity
+}
+
 // The closest hidden ground to where a group is wanted, with a way out of it.
 function hiddenNear(game,want,{min=13,max=44}){
   const {p,field}=game
-  let far
+  let far,detour
   for(let r=0;r<=max;r+=r<12?1.5:3){
     const count=r?Math.max(8,Math.min(20,Math.round(r*1.4))):1
     for(let i=0;i<count;i++){
@@ -30,13 +43,17 @@ function hiddenNear(game,want,{min=13,max=44}){
       if(range<min || !field.open(spot.x,spot.d,.5)) continue
       if(!inView(game,spot)){
         const way=field.route(spot,p)
-        if(way && distance(way,spot)>.1) return spot
+        if(way && distance(way,spot)>.1){
+          // Nobody sets out from the other side of a gorge if he can help it.
+          if(onFoot(field,spot,p)<range*2.2+12) return spot
+          detour??=spot
+        }
       }
       // With no wall or hill to use, come from as far off as the land allows.
       if(range>62 && (!far || range<distance(p,far))) far=spot
     }
   }
-  if(far) return far
+  if(detour || far) return detour ?? far
   // Open ground on every side. Take the farthest reach of it the player
   // has turned away from.
   let best,score=-1

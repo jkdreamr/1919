@@ -5,7 +5,7 @@ import * as THREE from 'three'
 
 async function load(){
   if(typeof document==='undefined') return null
-  const response=await fetch('/figures.bin?v=1')
+  const response=await fetch('/figures.bin?v=3')
   if(!response.ok) throw Error('Missing figures')
   const buffer=await response.arrayBuffer()
   const length=new DataView(buffer).getUint32(0,true)
@@ -57,7 +57,7 @@ let folds
 const foldsReady={value:false}
 export function foldTexture(){
   if(!folds && figures){
-    folds=new THREE.TextureLoader().load('/figures.webp?v=1',()=>{foldsReady.value=true})
+    folds=new THREE.TextureLoader().load('/figures.webp?v=3',()=>{foldsReady.value=true})
     folds.flipY=false
     folds.anisotropy=4
   }
@@ -132,6 +132,25 @@ function skinned(shader,uniforms){
 const normalStart=THREE.ShaderChunk.normal_fragment_begin.replace('vec3 normal = normalize( vNormal );','vec3 normal = folded( normalize( vNormal ) );')
 
 // whole: the mesh also carries head, hands, shoes and gear (src/afar.js).
+// The sun is 5. A lamp at arm's length is several times that, and the eye that
+// looks at the skin beside it narrows. The same limit as on the face.
+export const narrowed=`
+        float glare=besideLamp*max(0.,max(light.color.r,max(light.color.g,light.color.b))-5.);
+        light.color*=(5.+glare/(1.+glare*.2))/(5.+glare);
+`
+export const skinLight=`
+      #include <lights_physical_pars_fragment>
+      float besideLamp;
+      void shadeSkin(const in IncidentLight source, const in vec3 pos,
+        const in vec3 n, const in vec3 v, const in vec3 coatNormal,
+        const in PhysicalMaterial surface, inout ReflectedLight reflected){
+        IncidentLight light=source;
+        ${narrowed}
+        RE_Direct_Physical(light,pos,n,v,coatNormal,surface,reflected);
+      }
+      #undef RE_Direct
+      #define RE_Direct shadeSkin
+`
 function clothMaterial(source,uniforms,wound,whole){
   const material=new THREE.MeshStandardMaterial({roughness:.86,side:THREE.DoubleSide,shadowSide:THREE.BackSide,
     map:source.map,normalMap:source.normalMap})
@@ -198,7 +217,7 @@ function clothMaterial(source,uniforms,wound,whole){
         openSky=clamp((seen-.3)/.7,0.,1.);
         return normalize(turned*fold);
       }
-    `+shader.fragmentShader.replace('#include <map_fragment>',`
+    `+shader.fragmentShader.replace('#include <lights_physical_pars_fragment>',skinLight).replace('#include <map_fragment>',`
       float kind=floor(piece.w+.5);
       bool bare=kind==4.,hide=kind==5.;
       ${whole?`
@@ -208,6 +227,7 @@ function clothMaterial(source,uniforms,wound,whole){
         bare=kind==4. || face;
         hide=kind==5. || kind==6.;
       `:''}
+      besideLamp=float(bare);
       vec3 fibers=texture2D(map,vMapUv).rgb;
       vec3 broad=texture2D(map,vMapUv*.13+.31).rgb;
       diffuseColor.rgb=dyed;
@@ -224,7 +244,7 @@ function clothMaterial(source,uniforms,wound,whole){
         if(face && atlasReady){
           vec4 painted=texture2D(portraits,piece.xy,-.5);
           vec3 albedo=painted.rgb/vec3(.604,.37,.25);
-          diffuseColor.rgb=mix(locks*(.55+.5*albedo.g),dyed*albedo*vec3(1.1,1.02,.95),painted.a);
+          diffuseColor.rgb=mix(locks*(.55+.5*albedo.g),dyed/.9*albedo*vec3(1.1,1.02,.95),painted.a);
         }else if(eye){
           float ring=length(piece.xy-.5)/.066,soft=clamp(fwidth(ring),.05,1.);
           diffuseColor.rgb=mix(vec3(.4,.35,.31),vec3(.02,.012,.008),1.-smoothstep(1.-soft,1.+soft,ring));
@@ -260,9 +280,12 @@ function clothMaterial(source,uniforms,wound,whole){
       // Folds, armpits and the space between the legs see little sky. The
       // sun is shadowed by the real map, so it only loses the fine creases.
       if(bare) openSky=max(openSky,.86);
+      ${whole?'if(floor(piece.w+.5)==7.) openSky=1.; // as open as the near head':''}
       reflectedLight.indirectDiffuse*=.16+.84*openSky*openSky;
       reflectedLight.indirectSpecular*=openSky;
       reflectedLight.directDiffuse*=.62+.38*openSky;
+      // Cotton has no sheen. A low sun would put sparks along every pleat.
+      if(!bare && !hide) reflectedLight.directSpecular*=mix(.18,1.,damp)*openSky;
     `).replace('#include <opaque_fragment>',`
       if(!bare && !hide){
         // Loose fibres catch light along the edge of a sleeve.
@@ -313,8 +336,8 @@ export class Figure{
     body.add(this.mesh)
   }
   // The same clothes on many bodies: rows holds the joints of each.
-  many(rows){
-    const [source,wound,whole]=this.cut,uniforms={...this.uniforms,rows:{value:rows}}
+  many(rows,all){
+    const [source,wound,whole=all]=this.cut,uniforms={...this.uniforms,rows:{value:rows}}
     return [clothMaterial(source,uniforms,wound,whole),shadowMaterial(uniforms)]
   }
   level(value){

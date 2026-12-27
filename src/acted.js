@@ -7,6 +7,8 @@ import {figures,RIG} from './figure.js'
 const WIDE=RIG*12, HAND=9
 const STILLS=12, APART=.68, RAISE=5, STEPS=16, DEEP=3, CALM=4
 const TAU=Math.PI*2
+// Twelve stills at most: two of each of two levels, for standing, walking and ducking.
+const part=Array(12).fill(new Float32Array(WIDE)),share=Array(12).fill(0)
 const whole=new THREE.Matrix4(),spot=new THREE.Vector3()
 const palm=figures&&new THREE.Vector3(0,-.31,0).applyMatrix4(figures.unbind[HAND].clone().invert())
 
@@ -43,15 +45,20 @@ export class Acted{
         for(let i=-3;i<CALM*3;i++,time+=.17) act({carryingFlag,duck:deep/DEEP,fear:1},i>=0&&i%3===0)
     }
     this.rows=rows
+    this.wide=0
+  }
+  // Only a skirt or a long coat hangs on the last joints.
+  wears({joints,share}){
+    for(let i=0;i<share.array.length;i++) if(share.array[i]) this.wide=Math.max(this.wide,(joints.array[i]+1)*12)
   }
   // Mix the stills for one person into `out` at row `at`.
   write(out,at,{wave=0,walk=0,run=0,duck=0,cycle=0,flag=false},time){
     const begin=at*WIDE,first=flag?this.rows.length/2:0
-    out.fill(0,begin,begin+WIDE)
+    let used=0
     const add=(i,weight)=>{
       if(weight<.004) return
-      const row=this.rows[first+i]
-      for(let k=0;k<WIDE;k++) out[begin+k]+=row[k]*weight
+      part[used]=this.rows[first+i]
+      share[used++]=weight
     }
     const between=(offset,count,position,weight)=>{
       const i=Math.floor(position),t=position-i
@@ -76,6 +83,20 @@ export class Acted{
       between(offset+i*CALM,CALM,beat,crouch*(1-t))
       between(offset+(i+1)*CALM,CALM,beat,crouch*t)
     }
+    // Unrolled for the two usual cases: this is most of what a crowd costs.
+    const [a,b,c,d]=part,[p,q,r,s]=share,{wide}=this
+    if(used===2) for(let k=0,o=begin;k<wide;k+=4,o+=4){
+      out[o]=a[k]*p+b[k]*q
+      out[o+1]=a[k+1]*p+b[k+1]*q
+      out[o+2]=a[k+2]*p+b[k+2]*q
+      out[o+3]=a[k+3]*p+b[k+3]*q
+    }else if(used>3) for(let k=0,o=begin;k<wide;k+=4,o+=4){
+      out[o]=a[k]*p+b[k]*q+c[k]*r+d[k]*s
+      out[o+1]=a[k+1]*p+b[k+1]*q+c[k+1]*r+d[k+1]*s
+      out[o+2]=a[k+2]*p+b[k+2]*q+c[k+2]*r+d[k+2]*s
+      out[o+3]=a[k+3]*p+b[k+3]*q+c[k+3]*r+d[k+3]*s
+    }else for(let k=0;k<wide;k++) out[begin+k]=a[k]*p+(used>1?b[k]*q:0)+(used>2?c[k]*r:0)
+    for(let n=4;n<used;n++) for(let k=0;k<wide;k++) out[begin+k]+=part[n][k]*share[n]
   }
   // Where the hand with the flag ended up.
   static hand(out,at,target){

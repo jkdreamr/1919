@@ -280,6 +280,24 @@ Object.assign(scenes,{
     return {people:runs,cameras:[[x,d-3,1.6,x,d+1,.6],[x-1,d-1.4,1.2,x-1,d+.8,.5],[x+1.4,d-1.2,1.2,x+1.4,d+.8,.5]],times:[1.2,3.4],
       tick(dt){runs.forEach((a,i)=>walk(a,-.4,-[3.6,3.2,3.4][i]*.35,dt))}}
   }},
+  // Shot two, eight and twenty seconds ago.
+  pools:{width:1280,height:720,async setup({game,view}){
+    const {add}=await company(game)
+    const {x,d}=at
+    const laid=[['enemy',3,-1.9,-1,2],['man',5231,0,0,8],['ally',12,1.9,0,20]].map(([role,seed,s,side,age])=>({a:add(role,s,1.2,Math.PI*.8,{side,seed,hp:0,down:1,marked:true}),age}))
+    let shed
+    const round=v=>+v.toFixed(2)
+    return {report:()=>view.marks.map(m=>({x:round(m.x-x),d:round(m.d-d),age:round(m.age),waits:!!m.fallen,down:laid.map(({a})=>view.actors.get(a)?.down)})),
+      people:[],cameras:[[x-1.2,d-.3,1.6,x-1,d+2,.1],[x+1.2,d-.3,1.6,x+1,d+2,.1],[x,d+2.2,2.6,x,d+2.5,0]],times:[2.5],
+      tick(){
+        if(shed) return
+        shed=true
+        for(const {a,age} of laid){
+          view.stain(a,1.18,undefined,a,true)
+          view.marks.at(-1).age=age
+        }
+      }}
+  }},
   // The same people drawn close and from afar, side by side, and in a crowd
   // at the distances where the lighter body takes over.
   distance:{width:1280,height:720,async setup({game,view}){

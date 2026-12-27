@@ -13,6 +13,7 @@ import {bring,closest,gone,line,look,near,put,send,speaking,stand} from './scene
 //   notice / pig               Grandmother heard the notice, or that there will be roast pig
 //   letterTrue / letterSoft    what Mi-ja was told about her son's last page
 //   laundry / eunjiCarried     who had the handbill when they were searched
+//   riceMother / riceSister / riceOwn  who had his supper
 //   tucked / motherKnows       whether Min-jae's mother saw the paper in his jacket
 //   cleanPrint                 no blots at the press
 //   pressSeen                  the officer saw enough to put the printer's name down
@@ -52,6 +53,8 @@ const right=Math.PI/2,sheets=14
 const mark=letter=>letters.find(at=>at.letter===letter)
 
 function family(ops,{abed=false}={}){
+  // A hat stays by the door.
+  ops.who('father').bare=true
   put(ops,'father',-2.45,.72,right,{seated:true})
   put(ops,'mother',-1.75,1.99,2.6,{seated:true})
   put(ops,'sister',.52,1.32,-1.6,{seated:true})
@@ -69,6 +72,14 @@ function chase(ops,name,at,pace){
   a.next=ops.clock+.3
   send(ops,name,[[at.x,at.d]],pace)
 }
+// Whose face is he looking at, and does he look at the fence? How far the
+// middle of the view is from a point, in radians.
+const off=(p,at,height)=>{
+  const range=distance(p,at),yaw=bearing(p,at),pitch=Math.atan2(height-p.y,range)
+  return Math.acos(clamp(Math.cos(pitch)*Math.cos(p.pitch)*Math.cos(yaw-p.yaw)+Math.sin(pitch)*Math.sin(p.pitch),-1,1))
+}
+// Along the fence and back, on the road side of it.
+const inspect=[[-2.15,18.9],[-2.2,17.7],[-1.7,19.2],[-2.2,18.2]]
 const lost=facts=>(facts.drops??[]).filter(drop=>!drop.got).length
 
 // Somebody at the roadside would like to know what it says. He can walk on.
@@ -104,6 +115,13 @@ function aside(ops,dt){
   }
 }
 
+// Nobody knows yet what this knot is for.
+const knots=[
+  J('왜 꼭 제 쪽이에요?','Why toward me?'),
+  D('그래야 푸는 것도 네 손이지.','So that you’re the one who can undo it.'),
+  E('저도 할 줄 알아요. 세 번 감으면 더 세요!','I can do it too. Three times is stronger!'),
+  D('세 번 감으면 아무도 못 푼다. 너도.','Three times and nobody gets it open. You either.')
+]
 const beats={
   // Five stakes out, one to go, and the man they belong to has looked round.
   stakes:{
@@ -184,6 +202,8 @@ const beats={
       }
       const father=ops.who('father')
       if(near(ops,father,18)) look(ops,'father',p,dt)
+      // Somebody that angry isn't quiet about it.
+      if(!facts.tangled && !game.queue.length) for(const [i,x] of [33,18].entries()) if(p.x<x) ops.once('shout'+i,[i?V('子供だと思うな！ 捕まえろ！','Never mind that they’re children! Catch them!'):V('待て！ 泥棒！','Stop! Thieves!')])
       const next=left.find(drop=>near(ops,drop,11) && drop.x<p.x+2.5)
       ops.aim(next??(p.x>22?point(20.6,28.1):p.x>14.4?point(14,28.1):p.x>3.5?point(3.4,20.4):father),
         next?'Stake':p.x>14.4?'Lane':p.x>3.5?'Fence':'Father','Run! Get the stakes home',
@@ -215,11 +235,11 @@ const beats={
       game.held=ops.who('sister').holding=facts.hid?null:'armful'
       facts.time.hunt=0
       delete facts.said.birds
-      Object.assign(facts,{coming:0,kick:0})
+      Object.assign(facts,{coming:0,kick:0,sweat:0,told:0,leg:-1})
       if(surveyor.d<26.5 && surveyor.x<12) put(ops,'surveyor',14,28.1,-right),put(ops,'taesik',15.2,28.4,-right)
     },
     update(ops,dt){
-      const {facts,game}=ops,{surveyor,taesik,father}=game.tags
+      const {facts,game,p}=ops,{surveyor,taesik,father}=game.tags
       const time=ops.elapsed('hunt',dt),busy=facts.knot<3
       // He has lost sight of them. He takes the long way round, out of breath.
       if(!facts.coming){
@@ -253,7 +273,14 @@ const beats={
             if(facts.knot===2) ops.talk([D('이제 네 쪽으로. 물러서면서.','Now toward you. Step back with it.')],true)
           }
         }
-      }else ops.aim(null,'','Keep a straight face','')
+      }else if(!here){
+        ops.aim(null,'','Keep a straight face',facts.coming?'Here he comes':'')
+        // There is time to ask, if the rope is tight before he is here.
+        if(!facts.asked && !game.queue.length){
+          facts.asked=1
+          ops.talk(knots)
+        }
+      }
       if(!here) return false
       for(const name of ['surveyor','taesik']) if(!facts.kick) look(ops,name,father,dt)
       for(const name of ['father','sister']) look(ops,name,surveyor,dt)
@@ -263,11 +290,30 @@ const beats={
         T('말뚝 여섯 개가 어디 갔냐고 하십니다.','He wants to know where his six stakes went.'),
         D('글쎄다. 까치가 집 지을 때라.','Hard to say. Magpies, maybe. They’re building nests.'),
         T('… カササギだそうです。','…Magpies, he says.'),
-        V('カササギ？','Magpies?'),
         E('큰 까치요.','Big ones.')
       ],true)
       if(!facts.kick){
-        if(speaking(ops,'Surveyor','Tae-sik','Eun-ji')) return false
+        // Whoever lies with his mouth shut lies with his eyes. The surveyor
+        // walks along the fence and watches what the boy is looking at.
+        if(!busy && !facts.told){
+          const fence=Math.min(...stakeRow.map(at=>off(p,at,.75))),face=off(p,surveyor,1.55)
+          const down=fence<face && fence<.3
+          facts.sweat=clamp((facts.sweat??0)+dt*(down?.62:face<.34?-.3:.2),0,1)
+          ops.watched='He’s watching your eyes'
+          game.suspicion=facts.sweat>.1?facts.sweat:0
+          ops.aim(surveyor,'Surveyor','Keep a straight face',down?'He’s looking where you’re looking':'Look at him. Don’t look at the stakes')
+          if(!surveyor.path?.length && ops.elapsed('stroll',dt)>1.1){
+            facts.time.stroll=0
+            facts.leg=(facts.leg??-1)+1
+            send(ops,'surveyor',[inspect[facts.leg%inspect.length]],.9)
+          }
+          if(facts.sweat>=1){
+            facts.told=1
+            surveyor.path=null
+            game.emit('grasp',surveyor)
+          }
+        }
+        if(!facts.told && speaking(ops,'Surveyor','Tae-sik','Eun-ji','Dae-hyun')) return false
         facts.kick=1
         send(ops,'surveyor',[[-2.35,18.5]],1.6)
         return false
@@ -278,10 +324,10 @@ const beats={
       if(ops.elapsed('boot',dt)<.55) return false
       game.emit('impact-wood',gap)
       if(busy) facts.fell=1
-      const named=busy || facts.seen
+      const named=busy || facts.seen || facts.told
       game.deeds.add(named?'named':'magpies')
       ops.talk(named?[
-        busy?V('これは何だ。','And what is this?'):V('この子だ。','It was this one.'),
+        busy || facts.told?V('これは何だ。','And what is this?'):V('この子だ。','It was this one.'),
         T('… 이름을 적으랍니다.','…He says to write down your name.'),
         D('네가 내 이름을 몰라 묻냐.','You know my name, Tae-sik.')
       ]:[
@@ -293,6 +339,7 @@ const beats={
     },
     leave(ops){
       Object.assign(ops.facts,{knot:3,hid:2,coming:0})
+      ops.watched=null
       ops.game.held=ops.who('sister').holding=null
       send(ops,'surveyor',[[1.3,28],[1.2,64],[2,97],[17,98]],2.1)
       send(ops,'taesik',[[.5,27],[.45,58.2]],2)
@@ -352,7 +399,7 @@ const beats={
         }
         const time=ops.elapsed(id,dt),there=distance(p,spot)<1.7
         look(ops,'sister',spot,dt)
-        ops.aim(null,'','Run to the letter she calls','“'+words[1].slice(0,-1)+'”')
+        ops.aim(null,'','Run to the letter she calls',call+'   ·   “'+words[1].slice(0,-1)+'”')
         if(time<limit && !there) return false
         facts.calling=0
         facts.round++
@@ -399,10 +446,9 @@ const beats={
           M('거기 누가 있소?','Is somebody back there?'),
           M('… 아무도 없구려.','…Nobody, I see.'),
           ...left.length?[M('헌데 ‘아무도’가 글자를 덜 지웠소.','And yet Nobody forgot to rub this one out.')]:[],
-          Ma('떡 있어요?','There’s rice cake?'),
-          M('… 바람이 배가 고픈 모양이오.','…The wind sounds hungry.'),
           M('앞마당에 순사가 와 있소. 바람도 살살 부는 게 좋겠소.','There’s a policeman out in front. The wind had better blow quietly.'),
-          M('내 점심을 두고 가겠소. 바람이 먹겠지.','I’ll leave my lunch here. For the wind.')
+          M('내 점심을 두고 가겠소. 바람이 먹겠지.','I’ll leave my lunch here. For the wind.'),
+          Ma('떡 있어요?','There’s rice cake?')
         ],true)
       }
       if(facts.class===4){
@@ -615,6 +661,11 @@ const beats={
       ops.aim(null,'','Teach Mi-ja to write her name','')
       if(!ops.lesson && game.queue.length>1) return false
       ops.lesson=1
+      // She asks while he has his hands full, and he says yes the way one does.
+      if(!game.queue.length) ops.once('promise',[
+        E('오빠, 내일 꼭 깨워 줘. 나도 갈래.','Wake me tomorrow, please. I want to go too.'),
+        J('알았어, 한 선생님.','Yes, Teacher Han.')
+      ])
       if(!ops.write('미자  ·  Mi-ja',strokes,'Write Mi-ja’s name with Eun-ji')) return false
       return true
     },
@@ -1034,16 +1085,18 @@ const beats={
       send(ops,'taesik',[[1.2,8],[1.9,-24]],1.6)
     }
   },
-  // Four people, three bowls.
+  // Four people, three bowls, and nobody says so. His own is the only one he
+  // can do anything about.
   supper:{
-    from:[.25,-.2,-.75,-.3],hour:'night',
+    from:[.25,-.2,-1.24,-.3],hour:'night',
     resume(ops){
       family(ops)
       ops.game.held=ops.facts.ate?null:'rice'
+      ops.counted=false
       for(const a of ops.every('curfew')) Object.assign(a,{hidden:true,hp:0,down:1,calm:false})
     },
     enter(ops){
-      Object.assign(ops.facts,{lamp:2,ate:0,washed:0})
+      Object.assign(ops.facts,{lamp:2,ate:0})
       ops.talk([
         S('웬 먹이야? 손에.','Where’s that ink from? On your hands.'),
         J('은지 글씨 봐 주다가요.','I was helping Eun-ji with her letters.'),
@@ -1055,41 +1108,54 @@ const beats={
       ])
     },
     update(ops,dt){
-      const {facts,game}=ops,{mother}=game.tags
+      const {facts,game,p}=ops,{mother,sister}=game.tags
       if(!facts.ate){
-        ops.aim(mother,'Mother','Eat supper with your family','')
-        if(game.queue.length>2 || !ops.offer('share',mother,'Give her your bowl',{reach:2.9,height:.6,front:.6})) return false
-        facts.ate=1
+        ops.aim(null,'','Give your rice away, or eat it','Three bowls for four people')
+        if(game.queue.length>2) return false
+        const own={hp:1,...point(p.x+.7*Math.sin(p.yaw),p.d+.7*Math.cos(p.yaw))}
+        const who=ops.offer('riceMother',mother,'Give it to Mother',{reach:3.4,height:.6,front:.93})?'mother':
+          ops.offer('riceSister',sister,'Give it to Eun-ji',{reach:3.4,height:.6,front:.93})?'sister':
+          ops.offer('riceOwn',own,'Eat it yourself',{height:.8,cost:9})?'own':null
+        if(!who) return false
+        facts.ate=who
+        game.deeds.add({mother:'riceMother',sister:'riceSister',own:'riceOwn'}[who])
         game.held=null
         game.emit('ceramic',table)
         ops.talk([
-          J('그럼 저랑 나눠 먹어요.','Then share mine, Mother.'),
-          S('… 한 숟갈만이다.','…One spoonful. No more.'),
+          ...{
+            mother:[
+              J('그럼 저랑 나눠 먹어요.','Then share mine, Mother.'),
+              S('… 한 숟갈만이다.','…One spoonful. No more.')
+            ],
+            sister:[
+              E('오빠는 안 먹어?','Aren’t you having any?'),
+              J('선생님 먼저.','Teachers first.'),
+              E('… 어머니, 저 배불러요.','…Mother, I’m full.'),
+              S('이 집엔 배부른 사람만 사네.','Nobody in this house is ever hungry.')
+            ],
+            own:[
+              D('그래, 먹어 둬라. 내일 많이 걸을 텐데.','Good. Eat up. You’ll be doing a lot of walking tomorrow.'),
+              J('… 내일요?','…Tomorrow?'),
+              D('여보, 이것 좀 먹어. 난 배불러.','Have mine, dear. I’m full.'),
+              S('당신까지 왜 이래요.','Oh, not you too.')
+            ]
+          }[who],
           E('설거지는 오빠.','Jun-seo’s doing the dishes.'),
           J('나라 찾으면 한댔지.','I said when we get the country back.'),
-          E('그럼 연습해야지.','Then you’d better practice.')
+          E('그럼 적어 놔야지. 하나!','Then I’m writing it down. That’s one!'),
+          E('해 뜨기 전에 깨워. 뜬 다음 말고.','Wake me before the sun’s up. Not after.')
         ],true)
-        ops.save()
-      }
-      if(!facts.washed){
-        ops.aim(basin,'Dishes','Wash a bowl','')
-        if(!ops.offer('wash',basin,'Wash the bowl',{time:1.3,height:.5,hands:'aid'})) return false
-        facts.washed=1
-        game.emit('ceramic',basin)
-        ops.talk([
-          S('놔둬. 나머지는 내가 할게.','Leave it. I’ll do the rest.'),
-          E('한 개! 적어 놔야지.','One! I’m writing that down.'),
-          E('깨우는 거 안 잊었지?','You didn’t forget about waking me?'),
-          J('안 잊었어.','I didn’t forget.'),
-          E('해 뜨기 전이야. 뜬 다음 말고.','Before the sun’s up. Not after.')
-        ],true)
-        send(ops,'sister',[[1.5,2.3],[1.05,3]],1.6,{seated:false})
         ops.save()
       }
       ops.aim(null,'','Say good night','')
-      if(distance(ops.who('sister'),point(1.05,3))<.5) facts.tally=1
-      look(ops,'sister',ops.p,dt)
-      return !game.queue.length
+      // One chalk mark by the door for every wash he owes.
+      if(!facts.tally && !ops.counted && game.queue.length<3){
+        ops.counted=true
+        send(ops,'sister',[[1.5,2.3],[1.05,3]],1.8,{seated:false})
+      }
+      if(!facts.tally && distance(sister,point(1.05,3))<.5) facts.tally=1,game.emit('chalk',sister)
+      look(ops,'sister',facts.tally?p:point(1.05,3.4),dt)
+      return !game.queue.length && !!facts.tally
     },
     leave(ops){ops.game.held=null}
   },
@@ -1189,20 +1255,14 @@ export const village={
     Officer:ops=>ops.who(ops.game.past('letter')?'guard':'post')
   },
   lines:{
-    fence:()=>[
+    fence:({facts})=>[
       D('태식아. 너희 밭에도 까치가 있었으면 좋았을걸.','Tae-sik. I wish your family’s field had had some magpies.'),
-      J('왜 꼭 제 쪽이에요?','Why toward me?'),
-      D('그래야 푸는 것도 네 손이지.','So that you’re the one who can undo it.'),
-      E('저도 할 줄 알아요. 세 번 감으면 더 세요!','I can do it too. Three times is stronger!'),
-      D('세 번 감으면 아무도 못 푼다. 너도.','Three times and nobody gets it open. You either.')
+      ...facts.asked?[]:knots
     ],
     // Whoever carried it, she can read.
     letter:({facts})=>[
       Mi('겨우 두 글자야? 이걸 평생 무서워했네.','Only two letters? I’ve been afraid of that my whole life.'),
       facts.given?E('여기. 읽어 봤어.','Here. I read it.'):E('그거 빨래 아니지.','That wasn’t laundry.'),
-      E('오빠, 내일 꼭 깨워 줘. 나도 갈래.','Wake me tomorrow, please. I want to go too.'),
-      J('알았어, 한 선생님.','Yes, Teacher Han.'),
-      E('분필은 반으로 쪼개면 두 개잖아. 하나는 오빠 거.','Break it in half and there are two. One’s yours.'),
       E('안 깨우면 분필 반쪽 안 줘.','If you don’t wake me, you don’t get your half of the chalk.')
     ],
     mend:()=>[

@@ -107,7 +107,7 @@ Object.assign(builders,{
     return {}
   },
   stake(s,{number=0}){
-    s.box(.062,.86,.062,(x,y,z)=>y>.4?0xd9c08d:sin(x*90+y*7)>.5?0xa67f51:0xb78f5e,0,.33,0)
+    s.box(.062,.86,.062,(x,y,z)=>y>.4?0xc4a673:sin(x*90+y*7)>.5?0x8f6d45:0xa07c50,0,.33,0)
     s.rod([0,-.1,0],[0,-.28,0],.03,pale,.004,4)
     const face=mark(64,64,.052,.052,ctx=>strokes(ctx,numbers[number],8,8,48,6),'#a3261c')
     face.position.set(0,.66,.0325)
@@ -116,7 +116,7 @@ Object.assign(builders,{
   // As many of them as go under one arm.
   armful(s){
     for(const [i,[x,y,turn]] of [[0,0,.03],[.066,.014,-.045],[.03,.066,.07]].entries())
-      s.box(.056,.056,.86,(u,v,z)=>z<-.33?0xd9c08d:sin(z*17+i)>.4?0xa67f51:0xb78f5e,x,y,-.12+i*.05,0,turn)
+      s.box(.044,.044,.8,(u,v,z)=>z<-.3?0xb89a6a:sin(z*17+i)>.4?0x7d5f3c:0x8c6b45,x*.8,y*.8,-.08+i*.05,0,turn)
     return {grip:[.03,.03,0]}
   },
   // Three legs and a brass telescope.
@@ -154,8 +154,8 @@ Object.assign(builders,{
     if(big){
       const lime=mark(512,512,3.1,3.1,ctx=>{
         for(let i=0;i<5;i++){
-          ctx.globalAlpha=.34
-          strokes(ctx,jamo[text],70+i*2.6*(i%2?1:-1),64+i*2,372,30-i*3)
+          ctx.globalAlpha=.42
+          strokes(ctx,jamo[text],70+i*2.6*(i%2?1:-1),64+i*2,372,50-i*4)
         }
         ctx.globalCompositeOperation='destination-out'
         for(let i=0;i<900;i++){

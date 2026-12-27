@@ -189,7 +189,7 @@ const hanging=[
     ops.game.emit('cloth')
     return true
   },
-  lines('who',D('그건 무슨 매듭이야?','What sort of knot is that?'),J('우리 집 매듭.','My family’s.'),D('풀 땐 어떻게 풀어?','How do you undo it?'),J('…안 물어봤어.','…I never asked.')),
+  lines('who',D('그건 무슨 매듭이야?','What sort of knot is that?'),J('우리 집 매듭.','My family’s.'),D('풀 땐 어떻게 풀어?','How do you undo it?'),J('묶은 사람이 풀어.','Whoever tied it undoes it.')),
   hush('knot',1),
   (ops,dt)=>{
     if(ops.once('short')) ops.game.emit('namilShort',point(-70,60))

@@ -29,7 +29,7 @@ const vertices=(objects,id)=>objects.entries.get(id).rig.meshes.map(mesh=>[...me
 const specs=[
   {kind:'cart',w:2.6,l:1.3,top:1.24},{kind:'cart',w:1.3,l:2.6,top:1.24},{kind:'gate',w:2.4,l:.2,top:2.05},
   {kind:'fence',w:4,l:.12,h:1.6,top:1.6},{kind:'wall',w:3,l:.5,top:1.05},{kind:'wall',look:'yard',w:3,l:.34,h:1.45,top:1.45},
-  {kind:'jar',w:.6,l:.6,top:.82},{kind:'barricade',w:4,l:.9,top:1.55},
+  {kind:'jar',w:.6,l:.6,top:.82},{kind:'barricade',w:4,l:.9,top:1.55},{kind:'barricade',look:'boards',w:1.7,l:.26,h:2.1,top:2.1},
   {kind:'table',w:1.3,l:.7,top:.76}
 ]
 for(const [i,{top,...spec}] of specs.entries()){
