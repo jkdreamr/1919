@@ -1,6 +1,6 @@
 import {distance,point} from './field.js'
 import {Hens} from './hens.js'
-import {S,D,J,N,M,K,fire,west,ahead,face,hush,lines,near,put,saved,says,stage,steps} from './companyLife.js'
+import {S,D,J,N,M,K,fire,west,ahead,face,hush,lines,near,put,says,stage,steps} from './companyLife.js'
 
 // New Year with the company: a notice to print, with one letter standing on
 // its head, and three villages' worth of presents, of which three can run.

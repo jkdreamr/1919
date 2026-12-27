@@ -70,7 +70,7 @@ const ride=[
     ops.save()
     return true
   },
-  lines('rice',M('짚 밑에 쌀이 한 자루 있다. 조선 마을에서 독립군한테 보내는 거다.','There’s a sack of rice under the straw. The Korean villages send it to our fighters.')),
+  lines('rice',M('이 쌀은 조선 마을들이 독립군한테 보내는 거다.','This rice comes from the Korean villages. It’s for our fighters.')),
   hush('road',2),
   lines('gun',
     K('총만 받으면 저도 독립군이에요.','Once they give me a rifle, I’ll be a fighter too.'),

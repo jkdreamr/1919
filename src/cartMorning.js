@@ -1,5 +1,5 @@
-import {distance,point} from './field.js'
-import {S,D,J,N,M,K,fire,west,east,north,south,ahead,hush,lines,near,put,stage,steps} from './companyLife.js'
+import {point} from './field.js'
+import {S,D,J,M,K,fire,west,north,ahead,hush,lines,near,put,stage,steps} from './companyLife.js'
 
 // It is his turn to make breakfast. There are more mouths than yesterday and
 // a handful of rice, so two of them take the cart out for more.

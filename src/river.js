@@ -1,8 +1,8 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {read} from './rhythm.js'
 import {setPage} from './book.js'
-import {ahead,by,cueOf,play} from './cues.js'
-import {along,cartAt,covered,edge,farm,hole,meet,onIce,passed,reedbed,shore,thin,way} from './riverPlaces.js'
+import {ahead,by,play} from './cues.js'
+import {along,cartAt,farm,hole,meet,onIce,passed,reedbed,shore,thin,way} from './riverPlaces.js'
 
 // The winter after Ashes. Mi-ja sent him to somebody who takes people over a
 // river, past soldiers with a lantern. On the ice people say as little as they
@@ -276,8 +276,7 @@ const pay={
       [N('…국밥집 아주머니는 우리 어머니야. 잘 계셔?','…The woman at the soup stall is my mother. Is she well?'),J('네. 버선을 보내려고 하셨는데, 제가 안 받았어요.','Yes. She wanted to send socks. I didn’t take them.')],
       1.4,
       [N('…그걸 왜 안 받아.','…Why wouldn’t you take them.'),J('누구 건지 말씀을 안 하셔서요.','She wouldn’t say who they were for.')],
-      2,
-      [N('…가자.','…Let’s go.')]
+      2
     ])
   },
   skip(ops){if(has(ops,'socks')) ops.facts.given=2}
@@ -619,7 +618,7 @@ const fallen={
       2.6,
       [D('할아버지, 문…','Your door, sir…'),O('괜찮다. 네가 나왔잖니.','Never mind the door. You got out.')]
     ]:[
-      [N('안 풀렸네, 이 매듭.','It never slipped, that knot.'),J('아버지 매듭이에요.','It’s my father’s knot.')]
+      [N('안 풀렸네, 이 매듭.','It never slipped, that knot.')]
     ])
   },
   leave(ops){

@@ -1,7 +1,7 @@
 import {bearing,distance,point} from './field.js'
 import {arrive} from './arrivals.js'
 import {look} from './sentries.js'
-import {S,D,J,N,ahead,face,hush,lines,near,put,saved,says,stage,steps,south} from './companyLife.js'
+import {S,D,J,N,ahead,face,hush,lines,near,put,saved,says,steps} from './companyLife.js'
 
 // Nam-il is overdue. He is found by his footprints and by a whistle with a
 // piece missing. The old man who hid him has to be got away from four
@@ -165,7 +165,7 @@ const whistle=(ops,dt)=>{
 }
 const fetch=[
   ops=>{
-    if(!ops.tell('split',[N('길게 한 번 불면 저놈들이 다 그쪽을 봐. 불고, 거기 있지 마.','Whistle one long note, and they’ll all look that way. Then don’t be there.'),
+    if(!ops.tell('split',[N('길게 한 번 불면 저놈들이 다 그쪽을 봐. 불고 바로 옮겨.','One long whistle, and they’ll all look that way. Then move.'),
       S('동욱이, 남일이를 업고 저 노인 집으로 가게. 노인은 우리가 데려가겠네.','Dong-wook, carry Nam-il to the old man’s house. We’ll bring the old man.')]) && ops.game.queue.length>1) return false
     for(const [key,path,pace] of [['lee',[[-52,-55.5],[-64,-60],[-80,-54],[-86.4,-38],[-86.5,-29],[-87.6,-24]],2.1],['namil',[[-51,-54.6],[-63,-59.2],[-79,-53.4],[-86,-37],[-86.2,-28],[-88.2,-17.6]],2.1]]){
       Object.assign(ops.who(key),{side:0,still:null,seated:false})

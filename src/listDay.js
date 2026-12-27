@@ -1,7 +1,7 @@
 import {bearing,distance,point} from './field.js'
 import {arrive} from './arrivals.js'
 import {look} from './sentries.js'
-import {S,D,J,ahead,hush,lines,names as strokes,near,put,says,stage,steps,east,north,south,west} from './companyLife.js'
+import {S,D,J,ahead,hush,lines,names as strokes,near,put,says,stage,steps,north,south,west} from './companyLife.js'
 import {homes} from './willow.js'
 import {teacher} from './whistle.js'
 

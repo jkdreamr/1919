@@ -1,6 +1,6 @@
 import {distance,point} from './field.js'
 import {arrive} from './arrivals.js'
-import {S,D,J,M,ahead,near,put,says,south} from './companyLife.js'
+import {S,D,J,M,ahead,says,south} from './companyLife.js'
 import {carry,shoulder,unload} from './willowCast.js'
 
 // The families leave through the trees without a sound. The cart can't, so
