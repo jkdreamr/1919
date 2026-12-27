@@ -36,12 +36,13 @@ export function villagers(ops){
   ops.cast('birth','woman',-8,-79.2,{side:0,name:'Mal-sun',seed:1511,hidden:true,speed:1.2,pose:'cradle'})
   for(const [id,house,role,seed] of flock) ops.cast(id,role,across[house].behind.x+(seed%3)*.7,across[house].behind.d-(seed%2),{side:0,seed,hidden:true,speed:2.6})
 }
+// hollowArt.js draws these. The simulation only wants to know what is shut.
 export function villageThings(ops){
   for(const [id,at] of [['granDoor',hollow.granDoor],['potDoor',hollow.potDoor],['wedDoor',hollow.wedDoor],['dolDoor',hollow.dolDoor],['birthDoor',hollow.birthDoor]])
-    ops.put(id,'gate',at.x,at.d,{w:.3,l:1.7,look:'paper'})
-  ops.put('farmDoor','gate',hollow.farmDoor.x,hollow.farmDoor.d,{w:.3,l:1.7,look:'paper',state:'open'})
+    ops.put(id,'gate',at.x,at.d,{w:.3,l:1.7,look:'hollow'})
+  ops.put('farmDoor','gate',hollow.farmDoor.x,hollow.farmDoor.d,{w:.3,l:1.7,look:'hollow',state:'open'})
   // Two posts and a straw rope. Nobody would dream of stepping over it.
-  ops.put('strawRope','gate',hollow.rope.x,hollow.rope.d,{w:.3,l:2.8,look:'straw'})
+  ops.put('strawRope','gate',hollow.rope.x,hollow.rope.d,{w:.3,l:2.8,look:'hollow'})
 }
 
 // ---- The ridge -------------------------------------------------------------

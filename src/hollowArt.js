@@ -6,7 +6,7 @@ import {hollow,lamps} from './hollowPlace.js'
 import {doli} from './lesson.js'
 import {lanternPost} from './nightMove.js'
 import {build} from './propArt.js'
-import {propMesh} from './props.js'
+import {flicker,propMesh} from './props.js'
 
 // Everything in Spring Hollow that moves or changes: the paper doors, the
 // string from a toe to a window, a rope of straw across a gate, a door with a
@@ -89,7 +89,7 @@ function lashParts(){
   return out
 }
 const clockParts=()=>[[0,.24,0,.29,.5,.15,0x6a4128],[0,.51,0,.34,.05,.19,0x57341f],[0,.56,0,.2,.06,.12,0x6a4128],[0,0,0,.33,.05,.18,0x57341f],
-  [0,.33,.08,.2,.2,.012,0xe4d9bd],[.018,.35,.09,.012,.075,.008,0x211b17,0,0,-.5],[-.032,.34,.09,.075,.012,.008,0x211b17,0,0,-.4],[0,.12,.08,.13,.13,.01,0x2c211a]]
+  [.018,.35,.09,.012,.075,.008,0x211b17,0,0,-.5],[-.032,.34,.09,.075,.012,.008,0x211b17,0,0,-.4],[0,.12,.08,.13,.13,.01,0x2c211a]]
 const babyParts=()=>[[0,0,0,.17,.15,.36,0xcabfa8],[.02,.075,0,.12,.03,.35,0xb9ad94],[0,.01,.2,.13,.13,.1,0xd8cdb6]]
 const shoeParts=()=>[0,1].flatMap(k=>[[k*.13,.018,0,.085,.022,.25,straw],[k*.13,.045,.075,.08,.035,.08,0x93794a],[k*.13-.04,.05,-.02,.012,.035,.16,straw],[k*.13+.04,.05,-.02,.012,.035,.16,straw]])
 
@@ -120,11 +120,17 @@ export class HollowArt{
     this.baby.add(face)
     this.clockBox=this.mesh(clockParts())
     this.clockBox.scale.setScalar(.84)
+    for(const [r,z,color] of [[.108,.079,0x9a7a3c],[.096,.082,0xcfc3a4]]){
+      const dial=new T.Mesh(new T.CircleGeometry(r,28),new T.MeshLambertMaterial({color}))
+      dial.position.set(0,.33,z)
+      this.clockBox.add(dial)
+    }
     this.jar=propMesh({kind:'jar'})
     this.hole=new T.Mesh(new T.CircleGeometry(.36,22).rotateX(-PI/2),new T.MeshLambertMaterial({color:0x1d1611}))
     this.heap=this.mesh([[.55,.05,.3,.6,.16,.5,0x5d4632,.4],[.62,.12,.2,.35,.12,.3,0x6a5039,1],[-.5,.04,.34,.4,.12,.4,0x5d4632,.8]],hollow.jar)
     this.hole.position.set(hollow.jar.x,.02,-hollow.jar.d)
     this.pot=propMesh({kind:'cauldron'})
+    flicker(this.pot,0,false)
     this.egg=new T.Mesh(new T.SphereGeometry(.028,12,9).scale(.8,1,.8),new T.MeshLambertMaterial({color:0xd9bf9c}))
     this.root.add(this.jar,this.hole,this.pot,this.egg)
     for(const [i,[x,d]] of [[4.62,-121.6],[4.66,-108.4],[4.55,-97.3],[4.6,-97.95],[5.05,-86.5],[4.85,-74.3],[-5.5,-79.3]].entries())
@@ -238,7 +244,7 @@ export class HollowArt{
     this.far.add(this.hill,this.lights)
     this.scene.add(this.far)
     // The sky over a village that is burning.
-    this.sky=this.art.glow(0,7,-92,64,0xff6a24,0)
+    this.sky=this.art.glow(0,5,-92,50,0xff5a18,0)
     this.sky.renderOrder=-7
   }
   // The lamp in here that is nearest to him, for the one light there is to lend.
@@ -374,7 +380,7 @@ export class HollowArt{
     // Eleven roofs, one after another.
     const roofs=this.field.hollow?.fires??[]
     roofs.forEach((source,i)=>{source.lit=!facts.dawn && burn*roofs.length*1.15>i+.4})
-    this.sky.material.opacity=facts.dawn?0:.5*min(1,burn*1.3)*(still?1:.94+.04*sin(game.clock*3.1)+.03*sin(game.clock*7.7))
+    this.sky.material.opacity=facts.dawn?0:.38*min(1,burn*1.3)*(still?1:.94+.04*sin(game.clock*3.1)+.03*sin(game.clock*7.7))
   }
   drawStrings(game,facts){
     const {ops,p,clock:t}=game,since=t-(facts.tug??-9)
