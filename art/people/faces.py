@@ -376,8 +376,10 @@ def bake(k, spec, v, p, n, old, skull):
     turn = np.arange(AZ+1)/AZ*2*np.pi-np.pi
     height = (el-np.interp(az, turn, np.r_[line, line[0]])).reshape(TILE, TILE)
     ragged = gaussian_filter(rng.normal(size=(TILE, TILE)), (3., .8))
-    height = height+.05*ragged/np.abs(ragged).max()
-    hair = smooth(height, -.05, .06)*(1-smooth(onEar, .02, .3))*(1-plain)
+    # Drawn back, the hairs at the edge are fine and few. Cropped, they just stop.
+    drawn = spec['male'] < .5 and not (spec['kid'] and spec['male'] > 0)
+    height = height+(.08 if drawn else .05)*ragged/np.abs(ragged).max()
+    hair = smooth(height, -.13 if drawn else -.05, .06)*(1-smooth(onEar, .02, .3))*(1-plain)
     # The photographs were taken of shaved heads. Keep a trace of the stubble.
     under = smooth(hair, .3, .9)[..., None]
     ratio = ratio*(1-under)+(.82+.18*np.clip(ratio@LUMA, .4, 1.4))[..., None]*under
