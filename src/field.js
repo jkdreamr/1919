@@ -188,15 +188,21 @@ export class Field {
   // Cache a flood from each moving destination for everyone following it.
   route(a,b) {
     if(this.visible(a,b,.25,.25,.339)) return b
-    let dest=this.nearest(Math.round(b.x),Math.round(b.d))
-    if(this.open(b.x,b.d) && !this.visible(b,dest,.2,.2,.339)){
-      dest=this.reachableTiles(b)[0] ?? dest
-    }
+    const dest=this.nearest(Math.round(b.x),Math.round(b.d))
     const key=(x,d)=>d*2048+x
-    const goal=key(dest.x,dest.d)
+    let goal=key(dest.x,dest.d)
+    let alternatives
+    if(this.open(b.x,b.d) && !this.visible(b,dest,.2,.2,.339)){
+      // A corner can split the visible tiles into disconnected regions.
+      // Seed one reverse search with every clear approach to this endpoint.
+      alternatives=this.reachableTiles(b)
+      if(alternatives.length) goal=alternatives.map(t=>key(t.x,t.d)).join(',')
+    }
     if(!this.grid.has(goal)){
       if(this.grid.size>=(this.elevation?64:14)) this.grid.delete(this.grid.keys().next().value)
-      this.grid.set(goal,{next:new Map([[goal,dest]]),queue:[dest],cursor:0})
+      const queue=alternatives?.length?alternatives:[dest]
+      const next=new Map(queue.map(t=>[key(t.x,t.d),t]))
+      this.grid.set(goal,{next,queue,cursor:0})
     }
     // Grow only the part of the reverse search needed by nearby walkers.
     const search=this.grid.get(goal)
