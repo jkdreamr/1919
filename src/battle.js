@@ -715,7 +715,7 @@ export class Battle {
     p.crouch+=(Number(low)-p.crouch)*(1-Math.exp(-dt*crouchRate))
     // A man's weight on your shoulder sets the pace, whatever the keys say.
     const speed=!moving?0:this.hauling?this.haulSpeed:
-      (3.25+(2.65+(this.sprintBonus||0))*p.sprint-1.6*p.crouch-1.1*p.aim)*(input.pace??1)
+      (3.25+(2.65+(this.sprintBonus||0))*p.sprint-1.6*p.crouch-1.1*p.aim)*(input.pace??1)*(this.burden??1)
     // Blend horizontal velocity so a strafe reversal passes through a
     // weight transfer. Keep mouse aim and the direction of a vault direct.
     const airborne=p.jump>0

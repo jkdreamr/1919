@@ -117,12 +117,14 @@ export const chapters=[
     start:[0,-27,0,0],
     intro:[],
     steps:[
+      live('Paint the four corners of the flag','flag'),
       live('Pass out the handbills','market'),
       live('Stand between Min-jae and his mother','mother'),
       live('Share your mother’s rice balls','share'),
       live('See what Tae-sik is writing','notebook'),
       live('Read it aloud','read'),
       go('Join Min-jae in the procession',-.86,12,[],'chant'),
+      live('Carry the call up the street','street'),
       live('Get them out of the front row','standoff'),
       go('Call out with everyone',0,31,[
         'Crowd|대한 독립 만세! 만세!|Long live Korean independence! Manse!',
@@ -136,10 +138,13 @@ export const chapters=[
         'Jun-seo|활자가 그렇게 중요해요?|Does the type matter that much?',
         'Printer|… 아니.|…No.'
       ],'aid'),
+      live('Pull him out from under the cart','cart'),
       live('Stop Ok-bun before she reaches them','escort'),
       live('Get off the road','column'),
+      live('Get Ok-bun to the print shop','wash'),
       live('Save what you can from the print shop','typecase'),
-      live('Give Ok-bun time to get away','arrest')
+      live('Give Ok-bun time to get away','arrest'),
+      live('Keep up with the rope','rope')
     ]
   },
   {

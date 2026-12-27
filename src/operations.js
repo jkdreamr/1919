@@ -587,6 +587,8 @@ export class Operations {
     this.held=0
     this.stealth=false
     this.game.held=null
+    // How much of his pace somebody leaning on him leaves.
+    this.game.burden=1
     this.seat=null
     this.todo=null
     this.decor.clear()

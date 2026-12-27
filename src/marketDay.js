@@ -1,6 +1,7 @@
 import {bearing,distance,point} from './field.js'
 import {press} from './places.js'
 import {arrive} from './arrivals.js'
+import {cart,listed,streets} from './marketStreets.js'
 import {between,bring,closest,gone,line,look,near,put,sees,send,speaking,stand} from './scenes.js'
 
 // Market day. Everybody has come and nobody is buying anything. The player is
@@ -12,6 +13,7 @@ import {between,bring,closest,gone,line,look,near,put,sees,send,speaking,stand} 
 //   scarf               Min-jae's mother saw him before the march
 //   kidsHome            the children took both rice balls and went home
 //   readWell            the declaration was read without the voice breaking
+//   (and flagRight, elderCame, shopSpared, pinnedOut, washersSafe, fatherKnot from marketStreets.js)
 //   frontCleared        everybody in the first row went home before the third warning
 //   grannySafe          Grandmother was walked out of the road
 //   typeSaved           Ok-bun got away with her father's type
@@ -87,9 +89,9 @@ export const ledger=point(-25.4,75.7)
 const lookout=point(-18.9,74.4)
 // In the first row, an arm's length from the bayonets.
 const front=[
-  {id:'elder',x:-1.7,d:36.2,yaw:0,label:'Take his flag',
+  {id:'elder',x:-1.7,d:36.2,yaw:0,label:'Take the flag from him',
     why:W('내가 빠지면 깃발은 누가 들어.','If I go, who holds the flag?'),
-    go:[J('제가요. 어르신보다 팔이 길어요.','I will. My arms are longer.'),W('… 흔들지 말고 들고 있어. 흔들면 힘 빠진다.','…Hold it still. Waving wears you out.')]},
+    go:[J('제가요. 어르신보다 팔이 길어요.','I will. My arms are longer.'),W('올 땐 업혀 왔는데 갈 땐 걸어가네.','I came on your arm and I’m leaving on my own legs. Some day.')]},
   {id:'reader',x:1.1,d:36.8,yaw:0,label:'Give him your handbill',
     why:line('Student')('도망치라고요?','You want me to run away?'),
     go:[J('본 걸 적어 둘 사람이 있어야지. 나 글씨 엉망이야.','Somebody has to write down what happens. My writing’s a disgrace.'),line('Student')('… 다 적을게요.','…I’ll write all of it.')]},
@@ -101,8 +103,8 @@ const front=[
     go:[J('질서를 존중하라. 방금 내가 읽었잖아.','“In order and in peace.” I just read it.'),line('Boy')('… 그건 형이 읽은 거고요.','…You read it. I didn’t.'),J('집에 가.','Go home.')]}
 ]
 
+const shutterVoice={x:5.6,d:20.6,hp:1,role:'woman',seed:3}
 const buyer=(ops,id)=>buyers.find(b=>b.id===id && ops.who(id))
-const listed=ops=>ops.game.deeds.has('inkSpilled')?[]:(ops.facts.written??[]).filter(id=>!(ops.facts.home??[]).includes(id))
 
 // The marchers wait in the side streets until somebody reads.
 function waitInLanes(ops,woken=0){
@@ -135,7 +137,7 @@ function gather(ops){
   }
 }
 
-const beats={
+const beats={...streets,
   // Paper changes hands the way it does in a crowd: without anybody stopping.
   market:{
     enter(ops){
@@ -486,7 +488,8 @@ const beats={
   standoff:{
     truce:true,
     enter(ops){
-      Object.assign(ops.facts,{cleared:[],warning:0})
+      // Whoever stayed at home is not standing here.
+      Object.assign(ops.facts,{cleared:front.filter(f=>f.id==='elder' && !ops.game.deeds.has('elderCame') || f.id==='young' && !ops.facts.young).map(f=>f.id),warning:0})
       ops.facts.time.warning=0
     },
     resume(ops){
@@ -499,13 +502,14 @@ const beats={
       const {facts,game,p}=ops,{friend,taesik}=game.tags
       const left=front.filter(f=>!facts.cleared.includes(f.id))
       ops.beside('friend',-1.3,-.9)
-      const time=ops.elapsed('warning',dt),every=19
+      const time=ops.elapsed('warning',dt),every=facts.window?15:19
       const due=Math.min(3,Math.floor((time+12)/every))
       if(due>facts.warning){
         facts.warning=due
         game.emit('whistle',game.tags.guard4)
         ops.talk([[
-          F('解散しろ。三度は言わない。','Disperse. I will say it three times.'),
+          ...facts.window?[F('窓を割ったのは誰だ。','Who broke that window?')]:[],
+          F('解散しろ。三度まで言う。','Disperse. I will say it three times.'),
           T('해산하랍니다. 세 번 말한답니다.','He says disperse. He’ll say it three times.')
         ],[
           F('二度目だ。','Twice.'),
@@ -806,11 +810,13 @@ const beats={
 
 export const marketDay={
   version:1,beats,
+  things(ops){ops.put('cart','cart',cart.x,cart.d,{w:1.5,l:2.5,facing:1})},
   voices:{
     'Ok-bun':'daughter',Schoolmaster:'master',Grandmother:'granny',Potter:'potter',Weaver:'weaver',
     Student:ops=>ops.who(ops.game.at('standoff')?'reader':'student'),'Young mother':'young',Boy:'boy',
-    'Old man':ops=>ops.who(ops.game.at('standoff')?'elder':'oldman'),'Cloth seller':'cloth','Rice seller':'rice',Shopkeeper:'shop','Tae-sik':'taesik',
-    'Min-jae’s mother':'minmother','Mak-dong':'makdong','Sun-deok':'sundeok'
+    'Old man':ops=>ops.who(ops.game.at('flag') || ops.game.at('street')||ops.game.at('standoff')?'elder':'oldman'),'Cloth seller':'cloth','Rice seller':'rice',Shopkeeper:'shop','Tae-sik':'taesik',
+    'Min-jae’s mother':'minmother','Mother-in-law':'inlaw',Washerwoman:'washer1','Older washerwoman':'washer2',Soldier:'search0','Dae-hyun':'father',
+    Woman:()=>shutterVoice,'Mak-dong':'makdong','Sun-deok':'sundeok'
   },
   lines:{
     chant:()=>[
@@ -829,7 +835,10 @@ export const marketDay={
       else if(ops.who(b.id)) Object.assign(ops.who(b.id),{key:b.id,flag:false},point(b.x,b.d),{yaw:b.yaw,guided:true})
     }
     if(game.deeds.has('pig')) ops.who('granny').holding='bowl'
-    for(const f of front) add(f.id,f.id==='young'?'woman':f.id==='boy'?'child':'man',f.x,f.d,0,{seed:{elder:151,reader:35,young:71,boy:14}[f.id]})
+    for(const [id,role,x,d,yaw,seed] of [['elder','man',2.65,-23.55,-2.2,151],['reader','man',1.1,36.8,0,35],['young','woman',-6.6,26.05,1.57,71],
+      ['boy','child',4.1,20.1,1.1,14],['inlaw','woman',-7.4,25.8,1.57,166],['father','father',2.45,83.6,-1.57,undefined],
+      ['washer1','woman',-10.1,72.05,2.6,172],['washer2','woman',-8.05,72,-2.6,183]]) add(id,role,x,d,yaw,seed===undefined?{hidden:true}:{seed})
+    for(const i of [0,1]) add('search'+i,'enemy',-60,73+i,right,{hidden:true,fixed:true})
     add('taesik','official',.9,-8.4,Math.PI,{seed:121,activity:'read'})
     add('minmother','woman',-17.5,-4.4,right,{seed:205,hidden:true})
     add('master','man',.95,8,Math.PI,{seed:77})
@@ -848,10 +857,13 @@ export const marketDay={
       ops.facts.fled=1
       for(const {id} of front) if(!(ops.facts.cleared??[]).includes(id)){
         const a=ops.who(id)
-        if(id==='boy' || id==='young') send(ops,id,[[Math.sign(a.x)*3.4,43.8],[Math.sign(a.x)*9,44]],3.4)
+        if(id==='boy' && game.deeds.has('shopSpared')) send(ops,id,[[2.2,32],[4.9,21]],3.6),ops.talk([line('Woman')('早く、中へ！','Quick! Inside!')])
+        else if(id==='boy' || id==='young') send(ops,id,[[Math.sign(a.x)*3.4,43.8],[Math.sign(a.x)*9,44]],3.4)
         else Object.assign(a,{path:null,down:1,hp:0,marked:true}),game.emit('fall',a)
       }
-      for(const [i,{id}] of buyers.entries()) if(ops.who(id) && id!=='granny' && !(ops.facts.home??[]).includes(id)){
+      const under=ops.who(ops.facts.victim)
+      if(under) Object.assign(under,{x:3.15,d:30.6,path:null,seated:true}),game.emit('fall',under)
+      for(const [i,{id}] of buyers.entries()) if(ops.who(id) && id!==ops.facts.victim && id!=='granny' && !(ops.facts.home??[]).includes(id)){
         send(ops,id,[[i%2?-2.6:2.4,-1],[i%2?-14:12,-4.4]],3.6+i%3*.3)
       }
     }
