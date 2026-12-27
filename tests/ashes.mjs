@@ -16,7 +16,7 @@ const runs=[
   {seed:3,index:3,listen:false,reload:true,salt:0,lesson:0,socks:0,notice:0},
   {seed:4,index:3,listen:false,reply:1},
   {seed:5,index:9,listen:true,deeds:['socks','letterSoft','boatmanFreed','doorHung','lesson','kite']},
-  {seed:6,index:9,listen:true,door:1,clumsy:1,reload:true,deeds:['socks','letterTrue']},
+  {seed:6,index:9,listen:true,thrifty:1,door:1,clumsy:1,reload:true,deeds:['socks','letterTrue']},
   {seed:7,index:9,listen:false,brave:1,tune:0,reload:true},
   {seed:8,index:9,listen:false,door:1}
 ]
@@ -36,6 +36,11 @@ for(const options of runs){
     assert.equal(has('doorGiven'),!!options.door,label)
     assert.equal(has('dolHauled'),!options.door,label)
     assert.equal(has('socksGiven'),deeds.includes('socks') && !options.door,label)
+    // Whoever walks straight at the light goes in until he listens, and still has most of her stones.
+    assert.equal((game.ops.facts.lost??0)>=2,!!options.brave,label)
+    const saved=!!options.thrifty || !!options.brave
+    assert.equal(has('lastStone'),saved,label)
+    assert.equal(has('stonesOwed'),!saved,label)
     // Nobody mentions a letter that was never read, or socks that were never sent.
     if(options.listen){
       assert.equal(said('So she’s still waiting.'),deeds.includes('letterSoft'),label)

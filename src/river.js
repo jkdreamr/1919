@@ -11,6 +11,10 @@ const say=name=>(ko,en)=>name+'|'+ko+'|'+en
 const J=say('Jun-seo'),N=say('Nam-il'),O=say('Old man'),D=say('Dol-i'),U=say('Sun-deok'),C=say('Soldier'),B=say('Corporal'),M=say('Man-su'),K=say('Deok-jae')
 const has=(ops,name)=>ops.game.deeds.has(name)
 const quiet=ops=>!ops.game.queue.length
+const done=(ops,name)=>{
+  ops.game.deeds.add(name)
+  ops.save()
+}
 
 const wait=(ops,id,x,d,at='player',more={})=>{
   const a=ops.who(id)
@@ -69,12 +73,18 @@ function stand(ops,k){
   ops.strain=0
 }
 // Low and slow: walk. High and quick: stop. It is true of real ice as well.
-function tread(ops,dt,load=1){
+// Running is no way round it: it's the metres that count, not the seconds.
+// Out where nobody has been it doesn't mend while he stands on it, either, but
+// it lets him back the way he came.
+function tread(ops,dt,load=1,rest=.4){
   const {p,game}=ops,ice=onIce(p),t=ice?thin(p.x,p.d):0,low=p.crouch>.6
   ops.flat=ice && low
-  const moving=p.speed>.3,rate=t>.42 && moving?(t-.26)*1.15*(low?.3:1)*load:0
+  if(t<=.42) ops.firm=point(p.x,p.d)
+  const gone=ops.firm?distance(p,ops.firm):0,back=gone<(ops.gone??0)
+  ops.gone=gone
+  const moving=p.speed>.3,rate=t>.42 && moving?(t-.26)*1.15*(low?.3:Math.max(1,p.speed/2.3))*(back?.35:1)*load:0
   const before=ops.strain??0
-  ops.strain=clamp(before+(rate||(moving?-.14:-.4))*dt,0,1)
+  ops.strain=clamp(before+(rate||(moving?-.14:t>.42?-rest:-.4))*dt,0,1)
   if(!ice) return false
   ops.strode=(ops.strode??0)+p.speed*dt
   if(ops.strode>(t>.42?.55:1.5)){
@@ -110,7 +120,7 @@ function through(ops){
   const {facts}=ops
   return under(ops,'plunge',()=>{
     facts.fell=(facts.fell??0)+1
-    ops.talk(shoes[Math.min(2,facts.fell-1)],true)
+    ops.talk(facts.fell>2 && facts.tossed?[N('돌부터 굴리고, 발은 그다음.','Stones first. Then feet.')]:shoes[Math.min(2,facts.fell-1)],true)
   })
 }
 // Every so often the whole river shifts under them. It squeaks, and whoever
@@ -164,7 +174,8 @@ function whistle(ops){
     times.push(ops.clock)
     ops.game.emit(times.length>2?'replyLong':'reply',ops.p)
   }
-  if(!times.length || ops.clock-times.at(-1)<1.15) return null
+  // Somebody hammering at it has said all he's going to say.
+  if(!times.length || times.length<6 && ops.clock-times.at(-1)<1.15) return null
   ops.taps=[]
   return read(times)
 }
@@ -182,8 +193,13 @@ const reeds={
       ops.aim(meet,'Reeds',close?'Whistle back the way he does':'Find the man who can’t whistle',close?'':'Two short, one long')
       ops.dots=ops.taps?.length?'●'.repeat(ops.taps.length):heard?'●●  ━━':''
       if(!close) return false
-      const said=whistle(ops)
-      if(said===null) return false
+      let said=whistle(ops)
+      if(said===null){
+        // He'd rather be found by a bad whistler than sit in the reeds all night.
+        if(ops.taps?.length || !quiet(ops) || ops.elapsed('coy',dt)<14) return false
+        said=''
+      }
+      delete facts.time.coy
       facts.tries=(facts.tries??0)+1
       const right=said==='SL'
       if(!right && facts.tries<3){
@@ -278,14 +294,15 @@ function tie(ops,dt,input,id,label){
   const {facts,game,p}=ops,a=ops.who(id)
   const n=facts.badKnots??0
   const winding=ops.active && ops.holding==='wind-'+id,count=winding?Math.floor(ops.held/turns):0
-  ops.offer('wind-'+id,a,label,{time:9,reach:3.2,front:.25,height:.95,hands:'fence'})
+  // Whoever never lets go runs out of rope.
+  const all=ops.offer('wind-'+id,a,label,{time:9,reach:3.2,front:.25,height:.95,hands:'fence'})
   if(count!==(ops.wound??0)){
     if(count) game.emit('cloth',a)
     ops.wound=count
   }
   if(winding) ops.dots='●'.repeat(count)
   else if(ops.dots && !ops.taps?.length) ops.dots=''
-  if(!(winding && input.forward<0 && ops.held>.25)) return false
+  if(!all && !(winding && input.forward<0 && ops.held>.25)) return false
   ops.spent=true
   ops.dots=''
   if(count===2 || n>3){
@@ -295,7 +312,7 @@ function tie(ops,dt,input,id,label){
   }
   facts.badKnots=n+1
   game.emit('cloth',a)
-  ops.talk([count>2?J('…세 번 감으면 나도 못 푼다.','…Three turns and I’ll never get it off.'):J('…한 번 모자라.','…One turn short.')],true)
+  ops.talk([all || count>2?J('…세 번 감으면 나도 못 푼다.','…Three turns and I’ll never get it off.'):J('…한 번 모자라.','…One turn short.')],true)
   return false
 }
 const rope={
@@ -389,7 +406,8 @@ const cross={
     }
     // He goes over on his own. All there is to follow is the whistle.
     const over=ahead(ops,him,[...way.slice(4,7),[-4.2,36.4]],dt,{pace:3.3,gap:facts.fell>2?5:99})
-    ops.aim(facts.fell>2?him:null,'','Follow the whistle, and mind what the ice says',ops.strain>.25?'Stand still until it goes quiet':p.d<24 && facts.fell?'Low and slow holds. High and quick doesn’t':'')
+    // Not everybody can hear him. After a while there is something to see as well.
+    ops.aim(facts.fell>2 || ops.elapsed('ear',dt)>40?him:null,'','Follow the whistle, and mind what the ice says',ops.strain>.25?'Stand still until it goes quiet':p.d<24 && facts.fell?'Low and slow holds. High and quick doesn’t':'')
     if(him.d>30) call(ops,dt,4.6)
     if(p.d>25) ops.chat('awake',[U('저 아저씨 왜 자꾸 틀려요?','Why does that man keep getting it wrong?'),J('…그래야 저 사람인 줄 알지.','…So we know it’s him.')])
     return over && by(ops,along(6),2.3)
@@ -697,7 +715,7 @@ const sounding={
   },
   update(ops,dt){
     const {facts,p,game}=ops,him=ops.who('namil'),dol=ops.who('dol'),wet=facts.way!=='door'
-    if(ops.sunk || tread(ops,dt)){
+    if(ops.sunk || tread(ops,dt,1,.02)){
       if(!ops.sunk) facts.lost=(facts.lost??0)+1
       return through(ops) && false
     }
@@ -724,9 +742,10 @@ const sounding={
     ])
     if(facts.bagged) roll(ops,dt)
     const lit=wet?'Get Dol-i to the lit window':'Get everybody to the lit window'
-    ops.aim(farm,'Lit window',facts.bagged?lit:'Find out what Nam-il doesn’t know',!facts.bagged?'':ops.strain>.25?'Stand still until it goes quiet':
+    ops.aim(farm,'Lit window',facts.bagged?lit:'Find out what Nam-il doesn’t know',!facts.bagged?'':ops.strain>.2?'Step back the way you came':
       facts.tossed.length<3?'A dull knock is good ice · If it sings, go another way':'')
     if(!told) return false
+    if(ops.strain>.3) ops.chat('backup',[N('거긴 서 있지 마. 뒤로. 뒤로!','Don’t stop on that. Back. Back!'),J('아까는 서라면서요!','Before, you said stop!'),N('아까는 아는 얼음이고!','Before, I knew the ice!')])
     // He can't lead, but he can worry out loud.
     if((facts.lost??0)>1 && quiet(ops) && ops.elapsed('guess',dt)>5.5){
       delete facts.time.guess
@@ -855,6 +874,9 @@ const parting={
         ...facts.told?[[has(ops,'kite')?D('아버지 또 보면, 연은 묶어 놓고 왔다고 해 줘요.','If you see Father again, tell him I left the kite tied up.'):
           D('아버지 또 보면, 저 밥 잘 먹는다고 해 줘요.','If you see Father again, tell him I’m eating.'),N('…그래.','…All right.')]]:
           has(ops,'kite')?[[D('아저씨. 우리 아버지 건너오면 연 봤냐고 물어봐 줘요.','If my father crosses, will you ask if he saw the kite?'),N('…여기 건너는 사람은 다 내가 건네.','…Everybody who crosses here crosses with me.')]]:[],
+        ...facts.bag===0 && facts.stones>0?[[U('제일 예쁜 건 남았어요.','The prettiest one’s left.'),J('네가 가져.','You keep it.'),U('오빠가 더 무서웠잖아요.','You were more scared than me.')],
+          ()=>{done(ops,'lastStone')}]:
+          [[U('돌 여덟 개. 갚아야 돼요.','Eight stones. You have to pay me back.'),J('…예쁜 걸로?','…Pretty ones?'),U('당연하죠.','Obviously.')],()=>{done(ops,'stonesOwed')}],
         [O('가자. 누이가 불을 켜 놨다.','Come on. My sister’s left a light on.')]
       ])) return false
       dol.pose=null

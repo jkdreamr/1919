@@ -46,8 +46,8 @@ const hands={2:()=>listener(),3:()=>listener(),6:()=>finalPlayer({patient:true})
       return true
     }
   },
-  9(){
-    const play=(0,eval)(actRiver({}))
+  9(hurry){
+    const play=(0,eval)(actRiver({listen:!hurry}))
     return (game,bot,plan)=>{
       play(game,bot.brain)
       Object.assign(plan,bot.brain.plan)
@@ -103,7 +103,7 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
         g.difficulty=difficulty
         return g
       }
-      const bot=new Visit(make(),{seed,skill,hurry,listen:part<2,choose:hurry && part!==7?undefined:hands[part]?.()})
+      const bot=new Visit(make(),{seed,skill,hurry,listen:part<2,choose:hurry && part!==7 && part!==9?undefined:hands[part]?.(hurry)})
       if(part===7) bot.cautious=true
       bot.watch=g=>watch(g,bot.dt??1/30)
       bot.run({limit,until:()=>!!stuck,reload:()=>make(saved)})
