@@ -65,6 +65,8 @@ export class Company {
       if(game.panic===undefined && this.within(t.friend,5)) return {kind:'sleeve',person:t.friend,label:'Hold Min-jae’s sleeve'}
       return null
     }
+    // Keep Jun-seo's hand free until he has pocketed Min-jae's copies.
+    if(game.receivedAt!=null && game.clock-game.receivedAt<.81) return null
     if(game.pursuit || game.suspicion>.2) return null
     const child=this.playmate
     const sister=!this.chase && game.follow && !game.race && game.stage>2 && this.within(t.sister,4) && t.sister

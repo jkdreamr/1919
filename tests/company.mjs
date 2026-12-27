@@ -242,6 +242,11 @@ for(const hz of [24,60,120]){
   stall.interact()
   run(stall,hz,1)
   assert.ok(stall.carrying)
+  face(stall,stall.tags.sister)
+  assert.equal(stall.company.offer,null)
+  run(stall,hz,.5)
+  face(stall,stall.tags.sister)
+  assert.equal(stall.company.offer?.kind,'hand')
 }
 
 // Merchants, papers and police keep their existing priority.
