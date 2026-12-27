@@ -59,14 +59,10 @@ export const roadLayout=(index,spacing)=>`
       float grassEdge=verge+.8*(broad.r-.5)+.9*grit.g+.5*(patchy.b-.5);
       float turf=smoothstep(.34,.95,grassEdge)*smoothstep(.2,.62,broad.g+.7*grit.r);
       turf=max(turf,.62*crown)*(1.-rut);
-      #if TERRAIN_CHAPTER == 3
-        turf=smoothstep(.5,.8,patchy.r+.5*grit.b)*(1.-.8*rut)*(.35+.65*verge);
-      #elif TERRAIN_CHAPTER == 6
-        turf*=.8*smoothstep(.45,.7,patchy.g);
-      #elif TERRAIN_CHAPTER == 4
+      ${{3:'turf=smoothstep(.5,.8,patchy.r+.5*grit.b)*(1.-.8*rut)*(.35+.65*verge);',
+        6:'turf*=.8*smoothstep(.45,.7,patchy.g);',
         // Snow lies everywhere that wheels and boots have not cut through.
-        turf=clamp(1.25-1.05*worn*smoothstep(.2,.62,patchy.g+.5*grit.b)-1.1*rut,0.,1.25);
-      #endif
+        4:'turf=clamp(1.25-1.05*worn*smoothstep(.2,.62,patchy.g+.5*grit.b)-1.1*rut,0.,1.25);'}[index]??''}
 `
 
 export function groundMaterial({index,quality,textures,wetness,ripple,evening,screenReflections,rain,spacing}){

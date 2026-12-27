@@ -49,13 +49,15 @@ export function physical(quality,{key,uniforms={},defines={},head='',vertex='',b
   Object.assign(material.defines??={},defines,{DETAIL:quality>1?1:0,FINEST:quality>2?1:0})
   if(rich) material.defines.RICH=1
   material.customProgramCacheKey=()=>'surface'+key+quality
+  const declared=Object.entries(uniforms).filter(([name])=>!new RegExp('\\buniform\\b[^;]*\\b'+name+'\\b').test(head))
+    .map(([name,{value}])=>`uniform ${uniformType(value)} ${name};\n`).join('')
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms)
-    shader.vertexShader=head+'attribute vec3 inset;\n'+shader.vertexShader
+    shader.vertexShader=declared+head+'attribute vec3 inset;\n'+shader.vertexShader
       .replace('#include <uv_vertex>','#include <uv_vertex>\n'+vertex)
       .replace('#include <begin_vertex>','#include <begin_vertex>\n'+begin)
     shader.fragmentShader=shader.fragmentShader
-      .replace('void main() {',tools+fragmentHead(head)+'\nvoid main() {')
+      .replace('void main() {',declared+tools+fragmentHead(head)+'\nvoid main() {')
       .replace('#include <map_fragment>',`
         float rough=.9,cavity=1.,gloss=1.,metal=0.;
         vec2 slope=vec2(0.);
@@ -76,7 +78,9 @@ export function physical(quality,{key,uniforms={},defines={},head='',vertex='',b
   }
   return material
 }
-// Varyings and shared uniforms are declared once for both stages.
+const uniformType=value=>value?.isTexture||value===null?'sampler2D':value?.isVector2?'vec2':
+  value?.isColor||value?.isVector3?'vec3':typeof value==='boolean'?'bool':'float'
+// The same varyings are declared for both stages.
 const fragmentHead=head=>head.replace(/attribute [^;]+;/g,'').replace(/\/\*vertex\*\/[\s\S]*?\/\*end\*\//g,'')
 
 // A box whose edges have been planed off. The shared corner normals round the
