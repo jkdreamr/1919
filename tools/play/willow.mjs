@@ -106,6 +106,13 @@ function hands(g,b,o){
       Object.assign(plan,{go:gap(hurt)>1.15?hurt:null,near:1,face:hurt,run:gap(hurt)>3,crouch:gap(hurt)<3,interact:gap(hurt)<1.4,fight:false})
       return g.done
     }
+    // Badly hit, he gets down behind the bank until his breath is back.
+    b.memo.low=facts.held && hot.length>0 && p.hp<(b.memo.low?85:45)
+    if(b.memo.low){
+      const down=at(-1.2,138.4)
+      Object.assign(plan,{go:gap(down)>.6?down:null,near:.4,run:true,crouch:gap(down)<2,fight:false})
+      return g.done||true
+    }
     if(a?.id?.startsWith('send-') && !hot.length) done=a.id==='send-'+next?press():true
     else if(facts.held && !hot.length){
       const lead={pupils:'teacher',yuns:'makmother',rice:'bokrye',last:'bereaved'}[next]
@@ -153,6 +160,8 @@ function hands(g,b,o){
       else plan.go=null
       if(a?.id==='tap' && facts.answered || a?.id==='beam') done=true
     }
+    // Nobody can see him under there. Let them look, and get on with it.
+    if(inside && ['tap','take'].includes(a?.id) && (a.id==='take' || !facts.answered && !talking)) done=press()
     if(a?.id==='beam') done=true
     if(o.dawdle && facts.has) plan.go=null
   }

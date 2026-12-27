@@ -1,7 +1,7 @@
 // What soldiers and companions know, say and do when a plan fails.
 import assert from 'node:assert/strict'
 import {Battle} from '../src/battle.js'
-import {distance,Field,random} from '../src/field.js'
+import {distance,Field,point,random} from '../src/field.js'
 
 const idle={forward:0,right:0,crouch:false,aim:false,run:false}
 const original=Math.random
@@ -65,6 +65,22 @@ function scene(field=new Field(30,90,-20)){
   })
   assert.ok(last.every(({a})=>distance(a,game.p)>30))
   assert.ok(hop<.12,'They run, they are never moved')
+}
+
+// A friend told to hold a bank ducks behind it, and comes up again to shoot
+// at whoever is still walking about in front of him.
+{
+  const field=new Field(40,90,-20)
+  field.block(0,9,14,.6,1.05)
+  const {game}=scene(field)
+  const friend=game.add('ally',2,8,1),enemy=game.add('enemy',2,30,-1)
+  friend.guardPoint=point(2,8)
+  let shots=0,up=0
+  run(game,30,idle,()=>{
+    enemy.hp=100
+    if(friend.shotAt!==shots) shots=friend.shotAt,up++
+  })
+  assert.ok(up>3,'He came up to shoot '+up+' times')
 }
 
 Math.random=original

@@ -282,7 +282,7 @@ function wade(ops,id,dt){
     }else if(!ahead || distance(a,ahead)>1.15 || a.d>ahead.d){
       if(a.leg>=trail.length) continue
       const goal=point(...trail[a.leg])
-      game.walk(a,goal,pace*(a.d>river.south && a.d<river.north?.86:1.25),dt)
+      game.walk(a,goal,pace*(a.d>river.south && a.d<river.north?.52:1.25),dt)
       if(distance(a,goal)<.55 && ++a.leg===trail.length) ops.send(a,[landing(id,i)],3)
     }
     ahead=a
@@ -426,6 +426,18 @@ const roll=ops=>['bonggu','geumsun','buni','teacher','makdong','makmother','gran
 const spots=[[-5.2,167.2],[-4.1,168.1],[-2.9,168.8],[-1.6,169.2],[-.3,169.4],[1,169.2],[2.3,168.7],[3.4,168],[4.4,167.1],[5.2,166],[-6,166.1],[5.6,164.7]]
 const numbers=[['하나','One'],['둘','Two'],['셋','Three'],['넷','Four'],['다섯','Five'],['여섯','Six'],['일곱','Seven'],['여덟','Eight'],['아홉','Nine'],['열','Ten'],
   ['열하나','Eleven'],['열둘','Twelve'],['열셋','Thirteen'],['열넷','Fourteen'],['열다섯','Fifteen'],['열여섯','Sixteen'],['열일곱','Seventeen'],['열여덟','Eighteen'],['열아홉','Nineteen']]
+// To a place on the far bank. Whoever is still on the near side has to go
+// through the ford first. Anywhere else the river stops him.
+function ashore(ops,name,x,d,props){
+  const a=ops.who(name)
+  if(!a?.hp) return
+  ops.release(a)
+  rest(ops,name,x,d,props)
+  const {still}=a
+  if(a.d>=158) return
+  walk(ops,name,[...a.d<146?[[0,141]]:[],[0,148],[0,159],[x,d]],3.2)
+  a.still=still
+}
 const count={
   enter(ops){
     const {facts,game}=ops
@@ -435,9 +447,9 @@ const count={
     gone(ops)
     for(const a of ops.people) if(a.side<0 && a.hp) Object.assign(a,{hidden:true,fled:true,side:0,post:true,path:null})
     const list=roll(ops)
-    list.forEach((name,i)=>rest(ops,name,...spots[i%spots.length],{face:point(0,163.6)}))
+    list.forEach((name,i)=>ashore(ops,name,...spots[i%spots.length],{face:point(0,163.6)}))
     const crew=['namil','deokjae','mansu','scout'].filter(name=>has(ops,name))
-    crew.forEach((name,i)=>rest(ops,name,[7,7.8,8.4,9][i],[162.6,164,165.6,167][i],{face:point(0,163.6),seated:name==='mansu'}))
+    crew.forEach((name,i)=>ashore(ops,name,[7,7.8,8.4,9][i],[162.6,164,165.6,167][i],{face:point(0,163.6),seated:name==='mansu'}))
     const him=ops.who('mentor')
     ops.release(him)
     him.staged=true
@@ -450,7 +462,8 @@ const count={
     const {facts,p,game}=ops,him=ops.who('mentor'),list=roll(ops)
     const missing=numbers[list.length-1]
     if(!facts.told){
-      ops.aim(him,'Seong-ho','Let him count','')
+      // Nobody goes back into the river to meet him.
+      ops.aim(him.path && him.d<159?null:him,him.path?'':'Seong-ho',him.path?'Wait for Seong-ho':'Let him count','')
       if(him.path) return false
       him.still={x:him.x,d:him.d,face:point(0,169)}
       if(ops.elapsed('arrive',dt)<1.5) return false
