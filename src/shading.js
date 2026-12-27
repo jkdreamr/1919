@@ -51,7 +51,6 @@ export const sunShadow=`
   // The penumbra is as wide as the sun's disc seen past whatever blocks it:
   // crisp under a shoe, loose under a roof.
   float sunVisibility(vec3 at,vec3 n,vec3 toSun){
-    if(sunShape.w<.5) return 1.;
     float slope=clamp(1.-dot(n,toSun),0.,1.);
     float texel=sunShape.x*sunFarShape.z;
     vec3 c=(nearFromView*vec4(at+n*texel*(.7+2.2*slope),1.)).xyz;
@@ -106,7 +105,6 @@ export const skySample=`
   uniform mat4 worldFromView;
   uniform vec3 skyLight[9];
   uniform vec3 groundSun,groundSky,roomTint;
-  const vec2 openAux=vec2(1.,1.);
   // xyz, w: the share of the sky's light that reaches a surface facing n is
   // w+dot(xyz,n). Under an open sky that is half plus half of n.y.
   void skyBox(vec3 p,vec4 box,float first,float layers,out vec4 seen,out vec4 low){
@@ -237,7 +235,7 @@ function patch(){
   // The first directional light is always the sun.
   swap('lights_fragment_begin','getDirectionalLightInfo( directionalLight, directLight );',`getDirectionalLightInfo( directionalLight, directLight );
     #if UNROLLED_LOOP_INDEX == 0
-      sunSeen=sunVisibility(geometryPosition,geometryNormal,directLight.direction);
+      sunSeen=sunShape.w<.5?smoothstep(.15,.85,skyLow.b):sunVisibility(geometryPosition,geometryNormal,directLight.direction);
       directLight.color*=sunSeen;
     #endif
   `)

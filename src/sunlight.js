@@ -74,7 +74,7 @@ export class Sunlight {
     this.quad=new FullScreenQuad()
     this.bake={
       skyCover:{value:null},coverFromWorld:{value:new T.Matrix4()},sunFar:light.sunFar,farFromWorld:{value:new T.Matrix4()},
-      way:{value:new T.Vector4()},box:{value:new T.Vector4()},layers:{value:1},ground:{value:0},sunny:{value:1}
+      way:{value:new T.Vector4()},box:{value:new T.Vector4()},layers:{value:1},ground:{value:0}
     }
     // One direction of sky at a time, into a sheet of slices: how much of it
     // each point sees, and what the ground below that direction sends back.
@@ -86,7 +86,7 @@ export class Sunlight {
         uniform highp sampler2DShadow skyCover,sunFar;
         uniform mat4 coverFromWorld,farFromWorld;
         uniform vec4 way,box;
-        uniform float layers,ground,sunny;
+        uniform float layers,ground;
         void main(){
           vec2 tile=floor(gl_FragCoord.xy/${across.toFixed(1)});
           vec2 at=gl_FragCoord.xy-tile*${across.toFixed(1)};
@@ -113,7 +113,11 @@ export class Sunlight {
           c=(farFromWorld*vec4(lands.x,max(lands.y,ground)+.12,lands.z,1.)).xyz;
           float lit=max(abs(c.x-.5),abs(c.y-.5))<.5?texture(sunFar,vec3(c.xy,c.z-.0006)):1.;
           float share=2.*way.y*way.w;
-          gl_FragColor=vec4(seen*share*lit*sunny,seen*share,seen*way.w,way.w);
+          // Low has no near map, so it shades the sun from here.
+          c=(farFromWorld*vec4(p,1.)).xyz;
+          float here=0.;
+          for(int i=0;i<4;i++) here+=texture(sunFar,vec3(c.xy+vec2(i<2?.0012:-.0012,i==1||i==2?.0012:-.0012),c.z-.001));
+          gl_FragColor=vec4(seen*share*lit,seen*share,here*.25*way.w,way.w);
         }
       `
     })
@@ -140,9 +144,12 @@ export class Sunlight {
   enter(scene,art,field,quality,standing){
     Object.assign(this,{scene,art,field,quality,standing})
     const {renderer}=this
-    this.half=quality>0 && !!(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'))
+    this.half=!!(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'))
     this.release()
+    this.nearMap?.depthTexture?.dispose()
+    this.nearMap?.dispose()
     const {sun}=art
+    sun.shadow.map=this.nearMap=null
     this.sunward.copy(art.sunDirection).normalize()
     sun.shadow.autoUpdate=false
     this.outdoors=art.index!==2
@@ -153,22 +160,22 @@ export class Sunlight {
     this.ages=0
     light.skyReady.value=0
     light.sunShape.value.w=0
-    if(!quality) return
-    const near=[0,1536,2048,4096][quality]
+    if(!quality && !(this.half && this.outdoors)) return
+    const near=[256,1536,2048,4096][quality]
     this.nearSize=near
-    this.reach=[0,15,17,25][quality]
+    this.reach=[15,15,17,25][quality]
     Object.assign(sun.shadow.camera,{left:-this.reach,right:this.reach,top:this.reach,bottom:-this.reach,near:.5,far:150})
     sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.mapSize.setScalar(near)
-    const far=[0,1536,2048,4096][quality]
-    this.farReach=[0,70,95,130][quality]
+    const far=[1024,1536,2048,4096][quality]
+    this.farReach=[60,70,95,130][quality]
     Object.assign(this.far.shadow.camera,{left:-this.farReach,right:this.farReach,top:this.farReach,bottom:-this.farReach,near:.5,far:420})
     this.far.shadow.camera.updateProjectionMatrix()
     this.far.shadow.mapSize.setScalar(far)
     this.far.shadow.map=depthTarget(far)
     light.sunFar.value=this.far.shadow.map.depthTexture
     if(!this.half || !this.outdoors) return
-    const cover=quality===3?768:512
+    const cover=[320,448,512,768][quality]
     this.cover.shadow.mapSize.setScalar(cover)
     this.cover.shadow.map=depthTarget(cover)
     this.bake.skyCover.value=this.cover.shadow.map.depthTexture
@@ -181,7 +188,7 @@ export class Sunlight {
     this.front=0
     this.origins={fine:new T.Vector4(),coarse:new T.Vector4()}
     this.centres={fine:null,coarse:null}
-    const count=[0,20,28,44][quality]
+    const count=[14,20,28,44][quality]
     this.directions=Array.from({length:count},(_,i)=>{
       const y=(i+.5)/count,r=Math.sqrt(1-y*y),a=i*2.399963+.4
       return new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r)
@@ -204,7 +211,11 @@ export class Sunlight {
     const {renderer}=this
     const target=renderer.getRenderTarget()
     this.queue={lamp,world:this.scene,mask}
+    // Tiles hidden for being out of sight still shade what is in it.
+    const hidden=mask===1?[]:this.art.tiles.filter(tile=>!tile.trim && !tile.group.visible)
+    for(const tile of hidden) tile.group.visible=true
     renderer.render(this.stub,this.gate)
+    for(const tile of hidden) tile.group.visible=false
     renderer.setRenderTarget(target)
   }
   place(lamp,focus,back,size){
@@ -230,7 +241,7 @@ export class Sunlight {
     if(!shadow.map || shadow.map.width!==this.nearSize){
       shadow.map?.dispose()
       shadow.map?.depthTexture?.dispose()
-      shadow.map=depthTarget(this.nearSize)
+      shadow.map=this.nearMap=depthTarget(this.nearSize)
     }
     this.aim.set(p.x+Math.sin(p.yaw)*this.reach*.42,(p.y??1.6)-.8+this.field.ground(p),-p.d-Math.cos(p.yaw)*this.reach*.42)
     this.place(sun,this.aim,80)
@@ -264,7 +275,6 @@ export class Sunlight {
     this.bake.box.value.copy(origin)
     this.bake.layers.value=layers
     this.bake.ground.value=ground
-    this.bake.sunny.value=1
     const {renderer}=this
     const target=renderer.getRenderTarget(),alpha=renderer.getClearAlpha()
     renderer.getClearColor(clear)
@@ -329,8 +339,7 @@ export class Sunlight {
   update(p,camera,loading=false){
     this.balance()
     light.worldFromView.value.copy(camera.matrixWorld)
-    if(!this.quality) return
-    if(!loading && !this.scene) return
+    if(!this.far.shadow.map || !loading && !this.scene) return
     const gone=(at,range)=>!at || Math.hypot(at.x-p.x,at.d-p.d)>range
     if(this.stale || gone(this.farAt,this.farReach*.18)){
       this.drawFar(p)
@@ -339,7 +348,7 @@ export class Sunlight {
     }
     // High refreshes the near map every second frame, in step with nothing
     // the eye can count. Ultra keeps up with every frame.
-    if(loading || this.quality===3 || ++this.ages%(this.quality===2?2:3)===0 || !light.sunShape.value.w) this.drawNear(p)
+    if(this.quality) if(loading || this.quality===3 || ++this.ages%(this.quality===2?2:3)===0 || !light.sunShape.value.w) this.drawNear(p)
     light.nearFromView.value.multiplyMatrices(this.art.sun.shadow.matrix,camera.matrixWorld)
     light.farFromView.value.multiplyMatrices(this.far.shadow.matrix,camera.matrixWorld)
     if(!this.volumes) return
