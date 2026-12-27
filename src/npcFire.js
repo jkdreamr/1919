@@ -67,7 +67,10 @@ function aim(game,a,sight,range,calibration){
   // form a continuous group around the sight, including on partial cover.
   let deviation=(.36+.059*range)*shake*skill.spread*m.nerve/calibration
   // In the dark they aim at the lamp, and he holds it well away from himself.
-  if(b===game.p) deviation*=(1.2-skill.steady*track.bead)*(game.held==='lantern'?1.8:1)
+  // However well he has drawn it, a bead over open sights is worth less the
+  // further off a man is.
+  const steady=Math.min(skill.steady,1.07-.42*clamp((range-28)/24,0,1))
+  if(b===game.p) deviation*=(1.2-steady*track.bead)*(game.held==='lantern'?1.8:1)
   // Between soldiers and fighters it is the same rifle in the same hands,
   // whichever side he is on. Being told whom to shoot steadies anybody.
   // A rifle resting on a wall or a rock shoots straighter than one held up on

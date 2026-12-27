@@ -81,7 +81,9 @@ export const walls=[
 // Stacked logs and earth, facing the way the column will come.
 export const breastworks=[
   [-10.6,125.4,4.4,.95],[10.6,126.2,4.4,.95],[-3.4,132.4,4,.95],
-  [7,216.6,4.6,.95],[17.4,217.4,4.4,.95],[-4.6,214.6,4,.95],[40.4,219.6,4.4,.95]
+  [7,216.6,4.6,.95],[17.4,217.4,4.4,.95],[-4.6,214.6,4,.95],[40.4,219.6,4.4,.95],
+  // Where a man stands who holds the near end of the bridge.
+  [25.4,219.8,4.2,.95],[31.2,214.8,3.4,.95]
 ]
 // x, d, width, length, height. Authored first; the scatter fills around them.
 const bluffs=[

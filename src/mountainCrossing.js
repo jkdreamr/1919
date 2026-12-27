@@ -30,11 +30,23 @@ const halt=i=>{
 // The next few men of the column, at a run: up the road, or round by the old
 // terraces, where they come out beside the families.
 const terraces=[[4,166],[-2,180],[-4,194],[-1,205]]
-function release(g,unit,n,round=false){
-  const men=g.people.filter(a=>a.held && a.unit===unit && a.side<0 && a.hp).sort((a,b)=>b.d-a.d).slice(0,n)
+// The road takes only so many at once. The others come up as it empties.
+const most=g=>size(g,6,9,13)
+const awake=g=>g.hostile.filter(a=>!a.calm && !a.retreating).length
+function release(g,unit,n,round=false,late=false){
+  const all=g.people.filter(a=>a.held && a.unit===unit && a.side<0 && a.hp).sort((a,b)=>b.d-a.d).slice(0,n)
+  const men=all.slice(0,Math.max(0,most(g)-awake(g)))
+  if(!late && men.length<all.length) (g.now.behind??=[]).push([unit,all.length-men.length,round])
   for(const [i,a] of men.entries()) Object.assign(a,{held:false,waits:false,waitFor:false,calm:false,speed:3.3,cooldown:2.5,pause:g.clock+i*.8,
     rally:round?point(5+i,217):point(unit==='tail'?14:18,216),path:round?terraces.map(([x,d])=>g.field.nearest(x+i*.9,d-i)).map(({x,d})=>[x,d]):[...road.filter(([,d])=>d>a.d+2),[13.4,198]]})
-  return men.length
+  return late?men.length:all.length
+}
+function comeUp(g){
+  const next=g.now.behind?.[0]
+  if(!next || awake(g)>most(g)-2) return
+  const n=release(g,...next,true)
+  next[1]-=n
+  if(!n || next[1]<=0) g.now.behind.shift()
 }
 // Three timbers wedged across the deck. Rounds and hands both count.
 const beams=g=>g.things.timbers.state==='whole'?Math.ceil(g.things.timbers.hp/3):0
@@ -413,6 +425,7 @@ export const crossingPhases=[
         g.checkpoint()
       }
       if(['cross','shield','last'].includes(now.step)){
+        comeUp(g)
         if(now.step==='cross' && g.once('column')){
           release(g,'road',size(g,2,3,4))
           release(g,'rear',size(g,0,2,2))
