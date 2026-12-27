@@ -153,7 +153,7 @@ function reunion(ops){
   if(!ops.game.raid) return [first,J('…만수 형 댁이죠? 나오세요.','…This is Man-su’s house, isn’t it? Come out.'),R('그 양반은 왜 안 오고 총각이 와?','Why did my husband send you and not come himself?'),J('강에서 수레 봐요.','He’s with the cart, at the river.')]
   if(deokJae==='home') return manSu==='home'?
     [first,K('누나!','Sis!'),R('…이 웬수. 신발 어쨌어.','…You pest. Where are your shoes?'),K('수레에. 매형이 끌고 강으로 갔어.','On the cart. Man-su took it to the river.'),
-      R('마누라는 구덩이에 두고?','And left his wife in a hole in the ground?')]:
+      R('마누라는 구덩이에 두고?','And left his wife down in a hole?')]:
     [first,K('누나… 매형이…','Sis… Man-su, he…'),R('신발부터 신어. 발 시리다.','Put your shoes on. Your feet are cold.'),K('누나.','Sis.'),R('들었어.','I heard you.')]
   if(manSu==='home') return [first,R('덕재는요? 데리고 온댔는데.','Where’s Deok-jae? He said he’d bring him home.'),
     J('…만수 형은 강에 있어요.','…Man-su’s at the river.'),R('덕재는 물었어요.','I asked about Deok-jae.'),J('…쌀은 제가 들게요.','…I’ll carry the rice.')]
