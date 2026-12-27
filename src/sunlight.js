@@ -154,6 +154,7 @@ export class Sunlight {
       `
     })
     this.directions=[]
+    this.rough={}
     this.focus=new T.Vector3()
     this.aim=new T.Vector3()
     this.sunward=new T.Vector3(0,1,0)
@@ -217,11 +218,15 @@ export class Sunlight {
     this.front=0
     this.origins={fine:new T.Vector4(),coarse:new T.Vector4()}
     this.centres={fine:null,coarse:null}
-    const count=[14,20,28,44][quality]
-    this.directions=Array.from({length:count},(_,i)=>{
+    const spread=count=>Array.from({length:count},(_,i)=>{
       const y=(i+.5)/count,r=Math.sqrt(1-y*y),a=i*2.399963+.4
       return new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r)
     })
+    // Nobody should wait for the last few directions of sky. Open with a
+    // rough map and draw the good one a pass at a time during play.
+    this.quick=spread(8)
+    this.full=spread([14,20,28,44][quality])
+    this.rough={fine:true,coarse:true}
   }
   // Walls, roofs, rocks and trees are drawn once into the wide maps. People,
   // carts and anything else that moves only ever reach the near one.
@@ -290,7 +295,9 @@ export class Sunlight {
     light.sunFarShape.value.set(2*this.farReach,419.5,light.sunFarShape.value.z,1/this.far.shadow.mapSize.x)
     this.bake.farFromWorld.value.copy(this.far.shadow.matrix)
   }
-  begin(level,p){
+  begin(level,p,quick=false){
+    this.directions=quick?this.quick:this.full
+    this.rough[level]=quick
     const {layers,cell}=boxes[level]
     const origin=this.origins[level]
     // Snapping to whole cells lets a new box repeat the old one exactly
@@ -378,14 +385,15 @@ export class Sunlight {
     }
     // High refreshes the near map every second frame, in step with nothing
     // the eye can count. Ultra keeps up with every frame.
-    if(this.quality) if(loading || this.quality===3 || ++this.ages%(this.quality===2?2:3)===0 || !light.sunShape.value.w) this.drawNear(p)
+    const fresh=this.quality>0 && (loading || this.quality===3 || ++this.ages%(this.quality===2?2:3)===0 || !light.sunShape.value.w)
+    if(fresh) this.drawNear(p)
     light.nearFromView.value.multiplyMatrices(this.art.sun.shadow.matrix,camera.matrixWorld)
     light.farFromView.value.multiplyMatrices(this.far.shadow.matrix,camera.matrixWorld)
     if(!this.volumes) return
-    const due=()=>gone(this.centres.fine,across*cell*.16)?'fine':gone(this.centres.coarse,across*wide*.16)?'coarse':null
+    const due=()=>this.rough.fine||gone(this.centres.fine,across*cell*.16)?'fine':this.rough.coarse||gone(this.centres.coarse,across*wide*.16)?'coarse':null
     if(loading){
       for(const level of ['coarse','fine']) if(gone(this.centres[level],4)){
-        this.begin(level,p)
+        this.begin(level,p,true)
         while(this.job.next<this.directions.length) this.advance()
       }
       // Both sheets are complete now, so one filing serves them.
@@ -396,7 +404,8 @@ export class Sunlight {
       const level=due()
       if(level) this.begin(level,p)
     }
-    if(this.job) this.advance()
+    // Not on top of the frame that redraws the near shadows.
+    if(this.job && (!fresh || this.quality===3)) this.advance()
   }
   // Colours of the sky, the ground's return and the air at this hour.
   balance(){
