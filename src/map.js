@@ -1,6 +1,6 @@
 import {halfSize,riverX,spacing} from './districts.js'
 import {random} from './field.js'
-import {trails,streamX,streamHalfWidth,supplies,register} from './mountains.js'
+import {trails,streamX,streamHalfWidth,supplies} from './mountains.js'
 
 export function paintValley(canvas,game){
   const ctx=canvas.getContext('2d')
@@ -46,10 +46,6 @@ export function paintValley(canvas,game){
     ctx.fillText(label,east(x),north(d)-20)
   }
   ctx.font='bold 24px Georgia'
-  if(game.stage===5 && game.fireAt && !game.rosterSaved && !game.aidBurning){
-    dot(register,11,'#ac3517')
-    ctx.fillText('Register',east(register.x),north(register.d)-42)
-  }
   if(game.stage===5) for(const [i,a] of game.sections.entries()){
     if(game.gathered[i]) continue
     ctx.fillStyle='#702514'

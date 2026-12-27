@@ -70,8 +70,8 @@ function hands(g,b,o){
     if(p.x>9.4 && p.d>73) plan.crouch=true
     const next=['bonggu','buni','geumsun'].find(name=>facts.shutter && !facts.saved.includes(name))
     if(next && !facts.lift){
-      plan.go=at(12,74.2)
-      if(gap(plan.go)<.8) plan.face=who(next)
+      Object.assign(plan,{go:at(12,74.2),near:.5})
+      if(gap(plan.go)<1.4) plan.face=who(next)
       if(a?.id?.startsWith('lift-')) done=press()
     }
   }
@@ -165,6 +165,17 @@ function hands(g,b,o){
 }
 export const act=(o={})=>'(g,b)=>('+hands+')(g,b,'+JSON.stringify(o)+')'
 
+// The same hands for somebody else's bot (tools/play/campaign.mjs).
+export function finalPlayer(o){
+  const play=(0,eval)(act(o))
+  return (game,bot,plan)=>{
+    bot.brain.plan={fight:false}
+    play(game,bot.brain)
+    Object.assign(plan,{go:null,near:undefined,run:undefined},bot.brain.plan)
+    return true
+  }
+}
+
 // part: 'final' is the chapter, 'home' the epilogue, 'both' one after the other
 // with whatever the first hands on to the second.
 export function playWillow({seed=1,part='both',difficulty='resistance',skill=.5,reload=false,limit=2400,watch,raid='home',deeds=[],destination='father',from,...choices}={}){
@@ -174,7 +185,7 @@ export function playWillow({seed=1,part='both',difficulty='resistance',skill=.5,
   let carry={raid:typeof raid==='string'?endings[raid]:raid},known=deeds
   for(const index of parts){
     const field=build(index===8?0:6,null,index===8?'liberation':'settlement')
-    const act=(0,eval)('(g,b)=>('+hands+')(g,b,'+JSON.stringify({seed,...choices})+')')
+    const play=(0,eval)(act({seed,...choices}))
     const make=save=>{
       const g=run.game=new Mission(field,index,(event,data)=>{if(event==='save') run.saves.push(JSON.stringify(data))},save??opening(index,carry),known,destination)
       g.difficulty=difficulty
@@ -197,7 +208,7 @@ export function playWillow({seed=1,part='both',difficulty='resistance',skill=.5,
     while(!g.done && run.clock<limit && run.deaths<12 && !run.stuck){
       let count=0
       run.pilot.play({fight:false},(g,b)=>{
-        if(count++%2===0) act(g,b)
+        if(count++%2===0) play(g,b)
         if(stuck(g)) run.stuck=[g.objective.event,g.p.x.toFixed(1),g.p.d.toFixed(1),JSON.stringify(g.ops.goal),g.action?.id].join(' ')
         return g.done || run.stuck || reload && g.stage!==stage
       },20)
