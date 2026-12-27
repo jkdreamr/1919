@@ -899,7 +899,7 @@ export function countryside(field,art,index,skip){
       }
     }
     const d=j*spacing+32
-    art?.river(d)
+    art?.river?.(d)
     for(const side of [-1,1]){
       field.block(riverX,d+side*17.5,7.6,29,.15)
       timber(riverX,.74,d+side*2.84,10,.11,.16,beam)

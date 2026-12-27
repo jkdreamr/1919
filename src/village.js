@@ -1169,13 +1169,18 @@ const beats={
         ops.save()
       }
       ops.aim(null,'','Say good night','')
-      // One chalk mark by the door for every wash he owes.
+      // One chalk mark under the window for every wash he owes. The wall
+      // holds thirty-one of them when he comes back to it.
       if(!facts.tally && !ops.counted && game.queue.length<3){
         ops.counted=true
-        send(ops,'sister',[[1.5,2.3],[1.05,3]],1.8,{seated:false})
+        send(ops,'sister',[[1.6,2.4],[2.2,2.8]],1.8,{seated:false})
       }
-      if(!facts.tally && distance(sister,point(1.05,3))<.5) facts.tally=1,game.emit('chalk',sister)
-      look(ops,'sister',facts.tally?p:point(1.05,3.4),dt)
+      if(!facts.tally && distance(sister,point(2.2,2.8))<.5){
+        sister.duckUntil=game.clock+1.6
+        facts.tally=1
+        game.emit('chalk',sister)
+      }
+      look(ops,'sister',facts.tally && !(sister.duckUntil>game.clock)?p:point(2.31,3.4),dt)
       return !game.queue.length && !!facts.tally
     },
     leave(ops){ops.game.held=null}

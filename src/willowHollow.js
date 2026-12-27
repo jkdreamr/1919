@@ -53,6 +53,7 @@ const descend={
     if(!idle(ops)) return false
     if(!facts.split){
       facts.split=1
+      ops.game.emit('paper')
       const n=ops.squad.length
       ops.talk([S(['하나.','하나, 둘.','하나, 둘, 셋.','하나, 둘, 셋, 넷.'][n]??'하나, 둘, 셋, 넷, 다섯.',['One.','One, two.','One, two, three.','One, two, three, four.'][n]??'One, two, three, four, five.'),
         J('왜 맨날 자기는 빼고 세세요?','Why do you always leave yourself out?'),

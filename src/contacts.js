@@ -214,7 +214,8 @@ export function observe(game,a){
     let on=0
     for(const b of game.people) if(b!==a && b.side<0 && b.hp && b.target===p && !b.retreating) on++
     // With a squad up level with him there are others to answer as well.
-    const due=game.forward?1:2
+    // On an open bank he is the one they can all see.
+    const due=(game.forward?1:2)+(game.singled??0)
     claim=on<due?-9:on<due+1?-2:on>due+1?10:3
     // The man who is shooting at you comes first.
     if(clock-p.shotAt<2.5 && m.shotBy===p && clock-m.shotAtAt<4) claim-=10

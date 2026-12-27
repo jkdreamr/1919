@@ -471,13 +471,13 @@ const hold=`
       bool own=false;
       for(int i=0;i<movers && !own;i++){
         vec3 off=world-headAt[i].xyz;
-        if(dot(off,off)>headAt[i].w) continue;
+        if(!(dot(off,off)<headAt[i].w)) continue;
         world=(headWas[i]*vec4(world,1.)).xyz;
         own=true;
       }
       for(int i=0;i<movers && !own;i++){
         vec3 off=world-bodyAt[i].xyz;
-        if(dot(off.xz,off.xz)>.2 || off.y<.05 || off.y>bodyAt[i].w) continue;
+        if(!(dot(off.xz,off.xz)<.2 && off.y>.05 && off.y<bodyAt[i].w)) continue;
         world=(bodyWas[i]*vec4(world,1.)).xyz;
         limbs=1.;
         own=true;
@@ -485,7 +485,8 @@ const hold=`
     }
     vec4 was=lastLens*vec4(world,1.);
     vec2 from=coord+(.5+.5*was.xy/was.w)-nearest;
-    if(fresh>.5 || was.w<=0. || max(abs(from.x-.5),abs(from.y-.5))>.5){
+    // Written so that a place which is no number at all starts afresh as well.
+    if(fresh>.5 || !(was.w>0. && max(abs(from.x-.5),abs(from.y-.5))<=.5)){
       gl_FragColor=vec4(unpack(fromY(centre)),1.);
       return;
     }
@@ -502,7 +503,7 @@ const hold=`
     TAP(t12.x,t12.y,w12.x*w12.y)
     TAP(t3.x,t12.y,w3.x*w12.y)
     TAP(t12.x,t3.y,w12.x*w3.y)
-    vec3 old=toY(max(vec3(0.),sum.rgb/sum.a));
+    vec3 old=toY(finite(sum.rgb/sum.a,1.));
     float speed=length((from-coord)*size);
     vec3 box=spread*mix(1.35,.95,min(1.,speed*.25))+.0015;
     vec3 off=(old-mean)/box;
