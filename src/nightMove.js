@@ -749,6 +749,8 @@ function downriver(ops){
     ops.send(a,down.map(([x,d])=>[x+(i%2)*1.7,d+(i>>1)*1.6]),3.6,{errand:'wary',lantern:i===1})
     a.cooldown=1.5+i*.3
     a.rally=point(90.6,-22)
+    // With nobody to shoot at they go back to the water's edge and look about.
+    a.round=[{x:89.6+(i%2)*1.6,d:-16-i*2.4,yaw:1.57,wait:14},{x:88.4+(i%2)*1.6,d:8+i*2,yaw:.4,wait:20}]
     // Every second one has heard the rifles on the other bank.
     if(i%2) a.tip=point(103.8,2)
   })

@@ -5,6 +5,7 @@
 //     [--settle=4] [--size=960x540] [--quality=0..3] [--seed=1] [--hurry] [--url=…] [--save=file.json] [--limit=2700] [--clean]
 //
 // --clean leaves out everything written on the screen.
+// --minds writes over everybody's head what he wants, why, and what is in his way.
 // 'raid' is The Stolen Orders from Front Lines and 'road' the opening of a new game, with --way=wall|yard|carry and --side=west|east.
 // --stage opens the chapter at that number. --from skips drawing (not playing) until that scene. --at counts seconds from there.
 import {build as bundle} from 'esbuild'
@@ -64,6 +65,7 @@ try{
       return true
     }
   })
+  if(option('minds')) await s.page.keyboard.press('Backquote')
   if(option('clean')) await s.page.addStyleTag({content:'#hud,#dialogue,#advance,#mark{visibility:hidden!important}#hud *,#dialogue *{visibility:hidden!important}'})
   await s.page.addScriptTag({content:text,type:'module'})
   await s.page.waitForFunction(()=>window.cast,null,{polling:100})
