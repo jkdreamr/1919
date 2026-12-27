@@ -383,6 +383,7 @@ const beats={
       }
       if(facts.turns===2){
         // The end nearer to him, or the end nearer to the house.
+        // Whichever one he looks straight at.
         const mine=point(1.3,13.85),far=point(.7,12.4)
         if(ops.offer('near',mine,'Bring the end toward you',{time:.9,reach:2.6,front:.2,hands:'fence'})){
           facts.turns=3
@@ -393,8 +394,10 @@ const beats={
           ops.talk([F('그래. 그래야 네 손으로 풀지.','That’s it. So yours is the hand that can undo it.'),
             ...word?[F('대문부터 달자는 기별은 받았다.','I got your message. The gate first, you said.'),J('스물다섯 해 전인데요.','That was twenty-five years ago.'),F('혼자 다니까 자꾸 기울더라.','On my own it kept coming out crooked.')]:
               [F('혼자 다니까 자꾸 기울더라.','On my own it kept coming out crooked.')]])
-        }else if(ops.offer('far',far,'Push the end through',{time:.6,reach:3,front:.2,cost:.35,hands:'fence'}))
+        }else if((facts.through??0)<2 && ops.offer('far',far,'Push the end through',{time:.6,reach:3,front:.98,cost:-1.5,hands:'fence'})){
+          facts.through=(facts.through??0)+1
           ops.talk([F('그럼 밖에서 못 연다. 너도.','Then nobody gets in from outside. You either.')])
+        }
         return false
       }
       if(!facts.opened){

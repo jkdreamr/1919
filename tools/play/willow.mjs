@@ -178,7 +178,13 @@ function hands(g,b,o){
     done=true
   }
   if(event==='asked' && o.answer===false) plan.go=at(.2,16),done=a?.id==='answer'
-  if(event==='gate' && facts.turns===2 && a) done=a.id==='near'||o.wrong?press():(plan.go=at(1.1,14.5),plan.near=.3,plan.face=at(1.3,13.85),true)
+  if(event==='gate' && facts.turns===2){
+    // The far end is just over the gate. Pushing it through is the first thing one tries.
+    const far=o.wrong && !me.far
+    Object.assign(plan,{go:gap(at(1,14.5))>.4?at(1,14.5):null,near:.3,face:far?at(.7,12.4):at(1.3,13.85)})
+    if(g.queue[0]?.includes('from outside')) me.far=1
+    done=a?.id===(far?'far':'near')?press():true
+  }
   if(event==='write' && facts.chalk && !ops.goal) plan.go=null,plan.face=at(25.2,23.44)
   if(event==='arrive' && a?.id==='bundle' && o.hurry) done=true
   if(done) return g.done

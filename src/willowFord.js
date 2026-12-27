@@ -7,7 +7,7 @@ import {carry,deed,has,idle,names,only,rest,say,unload,walk,went,whereabouts,wit
 
 // The river half of the last chapter. One rope, one family at a time, and
 // then the only time in the game that he turns round and goes back.
-const {J,S,N,K,M,O,R,B,W,Y,A,P,Q,C,H,V,G,X}=say
+const {J,S,N,K,M,O,R,B,W,Y,A,P,Q,U,C,H,V,G,X}=say
 const {ford:shallows,north,bank}=places
 const hill=point(0,175)
 
@@ -150,7 +150,7 @@ function dugout(ops,dt){
       facts.climb=0
       game.deeds.add('millSafe')
       game.emit('knock',at)
-      ops.talk([J('장도식 씨. 장연이.','Jang Do-sik. Jang Yeon-i.'),V('…우리 이름을 어떻게 아시오?','…How do you know our names?'),J('어디 적혀 있었어요. 이제 나오세요.','They were written down somewhere. You can come out now.')])
+      ops.talk([J('연이야. 준서 선생님이야.','Yeon-i. It’s Teacher.'),V('…여기 있는 줄은 어떻게 아셨소?','…How did you know we were here?'),J('누가 적어 놨어요. 이제 나오세요.','Somebody wrote it down. You can come out now.')])
       ops.save()
     }
     return
@@ -870,6 +870,8 @@ const hearth={
         C('말하면 잡아간댔어요. 적어 간댔어요.','Mama said if I tell, they’ll take us. They’ll write it down.'),
         J('그건 저 사람들 종이고.','That was their paper.'),C('이건요?','And this one?'),
         J('여기 적힌 사람은, 없어지면 내가 찾으러 가.','Anybody in this one, if they get lost, I go and look.'),
+        // A quarter from the spring, and the quarter he kept.
+        ...deed(ops,'chalkShared') && ops.who('buni')?.hp?[U('이것도 써요. 붙이면 도로 반이에요.','Use mine too. Put them together, it’s half again.')]:[],
         J('분필이 반 토막 남았네. 네 이름부터 써 볼까?','Half a stick of chalk left. Shall we start with your name?'),
         C('미나예요. 제 이름은 미나예요.','Mi-na. My name’s Mi-na.'),
         J('이건 입. 이건 선 사람. 이건 앉은 사람.','This is a mouth. A man standing. A man sitting down.'),

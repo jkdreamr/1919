@@ -24,7 +24,7 @@ const listen=options=>{
   // Somebody who listens, takes the notebook and goes to the mill.
   const {deeds,said,scene,run}=listen({seed:1,part:'final',raid:'home',deeds:['letterHeld'],reload:true})
   assert.ok(['notebookTaken','millSafe','sunaBuried','ropeHeld'].every(id=>deeds.has(id)),[...deeds].join())
-  assert.ok(said('How do you know our names?') && !said('He carried me out'))
+  assert.ok(said('How did you know we were here?') && !said('He carried me out'))
   // Thirteen people crossed the river. He never counts himself.
   assert.ok(scene.count.some(line=>line.includes('…Twelve. We’re one short.')))
   assert.ok(scene.roof.some(line=>line.includes('…There. Thirteen.')))

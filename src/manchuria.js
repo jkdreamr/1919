@@ -23,7 +23,7 @@ export const manchuria={
     neighbours(ops)
   },
   homes,
-  voices:{'Nam-il':'namil','Man-su':'mansu','Deok-jae':'deokjae','Dong-wook':'lee','Seong-ho':'mentor',Schoolmaster:'elder','Old man':'elder','Ok-bun':'okbun',Printer:'printer',Courier:'courier',Grandmother:'gran','Mak-dong':'makdong','Mak-dong’s mother':'makmother','Old Mrs Yun':'granny','Geum-sun':'geumsun','Bun-i':'buni','Bong-gu':'bonggu',
+  voices:{'Nam-il':'namil','Man-su':'mansu','Deok-jae':'deokjae','Dong-wook':'lee','Seong-ho':'mentor',Schoolmaster:'elder','Old man':'elder','Ok-bun':'okbun',Printer:'printer',Courier:'courier',Grandmother:'gran','Gap-su':'makdong','Gap-su’s mother':'makmother','Old Mrs Yun':'granny','Geum-sun':'geumsun','Bun-i':'buni','Bong-gu':'bonggu',
     'Bok-rye':'bokrye',Miller:'miller','Old farmer':'cow',
     Sergeant:ops=>ops.enemies.find(a=>a.role==='officer'),Soldier:ops=>ops.enemies.find(a=>a.role==='enemy')},
   sight:24,

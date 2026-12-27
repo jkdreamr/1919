@@ -129,6 +129,8 @@ const listen={
       R('쌀가마 깔고 앉으랬지.','I told you to sit on the rice.'),
       J('쌀이요?','Rice?'),
       R('두 섬. 댁들 거요. 그 휘파람이 맡기고 갔잖아.','Two sacks. Yours. That whistler of yours left it with me.'),
+      J('다른 집은요?','Where’s everybody else?'),
+      R('그저께 다 건넜지. 난 이걸 업고 못 건너서.','Over the river, two days ago. I couldn’t carry this.'),
       J('저놈들이 그거 찾으러 온 건데요.','That’s what they came here for.'),
       R('그러니까 안 줬지.','Well, they didn’t get it.')])) return false
     if(ops.once('grandma',[
@@ -180,9 +182,9 @@ const dishes={
       rest(ops,'bokrye',8.7,29.6,{face:her})
       rest(ops,'makdong',9.8,29.2,{face:her})
       ops.talk([J('할머니, 지금 가셔야 돼요.','Grandmother, we have to go now.'),
-        Y('뉘 집 자식이야.','Whose boy are you?'),
-        J('한대현이요. 대문 고치는.','Han Dae-hyun’s. He mends gates.'),
-        Y('그럼 그릇은 씻을 줄 알겠네.','Then you can wash a bowl.'),
+        Y('또 왔네. 또 굶은 얼굴이야.','You again. And you haven’t eaten again.'),
+        J('할머니도요.','Neither have you.'),
+        Y('…그럼 그릇이나 하나 씻어.','…Then you can wash a bowl.'),
         J('…지금요?','…Now?'),
         Y('도둑이 들어도 부엌 더럽단 소린 못 듣는다.','I won’t have thieves saying I keep a dirty kitchen.')])
     }
@@ -226,7 +228,7 @@ const dishes={
         facts.tied=p.x<1.5?-1:1
         if(facts.tied>0){
           game.emit('wood',places.grannyDoor)
-          ops.talk([J('두 번 감고… 한 번은 내 쪽으로.','Twice round… and once back toward me.'),Y('누가 가르쳤어?','Who showed you that?'),J('대문 고치는 사람이요.','A man who mends gates.')])
+          ops.talk([J('두 번 감고… 한 번은 내 쪽으로.','Twice round… and once back toward me.'),Y('네가 봄에 묶은 대문. 여태 안 열린다.','That gate you tied in spring. It hasn’t opened since.'),J('…푸는 법은 저도 몰라요.','…I don’t know how to undo it either.')])
         }
       }else if(p.x<8) ops.chat('wind',Y('문 묶어라. 바람 들면 장판 운다.','Tie the door. The draught gets under the mats.'))
       return false
@@ -522,7 +524,7 @@ const school={
         facts.open=1
         ops.set('schoolDoor','open',p)
         game.emit('door',door)
-        ops.talk([A(...deed(ops,'teacherFreed')?['그 목소리, 아는 목소리요.','I know that voice.']:['…조선 사람이오?','…You are Korean?']),J('엎드려서 나와요!','Get down and come out!')])
+        ops.talk([A(...deed(ops,'teacherFreed')?['그 목소리, 아는 목소리요.','I know that voice.']:['…조선 사람이오?','…You are Korean?']),J('엎드려서 나와요!','Get down and come out!'),P('발 냄새 선생님이다!','It’s the teacher with the feet!')])
       }
       return false
     }
@@ -608,7 +610,7 @@ const school={
       facts.climbing=undefined
       game.emit('blast',point(13,82))
       gather(ops)
-      ops.talk([A('이봉구.','Lee Bong-gu.'),P('네!','Here!'),A('최금순.','Choi Geum-sun.'),Q('네.','Here.'),A('강분이.','Kang Bun-i.'),U('네… 신발 한 짝이 없어요.','Here… I’ve lost a shoe.'),
+      ops.talk([A('이봉구.','Lee Bong-gu.'),P('네!','Here!'),A('최금순.','Choi Geum-sun.'),Q('네.','Here.'),A('강분이.','Kang Bun-i.'),U('네… 신발 한 짝이 없어요.','Here… I’ve lost a shoe.'),...deed(ops,'chalkShared')?[U('분필은 있어요.','I’ve still got the chalk.')]:[],
         A('저 아이는 지난주에 왔소. 연필을 줬는데 이름을 안 쓰더이다.','That one came last week. I gave her a pencil. She would not write her name.'),
         ...deed(ops,'teacherFreed')?[A('그 봉투는, 열어 보았소?','That packet. Did you ever open it?'),J('…네. 두 장이었어요.','…Yes. It was two pages.')]:[],
         O('종이 붙이고 다녔는데. 하루 늦었어.','I put my notices up in every village. I was a day late here.')])

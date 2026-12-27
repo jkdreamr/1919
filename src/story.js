@@ -214,7 +214,7 @@ export const chapters=[
       live('Help Ok-bun print the notices','press'),
       live('See what Man-su is bringing','hens'),
       live('Teach the first lesson','school'),
-      live('Eat with Mak-dong’s family','dinner'),
+      live('Eat with Gap-su’s family','dinner'),
       live('Hang the village gate the way Father does','knot'),
       live('Get to the houses before the list does','register'),
       live('Stay between them and the cart','lane'),
@@ -347,7 +347,7 @@ export const deeds={
   threeHens:'All three New Year hens were caught',
   chalkShared:'Bun-i has a quarter of Eun-ji’s chalk',
   grannyAte:'Old Mrs Yun’s bowl filled up by itself',
-  yunsOut:'Mak-dong’s family was out before the soldiers came',
+  yunsOut:'Gap-su’s family was out before the soldiers came',
   noShot:'The village got away without a shot',
   willowAll:'All four houses were empty when the list was read',
   // Later
