@@ -221,13 +221,13 @@ function attack(game,unit,left){
   }
 }
 
-// A third of them left, or half of them when the others all went down in a
+// Two in five of them left, or half of them when the others all went down in a
 // few seconds. Men on either side will only stand so much of that.
 export function hadEnough(unit,left,clock){
   unit.falls=(unit.falls??[]).filter(t=>clock-t<14)
   for(let i=left;i<(unit.left??left);i++) unit.falls.push(clock)
   unit.left=left
-  return unit.size>=3 && left>0 && left<=unit.size*(unit.falls.length>=unit.size*.4?.5:1/3)
+  return unit.size>=3 && left>0 && left<=unit.size*(unit.falls.length>=unit.size*.4?.5:.4)
 }
 
 function think(game,unit){

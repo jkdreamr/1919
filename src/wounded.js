@@ -22,8 +22,8 @@ export function falls(game,a){
   if(needed(a)) return true
   // The story has decided about this one.
   if(a.side<=0 || a.spent || a.vital===false) return false
-  if(!a.name && !a.mortal && Math.random()<.5) return false
-  a.blood=(a.name?52:34)*(bleeding[game.difficulty]??1)
+  if(!a.name && !a.mortal && Math.random()<.55) return false
+  a.blood=(a.name?52:25)*(bleeding[game.difficulty]??1)
   return true
 }
 
