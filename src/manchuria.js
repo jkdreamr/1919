@@ -1,4 +1,8 @@
 import {everybody} from './companyLife.js'
+import {ankle,light,packet,parting,watch} from './longNight.js'
+import {hens,press} from './newYear.js'
+import {homes,knot,dinner,lane,neighbours,register,school} from './willow.js'
+import {dawn} from './cartMorning.js'
 import {hide,layFarm,lure,tracks} from './whistle.js'
 import {cart,roster,supper,range,jars,farJars} from './winter.js'
 
@@ -6,18 +10,25 @@ import {cart,roster,supper,range,jars,farJars} from './winter.js'
 // they are alive and funny. The scenes are in the files named after them.
 export const manchuria={
   version:'iv1',
+  scoped:true,
   // Older checkpoints counted nine steps of road fighting.
   stages:[0,3,3,4,4,4,5,5,5],
   things(ops){
     for(const [id,x,d] of [...jars,...farJars]) ops.put(id,'jar',x,d,{w:.56,l:.56,h:.62})
     layFarm(ops)
+    ops.put('willowGate','gate',-64,70,{w:6.6,l:.2,look:'double',state:'open',hp:60})
   },
-  cast:everybody,
-  voices:{'Nam-il':'namil','Man-su':'mansu','Deok-jae':'deokjae','Dong-wook':'lee','Seong-ho':'mentor',Schoolmaster:'elder','Old man':'elder',
-    Sergeant:'search0',Soldier:ops=>ops.enemies.find(a=>a.role==='enemy')},
+  cast(ops){
+    everybody(ops)
+    neighbours(ops)
+  },
+  homes,
+  voices:{'Nam-il':'namil','Man-su':'mansu','Deok-jae':'deokjae','Dong-wook':'lee','Seong-ho':'mentor',Schoolmaster:'elder','Old man':'elder','Ok-bun':'okbun',Printer:'printer',Courier:'courier',Grandmother:'gran','Mak-dong':'makdong','Mak-dong’s mother':'makmother','Old Mrs Yun':'granny','Geum-sun':'geumsun','Bun-i':'buni','Bong-gu':'bonggu',
+    'Bok-rye':'bokrye',Miller:'miller','Old farmer':'cow',
+    Sergeant:ops=>ops.enemies.find(a=>a.role==='officer'),Soldier:ops=>ops.enemies.find(a=>a.role==='enemy')},
   sight:24,
   shout:20,
   shotRange:60,
   reserves:9,
-  beats:{cart,roster,supper,range,tracks,lure,hide}
+  beats:{cart,roster,supper,range,tracks,lure,hide,ankle,watch,packet,light,parting,press,hens,school,dinner,knot,register,lane,dawn}
 }

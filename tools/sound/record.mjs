@@ -23,7 +23,7 @@ export async function listen({page}){
       return value
     }
     log.calls.push([0,'combat',sound.battle],[0,'house',!!window.__1919.game?.inHouse])
-    const watched=['play','shout','loop','speak','stopLine','combat','house','scene','neighbor','stopNeighbor']
+    const watched=['play','shout','cry','loop','speak','stopLine','combat','house','scene','neighbor','stopNeighbor']
     for(const name of watched){
       const own=sound[name]
       sound[name]=function(...args){

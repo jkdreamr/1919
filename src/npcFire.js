@@ -1,6 +1,7 @@
 import {chestDrop,clamp,distance,duckDrop,point,rifleHeight} from './field.js'
 import {bark} from './squads.js'
 import {animalHit,fellAnimal} from './animalHits.js'
+import {rifleHit} from './wounded.js'
 
 const ground=(field,pos)=>field.elevation?.(pos.x,pos.d)??0
 
@@ -66,10 +67,9 @@ function aim(game,a,sight,range,calibration){
   // form a continuous group around the sight, including on partial cover.
   let deviation=(.36+.059*range)*shake*skill.spread*m.nerve/calibration
   if(b===game.p) deviation*=1.2-skill.steady*track.bead
-  else if(a.side<0) deviation*=.77
-  // Companions keep heads down. They shoot to kill when told to, or when
-  // somebody is on top of them.
-  else deviation*=game.ordered===b || a.command?.target===b || range<7?.62:game.covering?1.15:2.1
+  // Between soldiers and fighters it is the same rifle in the same hands,
+  // whichever side he is on. Being told whom to shoot steadies anybody.
+  else deviation*=game.ordered===b || a.command?.target===b?.62:game.covering && a.side>0?1.1:.9
   let side=lateral+deviation*(m.roll()-m.roll())
   // The round that opens a fight goes past his ear. It is meant to be heard.
   if(b===game.p && a.side<0 && game.clock<(game.warnUntil??0)){
@@ -104,7 +104,9 @@ function trace(game,a,point){
     const feet=b===p?p.jump:0
     const top=b===p?p.y+.16:1.73-duckDrop(b)-1.35*b.down
     if(h<feet || h>top+.65) return
-    const radius=h>top-.25?.115:.225
+    // Nobody pulls the trigger with a bystander this close to the line, whether
+    // she is crossing it or lying beside it.
+    const radius=!b.side?.55:h>top-.25?.115:.225
     if(h<=top && offset<=radius){
       hit=b
       stop=t
@@ -200,7 +202,7 @@ function discharge(game,a,line,shot){
   a.shotAt=clock
   a.shotOrigin=point(a.x,a.d)
   const hostile=a.side<0
-  a.cooldown=hostile?(1.2+m.roll()*1.05)*m.skill.cycle:1.2+m.roll()
+  a.cooldown=(1.2+m.roll()*1.05)*m.skill.cycle
   if(!hostile && game.covering) a.cooldown=.78*m.tempo+.32
   if(hostile){
     game.hostileShotAt=clock
@@ -234,9 +236,5 @@ function discharge(game,a,line,shot){
   if(!hit) return
   end.flight=shot.stop/720
   if(hit===p) game.damage(p,game.rifleWound,a,a)
-  else if(hit.story){
-    hit.stun=.45
-    suppress(game,hit,1)
-    game.emit('impact',end)
-  }else game.damage(hit,hostile?21:32,end,a)
+  else game.damage(hit,rifleHit(m.roll()),end,a)
 }

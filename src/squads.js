@@ -11,10 +11,10 @@ import {douse,takeLantern} from './dark.js'
 // warning points at the side the danger will come from.
 //   either side  contact cover reload down lost clear
 //   enemy        heard flankLeft flankRight push fallback light fooled where
-//   ally         ack cannot aid
+//   ally         ack cannot aid hit (he is the one on the ground)
 const again={contact:7,heard:7,cover:6,reload:5,down:4,lost:9,clear:12,flankLeft:4,flankRight:4,
-  push:7,light:9,fooled:3,where:8,fallback:12,ack:.5,cannot:1.2,aid:5}
-const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','aid'])
+  push:7,light:9,fooled:3,where:8,fallback:12,ack:.5,cannot:1.2,aid:5,hit:2.5}
+const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','aid','hit'])
 
 export function bark(game,a,kind){
   if(!a?.hp || a.hidden || distance(a,game.p)>48) return false
@@ -113,7 +113,7 @@ function enlist(game,a){
   return unit
 }
 
-const standing=a=>a.hp>0 && !a.fled && !a.downed && a.mind
+const standing=a=>a.hp>0 && !a.fled && !a.downed && !a.spent && a.mind
 // He has the enemy in his eyes now, not just in his head.
 const sees=(a,clock)=>a.target && clock-(a.mind.track?.t??-9)<.9
 export const officer=a=>a.mind?.rank==='officer'

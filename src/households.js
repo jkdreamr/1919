@@ -84,7 +84,7 @@ export class Household {
     }
     if(this.at==='taken') return this.marched(dt)
     const ready=this.people.filter(a=>a.emerge==null)
-    if(!ready.length) return
+    if(!ready.length || state.held) return
     const lead=ready[0]
     // Fear first. They run again as soon as somebody gives them the chance.
     const shot=ready.some(a=>a.duckUntil>clock)

@@ -1,6 +1,7 @@
 import {distance,point} from './field.js'
 import {lengthOf,progress} from './march.js'
 import {elders} from './mountainHollow.js'
+import {pegs,ropes} from './mountainPlaces.js'
 import {writeName} from './rosterNames.js'
 
 // The draw north of Spring Hollow. Two jobs before light, then a wait that is
@@ -11,10 +12,6 @@ const jobs={
   logs:{at:point(3.4,123.4),title:'Stack the logs above the lane',by:'lee',spot:[1.6,123.6],talk:'morning',label:'Stack the logs, for the second rope'},
   bank:{at:point(9.6,127.6),title:'Bank up earth in front of Hae-su',by:'lee',spot:[11.6,127.2],talk:'twigs',label:'Bank up earth where Hae-su lies'}
 }
-// A white stone beside the lane for each rope. The first man to pass it is in
-// the right place for about four metres.
-export const ropes=[{id:'pine',title:'Pull the first rope',stone:point(1.9,107.4),until:112.4},{id:'logs',title:'Pull the second rope',stone:point(2.3,116.4),until:121}]
-export const pegs=point(-8,127.4)
 const slope=[[-4.6,134.4],[-7,138],[-12,145],[-17,150],[-22,157]]
 const climb=lengthOf(slope)
 const upTheLane=[[-2.6,65],[0,72],[0,80],[7.4,84],[7.4,91]]
@@ -60,7 +57,7 @@ export const narrowsPhases=[
     working(g,part,{job}){
       if(!job) return
       const {by,spot,talk}=jobs[job]
-      g.now.job={name:job,part}
+      g.now.job={name:job,part,by}
       if(g.once('go'+job)) g.post(by,...spot,{speed:4,guardPoint:null})
       if(part>.12 && g.once(talk)) g.talk(talk)
     },
@@ -140,7 +137,7 @@ export const narrowsPhases=[
       const {now}=g
       now.ropes.shift()
       g.build(pull)
-      g.emit('timber',g.things[pull])
+      g.crash(g.things[pull],pull==='pine'?1.7:1.2)
       const rope=ropes.find(rope=>rope.id===pull)
       const men=this.coming(g)
       const lead=Math.max(-Infinity,...men.map(a=>a.d))
@@ -217,7 +214,8 @@ export const narrowsPhases=[
         if(!g.queue.length && Math.max(...enemies.map(a=>a.d))>86 && g.once('still')) g.talk('still')
         if(enemies.every(a=>!a.path?.length || a.unit==='rear') && !g.queue.length){
           g.step('call')
-          g.talk('callA')
+          const {sign,scuffed,joke}=g.log
+          g.talk(!sign || scuffed?'callNobody':sign==='jun'?'callJun':'callLee',joke==='cats'?'callCats':joke?'callHeadache':'callAgain','callA')
         }
       }else if(now.step==='call'){
         if(g.queue.length) now.quietAt=clock

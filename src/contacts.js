@@ -143,7 +143,7 @@ export function observe(game,a){
   const dark=isDark(game)
   function consider(b){
     // A coat on a stick is a man until somebody walks up to it.
-    if(!b.hp || b.hidden || b.downed || b.side!==-a.side && !(b.dummy && a.side<0 && !b.known)) return
+    if(!b.hp || b.hidden || b.downed || b.spent || b.side!==-a.side && !(b.dummy && a.side<0 && !b.known)) return
     const range=distance(a,b)
     // Men who have thrown the fight away are left to go.
     if(b.retreating && a.side>0 && range>13) return

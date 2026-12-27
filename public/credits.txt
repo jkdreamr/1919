@@ -73,6 +73,7 @@ https://opengameart.org/content/female-screams
 The latter three original recordings are released under CC0 1.0.
 https://creativecommons.org/publicdomain/zero/1.0/
 Both compilations are credited under Creative Commons Attribution 3.0.
+The screams of the fighters are these three recordings, cut, repitched and given the voice of each character.
 https://creativecommons.org/licenses/by/3.0/
 Audio edits for this game include low-pass filtering, echo, loudness normalization and MP3 conversion.
 

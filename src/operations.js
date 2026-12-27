@@ -33,7 +33,7 @@ import {OxCart} from './oxcart.js'
 // Families that leave a house together are in households.js, sentries in sentries.js, drawing in propArt.js.
 const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
-  'guide','still','beside','leaving','pose','holding','eating','onCart','strain','afraid','glad','dummy','staged','chasing','elder','lift','small','name','partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
+  'guide','still','beside','leaving','pose','holding','eating','onCart','strain','afraid','glad','dummy','staged','chasing','elder','lift','small','name','partnerKey','far','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
 const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
 
 export class Operations {
@@ -48,6 +48,8 @@ export class Operations {
     this.goal=null
     this.title=this.hint=''
     this.stealth=false
+    // With `scoped` two scenes may both call something 'look'.
+    this.scope=''
     this.decor=new Map()
     if(this.facts.cart) this.cart=new OxCart(this,this.facts.cart)
     plan.things?.(this)
@@ -177,12 +179,13 @@ export class Operations {
 
   // --- Talking to the player ----------------------------------------------
   once(id,lines){
+    id=this.scope+id
     if(this.facts.said[id]) return false
     this.facts.said[id]=1
     if(lines) this.talk(lines)
     return true
   }
-  said(id){return !!this.facts.said[id]}
+  said(id){return !!this.facts.said[this.scope+id]}
   // Banter never talks over a line that matters. Urgent lines clear the way.
   talk(lines,urgent=false){
     const {game}=this
@@ -192,7 +195,7 @@ export class Operations {
     game.walkAndTalk=true
   }
   chat(id,lines){
-    if(this.facts.said[id] || this.game.queue.length) return false
+    if(this.said(id) || this.game.queue.length) return false
     return this.once(id,lines)
   }
   notice(text,seconds=3.2){
@@ -214,12 +217,20 @@ export class Operations {
   }
   aim(at,label,title,hint){
     this.goal=at?point(at.x,at.d):null
-    this.mark=null
+    this.mark=this.regard=null
     this.label=label
     if(title!==undefined) this.title=title
     this.hint=hint??''
   }
-  elapsed(id,dt=0){return this.facts.time[id]=(this.facts.time[id]??0)+dt}
+  // A load on his back or in his arms sets the pace: 1 is none.
+  carry(kind,pace){
+    this.game.held=kind
+    this.burden=pace
+  }
+  elapsed(id,dt=0){
+    id=this.scope+id
+    return this.facts.time[id]=(this.facts.time[id]??0)+dt
+  }
 
   // Ask every frame. True on the frame the player has done it.
   // pull: the hold only counts while stepping back. until: let go after this share of
@@ -241,6 +252,11 @@ export class Operations {
     if(!field.visible(p,edge,p.y-.3,height)) return false
     this.candidates.push({id,at,label,time,why,pull,until,hands,kneel,cost:cost+gap*(1.6-facing)})
     return false
+  }
+  // How straight the player is looking at something y metres off the ground.
+  gaze(at,y=1){
+    const {p}=this,pitch=Math.atan2(y-p.y,Math.max(.1,distance(p,at)))
+    return Math.cos(pitch)*Math.cos(p.pitch)*Math.cos(bearing(p,at)-p.yaw)+Math.sin(pitch)*Math.sin(p.pitch)
   }
   press(){
     const action=this.game.action
@@ -291,6 +307,7 @@ export class Operations {
   }
   tell(id,lines,urgent){
     if(this.once(id)) this.talk(lines,urgent)
+    id=this.scope+id
     this.telling??={}
     if(!this.telling[id]) this.telling[id]=[lines].flat().at(-1)
     return !this.game.queue.includes(this.telling[id])
@@ -302,7 +319,10 @@ export class Operations {
     this.decor.set(id,{look,x,d,y:0,yaw:0,...more})
   }
   unprop(...ids){for(const id of ids) this.decor.delete(id)}
-  hitch(at){return this.cart=new OxCart(this,at)}
+  hitch(at){
+    this.facts.cart=null
+    return this.cart=new OxCart(this,at)
+  }
   // Write somebody's name, stroke by stroke. True once it stands there.
   write(name,strokes,title,more){
     if(this.facts.said['wrote'+name]) return true
@@ -322,7 +342,7 @@ export class Operations {
     // A plan may slow him down: a child on his back, water to the knee.
     input=this.plan.steer?.(this,input)??input
     if(this.riding || game.curtain || this.gliding) return {...input,forward:0,right:0,jump:false,run:false,crouch:false,fire:false,aim:false}
-    if(!this.seat) return input
+    if(!this.seat) return this.burden?{...input,run:false,jump:false,pace:(input.pace??1)*this.burden}:input
     if((input.forward||input.right||input.jump) && !this.seat.fixed) this.seat=null
     return {...input,forward:0,right:0,jump:false,run:false,crouch:false}
   }
@@ -350,7 +370,7 @@ export class Operations {
       }
     }
     if(this.riding) Object.assign(p,this.cart.beside(...this.riding))
-    const target=this.riding?-.1:seat?(seat.eye??1.05)-1.57:0
+    const target=this.riding?-.1:seat?(seat.eye??1.05)-1.57:this.flat?-.6:0
     this.lift=(this.lift??target)+(target-(this.lift??target))*(1-Math.exp(-dt*5))
     if(Math.abs(this.lift)>.004) p.y+=this.lift
   }
@@ -465,7 +485,8 @@ export class Operations {
       return
     }
     a.seated=!!still.seated
-    const at=still.face==='player'?this.p:still.face
+    // Name a person instead of handing them over: they move, and saves stay small.
+    const at=still.face==='player'?this.p:typeof still.face==='string'?this.who(still.face):still.face
     const yaw=at?bearing(a,at):still.yaw??a.yaw
     a.yaw+=clamp(Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw)),-dt*3,dt*3)
   }
@@ -508,8 +529,10 @@ export class Operations {
     if(!a?.hp) return
     a.guided=true
     a.path=null
-    a.dest=followSpot(this.game,a,x,d)
-    a.speed=clamp(distance(a,a.dest)*2,2.4,6)
+    // Looked at from close by, he looks back instead of stepping to the side.
+    const {p}=this,faced=distance(a,p)<2.4 && (p.speed||0)<.8 && Math.cos(bearing(p,a)-p.yaw)>.8
+    a.dest=faced?null:followSpot(this.game,a,x,d)
+    if(a.dest) a.speed=clamp(distance(a,a.dest)*2,2.4,6)
     if(!a.walk && canSee(this.game,a,this.p)) a.yaw=bearing(a,this.p)
   }
   // Show the way. Keep a few steps ahead, and wait when the player doesn't.
@@ -588,12 +611,16 @@ export class Operations {
     this.fired=null
     this.held=0
     this.stealth=false
-    this.game.held=null
+    this.carry(null,0)
+    this.hens=null
+    // How much of his pace somebody leaning on him leaves.
+    this.game.burden=1
     this.seat=null
     this.todo=null
     this.decor.clear()
     if(!beat || !game.step.live) return
     const {event}=game.step
+    this.scope=this.plan.scoped?event+':':''
     this.title=game.step.title
     this.hint=''
     if(this.facts.beat===event) beat.resume?.(this)
