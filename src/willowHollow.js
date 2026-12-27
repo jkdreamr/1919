@@ -811,7 +811,7 @@ const late={
     const {facts}=ops,buried=facts.dug>=3
     for(const name of ['officer','column0','column1','column2']){
       const a=ops.who(name)
-      if(a?.hp) Object.assign(a,{retreating:true,calm:false,path:a.path??[point(66,122)]})
+      if(a?.hp) Object.assign(a,{retreating:true,calm:false,staged:false,still:null,path:a.path??[point(66,122)]})
     }
     if(buried) return
     // Somebody stayed. It wasn't him.

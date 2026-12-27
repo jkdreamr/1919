@@ -96,6 +96,15 @@ function audible(game,a,b,range){
   return true
 }
 
+// The last rifle on the other side that he can hear from where he stands,
+// whatever is in between. It says where the fight is and no more than that.
+export function gunfire(game,a){
+  const {clock,p}=game
+  const last=game.gunfire?.[a.side<0?1:-1]
+  const shot=a.side<0 && p.shotAt>(last?.at??-Infinity)?{x:p.x,d:p.d,at:p.shotAt}:last
+  return shot && clock-shot.at<5 && clock>=shot.at && distance(a,shot)<130?shot:null
+}
+
 // Men a mission keeps waiting (a.held) are still men. A round past the ear,
 // or a mate falling beside them, brings the whole group into the fight.
 export function rouse(game,a,shooter){
