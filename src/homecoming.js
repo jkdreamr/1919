@@ -8,18 +8,22 @@ import {flagCloth} from './cast.js'
 export const street={
   start:point(.4,70),       // the road in
   post:point(0,61),         // where the police used to stand
-  lamps:point(-3.5,55.4),
-  board:point(-2.5,48.6),   // the roster, printed
-  press:point(-1.1,49.9),
-  platform:point(-4.7,38.3),// Min-jae's mother eats out of doors in August
+  lamps:point(-3.5,55.6),
+  noodles:point(3.05,53.7), // the sign goes up over the empty stall
+  ropes:[point(3.95,54.1),point(2.15,54.1)], // his left hand, his right hand
+  board:point(-2.5,48.2),   // the roster, printed
+  platform:point(-4.7,38.3),// Min-jae’s mother eats out of doors in August
   meal:point(-3.05,38.4),
+  place:point(-4.1,37.7),
   shop:point(1.75,35.2),
   bench:point(2.55,25.2),
   gate:point(0,13.2),
   father:point(1.55,14.1),
-  basin:point(2.75,9.9),
-  slate:point(-2.2,4.02),   // the blackboard, on the front wall
-  writing:point(-2.2,5.06)
+  basin:point(2.3,5.1),
+  tally:point(1.35,3.68),   // copied onto the new wall
+  slate:point(25.2,23.44),  // the blackboard, behind the school
+  writing:point(25.2,24.6),
+  front:point(25.4,24.9)
 }
 export const sheet={w:1.72,h:1.12,y:1.52,columns:7}
 // Where a letter of the printed roster is, for whoever is looking for it.
@@ -31,7 +35,7 @@ export function letterSpot(name,letter){
 }
 
 export function homecoming(field,art){
-  const {board,platform,bench,gate,slate,basin}=street
+  const {noodles,board,platform,bench,gate,slate,basin,tally}=street
   const timber=(...args)=>art?.shape('timber',...args)
   const pole=(...args)=>art?.shape('pole',...args)
   const wood=0x7d5a3c,dark=0x4c3527,fresh=0xb58f5e
@@ -56,12 +60,15 @@ export function homecoming(field,art){
   field.block(board.x,board.d,sheet.w+.2,.3,2.2,false,'wood')
   for(const s of [-1,1]) timber(board.x+s*(sheet.w/2+.06),1.1,board.d,.1,2.2,.1,dark)
   timber(board.x,sheet.y,board.d-.03,sheet.w+.1,sheet.h+.1,.04,wood)
+  // Two posts and a beam for a sign that is twenty-five years late.
+  for(const u of [-1.05,1.05]) pole(noodles.x+u,1.4,noodles.d,.1,2.8,.1,dark)
+  timber(noodles.x,2.74,noodles.d,2.5,.12,.14,wood)
   // The hand press on its table.
-  field.block(-.9,48.7,1,.7,.8,false,'wood')
-  timber(-.9,.76,48.7,1.05,.06,.74,wood)
-  for(const s of [-1,1]) for(const e of [-1,1]) timber(-.9+s*.44,.37,48.7+e*.28,.08,.74,.08,dark)
-  timber(-.9,.88,48.7,.52,.12,.44,0x2f3032)
-  pole(-.62,1.02,48.7,.06,.5,.06,0x2f3032,0,0,.7)
+  field.block(-.9,48.3,1,.7,.8,false,'wood')
+  timber(-.9,.76,48.3,1.05,.06,.74,wood)
+  for(const s of [-1,1]) for(const e of [-1,1]) timber(-.9+s*.44,.37,48.3+e*.28,.08,.74,.08,dark)
+  timber(-.9,.88,48.3,.52,.12,.44,0x2f3032)
+  pole(-.62,1.02,48.3,.06,.5,.06,0x2f3032,0,0,.7)
   field.block(basin.x,basin.d,.7,.7,.4,true,'wood')
   if(!art) return field
   const {scene}=art
@@ -74,7 +81,7 @@ export function homecoming(field,art){
     flags.push(cloth)
   }
   field.flutter=t=>{for(const [i,cloth] of flags.entries()) cloth.userData.flutter(t+i*2,.3)}
-  const panel=(w,h,x,y,d,yaw,draw,scale=640)=>{
+  const panel=(w,h,x,y,d,yaw,draw,scale=640,parent=scene,clear=false)=>{
     const page=document.createElement('canvas')
     page.width=Math.round(w*scale)
     page.height=Math.round(h*scale)
@@ -86,12 +93,13 @@ export function homecoming(field,art){
       draw(ctx,page.width,page.height,...args)
       map.needsUpdate=true
     }
-    const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map}))
-    mesh.position.set(x,y,-d)
+    const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map,transparent:clear,depthWrite:!clear,polygonOffset:clear,polygonOffsetFactor:-2}))
+    mesh.position.set(x,y,parent===scene?-d:-.03)
     mesh.rotation.y=yaw
     mesh.receiveShadow=true
     mesh.userData.localTexture=true
-    scene.add(mesh)
+    parent.add(mesh)
+    paint.mesh=mesh
     return paint
   }
   // Her name in her own hand, larger than it needs to be.
@@ -101,9 +109,116 @@ export function homecoming(field,art){
   panel(1.78,.74,3.35,1.95,38.28,Math.PI,(ctx,w,h)=>{
     grain(ctx,w,h,'#b98f5c')
     ctx.strokeStyle='#20170f'
-    write(ctx,'미자네',w*.07,h*.16,w*.29,{rng:random(12),weight:.12})
+    write(ctx,'미자',w*.05,h*.2,w*.24,{rng:random(12),weight:.12})
+    write(ctx,'네',w*.6,h*.08,w*.35,{rng:random(4),weight:.11})
   })()
-  // Set by Ok-bun, letter by letter. One of them is upside down.
+  // 이준면옥. The board hangs from two ropes over the beam.
+  const swing=new T.Group()
+  const plank=new T.Mesh(new T.BoxGeometry(1.76,.56,.05),new T.MeshLambertMaterial({color:0x5b3a24}))
+  plank.castShadow=plank.receiveShadow=true
+  swing.add(plank)
+  scene.add(swing)
+  const cords=[-1,1].map(()=>{
+    const cord=new T.Mesh(new T.CylinderGeometry(.014,.014,1,6),new T.MeshLambertMaterial({color:0xc2a878}))
+    scene.add(cord)
+    return cord
+  })
+  panel(1.7,.5,0,0,0,Math.PI,(ctx,w,h)=>{
+    grain(ctx,w,h,'#c59d68')
+    ctx.strokeStyle='#1c140d'
+    write(ctx,'이준면옥',w*.045,h*.14,w*.225,{rng:random(7),weight:.11})
+  },640,swing)()
+  // Heights run from 0, on the ground, to 1. The first rope is on the left of
+  // somebody who stands in front and reads it.
+  field.hang=ropes=>{
+    swing.visible=!!ropes
+    for(const cord of cords) cord.visible=!!ropes
+    if(!ropes) return
+    const [left,right]=ropes.map(u=>.42+1.72*u)
+    swing.position.set(noodles.x,(left+right)/2,-noodles.d-.12)
+    swing.rotation.z=Math.atan2(left-right,1.6)
+    for(const [i,cord] of cords.entries()){
+      const low=(i?right:left)+.27
+      cord.position.set(noodles.x+(i?-.8:.8),(low+2.72)/2,-noodles.d-.12)
+      cord.scale.y=Math.max(.05,2.72-low)
+    }
+  }
+  field.hang()
+  // Sun-deok was told to write her name anywhere, and lots.
+  const sundeok=[[2.62,1.35,62.42,.62],[-2.62,1.1,62.42,.5],[-3.32,.72,20.4,.5,Math.PI/2],[3.32,.7,24.3,.42,-Math.PI/2]].map(([x,y,d,w,yaw=Math.PI],i)=>{
+    const paint=panel(w,w*.55,x,y,d,yaw,(ctx,W,H)=>{
+      ctx.strokeStyle='#efeee2d0'
+      write(ctx,'순덕',W*.05,H*.08,W*.42,{rng:random(i+3),weight:.07})
+    },360,scene,true)
+    paint()
+    return paint.mesh
+  })
+  field.homework=on=>{for(const mesh of sundeok) mesh.visible=!!on}
+  field.homework(false)
+  // Eun-ji’s marks. He drew every one of them again each time he plastered.
+  field.marks=panel(1.05,.62,tally.x,1.12,tally.d,Math.PI,(ctx,w,h,gone=0)=>{
+    ctx.clearRect(0,0,w,h)
+    const rng=random(19)
+    ctx.lineCap='round'
+    for(let i=0;i<31;i++){
+      const group=Math.floor(i/5),k=i%5
+      const x=w*(.07+(group%4)*.24),y=h*(.1+Math.floor(group/4)*.46)
+      const lean=(rng()-.5)*w*.012,a=[x+k*w*.034,y],b=[x+k*w*.034+lean,y+h*.33]
+      if(k===4) a[0]=x-w*.012,a[1]=y+h*.26,b[0]=x+w*.126,b[1]=y+h*.06
+      if(i>30-gone-1){
+        // The first one was rubbed out by hand, in another wall.
+        if(i<30){
+          ctx.fillStyle='#f3efe026'
+          ctx.beginPath()
+          ctx.ellipse(x+k*w*.034,y+h*.16,w*.035,h*.19,0,0,7)
+          ctx.fill()
+        }
+        continue
+      }
+      ctx.strokeStyle='#f4f2e6e6'
+      ctx.lineWidth=h*.022*(.8+.5*rng())
+      ctx.beginPath()
+      ctx.moveTo(...a)
+      ctx.lineTo(...b)
+      ctx.stroke()
+    }
+  },560,scene,true)
+  field.marks()
+  // Dol-i’s kite. It has been up every evening since 1919.
+  const kite=new T.Group()
+  panel(.86,1.08,0,0,0,0,(ctx,w,h)=>{
+    ctx.fillStyle='#efe6cf'
+    ctx.fillRect(0,0,w,h)
+    ctx.fillStyle='#a33a2e'
+    ctx.fillRect(0,0,w,h*.2)
+    ctx.fillStyle='#2f4f73'
+    ctx.fillRect(0,h*.82,w,h*.18)
+    ctx.globalCompositeOperation='destination-out'
+    ctx.beginPath()
+    ctx.arc(w/2,h/2,w*.17,0,7)
+    ctx.fill()
+    ctx.globalCompositeOperation='source-over'
+  },240,kite,true)()
+  kite.children[0].material.side=T.DoubleSide
+  scene.add(kite)
+  const string=new T.Line(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(39),3)),new T.LineBasicMaterial({color:0xd9d2bf,transparent:true,opacity:.55}))
+  string.frustumCulled=false
+  scene.add(string)
+  field.fly=(hand,t)=>{
+    kite.visible=string.visible=!!hand
+    if(!hand) return
+    const x=hand.x+13+1.6*Math.sin(t*.37),y=24+1.1*Math.sin(t*.61),z=-hand.d+17+1.4*Math.cos(t*.29)
+    kite.position.set(x,y,z)
+    kite.rotation.set(.5+.09*Math.sin(t*1.3),.5+.12*Math.sin(t*.7),.16*Math.sin(t*1.7),'YXZ')
+    const {position}=string.geometry.attributes
+    for(let i=0;i<13;i++){
+      const u=i/12
+      position.setXYZ(i,hand.x+(x-hand.x)*u,1.3+(y-1.3)*u-2.2*Math.sin(Math.PI*u)*(1-u*.4),-hand.d+(z+hand.d)*u)
+    }
+    position.needsUpdate=true
+  }
+  field.fly()
+  // Set by Ok-bun, letter by letter. One of them is lying on its side.
   const print=panel(sheet.w,sheet.h,board.x,sheet.y,board.d+.012,Math.PI,(ctx,w,h,names=[],flipped)=>{
     paper(ctx,w,h)
     const rng=random(77),unit=w/sheet.w
@@ -115,7 +230,7 @@ export function homecoming(field,art){
       const x=w/2-(spot.x-board.x)*unit,y=h/2-(spot.y-sheet.y)*unit
       ctx.save()
       ctx.translate(x,y)
-      if(flipped && flipped[0]===i && flipped[1]===k) ctx.rotate(Math.PI)
+      if(flipped && flipped[0]===i && flipped[1]===k) ctx.rotate(Math.PI/2)
       type(ctx,letter,size,.75+.25*rng())
       ctx.restore()
     }))
@@ -159,8 +274,8 @@ function grain(ctx,w,h,tone){
     ctx.fillRect(rng()*w,rng()*h,30+rng()*220,1+rng()*2)
   }
 }
-// What is on the blackboard: today's lesson along the top, and underneath it
-// the name that is being written now.
+// What is on the blackboard: a mouth, a man standing, a man sitting down and
+// the round one, and underneath them the name that is being written now.
 function chalkboard(ctx,w,h,paths=[],count=0){
   const rng=random(31)
   ctx.fillStyle='#26332e'
@@ -172,7 +287,7 @@ function chalkboard(ctx,w,h,paths=[],count=0){
     ctx.fill()
   }
   ctx.strokeStyle='#dfe2d0'
-  write(ctx,'우리 이름',w*.05,h*.07,h*.15,{rng,weight:.075})
+  for(const [i,letter] of ['ㅁ','ㅅ','ㄴ','ㅇ'].entries()) write(ctx,letter,w*(.05+.075*i),h*.07,h*.13,{rng,weight:.075})
   ctx.lineCap=ctx.lineJoin='round'
   paths.forEach(([,...points],i)=>{
     ctx.lineWidth=i<count?h*.026:h*.012

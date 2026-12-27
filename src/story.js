@@ -284,12 +284,14 @@ export const chapters=[
     intro:[],
     steps:[
       live('Walk home','arrive'),
+      live('Hang up the sign','sign'),
       live('See what Ok-bun has printed','print'),
       live('Say hello to Min-jae’s mother','table'),
-      live('See Mi-ja’s sign','letter'),
+      live('Go and see Mi-ja’s sign','letter'),
       live('Go home','asked'),
-      live('Help Father hang the gate','gate'),
+      live('Go home','gate'),
       live('Do the dishes','dishes'),
+      live('Walk Yeong-i to school','path'),
       live('Read them the names','names'),
       live('Write her name','write')
     ]
