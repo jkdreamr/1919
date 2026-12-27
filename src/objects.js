@@ -51,9 +51,10 @@ const kinds={
     solid:({state,y=1.7,w=.3,l=.3})=>[state==='broken'?null:{x:0,d:0,w,l,h:y+.25,base:y-.25}],
     struck:()=>'broken'
   },
+  // Absent until somebody builds it, or fells it, in front of the player.
   barricade:{
     hp:3,surface:'wood',
-    solid:({state,w,l,h=1.55})=>[state==='broken'?null:{x:0,d:0,w,l,h}],
+    solid:({state,w,l,h=1.55,vaultable=false})=>[state==='whole'?{x:0,d:0,w,l,h,vaultable}:null],
     struck:thing=>{if(thing.hp<=0) return 'broken'}
   }
 }
