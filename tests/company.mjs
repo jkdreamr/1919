@@ -89,6 +89,21 @@ for(const hz of [24,60,120]){
   run(panic,hz,7)
   for(const a of panic.company.fallen) assert.ok(a.down===.92 && !a.dest && a.hp)
 
+  // Holding E while approaching must not spend the grip out of reach.
+  const approach=open(1,{stage:4,pose:[0,49.2,0,0]})
+  const friend=approach.tags.friend
+  face(approach,friend)
+  Object.assign(approach.tags.daughter,{x:.9,d:48.8})
+  approach.interact()
+  approach.skip()
+  run(approach,hz,6,idle,()=>approach.company.torn!==undefined)
+  Object.assign(approach.p,{x:friend.x,d:friend.d-2.5,yaw:0})
+  approach.company.updateArrest(1/hz,{interact:true})
+  assert.ok(!approach.company.slipped && !approach.company.grip)
+  approach.p.d=friend.d-1.6
+  approach.company.updateArrest(1/hz,{interact:true})
+  assert.equal(approach.company.grip?.kind,'grasp')
+
   // Holding on delays the arrest. Skipping or refusing ends the same way.
   for(const mode of ['hold','watch','skip']){
     const arrest=open(1,{stage:4,pose:[0,49.2,0,0]})

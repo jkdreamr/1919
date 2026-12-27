@@ -2,6 +2,7 @@ import {bearing,clamp,distance,point} from './field.js'
 import {canSee} from './attention.js'
 
 const liftTime=.72
+const graspRange=2.2
 const chaseTime=8
 // Two marchers run past the printer and go down in the road beyond him.
 // Each leaves a different way of being useful once back on their feet.
@@ -54,7 +55,7 @@ export class Company {
     const game=this.game,t=game.tags
     if(!this.ready || this.grip) return null
     if(game.index===1 && game.complete && game.objective.event==='arrest'){
-      return !this.slipped && this.torn<1.7 && this.within(t.friend,2.9,-.1)?
+      return !this.slipped && this.torn<1.7 && this.within(t.friend,graspRange,-.1)?
         {kind:'grasp',person:t.friend,hold:true,label:'Don’t let go'}:null
     }
     if(!game.canInteract || game.near || game.recipient) return null
@@ -398,7 +399,7 @@ export class Company {
     if(holding && !this.grip) this.take({kind:'grasp',person:friend})
     if(this.grip?.kind==='grasp'){
       this.held+=dt
-      if(!holding || distance(game.p,friend)>2.2){
+      if(!holding || distance(game.p,friend)>graspRange){
         this.release()
         this.slipped=true
         if(this.held>.3) game.p.landing=.8
