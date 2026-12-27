@@ -502,6 +502,11 @@ export const crossingPhases=[
         for(const [i,b] of [dol,chilBok,lee].entries()) if(b?.hp) Object.assign(b,{pinned:false,staged:false,dest:null,path:rest.map(([x,d])=>[x+(d>240?i*1.2:0),d]),speed:2.5,pause:clock+i*.5})
         g.talk('wet')
       }
+      // Once he is over he stays over. Knocked down on the way, he sets out again.
+      if(now.freed && lee.hp && !lee.downed && !lee.path && !lee.guardPoint){
+        if(lee.x>37.5) lee.guardPoint=point(lee.x,lee.d)
+        else g.sendOff('lee',over.filter(([x])=>x>lee.x+1),{speed:2.5})
+      }
       if(now.freed && order(g).every(tag=>now.crossed.includes(tag)) && lee.x>37.5) g.step('last')
     }
   }

@@ -768,8 +768,9 @@ function showBearers(){
     if(!game.marching && !lying && (!bearer.hp || !game.field.visible(game.p,bearer,game.p.y,1.4))) continue
     const pos=markerPosition.set(bearer.x,game.field.ground(bearer)+(lying?.85:2.02),-bearer.d).project(view.camera)
     marker.className=lying?'hurt':bearer===looked?'who':''
-    marker.dataset.name=lying||bearer===looked?nameOf(game,bearer).en:''
-    marker.hidden=!!bearer.shelter || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95
+    marker.dataset.name=lying||bearer===looked?nameOf(game,bearer).en??'':''
+    // Face to face, the name would be printed across his eyes.
+    marker.hidden=!!bearer.shelter || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95 || bearer===looked && pos.y>.46
     if(marker.hidden) continue
     marker.style.left=(50+pos.x*50)+'%'
     marker.style.top=clamp(50-pos.y*50,27,88)+'%'
@@ -1054,6 +1055,8 @@ function hud(dt){
       // Close enough to look them in the face. Get out of the way.
       if(distance(p,target)<3.2 && Math.abs(angle)<.7) marker.hidden=true
     }
+    // Nothing to do but listen to him: no sign on his forehead either.
+    if(step.title==='' && !edge && distance(p,target)<3.2) marker.hidden=true
     if(game.front===raid){
       heading=(game.stage+1)+' / '+raid.steps.length
       if(!named && (edge || !game.guideLabel || !options.guide)) heading+='   ·   '+Math.round(distance(p,target))+' m'
