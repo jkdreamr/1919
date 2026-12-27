@@ -43,10 +43,10 @@ function sheet(ops,id){
 }
 const printing=[
   ops=>{
-    ops.once('hello',[...met(ops)?[O('책상으론 좀 낮네. 그래도 안 흔들려.','It’s low for a table. At least it doesn’t wobble.'),D('탄약 상자야.','It’s an ammunition crate.'),O('…비었죠?','…Empty, I hope?'),D('늘.','Always.')]:
-      [O('저 남쪽 집에 불이 있던데요. 사람도 있고. 아무도 안 나오대요.','There was a house to the south with a fire. There were people. Nobody came out.'),J('…손은 괜찮아요?','…Are your fingers all right?'),
-        O('여덟 개는요.','Eight of them are.'),D('탄약 상자라도 쓸래요? 비었어요.','You can have the ammunition crate. It’s empty.')],
+    ops.once('hello',[...met(ops)?[]:[J('옥분 씨? 인쇄소 옥분 씨가 여기까지 왔어요?','Ok-bun? From the print shop? You came all this way?'),
+        O('저 남쪽 집에 불이 있던데요. 사람도 있고. 아무도 안 나오대요.','There was a house to the south with a fire. There were people. Nobody came out.'),J('…손은 괜찮아요?','…Are your fingers all right?'),O('여덟 개는요.','Eight of them are.')],
       O('버들골에서 야학 연대요. 알림장 좀 찍어 달래서.','Willow Hollow’s opening a night school. They want notices.'),
+      D('우리가 그 마을 쌀을 먹잖아. 이 정도는 해 줘야지.','We eat that village’s rice. It’s the least we can do.'),
       ...freed(ops)?[P('만세 찍던 활자로 시간표를 찍네.','This type used to print “Manse.” Now it’s printing a school timetable.')]:[O('만세만 찍다가 시간표는 처음이에요.','I’ve only ever printed “Manse.” Never a school timetable.')]])
     const how=sheet(ops,'proof')
     if(how) ops.facts.proof=1
@@ -61,7 +61,7 @@ const printing=[
     const {flips,lostType}=ops.facts
     // What she threw at the patrol that night has turned out to be a letter.
     ops.once('misprint',[...lostType?[O('‘골’이 없었어요. 그날 밤 던진 게 그거였네요.','The “gol” was missing. That’s the one I threw, that night.'),D('그래서 내가 감자로 깎아 줬지.','So I carved her one out of a potato.')]:[],
-      D('버들… 룬? 버들룬이 어디야?','Willow… Hollom? Where’s Willow Hollom?'),...freed(ops)?[P('한 놈이 거꾸로 서서 자네.','One of them’s asleep on its head.')]:[O('어디 하나가 거꾸로 섰는데. 아버지는 보지도 않고 찾았는데.','One’s in upside down. Father could find it without looking.')]])
+      ...freed(ops)?[P('한 놈이 거꾸로 서서 자네.','One of them’s asleep on its head.')]:[O('어디 하나가 거꾸로 섰는데. 아버지는 보지도 않고 찾았는데.','One’s in upside down. Father could find it without looking.')]])
     ops.aim(block(2),'Type','Find the letter that is standing on its head','')
     for(let i=0;i<word.length;i++) if(ops.offer('type'+i,block(i),'Turn this one round',{reach:1.75,front:.93,height:.95,cost:-ops.gaze(block(i),.93)*40})){
       flips[i]=flips[i]?0:1
@@ -71,7 +71,6 @@ const printing=[
     return !flips.some(Boolean)
   },
   ops=>{
-    ops.once('found',[...ops.facts.lostType?[D('감자는 글자를 배운 지 얼마 안 돼서.','It’s only been a letter since this morning.')]:[],freed(ops)?P('됐다. …간격은 내가 볼 테니.','That’s it. …I’ll see to the spacing.'):O('…됐다. 아버지 같으면 간격부터 트집 잡았을 거예요.','…There. Father would have started complaining about the spacing.')])
     ops.save()
     return true
   },
@@ -85,9 +84,8 @@ const printing=[
     const how=sheet(ops,'bill')
     if(how==='good') facts.sheets=(facts.sheets??0)+1
     if(how) ops.once(how,{good:[O('그거예요. 물릴 때 놓는 거.','That’s it. Let go when it bites.')],
-      pale:[D('귀신이 찍었나. 아무것도 없는데.','Did a ghost print this? There’s nothing on it.')],
-      black:[D('밤중이네. 글씨는 어디 갔어.','That’s the middle of the night. Where are the words?'),O('너무 오래 눌렀어요. 물리면 놓아요.','You leaned on it too long. When it bites, let go.')]}[how])
-    if(facts.sheets===2) ops.chat('noodle',[D('밑에 ‘국수 없음’도 넣어 줘. 괜히 기대하면 안 되니까.','Put “No noodles” at the bottom. We don’t want to raise hopes.')])
+      pale:[O('너무 빨리 놨어요. 물릴 때까지 당겨요.','You let go too soon. Pull until it bites.')],
+      black:[O('너무 오래 눌렀어요. 물리면 놓아요.','You leaned on it too long. When it bites, let go.')]}[how])
     return facts.sheets>=4 || facts.used>=paper
   },
   ops=>ops.tell('enough',ops.facts.sheets>=4?[O('넉 장이면 온 마을이 봐요. 돌려 보니까.','Four will do the whole village. They pass them round.')]:
@@ -140,7 +138,7 @@ function nosy(ops,dt){
   facts.sheets--
   facts.trod=(facts.trod??0)+1
   ops.game.emit('paper',landing)
-  ops.talk(facts.trod===1?[O('내 종이! 발자국 찍혔어!','My sheets! She’s left a footprint on it!'),D('도장이네. 감나무골 도장.','That’s a seal. Persimmon Hill’s official seal.')]:[O('저 닭 글자를 싫어해.','That hen has something against letters.')])
+  ops.once('trod',[O('내 종이! 발자국 찍혔어!','My sheets! She’s left a footprint on it!')])
 }
 // 빚, for the top of a page.
 const debt=[['S',210,34,210,132],['S',306,34,306,132],['D',210,82,306,82],['D',210,132,306,132],['S',384,24,384,148],['D',220,178,372,178],['S',296,180,268,216,214,250],['S',296,202,330,230,378,250]]
@@ -154,7 +152,7 @@ const arrival=[
   },
   (ops,dt)=>{
     ops.aim(ops.cart,'Man-su','See what Man-su is bringing','')
-    if(ops.elapsed('coming',dt)>3) ops.chat('singing',[D('저 형 노래하는데. 좋은 거 싣고 온다.','He’s singing. It must be something good.')])
+    if(ops.elapsed('coming',dt)>3) ops.chat('rounds',[D('만수 형이다. 마을들을 돌고 오는 길이야.','It’s Man-su. He’s been round the villages.')])
     return ops.cart.d<25 && near(ops,'deokjae',9)
   },
   lines('rice',M('버들골에서 쌀 두 섬! 설 쇠란다!','Two sacks of rice from Willow Hollow! For New Year, they said!'),K('감나무골은 닭이요! 세 마리! 보세요, 얘가 제일…','Hens from Persimmon Hill! Three of them! Look, this one’s the…')),
@@ -169,7 +167,7 @@ const arrival=[
     ops.save()
     return true
   },
-  ops=>ops.once('were',[K('…세 마리였어요.','…There were three.'),D('내가 잡는다!','I’ll get them!')]) || true,
+  ops=>ops.once('were',[K('…세 마리였어요.','…There were three.')]) || true,
   (ops,dt)=>{
     const {facts}=ops,{hens}=ops,lee=ops.who('lee'),boy=ops.who('deokjae'),t=ops.elapsed('chase',dt)
     facts.flock.penned=t<22
@@ -183,7 +181,6 @@ const arrival=[
       ops.send(gran,[[cart.x-2.2,cart.d+1.6],[boy.x+.2,boy.d+1]],2.6)
     }
     if(ops.said('fit') && !gran.path && !gran.still) put(ops,'gran',gran.x,gran.d,{face:'deokjae'})
-    if(t>1.6) ops.chat('coat',[G('팔 들어라.','Arms up.'),K('닭이 도망가는데요!','The hens are getting away!'),G('팔 들어라.','Arms up.'),K('소매가 긴데요.','The sleeves are too long.'),G('클 거다.','You’ll grow.'),K('저 다 컸어요.','I’m fully grown.'),G('누가 그러든.','Who told you that?')])
     ops.aim(hens.left[0]??ops.cart,'','Catch the hens before they are gone',hens.caught+' of 3 in the basket'+(facts.sheets>0?' · Keep them off the notices':''))
     ops.game.held='basket'
     // Dong-wook shows how it isn't done.
@@ -193,7 +190,7 @@ const arrival=[
     }else if(!facts.beaten){
       facts.beaten=1
       put(ops,'lee',lee.x,lee.d,{face:'player'})
-      ops.talk([M('뛰지 마라. 닭은 뛰는 놈이 싫대.','Don’t run. Hens can’t stand a man who runs.'),D('…물렸어. 닭한테.','…It bit me. A hen bit me.')])
+      ops.talk([M('뛰지 마라. 닭은 뛰는 놈이 싫대.','Don’t run. Hens can’t stand a man who runs.')])
     }
     if(t>24) ops.chat('grain',[M('쌀 한 줌 뿌려 봐라. 저것들도 설이다.','Try a handful of rice. It’s their New Year too.')])
     if(!facts.handful && ops.offer('take',ops.cart,'Take a handful of rice',{reach:2.5,front:.2})) facts.handful=3,ops.game.emit('cloth')
@@ -201,7 +198,6 @@ const arrival=[
       facts.handful--
       hens.scatter(ahead(ops,1.6))
       ops.game.emit('soil',ahead(ops,1.6))
-      ops.chat('first',[S('닭이 우리보다 먼저 먹는군.','The hens are eating before we do.')])
     }
     for(const b of hens.left) if(!b.fright && ops.offer('hen'+b.i,b,'Pick her up',{reach:1.6,front:.4,height:.3,cost:-1})){
       b.caught=1
@@ -225,8 +221,7 @@ const arrival=[
       put(ops,'mentor',-1.1,5,{seated:true,face:'player',holding:'roster'})
       put(ops,'lee',.3,3.4,{seated:true,face:fire})
       if(ops.who('gran').still) face(ops,'gran')
-      ops.talk([G('샘골에서 솜옷 네 벌이다. 간장도 한 단지. 뚜껑 열 때마다 절해라.','Four padded coats from Spring Hollow. And a jar of soy sauce. Bow whenever you lift the lid.'),
-        ...near(ops,'gran',6)?[G('…너는 설거지 많이 한 손이구나.','…You’ve washed a lot of dishes with those hands.'),J('…좀요.','…A few.')]:[]])
+      ops.talk([G('샘골에서 솜옷 네 벌이다. 간장도 한 단지. 뚜껑 열 때마다 절해라.','Four padded coats from Spring Hollow. And a jar of soy sauce. Bow whenever you lift the lid.')])
     }
     ops.aim(him,'Seong-ho','Write down who gave what','')
     return ops.offer('book',him,'Take the book',{reach:2.4})
@@ -241,11 +236,6 @@ const arrival=[
   },
   ops=>ops.tell('reads',[N('그런 거 적어 뒀다가 누가 보면요.','And if somebody else reads it?'),S('누가 보겠나.','Who would?')]),
   hush('who',1.8),
-  ops=>{
-    ops.game.held=null
-    return ops.tell('soup',[D('떡국은 내가 끓였으니까, 빚진 아침밥은 갚은 거다.','I made the New Year soup. So that’s the breakfast I owed you.'),J('네가 끓였어?','You made it?'),D('…저었지.','…I stirred it.')])
-  },
-  hush('soup',1)
 ]
 export const hens={
   resume(ops){

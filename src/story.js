@@ -175,12 +175,12 @@ export const chapters=[
       live('Light the fire again','parting'),
       live('Help Ok-bun print the notices','press'),
       live('See what Man-su is bringing','hens'),
-      live('Teach the first lesson, and watch your back','school'),
+      live('Hear what Seong-ho wants to do','school'),
       live('Eat with Gap-su’s family','dinner'),
-      live('Hang the village gate the way Father does','knot'),
-      live('Get to the houses before the list does','register'),
-      live('Walk with the cart','lane'),
-      live('Keep them off the cart','flight'),
+      live('Hang the village gate back on its hinge','knot'),
+      live('Warn each house before the soldiers reach it','register'),
+      live('Get the cart away without a sound','lane'),
+      live('Keep the soldiers off the cart','flight'),
       live('It’s your turn to make breakfast','dawn')
     ]
   },

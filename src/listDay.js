@@ -1,7 +1,7 @@
 import {bearing,distance,point} from './field.js'
 import {arrive} from './arrivals.js'
 import {look} from './sentries.js'
-import {D,J,ahead,hush,lines,names as strokes,near,put,says,stage,steps,east,north,south,west} from './companyLife.js'
+import {S,D,J,ahead,hush,lines,names as strokes,near,put,says,stage,steps,east,north,south,west} from './companyLife.js'
 import {homes} from './willow.js'
 import {teacher} from './whistle.js'
 
@@ -28,9 +28,9 @@ function chalk(ops,n,part){
 }
 // Who gets up while he writes which letter, and what is said when he turns round.
 const clowns=[
-  ['bonggu',1.02,.5,[P('…파리요. 파리가 있었어요.','…A fly. There was a fly.'),J('파리는 내려놓고 앉아.','Put the fly down and sit.')]],
-  ['cow',1.5,.8,[V('…쟤가 시켰소.','…The boy put me up to it.'),J('어르신.','Sir.')]],
-  ['lee',1.6,.4,[D('…표정 수업이야.','…I’m teaching faces.'),Q('선생님, 저 아저씨 벌세워요.','Teacher, make that man stand in the corner.')]]
+  ['bonggu',1.02,.5,[P('…파리요. 파리가 있었어요.','…A fly. There was a fly.')]],
+  ['cow',1.5,.8,[V('…쟤가 시켰소.','…The boy put me up to it.')]],
+  ['lee',1.6,.4,[D('…표정 수업이야.','…I’m teaching faces.')]]
 ]
 const giggle=[Q('킥킥.','Hee hee.'),U('푸흡.','Pfff.'),B('크크크.','Heh heh heh.')]
 function writing(ops,dt){
@@ -74,10 +74,10 @@ function writing(ops,dt){
 }
 const morning=[
   ops=>{
+    const him=ops.who('mentor')
+    ops.aim(him,'Seong-ho','Hear what Seong-ho wants to do','')
+    if(!ops.tell('owe',[S('이 마을이 우리한테 쌀 두 섬을 줬네.','This village gave us two sacks of rice.'),S('우리는 가진 게 없으니 일로 갚세. 자네는 아이들을 가르치게.','We have nothing to give, so we’ll work. You teach the children.')])) return false
     ops.game.held='chalk'
-    ops.once('feet',[P('선생님, 발 냄새 나요.','Teacher, your feet smell.'),J('강을 건너면 다 그래.','Everybody’s do, after the river.'),
-      ...taught(ops)?[A('‘발에서 냄새가 납니다.’','“There is an odour about your feet.”'),P('발에서 냄새가 납니다.','There is an odour about your feet.')]:[Q('저는 안 건넜는데 나요.','Mine do, and I never crossed it.')],
-      J('소는 찾으셨어요, 어르신?','Did you find your cow, sir?'),V('소가 날 찾았지. 이름은 쓸 줄 알아야 또 안 잃어버린대서.','She found me. They say if I can write my name I won’t get lost again.')])
     return true
   },
   writing,
@@ -85,8 +85,7 @@ const morning=[
     // A class that has been caught twice knows how to be quiet. That comes in useful.
     const {class:{caught}}=ops.facts
     ops.facts.tamed=caught>1
-    return ops.tell('eyes',caught>1?[P('선생님 뒤통수에 눈 있어요?','Have you got eyes in the back of your head?'),J('동생이 있으면 생겨.','You grow them. When you’ve got a little sister.')]:
-      [Q('여기서 제일 시끄러운 게 어른들이에요.','The noisiest ones in here are the grown-ups.'),J('…그러게.','…So they are.')])
+    return ops.tell('eyes',taught(ops)?[A('좋은 선생이 됐구나.','You’ve become a good teacher.')]:[])
   },
   lines('other',Q('그럼 분필 나머지 반은요?','So where’s the other half of the chalk?')),
   hush('other',2.4),
@@ -107,7 +106,7 @@ const morning=[
     if(ops.offer('break',her,'Break the chalk again and give her half',{time:.9,reach:2.3,height:.6})){
       ops.game.deeds.add('chalkShared')
       ops.game.emit('chalk')
-      ops.talk([U('이제 세 개네요.','That makes three, then.'),J('…그러네.','…So it does.')])
+      ops.talk([U('이제 세 개네요.','That makes three, then.')])
       ops.save()
       return true
     }
@@ -124,7 +123,7 @@ export const school={
     if(teacher(ops) && ops.who('elder')) Object.assign(ops.who('elder'),{seed:52})
     // As many have come as there were notices to read.
     const seats=Object.fromEntries(desk.slice(0,Math.max(4,Math.min(5,2+(ops.facts.sheets??3)))).concat([desk[5]]).map(([x,d,key])=>[key,[x,d,north,{seated:true,face:'player'}]]))
-    stage(ops,{...seats,lee:[-68.6,108.4,1.2,{seated:true,face:'player'}],namil:[-58.9,109.2,-1.4],granny:[-68.2,104.2,1.4],makmother:[-68,102,-.6],...taught(ops)?{elder:[-61.7,111.6,-2.2,{face:point(-64,107.5)}]}:{}},[chair.x,chair.d,.1,-.05])
+    stage(ops,{...seats,lee:[-68.6,108.4,1.2,{seated:true,face:'player'}],namil:[-58.9,109.2,-1.4],granny:[-68.2,104.2,1.4],makmother:[-68,102,-.6],mentor:[-66.4,115.6,south,{face:'player'}],...taught(ops)?{elder:[-61.7,111.6,-2.2,{face:point(-64,107.5)}]}:{}},[chair.x,chair.d,.1,-.05])
   },
   resume(ops){ops.game.kind=''},
   update(ops,dt){
@@ -141,10 +140,10 @@ const mat=point(-67.4,103.4),seat=point(-66.2,103.4)
 // What is said over the table, and where Granny is looking while it is.
 const over=[
   [[G('많이 먹어라. 난 벌써 먹었다.','Eat up. I’ve already eaten.'),'mat'],[J('…언제요?','…When?'),'mat'],[G('너 안 볼 때.','When you weren’t looking.'),'mat']],
-  [[B('아저씨는 왜 손을 떨어요?','Why do your hands shake, mister?'),'lee'],[D('제 손이 아직 봄인 줄 모르나 봐요.','Nobody’s told them it’s spring.'),'lee'],[G('손은 놔두고 입을 움직여라.','Never mind your hands. Move your mouth.'),'mat']],
+  [[B('아저씨는 왜 손을 떨어요?','Why do your hands shake, mister?'),'lee'],[D('제 손이 아직 봄인 줄 모르나 봐요.','Nobody’s told them it’s spring.'),'lee']],
   [[W('강 건너온 아낙이 하나 있어요. 건너는 사람마다 붙잡고 물어봐요.','There’s a woman who came over the river. She stops everybody who crosses.'),'makmother'],
     [W('우리 태식이 못 봤냐고. 글씨 잘 쓰는 애라고.','“Have you seen my Tae-sik?” she says. “He has such nice handwriting.”'),'makmother']],
-  [[D('아는 사람이야?','Somebody you know?'),'mat'],[J('…같은 반이었어.','…We were at school together.'),'mat'],
+  [[J('…같은 반이었어.','…We were at school together.'),'mat'],
     [G('순사 모자 쓴 걸 봤다는 사람이 있는데, 그 말은 차마 못 해 줬다.','Somebody saw him in a policeman’s cap. I hadn’t the heart to tell her.'),'down']]
 ]
 const gaze=ops=>{
@@ -217,9 +216,10 @@ const table=[
     ops.facts.eating=0
     if(ops.facts.spoons>=3) ops.game.deeds.add('grannyAte')
     ops.aim(null,'','Eat with Gap-su’s family','')
-    return ops.tell('bowl',ops.facts.spoons>=3?[G('…이게 언제 찼노.','…When did this fill up?'),D('버들골 쌀이 원래 그래요. 자랍니다.','That’s Willow Hollow rice, ma’am. It grows.')]:
+    return ops.tell('bowl',ops.facts.spoons>=3?[G('…이게 언제 찼노.','…When did this fill up?')]:
       [W('어머니, 또 안 드셨어요?','Mother, you haven’t eaten again, have you?'),G('먹었다니까.','I told you, I did.')])
-  }
+  },
+  ops=>ops.tell('gate',[G('밥값은 대문으로 해라. 돌쩌귀가 빠졌다.','Pay for your meal with the gate. It’s off its hinge.')])
 ]
 export const dinner={
   resume(ops){
@@ -246,7 +246,7 @@ function heave(ops,dt,input){
   const {facts,game}=ops,c=facts.heave??={t:-1.2,k:0,tries:0}
   const pressed=input?.interact && !ops.pressing
   ops.pressing=!!input?.interact
-  ops.aim(null,'','Hang the village gate the way Father does','Dong-wook knocks three times. Lift on the third')
+  ops.aim(null,'','Hang the village gate back on its hinge','Dong-wook knocks three times. Lift on the third')
   if(game.queue.length) return false
   c.t+=dt
   if(c.k<3 && c.t>=beat*c.k){
@@ -261,24 +261,23 @@ function heave(ops,dt,input){
   }
   if(c.t<due+room+.15) return false
   ops.fired=null
-  ops.talk([c.early?[D('셋이라며!','You said on three!')]:[D('…셋 다음이었어?','…So it was after three?')],[D('발! 내 발!','Foot! That’s my foot!')],[J('셋에.','On three.'),D('나도 셋에 들었어. 네가 늦은 거야.','I did lift on three. You were late.')]][Math.min(2,c.tries)])
+  ops.talk([c.early?[D('셋이라며!','You said on three!')]:[D('…셋 다음이었어?','…So it was after three?')],[D('발! 내 발!','Foot! That’s my foot!')],[J('셋에.','On three.')]][Math.min(2,c.tries)])
   Object.assign(c,{t:-1,k:0,early:0,tries:c.tries+1})
   return false
 }
 const hanging=[
   ops=>{
-    ops.aim(hinge,'Gate','Hang the village gate the way Father does','')
-    ops.once('sag',[D('이 대문은 밤마다 혼자 열린대. 귀신이 산대.','They say this gate opens by itself at night. They say it’s haunted.'),J('돌쩌귀가 빠졌어.','It’s off its hinge.'),D('귀신이 뺐겠지.','The ghost did that.')])
+    ops.aim(hinge,'Gate','Hang the village gate back on its hinge','')
     return near(ops,hinge,2.4)
   },
   lines('heavy',D('하나, 둘… 셋에 드는 거야, 셋 다음에 드는 거야?','One, two… Do we lift on three, or after three?'),J('셋에.','On three.')),
   heave,
   (ops,dt)=>{
-    ops.aim(null,'','Hang the village gate the way Father does','')
+    ops.aim(null,'','Hang the village gate back on its hinge','')
     if(ops.elapsed('hung',dt)>.7 && ops.once('short')) ops.game.emit('namilShort',point(-70,60))
     return ops.elapsed('hung')>2.7
   },
-  lines('long',D('…긴 게 없네.','…Only two short. There’s no long one.'))
+  lines('long',D('짧게 두 번. 긴 게 없어. 군인들이 온다.','Two short, and no long one. Soldiers are coming.'))
 ]
 export const knot={
   enter(ops){
@@ -319,11 +318,11 @@ function go(ops,stop){
 }
 const there=(ops,stop)=>unit(ops).some(a=>distance(a,point(visit[stop][0],visit[stop][1]))<3.2)
 const knocks={
-  bokrye:[J('군인들이에요. 뒤로요. 지금요.','Soldiers. Out the back. Now.'),R('쌀독은? 두 섬 줬으면 됐지, 저것들한테까지?','What about my rice jar? I’ve given you two sacks already. Now that lot gets the rest?'),J('독은 못 뛰어요.','The jar can’t run.')],
-  yun:[G('난 놔두고 가라. 벌써 살 만큼 살았다.','Leave me. I’ve already lived long enough.'),J('거짓말이 서투르시네요.','You’re a poor liar, ma’am.'),G('…이놈 봐라.','…Listen to him.')],
-  mill:[Y('방아가 돌고 있는데.','The mill’s still turning.'),J('놔두세요. 사람 있는 줄 알게.','Leave it. They’ll think you’re in.'),Y('…머리 좋네.','…Clever.')],
-  school:[Q('숙제 안 끝났는데요.','We haven’t finished our homework.'),J('오늘은 숙제 없어.','There’s no homework today.'),P('진짜요?!','Really?!'),J('쉿.','Shh.')],
-  tamed:[Q('숙제 안 끝났는데요.','We haven’t finished our homework.'),J('오늘은 숙제 없어.','There’s no homework today.'),P('…진짜요?','…Really?'),J('그래. 그렇게 조용히.','Yes. Just as quiet as that.')]
+  bokrye:[J('군인들이에요. 뒤로요. 지금요.','Soldiers. Out the back. Now.'),R('쌀독은?','What about my rice jar?'),J('독은 못 뛰어요.','The jar can’t run.')],
+  yun:[G('난 놔두고 가라. 벌써 살 만큼 살았다.','Leave me. I’ve already lived long enough.'),J('거짓말이 서투르시네요.','You’re a poor liar, ma’am.')],
+  mill:[Y('방아가 돌고 있는데.','The mill’s still turning.'),J('놔두세요. 사람 있는 줄 알게.','Leave it. They’ll think you’re in.')],
+  school:[Q('숙제 안 끝났는데요.','We haven’t finished our homework.'),J('오늘은 숙제 없어.','There’s no homework today.'),P('진짜요?!','Really?!')],
+  tamed:[Q('숙제 안 끝났는데요.','We haven’t finished our homework.'),J('오늘은 숙제 없어.','There’s no homework today.'),P('…진짜요?','…Really?')]
 }
 // Men who have somewhere to be keep going there after they lose sight of him.
 function onto(a,x,d){
@@ -361,7 +360,7 @@ function tying(ops){
   }else if(ops.offer('tie',post,'Pull it once toward you',{time:.6,hands:'tie',pull:true,reach:3.4,front:.1,cost:-2})){
     facts.tied=1
     game.emit('cloth',post)
-    ops.talk([D('그건 무슨 매듭이야?','What sort of knot is that?'),J('우리 집 매듭.','My family’s.'),D('풀 땐 어떻게 풀어?','How do you undo it?'),J('…안 물어봤어.','…I never asked.')])
+    ops.talk([J('이거 푸는 데 한참 걸려. 가.','That’ll take them a while to undo. Go.')])
     ops.save()
   }
 }
@@ -395,7 +394,7 @@ export const register={
     const {facts,p}=ops,lee=ops.who('lee')
     if(facts.off && !lee.path && !lee.still) put(ops,'lee',-67,116.4,{yaw:south})
     ops.prop('cord','knot',post.x,gate.d+.16,{y:1.05,hidden:!facts.tied || facts.visit>=0})
-    ops.once('whistled',[D('준서야, 총은 수레에 있어. 북쪽.','Jun-seo, the rifles are on the cart. North end.'),J('집집마다 알려야 돼.','Somebody has to warn every house.')])
+    ops.once('whistled',[J('우리한테 쌀 준 집을 찾는 거야. 다 알려야 돼.','They want the houses that gave us rice. We must warn them all.'),D('준서야, 총은 수레에 있어. 북쪽.','Jun-seo, the rifles are on the cart. North end.')])
     whistle(ops,dt)
     // --- The soldiers.
     const men=unit(ops),stop=facts.visit<0?'gate':facts.order[facts.visit]
@@ -433,7 +432,7 @@ export const register={
     ops.todo=waiting.map(id=>doorstep(id))
     const next=facts.order.find(id=>waiting.includes(id))
     const at=next && doorstep(next)
-    ops.aim(at??ops.cart,at?listed[next][1]:'Cart',at?'Get to the houses before the list does':facts.alarm?'Get to the cart. The rifles are on it':'Get back to the cart',
+    ops.aim(at??ops.cart,at?listed[next][1]:'Cart',at?'Warn each house before the soldiers reach it':facts.alarm?'Get to the cart. The rifles are on it':'Get back to the cart',
       waiting.length?waiting.length+(waiting.length>1?' houses':' house')+' still to warn'+(facts.notes<3?' · A whistle turns their heads':''):'')
     for(const id of waiting) if(ops.offer('door'+id,doorstep(id),'Knock and call softly',{time:.7,reach:2.2,front:.2})){
       ops.homes[id].open(homes[id].route,'player')

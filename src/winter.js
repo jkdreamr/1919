@@ -73,9 +73,7 @@ const ride=[
   lines('rice',M('짚 밑에 쌀이 한 자루 있다. 조선 마을에서 독립군한테 보내는 거다.','There’s a sack of rice under the straw. The Korean villages send it to our fighters.')),
   hush('road',2),
   lines('gun',
-    K('형, 총 쏴 봤어요?','Have you ever fired a gun?'),
-    J('…권총. 한 번.','…A pistol. Once.'),
-    K('저는 아직요. 총만 받으면 저도 독립군이에요.','Not me. Once they give me a rifle, I’ll be a fighter too.'),
+    K('총만 받으면 저도 독립군이에요.','Once they give me a rifle, I’ll be a fighter too.'),
     M('네 누나하고 약속했다. 넌 집에 데려간다.','I promised your sister I’d bring you home.')),
   (ops,dt)=>{
     if(ops.elapsed('far',dt)<.6) return false
@@ -136,7 +134,6 @@ const ride=[
     }
     facts.rocks++
     if(n===0) ops.talk([M('그렇지. 한 번 더!','That’s it. Once more!')],true)
-    if(n===1) ops.talk([M('누렁아! 밥값 해라!','Come on, old girl! Earn your dinner!')],true)
     if(n<2) return false
     Object.assign(state,{sunk:0,strain:false})
     game.emit('wood',cart)
@@ -234,7 +231,7 @@ const eaters=['namil','mansu','lee','deokjae','mentor']
 const shares=[0,3,5,7]
 const plenty=ops=>ops.facts.helpings>eaters.length
 const thanks={
-  lee:()=>[D('고맙다, 스물셋째 줄.','Much obliged, line twenty-three.')],
+  lee:()=>[],
   deokjae:ops=>[K('형 건요?','Where’s yours?'),plenty(ops)?J('여기 있어.','Right here.'):J('난 벌써 먹었지.','I’ve already eaten.')],
   mentor:ops=>plenty(ops)?[]:[S('거짓말이 서투르군.','You’re a poor liar.')]
 }
@@ -411,8 +408,7 @@ const meal=[
     return ops.tell('why2',[D('첫날부터 왜 설거지를 해?','Why do the dishes on your first night?'),J('동생이 늘 시켰거든.','My sister always made me.')])
   },
   hush('sister',1.8),
-  lines('owe',D('…좋아. 아침밥은 내가 할게. 모레.','…All right. Breakfast’s on me. Day after tomorrow.'),
-    N('난 새벽에 남쪽 숲 한 바퀴 돌고 온다. 휘파람 들리면 밥 안쳐.','I’ll walk the south woods before light. When you hear me whistle, put the rice on.')),
+  lines('owe',N('난 새벽에 남쪽 숲 한 바퀴 돌고 온다. 휘파람 들리면 밥 안쳐.','I’ll walk the south woods before light. When you hear me whistle, put the rice on.')),
   hush('night',.8),
   ops=>ops.cut('Next morning')
 ]
@@ -479,7 +475,7 @@ const shoot=[
     facts.broke??=0
     if(3-left.length>facts.broke){
       facts.broke=3-left.length
-      ops.talk([[D('어. 맞았다. 저거 맞았어.','Oh. He hit it. He actually hit it.')],[],[M('됐다. 잘했다.','That’ll do. Well done.')]][facts.broke-1],true)
+      ops.talk([[],[],[M('됐다. 잘했다.','That’ll do. Well done.')]][facts.broke-1],true)
       facts.shots=p.shotAt
     }else if(p.shotAt!==undefined && p.shotAt!==facts.shots && ops.clock-p.shotAt>.5){
       facts.shots=p.shotAt

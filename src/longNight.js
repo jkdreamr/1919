@@ -80,7 +80,7 @@ const foot=[
   },
   hush('after',.8),
   ops=>ops.tell('brother',ops.facts.caught?[D('…하나였어. 그거 하나 때문에.','…It was one thing. All that, because we missed one thing.'),S('다음엔 하나도 안 남기면 되네.','Next time we leave nothing out.')]:
-    [D('처남, 연기 좋던데.','Good acting, brother-in-law.'),J('연기 아니었어.','I wasn’t acting.')]),
+    []),
   ops=>{
     const him=ops.who('mentor')
     if(ops.once('sits in')) put(ops,'mentor',-86.9,-20.4,{face:'player'})
@@ -164,8 +164,7 @@ const watching=[
     if(!him.still) put(ops,'namil',-86.2,-30.6,{seated:true,yaw:1.5})
     return true
   },
-  ops=>ops.tell('loud',[S('자라니까.','I told you to sleep.'),
-    ops.facts.tight?N('누가 발을 조청 단지처럼 묶어 놔서요.','Somebody tied my foot up like a jar of honey.'):N('발이 쑤셔서요.','My foot hurts.')]),
+  ops=>ops.tell('loud',ops.facts.tight?[S('자라니까.','I told you to sleep.'),N('누가 발을 조청 단지처럼 묶어 놔서요.','Somebody tied my foot up like a jar of honey.')]:[]),
   hush('loud',1.2),
   lines('fellow',N('야. 너 글 쓸 줄 알지. ‘어머니’는 어떻게 쓰냐?','You can write. How do you write “Mother”?'),J('어머니한테 편지하려고?','Do you want to write to her?'),
     N('…그냥 물어보는 거야.','…I’m only asking.')),
@@ -642,9 +641,7 @@ const goodbyes=[
   },
   lines('noodles',D('독립하면 국숫집 차릴 거야. 다시는 총 안 들어.','When we’re free I’ll open a noodle shop. Never carry a rifle again.'),J('국수 만들 줄 알아?','Do you know how to make noodles?'),
     D('네가 하잖아. 난 돈 세고.','That’s your job. I count the money.'),J('하하, 그럼 벌써 망했네.','Ha… We’re out of business already.')),
-  hush('laugh',1),
-  lines('laugh',S('처음 보네. 자네 웃는 거.','First time I’ve seen you laugh.')),
-  hush('laugh2',1.4),
+  hush('laugh',2),
   ops=>{
     const man=ops.who('courier')
     ops.facts.dawn=.35
@@ -678,7 +675,7 @@ const goodbyes=[
       N('안경 잃어버렸다고 하실 거야. 읽어 드려.','She’ll say she’s lost her glasses. Read it to her.')])
   },
   hush('knows',1.8),
-  ops=>ops.facts.refused || ops.tell('glasses',[J('…안경, 원래 없으시지?','…She never had any glasses, did she?'),N('…글을 모르셔.','…She can’t read.')]),
+  ops=>ops.facts.refused || ops.tell('glasses',[N('…글을 모르셔.','…She can’t read.')]),
   hush('out2',2),
   (ops,dt)=>{
     const man=ops.who('courier')
