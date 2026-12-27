@@ -1,9 +1,36 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Box3,Vector3} from 'three'
 import {attention,canSee} from '../src/attention.js'
+import {actor} from '../src/cast.js'
+import {prepareHands} from '../src/handMesh.js'
 import {bearing,distance,Field} from '../src/field.js'
 import {Mission} from '../src/mission.js'
 import {spaceActors} from '../src/spacing.js'
 import {build} from '../src/world.js'
+
+// The hip and feet used to move independently, leaving seated people in a squat.
+prepareHands(readFileSync(new URL('../public/hands.bin',import.meta.url)).buffer)
+for(const role of ['friend','lee','sister','mother']){
+  const rig=actor(role,10)
+  const gait={speed:0,length:0,run:0,forward:1,across:0,dx:0,dz:0,turn:0,spin:0,bank:0}
+  const shoes=rig.getObjectsByProperty('name','Shoe')
+  assert.equal(shoes.length,2)
+  for(let frame=0;frame<=120;frame++){
+    gait.sit=1-Math.abs(frame-60)/60
+    rig.userData.pose({time:frame/60,pace:0,gait})
+    rig.updateMatrixWorld(true)
+    for(const shoe of shoes){
+      const foot=new Box3().setFromObject(shoe,true)
+      assert.ok(Math.abs(foot.min.y)<.02,role+' foot contact at '+frame+': '+foot.min.y)
+      if(frame===60){
+        const knee=shoe.parent.getWorldPosition(new Vector3())
+        assert.ok(knee.y>.05 && knee.y<.125,role+' knee near floor')
+        assert.ok(knee.z>foot.max.z,role+' heels folded under hips')
+      }
+    }
+  }
+}
 
 function at(index,stage,x,d){
   const game=new Mission(build(index),index,()=>{},{stage,pose:[x,d,0,0]})

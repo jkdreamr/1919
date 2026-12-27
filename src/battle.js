@@ -1,7 +1,7 @@
 import {attention,onDuty} from './attention.js'
 import {maneuver,recruit,yieldLane} from './fighters.js'
 import {fireRifle} from './npcFire.js'
-import {bearing,chestDrop,clamp,distance,duckDrop,point,rifleHeight} from './field.js'
+import {bearing,chestDrop,clamp,distance,duckDrop,point,rifleHeight,seatedDrop} from './field.js'
 
 const props = {
   long: {capacity:6, delay:.55, duration:1.85, damage:110},
@@ -9,7 +9,7 @@ const props = {
 }
 function heightOf(a){
   const standing=a.small?.89:a.role==='child'?1.22:1.73
-  if(a.seated) return standing-.52
+  if(a.seated) return standing-seatedDrop(a)
   return standing-1.35*(a.down||0)-duckDrop(a)
 }
 

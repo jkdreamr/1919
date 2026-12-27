@@ -1,7 +1,7 @@
 import weights from './residentWeights.json' with {type:'json'}
 import strideWeights from './strideWeights.json' with {type:'json'}
 import {strideCost} from './stride.js'
-import {bearing,clamp,distance,duckDrop,random} from './field.js'
+import {bearing,clamp,distance,duckDrop,random,seatedDrop} from './field.js'
 
 // The network was trained on synthetic street encounters. Work routes and
 // dialogue remain authored. Each actor has a separate decision clock and short-term memory.
@@ -20,7 +20,7 @@ function decide(inputs){
 function eyes(a){
   if(a.role==='player') return a.y
   const height=a.small?.84:a.role==='child'||a.role==='sister'?1.13:1.54
-  return height-(a.seated?.55:duckDrop(a))
+  return height-(a.seated?seatedDrop(a):duckDrop(a))
 }
 
 // Prisoners stand inside the collision slab used for the bars. Sight can

@@ -1868,7 +1868,7 @@ function skirtShape(style,material){
     const turn=.043*gather*out
     const fold=out*.014*gather*(1-pool)
     seated.setXYZ(i,x*(out*.12+pool*.224+turn),
-      .414*y*y+.006*pool+fold,
+      .485*y*y+.006*pool+fold,
       (.076+z*.49)*lap+z*(turn+.072*pool))
     // The free hem responds separately to leading toe and trailing heel.
     const free=smooth(-y,.155,.799)
@@ -2339,8 +2339,21 @@ function footPath(limb,phase,stride,run,travel,shift,style,bend,stance,footing){
 
 const ankleRotation=new THREE.Quaternion()
 const soleRotation=new THREE.Euler()
+const seatedHip=.241
 function stridePose(limb,hipHeight,seated,fall,staticSpread,outward=0){
   const {leg,shin,foot,side}=limb
+  if(seated){
+    // Roll from sole to toe to instep as the hips come to rest on the heels.
+    // The same two-link solve places the knees on the floor on the way down.
+    const roll=2.58*seated**2.1
+    const ankle=Math.max(.075*cos(roll)+.174*sin(roll),.03*cos(roll)+.164*sin(roll),.073*seated)
+    limb.pitch=limb.pitch*(1-seated)+roll
+    limb.dy=ankle+(limb.dy-.075)*(1-seated)
+    limb.dz=blend(limb.dz,.031,seated)
+    limb.dx*=1-seated
+    limb.toeOut*=1-seated
+    outward=blend(outward,side*.13,seated)
+  }
   // Solve in the knee plane, then rotate it back about the hip.
   const c=cos(outward),s=sin(outward)
   const dx=limb.dx*c-limb.dz*s
@@ -2348,15 +2361,15 @@ function stridePose(limb,hipHeight,seated,fall,staticSpread,outward=0){
   const y=hipHeight+leg.position.y-limb.dy
   const vertical=Math.hypot(y,dx)
   const thigh=.41, calf=.355
-  const distance=Math.min(thigh+calf-.0004,Math.max(.18,Math.hypot(vertical,dz)))
+  const distance=Math.min(thigh+calf-.0004,Math.max(seated?.15:.18,Math.hypot(vertical,dz)))
   const hipAngle=Math.acos((distance**2+thigh**2-calf**2)/(2*distance*thigh))
   const knee=Math.acos((distance**2-thigh**2-calf**2)/(2*thigh*calf))
   const pitch=-Math.atan2(dz,vertical)-hipAngle
-  const spread=(staticSpread??Math.atan2(dx,y))+side*(.123*fall+.52*seated)
-  leg.rotation.set(blend(pitch,side*.028,fall)-1.09*seated,outward,spread,outward?'YZX':'ZXY')
-  shin.rotation.x=knee*(1-fall)+2.22*seated
+  const spread=(staticSpread??Math.atan2(dx,y))*(1-seated)+side*.123*fall
+  leg.rotation.set(blend(pitch,side*.028,fall),outward,spread,outward?'YZX':'ZXY')
+  shin.rotation.x=knee*(1-fall)
   if(staticSpread!==undefined || seated>.001 || fall>0){
-    foot.rotation.set(limb.pitch-pitch-knee+.39*seated+.16*fall,limb.toeOut,-spread*(1-seated)*(1-fall))
+    foot.rotation.set(limb.pitch-pitch-knee+.16*fall,limb.toeOut,-spread*(1-fall))
   }else{
     // Cancel both the leg swing and its lateral tilt before pitching the shoe.
     ankleRotation.multiplyQuaternions(leg.quaternion,shin.quaternion).invert()
@@ -2388,7 +2401,7 @@ function gaitPose(limbs,style,cycle,stride,run,travel,shift,seated=0,fall=0,bend
   // Keep the original stance for meals, kneeling and idle work. Skip
   // both footprint tracking and swing calculations for stationary crowds.
   if(stride<.001 && !stance && !footing){
-    const rest=.837-bend*.12-crouch
+    const rest=blend(.837-bend*.12-crouch,seatedHip,seated)
     for(const limb of limbs){
       const {leg,side}=limb
       leg.position.y=.014*bend
@@ -2440,6 +2453,7 @@ function gaitPose(limbs,style,cycle,stride,run,travel,shift,seated=0,fall=0,bend
     footing.sink=blend(footing.sink??0,sink,follow)
     height=desired-footing.sink
   }
+  height=blend(height,seatedHip,seated)
   // Open the knee planes as the feet cross or sink into cover.
   const crossed=footing?smooth(footing.feet[0].x-footing.feet[1].x,-.24,.1):0
   const turnout=footing ? .08+.12*Math.abs(footing.lateral)+.44*footing.duck+.25*crossed : 0
@@ -2896,13 +2910,13 @@ export function distantActor(role,seed,activity){
     const shift=(.032-.02*run)*stride*sin(cycle-1.53)+.012*idle
     const ground=stanceFloor(root,gait)
     const seated=gait?.sit||0
-    let hip=.837+ground-.52*seated-.37*duck
+    let hip=blend(.837-.37*duck,seatedHip,seated)+ground
     // The distant chest can keep breathing over two fixed feet. Avoid
     // recomputing the six matrices or uploading them every idle frame.
     const stationary=stride<.001 && down===0
     if(!stationary || standingHeight!==hip){
       const weight=stationary?0:shift
-      hip=gaitPose(limbs,style,cycle,stride,run,gait,weight*build,seated,down,0,.37*duck)+ground-.52*seated
+      hip=gaitPose(limbs,style,cycle,stride,run,gait,weight*build,seated,down,0,.37*duck)+ground
       poseLegs(limbs,hip,weight,down)
     }
     standingHeight=stationary?hip:undefined
@@ -4706,7 +4720,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       if(responseAge>.95) responseAge=0
       canReact=false
     }
-    meal+=(Number(eating)-meal)*follow
+    meal=blend(meal,Number(eating),reset?1:follow)
     if(gait?.sit!==undefined) sit=Math.max(gait.sit,meal)
     else sit+=(Math.max(seated,Number(eating))-sit)*follow
     const bite=serving?0:meal*(1-handTalk)*(.5+.5*sin(time*2.13+phase))**2
@@ -4843,8 +4857,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       stepping?footing:null)
     body.rotation.x=folding ? -.5*PI*(1-smooth(folding,.02,.56)) : -PI / 2 * fall+.12*recoil
     const pelvis=folding ? blend(.157,hipHeight,smooth(folding,.28,1)) :
-      hipHeight*cos(body.rotation.x)+.157*fall-.52*sit*live
-    const ground=stanceFloor(root,gait)*(1-sit)*live
+      hipHeight*cos(body.rotation.x)+.157*fall
+    const ground=stanceFloor(root,gait)*live
     const depth=folding ? -.34*(1-smooth(folding,.18,.75)) : -.34*fall
     body.position.set(height*(transfer+shift),height*pelvis+ground,height*depth)
     if(folding) riseLegs(limbs,folding,body,pelvis,depth,transfer+shift,build)

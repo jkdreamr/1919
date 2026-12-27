@@ -3,6 +3,7 @@ export const distance = (a,b) => Math.hypot(a.x-b.x,a.d-b.d)
 export const bearing = (a,b) => Math.atan2(b.x-a.x,b.d-a.d)
 export const point = (x,d) => ({x,d})
 export const rifleHeight=1.3
+export const seatedDrop=a=>a.small?.31:a.role==='child'||a.role==='sister'?.43:.596
 // A braced rifleman folds lower at the hips than a passing civilian.
 export const duckDrop=a=>(a.side?.78:.52)*(a.duck||0)
 export const chestDrop=a=>.65*(a.duck||0)

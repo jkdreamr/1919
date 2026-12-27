@@ -10,7 +10,7 @@ import {campBeat,campActing} from './acting.js'
 import {build,alarmBell,sidearm} from './world.js'
 import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol,uploadCastTextures} from './cast.js'
 import {weaponShader} from './heldWeapons.js'
-import {bearing,chestDrop,clamp,distance,random,rifleHeight} from './field.js'
+import {bearing,chestDrop,clamp,distance,random,rifleHeight,seatedDrop} from './field.js'
 import {countrysideLife} from './nature.js'
 import {atmosphere,flashTexture} from './atmosphere.js'
 import {deck} from './relief.js'
@@ -1258,7 +1258,7 @@ export class View {
         (a===game.tags.mother && game.stage<2 || a===game.tags.sister && game.stage===0)
       const supper=game.complete && game.objective?.event==='rest' && (a===game.tags.lee||a===game.tags.mentor) && !a.dest
       const eating=!!(breakfast||supper)
-      const eyeLevel=(['sister','child'].includes(a.role)?1.13:1.54)-(eating?.5:0)
+      const eyeLevel=(['sister','child'].includes(a.role)?1.13:1.54)-(eating?seatedDrop(a):0)
       const tracking=a.hp && (a.target===p || a.pursuing && a.seesPlayer || a.fire && a.shotTarget?.part)
       let lookPitch=0
       let eyeTarget=looking && focus===p && !a.side && !a.down ? this.camera.position : null
@@ -1271,7 +1271,7 @@ export class View {
         lookPitch=clamp(Math.atan2(eyeLevel-p.y-this.field.rise(a,p),range),-.36,.46)
       }else if(looking){
         const targetHeight=focus===p?(eyeTarget??this.camera.position).y:
-          this.field.ground(focus)+(['sister','child'].includes(focus.role)?1.13:1.54)-(eating?.5:0)
+          this.field.ground(focus)+(['sister','child'].includes(focus.role)?1.13:1.54)-(eating?seatedDrop(focus):0)
         lookPitch=clamp(Math.atan2(ground+eyeLevel-targetHeight,distance(a,focus)),-.31,.31)
       }
       const grieving=a.activity==='mourn'||(a===game.tags.bereaved && a.seated) || (game.index===3 && a===game.tags.shop) ||
