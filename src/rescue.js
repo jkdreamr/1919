@@ -28,6 +28,8 @@ export class Rescue {
     this.pose()
   }
   get people(){return [this.carrier,this.wounded]}
+  // Whether his friend still has the use of his hands.
+  get hand(){return this.carrier.hp>0 && !this.carrier.downed}
   get unresolved(){return ['dragging','pinned','moving'].includes(this.state)}
   // Whose legs and hands belong to this, and not to the fighting AI.
   holds(a){
@@ -60,9 +62,9 @@ export class Rescue {
     const {game,wounded,carrier}=this
     this.dismiss()
     game.hauling=wounded
-    wounded.carriedBy=carrier.hp?[game.p,carrier]:[game.p]
+    wounded.carriedBy=this.hand?[game.p,carrier]:[game.p]
     carrier.dragging=null
-    if(carrier.hp) Object.assign(carrier,{carrying:wounded,carrySide:-1})
+    if(this.hand) Object.assign(carrier,{carrying:wounded,carrySide:-1})
     wounded.draggedBy=null
     this.state='moving'
     game.emit('lift',wounded)
@@ -113,14 +115,14 @@ export class Rescue {
   update(dt){
     const {game,carrier,wounded}=this
     if(this.state==='home' || this.state==='lost') return this.after(dt)
-    if(!carrier.hp && carrier.dragging!==null){
+    if(!this.hand && carrier.dragging!==null){
       // With nobody holding the wound he has very little time.
       if(game.hauling) this.release()
       this.dismiss()
       Object.assign(carrier,{dragging:null,carrying:null})
       wounded.draggedBy=null
     }
-    const rate=(bleeding[game.difficulty]??bleeding.resistance)*(carrier.hp?1:2.4)*(this.state==='safe'?.25:1)
+    const rate=(bleeding[game.difficulty]??bleeding.resistance)*(this.hand?1:2.4)*(this.state==='safe'?.25:1)
     this.blood=Math.max(0,this.blood-rate*dt)
     if(!this.blood){
       if(game.hauling) this.release()
@@ -135,7 +137,7 @@ export class Rescue {
     }
     if(game.hauling) this.carryWithPlayer(dt)
     else if(this.helper) this.carryWithHelper(dt)
-    else if(carrier.hp) this.alone(dt)
+    else if(this.hand) this.alone(dt)
     if(this.unresolved && this.sheltered(wounded) && this.state!=='dragging'){
       this.state='safe'
       this.savedBy=game.hauling?'player':this.helper?'squad':'gate'
@@ -252,9 +254,9 @@ export class Rescue {
       if(!field.open(a.x,a.d,.16) && gap<.9){a.x=x;a.d=d;field.move(a,Math.sin(angle)*step,Math.cos(angle)*step,.3)}
     }
     place(wounded,[side(.5,.1),side(.34,.34),side(.05,.6)],3.4)
-    if(carrier.hp) place(carrier,[side(1.02,.16),side(.55,.85),side(.1,1.25)],3.6)
+    if(this.hand) place(carrier,[side(1.02,.16),side(.55,.85),side(.1,1.25)],3.6)
     for(const a of [wounded,carrier]){
-      if(!a.hp) continue
+      if(!a.hp || a.downed) continue
       a.yaw=p.yaw
       a.walk=p.speed
     }
@@ -277,7 +279,7 @@ export class Rescue {
       return
     }
     if(!helper.carrying){
-      if(carrier.hp){
+      if(this.hand){
         carrier.dragging=wounded
         wounded.draggedBy=carrier
         this.duck(1,dt)
@@ -290,9 +292,9 @@ export class Rescue {
       }
       helper.carrying=wounded
       helper.carrySide=1
-      if(carrier.hp) Object.assign(carrier,{carrying:wounded,carrySide:-1,dragging:null})
+      if(this.hand) Object.assign(carrier,{carrying:wounded,carrySide:-1,dragging:null})
       wounded.draggedBy=null
-      wounded.carriedBy=carrier.hp?[helper,carrier]:[helper]
+      wounded.carriedBy=this.hand?[helper,carrier]:[helper]
       this.plan()
       this.state=this.state==='safe'?'safe':'moving'
       game.emit('lift',wounded)
@@ -308,7 +310,7 @@ export class Rescue {
     }
     const x=wounded.x,d=wounded.d
     routePastPlayer(game,wounded,this.path[0])
-    game.walk(wounded,this.path[0],carrier.hp?speeds.carry:speeds.carry*.7,dt)
+    game.walk(wounded,this.path[0],this.hand?speeds.carry:speeds.carry*.7,dt)
     const speed=distance(wounded,point(x,d))/dt
     const yaw=wounded.yaw
     const abreast=[helper,carrier].map((a,i)=>{
@@ -333,7 +335,7 @@ export class Rescue {
       this.shelter.settled?.(this,dt)
       return
     }
-    if(!carrier.hp) return
+    if(!this.hand) return
     // He stays with the body until it is quiet, then goes home alone.
     this.duck(1,dt)
     carrier.pose='grieve'

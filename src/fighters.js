@@ -14,7 +14,7 @@ const training={
   story:{spread:1.08,bead:.9,steady:.84,lead:.34,cycle:.85,reaction:1,voice:6,flank:.35},
   resistance:{spread:.78,bead:.7,steady:.83,lead:.7,cycle:.63,reaction:.72,voice:10,flank:.65},
   veteran:{spread:.74,bead:1.05,steady:1.05,lead:.95,cycle:1.4,reaction:1.1,voice:13,flank:.9},
-  ally:{spread:.81,bead:1.5,steady:.8,lead:.81,cycle:1,reaction:.9,voice:11,flank:.72}
+  ally:{spread:.81,bead:1.5,steady:.8,lead:.81,cycle:.72,reaction:.9,voice:11,flank:.72}
 }
 
 // A shared movement model with private memory, preferences and timing per actor.
@@ -651,11 +651,31 @@ function attendExchange(game,a,dt){
   return true
 }
 
+// He can hear the others fighting and sees nothing from where he is. Nobody
+// stays behind a rock for that. He works forward to the next one that looks
+// onto the place, no farther from his post than he was told.
+function moveUp(game,a){
+  const {clock}=game
+  const {mind:m}=a,e=m.evidence
+  if(!e || clock-e.t>6 || clock<(m.upAt??0) || m.pressure>.3 || a.hp<50 || game.coverClock===clock || game.encounter?.struck==null) return
+  if(distance(a,a.guardPoint)>1.6 || clock-(a.shotAt??-9)<5) return
+  m.upAt=clock+2.5+3*m.roll()
+  const range=distance(a,e)
+  if(range<15) return
+  const base=a.base??=point(a.guardPoint.x,a.guardPoint.d)
+  game.coverClock=clock
+  const spot=findCover(game,a,{x:e.x,d:e.d,y:1.5},{reach:13,want:Math.max(15,range-8),keep:12,closer:range+2,
+    within:base,inside:a.roam,clear:s=>distance(a,s)>2 && !occupied(game,a,s,e)})
+  if(spot) a.guardPoint=point(spot.x,spot.d)
+}
+
 // Keep the assignment through loss of contact and while reloading.
 // A move order temporarily overrides escort and sentry duties.
 function holdPost(game,a,dt){
   const {clock}=game
   const {mind:m,target}=a
+  // The wall he is shooting from is his post while there is somebody to shoot at.
+  if(m.cover && target && distance(m.cover,m.post)<2.9) return false
   const gap=distance(a,m.post)
   // Allow space to shoot around an obstruction before returning to
   // the exact mark. Sentries can use cover along their perimeter.
@@ -683,11 +703,14 @@ export function mindOf(a){
 }
 
 // Go to a companion on the ground, once it is quiet enough to kneel there.
-function tend(game,a,dt){
+export function tend(game,a,dt){
   const {clock,p}=game
   const m=a.mind
   if(m.aiding && (!m.aiding.downed || m.aiding.hidden)) m.aiding=null
-  const quiet=!game.fighting || clock-(game.hostileShotAt??-9)>1.6 || game.covering
+  // Nobody has fired at him lately. Waiting for the whole road to go quiet
+  // would mean waiting until the man is dead.
+  const quiet=!game.fighting || game.covering || clock-(game.hostileShotAt??-9)>1.6 ||
+    clock-(m.shotAtAt??-9)>2.5 && m.pressure<.2 && !(a.target && distance(a,a.target)<14)
   if(!m.aiding){
     if(clock<(m.aidAt||0)) return false
     m.aidAt=clock+.7
@@ -718,7 +741,8 @@ function tend(game,a,dt){
   a.duck=(a.duck||0)+(.86-(a.duck||0))*(1-Math.exp(-dt*7))
   turnTo(a,bearing(a,hurt),dt)
   m.aidTime+=dt
-  if(m.aidTime>2.4){
+  hurt.tendedAt=clock
+  if(m.aidTime>3.2){
     m.aiding=null
     m.aidAt=clock+3
     game.revive(hurt)
@@ -821,6 +845,7 @@ export function maneuver(game,a,dt){
   // Sentries investigate nearby fire within a short radius of their post.
   // Once they see a threat they can use the same cover as a moving patrol.
   const responding=post && hostile && (target || clock<m.alertUntil || clock<m.seenUntil || fresh)
+  if(a.roam && post===a.guardPoint && post && !target) moveUp(game,a)
   if(post && !responding && !(command && m.cover) && holdPost(game,a,dt)){
     m.goal=command?(a.command.target?'flank':a.command.advance?'advance':'hold'):'post'
     return false
