@@ -549,8 +549,7 @@ const shoot=[
 export const range={
   enter(ops){
     Object.assign(ops.facts,{night:0,snowing:.12})
-    ops.cart.place(3.1,20.4,Math.PI/2)
-    ops.cart.state.load=null
+    ops.hitch({x:3.1,d:20.4,yaw:Math.PI/2,load:null})
     stage(ops,{mansu:[-10.7,-8.3,south],lee:[-14.6,-7.4,2.6],deokjae:[-9.3,-9.6,south],mentor:[-1,5,0],
       rifle0:[-3.3,1.6,.6,{seated:true}],rifle1:[1.8,4.4,-1.6]},[-6.2,-3.4,-2.35,-.03])
   },

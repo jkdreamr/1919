@@ -424,7 +424,7 @@ const renamed={
   3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'}
 }
 const halfway={
-  4:['roster','range','lure','packet','light','hens','register','lane','flight'],
+  4:['roster','supper','lure','hide','ankle','packet','light','parting','hens','register','lane','flight'],
   7:['grove'],
   11:['school','tracks','ditch','lines','lead','wake','ride','home']
 }
