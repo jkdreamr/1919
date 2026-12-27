@@ -40,10 +40,10 @@ export function roster(ops){
     // Nobody ever learned what they were called. They had a knock.
     if(deed(ops,'namesKept')) list.push({ko:'',en:'Knock for the two brothers',state:'lost',knock:true,answer:[Y('그건 이름이 아니잖아요.','That’s not a name.'),J('그 형제 거야.','It was theirs.')]})
   }
-  if(raid) raid.manSu==='home'?
+  if(raid) raid.manSu==='home' && !deed(ops,'manSuFell')?
     add('오만수','Oh Man-su','away',N('신의주에 계세요. 아직도 수레가 첫째래요.','He’s up in Sinuiju. The cart still comes first.')):
     add('오만수','Oh Man-su','lost',us)
-  if(raid) raid.deokJae==='home'?
+  if(raid) raid.deokJae==='home' && !deed(ops,'deokJaeFell')?
     add('김덕재','Kim Deok-jae','away',N('손자 보셨대요. 총은 안 사 준대요.','He’s a grandfather. He won’t buy the boy a gun.')):
     add('김덕재','Kim Deok-jae','lost',us)
   if(valley) deed(ops,'haeSuHome')?

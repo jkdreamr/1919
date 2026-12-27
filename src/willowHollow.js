@@ -585,16 +585,41 @@ const school={
       ops.aim(teacher,'The schoolmaster','Get him to leave the book',low)
       if(distance(p,teacher)<4) ops.once('sums',[A('두면 저들이 읽고, 태우면 아무도 못 읽소.','If I leave it, they read it. If I burn it, nobody can.'),
         J('들고 나가면요?','What if you carry it out?'),A('…산수는 하는구려.','…You can do sums, I see.')])
-      if(ops.said('sums') && idle(ops) || ops.offer('pull',teacher,'Pull him to the window',{time:.6,height:.9,hands:'company'})){
+      if(ops.said('sums') && idle(ops)){
+        // He gets up at last, and the roof comes down on his foot.
         facts.register=1
+        facts.dragged=0
         teacher.still=null
-        walk(ops,'teacher',[[13.4,75],[12.2,74.1]],2.8)
+        teacher.down=1
+        teacher.wound=.6
+        game.emit('blast',teacher)
+        ops.talk([A('…발이 말을 안 듣는구려.','…My foot isn’t listening.'),J('책 꼭 잡으세요.','Hold on to the book.')],true)
+        ops.save()
       }
       return false
     }
     if(!facts.masterOut){
-      ops.aim(sill,'The window','Out of the window after him','')
-      if(!teacher.path) facts.masterOut=1,facts.lift={name:'teacher',t:0}
+      ops.aim(teacher,'The schoolmaster','Drag him to the window',low||'Hold E and step back toward the window')
+      if(facts.slide>0){
+        // He comes along the floor toward whoever has him by the collar.
+        const gap=distance(p,teacher),go=Math.min(dt*2.1,Math.max(0,gap-1.1))
+        facts.slide-=dt*2.1
+        teacher.x+=(p.x-teacher.x)/gap*go
+        teacher.d+=(p.d-teacher.d)/gap*go
+        return false
+      }
+      if(distance(teacher,sill)<2.9){
+        teacher.down=0
+        facts.masterOut=1
+        facts.lift={name:'teacher',t:0}
+        return false
+      }
+      if(ops.offer('drag',teacher,facts.dragged?'Again':'Take him by the collar',{time:.8,reach:2.7,front:.2,height:.35,pull:true,hands:'pull'})){
+        facts.dragged++
+        facts.slide=1.9
+        game.emit('cloth',teacher)
+        if(facts.dragged===2) ops.chat('heavy',[A('무겁소?','Am I heavy?'),J('책이요.','The book is.')])
+      }
       return false
     }
     // Halfway over the sill he is neither inside nor out. Finish climbing.
@@ -727,7 +752,7 @@ const late={
       }
       return false
     }
-    ops.aim(facts.dug>=3?her:distance(p,her)<7?grave:her,facts.dug>=3?'':'Sun-a’s mother',facts.beside?'Stay with her':'Go to her','')
+    ops.aim(facts.beside && facts.dug<3?grave:her,facts.dug>=3?'':'Sun-a’s mother',facts.beside?'Stay with her':'Go to her','')
     if(distance(p,her)<5) ops.once('mama',[H('순아야. 엄마 여기 있어. 엄마 여기…','Sun-a. Mama’s here. Mama’s right…')])
     if(ops.said('mama') && idle(ops) && !facts.beside){
       if(!facts.hurry){

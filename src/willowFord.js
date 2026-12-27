@@ -3,6 +3,7 @@ import {bearing,clamp,distance,point} from './field.js'
 import {crawlSpace,places,river} from './settlement.js'
 import {look,raise,settle} from './sentries.js'
 import {Lesson} from './lesson.js'
+import {falls,goDown} from './wounded.js'
 import {carry,deed,has,idle,names,only,rest,say,unload,walk,went,whereabouts,within} from './willowCast.js'
 
 // The river half of the last chapter. One rope, one family at a time, and
@@ -21,7 +22,7 @@ const parties={
 const members=(ops,id)=>parties[id].who.map(name=>ops.who(name)).filter(a=>a?.hp && !a.hidden && !(a.lift<-1))
 const across=(ops,id)=>ops.facts.over?.[id]==='over'
 const riverside={
-  mentor:[-4.3,134.3],namil:[4.6,134.3],deokjae:[-8.4,134.3],mansu:[8,134.4],scout:[12,134.4]
+  mentor:[-4.3,134.3],namil:[4.6,134.3],deokjae:[8,134.4],mansu:[-8.4,134.3],scout:[12,134.4]
 }
 function post(ops){
   for(const [name,[x,d]] of Object.entries(riverside)){
@@ -29,6 +30,8 @@ function post(ops){
     if(!a?.hp) continue
     a.still=null
     if(name==='mansu') Object.assign(a,{side:1,armed:true})
+    // Nobody down here is safe because the story likes him.
+    if(mates[name]) Object.assign(a,{mortal:true,vital:null})
     ops.stay(a,x,d,Math.PI)
   }
 }
@@ -97,19 +100,23 @@ const ford={
       if(p.crouch>2) return false
     }
     if(going && facts.rope<3) retie(ops,going,dt)
-    else if(going){
+    else if(going==='last'){
+      ops.aim(north,'The far bank','Wade over with Sun-a’s mother','')
+      wade(ops,going,dt)
+    }else if(going){
       const crossing=members(ops,going)
-      ops.aim(ops.standing().some(a=>!a.calm)?null:crossing[0],'','Keep the soldiers off the bank until '+parties[going].label+' '+(going==='last'?'is':'are')+' over',
+      ops.aim(ops.standing().some(a=>!a.calm)?null:crossing[0],'','Keep the soldiers off the bank until '+parties[going].label+' are over',
         facts.stuck?'They can’t move while the soldiers can see them':done+' of 4 across')
       wade(ops,going,dt)
     }
     waves(ops,dt)
-    if(done<4) return false
+    if(going!=='last' && facts.rope!==1 && facts.rope!==2) down(ops,going,dt)
+    toll(ops)
+    if(done<4 || p.d<152) return false
     if(!facts.broken){
       facts.broken=1
       for(const unit of ['road','fields','mill','last']) ops.breakOff(unit,point(unit==='fields'?46:unit==='mill'?-46:0,unit==='road'||unit==='last'?58:104))
-      ops.talk([S('다 건넜다. 너희도 가라.','They’re over. You go too.'),S('문은 내가 닫고 가마.','I’ll get the door.')],true)
-      for(const name of ['namil','deokjae','mansu','scout','okbun']) if(ops.who(name)?.hp){
+      for(const name of ['namil','deokjae','mansu','scout','okbun']) if(ops.who(name)?.hp && !ops.who(name).downed && ops.who(name).d<150){
         ops.release(ops.who(name))
         walk(ops,name,[[0,141],[0,159],[{namil:4.4,deokjae:2.6,mansu:5.8,scout:7,okbun:-6}[name],167]],3,{errand:true})
       }
@@ -123,9 +130,6 @@ const ford={
     }
     return p.d>160
   },
-  leave(ops){
-    if(ops.facts.walkedOver) return
-  },
   skip(ops){
     const {facts}=ops
     Object.assign(facts,{held:1,broken:1,over:{pupils:'over',yuns:'over',rice:'over',last:'over'},slipped:1})
@@ -133,6 +137,63 @@ const ford={
     for(const name of [...Object.keys(riverside),'okbun']) if(ops.who(name)?.hp) Object.assign(ops.who(name),{x:riverside[name]?.[0]*.6||3,d:168,still:null,guardPoint:null})
     gone(ops)
   }
+}
+// Whoever holds the bank with him. Each of them can be hit, and each of them
+// can be lost: it takes a man to go out there and bind him.
+const mates={
+  deokjae:{name:'Deok-jae',deed:'deokJaeFell',hit:K('누나한테… 말하지 마요.','Don’t… tell my sister.'),up:[R('다 봤다. 이리 와.','I saw. Come here.'),K('…신발 신을 걸.','…Should’ve worn my shoes.')]},
+  mansu:{name:'Man-su',deed:'manSuFell',hit:M('수레는… 놔둬.','Leave… the cart.'),up:[M('…정말 놔두면 어떡해.','…You’re not really leaving it?'),R('사람부터 건너!','Get yourself over first!')]},
+  scout:{name:'Your friend',hit:null,up:[]}
+}
+function down(ops,going,dt){
+  const {facts,game}=ops,crewmen=Object.keys(mates).map(key=>ops.who(key)).filter(Boolean)
+  if(!facts.down){
+    let a=crewmen.find(a=>a.hp && a.downed)
+    // The men in the east field have a clear view along the bank.
+    if(!a && facts.turns===2 && going){
+      const foe=ops.standing('fields').find(e=>!e.calm && e.x<30)
+      a=foe && crewmen.find(a=>a.hp && a.guardPoint)
+      if(!a || !falls(game,a)) return
+      game.emit('shot',foe)
+      game.emit('hit',a)
+      goDown(game,a)
+      // Long enough to run to him, not long enough to think it over.
+      a.blood*=1.3
+    }
+    if(!a) return
+    facts.down=a.key
+    ops.talk([...mates[a.key].hit?[mates[a.key].hit]:[],has(ops,'namil')?N('난 줄 못 놔! 준서야, 네가 가!','I can’t let go of the rope! Jun-seo, you go!'):S('난 길을 봐야 한다. 네가 가라!','I have to watch the road. You go!')],true)
+  }
+  if(facts.tended) return
+  const a=ops.who(facts.down),{name,up}=mates[facts.down]
+  if(!a.hp) return void (facts.tended=1)
+  // The others have their hands full, one with the rope and one with the road.
+  for(const key of Object.keys(riverside)){
+    const m=ops.who(key)?.mind
+    if(m) m.aiding=null,m.aidAt=ops.clock+2
+  }
+  if(a.downed) return ops.aim(a,name,'Get to '+(facts.down==='scout'?'him':name)+' before he bleeds to death','Kneel beside him and hold E')
+  // One arm still works. That is enough for a rope, not for a rifle.
+  facts.tended=1
+  Object.assign(a,{mending:0,haven:null,down:0,wound:.6})
+  ops.release(a)
+  walk(ops,facts.down,[[0,137],...trail,[4.2,166.4]],1.9,{errand:true})
+  ops.talk(up,true)
+  ops.save()
+}
+// Who didn't get off the bank. The book has to know.
+function toll(ops){
+  for(const [key,{deed}] of Object.entries(mates)){
+    const a=ops.who(key)
+    if(deed && a && !a.hp && !a.hidden) ops.game.deeds.add(deed)
+  }
+}
+// His wife, and somebody's sister.
+function mourning(ops){
+  const {facts}=ops,lines=[]
+  if(deed(ops,'deokJaeFell') && !facts.askedBrother && (facts.askedBrother=1)) lines.push(R('덕재는.','Where’s Deok-jae?'),J('…','…'),R('…신발도 안 신은 애가.','…And him with no shoes on.'))
+  if(deed(ops,'manSuFell') && !facts.askedHusband && (facts.askedHusband=1)) lines.push(R('그 양반, 수레 옆에 있지?','He’s with his cart, isn’t he?'),J('…네.','…Yes.'))
+  return lines
 }
 function crew(ops){
   if(!has(ops,'mansu')) return []
@@ -171,7 +232,10 @@ function start(ops,id){
     Object.assign(a,{still:null,leg:0})
     ops.send(a,[trail[0]],parties[id].pace*1.2)
   }
-  if(id==='last') facts.time.last=0
+  if(id==='last'){
+    facts.time.last=0
+    ops.talk([S('마지막이다. 너도 같이 건너라.','That’s the last of them. Go over with her.'),S('문은 내가 닫고 가마.','I’ll get the door.')],true)
+  }
   // Nobody comes back to this with one round in the rifle.
   if(!ops.standing().length) ops.game.ammo.long=6
   ops.save()
@@ -186,7 +250,7 @@ const dry=(id,i)=>{
 }
 function wade(ops,id,dt){
   const {facts,game,clock}=ops,list=members(ops,id),{pace}=parties[id]
-  const seen=list.some(a=>a.d>136 && a.d<158 && exposed(ops,a)>1)
+  const seen=id!=='last' && list.some(a=>a.d>136 && a.d<158 && exposed(ops,a)>1)
   // Two rifles with a clear view are enough to stop a family in the water.
   if(seen && !(facts.dash>clock) && !(facts.rope<3)){
     if(!facts.stuck) ops.chat('stuck'+id,[W('엎드려! 줄 놓지 마!','Get down! Don’t let go of the rope!')])
@@ -328,7 +392,7 @@ function waves(ops,dt){
     ops.talk([S('길 쪽이다!','On the road!')],true)
   }
   const left=unit=>ops.standing(unit).length
-  if(due('fields',turns>1 && (ops.elapsed('t2',dt)>7))){
+  if(due('fields',turns>1 && (ops.elapsed('t2',dt)>4))){
     column(ops,'fields',5,[36,104],[[24,110],[15,119]])
     ops.talk([has(ops,'namil')?N('동쪽 밭! 돌아온다!','East field! They’re coming round!'):S('동쪽 밭이다!','The east field!')],true)
   }
@@ -338,7 +402,7 @@ function waves(ops,dt){
   }
   if(due('last',turns>3 && ops.elapsed('t4',dt)>3)){
     column(ops,'last',6,[1,82],[[-1,97],[0,110]],true)
-    ops.talk([S('마지막이다. 조금만 버텨라.','This is the last family. Just a little longer.')],true)
+    ops.talk([S('돌아보지 마라! 건너!','Don’t look round! Cross!')],true)
   }
   // A section that has lost most of its men doesn't come on again.
   for(const unit of ['road','fields','mill','last']){
@@ -389,7 +453,7 @@ const count={
       him.still={x:him.x,d:him.d,face:point(0,169)}
       if(ops.elapsed('arrive',dt)<1.5) return false
       facts.told=1
-      ops.talk([S('하나, 둘, 셋…','One, two, three…'),
+      ops.talk([...mourning(ops),S('하나, 둘, 셋…','One, two, three…'),
         S('…'+missing[0]+'. 하나가 빈다.','…'+missing[1]+'. We’re one short.'),
         H('손을 잡고 있었는데… 자꾸 저쪽만 봤어요.','I had her by the hand… She kept looking back over there.'),
         R('엄마가 거기서 기다리랬나 봐.','Her mother must have told her to wait there.')])
@@ -512,8 +576,8 @@ const back={
     const loud=ops.tension
     hold(ops)
     settle(ops,10)
-    // The river can only be waded where the rope is.
-    ops.aim(p.d>158?point(-.6,157.4):p.d>142.6?point(-1,141.8):p.d>139 && p.x>-12?point(-15.6,138.2):p.d>120?point(-19.4,118):p.d>92?point(-19.6,90):gap>16?point(-17.4,63):mouth,p.d>142.6?'The rope':p.d>120?'The mill path':'The grain store',facts.heard>2?'Tap back, or she won’t stop':'Go back for them',
+    // The river can only be waded here. The far side of it, away from the lamps on the road.
+    ops.aim(p.d>158?point(2.5,157.4):p.d>142.6?point(2.5,141.6):p.d>139 && p.x>-12?point(-15.6,138.2):p.d>120?point(-19.4,118):p.d>92?point(-19.6,90):gap>16?point(-17.4,63):mouth,p.d>142.6?'The shallows':p.d>120?'The mill path':'The grain store',facts.heard>2?'Tap back, or she won’t stop':'Go back for them',
       loud?'They know somebody is here':facts.hush>0?'She has stopped. They are looking where you knocked. Move':gap<34?'Two taps mean “I’m here.” The soldiers can hear her too':
         p.d>150?'':'The road is watched. Lanterns see a long way, and see badly past their own light')
     facts.hush=Math.max(0,facts.hush-dt)
@@ -715,6 +779,7 @@ const run={
   update(ops,dt){
     const {facts,p,game}=ops,loud=ops.tension
     settle(ops,9)
+    toll(ops)
     for(const name of friends){
       const a=ops.who(name)
       if(a?.hp && !a.path && !a.guardPoint && a.d<140) ops.stay(a,a.x,a.d,Math.PI)
@@ -722,13 +787,13 @@ const run={
     // The others come back over to the near side, as far as the bank.
     if((p.d>100 || loud) && !facts.called){
       facts.called=1
-      for(const [name,x] of [['namil',4.6],['deokjae',-4.6],['mansu',8],['scout',-8]]) if(ops.who(name)?.hp){
+      for(const [name,x] of [['namil',4.6],['deokjae',8],['mansu',-4.6],['scout',-8]]) if(ops.who(name)?.hp){
         const a=ops.who(name)
         a.still=null
         ops.send(a,[[0,159],[0,142],[x,134.4]],4.4,{errand:true})
       }
     }
-    const ahead=p.d>=144?north:p.d>=131?point(0,146):p.d>=118?point(0,134):p.d>=104?point(4.2,121):p.d>=90?point(11.4,111):
+    const ahead=p.d>=144?north:p.d>=131?point(-2.2,146):p.d>=118?point(-2.2,134):p.d>=104?point(4.2,121):p.d>=90?point(11.4,111):
       p.x>13 && p.d>66?facts.clear||loud?point(17.4,93):corner:p.x>-5?school:point(-3.6,44.6)
     const waiting=ahead===corner
     ops.aim(ahead,p.d>118?'The river':p.d>90?'The crossroads':'Behind the school',waiting?'Wait until she taps':'Get her to the river',
@@ -829,7 +894,7 @@ const hearth={
       unload(ops)
       girl.still={x:hers.x,d:hers.d,face:fire,seated:true}
       game.kind=''
-      ops.talk([A('두 자리 비어 있소.','There are two places left.')])
+      ops.talk([...mourning(ops),A('두 자리 비어 있소.','There are two places left.')])
       ops.save()
       return false
     }
