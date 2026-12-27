@@ -34,7 +34,8 @@ export function storyRoutines(game){
       a.working=false
       const returning=a.dest && (a.dest===a.routineCenter || a===t.mentor && game.stage===6)
       if(returning && reachedPoint(game,a,a.dest,.25)) a.dest=null
-      if(!a.hp || a.hidden || a.side || a.dest || a.seated || a.guided || game.sit || ready && !ready()) return
+      // Somebody a scene has placed stays where he was put.
+      if(!a.hp || a.hidden || a.side || a.dest || a.seated || a.guided || a.still || a.path?.length || game.sit || ready && !ready()) return
       if(game.complete && game.objective?.event==='rest') return
       if(center!==a.routineCenter){
         center=a.routineCenter
@@ -109,11 +110,6 @@ export function storyRoutines(game){
       const pace=a.wound?.36:.6+i*.04
       route(a,pace,[[a.x,d,a.yaw,2.4],[a.x,d+side*1.26,a.yaw,1.7],[a.x,d-side*.47,a.yaw,1.3]])
     }
-  }
-  if(game.index===4){
-    route(t.mentor,.96,[[-1.2,3.6,right,1.4],[-1.83,4.5,0,1.9],[-1.45,3,Math.PI,1.5]])
-    route(t.lee,1.18,[[1.16,3.3,left,1.6],[1.67,2.54,Math.PI,1.2],[1.22,4.26,0,1.7]])
-    route(t.scout,1.38,[[1,9,0,1.2],[.56,10.28,Math.PI,1.1],[1.28,8.28,Math.PI,1.6]])
   }
   return routines
 }
@@ -325,7 +321,7 @@ function perform(a,game,dt){
     return
   }
   // The day waits while he has words with somebody.
-  if(a.lastSeen!==undefined && !game.exchange && manners(game,a,dt)){
+  if(a.lastSeen!==undefined && !game.exchange && (manners(game,a,dt) || waits(game,a,dt))){
     a.lastSeen=game.clock
     a.held=(a.held||0)+dt
     return
@@ -414,6 +410,28 @@ function perform(a,game,dt){
   a.working=atWork&&!alarm&&!yielding&&!catchingUp&&!a.walk
   a.alarmed=alarm
   a.visiting=a.working&&!returning
+}
+
+// Nobody strolls between two people who are talking. He stops short, looks,
+// and goes on when they are done.
+function waits(game,a,dt){
+  const {p}=game
+  if(!game.queue?.length || game.fighting || !a.walk && !a.waited || distance(a,p)>6.5) return a.waited=false
+  const between=(at,b)=>{
+    const x=b.x-p.x,d=b.d-p.d,t=clamp(((at.x-p.x)*x+(at.d-p.d)*d)/(x*x+d*d||1),0,1)
+    return Math.hypot(at.x-p.x-t*x,at.d-p.d-t*d)
+  }
+  a.waited=Object.values(game.tags).some(b=>{
+    if(!b?.hp || b.hidden || b===a || distance(b,p)>5) return false
+    const now=between(a,b)
+    return now>.75 && now<1.7
+  })
+  if(!a.waited) return false
+  a.walk=0
+  a.working=false
+  const turn=bearing(a,p)-a.yaw
+  a.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(dt*4,1)
+  return true
 }
 
 function together(game,a,b){

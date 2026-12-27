@@ -43,13 +43,14 @@ export const doors=[['granDoor',hollow.granDoor],['potDoor',hollow.potDoor],['we
 
 // Roofs, in the order in which the men with the oil get to them.
 const roofs=[[8.4,-122],[-8.6,-123],[-9.2,-111.6],[8.8,-108.2],[-9.6,-101],[8.6,-97.8],[9,-88.8],[-9.4,-79],[8.8,-80.8],[-9.2,-66.4],[10.2,-66.6]]
-export const lamps={wed:{x:8.6,d:-96.2,y:.95},farm:{x:7.9,d:-79.5,y:.95},birth:{x:-8.7,d:-78.1,y:.27}}
+export const lamps={wed:{x:8.6,d:-96.2,y:.95},farm:{x:7.9,d:-79.5,y:.95},birth:{x:-8.7,d:-78.1,y:.27},coals:{x:7,d:-99.3,y:.27}}
 
 export function springHollow(field,art){
   const kit=homestead(field,art,{seed:411})
   const {house,wall,jar,tree,boulder,timber,tone,rng}=kit
   const shape=(...args)=>art?.shape(...args)
   field.hollow={fires:[],doors:{}}
+  if(art) art.moonlit=true
   for(const [i,[x,d]] of roofs.entries()){
     const source={x:x+(i%3-1)*.8,d:d+(i%2?.7:-.7),y:3.1,size:2.6,lit:false}
     field.hollow.fires.push(source)
@@ -112,11 +113,6 @@ export function springHollow(field,art){
   room(gran,{quilts:4,chest:1})
   shape('foundation',8.2,.07,-115.2,3.2,.16,2.6,tone.stone)
   for(const [x,d,s] of [[8.6,-114.3,1.35],[7.5,-114.4,1.05],[9.3,-115.6,1.1],[8.2,-116,.9],[7.2,-115.9,.75]]) jar(x,d,s)
-  // Wound straw over the one that is in the ground.
-  for(let i=0;i<30;i++){
-    const a=i/30*Math.PI*2
-    shape('stalk',hollow.jar.x+.62*Math.cos(a),.03,hollow.jar.d+.62*Math.sin(a),.2,.05,.62,0x9a8354,-a)
-  }
 
   // --- The potter: two rows of pots that haven't been sold ---
   room(potter,{quilts:1,shelves:1})
@@ -129,6 +125,7 @@ export function springHollow(field,art){
   // --- The newly-weds: a red chest, one pillow long enough for two ---
   room(wed,{quilts:3,chest:1,red:true})
   lampstand(lamps.wed)
+  brazier(lamps.coals)
   for(const [x,d,s] of [[4.7,-93.6,.9],[5.5,-93.4,.7]]) jar(x,d,s)
 
   // --- Dol and his mother ---
@@ -143,8 +140,7 @@ export function springHollow(field,art){
 
   // --- The house with the rope across its gate ---
   room(birth,{quilts:4,low:true})
-  shape('pottery',lamps.birth.x,.03,lamps.birth.d,.44,.24,.44,0x5a4334)
-  for(let i=0;i<7;i++) shape('rock',lamps.birth.x+.1*Math.cos(i*.9)*(i%2+.4),.225,lamps.birth.d+.1*Math.sin(i*.9)*(i%2+.4),.07,.04,.06,i%3?0x4a4540:0xc4582a,i)
+  brazier(lamps.birth)
   for(const d of [-80.4,-77.6]){
     shape('pole',-3.2,1.05,d,.17,2.1,.17,0x6b4c33)
     field.block(-3.2,d,.24,.24,2.1,false,'wood')
@@ -156,7 +152,7 @@ export function springHollow(field,art){
   spring(hollow.spring.x,hollow.spring.d)
   tree(-5,-96,1.7,false)
   tree(-13.6,-90,1.5,false)
-  boulder(-12.2,-93.8,2.1,1.6)
+  boulder(-14.4,-95.6,1.7,1.2)
 
   // --- Where the lane lets go ---
   // One long flat stone, set on edge to keep the rain out of the lane.
@@ -189,6 +185,10 @@ export function springHollow(field,art){
     // Yesterday’s bedding is still on the floor.
     if(low) put('quilt',.5,.1,-.7,1.3,.14,1.9,0x9aa0a0)
   }
+  function brazier({x,d}){
+    shape('pottery',x,.03,d,.44,.24,.44,0x5a4334)
+    for(let i=0;i<7;i++) shape('rock',x+.1*Math.cos(i*.9)*(i%2+.4),.225,d+.1*Math.sin(i*.9)*(i%2+.4),.07,.04,.06,i%3?0x4a4540:0xc4582a,i)
+  }
   function lampstand({x,d,y}){
     shape('pole',x,y/2-.06,d,.05,y-.12,.05,0x3c2f27)
     shape('bowl',x,y-.12,d,.17,.07,.17,0x3c2f27)
@@ -198,13 +198,13 @@ export function springHollow(field,art){
     field.block(x,d,2.1,2.1,.5,true)
     for(let row=0;row<2;row++) for(let i=0;i<13;i++){
       const a=(i+row*.5)*.4833
-      shape('cobble',x+.95*Math.cos(a),.13+row*.23,d+.95*Math.sin(a),.53,.36,.44,0x7d786f,-a+.4*Math.sin(i*2.3+row))
+      shape('cobble',x+.95*Math.cos(a),.08+row*.17,d+.95*Math.sin(a),.44,.24,.32,row?0xa8a193:0x857f74,-a+.4*Math.sin(i*2.3+row))
     }
-    shape('water',x,.36,d,1.5,.05,1.5,0x40545a)
+    shape('water',x,.25,d,1.6,.05,1.6,0x40545a)
     // It runs over at one side and away under the wall.
     for(let i=0;i<14;i++) shape('gravel',x-1.3-i*.3,.02,d+.8+.1*Math.sin(i),.3,.12,.24,0x77716a,i)
     shape('water',x-3.2,-.02,d+.9,3.8,.05,.5,0x40545a)
-    for(let i=0;i<3;i++) shape('foundation',x+1.6,.06,d-.7+i*.7,.7,.12,.62,0x8c867a)
+    for(let i=0;i<3;i++) shape('foundation',x-.7+i*.7,.06,d-1.6,.62,.12,.7,0x8c867a)
   }
   function coop(x,d){
     field.block(x,d,1.1,.9,.8,false,'wood')

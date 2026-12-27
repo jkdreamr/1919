@@ -27,7 +27,7 @@ export const flock=[['f0',0,'man',845],['f1',0,'woman',632],['f2',1,'man',204],[
 
 export function villagers(ops){
   ops.cast('gran','woman',7.4,-122,{side:0,name:'Grandmother',seed:191,hidden:true,speed:2.45,elder:true})
-  ops.cast('boymother','woman',-8.1,-92.6,{side:0,seed:77,activity:'unpinned',hidden:true,speed:2.8})
+  ops.cast('boymother','woman',-9.3,-93.2,{side:0,seed:77,activity:'unpinned',hidden:true,speed:2.8})
   ops.cast('dol','child',7.6,-89.2,{side:0,name:'Dol',hidden:true,speed:3})
   ops.cast('potter','man',8.4,-107.4,{side:0,name:'The potter',seed:851,hidden:true,speed:2.6,elder:true})
   ops.cast('groom','man',8.4,-98.4,{side:0,name:'The groom',seed:1181,hidden:true,speed:2.9})
@@ -208,7 +208,7 @@ const wake={
     still(ops,'groom',8.4,-98.6,{face:point(6,-97)})
     still(ops,'bride',8.7,-96.4,{face:point(6,-97)})
     still(ops,'dol',7.7,-89.6,{face:point(6,-90)})
-    still(ops,'boymother',-8.1,-92.6,{face:hollow.spring})
+    still(ops,'boymother',-9.3,-93.2,{face:hollow.spring})
     still(ops,'farmer',7,-80.5,{face:point(2,-80.6),seated:true})
     still(ops,'birth',-8.1,-79.3,{face:point(0,-79),seated:true})
     for(const id of ['gran','potter','groom','bride','dol','boymother','farmer','birth']) Object.assign(ops.who(id),point(ops.who(id).still.x,ops.who(id).still.d))
@@ -271,7 +271,7 @@ function gran(ops,dt){
   if(facts.toYard && !a.path?.length && distance(a,point(6.2,-116.7))<1.5) a.still={x:6.2,d:-116.7,face:'player'}
   if(dug<spadefuls){
     // She talks to whoever is digging, and it is a deep hole.
-    if(game.queue.length>2) return
+    if(game.queue.length>(dug?1:2)) return
     if(!ops.offer('dig'+dug,jar,dug?'Dig deeper':'Dig',{time:2,reach:1.9,height:.3,kneel:.2,hands:'hoe'})) return
     facts.dug=dug+1
     game.emit('hoe',jar)
@@ -287,7 +287,7 @@ function gran(ops,dt){
     facts.told=dug<3?1:2
     return
   }
-  if(!ops.offer('jarUp',jar,'Lift out the jar',{time:1.2,reach:1.9,height:.3,kneel:.2,hands:'grab'})) return
+  if(game.queue.length>1 || !ops.offer('jarUp',jar,'Lift out the jar',{time:1.2,reach:1.9,height:.3,kneel:.2,hands:'grab'})) return
   facts.jarUp=1
   delete facts.jar
   game.emit('pottery',jar)
@@ -308,7 +308,7 @@ function potter(ops,dt){
     if(n===1) ops.talk([J('계세요?','Hello?')])
     if(n===2) ops.talk([J('…아무도 없나.','…Nobody home?')])
     if(n>2) ops.chat('through',[J('안에서 코 고는 소리가 나는데.','I can hear him snoring.')])
-    if(!ops.offer('string',hollow.string,'Pull the string',{time:.6,reach:2.1,height:1.1,hands:'pull'})) return
+    if(game.queue.length>1 || !ops.offer('string',hollow.string,'Pull the string',{time:.6,reach:2.1,height:1.1,hands:'pull'})) return
     facts.pulled=1
     facts.tug=ops.clock
     game.emit('lower',a)
@@ -410,8 +410,9 @@ function weds(ops,dt){
       (ops)=>void ops.game.emit('cloth',groom),.8])) return
     facts.wedOut=1
     ops.set('wedDoor','open')
-    still(ops,'groom',3.9,-98.4)
-    still(ops,'bride',4,-97)
+    // Side by side in the doorway he is waiting at, with the ash off the coals.
+    still(ops,'groom',7.2,-98.2)
+    still(ops,'bride',7.4,-97.3)
     ops.save()
     return
   }
@@ -551,8 +552,8 @@ function ghost(ops,dt){
   if(!lee.path?.length && !lee.still) still(ops,'lee',-3.6,-90.9,{face:mother})
   const filling=facts.filling??0
   ops.aim(mother,'The spring',filling?'Fill the bowl for her':'Go and see what is at the spring','')
-  mother.still={x:-8.1,d:-92.6,face:hollow.spring,low:true}
-  mother.holding=filling===1?null:'bowl'
+  mother.still={x:-9.3,d:-93.2,face:hollow.spring,low:true}
+  mother.holding=filling===1?null:{kind:'bowl',empty:true}
   if(!near(ops,mother,4.6)) return void(game.held=null)
   // It drips. Four hands get there sooner than two.
   if(!filling && quiet(ops) && ops.once('slow')){
@@ -562,7 +563,7 @@ function ghost(ops,dt){
   if(filling===1){
     const full=ops.offer('fill',mother,'Hold the bowl under the drip',{time:6.5,reach:2.6,height:.7,kneel:.35})
     if(ops.holding==='fill' && !ops.said('whose') && game.queue.length<2) ops.once('whose',[J('누구 주실 물이에요?','Who’s the water for?'),T('애 아버지요. 첫물이라야 돼서.','His father. It has to be the first of the day.'),J('언제 오시는데요?','When was he due back?'),T('재작년에요.','The year before last.')])
-    game.held=full?null:'bowl'
+    game.held=full?null:{kind:'bowl',empty:true}
     if(full) facts.filling=2
     return
   }
