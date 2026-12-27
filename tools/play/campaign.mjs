@@ -16,6 +16,7 @@ import {listener} from './knocks.mjs'
 import {finalPlayer} from './willow.mjs'
 import {playMountains} from './mountains.mjs'
 import {act as nightHands} from './night.mjs'
+import {actRiver} from './river.mjs'
 import {playRaid} from './raid.mjs'
 
 // Share of a walk that goes back over ground crossed more than 20 s ago.
@@ -42,6 +43,14 @@ const hands={2:()=>listener(),3:()=>listener(),6:()=>finalPlayer({patient:true})
       bot.brain.plan={fight:false}
       play(game,bot.brain)
       Object.assign(plan,{go:null,near:undefined,run:undefined},bot.brain.plan)
+      return true
+    }
+  },
+  9(){
+    const play=(0,eval)(actRiver({}))
+    return (game,bot,plan)=>{
+      play(game,bot.brain)
+      Object.assign(plan,bot.brain.plan)
       return true
     }
   }}

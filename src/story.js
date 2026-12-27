@@ -298,6 +298,24 @@ export const chapters=[
       live('Read them the names','names'),
       live('Write her name','write')
     ]
+  },
+  {
+    // Between Ashes and the winter with the company, on its own piece of ground.
+    name:'The Ice',part:'Chapter III',date:'Winter 1919  ·  The Tumen River',map:4,ground:'river',
+    stakes:'Mi-ja knows of somebody who takes people over the river. You’ll know him by his whistle. It’s a bad one.',
+    context:'Koreans had been crossing the Tumen for decades, for land, for work and to get away. After March 1919 more of them went by night. Nam-il and the people on his rope are fictional.',
+    start:[.8,-8.6,-.36,-.03],intro:[],
+    // Built and spoken in src/river.js.
+    steps:[
+      live('Find the man who can’t whistle','reeds'),
+      live('See if he’ll take you across','pay'),
+      live('Get everybody on one rope','rope'),
+      live('Put your feet where Nam-il puts his','cross'),
+      live('Get closer to the far bank','lamp'),
+      live('Get Dol-i out of the water','fallen'),
+      live('Get Dol-i to the bank','bank'),
+      live('Go with the cart','parting')
+    ]
   }
 ]
 
@@ -328,6 +346,15 @@ export const deeds={
   deadNames:'He gave the police his grandfather’s name, and his grandfather is dead',
   taesikHurt:'Tae-sik was struck for bringing back only one name',
   namesKept:'He knocked for the two brothers after they were gone',
+  doorHung:'The old man’s door is back on its pins, with no house behind it',
+  salt:'Min-jae’s mother gets her salt, on Min-jae’s account',
+  lesson:'Eun-ji’s class learned the round letter',
+  socks:'He is carrying Mi-ja’s padded socks for whoever has big feet',
+  noticeTorn:'He tore down the notice with his own face on it',
+  answered:'He said “here” when the police called his name over the ruins',
+  doorGiven:'The old man’s door went under the ice, and Dol-i didn’t',
+  dolHauled:'Dol-i came out of the river on the end of Father’s knot, and the old man kept his door',
+  socksGiven:'Nam-il put his new socks on a boy with wet feet',
   billsDown:'Ok-bun’s handbills came down before the column could ask who printed them',
   heldFire:'Nobody fired at the narrows',
   haeSuHome:'Jeong Hae-su walked out of the valley',
@@ -335,12 +362,6 @@ export const deeds={
   legBound:'The last bandage went on Gi-tae’s leg',
   armBound:'The last bandage went on Sun-dal’s arm',
   letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket',
-  doorHung:'The old man’s door is back on its pins, with no house behind it',
-  salt:'Min-jae’s mother gets her salt, on Min-jae’s account',
-  lesson:'Eun-ji’s class learned the round letter',
-  socks:'He is carrying Mi-ja’s padded socks for whoever has big feet',
-  noticeTorn:'He tore down the notice with his own face on it',
-  answered:'He said “here” when the police called his name over the ruins'
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)

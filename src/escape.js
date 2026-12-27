@@ -2,6 +2,7 @@ import {bearing,clamp,distance,point} from './field.js'
 import {corridorLamps,openCells} from './world.js'
 import {keyHook,packetHook,doors} from './prisonYard.js'
 import {look} from './sentries.js'
+import {arrive} from './arrivals.js'
 
 // The night of the fire. Most of the guards are upstairs with buckets. Two
 // walk the block, one minds the keys and one stands at the gate. Nobody has to
@@ -102,6 +103,13 @@ function manYard(ops){
       if(a.hp>0 && !a.fled) Object.assign(a,{round:rounds[round],leg:0,waitFrom:null,waypoint:null})
     }else patrol(ops,name,x,d,round)
   }
+  gatekeeper(ops)
+}
+// He has been out there all night, not since somebody opened a door.
+function keeper(ops){
+  if(!ops.who('keeper')) ops.cast('keeper','enemy',-3,43.2,{side:-1,unit:'keeper',calm:true,yaw:-2.3,round:rounds.keys,leg:0})
+}
+function gatekeeper(ops){
   if(!ops.who('gateman')) ops.cast('gateman','enemy',1.7,69.6,{side:-1,unit:'watch',calm:true,yaw:Math.PI,fixed:true,keeps:true})
 }
 const watch=ops=>['watch1','watch2'].map(id=>ops.who(id)).filter(a=>a?.hp>0 && !a.fled)
@@ -125,13 +133,15 @@ function answerAlarm(ops,dt){
   if(!facts.alarm || facts.relief) return
   if(ops.elapsed('alarm',dt)<9) return
   facts.relief=1
-  const spots=ops.p.d>44?[[-1,79],[1.2,80.5]]:[[-3.2,48],[-4.6,49.2]]
+  // In from the road while he is in the yard. Out after him once he isn't.
+  const yard=ops.p.d>44 && ops.p.d<70,past=ops.p.d>=70
+  const spots=arrive(ops.game,(yard?[[-1,79],[1.2,80.5]]:[[-3.2,48],[-4.6,49.2]]).map(at=>point(...at)),{min:9}).map(at=>[at.x,at.d])
   const men=ops.section('relief',spots,{lantern:true})
   if(ops.p.d>44) ops.set('gate','open',men[0])
   else ops.set('yard','open',men[0])
   const {p}=ops
   for(const [i,a] of men.entries()){
-    ops.send(a,ops.p.d>44?[[i?1:-1,74],[i?1.4:-1.4,69]]:[[-4,46.5],[-3,43],[-1.9,40],[0,38.6],[i?.6:-.6,34]],3.6,{errand:'bold'})
+    ops.send(a,past?[[i?1:-1,64],[i?1:-1,69],[i?1.4:-1.4,75]]:yard?[[i?1:-1,74],[i?1.4:-1.4,69]]:[[-4,46.5],[-3,43],[-1.9,40],[0,38.6],[i?.6:-.6,34]],3.6,{errand:'bold'})
     a.rally=point(p.x,p.d)
   }
   ops.game.emit('signal',men[0])
@@ -148,6 +158,7 @@ const sweep={
     ops.facts.alarm=0
     patrol(ops,'watch1',-.5,39.4,'search1')
     patrol(ops,'watch2',.5,41,'search2')
+    keeper(ops)
   },
   resume(ops){
     ops.stealth=true
@@ -168,7 +179,7 @@ const sweep={
     answerAlarm(ops,dt)
     // Both men have walked past, or there is nobody left to walk.
     const clear=p.d>31.5 && guards.every(g=>g.calm && g.d<p.d-3)
-    const beaten=!ops.enemies.length
+    const beaten=!guards.length
     const over=!ops.tension && guards.every(g=>g.leg>=g.round.length-1 || g.d<12)
     ops.aim(p.d<30?point(0,33):packetHook,'Open door','Get past the guards',
       ops.tension?'Shoot out a lamp and move · More guards will come':
@@ -186,7 +197,8 @@ const cells={
       a.round=[{x:.2,d:34.4,wait:.4},{x:0,d:38.6,wait:.2},{x:-2.2,d:40,wait:.2},{x:-4,d:43.9,wait:1.4,yaw:0},...rounds[a.key==='watch1'?'yard1':'yard2']]
       Object.assign(a,{leg:0,waitFrom:null,waypoint:null,pace:1.7})
     }
-    ops.cast('keeper','enemy',-3,43.2,{side:-1,unit:'keeper',calm:true,yaw:-2.3,round:rounds.keys,leg:0})
+    gatekeeper(ops)
+    keeper(ops)
   },
   resume(ops){ops.stealth=true},
   alarm(ops){ops.talk([G('鍵を守れ！','Guard the keys!')],true)},

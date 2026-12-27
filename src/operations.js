@@ -368,7 +368,7 @@ export class Operations {
       }
     }
     if(this.riding) Object.assign(p,this.cart.beside(...this.riding))
-    const target=this.riding?-.1:seat?(seat.eye??1.05)-1.57:0
+    const target=this.riding?-.1:seat?(seat.eye??1.05)-1.57:this.flat?-.6:0
     this.lift=(this.lift??target)+(target-(this.lift??target))*(1-Math.exp(-dt*5))
     if(Math.abs(this.lift)>.004) p.y+=this.lift
   }
@@ -483,7 +483,8 @@ export class Operations {
       return
     }
     a.seated=!!still.seated
-    const at=still.face==='player'?this.p:still.face
+    // Name a person instead of handing them over: they move, and saves stay small.
+    const at=still.face==='player'?this.p:typeof still.face==='string'?this.who(still.face):still.face
     const yaw=at?bearing(a,at):still.yaw??a.yaw
     a.yaw+=clamp(Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw)),-dt*3,dt*3)
   }

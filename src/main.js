@@ -694,7 +694,7 @@ function interlude(part,carry){
   sound.stopLine()
   const c=titleOf(part)
   sound.combat(false)
-  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[]}
+  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[],9:[]}
   const reading=references[part].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
   // The page he has just written, beside the one about to begin.
   const done=order.indexOf(part)-1

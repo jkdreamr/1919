@@ -24,6 +24,7 @@ import {NightCamp,moment} from './nightCamp.js'
 import {Lesson} from './lesson.js'
 import {burst,objectArt} from './objectArt.js'
 import {SetArt} from './setArt.js'
+import {RiverArt} from './riverArt.js'
 import {sets} from './sets.js'
 import {grave} from './ashesPlaces.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,woundedFirst} from './staging.js'
@@ -440,7 +441,7 @@ export class View {
     this.nextPlume=this.nextBreath=0
     this.art.finish()
     if(this.options.ultra) this.art.sun.shadow.mapSize.set(4096,4096)
-    this.bell=index===4?warningBell(this.scene,this.tex):null
+    this.bell=index===4 && barricades!=='river'?warningBell(this.scene,this.tex):null
     if(index===4){
       this.orders=new T.Mesh(new T.BoxGeometry(.24,.016,.16),new T.MeshLambertMaterial({color:0xe6d4a7}))
       const seal=new T.Mesh(new T.BoxGeometry(.038,.004,.04),new T.MeshLambertMaterial({color:0x92331d}))
@@ -470,7 +471,7 @@ export class View {
       this.pouchGlow=this.art.glow(1.8,.16,2.25,.79,0xffb171,.38)
       this.bury=burial(this.scene,this.tex)
     }
-    this.sets=sets[index]?new SetArt(this.scene,this.tex,sets[index]):null
+    this.sets=barricades==='river'?null:sets[index]?new SetArt(this.scene,this.tex,sets[index]):null
     this.props=[2,4,5,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
     // Missions place their objects after the map has been built.
     this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
@@ -487,6 +488,8 @@ export class View {
     this.scene.environmentIntensity=this.hud.environmentIntensity=index===0?.36:.48
     this.bounce.intensity=index===2?.86:1.21
     this.season=index===4?new Season(this.scene):null
+    // The ice goes in after the snow has been laid, so that it stays bare.
+    if(barricades==='river') this.sets=new RiverArt(this.scene,this.tex)
     this.actors=new Map()
     this.ground=grounding(this.scene,this.index)
     // A Breakthrough restart keeps the same roster with new actor objects.
@@ -2082,7 +2085,7 @@ export class View {
     this.player=p
     this.props?.update(game,dt,t)
     this.carryLight(game,dt)
-    this.sets?.update(game)
+    this.sets?.update(game,p,dt)
     this.season?.update(game,p,dt,this.options.still)
     this.objects.sync(game.clock,this.warmBattle?null:p)
     this.small.sync(game.clock)

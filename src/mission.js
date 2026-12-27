@@ -446,7 +446,7 @@ export class Mission extends Chapter {
     if(this.index===3){
       Object.assign(add('shop','woman',2.02,36),{yaw:0,seed:191,activity:'search'})
     }
-    if(this.index>=4){
+    if(this.index>=4 && this.index<9){
       const side=this.index===4?0:1
       add('mentor','mentor',-.88,3.6,side).story=true
       if(this.index<6) add('lee','lee',1.16,3.3,side).story=true
