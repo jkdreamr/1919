@@ -172,19 +172,16 @@ const others={
 // People in the street, about the man with the rifle.
 export const remarks={
   Woman:{
-    stare:['Woman|왜 그렇게 보세요?|Why are you looking at me like that?'],
     bump:['Woman|아이고, 조심 좀 하세요!|Oh! Do be careful!'],
     gun:['Woman|그 총 좀… 저리 치워요!|That gun… point it somewhere else!'],
     shot:['Woman|방금 그거… 총소리 아니에요?|Was that… was that a gun?']
   },
   Villager:{
-    stare:['Villager|내 얼굴에 뭐 묻었소?|Something on my face?'],
     bump:['Villager|앞 좀 보고 다니시오!|Look where you’re walking!'],
     gun:['Villager|쏘지 마시오! 난 아무것도 없소!|Don’t shoot! I haven’t got anything!'],
     shot:['Villager|또 어디서 쏘는구먼.|They’re shooting somewhere again.']
   },
   Child:{
-    stare:['Child|…왜요?|…What?'],
     bump:['Child|아야!|Ow!'],
     gun:['Child|아저씨, 그거 진짜예요?|Mister, is that a real one?'],
     shot:['Child|저거 무슨 소리예요?|What’s that noise?']

@@ -351,6 +351,7 @@ function wrestle(ops,dt,input){
 const cloth=point(9.05,99.5)
 const who={gate:'keeper',well:'washer',window:'pyo'}
 export const hill={
+  place:'Dusk, above the town',
   from:[9.1,98.6,Math.PI,-.1],hour:'dusk',
   enter(ops){
     const {facts}=ops

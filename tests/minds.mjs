@@ -1,7 +1,7 @@
 // What soldiers and companions know, say and do when a plan fails.
 import assert from 'node:assert/strict'
 import {Battle} from '../src/battle.js'
-import {distance,Field,point,random} from '../src/field.js'
+import {bearing,distance,Field,point,random} from '../src/field.js'
 import {spaceActors} from '../src/spacing.js'
 
 const idle={forward:0,right:0,crouch:false,aim:false,run:false}
@@ -156,7 +156,7 @@ Math.random=original
   assert.match(game.orderStatus,/Too far/)
 }
 
-// People in the street mind being aimed at, walked into and stared at, and
+// People in the street mind being aimed at and walked into, and
 // they stop to listen when somebody shoots a long way off.
 {
   const {game,kinds}=scene(new Field(200,400,-20))
@@ -172,9 +172,11 @@ Math.random=original
   run(game,5)
   assert.ok(!woman.afraid && !woman.pose,'She is still frightened of a rifle nobody points at her')
   p.yaw=0
-  Object.assign(woman,{x:0,d:2.2})
+  Object.assign(woman,{x:0,d:2.2,yaw:1})
+  const before=kinds().length
   run(game,5)
-  assert.equal(kinds().at(-1),'stare')
+  assert.ok(Math.abs(bearing(woman,p)-woman.yaw)<.3,'She looks back at whoever stares at her')
+  assert.equal(kinds().length,before,'and says nothing')
   Object.assign(woman,{x:.1,d:4})
   game.locals=[]
   run(game,4,{...idle,forward:1},spaceActors)

@@ -542,6 +542,8 @@ main.map{padding:3vh 3vw;justify-content:center;background:#0e0f0eeb}
   color:var(--gold);
   font:600 clamp(21px,2.7vh,32px)/1.2 var(--serif);
 }
+#speaker.left::before{content:'‹ '}
+#speaker.right::after{content:' ›'}
 #caption{font-size:clamp(17px,2.4vh,29px);line-height:1.36;color:#fdf9f0}
 #spoken{font:400 clamp(15px,2vh,24px)/1.7 'Noto Serif KR',serif;color:#e0d7c6;margin:.1em 0 .25em;word-break:keep-all}
 @media(max-width:1100px),(max-height:740px){

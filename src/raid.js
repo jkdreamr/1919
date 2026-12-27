@@ -17,12 +17,13 @@ import {change,reach,restoreThings,saveThings} from './objects.js'
 import {bellApproach,bellEast,bellWest,camp,desk,garrison,gateSpot,junction,layRoad,market,marchRoute,marketPosts,patrol,northPost,picketPosts,runnerRoute,runnerStart,
   shelter,shortcut,start,stoneWall} from './raidLayout.js'
 import {lines} from './raidLines.js'
-import recordings from './voiceMap.json' with {type:'json'}
+import {airtime} from './takes.js'
 
 // Two men are caught in the road, a scout is being led away, and a runner is
 // carrying the order that closes the road home. All of it happens to people
 // who walk where they are going. Nobody is saved by the player standing near.
 export const raid={
+  stakes:'Man-su and Deok-jae went out for the company’s rice. They haven’t come back.',
   context:'Korean independence armies fought Japanese troops along the border in 1920. This raid and the people in it are fictional.',
   index:4,name:'The Stolen Orders',prop:'aid',barricades:true,
   steps:[
@@ -62,7 +63,8 @@ export class Raid extends Battle {
     this.queue=[]
     this.locals=[]
     this.talk=[]
-    this.callUntil=0
+    // The road comes up out of the dark before anybody speaks.
+    this.callUntil=1.3
     this.canInteract=true
     this.shots=this.splits.at(-1)?.shots||0
     this.hits=this.splits.at(-1)?.hits||0
@@ -261,7 +263,7 @@ export class Raid extends Battle {
 
   // ---- Voices ------------------------------------------------------------
   tell(...keys){
-    this.talk.push(...keys.map((key,i)=>({key,until:this.clock+7+i*4.5})))
+    this.talk.push(...keys.map((key,i)=>({key,until:this.clock+7+i*5})))
   }
   // Something has just changed in front of everyone. It can't wait its turn.
   shout(key){
@@ -283,19 +285,19 @@ export class Raid extends Battle {
       if(this.clock<this.callUntil && this.caller?.hp) return
       this.queue.length=0
       this.caller=null
-      this.callUntil=this.clock+.24
+      this.callUntil=this.clock+.2
       return
     }
     if(this.clock<this.callUntil) return
     while(this.talk.length){
       const {key,until}=this.talk.shift()
       const line=lines[key]
-      const [name,original]=line.split('|')
+      const [name]=line.split('|')
       const actor=this.voice(name)
       if(!actor || this.clock>until || this.stale(key)) continue
       this.caller=actor
       this.queue[0]=line
-      this.callUntil=this.clock+(recordings[original]?.[1]??Math.max(1.3,.17*original.length))+.3
+      this.callUntil=this.clock+airtime(line)
       return
     }
   }

@@ -1,9 +1,21 @@
+import {airtime} from './takes.js'
 import {bearing,clamp,distance,random} from './field.js'
 import {spacing,districtKey} from './districts.js'
 import {attention,canSee,reachedPoint} from './attention.js'
 import {takeFright} from './bystanders.js'
 import {manners} from './manners.js'
 import {inView} from './arrivals.js'
+
+// What neighbours say to each other. A few short exchanges, each heard once.
+const gossip={
+  police:['Woman|네거리에 순사가 둘이나 서 있어요.|There are two policemen at the crossroads.','Villager|못 본 척하고 지나가시오.|Walk on as if you hadn’t seen them.'],
+  cold:['Woman|바람이 아직 차네요.|The wind’s still cold.','Villager|해 지면 더 추울 거요.|It’ll be colder after dark.'],
+  bowl:['Woman|빌려주신 바가지 여기 있어요.|Here’s the bowl you lent me.','Villager|그냥 두고 쓰라니까.|I told you to keep it.'],
+  cakes:['Woman|가는 길에 들러요. 떡 좀 싸 줄게요.|Stop by on your way home. I’ll wrap up some rice cake.','Villager|애들이 좋아하겠소.|The children will like that.'],
+  radish:['Woman|무 하나 더 넣었어요.|I put in an extra radish.','Villager|그래서 뭐가 남소?|And you still make a living?'],
+  noon:['Woman|점심때예요. 그만하고 들어와요.|It’s noon. Come in and eat.','Villager|이 고랑만 마저 하고.|Just this one row.'],
+  race:['Child|내가 먼저야! 잡아 봐!|I’m first! Catch me!','Boy|같이 가! 기다려!|Wait for me!']
+}
 
 function turn(a,yaw,dt){
   const delta=yaw-a.yaw
@@ -141,19 +153,19 @@ function residents(tile,game){
     const phase=rng()
     const a=job('woman','talk',x,d-7,x,d,10,1.1,phase)
     const b=job('man','talk',x+.3,d+8.4,x+.3,d+1.4,10,1.1,phase)
-    meet(a,b,[4,6,12,14])
+    meet(a,b,index<2?['police','cold','bowl','cakes']:['bowl','cakes'])
   }
   function chase(x1,d1,x2,d2){
     const phase=rng()
     const a=job('child','play',x1,d1,x2,d2,1.4,2.75,phase)
     const b=job('child','play',x1,d1+.69,x2,d2+.69,1.4,2.75,phase)
-    meet(a,b,[8])
+    meet(a,b,['race'])
   }
   function counter(u,v,side){
     const phase=rng()
     const vendor=job('woman','serve',u-1,v+side*1.35,u+1,v+side*1.35,11,.55,phase)
     const customer=job('man','basket',u-2.5,v-side*1.65,u+1,v-side*1.65,11,.96,phase+.035)
-    meet(vendor,customer,[0,2,14])
+    meet(vendor,customer,['radish'])
   }
   const ruined=index===3||index===6
   if(kind==='story'){
@@ -204,7 +216,7 @@ function residents(tile,game){
       const phase=rng()
       const a=job('woman','tend',s*8,21,s*8,8,9,.95,phase)
       const b=job('man','tend',s*9.5,21,s*9.5,8,9,.95,phase)
-      meet(a,b,[10])
+      meet(a,b,['noon'])
       job('man','tend',s*17,-23,s*17,-7,6,.95)
     }
     job('woman','basket',-24,1,24,1,3)
@@ -215,7 +227,7 @@ function residents(tile,game){
         const phase=rng()
         const vendor=job('woman','serve',sign*13,side*12.65,sign*16,side*12.65,10,.45,phase)
         const buyer=job('man','basket',sign*6,side*8.9,sign*16,side*8.9,10,1.5,phase+.028)
-        meet(vendor,buyer,[0,2,14])
+        meet(vendor,buyer,['radish','cakes'])
       }
       job('woman','talk',sign*2,-23,sign*2,21,3)
       job('man','talk',sign*15,7,sign*15,-7,6,1.1)
@@ -465,20 +477,22 @@ function streetLife(game,people){
       a.nextSound=clock+(a.walk?(a.activity==='play'?.29:.54):2.5+(a.seed%5)*.21)
     }
     if(!meeting || !a.lines) continue
-    if(range>10 || game.exchange || clock<(game.nextTalk??0) || clock<(a.nextTalk??0)) continue
-    const turn=a.turn??0
-    const line=a.lines[turn%a.lines.length]
-    a.turn=turn+1
-    a.nextTalk=clock+42
-    game.nextTalk=clock+12
-    // Fall back to a timed turn if speech is muted or unavailable.
-    game.exchange={a,b,line,replyAt:clock+4.25,endAt:clock+8.2,answered:false}
-    game.emit('street',a,'town'+line)
+    // Two people in front of him, on a street where nobody else is talking.
+    // Whatever has been said once stays said.
+    if(range>7 || game.exchange || game.silence<6 || clock<(game.nextTalk??5) || Math.cos(bearing(p,a)-p.yaw)<.75) continue
+    const said=game.gossiped??=new Set()
+    const topic=a.lines.find(id=>!said.has(id))
+    if(!topic) continue
+    said.add(topic)
+    game.nextTalk=clock+40
+    const [line,reply]=gossip[topic],replyAt=clock+airtime(line,reply)
+    game.exchange={a,b,reply,replyAt,endAt:replyAt+airtime(reply),answered:false}
+    game.emit('street',a,line)
   }
   const exchange=game.exchange
   if(!exchange) return
-  const {a,b,line}=exchange
-  if(quiet || clock>exchange.endAt || !people.includes(a) || !people.includes(b) ||
+  const {a,b,reply}=exchange
+  if(quiet || game.queue?.length || clock>exchange.endAt || !people.includes(a) || !people.includes(b) ||
     distance(p,a)>14 || !together(game,a,b)){
     game.exchange=null
     return
@@ -486,7 +500,7 @@ function streetLife(game,people){
   converse(a,b)
   if(clock>=exchange.replyAt && !exchange.answered){
     exchange.answered=true
-    game.emit('street',b,'town'+(line+1))
+    game.emit('street',b,reply)
   }
 }
 

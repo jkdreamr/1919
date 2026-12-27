@@ -13,6 +13,9 @@ import {Lesson} from './lesson.js'
 import {OxCart} from './oxcart.js'
 import {workFor} from './handWork.js'
 
+// It takes a second to go dark, and nobody leaves a scene on the last syllable.
+const dusk=1.05,breath=1.2
+
 // How to write a chapter that isn't a list of waves.
 //
 // 1. In story.js give the step `live:true` and an `event`. The step only names it.
@@ -28,7 +31,7 @@ import {workFor} from './handWork.js'
 //   ops.section(unit,spots) ops.breakOff(unit,exit)                   ops.put(id,kind,x,d,{look}) ops.set(id,'open')
 //   ops.join(key) single file behind the player                       ops.stealth=true + calm:true,round:[{x,d,yaw,wait}] sentries
 //   ops.beside(key,x,d) shoulder to shoulder while talking            ops.lead(key,[[x,d],...]) walks ahead and waits → true at the end
-// A beat with from:[x,d,yaw,pitch] opens there after a cut to black. hour:'dusk'|'night'|'dawn'|null sets the light from then on.
+// A beat with from:[x,d,yaw,pitch] opens there after a cut to black that says place:'where'. hour:'dusk'|'night'|'dawn'|null sets the light from then on.
 //   ops.cut('Title') → true once the screen is black: return it from update() and the next beat opens it again
 //   ops.tell(id,lines) → true when they have finished talking       ops.guide(person,path,pace) walks ahead and waits
 //   ops.prop(id,look,x,d,{y,yaw}) small things without collision    ops.write('보배') → true when the name is written
@@ -322,9 +325,9 @@ export class Operations {
   // --- Quiet scenes -------------------------------------------------------
   cut(title){
     const {game}=this
-    if(game.queue.length && !game.curtain) return false
+    if(!game.curtain && game.silence<breath) return false
     game.curtain??={from:game.clock,title}
-    if(game.clock-game.curtain.from<=.85) return false
+    if(game.clock-game.curtain.from<=dusk) return false
     this.mend(/\d{4}/.test(title))
     return true
   }
@@ -674,7 +677,8 @@ export class Operations {
     // Some scenes open somewhere else, or hours later. People change places
     // while the screen is black.
     else if(beat.from){
-      game.curtain??={from:this.clock}
+      // A chapter that opens somewhere else is dark from its very first frame.
+      game.curtain??=this.clock>.5?{from:this.clock,title:beat.place}:{from:-9}
       this.cutting=true
       return
     }else return this.open()
@@ -698,11 +702,11 @@ export class Operations {
   }
   unveil(){
     const {curtain}=this.game
-    curtain.opens=this.clock+(curtain.title?2.6:.5)
+    curtain.opens=this.clock+(curtain.title?2:.6)
   }
   get black(){
     const {curtain}=this.game
-    return !!curtain && this.clock-curtain.from>.7 && !(curtain.opens<=this.clock)
+    return !!curtain && this.clock-curtain.from>.9 && !(curtain.opens<=this.clock)
   }
   get busy(){return this.live && !!(this.cutting || this.beat?.solemn)}
   update(dt,input){
@@ -710,7 +714,7 @@ export class Operations {
     if(this.cutting){
       game.action=null
       this.candidates=[]
-      if(this.clock-game.curtain.from>.85) this.open()
+      if(this.clock-game.curtain.from>dusk) this.open()
       return
     }
     if(this.owed && !this.cornered) this.save()
@@ -731,7 +735,10 @@ export class Operations {
     }
     this.cart?.update(dt)
     this.posture(dt)
-    if(game.curtain && this.clock>game.curtain.opens+.95) game.curtain=null
+    if(game.curtain && this.clock>game.curtain.opens+1.1){
+      game.curtain=null
+      game.lifted=this.clock
+    }
     for(const home of Object.values(this.homes)) home.update(dt)
     let suspicion=0
     for(const a of this.people) if(a.calm && a.hp && a.side<0 && !a.down && !a.captive && !a.hidden) suspicion=Math.max(suspicion,a.notice||0)

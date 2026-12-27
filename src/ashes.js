@@ -465,6 +465,7 @@ const home={
 }
 
 const burial={
+  place:'That evening',
   from:[-1.9,-4.75,Math.PI,-.42],
   hour:'dusk',
   enter(ops){Object.assign(ops.facts,{dug:0,grave:0,earth:0})},
@@ -516,6 +517,7 @@ const west=[{x:-4.4,d:6.8,wait:4,yaw:.5},{x:-6,d:4.4,wait:0},{x:-6.3,d:-2.6,wait
 const east=[{x:4.4,d:7,wait:15,yaw:-.3},{x:6.6,d:4.6,wait:0},{x:6.6,d:-2.6,wait:0},{x:5,d:-5.2,wait:3.5,yaw:-1.57},{x:6.6,d:-2.6,wait:0},{x:6.6,d:4.6,wait:0}]
 const leave=(ops,id,round)=>Object.assign(ops.who(id),{round,leg:0,waypoint:null,waitFrom:null})
 const called={
+  place:'Before sunrise',
   from:[-1.9,-4.85,Math.PI,-.2],
   hour:'dawn',
   skip(){},

@@ -8,6 +8,18 @@ export function takeOf(line){
   return recordings[speaker+'|'+original]??recordings[original]
 }
 
+// How long a line holds the floor, up to the moment the next one may begin.
+// People leave a breath before they answer, a longer one after a sentence that
+// trails off, and next to none when somebody shouts. And the English has to be
+// read: twenty letters a second is as fast as anyone can and still look up.
+export function airtime(line,next){
+  const [speaker,original,english='']=line.split('|')
+  const spoken=takeOf(line)?.[1]??Math.max(1.1,original.replace(/[^\p{L}\p{N}]/gu,'').length*.17)
+  const answered=next && next.split('|')[0]!==speaker
+  const beat=original.endsWith('…')?.8:original.endsWith('!')?.2:original.endsWith('?')?.32:answered?.48:.26
+  return Math.max(spoken+beat,.6+english.length/20)
+}
+
 const said=lines=>Array.isArray(lines)?lines.filter(line=>typeof line==='string'):[]
 
 // What is likely to be said next: the rest of this exchange, then whatever the

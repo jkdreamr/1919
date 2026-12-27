@@ -176,6 +176,7 @@ export const glasses={
 const misheard={rain:[J('비 온대.','The telegraph says rain.'),D('누가 물어봤어?','Who asked?')],persimmon:[J('…감 얘기야. 여드레에 온대.','…This one’s about persimmons. They’re coming on the eighth.'),D('전쟁하는 놈들이 감을 먹어?','They’re fighting a war and ordering persimmons?')],
   willow:[J('야나… 버들이다. 다른 동네야.','“Yana”… that means willow. That’s a different village.')]}
 export const wire={
+  place:'Under the telegraph window',
   from:[pitches.window.x,pitches.window.d,.35,-.1],
   enter(ops){
     const {facts}=ops,h=pitches.window

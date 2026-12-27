@@ -430,6 +430,7 @@ export const streets={
   // The whole village stands along the road with its hats off. Nobody is
   // allowed to say anything, so nobody does.
   rope:{
+    place:'The road to the prison',
     truce:true,
     from:[-9.5,72.7,right,0],
     enter(ops){Object.assign(ops.facts,{walked:0,knot:0,checks:0,slip:0})},

@@ -83,14 +83,14 @@ export function manners(game,a,dt){
       return true
     }
   }
-  // Being looked at from close by, by somebody who doesn't say anything.
+  // Being looked at from close by, by somebody who doesn't say anything. They
+  // look back, and after a while they look away. Nobody makes a remark.
   const stared=facing<.16 && range<3 && p.speed<.3 && !game.queue?.length && !game.action && clock>m.bored
   m.stare=clamp(m.stare+(stared?dt:-dt*2),0,8)
   if(m.stare<2.4) return false
   a.working=false
   if(m.stare<6.2) face(a,bearing(a,p),dt,3)
   else face(a,bearing(a,p)+(a.seed%2?1.5:-1.5),dt,2.4)
-  if(m.stare>3.2 && !m.asked && mayTalk(game,a)) m.asked=bark(game,a,'stare')
-  if(m.stare>7.4) Object.assign(m,{stare:0,asked:false,bored:clock+25})
+  if(m.stare>7.4) Object.assign(m,{stare:0,bored:clock+25})
   return true
 }

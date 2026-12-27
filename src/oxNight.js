@@ -407,6 +407,7 @@ const tracks={
 const beat=[[-15.9,86.4],[-15.9,104.6]]
 const ear=point(streamX(95.6)+.5,95.6)
 const ditch={
+  place:'The stream below the soldiers’ camp',
   from:[streamX(83)+.2,83,.02,0],
   enter(ops){
     const {facts}=ops

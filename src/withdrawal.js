@@ -16,7 +16,6 @@ import {crossingPhases} from './mountainCrossing.js'
 import {partingPhases} from './mountainParting.js'
 import {tags as riflemen} from './riflemen.js'
 import {called} from './squadNames.js'
-import recordings from './voiceMap.json' with {type:'json'}
 
 // One day and a night on the way north, told as named phases on ground nobody
 // walks twice. A phase keeps its own small record (`now`). What later phases
@@ -129,14 +128,6 @@ export class Mountains extends Chapter {
     const at=this.now.march?.at??0
     const next=list.find(([metres,key])=>at>=metres && !this.now.did.includes(key))
     if(next && !this.queue.length && this.once(next[1])) this.talk(next[1])
-  }
-  dialogue(dt){
-    super.dialogue(dt)
-    // A line nobody has recorded yet stays up as long as it takes to say.
-    const line=this.queue[0]
-    if(!line || this.playingLine===line) return
-    const words=line.split('|')[1]
-    if(!recordings[words] && this.lineTime>Math.max(1.5,.165*words.length+.55)) this.skip()
   }
   skip(){
     this.queue.shift()
@@ -354,15 +345,18 @@ export class Mountains extends Chapter {
     const {curtain,clock}=this
     if(!curtain) return
     if(curtain.opens==null){
-      this.dark=Math.min(1,(clock-curtain.from)/.7)
-      if(clock-curtain.from<.9) return
+      this.dark=Math.min(1,(clock-curtain.from)/.9)
+      if(clock-curtain.from<1.05) return
       const act=this.behind
       this.behind=null
       act()
-      curtain.opens=this.clock+(curtain.title?2.4:.5)
+      curtain.opens=this.clock+(curtain.title?2:.6)
     }else if(clock>curtain.opens){
-      this.dark=Math.max(0,1-(clock-curtain.opens)/.9)
-      if(!this.dark) this.curtain=null
+      this.dark=Math.max(0,1-(clock-curtain.opens)/1.1)
+      if(!this.dark){
+        this.curtain=null
+        this.lifted=clock
+      }
     }
   }
   // A mountain gun back down the valley. The report comes first, then the

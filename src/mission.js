@@ -8,13 +8,15 @@ import {spaceActors} from './spacing.js'
 import {Lesson} from './lesson.js'
 import {chapters,courier,stageOf,stepOf} from './story.js'
 import {scatter} from './flight.js'
-import {takeOf} from './takes.js'
+import {airtime} from './takes.js'
 import {distance,point,random,bearing,clamp} from './field.js'
 import {alarmBell,corridorLamps} from './world.js'
 import {Operations} from './operations.js'
 import {adapt,plans} from './campaignFights.js'
 
 const fall=(a,still=false)=>Object.assign(a,{hp:0,wound:1,down:still?1:0,side:0})
+// Seconds of quiet between the last word of a scene and the dark.
+const breath=1.2
 const idle={aim:false,crouch:false,run:false,right:0,forward:0}
 const patrolSize=3
 // Exchanges that have to finish before the next objective or battle begins.
@@ -115,6 +117,8 @@ export class Chapter extends Battle {
     this.queue=[]
     this.lineTime=0
     this.voiceWait=0
+    // The picture is still coming up out of the dark.
+    this.lifted=.9
     this.wait=0
     this.hold=0
     this.suspicion=0
@@ -135,18 +139,22 @@ export class Chapter extends Battle {
   }
   dialogue(dt){
     // Some things can't be said while somebody is listening.
-    if(!this.queue.length || this.ops?.hush && !this.playingLine) return
+    if(!this.queue.length || this.withheld || this.ops?.hush && !this.playingLine) return
     if(this.loadingVoice && this.voiceWait<1.5) this.voiceWait+=dt
     else this.lineTime+=dt
-    const [,original,line]=this.queue[0].split('|')
-    const length=takeOf(this.queue[0])?.[1]||0
-    const pause=original.endsWith('…')?.48:original.endsWith('?')?.06:.12
-    // A line without a recording stays up for as long as it takes to say.
-    const spoken=original.replace(/[^\p{L}\p{N}]/gu,'').length*.17
-    const duration=length?Math.max(length+pause,.36+line.length*.038):Math.max(1.5,spoken+.45)
+    this.spokeAt=this.clock
+    const duration=airtime(this.queue[0],this.queue[1])
     const playing=this.playingLine===this.queue[0]
     if(this.lineTime>duration && (!playing || this.lineTime>duration+5)) this.skip()
   }
+  // Nobody starts to talk in the dark between two scenes, or in the first
+  // moment of a new one. There is a place to take in before there are words.
+  get withheld(){
+    const {curtain,clock}=this
+    return !!this.queue.length && !this.lineTime && (curtain?clock-curtain.from>.4:clock-this.lifted<.7)
+  }
+  // How long it has been since anybody said anything.
+  get silence(){return this.queue.length?0:this.clock-(this.spokeAt??-9)}
 }
 export class Mission extends Chapter {
   constructor(field,index,emit,checkpoint,invited,destination){
@@ -1067,6 +1075,8 @@ export class Mission extends Chapter {
         !(this.ops && next.live && this.ops.plan.beats[next.event]?.from) &&
         (this.objective.event!=='crackdown'||this.panic!==undefined)
       if(!moving && this.queue.length) return
+      // The last word is allowed to land before the screen goes dark.
+      if(next?.live && this.ops?.plan.beats[next.event]?.from && this.silence<breath) return
       if(this.objective.event==='door') this.emit('door')
       if(['door','statement','rest'].includes(this.objective.event)){
         this.kind=this.stowed

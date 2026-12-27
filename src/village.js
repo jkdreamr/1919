@@ -349,6 +349,7 @@ const beats={
   // Eun-ji's school is round the back of the other one. The letters are as
   // big as a room, and you run to them.
   class:{
+    place:'Behind the school',
     from:[25.2,28.4,0,-.09],
     enter(ops){
       Object.assign(ops.facts,{class:0,round:0,score:0,rubbed:[],calling:0})
@@ -683,6 +684,7 @@ const beats={
   },
   // Dusk. One letter is missing, and then there are fourteen sheets to pull.
   press:{
+    place:'The print shop, that night',
     from:[-20.4,77.7,-right,-.05],hour:'dusk',
     enter(ops){Object.assign(ops.facts,{print:0,run:0,blots:0,sheets:0,lamp:1,hid:[]})},
     resume(ops){
@@ -892,6 +894,7 @@ const beats={
   // After curfew. Round the back of the village, where nobody has a lantern
   // who isn't looking for somebody.
   home:{
+    place:'After curfew',
     from:[-21.6,72.6,Math.PI,-.04],hour:'night',
     enter(ops){
       const {facts}=ops
@@ -1109,6 +1112,7 @@ const beats={
   // Four people, three bowls, and nobody says so. His own is the only one he
   // can do anything about.
   supper:{
+    place:'Home',
     from:[.25,-.2,-1.24,-.3],hour:'night',
     resume(ops){
       family(ops)
@@ -1187,6 +1191,7 @@ const beats={
   },
   // Sun-hee has known since the ink. She sits down and folds.
   fold:{
+    place:'Later that night',
     from:[2.1,1.15,1,-.42],hour:'night',
     enter(ops){Object.assign(ops.facts,{folded:0,lamp:3,tally:1})},
     resume(ops){
@@ -1225,6 +1230,7 @@ const beats={
   },
   // He promised. The player has to be the one who doesn't knock.
   threshold:{
+    place:'Before sunrise',
     from:[-1.4,.1,1.9,-.1],hour:'dawn',solemn:true,
     enter(ops){Object.assign(ops.facts,{lamp:0,door:0})},
     resume(ops){family(ops,{abed:true})},

@@ -13,11 +13,11 @@ import {fetch} from './wounded.js'
 // warning points at the side the danger will come from.
 //   either side  contact cover reload down lost clear aid
 //   enemy        heard flankLeft flankRight push fallback light fooled where
-//   bystander    stare bump gun shot
+//   bystander    bump gun shot
 //   ally         ack cannot noshot empty pinned
 const again={contact:7,heard:7,cover:6,reload:5,down:4,lost:9,clear:12,flankLeft:4,flankRight:4,
   push:7,light:9,fooled:3,where:8,fallback:12,ack:.5,cannot:1.2,noshot:1.2,empty:1.2,pinned:1.2,aid:5,
-  stare:14,bump:3,gun:3,shot:25}
+  bump:6,gun:4,shot:90}
 const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','noshot','empty','pinned','aid'])
 
 export function bark(game,a,kind){

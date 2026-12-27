@@ -167,6 +167,7 @@ const setting={
   ]
 }
 export const sign={
+  place:'An hour later',
   from:ops=>[at(ops).x,at(ops).d,0,-.42],hour:null,
   enter(ops){
     const {facts}=ops,{x,d}=at(ops),h=helperAt(ops)

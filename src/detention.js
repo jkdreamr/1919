@@ -344,6 +344,7 @@ function smuggle(ops,guard,dt){
   }
 }
 const bucket={
+  place:'Morning',
   hour:null,
   from:[-3.2,.35,1.5,-.04],
   skip(ops){shut(ops,'cellW0','open')},
@@ -652,6 +653,7 @@ const roll=[
   [.9,[C('サイ・ラクフク。','Sai Rakufuku.'),P('하이, 하이. 아직 있소.','Yes, yes. Still here.')]]
 ]
 const register={
+  place:'That night',
   hour:'night',
   from:[-3.2,.3,1.1,0],
   skip(ops){shut(ops,'cellW0','open')},
@@ -781,6 +783,7 @@ const suds=[
     J('내가 간 거야. 내가.','I wanted to go. Me.')]
 ]
 const bowls={
+  place:'The next night',
   hour:'night',
   from:[-1,15.5,-.9,-.3],
   skip(ops){shut(ops,'cellW0','open')},

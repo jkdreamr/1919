@@ -91,6 +91,9 @@ function objectSound(thing,{from,to,part}){
 
 const turn=2*Math.PI
 
+// Answers to an order, and which way the danger comes from.
+const vital=new Set(['flankLeft','flankRight','ack','cannot','noshot','empty','pinned'])
+
 export class Hearing {
   // options.reduced leaves the breath and the fall and takes the screams away.
   constructor(sound,options={}){
@@ -108,7 +111,7 @@ export class Hearing {
     this.nextLook=0
     this.swung=0
     this.owed={}
-    this.voiceUntil=-Infinity
+    this.voiceUntil=this.shoutUntil=-Infinity
     this.last={}
   }
   // Everything positional leaves through here.
@@ -264,15 +267,17 @@ export class Hearing {
     for(const a of left){
       let wait=this.tracks.get(a)
       if(!wait?.moan) this.tracks.set(a,wait={...wait,moan:clock+2.6+Math.random()*2,times:0})
+      // Only from close enough to do something about it.
+      if(distance(a,game.p)>24) continue
       const held=a.carriedBy || a.draggedBy || distance(a,game.p)<1.5 ||
         game.people.some(b=>b!==a && b.hp>0 && !b.downed && b.side===a.side && b!==rescue?.carrier && distance(a,b)<1.5)
       if(held){wait.moan=Math.max(wait.moan,clock+3);continue}
       if(clock<wait.moan) continue
       // Nobody talks over a conversation the player is meant to follow.
-      if(game.queue?.length || clock<this.voiceUntil || clock-(this.moaned??-9)<1.8){wait.moan=clock+.7;continue}
+      if(game.queue?.length || game.silence<1.5 || clock<this.voiceUntil || clock-(this.moaned??-9)<6){wait.moan=clock+.7;continue}
       this.moaned=clock
-      // He has less breath for it every time.
-      wait.moan=clock+4.5+Math.random()*4+Math.min(5,wait.times)
+      // After three he saves his breath. A voice that never stops is only noise.
+      wait.moan=clock+(wait.times>1?26:8)+Math.random()*5
       const {moan}=cries[throatOf(a)]??{}
       if(wait.times++%3===1 || !moan) said=this.say(a)
       else this.utter(a,moan,'moan')
@@ -280,11 +285,16 @@ export class Hearing {
     return said
   }
 
+  // One shout at a time, and none across the story, unless the player has to
+  // know it this second. What nobody can follow is better not said at all.
   bark(a,kind){
-    const {sound,game}=this
+    const {sound,game}=this,{clock}=game
+    if(!vital.has(kind) && (game.queue?.length || game.silence<.5 || clock<this.shoutUntil || clock<this.voiceUntil)) return
     const line=barkLine(a,kind)
     if(!line || game.caller===a && game.queue?.length) return
     const at=place(game.p,a)
+    if(at.metres>32) return
+    this.shoutUntil=clock+(takeOf(line)?.[1]??1.2)+1.4
     const id=takeOf(line)?.[0]
     if(id!==undefined) sound.shout(id,a,at.pan,level('call',at.metres),{front:at.front,behind:muffled(game,a,1.5),metres:at.metres})
     return line
@@ -329,6 +339,7 @@ export class Hearing {
     }
     if(clock<this.nextLook) return heard
     this.nextLook=clock+.4
+    sound.throng=throng(game)
     let shut=0
     for(let i=0;i<8;i++){
       const angle=i*Math.PI/4
@@ -407,6 +418,18 @@ export class Hearing {
       }
     }
   }
+}
+
+// A murmur needs people to come from. This is how many are standing about and
+// talking within earshot, 0 for a handful and 1 for a full street.
+export function throng(game){
+  if(game.panic!==undefined || game.fighting || game.pursuit>0) return 0
+  let n=0
+  for(const list of [game.people,game.crowd,game.locals]) for(const a of list??[]){
+    if(a.side || !(a.hp>0) || a.hidden || a.down || a.fright || a.afraid || a.captive) continue
+    n+=clamp(1-(distance(a,game.p)-6)/26,0,1)
+  }
+  return clamp((n-6)/22,0,1)
 }
 
 function partCentre(thing,i){

@@ -1724,7 +1724,6 @@ function ambience(mix, scene, combat, pulse, time, location) {
   }
   river(mix, location, pulse, time)
   if (!combat && scene!==3 && scene!==6) {
-    if (location.district==='market' && pulse%6===0) crowd(air(.3),6)
     if (location.district==='temple' && pulse%37===1) effect(mix,'bell',time,.14,.33)
     if (!location.hour && !location.line && !location.nearby && time >= (mix.nextWork ?? 0) && pulse > 3) {
       const district = location.district
@@ -1736,9 +1735,9 @@ function ambience(mix, scene, combat, pulse, time, location) {
       }
     }
   }
-  if (scene === 1 && location.district==='story' && pulse % 8 === 0) {
-    const intensity = 0.16 + Math.min(0.32, pulse / 160)
-    crowd(air(intensity, pulse % 16 ? -0.65 : 0.65), 8)
+  // Only as many voices as there are people to hear them from.
+  if (location.throng > 0.04 && pulse % 4 === 0) {
+    crowd(air((location.enclosure > 0.7 ? 0.1 : 0.34) * location.throng, pulse % 8 ? -0.5 : 0.5), 4)
   }
   if ((combat && scene >= 4) || scene === 5) battle(mix, combat, pulse, time, location)
 }
@@ -1931,7 +1930,8 @@ export class Sound {
     if (this.index === index && (index === -1 || index >= 7)) return
     if (this.index !== index) this.voiceCache?.clear()
     this.waiting.length = 0
-    this.heat = this.hush = this.enclosure = 0
+    this.heat = this.hush = this.enclosure = this.throng = 0
+    this.shade = 1
     this.index = index
     this.battle = false
     if (this.ctx) this.enter()
@@ -1973,6 +1973,14 @@ export class Sound {
     this.battle = Boolean(active)
   }
 
+  // The world goes quiet along with the picture. Music carries across.
+  veil(shut) {
+    const shade = 1 - 0.8 * shut
+    if (Math.abs(shade - (this.shade ?? 1)) < 0.02 && (shut || this.shade === 1)) return
+    this.shade = shut ? shade : 1
+    if (this.ctx) this.balance(0.05)
+  }
+
   balance(speed) {
     const talk = this.dialogueLevel === 0 ? null : this.line || this.nearby
     const quiet = talk?.quiet ?? 0
@@ -1980,7 +1988,7 @@ export class Sound {
     const music = 1 - amount * (0.44 + quiet * 0.33)
     // Rifles close by step back a little for somebody screaming beside him.
     const pain = this.pain?.near ?? 0
-    const effects = (1 - amount * (0.34 + quiet * 0.41)) * (1 - 0.42 * pain)
+    const effects = (1 - amount * (0.34 + quiet * 0.41)) * (1 - 0.42 * pain) * (this.shade ?? 1)
     fade(this.music, this.levels[1] * music, speed ?? (talk ? 0.07 : 0.24))
     fade(this.effects, this.levels[2] * effects, speed ?? (talk ? 0.028 : 0.2))
     fade(this.presence, -Math.max(amount * (2.8 + quiet * 3.7), 5 * pain), talk || pain ? 0.023 : 0.22)

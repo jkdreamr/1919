@@ -19,7 +19,7 @@ import {distance,bearing,clamp} from './field.js'
 import {callName,nameOf} from './squadNames.js'
 import {Sound} from './audio.js'
 import {Hearing} from './hearing.js'
-import {ahead,takeOf} from './takes.js'
+import {ahead,airtime,takeOf} from './takes.js'
 import {lines as raidLines} from './raidLines.js'
 import {paintMap,paintValley} from './map.js'
 import {streamX} from './relief.js'
@@ -92,6 +92,9 @@ function screen(name,content='',style='panel'){
   $('hud').hidden=name!=='play'
   $('black').style.transition=''
   $('black').style.opacity=0
+  $('hud').style.opacity=1
+  curtained=false
+  leaving=0
   $('injury').style.opacity=0
   if(!['loading','play'].includes(name)&&document.pointerLockElement) document.exitPointerLock()
 }
@@ -368,22 +371,15 @@ function event(name,a,b){
   }
   if(name==='combat') return sound.combat(a)
   // a is the speaker, b the kind listed at the top of squads.js.
-  if(name==='bark') return hearing.event(game,name,a,b)
-  if(name==='cry') return overhear(hearing.event(game,name,a,b))
+  if(name==='bark' || name==='cry') return overhear(hearing.event(game,name,a,b),a)
   if(name==='street'){
     if(!game || mode!=='play') return
     const pan=Math.sin(bearing(game.p,a)-game.p.yaw)
     const gain=1/(1+.43*distance(game.p,a))
-    if(b.startsWith('town')){
-      const exchange=game.exchange
-      if(exchange && !exchange.answered) sound.cacheLine('town'+(exchange.line+1))
-      sound.neighbor(b,a,pan,.68*gain).then(duration=>{
-        if(!duration || !exchange || game?.exchange!==exchange) return
-        if(a===exchange.a){
-          exchange.replyAt=game.clock+duration+.23
-          exchange.endAt=exchange.replyAt+4
-        }else exchange.endAt=game.clock+duration+.4
-      })
+    if(b.includes('|')){
+      if(!game.exchange.answered) sound.cacheLine(takeOf(game.exchange.reply)?.[0])
+      sound.neighbor(takeOf(b)?.[0],a,pan,.68*gain)
+      overhear(b,a)
     }else sound.play(b,pan,.32*gain)
     return
   }
@@ -407,7 +403,7 @@ function formatTime(t){
 }
 // Compile the opening view behind the chapter card. Dialogue, movement
 // and scored time start together on the first playable frame.
-let firstDraw,openingFence,submittedAt
+let firstDraw,openingFence,submittedAt,cardFor=0
 function openingPending(){
   if(!openingFence) return false
   const gl=view.renderer.getContext()
@@ -427,19 +423,30 @@ function prepareScene(){
   if(openingFence) view.renderer.getContext().deleteSync(openingFence)
   openingFence=null
   firstDraw=false
+  cardFor=0
+  // The card he has just read stays where it is until the next picture is
+  // ready. Nobody needs the same title twice.
+  if(mode==='interlude'){
+    const card=menu.querySelector('article')
+    for(const node of card.querySelectorAll('button,.reading')) node.style.visibility='hidden'
+    mode=menu.dataset.screen='loading'
+    elapsed=0
+    return clearInput()
+  }
   let place='Loading',title=game.chapter.name,brief=''
   if(game.front===raid){
     place='Manchuria · Spring 1920'
     title=game.part==='road'?'':raid.name
-    if(!game.stage) brief='Two of your men went out for the rice cart. They haven’t come back.'
+    if(!game.stage) brief=raid.stakes
   }else if(game.index===7 || game.index===11){
     place='Manchuria · Spring 1920'
     title=game.stage?game.objective.title:game.index===11?'That evening':'Later that night'
   }else if(!game.front){
-    place=game.chapter.date
-    // The interlude has already introduced the next chapter.
-    if(mode!=='interlude') brief=game.stage?game.objective.title:game.chapter.stakes
+    // From the road in 1920 the story goes back to where it began.
+    place=game.index===0 && !game.stage && read('road')?'One year earlier':game.chapter.date
+    brief=game.stage?game.objective.title:game.chapter.stakes
   }
+  if((!game.front || game.campaign) && !game.stage && mode!=='dead') cardFor=brief?3.4:2.2
   screen('loading','<small role="status">'+place+'</small><h2>'+title+'</h2>'+(brief?'<p>'+brief+'</p>':''),'arrival')
 }
 function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,iron=false,world,part,carry,tries}={}){
@@ -633,11 +640,18 @@ function speakerMix(actor,line=game.lastLine){
   const gain=clamp((reach-range)/(reach-3),0,1)
   return [pan,actor.hidden?0:gain*(clear?1:.45)]
 }
-// What a wounded man says is captioned while nobody else is speaking.
-function overhear(line){
+// Whatever else is said within earshot has a caption, too, as long as nobody
+// in the story is speaking.
+function overhear(line,actor){
   if(!line) return
-  game.overheard=line
-  game.overheardUntil=game.clock+(takeOf(line)?.[1]??1.5)+1
+  Object.assign(game,{overheard:line,overheardFrom:actor,overheardUntil:game.clock+airtime(line)})
+}
+// Which way to turn to see who is talking, once he is out of the picture.
+function sideOf(actor){
+  if(!actor || actor===game.p || distance(actor,game.p)<.8) return ''
+  const turn=bearing(game.p,actor)-game.p.yaw,angle=Math.atan2(Math.sin(turn),Math.cos(turn))
+  const half=Math.atan(Math.tan(view.camera.fov*Math.PI/360)*view.camera.aspect)
+  return Math.abs(angle)<half?'':angle<0?'left':'right'
 }
 function subtitle(line){
   const shown=line||(game.clock<game.overheardUntil?game.overheard:'')
@@ -655,7 +669,10 @@ function subtitle(line){
     actor.chatter=sound.articulation(sound.nearby)
   }
   if(!changed && game.speaker && sound.line) sound.followSpeaker(...speakerMix(game.speaker))
-  if(!changed && visible===!$('dialogue').hidden) return
+  const named=$('speaker'),side=visible?sideOf(line?game.speaker:game.overheardFrom):''
+  if(!changed && named.className!==side) named.className=side
+  if(!changed && visible===!$('dialogue').hidden && game.lastShown===shown) return
+  game.lastShown=shown
   const [speaker,original,en]=(shown||'').split('|')
   const active=line && game.actorFor?.(speaker)
   game.lastLine=line
@@ -666,7 +683,8 @@ function subtitle(line){
   for(const id of ahead(game)) sound.cacheLine(id)
   $('dialogue').hidden=!visible
   // The recordings know her by her trade, everybody else by her name.
-  $('speaker').textContent=speaker==='Shopkeeper'?'Mi-ja':speaker
+  named.textContent=speaker==='Shopkeeper'?'Mi-ja':speaker
+  named.className=visible?sideOf(line?active:game.overheardFrom):''
   $('spoken').hidden=options.subtitles!==2
   $('spoken').textContent=original||''
   $('caption').textContent=en||''
@@ -685,8 +703,8 @@ function interlude(part,carry){
   // The page he has just written, beside the one about to begin.
   const done=order.indexOf(part)-1
   const names=[...order[done]===7?[...namesOf('raid',carry),...namesOf(11,carry)]:[],...namesOf(order[done],carry)]
-  screen('interlude',(names.length?'<canvas class="book" role="img" aria-label="Names in Jun-seo’s book"></canvas><div>':'<div>')+'<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+c.context+'</p>'+
-    btn('Continue','next')+'<div class="reading">'+reading+'</div></div>','chapter')
+  screen('interlude',(names.length?'<canvas class="book" role="img" aria-label="Names in Jun-seo’s book"></canvas><div>':'<div>')+'<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+c.stakes+'</p>'+
+    btn('Continue','next')+'<div class="reading"><p>'+c.context+'</p>'+reading+'</div></div>','chapter')
   const canvas=menu.querySelector('.book')
   if(canvas){
     const draw=openBook(canvas,names,{seed:done+3,still:options.still})
@@ -840,12 +858,14 @@ function hud(dt){
   if(game.curtain){
     const {from,opens,title}=game.curtain,black=$('black')
     const closed=opens==null || game.clock<opens
-    black.style.transition='none'
-    black.style.opacity=clamp(closed?(game.clock-from)/.7:1-(game.clock-opens)/.9,0,1)
+    const shut=clamp(closed?(game.clock-from)/.9:1-(game.clock-opens)/1.1,0,1)
+    shade(shut)
     black.textContent=title??''
-  }else if($('black').textContent){
+    curtained=true
+  }else if(curtained){
     $('black').textContent=''
-    $('black').style.opacity=0
+    shade(0)
+    curtained=false
   }
   const patrol=game.rearPatrol?.filter(a=>a.hp)
   const lookout=patrol?.find(a=>game.field.visible(p,a,p.y,1.3))||patrol?.[0]
@@ -1098,7 +1118,7 @@ function hud(dt){
   }
   const contact=game.company?.offer
   if(!action && contact) action=(contact.hold?'Hold E':'E')+'  ·  '+contact.label
-  $('advance').hidden=turned>3 || !!game.front || game.fighting || !!game.lesson || !!game.choosing ||
+  $('advance').hidden=turned>3 || game.withheld || !!game.front || game.fighting || !!game.lesson || !!game.choosing ||
     !(game.queue.length || game.complete && game.wait>0)
   if(game.closeToBonus && game.bonus.aid) action='Hold E  ·  Help the wounded fighter'
   if(game.closeToBonus && game.bonus.bell) action='Hold E  ·  Ring the warning bell'
@@ -1163,9 +1183,34 @@ function hud(dt){
   $('injury').style.opacity=(100-p.hp)/130+Math.max(0,.85-game.sinceHit)
   $('fallback').hidden=!!document.pointerLockElement
   $('dialogue').classList.toggle('meal',!!game.complete && step.event==='rest')
-  subtitle(game.queue[0])
+  subtitle(game.withheld?undefined:game.queue[0])
 }
 const down=code=>Number(keys.has(code))
+// A second and a half to let go of a scene. True once it is black.
+function darker(dt){
+  leaving=Math.min(1,leaving+dt/1.5)
+  $('black').textContent=''
+  shade(leaving)
+  return leaving===1
+}
+// The picture, everything written on it and the sound of the place go together.
+function shade(shut){
+  const black=$('black')
+  black.style.transition=$('hud').style.transition='none'
+  black.style.opacity=shut
+  $('hud').style.opacity=1-shut
+  sound.veil(shut)
+}
+let curtained=false,leaving=0
+// And as long to come up again. The first words wait for it.
+function lighten(){
+  shade(1)
+  void $('black').offsetWidth
+  for(const id of ['black','hud']) $(id).style.transition='opacity 1.3s ease-in-out'
+  $('black').style.opacity=0
+  $('hud').style.opacity=1
+  sound.veil(0)
+}
 function look(dx,dy){
   if(mode!=='play'||(game.locked&&!(options.still&&game.objective?.event==='goodbye'))) return
   const p=game.p
@@ -1205,6 +1250,8 @@ function tick(dt){
     if(game.front===breakthrough) finishBreakthrough()
     else screen('dead','<h2>You fell</h2>'+nav([btn('Restart Checkpoint','continue'),btn('Main Menu','home')]))
   }else if(game.done){
+    // The last picture goes dark before anything else takes its place.
+    if((!game.front || game.campaign) && !darker(dt)) return
     if(game.front===breakthrough) finishBreakthrough()
     else if(game.front===raid) finishRaid()
     else if(game.front) finishFront()
@@ -1320,7 +1367,11 @@ function frame(now){
       return requestAnimationFrame(frame)
     }
     if(openingPending()) return requestAnimationFrame(frame)
+    const told=!game.front || game.campaign
+    elapsed+=dt
+    if(told && (elapsed<cardFor || !darker(dt*(cardFor?2:4)))) return requestAnimationFrame(frame)
     screen('play')
+    if(told) lighten()
     dt=0
   }
   time+=dt

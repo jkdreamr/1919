@@ -213,7 +213,7 @@ const world=(more={})=>({p:{x:0,d:0,y:1.65,yaw:0,pitch:0,hp:100,effort:0,breath:
   game.people=[down,mate]
   const wait=seconds=>{for(let i=0;i<seconds*20;i++){game.clock+=.05;hearing.follow(game,.05)}}
   wait(60)
-  assert.ok(heard.length>=5 && heard.length<=11,'calls in a minute: '+heard.length)
+  assert.ok(heard.length>=3 && heard.length<=6,'calls in a minute: '+heard.length)
   assert.ok(heard.every(([a])=>a===down) && heard.some(([,kind])=>kind==='words') && heard.some(([,kind])=>kind==='moan'))
   Object.assign(mate,{x:12.6,d:14.4})
   const before=heard.length
