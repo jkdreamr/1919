@@ -163,6 +163,7 @@ export class Chapter extends Battle {
     this.earlyCrossings=0
     this.helpTime=0
     this.valley=checkpoint?.valley
+    this.raid=checkpoint?.raid
   }
   // Everything to hand to the next chapter.
   get remembered(){return [...this.invited,...this.deeds]}
@@ -338,6 +339,7 @@ export class Mission extends Chapter {
     if(this.deeds.size) save.deeds=[...this.deeds]
     if(this.destination) save.destination=this.destination
     if(this.valley) save.valley=this.valley
+    if(this.raid) save.raid=this.raid
     if(this.savedFighter) save.savedFighter=true
     if(this.leeAt) save.leeAt=this.leeAt
     if(this.warned) save.warned=true

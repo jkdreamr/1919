@@ -117,8 +117,12 @@ export function reachedPoint(game,person,spot,radius){
 // The scenery route doesn't include the player. Choose a clear shoulder
 // before a runner or evacuee gets pinned against a stationary observer.
 export function routePastPlayer(game,a,destination){
-  const {field,p,clock}=game
-  if(p.speed>.5 || distance(a,p)>2.6 || distance(p,destination)<.8) return
+  return routePast(game,a,destination,game.p)
+}
+
+export function routePast(game,a,destination,p){
+  const {field,clock}=game
+  if(p.speed>.5 || p.walk>.3 && p!==game.p || distance(a,p)>2.6 || distance(p,destination)<.8) return
   const goal=a.waypoint && a.pathTime>=clock && distance(a,a.waypoint)>.24 ?
     a.waypoint : field.route(a,destination)
   const length=distance(a,goal)
@@ -144,6 +148,7 @@ export function routePastPlayer(game,a,destination){
     a.waypoint=detour
     a.pathTime=clock+.48
   }
+  return detour
 }
 
 function consider(a,people,game,path){

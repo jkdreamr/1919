@@ -41,7 +41,7 @@ export class Pilot {
       this.shown=null
       return
     }
-    for(const a of game.people) if(!a.hidden) now.set(a,{x:a.x,d:a.d})
+    for(const a of game.people) if(!a.hidden && !a.dummy) now.set(a,{x:a.x,d:a.d})
     this.shown=now
     // What was there when the scene opened was simply there.
     if(!seen || this.time<.5) return
