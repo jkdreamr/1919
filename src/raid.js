@@ -317,7 +317,9 @@ export class Raid extends Battle {
     if(this.hauling){
       this.offer=null
       this.signalTime=0
-      if(pressed) this.rescue.release()
+      // Off the road his friend can manage alone, and hands go back to the rifle.
+      const arrived=this.rescue.state==='safe' && this.rescue.carrier.hp
+      if(pressed || input.aim || arrived) this.rescue.release()
       return
     }
     const offer=this.reachable
