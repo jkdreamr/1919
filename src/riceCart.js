@@ -14,6 +14,9 @@ const road=[[-64,150],[-57,180],[-50,206],[-48,236],[-48,270]]
 const cut=[-48,250]
 const trot=1.55
 // Where a bale can be hit: metres across the cart, and off the ground.
+// What is left of two sacks, by the quarter.
+const heap=['A few handfuls of rice left','A quarter of a sack left','Half a sack left','Not quite a sack left','One sack of rice left','A little over one sack left','A sack and a half left','Not quite two sacks left','Two sacks of rice']
+
 export const holes=[[-.62,1.02],[.62,1.02],[-.62,1.38],[.62,1.38]]
 const level=(ops,story,resistance,veteran)=>({story,resistance,veteran}[ops.game.difficulty]??resistance)
 const men=ops=>ops.enemies.filter(a=>a.unit==='register')
@@ -300,7 +303,7 @@ export const flight={
     bales(ops,dt)
     if(facts.up && facts.child!==1){
       const sacks=facts.rice/50
-      ops.aim(null,'','Keep them off the cart',(facts.leaks.length?'A sack is leaking · ':'')+(sacks>1.9?'Two sacks of rice':'About '+(Math.round(sacks*4)/4||.1)+' sacks of rice left'))
+      ops.aim(null,'','Keep them off the cart',(facts.leaks.length?'A sack is leaking · ':'')+heap[Math.round(sacks*4)])
       if(facts.leaks.length) ops.todo=facts.leaks.map(i=>cart.beside(holes[i][0],-.86))
       else ops.todo=null
     }else ops.todo=null
