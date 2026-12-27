@@ -10,6 +10,8 @@ import {chapters,courier,merchantNews,stageOf,stepOf} from './story.js'
 import recordings from './voiceMap.json' with {type:'json'}
 import {distance,point,random,bearing,clamp} from './field.js'
 import {alarmBell,corridorLamps} from './world.js'
+import {Operations} from './operations.js'
+import {adapt,plans} from './campaignFights.js'
 
 const fall=(a,still=false)=>Object.assign(a,{hp:0,wound:1,down:still?1:0,side:0})
 const idle={aim:false,crouch:false,run:false,right:0,forward:0}
@@ -178,13 +180,16 @@ export class Chapter extends Battle {
     const [,original,line]=this.queue[0].split('|')
     const length=recordings[original]?.[1]||0
     const pause=original.endsWith('…')?.48:original.endsWith('?')?.06:.12
-    const duration=length?Math.max(length+pause,.36+line.length*.038):2.55
+    // A line without a recording stays up for as long as it takes to say.
+    const spoken=original.replace(/[^\p{L}\p{N}]/gu,'').length*.17
+    const duration=length?Math.max(length+pause,.36+line.length*.038):Math.max(1.5,spoken+.45)
     const playing=this.playingLine===this.queue[0]
     if(this.lineTime>duration && (!playing || this.lineTime>duration+5)) this.skip()
   }
 }
 export class Mission extends Chapter {
   constructor(field,index,emit,checkpoint,invited,destination){
+    checkpoint=adapt(index,checkpoint)
     super(field,index,emit,checkpoint,invited,destination)
     this.savedFighter=!!checkpoint?.savedFighter
     this.warned=!!checkpoint?.warned
@@ -198,6 +203,7 @@ export class Mission extends Chapter {
       }
     }
     if(index<2) this.company=new Company(this,checkpoint?.helped)
+    if(plans[index]) this.ops=new Operations(this,plans[index],checkpoint?.field)
     this.routines=storyRoutines(this)
     this.locals=neighborhood(this,.2)
     for(const step of this.chapter.steps.slice(0,this.stage)) this.event(step.event,true)
@@ -207,7 +213,7 @@ export class Mission extends Chapter {
       for(const companion of [this.tags.lee,this.tags.mentor]){
         Object.assign(companion,this.supperSeat(companion))
       }
-    }else if(checkpoint && this.index>=4 && this.stage) this.rejoinSquad()
+    }else if(checkpoint && this.index>=4 && this.stage && !checkpoint.field) this.rejoinSquad()
     if(this.objective.event==='fence' && checkpoint?.race){
       const {x,d,elapsed}=checkpoint.race
       if([x,d,elapsed].every(Number.isFinite)) this.startRace(x,d,elapsed)
@@ -219,12 +225,16 @@ export class Mission extends Chapter {
     this.activate()
     spaceActors(this)
   }
+  get step(){return this.chapter.steps[this.stage]}
   get objective(){
-    const step=this.chapter.steps[this.stage]
+    const {step}=this
+    if(step?.live && this.ops) return this.ops.view(step)
     return step?.event==='goodbye' && this.farewell ? this.farewell : this.refuge||step
   }
   actorFor(speaker){
     const t=this.tags
+    const voice=this.ops?.voice(speaker)
+    if(voice) return voice
     return {
       'Sun-hee':t.mother,'Eun-ji':t.sister,'Dae-hyun':t.father,'Min-jae':t.friend||t.cell3,
       'Seong-ho':t.mentor,'Dong-wook':t.lee,Shopkeeper:t.shop,Commander:t.officer,
@@ -254,7 +264,7 @@ export class Mission extends Chapter {
       (distance(this.p,this.tags.daughter)>4.5 || !canSee(this,this.p,this.tags.daughter))
   }
   get canInteract(){
-    return !this.vault && !this.complete && (!this.busy||this.walkAndTalk)
+    return !this.vault && !this.complete && (!this.busy||this.walkAndTalk||!!this.step?.live)
   }
   get atBreakfast(){
     return this.index===0 && this.at('meal') && this.complete
@@ -284,6 +294,7 @@ export class Mission extends Chapter {
   }
   get travelRestriction(){
     if(this.panic!==undefined) return 'Follow the escape route on foot.'
+    if(this.ops?.live) return 'Stay with your people until this is over.'
     if(this.fighting) return 'Travel resumes after the battle.'
     if(this.refuge) return 'Lead the survivor to shelter on foot.'
     if(this.carrying) return 'Deliver the papers on foot.'
@@ -297,7 +308,7 @@ export class Mission extends Chapter {
   get travelBlocked(){ return !!this.travelRestriction }
   get near(){
     const target=this.objective
-    if(!target||target.waves||this.escortBehind||distance(this.p,target)>=2.75) return false
+    if(!target||target.waves||target.live||this.escortBehind||distance(this.p,target)>=2.75) return false
     const {p,tags:t}=this
     const facing=spot=>Math.cos(bearing(p,spot)-p.yaw)>=0
     const talkingTo=person=>distance(p,person)<2.55 && facing(person) && canSee(this,p,person)
@@ -355,6 +366,7 @@ export class Mission extends Chapter {
     if(this.brokenLamps?.size) save.brokenLamps=[...this.brokenLamps]
     if(this.bearers) save.guided=signalRows.filter(i=>this.crowd[i].shelter)
     if(this.company?.helped.size) save.helped=[...this.company.helped]
+    if(this.ops) Object.assign(save,{plan:plans[this.index].version,field:this.ops.record()})
     if(this.race){
       const {x,d}=this.tags.sister
       save.race={x,d,elapsed:this.clock-this.raceStart}
@@ -646,6 +658,7 @@ export class Mission extends Chapter {
       // but a timed run needs both deliveries in one uninterrupted trip.
       if(!this.invited.size) this.deliveryStart=this.clock
     }
+    this.ops?.enter()
     this.emit('save',this.saved)
     if(this.objective.waves){
       this.emit('combat',true)
@@ -755,6 +768,7 @@ export class Mission extends Chapter {
     this.resultUntil=this.clock+3
   }
   ai(a,dt){
+    if(this.ops?.drive(a,dt)) return
     if(a!==this.runner) return super.ai(a,dt)
     if(a.stun>0) return
     const goal=runnerRoute[this.runnerLeg]
@@ -868,7 +882,7 @@ export class Mission extends Chapter {
       this.emit('save',{...this.saved,pose:this.gateStart})
       return
     }
-    if(this.company?.press()) return
+    if(this.company?.press() || this.ops?.press()) return
     if(!this.near||!this.canInteract||this.holdDuration) return
     if(this.objective.event==='rescue'){
       this.say(this.objective.lines)
@@ -879,6 +893,8 @@ export class Mission extends Chapter {
     }else this.finish()
   }
   linesForStep(step){
+    const told=this.ops?.plan.lines?.[step.event]?.(this.ops,step)
+    if(told) return told
     if(step.event==='arrest' && this.friendCalled) return step.lines.slice(1)
     if(step.event==='warning' && this.warned) return []
     if(step.event==='dispatch' && this.destination) return [...courier[this.destination].reply,...step.lines]
@@ -1491,6 +1507,7 @@ export class Mission extends Chapter {
     if(this.complete && ['aid','escort'].includes(this.objective.event)) input=idle
     if(this.company && !this.locked) input=this.company.steer(input)
     super.tick(dt,this.locked?idle:input)
+    if(this.p.hp>0) this.ops?.update(dt,input)
     if(this.roadHold!=null && this.round>=2) this.holdRoad(dt)
     if(this.rearPatrol) this.updateRearPatrol()
     if(this.runner) this.updateRunner()
