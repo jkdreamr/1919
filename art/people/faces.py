@@ -13,7 +13,7 @@ import subprocess
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 import base
@@ -24,6 +24,7 @@ from persons import PERSONS
 HERE = os.path.dirname(os.path.abspath(__file__))
 TILE, WIDE, HIGH = 512, 6, 4
 ADULT, YOUNG = np.array([.868, .754, .793]), np.array([.955, .87, .914])
+LARGE, SMALL = np.array([1.02, .975, .945]), np.array([1.35, 1.31, 1.24])  # what the rig's heads are
 EYE_Y = 140.
 EYES = np.arange(14598, 14670), np.arange(14670, 14742)  # left, right
 SKIN, LINING, TEETH, EYE, LASH, WATER = range(6)
@@ -141,7 +142,7 @@ def assemble(v, field=None):
 def place(spec, p, body):
     """Head space: eyes at y=140, skull centred on z=0, before head.scale."""
     kid = spec['age'] < 16
-    size = np.array([1.38, 1.3, 1.24]) if kid else np.array([1.06, .965, .94])*(1.04-.04*spec['male'])
+    size = SMALL if kid else LARGE*(1.035-.035*spec['male'])
     skull = body[:first][(tags[:first] == SKIN) & (body[:first, 1] > 25)]
     return (p-[0, 0, (skull[:, 2].max()+skull[:, 2].min())/2])*size/(YOUNG if kid else ADULT)+[0, EYE_Y, 0]
 
@@ -203,23 +204,46 @@ def sample(image, uv):
     return (image[j, i]*(1-s)+image[j, i+1]*s)*(1-t)+(image[j+1, i]*(1-s)+image[j+1, i+1]*s)*t
 
 
-def brows(spec, v, size=1400, span=190.):
-    """The brow cards of this person, drawn from the front."""
-    meta, a = pack(f'proxies/eyebrows_eyebrow{spec["brow"]:03d}.pack')
+def brows(spec, v, rng, scale=16):
+    """Two brows, hair by hair, seen from the front. The CC0 brow cards only say
+    how high the brow of this face is: all of them are drawn as a frown."""
+    meta, a = pack('proxies/eyebrows_eyebrow001.pack')
     ref, weight, offset = [a[k].reshape(-1, 3) for k in ('refs', 'weights', 'offsets')]
-    size3 = np.array([abs(v[p, k]-v[q, k])/d for k, (p, q, d) in enumerate(meta['scale'])])
-    p = (v[ref]*weight[..., None]).sum(1)+offset*size3[[0, 1, 2]]
-    quads, uvq = a['faceVerts'].reshape(-1, 4), a['faceUVs'].reshape(-1, 4)
-    uv = a['uvs'].reshape(-1, 2)
-    corner = np.arange(quads.size).reshape(-1, 4)
-    tri = np.concatenate([corner[:, [0, 1, 2]], corner[:, [0, 2, 3]]])
-    q, t = p[quads.ravel()], uv[uvq.ravel()]
-    depth, out = np.full((size, size), -1e9), np.zeros((size, size, 2))
-    fill(np.stack([(q[:, 0]/span+.5)*size, (.5-q[:, 1]/span)*size], 1), q[:, 2], t.astype(float), tri, depth, out)
-    card = np.asarray(Image.open(os.path.join(ASSETS, 'textures', f'eyebrows_eyebrow{spec["brow"]:03d}.png')).convert('RGBA'))/255.
-    alpha = sample(card[..., 3:], out)[..., 0]*(depth > -1e8)
-    alpha = np.minimum(1, 1.35*gaussian_filter(alpha, 1.2)**.72)
-    return lambda x, y: sample(alpha[..., None], np.stack([x/span+.5, y/span+.5], -1))[..., 0]
+    size = np.array([abs(v[p, k]-v[q, k])/d for k, (p, q, d) in enumerate(meta['scale'])])
+    p = (v[ref]*weight[..., None]).sum(1)+offset*size
+    deep, arch, drop, dense = spec['brow']
+    wide, high, low = 120, 60, -10
+    sheet = Image.new('L', (wide*scale, high*scale), 0)
+    pen = ImageDraw.Draw(sheet)
+    grey = np.clip((spec['age']-50)/30, 0, 1)
+    for side in (-1, 1):
+        own = p[(p[:, 0]*side > 16) & (p[:, 0]*side < 42)]
+        level = (own[:, 1].max()+own[:, 1].min())/2+.8*spec['calm']
+        inner, outer = rng.uniform(10.5, 12.5)+.5*spec['calm'], rng.uniform(47, 51)*(.93 if spec['kid'] else 1)
+        hairs = int(250*dense*deep/6)
+        for t in np.sort(rng.beta(1.05, 1.25, hairs)):
+            depth = deep*(.62+.6*t*np.exp(-2.2*t)*2.4)*(1-t**2.6*.8)*(.75 if t < .08 else 1)
+            x = inner+(outer-inner)*t
+            y = level+arch*np.sin(np.pi*min(1, t*.86+.06))**1.2-drop*t*t-1.
+            q = rng.normal(0, .25)
+            lie = np.clip(q, -.5, .5)
+            y += lie*depth
+            # Up at the nose, then outwards, and down along the tail.
+            turn = np.radians(78-74*smooth(t, 0, .3)-22*smooth(t, .5, 1))-lie*.5*smooth(t, .1, .4)+rng.normal(0, .13)
+            long = rng.uniform(4.2, 7.5)*(1-.35*t)*(.55+.45*deep/7)*(1+.35*grey*rng.uniform(0, 1))
+            tone = int(255*rng.uniform(.3, .8)*(1-.35*smooth(t, .82, 1))*(1-.4*(t < .06))*(1-.5*grey*(rng.random() < .6)))
+            line, bend = [(x, y)], rng.uniform(.15, .5)
+            for k in range(1, 6):
+                turn -= bend/5
+                x, y = x+np.cos(turn)*long/5, y+np.sin(turn)*long/5
+                line.append((x, y))
+            put = [((side*a+wide/2)*scale, (high+low-b)*scale) for a, b in line]
+            for k in range(5):
+                pen.line(put[k:k+2], fill=int(tone*(1-.12*k)), width=max(1, round((.17-.02*k)*scale)))
+    alpha = gaussian_filter(np.asarray(sheet)/255., .16*scale)
+    # The skin between the hairs is darker than elsewhere.
+    alpha = np.minimum(1, alpha*2.2+.55*gaussian_filter(alpha, 1.1*scale))
+    return lambda x, y: sample(alpha[..., None], np.stack([(x+wide/2)/wide, (y-low)/high], -1))[..., 0]
 
 
 # Azimuth and elevation of the hair's edge behind the forehead: temple,
@@ -265,24 +289,44 @@ def bake(k, spec, v, p, n, old):
     skin = skin*(1-np.maximum(crown, behind))[..., None]+bald*np.maximum(crown, behind)[..., None]
     face = inside & (np.abs(x) < 45) & (y < -5) & (y > -45) & (forward > .5) & (np.abs(x) > 20)
     ratio = skin/np.median(skin[face], 0)
-    # Take the studio's light back out and keep the pores, veins and spots.
+    # The studio's lamps were of two colours: green on the brow, red on the neck.
+    hue = np.log(ratio.clip(.05, 4))
+    hue = hue-hue.mean(2, keepdims=True)
+    skinny = inside & (np.exp(-(x/26)**4-((y+64)/15)**4) < .3) & (onEar < .1)
+    share = gaussian_filter(skinny.astype(float), 15).clip(.02)
+    ratio = ratio*np.exp(-.95*np.stack([gaussian_filter(np.where(skinny, hue[..., c], 0), 15)/share for c in range(3)], 2))
+    # Take their light back out too and keep the pores, veins and spots.
     mask = inside & (plain < .5)
     bright = np.log((ratio@LUMA).clip(.1, 4))
     wide = np.exp(gaussian_filter(np.where(mask, bright, 0), 30)/gaussian_filter(mask.astype(float), 30).clip(.02))
     ratio = ratio/np.clip(wide, .4, 1.7)[..., None]**.75
     grey = (ratio@LUMA)[..., None]
     fine = grey/gaussian_filter(grey, (2.2, 2.2, 0)).clip(.05)
+    # The photographs frown. Take the creases between the brows out of a calm face.
+    frown = (.8*spec['calm']*np.exp(-(x/17)**2-((y-13)/15)**2))[..., None]
+    ratio = ratio*(1-frown)+gaussian_filter(ratio, (9, 9, 0))*frown
+    fine = fine**(1-frown)
     old_ = np.clip((spec['age']-30)/40, 0, 1)
     ratio = ratio*fine**(.55+spec['line']*(.35+.5*old_))
-    # Lips lose the studio's colour.
+    # Lips lose the studio's colour and keep some of their own.
     lip = np.exp(-((x/27)**2)**2-(((y+64)/13)**2)**2)
     red = smooth(ratio[..., 0]/ratio[..., 1].clip(.05), 1.12, 1.5)*lip
-    ratio = ratio*(1-red[..., None])+(grey*np.array([1.13, .79, .76])*.95)*red[..., None]
+    soft = np.array([1.08, .71, .7]) if spec['kid'] or spec['male'] < .5 else np.array([1.02, .74, .72])
+    ratio = ratio*(1-red[..., None])+grey**.8*(soft*.93)*red[..., None]
     ratio = ratio*(1-.12*red[..., None]*(1-spec['lips']))
     ratio = ratio*(1-plain[..., None])+np.array([.93, .9, .88])*plain[..., None]
-    # Blood near the surface: nose, cheeks and ears. Beard shadow and eye sockets run cooler.
-    flush = .7*np.exp(-(x/15)**2-((y+42)/15)**2)+.6*np.exp(-((np.abs(x)-40)/17)**2-((y+34)/17)**2)+.7*onEar
-    ratio = ratio*(1+flush[..., None]*np.array([.05, -.055, -.07]))
+    # Blood near the surface: nose, cheeks and ears, most of all in the cold
+    # and in the young. Beard shadow and eye sockets run cooler.
+    flush = .8*np.exp(-(x/14)**2-((y+40)/14)**2)+.75*np.exp(-((np.abs(x)-41)/18)**2-((y+36)/17)**2)+.8*onEar+.3*np.exp(-(x/16)**2-((y+88)/13)**2)
+    flush = flush*(2.1 if spec['kid'] else 1.5 if spec['age'] < 40 else 1.2)
+    ratio = ratio*(1+flush[..., None]*np.array([.045, -.06, -.065]))
+    if spec['male'] > .5 and spec['age'] > 18:
+        beard = np.exp(-((x/48)**2)**2)*smooth(-y, 48, 62)*(1-smooth(-y, 108, 130))*(1-.8*red)*smooth(z, -95, -60)*(1-plain)
+        ratio = ratio*(1-.11*beard[..., None]*np.array([1.25, 1., .75]))
+    # Some of the photographed women wore make-up, which an opened lid stretches.
+    lid = np.exp(-((np.abs(x)-32)/23)**4-((y+9)/14)**4)*smooth(z, 40, 70)
+    floor = .52 if spec['male'] > .5 and not spec['kid'] else .74
+    ratio = ratio*(1+lid*(np.maximum(1, floor/np.maximum(.03, ratio@LUMA))-1))[..., None]
     socket = np.exp(-((np.abs(x)-32)/21)**2-((y+9)/12)**2)
     ratio = ratio*(1-socket[..., None]*(.05+.09*old_)*np.array([.75, 1, .9]))
     patchy = gaussian_filter(rng.normal(size=(TILE, TILE)), 17)
@@ -305,9 +349,9 @@ def bake(k, spec, v, p, n, old):
     ratio = ratio*np.array(spec['tone'])
 
     # Brows lie on the skin as shadowed hairs.
-    alpha = brows(spec, v)(x, y)*(forward > .1)*(y > 2)
-    thin = 1-.45*np.clip((spec['age']-55)/25, 0, 1)
-    ratio = ratio*(1-(alpha*.86*thin)[..., None])+np.array([.075, .085, .1])*(alpha*.86*thin)[..., None]
+    alpha = brows(spec, v, rng)(x, y)*smooth(forward, .02, .2)*(np.abs(x) < 58)*(y > -8)*(y < 48)
+    grey = .35*np.clip((spec['age']-55)/20, 0, 1)
+    ratio = ratio*(1-(alpha*.9)[..., None])+(np.array([.07, .072, .08])+grey*np.array([.6, .75, .95]))*(alpha*.9)[..., None]
 
     # Scalp under the hair
     line = hairline(spec, rng)
@@ -318,6 +362,9 @@ def bake(k, spec, v, p, n, old):
     ragged = gaussian_filter(rng.normal(size=(TILE, TILE)), (3., .8))
     height = height+.05*ragged/np.abs(ragged).max()
     hair = smooth(height, -.05, .06)*(1-smooth(onEar, .02, .3))*(1-plain)
+    # The photographs were taken of shaved heads. Keep a trace of the stubble.
+    under = smooth(hair, .3, .9)[..., None]
+    ratio = ratio*(1-under)+(.82+.18*np.clip(ratio@LUMA, .4, 1.4))[..., None]*under
     print(f"{k:2d} {spec['name']:14s} cheek", (ratio[face].mean(0)*TARGET).round(3), 'hair', hair[inside].mean().round(2))
     return np.concatenate([encode((ratio*TARGET).clip(0, 1)), (1-hair)[..., None]], 2), line
 
@@ -359,8 +406,7 @@ def scalp(q, ears):
 
 
 # --- Hair: the CC0 cards, fitted once and stretched over each skull in the game
-HAIR = [('crop', 'short01', 3), ('fringe', 'short02', 3), ('combed', 'short04', 3),
-        ('tousled', 'culturalibre_hair_02', 3), ('drawn', 'rehmanpolanski_hair_bun_brown', 6)]
+HAIR = [('crop', 'short01', 3), ('fringe', 'short02', 3), ('combed', 'short04', 3), ('tousled', 'culturalibre_hair_02', 3)]
 LOCK = 768
 
 
@@ -386,10 +432,6 @@ def hair(name, spec, v, body, sheet, slot):
     p = place(spec, (v[ref]*weight[..., None]).sum(1)+offset*unit, body)
     quads, uvq = a['faceVerts'].reshape(-1, 4).astype(int), a['faceUVs'].reshape(-1, 4).astype(int)
     uv = a['uvs'].reshape(-1, 2).astype(float)
-    if name.endswith('bun_brown'):  # the knot is ours, lower on the neck
-        middle = uv[uvq].mean(1)
-        keep = (middle[:, 1] > .27) & ((middle[:, 0] < .65) | (middle[:, 1] > .35))
-        quads, uvq = quads[keep], uvq[keep]
     area = np.linalg.norm(np.cross(p[quads[:, 1]]-p[quads[:, 0]], p[quads[:, 3]]-p[quads[:, 0]]), axis=1)
     whole = pieces(quads)
     size = np.bincount(whole, area, len(p))
@@ -487,7 +529,7 @@ def main(public):
     Image.fromarray(atlas).save(os.path.join(public, 'faces.webp'), quality=90, method=6, exact=True)
     units, scalps = np.array(units), np.array(scalps)
 
-    X, scale = 'expression/units/asian/', np.array([1.06, .965, .94])/ADULT
+    X, scale = 'expression/units/asian/', LARGE/ADULT
     fields = [
         eyes,
         field(X+'mouth-open')*.62+field(X+'mouth-parling')*.5,

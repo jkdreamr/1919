@@ -107,6 +107,34 @@ def skin(garment, name):
     return out/out.sum(1, keepdims=True)
 
 
+def relax(garment, rounds=40):
+    """The arms were sewn on out to the side. Bringing them down crumples the
+    cloth where the sleeve is set in, finer than the light meshes can follow."""
+    seam = np.zeros(garment.size, bool)
+    for s in garment.sheets:
+        if s.name in ('left', 'right'):
+            seam[garment.point[s.ids()[:, 0]]] = True
+    if not seam.any() or getattr(garment, 'relaxed', False):
+        return
+    garment.relaxed = True
+    a, b = garment.a[garment.rest < .02], garment.b[garment.rest < .02]
+    near = np.linalg.norm(garment.x-garment.x[seam][cKDTree(garment.x[seam]).query(garment.x)[1]], axis=1)
+    share = .55*(1-smooth(near, .008, .05))[:, None]
+    count = (np.bincount(a, minlength=garment.size)+np.bincount(b, minlength=garment.size))[:, None].clip(1)
+    was = garment.x.copy()
+    for _ in range(rounds):
+        s = np.zeros_like(was)
+        np.add.at(s, a, garment.x[b])
+        np.add.at(s, b, garment.x[a])
+        garment.x = garment.x*(1-share)+s/count*share
+    # Smoothing shrinks. Push back out of the arm and the chest.
+    body = garment.wearer.skin
+    n = normals(body, TRI)
+    _, k = cKDTree(body).query(garment.x)
+    out = ((garment.x-body[k])*n[k]).sum(1)
+    garment.x += n[k]*np.maximum(0, np.minimum(.006, .006-out))[:, None]*(share > .01)
+
+
 def four(w):
     """The four strongest joints, as bytes that add up to 255."""
     index = np.argsort(-w, 1)[:, :4]
@@ -235,7 +263,7 @@ class Surface:
     """Where the cloth is, for things that lie on it."""
     def __init__(self, garment, sheets):
         ids = np.concatenate([s.ids().ravel() for s in garment.sheets if s.name in sheets])
-        self.points = garment.points[ids]
+        self.points, self.welded = garment.points[ids], garment.point[ids]
         self.normals = normals(garment.points, garment.triangles(), garment.point)[ids]
         self.tree = cKDTree(self.points)
 
@@ -252,7 +280,7 @@ class Surface:
 
     def weights(self, p, table):
         _, k = self.tree.query(p, k=4)
-        return table[k].mean(1)
+        return table[self.welded[k]].mean(1)
 
 
 def curve(points, n):
@@ -386,7 +414,7 @@ def bare(mesh, wearer, sky, chest):
     n = normals(p, TRI)
     fore = BODY_W[:, [AT['foreL'], AT['foreR']]].sum(1) > .6
     down = np.minimum(np.linalg.norm(p-BIND['foreL'][:3, 3], axis=1), np.linalg.norm(p-BIND['foreR'][:3, 3], axis=1))
-    throat = (p[:, 1] > chest) & (p[:, 1] < .565) & (np.abs(p[:, 0]) < .115) & (p[:, 1]-.32*np.abs(p[:, 0]) < .53)
+    throat = (p[:, 1] > chest) & (p[:, 1] < .55) & (np.abs(p[:, 0]) < .115) & (p[:, 1]-.2*np.abs(p[:, 0]) < .51)
     wrist = fore & (down > .13) & (down < base.WRIST+.012)
     on = throat | wrist
     tri = TRI[on[TRI].all(1)]
@@ -487,6 +515,7 @@ def main(cache, public, only=None):
         if only and outfit not in only:
             continue
         below, above = sew(low, cache), sew(high, cache)
+        relax(above)
         above.measure['close'] = {'short': .3, 'smallshort': .3, 'smalljeogori': .28}.get(high, .265)
         wearer = above.wearer
         sky = Sky([(wearer.skin, TRI), (below.points, below.triangles(2)), (above.points, above.triangles(2))])

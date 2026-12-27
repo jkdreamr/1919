@@ -88,12 +88,15 @@ def compose(spec):
         if '|' in name:  # signed: folder/stem|negative|positive
             stem, low, high = name.split('|')
             name, amount = stem+(high if amount > 0 else low), abs(amount)
-        folder, leaf = name.split('/')
+        folder, leaf = name.rsplit('/', 1)
         if leaf.startswith('l-'):
             if side >= 0:
                 add(name, amount)
             if side <= 0:
                 add(folder+'/r-'+leaf[2:], amount)
+        elif '-left-' in leaf:
+            add(name, amount)
+            add(name.replace('-left-', '-right-'), amount)
         else:
             add(name, amount)
     return v
