@@ -35,6 +35,7 @@ import {RiverArt} from './riverArt.js'
 import {OxCamp} from './bivouacArt.js'
 import {NoodleArt} from './noodleArt.js'
 import {sets} from './sets.js'
+import {willowSets} from './willowArt.js'
 import {grave} from './ashesPlaces.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,shelter,woundedFirst} from './staging.js'
 
@@ -505,6 +506,7 @@ export class View {
     // The ice goes in after the snow has been laid, so that it stays bare.
     if(barricades==='river') this.sets=new RiverArt(this.scene,this.tex)
     if(barricades==='bivouac') this.sets=new OxCamp(this.scene,this.tex,this.field)
+    if(barricades==='settlement') this.sets=new SetArt(this.scene,this.tex,willowSets)
     if(barricades==='town') this.sets=new NoodleArt(this.scene,this.tex,this.field,this.art)
     this.art.snow=this.season?.snow
     this.relight()

@@ -423,18 +423,30 @@ function gone(ops){
   const girl=ops.who('child')
   Object.assign(girl,{hidden:true,path:null,still:null,x:places.hollow.x-1.4,d:places.hollow.d+1.6})
 }
-const strength={story:.62,resistance:1,veteran:1.2}
+const strength={story:.62,resistance:1.25,veteran:1.5}
+// Two garden walls and what's left of a house, twenty metres from the bank.
+// Each column makes for the ones on its own side.
+const west=[[-8.7,114.8],[-7,114.8],[-5.3,114.8]],east=[[5.6,117.8],[7.3,117.8],[9,117.8]],yard=[[10.5,121],[12.4,121]]
+const covers={road:[...west,...east],fields:[...yard,...east],mill:[...west,[-9.2,111.8],[-7.6,111.8]],last:[...east,...west,...yard]}
 function column(ops,unit,n,from,way,officer){
-  const count=Math.max(2,Math.round(n*(strength[ops.game.difficulty]??1)))
+  const {game}=ops
+  const count=Math.max(2,Math.round(n*(strength[game.difficulty]??1)))
   const wanted=Array.from({length:count},(_,i)=>point(from[0]+(i%3-1)*1.5,from[1]-Math.floor(i/3)*1.8))
-  const men=ops.section(unit,arrive(ops.game,wanted,{min:38}).map(({x,d})=>[x,d,0]),{officer:officer?0:undefined})
+  const men=ops.section(unit,arrive(game,wanted,{min:38}).map(({x,d})=>[x,d,0]),{officer:officer?0:undefined})
+  const taken=game.people.filter(a=>a.side<0 && a.hp>0 && !a.retreating && a.wallAt).map(a=>a.wallAt)
+  const free=covers[unit].filter(at=>!taken.includes(at))
+  // One in three goes to ground where it can see the river and fires. The
+  // others run for a wall, and stop for nothing until they're behind it.
   for(const [i,a] of men.entries()){
-    ops.send(a,way.map(([x,d])=>[x+(i%3-1)*1.7,d-Math.floor(i/3)*1.5]),3.5,{errand:'wary'})
+    const wall=i%3===1?null:free.shift()
+    const road=way.map(([x,d])=>[x+(i%3-1)*1.7,d-Math.floor(i/3)*1.5])
+    ops.send(a,wall?[...road.slice(0,-1),wall]:road,wall?4.3:3.5,{errand:wall?'bold':'wary'})
+    a.wallAt=wall
     a.cooldown=2.4+i*.3
     // Keep them near the ford. This is about the river, not about the hills.
-    a.rally=point(way.at(-1)[0],way.at(-1)[1])
+    a.rally=wall?point(...wall):point(way.at(-1)[0],way.at(-1)[1])
   }
-  ops.game.emit('signal',men[0])
+  game.emit('signal',men[0])
   return men
 }
 function waves(ops,dt){
@@ -442,21 +454,21 @@ function waves(ops,dt){
   const since=ops.elapsed('battle',facts.held?dt:0)
   const sent=facts.columns??={}
   const due=(id,ready)=>!sent[id] && ready && (sent[id]=1)
-  if(due('road',turns>0 && since>8 || since>30)){
-    column(ops,'road',8,[0,84],[[0,99],[.4,112]])
+  if(due('road',turns>0 && since>6 || since>22)){
+    column(ops,'road',9,[0,84],[[0,99],[.4,118.5]])
     ops.talk([S('길 쪽이다!','On the road!')],true)
   }
   const left=unit=>ops.standing(unit).length
-  if(due('fields',turns>1 && (ops.elapsed('t2',dt)>4))){
-    column(ops,'fields',7,[36,104],[[24,110],[15,119]])
+  if(due('fields',turns>1 && (ops.elapsed('t2',dt)>2))){
+    column(ops,'fields',8,[36,104],[[24,112],[7.2,120.5]])
     ops.talk([has(ops,'namil')?N('동쪽 밭! 돌아온다!','East field! They’re coming round!'):S('동쪽 밭이다!','The east field!')],true)
   }
-  if(due('mill',turns>2 && (ops.elapsed('t3',dt)>2))){
-    column(ops,'mill',7,[-34,104],[[-22,112],[-14.5,118]])
+  if(due('mill',turns>2 && (ops.elapsed('t3',dt)>1))){
+    column(ops,'mill',8,[-34,104],[[-22,114],[-7,120.5]])
     ops.talk([has(ops,'mansu')?M('방앗간 쪽! 내 수레 또 맞네!','By the mill! There goes my cart again!'):S('방앗간 쪽!','By the mill!')],true)
   }
-  if(due('last',turns>3 && ops.elapsed('t4',dt)>3)){
-    column(ops,'last',9,[1,82],[[-1,97],[0,110]],true)
+  if(due('last',turns>3 && ops.elapsed('t4',dt)>1.5)){
+    column(ops,'last',11,[1,82],[[-1,97],[0,117]],true)
     ops.talk([S('돌아보지 마라! 건너!','Don’t look round! Cross!')],true)
   }
   // A section that has lost most of its men doesn't come on again.
