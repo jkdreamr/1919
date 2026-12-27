@@ -69,7 +69,7 @@ export class Company {
     if(game.receivedAt!=null && game.clock-game.receivedAt<.81) return null
     if(game.pursuit || game.suspicion>.2) return null
     const child=this.playmate
-    const sister=!this.chase && game.follow && !game.race && game.stage>2 && this.within(t.sister,4) && t.sister
+    const sister=!this.chase && game.follow && !game.race && game.past('fence') && this.within(t.sister,4) && t.sister
     if(child && (!sister || distance(game.p,child)<distance(game.p,sister))){
       return {kind:'tag',person:child,label:'Tag the '+(this.round?'next child':'child')}
     }
@@ -77,7 +77,7 @@ export class Company {
   }
   get playmate(){
     const game=this.game
-    if(this.chase || game.carrying || game.stage<3 || game.stage>5) return
+    if(this.chase || game.carrying || !game.past('fence') || game.past('papers')) return
     const {kid0,kid1,kid2}=game.tags
     return [kid0,kid1,kid2].filter(a=>a!==this.caughtBy && this.within(a,1.65))
       .sort((a,b)=>distance(a,game.p)-distance(b,game.p))[0]
@@ -133,7 +133,7 @@ export class Company {
     this.touch={person,side,weight,until:this.game.clock+seconds}
   }
   get gathering(){
-    return this.game.stage || this.game.complete ? leaderSpot : this.game.chapter.steps[0]
+    return this.game.past('chant') || this.game.complete ? leaderSpot : this.game.chapter.steps[0]
   }
   sendLeader(){
     const {friend}=this.game.tags
@@ -214,7 +214,7 @@ export class Company {
     const target=this.gathering
     person.dest=person.routineCenter=point(target.x,target.d)
     person.speed=gap>1.5?1.5:2.7
-    if(game.stage===0 && game.canInteract && !game.complete && distance(person,target)<.7 && gap<2){
+    if(game.at('chant') && game.canInteract && !game.complete && distance(person,target)<.7 && gap<2){
       game.finish()
     }
   }
@@ -432,9 +432,9 @@ export class Company {
     guard3.yaw=bearing(guard3,friend)
   }
   get caller(){
-    const {index,stage,tags:t}=this.game
-    return index===0?[t.mother,t.sister,t.father,t.sister,t.shop,t.friend,t.sister][stage]:
-      stage<2?t.friend:null
+    const {index,objective,panic,tags:t}=this.game
+    if(index===0) return {meal:t.mother,walk:t.sister,fence:t.father,fields:t.sister,patrol:t.shop,papers:t.friend,gate:t.sister}[objective.event]
+    return panic===undefined?t.friend:null
   }
   // A long pause gets a glance and a wave. Repeat the invitation aloud
   // once, using the take that belongs to the scene.
@@ -459,10 +459,10 @@ export class Company {
     this.calls++
     this.beckon={person,until:game.clock+1.9}
     const line=this.calls===1 && {
-      '0,0':game.chapter.intro[0],
-      '0,2':game.objective.lines?.[0],
-      '1,0':game.chapter.intro[0]
-    }[game.index+','+game.stage]
+      '0,meal':game.chapter.intro[0],
+      '0,fence':game.objective.lines?.[0],
+      '1,chant':game.chapter.intro[0]
+    }[game.index+','+game.objective.event]
     if(!line) return
     game.walkAndTalk=true
     game.say([line])
