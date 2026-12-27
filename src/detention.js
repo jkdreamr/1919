@@ -377,7 +377,7 @@ const bucket={
       left.includes('cell3')?'Take the rice down to Min-jae':'Take the rice to the others','')
     else if(next) ops.aim(point(Math.sign(next.x)*2.6,next.d),left[0]==='cell3'?'Min-jae':'Next cell',
       left.includes('cell3')?'Take the rice down to Min-jae':'Take the rice to the others',(left.length===1?'One bowl':left.length+' bowls')+' left in the bucket')
-    else ops.aim(null,'','','')
+    else ops.aim(null,'','Go with the guard','')
     if(left[0]==='cell4' && facts.white===1 && game.queue.length<2) ops.aim(point(Math.sign(next.x)*2.6,next.d),'Next cell','Give the boy Min-jae’s white rice while the guard looks away',ops.eyed?'The guard is watching your hands':'He has looked away')
     return !left.length && play(ops,'back',dt,[.8,[G('一〇四八番。来い。取り調べだ。','One-oh-four-eight. Come. You’re going to be questioned.')]])
   }

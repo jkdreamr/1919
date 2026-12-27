@@ -262,7 +262,7 @@ const cells={
     if(!facts.keys) ops.aim(p.d<37.5?point(0,38.4):p.x>1.2?out:keyHook,p.x>1.2?'Bolted door':'Keys','Get the keys to Min-jae’s cell',
       p.d<37?'Lit guardroom on the left · Dark wash-house on the right':'The keys hang on the guardroom wall · The wash-house is unwatched')
     else if(!facts.tried) ops.aim(his,'Min-jae’s cell','Open Min-jae’s cell',ops.tension?'They have seen you':'')
-    else if(facts.cue?.his<5) ops.aim(null,'','','')
+    else if(facts.cue?.his<5) ops.aim(null,'','Open Min-jae’s cell','')
     else{
       const next=waiting.length && (p.d<38 || !freed(ops).some(id=>id!=='cell6'))?nearest(ops,waiting):null
       ops.aim(next??out,next?'Locked cell':'Yard',

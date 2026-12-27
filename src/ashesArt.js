@@ -92,7 +92,7 @@ export const home=[
   // Mi-ja's counter.
   {id:'soup',look:'glaze',parts:[...dish(1.05),[0,.078,0,.128,.004,.128,0xa37b45,0,0,0,14],[.02,.081,.01,.03,.004,.05,0x5d6b3a,.6]],
     at:game=>facts(game).soup?null:{...counter.bowl,x:3.02,y:.83}},
-  {id:'ledger',far:14,level:game=>(facts(game).signed??0)+4*(facts(game).mine??0),at:game=>before(game,'schoolyard')?{x:3.02,d:36.45,y:.842,yaw:1.5}:null,
+  {id:'ledger',far:14,level:game=>facts(game).signed??0,at:game=>before(game,'schoolyard')?{x:3.02,d:36.45,y:.842,yaw:1.5}:null,
     page:{px:384,w:.34,l:.42,draw(c,w,h,level){
       sheet(c,w,h)
       c.strokeStyle='#8d5f45'
@@ -117,15 +117,7 @@ export const home=[
         }
         c.stroke()
       }
-      write(c,[...'박민재'].slice(0,level%4).join(''),w*.36,h*.13,h*.15,{rng:random(4),down:true})
-      c.strokeStyle='#3a2f2a'
-      write(c,[...'미자'].slice(0,Math.ceil(Math.floor(level/4)*2/3)).join(''),w*.19,h*.5,h*.155,{rng:random(9),down:true,weight:.12})
-    }}},
-  // Copied by somebody who couldn't read it, one stroke at a time.
-  {id:'scrap',far:12,at:game=>facts(game).scrap && before(game,'schoolyard')?{x:2.94,d:36.12,y:.846,yaw:1.72}:null,
-    page:{w:.16,l:.27,draw(c,w,h){
-      sheet(c,w,h,'#cbb98f')
-      column(c,'韓俊瑞',w/2,h*.21,h*.27,'#2a211d',4)
+      write(c,[...'박민재'].slice(0,level).join(''),w*.36,h*.13,h*.15,{rng:random(4),down:true})
     }}},
   {id:'socks',parts:[...sock(-.055,.1),...sock(.055,-.12)],at:game=>facts(game).sewn && !facts(game).took && before(game,'schoolyard')?{x:2.98,d:35.12,y:.842,yaw:1.4}:null,far:16},
 

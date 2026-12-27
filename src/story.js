@@ -139,19 +139,19 @@ export const chapters=[
   },
   {
     name:'Ashes',part:'Chapter III',date:'Spring 1919  ·  Home',
-    stakes:'Soldiers are burning villages that joined the marches. Find your family.',
+    stakes:'You escaped from prison. Min-jae did not. Soldiers are burning the villages that marched, and you are going home to your mother and Eun-ji.',
     context:'In April 1919 Japanese troops killed residents at Jeam-ri and burned buildings. Jun-seo’s village is fictional.',
     start:[0,61,Math.PI,-.04],intro:[],
     // Built and spoken in src/ashes.js.
     steps:[
-      live('Go home to Eun-ji','doorstep'),
-      live('Go home to Eun-ji','shop'),
-      live('See why the children won’t go home','notice'),
-      live('See why the children won’t go home','schoolyard'),
-      live('Go home to Eun-ji','untie'),
-      live('Go home to Eun-ji','home'),
-      live('Put their things in the ground','burial'),
-      live('Get out of the village','called')
+      live('Go home to your family','doorstep'),
+      live('Go home to your family','shop'),
+      live('Tell the children Eun-ji isn’t coming','notice'),
+      live('Tell the children Eun-ji isn’t coming','schoolyard'),
+      live('Go home','untie'),
+      live('Go home','home'),
+      live('Bury what is left of theirs','burial'),
+      live('Don’t answer when they call your name','called')
     ]
   },
   {
