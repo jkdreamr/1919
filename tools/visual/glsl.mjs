@@ -3,7 +3,7 @@
 // glslangValidator (package glslang-tools) compiles and links them.
 //   node tools/visual/glsl.mjs <empty folder> [chapters 0,1,2…] [qualities 0,1,2,3]
 import {execFileSync} from 'node:child_process'
-import {mkdirSync,writeFileSync} from 'node:fs'
+import {mkdirSync,statSync,writeFileSync} from 'node:fs'
 const [,,out,chapters='0,1,2,3,4,5,6',qualities='0,1,2,3']=process.argv
 mkdirSync(out,{recursive:true})
 
@@ -12,7 +12,8 @@ const ink=()=>new Proxy({measureText:()=>({width:9}),getImageData:(x,y,w,h)=>({d
   createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4),width:w,height:h}),
   createLinearGradient:()=>({addColorStop:noop}),createRadialGradient:()=>({addColorStop:noop})},
 {get:(o,k)=>k in o?o[k]:noop,set:(o,k,v)=>(o[k]=v,true)})
-const element=()=>({style:{},width:300,height:150,complete:false,addEventListener:noop,removeEventListener:noop,setAttribute:noop,getContext:ink,toDataURL:()=>''})
+const wanted=new Set()
+const element=()=>({set src(url){wanted.add(url)},style:{},width:300,height:150,complete:false,addEventListener:noop,removeEventListener:noop,setAttribute:noop,getContext:ink,toDataURL:()=>''})
 class ImageData{constructor(a,b,c){Object.assign(this,typeof a==='number'?{width:a,height:b,data:new Uint8ClampedArray(a*b*4)}:{data:a,width:b,height:c})}}
 Object.assign(globalThis,{ImageData,devicePixelRatio:1,innerWidth:640,innerHeight:360,window:globalThis,self:globalThis,
   document:{createElement:element,createElementNS:element,fonts:{load:()=>Promise.resolve(),ready:Promise.resolve()},addEventListener:noop},
@@ -50,6 +51,7 @@ const seen=new Set()
 let bad=0
 for(const quality of qualities.split(',').map(Number)) for(const index of chapters.split(',').map(Number)){
   const programs=[],gl=context(programs)
+  wanted.clear()
   const canvas=Object.assign(element(),{getContext:()=>gl,width:640,height:360,clientWidth:640,clientHeight:360})
   const view=new View(canvas,{quality:Math.min(2,quality),ultra:quality===3,scale:1,fov:65,still:false,reduced:false})
   let crash=''
@@ -81,6 +83,9 @@ for(const quality of qualities.split(',').map(Number)) for(const index of chapte
     most=Math.max(most,live.length)
     if(live.length>16){bad++;console.log(files[1]+' names '+live.length+' textures: '+live.join(' '))}
   }
-  console.log(`quality ${quality} chapter ${index}: ${checked} new programs, at most ${most} textures ${crash}`)
+  let bytes=0
+  for(const url of wanted) try{bytes+=statSync('public'+url).size}catch{}
+  console.log(`quality ${quality} chapter ${index}: ${checked} new programs, at most ${most} textures, ${wanted.size} pictures of ${(bytes/1048576).toFixed(1)} MB ${crash}`)
+  if(process.env.LIST) console.log([...wanted].map(url=>{try{return [Math.round(statSync('public'+url).size/1024),url]}catch{return [0,url]}}).sort((a,b)=>b[0]-a[0]).map(v=>v.join(' ')).join('\n'))
 }
 process.exit(bad?1:0)

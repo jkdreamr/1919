@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {tileRows} from './roofs.js'
+import {thatchEdges,tileRows} from './roofs.js'
 import {groundMaterial} from './ground.js'
 import {barkMaterial,chamfered,clayMaterial,stoneMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial,pebbleMaterial,onggiMaterial,basketMaterial} from './surfaces.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -998,7 +998,7 @@ export function textureSet(){
   scatter.wrapS=scatter.wrapT=T.RepeatWrapping
   scatter.anisotropy=4
   // Original procedural WebPs made for 1919, paired with OpenGL normals.
-  const textures={grain,dirt,glow,cloud,flag,stain,splinter,skin,scatter,brick:surface('kiln_brick'),foundation:surface('fieldstone'),
+  const textures={grain,dirt,glow,cloud,flag,stain,splinter,skin,scatter,
     rememberedSlate:canvas(640,280,ctx=>paintSlate(ctx,strokes.length,true)),
     herbs:canvas(512,512,ctx=>{
       const names=['甘草','當歸','川芎','白朮','桂皮','人蔘','黃芪','葛根',
@@ -1012,18 +1012,20 @@ export function textureSet(){
       ctx.fillStyle='#392414'
       names.forEach((text,i)=>ctx.fillText([...text].reverse().join(''),64+i%4*128,48+Math.floor(i/4)*64))
     }),
-    slate:loader.load('/surfaces/slate.webp'),fish:surface('pollock'),mat:surface('sedge'),ink:loader.load('/surfaces/ink.webp'),
-    broth:surface('jjigae'),rice:surface('barley'),quilt:surface('nubi'),porcelain:surface('baekja'),
-    giwa:surface('giwa'),straw:surface('rice_straw'),paint:dancheong(),
-    paper:paperWindow(),weathering:weathering(),linen:surface('rough_linen'),cliff:surface('rock_face_03'),crag:surface('crag'),
-    timber:surface('rough_wood'),bark:surface('pine_bark'),plaster:surface('clay_plaster'),
-    pineWood:surface('pine'),zelkova:surface('zelkova_bark')}
-  // Each chapter sends only for the ground it stands on.
+    slate:loader.load('/surfaces/slate.webp'),ink:loader.load('/surfaces/ink.webp'),
+    paint:dancheong(),paper:paperWindow(),weathering:weathering()}
+  // Each chapter sends only for what stands in it. A scan joins the list of
+  // textures when something first asks for it.
+  const scans={brick:'kiln_brick',foundation:'fieldstone',fish:'pollock',mat:'sedge',broth:'jjigae',rice:'barley',quilt:'nubi',
+    porcelain:'baekja',giwa:'giwa',straw:'rice_straw',linen:'rough_linen',cliff:'rock_face_03',crag:'crag',timber:'rough_wood',
+    bark:'pine_bark',plaster:'clay_plaster',pineWood:'pine',zelkova:'zelkova_bark'}
   for(const name of ['charcoal','ground_loam','ground_packed','ground_stones','ground_turf','ground_burnt','ground_mud','ground_snow',
-    'spray_leaf','spray_pine','spray_blossom','spray_bare','meadow']){
-    let map
-    Object.defineProperty(textures,name,{get:()=>map??=surface(name)})
-  }
+    'spray_leaf','spray_pine','spray_blossom','spray_bare','meadow']) scans[name]=name
+  for(const [name,file] of Object.entries(scans)) Object.defineProperty(textures,name,{configurable:true,get(){
+    const value=surface(file)
+    Object.defineProperty(textures,name,{value,enumerable:true,writable:true})
+    return value
+  }})
   // Linear masks: chipped earth over laths, smoke and tears, checked charcoal.
   const firewear=loader.load('/surfaces/firewear.webp')
   firewear.wrapS=firewear.wrapT=T.RepeatWrapping
@@ -1683,13 +1685,15 @@ export class Art {
     }
     const bowl=new T.MeshPhongMaterial({map:this.tex.grain,specular:0x9d9283,shininess:29})
     const brass=new T.MeshPhongMaterial({map:this.tex.grain,specular:0xf9d89e,shininess:38})
+    // Ask for a scan only if something in this chapter wears it.
+    const scan=(name,...types)=>Object.values(this.batches).some(({groups})=>types.some(type=>groups[type]))?this.tex[name]:this.tex.grain
     const ware=(map,shine,specular)=>new T.MeshPhongMaterial({
-      map,normalMap:map.userData.relief,specular,shininess:shine
+      map,normalMap:map.userData.relief??null,specular,shininess:shine
     })
-    const porcelain=ware(this.tex.porcelain,39,0x827f74)
-    const rice=ware(this.tex.rice,24,0x514938)
+    const porcelain=ware(scan('porcelain','porcelain','bottle'),39,0x827f74)
+    const rice=ware(scan('rice','rice'),24,0x514938)
     rice.normalScale.setScalar(1.35)
-    const broth=ware(this.tex.broth,38,0xe1bb8a)
+    const broth=ware(scan('broth','broth'),38,0xe1bb8a)
     broth.normalScale.setScalar(1.28)
     // Occlusion around the inside wall and warmer, translucent chilli oil.
     broth.onBeforeCompile=shader=>{
@@ -1699,11 +1703,11 @@ export class Art {
         diffuseColor.rgb*=vec3(.83,.58,.45)*(1.-.54*rim);
       `)
     }
-    const kimchi=ware(this.tex.broth,23,0x9f6246)
+    const kimchi=ware(scan('broth','kimchi'),23,0x9f6246)
     kimchi.vertexColors=true
     kimchi.side=T.DoubleSide
-    const fish=ware(this.tex.fish,13,0x302e27)
-    const woven=ware(this.tex.mat,6,0x151109)
+    const fish=ware(scan('fish','fish'),13,0x302e27)
+    const woven=ware(scan('mat','mat'),6,0x151109)
     woven.side=T.DoubleSide
     this.tex.ink.colorSpace=this.tex.slate.colorSpace=T.SRGBColorSpace
     const slate=new T.MeshLambertMaterial({map:this.index===3?this.tex.rememberedSlate:this.tex.slate})
@@ -1717,7 +1721,7 @@ export class Art {
         vMapUv=(vec2(row,col)+.02+.96*uv)/vec2(4.,8.);
       `)
     }
-    const quilt=ware(this.tex.quilt,9,0x1b1511)
+    const quilt=ware(scan('quilt','quilt'),9,0x1b1511)
     const finish={
       quality:this.quality,index:this.index,tex:this.tex,charred,
       wetness:this.wetness,evening:this.evening,rain:this.scene.userData.rainCover
@@ -1749,7 +1753,7 @@ export class Art {
       const values=new Float32Array(stone.attributes.position.count).fill(1.44)
       stone.setAttribute('exposure',new T.BufferAttribute(values,1))
     }
-    const granite=new T.MeshPhongMaterial({map:this.tex.cliff,specular:0x6a6a6a,shininess:19})
+    const granite=new T.MeshPhongMaterial({map:scan('cliff','granite','cobble','coverGranite'),specular:0x6a6a6a,shininess:19})
     if(this.index>=4){
       // Linear data. Green carries cavity shading, red and blue the two
       // slopes of the same fracture field. Reuse it across mountain scenes.
@@ -1761,8 +1765,10 @@ export class Art {
       shader.uniforms.weathering={value:this.tex.weathering}
       shader.uniforms.lichen={value:this.tex.ground_turf}
       shader.uniforms.fracture={value:this.tex.fracture}
-      shader.uniforms.crag={value:this.tex.crag}
-      shader.uniforms.cragNormal={value:this.tex.crag.userData.relief}
+      if(this.index>=4){
+        shader.uniforms.crag={value:this.tex.crag}
+        shader.uniforms.cragNormal={value:this.tex.crag.userData.relief}
+      }
       shader.uniforms.wetness=this.wetness
       shader.vertexShader=`
         varying vec3 cliffPoint;
@@ -1883,9 +1889,10 @@ export class Art {
     }
     const wear=this.index<2?this.tex.weathering:null
     const coverTiles=this.quality>1?tileMaterial(finish,true):null
+    const looseStraw=this.quality>1?thatchMaterial(finish,true):null
     const tile=tileMaterial(finish),thatch=thatchMaterial(finish)
     const foundation=stoneMaterial(finish,this.tex.foundation,{scale:'.42',mean:'.47,.442,.394',bump:1.35})
-    const brick=stoneMaterial(finish,this.tex.brick,{scale:'.52',mean:'.439,.206,.154',mortar:1,bump:1})
+    const brick=stoneMaterial(finish,scan('brick','brick'),{scale:'.52',mean:'.439,.206,.154',mortar:1,bump:1})
     const pottery=onggiMaterial(finish)
     const basket=basketMaterial(finish)
     const fruit=new T.MeshPhongMaterial({map:this.tex.grain,specular:0x262014,shininess:12})
@@ -1994,8 +2001,8 @@ export class Art {
         const shelter=name==='campCanvas'?'tent':name==='coverGranite'?'granite':name
         this.scene.userData.rainCover?.add(shelter,mesh,x,d)
         if(distant[name]) lod.push({mesh,near:near[name],far:distant[name]})
-        if(name==='tile'&&this.quality>1){
-          const rows=new T.Mesh(tileRows(items),coverTiles)
+        if((name==='tile'||name==='thatch')&&this.quality>1){
+          const rows=new T.Mesh(...(name==='tile'?[tileRows(items),coverTiles]:[thatchEdges(items),looseStraw]))
           rows.receiveShadow=true
           group.add(rows)
           lod.push({mesh:rows,near:rows.geometry})

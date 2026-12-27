@@ -94,7 +94,7 @@ def wood():
     save('pine',m,86,88,.5)
 def split():
     # Weather cracks, knots and silvered fibre for anything that stands outdoors.
-    m=scan('rough_wood',(1024,1024));m['d']=level(flatten(m['d'],170,.6),(.56,.545,.52),1,1.1);save('rough_wood',m,84,86,.6)
+    m=scan('rough_wood',(1024,1024));m['d']=level(flatten(m['d'],170,.6),(.56,.545,.52),1,1.1);save('rough_wood',m,74,78,.6)
 def clay():
     # Hwangto. A broken lime-washed clay wall for the large flakes and stains,
     # with chopped rice straw worked into it.
@@ -102,18 +102,18 @@ def clay():
     m['d']=flatten(m['d'],130,.35)*(c['d']/c['d'].mean((0,1)))**.6
     m['nx']+=c['nx']*.8;m['ny']+=c['ny']*.8
     m['d']=level(m['d'],(.6,.575,.53),.75,1.05)
-    save('clay_plaster',straw(m,1500,26,1.5,1.05,7),84,86,.7)
+    save('clay_plaster',straw(m,1500,26,1.5,1.05,7),74,78,.7)
 def thatch():
-    m=scan('ThatchedRoof001A',(1024,1024));m['d']=level(flatten(m['d'],120,.5),(.5,.445,.345),1.5,1.35);save('rice_straw',m,84,86,.7)
+    m=scan('ThatchedRoof001A',(1024,1024));m['d']=level(flatten(m['d'],120,.5),(.5,.445,.345),1.5,1.35);save('rice_straw',m,74,78,.7)
 def stone():
     # Fieldstones bedded in clay, laid as they came from the hillside.
-    m=scan('byzantine_stone_wall',(1024,1024));m['d']=level(flatten(m['d'],200,.5),(.5,.47,.42),1.15,1.1);save('fieldstone',m,84,86,.8)
+    m=scan('byzantine_stone_wall',(1024,1024));m['d']=level(flatten(m['d'],200,.5),(.5,.47,.42),1.15,1.1);save('fieldstone',m,74,78,.8)
 def tile():
     # Reduction-fired clay with lichen for the roofs. The tiles themselves are geometry.
-    m=scan('mossy_rock',(1024,1024));m['d']=level(flatten(m['d'],90,.7),(.5,.51,.52),.62,.9);m['nx']*=.6;m['ny']*=.6;save('giwa',m,82,82,.5)
+    m=scan('mossy_rock',(1024,1024));m['d']=level(flatten(m['d'],90,.7),(.5,.51,.52),.62,.9);m['nx']*=.6;m['ny']*=.6;save('giwa',m,74,82,.5)
 def bark():
-    m=scan('pine_bark',(1024,1024));m['d']=level(flatten(m['d'],160,.5),(.5,.46,.42),1.2,1.1);save('pine_bark',m,84,86,.8)
-    m=scan('japanese_zelkova_bark',(1024,1024));m['d']=level(flatten(m['d'],160,.5),(.52,.49,.45),.9,1.1);save('zelkova_bark',m,82,84,.7)
+    m=scan('pine_bark',(1024,1024));m['d']=level(flatten(m['d'],160,.5),(.5,.46,.42),1.2,1.1);save('pine_bark',m,74,78,.8)
+    m=scan('japanese_zelkova_bark',(1024,1024));m['d']=level(flatten(m['d'],160,.5),(.52,.49,.45),.9,1.1);save('zelkova_bark',m,74,78,.7)
 def charcoal():
     # Burnt timber checks into blocks across the grain. No scan has it, so the
     # cracks are grown from jittered cells. Red is tone, green is cavity.
@@ -149,7 +149,7 @@ def ground():
         m=scan(src,(1024,1024));m['d']=level(flatten(m['d'],sigma,flat),mean,hue)
         h=m['h']-blur(m['h'],150);m['r']=np.clip(.5+h/(h.std()*5),0,1)
         m['nx']*=bump;m['ny']*=bump
-        save('ground_'+name,m,80,74,.12 if name=='snow' else .75)
+        save('ground_'+name,m,74,70,.12 if name=='snow' else .75)
 def hanji():
     # Mulberry paper: long unbeaten fibres in a cloudy sheet. Red is the tone
     # of the face, green the light let through, blue the height for wrinkles.

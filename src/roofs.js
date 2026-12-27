@@ -105,6 +105,93 @@ export function tileRows(items){
     }
     crest(top,1.15)
   }
+  return shell({position,normal,roof,across,color,index})
+}
+
+// The straw itself: butts hanging unevenly over the eaves, a plaited cover
+// along the ridge, and stalks the wind has pulled out of the courses.
+export function thatchEdges(items){
+  const position=[],normal=[],roof=[],across=[],color=[],index=[]
+  const c=new T.Color(),P=new T.Vector3(),Q=new T.Vector3(),n=new T.Vector3(),side=new T.Vector3(),out=new T.Vector3(),up=new T.Vector3()
+  for(const [matrix,tint] of items){
+    const e=matrix.elements,spanX=Math.hypot(e[0],e[1],e[2]),spanZ=Math.hypot(e[8],e[9],e[10])
+    const rng=random(Math.round(e[12]*83+e[14]*47)|0)
+    c.set(tint)
+    const add=(p,nx,ny,nz,a,b,shade)=>{
+      position.push(p.x,p.y,p.z);normal.push(nx,ny,nz);roof.push(a,b,e[12],e[14]);across.push(shade);color.push(c.r,c.g,c.b)
+      return position.length/3-1
+    }
+    // A tuft tapers from a hand's width to a few loose ends.
+    const tuft=(root,tip,width,a,b,shade)=>{
+      const w=side.clone().multiplyScalar(width),t=side.clone().multiplyScalar(width*(.12+.3*rng()))
+      n.copy(out).multiplyScalar(.7).addScaledVector(up,.7)
+      const lean=(rng()-.5)*.7
+      const A=add(root.clone().sub(w),n.x-side.x*.4+side.x*lean,n.y,n.z-side.z*.4+side.z*lean,a-width,b,shade)
+      const B=add(root.clone().add(w),n.x+side.x*.4+side.x*lean,n.y,n.z+side.z*.4+side.z*lean,a+width,b,shade)
+      const C=add(tip.clone().sub(t),n.x+side.x*lean,n.y*.4,n.z+side.z*lean,a-width*.4,b-.2,shade*.62)
+      const D=add(tip.clone().add(t),n.x+side.x*lean,n.y*.4,n.z+side.z*lean,a+width*.4,b-.2,shade*.62)
+      index.push(A,B,C,C,B,D)
+    }
+    for(let face=0;face<4;face++){
+      const even=face%2===0,sign=face<2?1:-1,span=even?spanX:spanZ
+      const at=(u,t,drop,target,push=0)=>{
+        const shrink=1-Math.cos(t*Math.PI/2),x=.5-.295*shrink+push/spanX,z=.5-.5*shrink+push/spanZ
+        const y=.056*u**4*(1-t)+Math.sin(t*Math.PI/2)-drop
+        return target.set(sign*x*(even?u:1),y,sign*z*(even?1:-u)).applyMatrix4(matrix)
+      }
+      side.set(even?sign:0,0,even?0:-sign).transformDirection(matrix)
+      const away=new T.Vector3(even?0:sign,0,even?sign:0).transformDirection(matrix)
+      out.copy(away);up.set(0,1,0)
+      const high=Math.hypot(e[4],e[5],e[6])
+      // Three layers, the lowest cut back furthest under the last.
+      for(let layer=0;layer<3;layer++){
+        const count=Math.floor(span*(13-layer*2))
+        for(let k=0;k<count;k++){
+          const u=((k+rng())/count*2-1)*.995,width=.028+.034*rng(),length=.07+.13*rng()**2+.03*layer
+          at(u,.02,.02+layer*.055/high,P,.012-layer*.02)
+          Q.copy(P).addScaledVector(out,length*(.62-.25*layer)).addScaledVector(side,(rng()-.5)*.07)
+          Q.y-=length*(.62+.4*rng())
+          tuft(P.clone(),Q.clone(),width,u*span*.5,layer*.31+rng()*.2,[1.05,.72,.45][layer]*(.8+.35*rng()))
+        }
+      }
+      // Stalks lifted along the courses.
+      const stray=Math.floor(span*8)
+      for(let k=0;k<stray;k++){
+        const t=.06+.8*rng(),u=(rng()*2-1)*.94
+        at(u,t,0,P);at(u,Math.max(0,t-.05),0,Q)
+        out.copy(Q).sub(P).normalize()
+        const l=.07+.13*rng()
+        up.crossVectors(side,out);if(up.y<0) up.negate()
+        Q.copy(P).addScaledVector(out,l).addScaledVector(up,.012+.05*rng()).addScaledVector(side,(rng()-.5)*.1)
+        tuft(P.clone().addScaledVector(up,-.006),Q.clone(),.004+.005*rng(),u*span*.5,t*4,1.15)
+      }
+    }
+    // Yongmareum: two plaits of straw meeting over the ridge, tied every foot.
+    const a=new T.Vector3(-.222,1.004,0).applyMatrix4(matrix),b=new T.Vector3(.222,1.004,0).applyMatrix4(matrix)
+    const length=a.distanceTo(b),steps=Math.max(6,Math.round(length/.085))
+    out.copy(b).sub(a).normalize()
+    side.set(out.z,0,-out.x).normalize()
+    const first=position.length/3,ring=11
+    for(let j=0;j<=steps;j++){
+      const t=j/steps,end=Math.min(1,Math.min(t,1-t)*12)
+      P.lerpVectors(a,b,t)
+      for(let i=0;i<ring;i++){
+        const v=i/(ring-1)*2-1,angle=v*1.45,flat=Math.abs(v)
+        // The plait runs in chevrons, thick in the middle of each strand.
+        const strand=.5+.5*Math.sin((j*.085/.17+flat*.9)*6.283)
+        const r=(.17+.035*strand)*(.55+.45*end)
+        Q.copy(P).addScaledVector(side,Math.sin(angle)*r*1.5)
+        Q.y+=Math.cos(angle)*r*.8-.05-flat*.07
+        const q=add(Q,side.x*Math.sin(angle)+out.x*(strand-.5)*.7,Math.cos(angle)+.15,side.z*Math.sin(angle)+out.z*(strand-.5)*.7,t*length+v*.25,5+flat*.3+t*length*.4,.62+.5*strand)
+        if(i&&j) index.push(q-ring-1,q-1,q-ring,q-ring,q-1,q)
+      }
+    }
+    for(const j of [0,steps]) for(let i=1;i<ring-1;i++) index.push(first+j*ring,first+j*ring+i,first+j*ring+i+1)
+  }
+  return shell({position,normal,roof,across,color,index})
+}
+
+function shell({position,normal,roof,across,color,index}){
   // Faces are built from four mirrored slopes. Turn each the way its normals look.
   for(let i=0;i<index.length;i+=3){
     const [a,b,d]=[index[i]*3,index[i+1]*3,index[i+2]*3]

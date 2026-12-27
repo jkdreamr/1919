@@ -69,11 +69,11 @@ def bleed(im,fill):
         bw=b[...,3:]/255*.02;rgb+=b[...,:3]*bw*(b[...,3:]>0);ww+=bw
     out=np.where(ww>1e-4,rgb/np.maximum(ww,1e-4),fill)
     return Image.fromarray(np.concatenate([np.where(al>.5,a[...,:3],np.clip(out,0,255)),a[...,3:]],2).astype(np.uint8),'RGBA')
-def save(name,cells,q=82):
+def save(name,cells,q=74):
     atlas=Image.new('RGBA',(CELL*2,CELL*2));shapes=Image.new('RGBA',(CELL*2,CELL*2),(128,128,128,0))
     for i,(c,s) in enumerate(cells):
         at=(i%2*CELL,i//2*CELL);atlas.paste(c,at);shapes.paste(s,at)
-    atlas=bleed(atlas,(90,90,60));atlas.save(OUT+name+'.webp',quality=q,alpha_quality=90,method=6,exact=True)
+    atlas=bleed(atlas,(90,90,60));atlas.save(OUT+name+'.webp',quality=q,alpha_quality=40,method=6,exact=True)
     s=bleed(shapes,(128,128,128)).convert('RGB').resize((CELL,CELL),Image.LANCZOS);s.save(OUT+name+'_normal.webp',quality=80,method=6)
     print(name,os.path.getsize(OUT+name+'.webp')//1024,'+',os.path.getsize(OUT+name+'_normal.webp')//1024,'KB, covered',round(float((np.asarray(atlas)[...,3]>110).mean()),3))
 
@@ -235,6 +235,6 @@ def grass():
         if sp.items:
             a,b=sp.paint();c.alpha_composite(a);h.alpha_composite(b)
         cells.append((c,h))
-    save('meadow',cells,76)
+    save('meadow',cells,74)
 jobs=dict(grass=grass,leaf=leaves,blossom=blossom,pine=pine,bare=bare)
 for n in sys.argv[2:] or jobs: jobs[n]()

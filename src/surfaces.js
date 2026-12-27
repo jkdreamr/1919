@@ -167,7 +167,14 @@ export function timberMaterial({quality,index,tex,wetness,rain,charred}){
       grainAt=vec4(dot(bench,across),dot(bench,along),dot(extent,across),dot(extent,along));
       beam=vec3(step(.5,end),fract(dot(instanceMatrix[3].xyz,vec3(.972,5.13,.357))+dot(facing,vec3(.21,.43,.77))),dot(spans,vec3(1.))-dot(spans,axis));
     `,
-    begin:'transformed+=trimmed/spans;',
+    begin:`
+      // Nothing was sawn by machine: each end sits a little off the line.
+      float farEnd=step(0.,dot(position,axis));
+      float own=fract(dot(instanceMatrix[3].xyz,vec3(.972,5.13,.357)));
+      vec3 off=fract(sin(vec3(1.7,3.1,5.9)*(own*31.+farEnd*7.3))*437.5)-.5;
+      float slack=min(.013,.13*min(spans.x,min(spans.y,spans.z)));
+      transformed+=(trimmed+off*2.*slack*(vec3(1.)-axis))/spans;
+    `,
     surface:`
       vec3 place=worldAt();
       float inside=${indoors(index)};
@@ -502,16 +509,16 @@ export function tileMaterial({quality,index,tex,wetness},rows=false){
 }
 
 // Rice straw laid in courses each winter over the old roof and roped down.
-export function thatchMaterial({quality,index,tex,wetness}){
+export function thatchMaterial({quality,index,tex,wetness},rows=false){
   return physical(quality,{
-    key:'thatch'+index,at:'roofAt.xy',look:{side:T.DoubleSide},
+    key:'thatch'+index+rows,at:'roofAt.xy',look:{side:T.DoubleSide,vertexColors:rows},defines:rows?{ROWS:1}:{},
     uniforms:{straw:{value:tex.straw},strawShape:{value:tex.straw.userData.relief},weathering:{value:tex.weathering},wetness},
     head:`
       varying vec4 roofAt;
       varying float roofEdge;
-      /*vertex*/attribute float endSlope;/*end*/
+      ${rows?'varying float turned;\n/*vertex*/attribute vec4 roof;attribute float lie;/*end*/':'/*vertex*/attribute float endSlope;/*end*/'}
     `,
-    vertex:roofUv,
+    vertex:rows?'roofAt=roof;roofEdge=1.;turned=lie;':roofUv,
     surface:`
       vec2 at=roofAt.xy,world=at+roofAt.zw;
       float near=length(vViewPosition);
@@ -544,18 +551,27 @@ export function thatchMaterial({quality,index,tex,wetness}){
       slope.y+=.55*butt-.3*shade;
       slope.x+=(lump.r-.5)*.8;
       cavity=(1.-.5*shade)*(.5+.5*smoothstep(.2,.9,tone.g));
+      #ifdef ROWS
+        thatch=mix(old,fresh,.35+.4*lump.g)*(.6+.6*cloud.b)*turned;
+        slope*=.6;cavity=min(1.,turned);
+      #endif
       // Rope net, pegged under the eaves against the wind.
       vec2 net=vec2(at.x+.06*lump.g,at.y+.09*lump.r)/vec2(.62,.7);
       vec2 cell=(abs(fract(net)-.5)-.5)*vec2(.62,.7);
       vec2 rope=1.-smoothstep(vec2(.009),vec2(.013)+fwidth(net)*.4,abs(cell));
       float cord=max(rope.x,rope.y);
+      #ifdef ROWS
+        cord=0.;
+      #endif
       if(cord>0.){
         float lay=rope.x>rope.y?at.y+cell.x*1.6:at.x+cell.y*1.6;
         thatch=mix(thatch,light*vec3(1.25,1.02,.62)*(.62+.5*abs(sin(lay*150.))),cord*.92);
         slope=mix(slope,cell.x*cell.x<cell.y*cell.y?vec2(cell.x*90.,0.):vec2(0.,cell.y*90.),cord);
       }
       vec2 pressed=1.-smoothstep(.012,.06,abs(cell));
-      thatch*=1.-.32*max(pressed.x,pressed.y)*(1.-cord);
+      #ifndef ROWS
+        thatch*=1.-.32*max(pressed.x,pressed.y)*(1.-cord);
+      #endif
       diffuseColor.rgb=thatch*mix(tone,vec3(1.),cord*.7);
       float fringe=1.-smoothstep(-.046,.03,roofEdge+.034*cloud.g);
       diffuseColor.rgb*=mix(vec3(1.),vec3(.5,.44,.38),fringe);
@@ -693,12 +709,12 @@ export function foliageMaterial({quality,map,later,wind,daylight,spring,wetness,
 export function pebbleMaterial({quality,index,tex,wetness}){
   return physical(quality,{
     key:'pebble'+index,at:'stoneAt.xy',look:{vertexColors:true},
-    uniforms:{stone:{value:tex.cliff},stoneShape:{value:tex.cliff.userData.relief},wetness},
+    uniforms:{stone:{value:tex.foundation},stoneShape:{value:tex.foundation.userData.relief},wetness},
     head:'varying vec3 stoneAt;\n',
     vertex:'stoneAt=vec3((instanceMatrix*vec4(position,1.)).xz+position.y*.1,fract(dot(instanceMatrix[3].xz,vec2(7.31,3.93))));',
     surface:`
       vec2 at=stoneAt.xy*4.+stoneAt.z*9.;
-      vec3 rock=texture2D(stone,at).rgb/vec3(.355,.311,.272);
+      vec3 rock=texture2D(stone,at).rgb/vec3(.47,.442,.394);
       float light=dot(vColor,vec3(.3,.59,.11));
       vec3 kind=stoneAt.z<.45?vec3(1.02,1.,.94):stoneAt.z<.75?vec3(1.12,.98,.8):vec3(.72,.76,.8);
       diffuseColor.rgb=mix(vColor,vec3(light),.6)*kind*rock*(.55+.35*fract(stoneAt.z*5.7))*(1.-.4*wetness);
