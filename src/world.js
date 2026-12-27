@@ -8,6 +8,7 @@ import {mountainArt} from './mountainArt.js'
 import {multitude} from './multitude.js'
 import {prisonDoors,prisonYard,yardLamps} from './prisonYard.js'
 import {familyYard,declarations} from './keepsakes.js'
+import {places} from './places.js'
 import {countryside,halfSize,coveredRoof,marketStand,doorstep} from './districts.js'
 
 export const alarmBell=point(-4.8,57)
@@ -776,6 +777,7 @@ export function build(index, art, barricades=false) {
   }
   if(home) house(0,.35,8,6.4,false,true)
   if(home && art) familyYard(art,burnt)
+  places(field,art,index)
   if(home||street){
     if(!burnt && home){
       for(const s of [-1,1]){

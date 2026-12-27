@@ -37,12 +37,14 @@ export class Pilot {
   lookAround(){
     const {game}=this,seen=this.shown,now=new Map()
     // His eyes are shut between two scenes.
-    if(game.ops?.cut!=null){
+    if(game.ops?.cutting){
       this.shown=null
       return
     }
     for(const a of game.people) if(!a.hidden && !a.dummy) now.set(a,{x:a.x,d:a.d})
     this.shown=now
+    // Nobody sees who moves while the screen is black.
+    if(game.ops?.black) return
     // What was there when the scene opened was simply there.
     if(!seen || this.time<.5) return
     const watched=spot=>Math.abs(Math.atan2(Math.sin(bearing(game.p,spot)-game.p.yaw),Math.cos(bearing(game.p,spot)-game.p.yaw)))<.95 &&

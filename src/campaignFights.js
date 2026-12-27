@@ -1,5 +1,6 @@
 import {escape} from './escape.js'
 import {nightMove} from './nightMove.js'
+import {village} from './village.js'
 import {detention} from './detention.js'
 import {chapters,stageOf} from './story.js'
 
@@ -13,7 +14,7 @@ const together=(first,second,rest)=>({...second,
   beats:{...first.beats,...second.beats},...rest})
 
 // Chapters whose fights run as live operations.
-export const plans={2:together(detention,escape,{version:3}),7:nightMove}
+export const plans={0:village,2:together(detention,escape,{version:3}),7:nightMove}
 
 // Checkpoints made before these operations existed counted different steps.
 // Send each one to the start of the scene it was standing in.

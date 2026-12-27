@@ -143,10 +143,10 @@ export const chapters=[
     steps:[
       live('Work out how long you have been in here','night'),
       live('Answer whoever is behind the wall','wall'),
-      {...live('Take the rice down to the last cell','bucket'),from:[-3.2,.35,1.5,-.04]},
+      live('Take the rice down to the last cell','bucket'),
       live('Go with the guard','interpret'),
-      {...live('Answer when they call your name','register'),from:[-3.2,.3,1.1,0]},
-      {...live('Wash up where Min-jae can hear you','bowls'),from:[-1,15.5,-.9,-.3]},
+      live('Answer when they call your name','register'),
+      live('Wash up where Min-jae can hear you','bowls'),
       live('Get Min-jae’s door open','alarm',[
         'Guard|火事だ！ 応援を呼べ！|Fire! Get help!',
         'Min-jae|문이 안 열려. 그냥 가!|The door’s jammed. Go!'

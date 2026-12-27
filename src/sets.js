@@ -58,7 +58,7 @@ const prison=[
   {id:'ink',look:'glaze',parts:[[0,.012,0,.09,.024,.13,0x26231f],[0,.026,-.02,.06,.004,.07,0x090909]],at:game=>between(game,'interpret')?{...desk,x:-4.46,d:41.86}:null,far:12},
   {id:'chalk',parts:[[0,.007,0,.0125,.0125,.034,0xf4f1e6,.5,0,.4]],at:game=>between(game,'interpret') && !facts(game).chalk?{...desk,x:facts(game).slid?-3.72:-3.3,d:facts(game).slid?41.8:42.1}:null,far:12},
   {id:'marks',parts:scratches,at:()=>({x:-3.22,y:1.42,d:-2.318,flat:true}),shadow:false},
-  {id:'crate',look:'wood',parts:[[0,.06,0,.44,.12,.22,0x54402c]],at:game=>facts(game).hour==='day'||game.stage>2?{...typeset,y:0}:null},
+  {id:'crate',look:'wood',parts:[[0,.06,0,.44,.12,.22,0x54402c]],at:game=>game.stage>1?{...typeset,y:0}:null},
   {id:'type',look:'wood',parts:board,at:game=>game.stage>1?typeset:null},
   {id:'line',parts:()=>letters.flatMap(type),at:game=>game.stage>1?typeset:null,shadow:false,far:9},
   {id:'stroke1',parts:()=>type([person[0]],2),at:game=>facts(game).strokes>0||game.stage>2?typeset:null,shadow:false,far:9},

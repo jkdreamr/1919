@@ -59,10 +59,10 @@ function knocking(ops,label){
 }
 
 const night={
+  hour:'night',
   skip(ops){shut(ops,'cellW0','open')},
   enter(ops){
     const {p}=ops
-    ops.facts.hour='night'
     if(p.x>-2.7 || Math.abs(p.d)>1.9) Object.assign(p,{x:bunk[0],d:bunk[1],yaw:bunk[2],pitch:bunk[3]})
     post(ops,.2,38.4,Math.PI,{lantern:true})
   },
@@ -121,6 +121,7 @@ const taken=[
   ['brothers',T('형제가 웃어요. 자기들 거래요.','The brothers are laughing. That’s theirs.')]
 ]
 const wallTalk={
+  hour:'night',
   skip(ops){shut(ops,'cellW0','open')},
   enter(ops){
     const guard=ops.who('guard')
@@ -128,7 +129,6 @@ const wallTalk={
     if(!guard.path?.length && guard.d>30) ops.send(guard,[[0,34],[-.3,20],[-.9,2.4],[-1.15,.9]],2.5)
   },
   resume(ops){
-    ops.facts.hour='night'
     shut(ops,'cellW0','barred')
   },
   update(ops,dt){
@@ -268,16 +268,16 @@ const table={
     W('어머니가 그러시지? 벌써 먹었다고.','Your mother says that, doesn’t she? That she already ate.')]
 }
 const bucket={
+  hour:null,
+  from:[-3.2,.35,1.5,-.04],
   skip(ops){shut(ops,'cellW0','open')},
   enter(ops){
     const {facts}=ops
-    facts.hour='day'
     facts.served=[]
     post(ops,-1.05,-1.05,.9)
     shut(ops,'cellW0','open')
   },
   resume(ops){
-    ops.facts.hour='day'
     shut(ops,'cellW0','open')
   },
   update(ops,dt){
@@ -416,6 +416,7 @@ const questions=[
 ]
 const name=['韓','俊','瑞']
 const interpret={
+  hour:null,
   skip(ops){shut(ops,'cellW0','open')},
   enter(ops){
     const {facts}=ops
@@ -427,7 +428,6 @@ const interpret={
     ops.cast('inspector','officer',-4,48.2,{side:0,yaw:Math.PI,fixed:true})
   },
   resume(ops){
-    ops.facts.hour='day'
     ops.head=new Head()
     shut(ops,'cellW0','open')
   },
@@ -566,15 +566,15 @@ const roll=[
   [.9,[C('サイ・ラクフク。','Sai Rakufuku.'),P('하이, 하이. 아직 있소.','Yes, yes. Still here.')]]
 ]
 const register={
+  hour:'night',
+  from:[-3.2,.3,1.1,0],
   skip(ops){shut(ops,'cellW0','open')},
   enter(ops){
-    ops.facts.hour='night'
     post(ops,.75,33.6,Math.PI,{lantern:true})
     ops.cast('clerk','officer',-.25,33,{side:0,yaw:Math.PI,fixed:true,register:true})
     ops.facts.stop=0
   },
   resume(ops){
-    ops.facts.hour='night'
     shut(ops,'cellW0','barred')
   },
   update(ops,dt){
@@ -695,10 +695,11 @@ const suds=[
     J('내가 간 거야. 내가.','I went. That was my choice.')]
 ]
 const bowls={
+  hour:'night',
+  from:[-1,15.5,-.9,-.3],
   skip(ops){shut(ops,'cellW0','open')},
   enter(ops){
     const {facts}=ops
-    facts.hour='night'
     facts.washed=facts.topic=0
     post(ops,1.72,18.7,-2.2,{lantern:true,still:{x:1.72,d:18.7,face:'player',seated:true}})
     const clerk=ops.who('clerk')
@@ -707,7 +708,6 @@ const bowls={
     Object.assign(ops.who('cell3'),{x:-3.12,d:15,seated:true,wound:1})
   },
   resume(ops){
-    ops.facts.hour='night'
     shut(ops,'cellW0','open')
   },
   leave(ops){ops.hush=false},

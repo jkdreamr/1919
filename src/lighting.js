@@ -376,13 +376,13 @@ export function lighting(renderer,camera){
   let last=-1,lastClock=0,guarded=null
   // Later passes only ever see one of the two air settings at a time.
   function setAir(index,evening){
-    const {haze,tint,glow,beam,rays}=air[index===6&&evening?7:index]
+    const {haze,tint,glow,beam,rays}=air[evening?7:index]
     uniforms.haze.value.fromArray(haze)
     uniforms.hazeTint.value.fromArray(tint)
     uniforms.hazeGlow.value.fromArray(glow)
     uniforms.beamTint.value.fromArray(beam)
     uniforms.rayPower.value=rays
-    uniforms.chapter.value=index===6&&evening?7:index
+    uniforms.chapter.value=evening?7:index
   }
   const visibility=new FullScreenQuad(new T.ShaderMaterial({
     depthTest:false,depthWrite:false,toneMapped:false,uniforms,

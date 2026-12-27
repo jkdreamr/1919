@@ -1,5 +1,6 @@
 import {bearing,clamp,distance,point} from './field.js'
-import {routePastPlayer} from './attention.js'
+import {canSee,routePastPlayer} from './attention.js'
+import {followSpot} from './company.js'
 import {change,place,restoreThings,saveThings} from './objects.js'
 import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
 import {sentry} from './sentries.js'
@@ -18,8 +19,9 @@ import {Household} from './households.js'
 //   ops.aim(at,label,title,hint)      marker, objective and hint      ops.offer(id,at,label,{time}) → true when E was used
 //   ops.talk(lines) ops.chat(id,line) ops.once(id,lines)              ops.send(person,[[x,d],...],pace,{errand})
 //   ops.section(unit,spots) ops.breakOff(unit,exit)                   ops.put(id,kind,x,d,{look}) ops.set(id,'open')
-//   ops.cut={text} a step with `from:[x,d,yaw,pitch]` opens after a cut to black, with everybody placed by enter()
 //   ops.join(key) single file behind the player                       ops.stealth=true + calm:true,round:[{x,d,yaw,wait}] sentries
+//   ops.beside(key,x,d) shoulder to shoulder while talking            ops.lead(key,[[x,d],...]) walks ahead and waits → true at the end
+// A beat with from:[x,d,yaw,pitch] opens there after a cut to black. hour:'dusk'|'night'|'dawn'|null sets the light from then on.
 // Families that leave a house together are in households.js, sentries in sentries.js, drawing in propArt.js.
 const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
@@ -38,7 +40,6 @@ export class Operations {
     this.goal=null
     this.title=this.hint=''
     this.stealth=false
-    this.cut=null
     plan.things?.(this)
     restoreThings(game.field,saved?.things)
     plan.cast?.(this,!!saved)
@@ -195,8 +196,8 @@ export class Operations {
   elapsed(id,dt=0){return this.facts.time[id]=(this.facts.time[id]??0)+dt}
 
   // Ask every frame. True on the frame the player has done it.
-  // `hands` names what the player's hands do, see hands() in cast.js.
-  offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0,hands}={}){
+  // pull: the hold only counts while stepping back. hands: what they are seen doing.
+  offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0,pull=false,hands}={}){
     if(this.fired===id){
       this.fired=null
       return true
@@ -210,7 +211,7 @@ export class Operations {
     const near=Math.max(0,1-.75/Math.max(gap,.76))
     const edge=point(p.x+(at.x-p.x)*near,p.d+(at.d-p.d)*near)
     if(!field.visible(p,edge,p.y-.3,height)) return false
-    this.candidates.push({id,at,label,time,why,hands,cost:cost+gap*(1.6-facing)})
+    this.candidates.push({id,at,label,time,why,pull,hands,cost:cost+gap*(1.6-facing)})
     return false
   }
   press(){
@@ -226,7 +227,7 @@ export class Operations {
     const {game}=this
     const best=this.candidates.sort((a,b)=>a.cost-b.cost)[0]
     this.candidates=[]
-    game.action=best?{id:best.id,title:best.label,time:best.time,why:best.why,at:best.at,hands:best.hands}:null
+    game.action=best?{id:best.id,title:best.label,time:best.time,why:best.why,at:best.at,pull:best.pull,hands:best.hands}:null
     if(!input.interact) this.spent=false
     const holding=best?.time && input.interact && !input.fire && !this.spent && !best.why
     if(!holding){
@@ -239,7 +240,7 @@ export class Operations {
     if(this.holding!==best.id) this.held=0
     this.holding=best.id
     this.active=true
-    this.held+=dt
+    if(!best.pull || input.forward<0) this.held+=dt
     game.helpTime=Math.min(.999,this.held/best.time)
     if(this.held<best.time) return
     this.fired=best.id
@@ -379,6 +380,33 @@ export class Operations {
       ahead=a
     }
   }
+  // Walk at the player's shoulder and stop when they stop.
+  beside(name,x=-1.15,d=-.95){
+    const a=this.who(name)
+    if(!a?.hp) return
+    a.guided=true
+    a.path=null
+    a.dest=followSpot(this.game,a,x,d)
+    a.speed=clamp(distance(a,a.dest)*2,2.4,6)
+    if(!a.walk && canSee(this.game,a,this.p)) a.yaw=bearing(a,this.p)
+  }
+  // Show the way. Keep a few steps ahead, and wait when the player doesn't.
+  lead(name,path,{pace=3.1,gap=5}={}){
+    const a=this.who(name),{p}=this
+    const legs=this.facts.legs??={}
+    let leg=legs[name]??0
+    const at=i=>point(path[i][0],path[i][1])
+    while(leg<path.length-1 && distance(a,at(leg))<.6) leg++
+    legs[name]=leg
+    const goal=at(leg),there=distance(a,goal)<.35
+    const behind=distance(a,p)>gap && distance(p,goal)>distance(a,goal)
+    a.guided=true
+    a.path=null
+    a.dest=there||behind?null:goal
+    a.speed=Math.max(pace,Math.min(5.4,(p.speed||0)+.4))
+    if(!a.dest && canSee(this.game,a,p)) a.yaw=bearing(a,p)
+    return there && leg===path.length-1
+  }
   // On a quiet approach the others stay low, stay close and hold their fire.
   shadow(a,dt){
     const {p,field,game}=this
@@ -439,39 +467,42 @@ export class Operations {
     this.held=0
     this.stealth=false
     if(!beat || !game.step.live) return
-    const fresh=this.facts.beat!==game.step.event
+    const {event}=game.step
     this.title=game.step.title
     this.hint=''
-    // Hours have passed, or the scene is somewhere else. Close his eyes first,
-    // so nobody is seen changing places.
-    if(fresh && game.step.from){
-      this.cut=game.duskAt=this.clock
-      return
-    }
-    this.open(fresh)
+    if(this.facts.beat===event) return beat.resume?.(this)
+    // Some scenes open somewhere else, or hours later. People change places
+    // while the screen is black.
+    if(beat.from) this.cutAt=game.duskAt=this.clock
+    else this.open()
   }
-  open(fresh){
-    const {game,beat}=this
-    if(fresh){
-      this.facts.beat=game.step.event
-      beat.enter?.(this)
+  open(){
+    const {beat,game}=this
+    this.cutAt=null
+    this.facts.beat=game.step.event
+    if(beat.from){
+      const [x,d,yaw,pitch=0]=beat.from
+      game.company?.leave()
+      Object.assign(this.p,{x,d,yaw,pitch,speed:0,sprint:0,walk:0,slide:0,jump:0,vy:0,crouch:0})
     }
+    if(beat.hour!==undefined) this.facts.hour=beat.hour
+    beat.enter?.(this)
     beat.resume?.(this)
+    if(beat.from) this.save()
   }
-  land(){
-    const {game,p}=this,[x,d,yaw,pitch=0]=game.step.from
-    this.cut=null
-    Object.assign(p,{x,d,yaw,pitch,speed:0,slide:0,jump:0,vy:0,sprint:0,crouch:0})
-    game.queue.length=0
-    this.open(true)
-    this.save()
+  get cutting(){return this.cutAt!=null}
+  // The screen is black from half a second after a cut until a second after.
+  get black(){
+    const age=this.clock-(this.game.duskAt??-9)
+    return age>.5 && age<1
   }
+  get busy(){return this.live && !!(this.cutting || this.beat?.solemn)}
   update(dt,input){
     const {game}=this
-    if(this.cut!=null){
+    if(this.cutting){
       game.action=null
       this.candidates=[]
-      if(this.clock-this.cut>=.75) this.land()
+      if(this.clock-this.cutAt>.62) this.open()
       return
     }
     this.plan.always?.(this,dt,input)
