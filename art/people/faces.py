@@ -14,7 +14,7 @@ import sys
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import distance_transform_edt, gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
 
 import base
 from base import ASSETS, FACE_UV, FACES, UV, compose, pack, target
@@ -242,14 +242,18 @@ def brows(spec, v, rng, scale=16):
                 pen.line(put[k:k+2], fill=int(tone*(1-.12*k)), width=max(1, round((.17-.02*k)*scale)))
     alpha = gaussian_filter(np.asarray(sheet)/255., .16*scale)
     # The skin between the hairs is darker than elsewhere.
-    alpha = np.minimum(1, alpha*2.2+.55*gaussian_filter(alpha, 1.1*scale))
+    alpha = np.minimum(1, alpha*2.2+1.1*gaussian_filter(alpha, 1.3*scale))
     return lambda x, y: sample(alpha[..., None], np.stack([(x+wide/2)/wide, (y-low)/high], -1))[..., 0]
 
 
 # Azimuth and elevation of the hair's edge behind the forehead: temple,
 # sideburn, over the ear and down to the nape.
 EDGE = np.array([[.62, .74], [.86, .46], [1.04, .1], [1.16, -.1], [1.27, -.08], [1.42, .1],
-                 [1.78, .12], [2.0, -.1], [2.3, -.4], [3.15, -.5]])
+                 [1.78, .06], [1.95, -.25], [2.2, -.58], [2.5, -.72], [3.15, -.76]])
+
+# A woman's hair is parted and drawn back over the temples to the top of the ear.
+DRAWN = np.array([[.5, .53], [.66, .46], [.82, .35], [.96, .18], [1.08, 0], [1.2, -.16], [1.3, -.12], [1.42, .02],
+                  [1.78, -.06], [1.92, -.48], [2.15, -.68], [2.5, -.79], [3.15, -.82]])
 
 
 def hairline(spec, rng):
@@ -257,14 +261,19 @@ def hairline(spec, rng):
     side = np.abs(turn)
     # A man's hair leaves the temples first.
     back = np.clip((spec['age']-28)/40, 0, 1)*(1 if spec['male'] > .5 else .3)
-    front = spec['hairline']+.17*back*smooth(side, .16, .42)+.012*np.sin(turn*9+rng.uniform(0, 6))
+    wave = .012*np.sin(turn*9+rng.uniform(0, 6))
+    if spec['male'] < .5 and not (spec['kid'] and spec['male'] > 0):
+        front = min(.65, spec['hairline']-.13)-.1*(side/.5)**2*(side < .5)-.1*(side >= .5)+wave
+        behind = smooth(side, .36, .62)
+        return front*(1-behind)+np.interp(side, *DRAWN.T)*behind
+    front = spec['hairline']+.17*back*smooth(side, .16, .42)+wave
     behind = smooth(side, .5, .85)
     edge = EDGE.copy()
     edge[0, 1] += .15*back
     return front*(1-behind)+np.interp(side, *edge.T)*behind
 
 
-def bake(k, spec, v, p, n, old):
+def bake(k, spec, v, p, n, old, skull):
     rng = np.random.default_rng(1919+k)
     ears = set(target('ears/l-ear-scale-incr')[0]) | set(target('ears/r-ear-scale-incr')[0])
     ear = np.array([float(a in ears) for a in source])
@@ -278,6 +287,12 @@ def bake(k, spec, v, p, n, old):
     out = out[hole]
     P, normal, where, onEar, plain = out[..., :3], out[..., 3:6], out[..., 6:8], out[..., 8], out[..., 9]
     x, y, z = P[..., 0], P[..., 1], P[..., 2]
+    q = place(spec, P.reshape(-1, 3), BODY_NOW)-[0, 150, 0]
+    az, el = np.arctan2(q[:, 0], q[:, 2]), np.arctan2(q[:, 1], np.hypot(q[:, 0], q[:, 2]))
+    # The target that enlarges an ear moves the whole side of the head with it.
+    # The ear itself is what stands off the skull.
+    under = map_coordinates(np.c_[skull, skull[:, :1]], [(el+.9)/(np.pi/2+.9)*(EL-1), (az/2/np.pi+.5)*AZ], order=1, mode='nearest')
+    onEar = onEar*smooth((np.linalg.norm(q, axis=1)-under).reshape(TILE, TILE), 1.5, 4)
     forward = normal[..., 2]
     image = photo(spec['skin'])
     # Half of the photograph's detail is lost if it is only sampled once.
@@ -350,13 +365,11 @@ def bake(k, spec, v, p, n, old):
 
     # Brows lie on the skin as shadowed hairs.
     alpha = brows(spec, v, rng)(x, y)*smooth(forward, .02, .2)*(np.abs(x) < 58)*(y > -8)*(y < 48)
-    grey = .35*np.clip((spec['age']-55)/20, 0, 1)
+    grey = .2*np.clip((spec['age']-55)/20, 0, 1)
     ratio = ratio*(1-(alpha*.9)[..., None])+(np.array([.07, .072, .08])+grey*np.array([.6, .75, .95]))*(alpha*.9)[..., None]
 
     # Scalp under the hair
     line = hairline(spec, rng)
-    q = place(spec, P.reshape(-1, 3), BODY_NOW)-[0, 150, 0]
-    az, el = np.arctan2(q[:, 0], q[:, 2]), np.arctan2(q[:, 1], np.hypot(q[:, 0], q[:, 2]))
     turn = np.arange(AZ+1)/AZ*2*np.pi-np.pi
     height = (el-np.interp(az, turn, np.r_[line, line[0]])).reshape(TILE, TILE)
     ragged = gaussian_filter(rng.normal(size=(TILE, TILE)), (3., .8))
@@ -527,11 +540,11 @@ def main(public):
     for k, (spec, v) in enumerate(zip(PERSONS, bodies)):
         p = BODY_NOW = assemble(v)
         units.append(place(spec, p, p))
-        tile, line = bake(k, spec, v, p, normals(p), old)
+        scalps.append(scalp(units[-1], ears))
+        tile, line = bake(k, spec, v, p, normals(p), old, scalps[-1])
         lines.append(line)
         r, c = divmod(k, WIDE)
         atlas[r*TILE:(r+1)*TILE, c*TILE:(c+1)*TILE] = (tile*255+.5).clip(0, 255).astype(np.uint8)
-        scalps.append(scalp(units[-1], ears))
         # The closing distance of narrower eyes differs from the base mesh.
         m = [LIDS[1][1][len(LIDS[1][1])//2], LIDS[1][2][len(LIDS[1][2])//2]]
         blink.append(float((v[m[0]]-v[m[1]])[1]/max(1., (eyes[m[1]]-eyes[m[0]])[1])))

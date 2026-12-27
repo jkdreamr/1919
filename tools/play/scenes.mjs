@@ -240,6 +240,17 @@ Object.assign(scenes,{
   troop:lineup(soldiers,[[0,-3.6,1.6,0,1.4,1],[1.5,-13,1.6,0,1.6,1.1]]),
   faces:portraits(villagers.slice(0,3).concat(villagers.slice(5,8))),
   warriors:portraits(soldiers),
+  // Everybody the market knows by name, from the front and then from the side,
+  // at 1.2, 3 and 8 m. Best with --part=1, in plain daylight.
+  row:{width:1280,height:720,async setup({game}){
+    const {add}=await company(game)
+    const cast=[['mother',{}],['woman',{seed:118,elder:true}],['woman',{seed:64}],['woman',{seed:191}],['woman',{seed:205,elder:true}],['sister',{}],
+      ['woman',{seed:52,activity:'printer'}],['woman',{seed:311}],['man',{seed:417}],['father',{bare:true}],['friend',{}],['man',{seed:204}]]
+    const all=cast.map(([role,props],i)=>add(role,(i-5.5)*.62,0,Math.PI,{side:0,hp:100,fixed:true,...props}))
+    const {x,d}=at
+    return {cameras:[...[-2.5,0,2.5].map(k=>[x+k,d-1.2,1.5,x+k,d,1.42]),[x-1.6,d-3,1.55,x-1.6,d,1.3],[x+1.6,d-3,1.55,x+1.6,d,1.3],[x,d-8,1.6,x,d,1.2]],times:[1.4,2.2],
+      tick(dt,clock){all.forEach((a,i)=>{a.yaw=clock<1.5?Math.PI:Math.PI+(i%2?1.15:-1.15)})}}
+  }},
   // One of each: man, woman, child, soldier, fighter at 1.2, 3 and 10 m.
   five:{width:1280,height:720,async setup({game}){
     const {add}=await company(game)
