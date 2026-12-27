@@ -17,7 +17,17 @@ export const desk=point(-14.6,60.4)
 
 // Two behind the roadblock, one beside the boulder, one behind each big rock.
 export const picketPosts=[point(-.7,34.9),point(1.2,34.9),point(5.8,30.9),point(-10.7,32.8),point(9,32.9)]
-export const garrison=[point(-11.2,59),point(-16.4,59.4),point(-12.4,63),point(-8.2,63.4),point(-17,63)]
+// One in the open by the desk. The others have a rock, a house or a cart
+// between them and the crossroads.
+export const garrison=[point(-13.4,61.7),point(-10,61.6),point(-3.6,63.3),point(-12.9,67),point(-17,63)]
+// The scout's guards. Nobody at the crossroads can see more than the first:
+// one behind the tall stand, one behind the stall, two behind the low walls.
+export const marketPosts=[point(-36.2,34.6),point(-28.7,35.1),point(-40.6,29.1),point(-39.8,42.8),point(-39.8,21.6)]
+// A patrol on its way back, and the wall it reaches before anyone sees it.
+export const patrol={from:point(-53,46),to:point(-41,44.2)}
+// Where men sent to stop the bell come together before they look for it.
+export const bellWest={from:point(-27,68),to:point(-13.4,66.4)}
+export const bellEast={from:point(21,45),to:point(13.4,48.6)}
 
 export function layRoad(field){
   const things={

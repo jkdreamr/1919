@@ -67,7 +67,7 @@ function test(field,s,threat){
 // a.mind.cover of everyone on his side is taken. want is the range he would
 // like to fight at and keep the closest he may go. Returns null when open
 // ground is all there is.
-export function findCover(game,a,threat,{reach=12,want=17,keep=7,within,inside=Infinity,closer=Infinity,clear}={}){
+export function findCover(game,a,threat,{reach=12,want=17,keep=7,within,inside=Infinity,closer=Infinity,clear,looks=5}={}){
   const {field}=game
   const taken=[]
   for(const other of [...game.people,...game.locals??[]]){
@@ -89,7 +89,7 @@ export function findCover(game,a,threat,{reach=12,want=17,keep=7,within,inside=I
     ranked.push([travel*.5+Math.abs(range-want)*.22-facing*1.4-(s.low?.7:0)+across*1.1*Math.min(3,travel*.3),s])
   }
   ranked.sort((u,v)=>u[0]-v[0])
-  for(const [,s] of ranked.slice(0,5)){
+  for(const [,s] of ranked.slice(0,looks)){
     const spot=test(field,s,threat)
     if(spot && (!clear || clear(spot.peek??spot)) && (distance(a,s)<.6 || field.visible(a,s,.25,.25,.34) || distance(field.route(a,s),a)>.1)) return spot
   }

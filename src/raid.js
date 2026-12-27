@@ -5,11 +5,12 @@ import {alarmBell} from './world.js'
 import {spaceActors} from './spacing.js'
 import {routePastPlayer} from './attention.js'
 import {observe} from './contacts.js'
+import {summon} from './squads.js'
 import {fireRifle,trackContact} from './npcFire.js'
 import {Rescue} from './rescue.js'
 import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
 import {change,reach,restoreThings,saveThings} from './objects.js'
-import {bellApproach,camp,desk,garrison,gateSpot,junction,layRoad,market,marchRoute,northPost,picketPosts,runnerRoute,runnerStart,
+import {bellApproach,bellEast,bellWest,camp,desk,garrison,gateSpot,junction,layRoad,market,marchRoute,marketPosts,patrol,northPost,picketPosts,runnerRoute,runnerStart,
   shelter,shortcut,start,stoneWall} from './raidLayout.js'
 import {lines} from './raidLines.js'
 import recordings from './voiceMap.json' with {type:'json'}
@@ -107,13 +108,11 @@ export class Raid extends Battle {
     if(stage<2) this.layTrap()
   }
   layTrap(){
-    this.enemy(runnerStart,'runner',{key:'runner',held:true})
+    this.enemy(runnerStart,'runner',{key:'runner',held:true,waits:true})
     this.enemy(point(13.3,42.6),'escort',{key:'escort0',held:true,guardPoint:point(35,35.4)})
     this.enemy(point(13.4,44.2),'escort',{key:'escort1',held:true,guardPoint:point(38.4,43)})
-    for(const [i,pos] of [point(-34.6,31.4),point(-36.4,35.3),point(-40.2,32.2)].entries()){
-      this.enemy(pos,'market',{key:'market'+i,held:true,guardPoint:pos})
-    }
-    garrison.forEach((pos,i)=>this.enemy(pos,'post',{key:'post'+i,held:true,guardPoint:pos,face:point(-6,57)}))
+    marketPosts.forEach((pos,i)=>this.enemy(pos,'market',{key:'market'+i,held:true,guardPoint:pos,duck:i?.8:0}))
+    garrison.forEach((pos,i)=>this.enemy(pos,'post',{key:'post'+i,held:true,guardPoint:pos,face:point(-6,57),duck:i?.8:0}))
   }
   find(key){return this.people.find(a=>a.key===key)}
   unit(name){return this.people.filter(a=>a.unit===name && a.hp>0 && !a.fled)}
@@ -184,10 +183,11 @@ export class Raid extends Battle {
     const intercepted=this.orders.intercepted
     if(!this.beats.has('south')){
       this.beats.add('south')
-      const posts=intercepted?[point(.4,15.2),point(7.2,17.2)]:
+      const posts=intercepted?[point(.4,15.2),point(7.2,17.2),point(-1.9,21)]:
         [point(-1,15.2),point(.9,15.2),point(7.6,17.2),point(-1.9,21),point(4,14.6)]
       const from=arrive(this,posts.map((_,i)=>point(i%2?25+i:-24-i,24+i%3)),{min:22})
       posts.forEach((pos,i)=>this.enemy(from[i],'south',{key:'south'+i,guardPoint:pos,face:pos}))
+      this.follow(intercepted?6:8)
       this.tell(intercepted?'few':'many')
       if(this.rescue.state==='home' && this.rescue.carrier.hp){
         const {fence}=this.things
@@ -198,6 +198,24 @@ export class Raid extends Battle {
         this.tell('mansu')
       }
     }else if(!reloaded) this.tell(intercepted?'few':'many')
+  }
+
+  // The rear guard was followed down the road. Whoever is short is made up
+  // from the men who were held back at the pass.
+  get followers(){return ['tail','alley','field'].flatMap(name=>this.standing(name))}
+  follow(count){
+    const short=count-this.followers.length
+    if(short<=0) return
+    const from=arrive(this,Array.from({length:short},(_,i)=>point(i%3*2-2,this.p.d+38+i)),{min:36})
+    for(const [i,at] of from.entries()) this.enemy(at,'tail',{key:'tail'+(6+i),face:this.p})
+  }
+  // Losing sight of eight people on one road doesn't end a chase.
+  pursue(){
+    const {p,clock}=this
+    if(clock<(this.chaseAt||0) || p.d<13) return
+    this.chaseAt=clock+5
+    const men=this.followers.filter(a=>!a.target && distance(a,p)>24)
+    if(men.length) summon(this,men,this.field.nearest(p.x*.5,p.d+19),{speed:4.4,at:point(p.x*.5,p.d)})
   }
 
   // ---- Checkpoints -------------------------------------------------------
@@ -493,7 +511,11 @@ export class Raid extends Battle {
     // The first thought of the day sets his training and temper.
     if(!a.mind?.skill) return super.ai(a,dt)
     if(a.retreating) return super.ai(a,dt)
-    if(a===this.runner) return this.run(a,dt)
+    if(a===this.runner){
+      // Shooting at him is one way of telling him to go.
+      if(this.orders.state==='waiting') this.release()
+      return this.run(a,dt)
+    }
     if(a.unit==='picket' && this.harass(a,dt)) return
     if(a.unit==='hunter' && this.patrol(a,[point(14,27),point(12.7,18.6),point(12,10.2)],3.4,dt)) return
     if(a.unit==='reserve' && this.patrol(a,[point(-12.6,34),point(-4.6,33.4)],3.8,dt)) return
@@ -655,6 +677,8 @@ export class Raid extends Battle {
     if(this.clock>=m.decideAt) observe(this,a)
     if(a.target?.hp && distance(a,a.target)<26 || a.stun>0) return false
     const i=this.unit('market').indexOf(a)
+    // Three take him north. The rest stay to hold the market.
+    if(i>2) return false
     const yaw=scout.yaw
     const [side,ahead]=[[.9,1.3],[-1,.2],[.3,-1.7]][i]||[0,-2]
     const spot=point(scout.x+ahead*Math.sin(yaw)+side*Math.cos(yaw),scout.d+ahead*Math.cos(yaw)-side*Math.sin(yaw))
@@ -677,7 +701,7 @@ export class Raid extends Battle {
       if(captive.leg<marchRoute.length) return
       captive.state='post'
       scout.yaw=2.2
-      for(const [i,a] of this.unit('market').entries()) a.guardPoint=point(northPost.x+1.8*(i-1),northPost.d+1.4)
+      for(const [i,a] of this.unit('market').slice(0,3).entries()) a.guardPoint=point(northPost.x+1.8*(i-1),northPost.d+1.4)
       return
     }
     this.walk(scout,goal,1.85,dt)
@@ -788,6 +812,13 @@ export class Raid extends Battle {
     a.restUntil=clock+.6
     return true
   }
+  // The bell is what lets the rear guard get away. Whoever is near enough to
+  // hear it comes round through the houses to stop it.
+  call(unit,count,{from,to},at=bellApproach){
+    const wanted=Array.from({length:count},(_,i)=>point(from.x+1.6*i,from.d+i%2))
+    for(const [i,at] of arrive(this,wanted,{min:24}).entries()) this.enemy(at,unit,{key:unit+i,face:to})
+    summon(this,this.unit(unit),to,{at})
+  }
   retreatStep(dt){
     const {tail,mentor,column}=this
     tail.time=(tail.time||0)+dt
@@ -804,10 +835,10 @@ export class Raid extends Battle {
       if(last) a.mind.rally=point(last.x+(a.x>0?2:-2),last.d+7)
     }
     if(tail.bound>=2 && this.once('alley')){
-      const round=arrive(this,Array.from({length:3},(_,i)=>point(-37-i*1.6,60+i)),{min:24})
-      for(const [i,at] of round.entries()) this.enemy(at,'alley',{key:'alley'+i,leg:0,face:point(-10,61)})
+      this.call('alley',3,bellWest)
       this.shout('alley')
     }
+    if(tail.bound>=3 && this.once('field')) this.call('field',this.intercepted?4:6,bellEast)
     if(mentor.d<80 && this.once('last')) this.tell('last')
     const all=[...column.filter(a=>a.hp),mentor]
     if(!all.every(a=>a.clear || a.d<41)) return
@@ -1023,6 +1054,11 @@ export class Raid extends Battle {
       captive.state='marching'
       this.shout('marched')
     }
+    // The shooting brings back a patrol that was out on the west road.
+    if(p.x<-17 && this.once('patrol')){
+      this.call('patrol',3,patrol,market)
+      this.shout('patrol')
+    }
     if(p.d>50 || Math.hypot(p.x-northPost.x,p.d-northPost.d)<26) for(const a of this.unit('post')) a.held=false
     if(!this.first && Math.abs(p.x)>14) this.first=Math.sign(p.x)
     if(captive.state==='post') this.scout.pose='bound'
@@ -1045,6 +1081,7 @@ export class Raid extends Battle {
   onWayHome(dt){
     const {p}=this
     if(this.arrivedAt==null){
+      this.pursue()
       const south=this.standing('south')
       if(south.length && south.length<=1 && this.unit('south').length!==south.length) for(const a of south) this.leave(a,point(a.x<0?-outside:outside,26))
       const waiting=this.waitingFor
