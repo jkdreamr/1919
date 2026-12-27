@@ -1,5 +1,5 @@
 import {distance,point,rifleHeight} from './field.js'
-import {bark} from './squads.js'
+import {bark,hadEnough} from './squads.js'
 import {unnamed} from './squadNames.js'
 
 // What a rifle round does to a man, and who comes for him. It is the same
@@ -55,7 +55,7 @@ export function closeUp(game,a){
   if(mate) mate.guardPoint=point(gap.x+(mate.x>gap.x?.9:-.9),gap.d-.3)
 }
 
-// The same third at which the soldiers have had enough. With nobody there to
+// The same losses at which the soldiers have had enough. With nobody there to
 // steady them, the last of a squad give up the open and hold from cover.
 export function losingHeart(game,cover){
   if(game.clock<(game.heartAt??0)) return
@@ -64,13 +64,13 @@ export function losingHeart(game,cover){
   for(const a of game.people){
     if(!unnamed(a) || a.hidden) continue
     const name=a.unit??'squad'
-    if(!squads.has(name)) squads.set(name,new Set())
-    squads.get(name).add(a)
+    if(!squads.has(name)) squads.set(name,{men:new Set()})
+    squads.get(name).men.add(a)
   }
-  for(const men of squads.values()){
-    if(men.size<3) continue
-    const left=[...men].filter(able)
-    if(!left.length || left.length>men.size/3) continue
+  for(const squad of squads.values()){
+    squad.size=squad.men.size
+    const left=[...squad.men].filter(able)
+    if(!hadEnough(squad,left.length,game.clock)) continue
     for(const a of left){
       if(a.thinned || !a.mind || game.people.some(b=>needed(b) && able(b) && b.side>0 && distance(a,b)<9)) continue
       const threat=a.target??(a.mind.evidence?.kind==='saw' && a.mind.evidence)
@@ -104,7 +104,7 @@ export function lie(game,a,dt){
   if(tended || clock-(game.hostileShotAt??-99)<9 || clock<(a.lookAt??0)) return
   a.lookAt=clock+1
   a.alone=game.alive.some(b=>!b.held && !b.retreating && distance(a,b)<32) || distance(a,game.p)<3?0:(a.alone||0)+1
-  if(a.alone>16) game.revive(a)
+  if(a.alone>16) bandage(a)
 }
 
 export function hitAgain(game,a,amount){
@@ -177,11 +177,14 @@ export function dress(game,dt,input){
   game.dressing=0
   game.handsOff=false
   game.helped=(game.helped||0)+1
-  game.revive(a)
+  bandage(a)
   game.emit('ready')
 }
 
-export function dressed(a,hp){
+export function bandage(a,hp=45){
+  if(a.downed) Object.assign(a,dressed(a,hp))
+}
+function dressed(a,hp){
   const spent=unnamed(a) && !a.mortal
   return {downed:false,rising:!spent,spent,bandaged:true,blood:null,alone:0,seated:false,haven:null,limping:0,mending:spent?0:9,
     hp:Math.max(a.hp,spent?30:hp),cooldown:Math.max(a.cooldown,1.6)}
