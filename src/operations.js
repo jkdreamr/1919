@@ -11,6 +11,7 @@ import {Household} from './households.js'
 import {manners} from './manners.js'
 import {Lesson} from './lesson.js'
 import {OxCart} from './oxcart.js'
+import {workFor} from './handWork.js'
 
 // How to write a chapter that isn't a list of waves.
 //
@@ -260,7 +261,7 @@ export class Operations {
     const near=Math.max(0,1-.75/Math.max(gap,.76))
     const edge=point(p.x+(at.x-p.x)*near,p.d+(at.d-p.d)*near)
     if(!field.visible(p,edge,p.y-.3,height)) return false
-    this.candidates.push({id,at,label,time,why,pull,until,hands,kneel,cost:cost+gap*(1.6-facing)})
+    this.candidates.push({id,at,label,time,why,pull,until,hands:hands??(time?workFor(label):undefined),kneel,cost:cost+gap*(1.6-facing)})
     return false
   }
   // How straight the player is looking at something y metres off the ground.

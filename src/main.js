@@ -940,7 +940,7 @@ function hud(dt){
       if(series && split.early) hint+=' · −'+fastBonus+' s'
     }
   }
-  if(game.index===2 && game.fighting){
+  if(game.index===2 && game.fighting && !game.ops){
     if(game.inShadow) hint=game.shadowRecovery<1?'Muzzle flash · Position exposed':'In shadow · Gunfire gives you away'
     else hint=game.brokenLamps.size?'Move under a broken lamp to spoil distant aim':'Shoot a lamp to put part of the corridor in shadow'
   }

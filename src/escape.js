@@ -247,7 +247,9 @@ const cells={
       }
     }
     const way=(id,x)=>point(x,ops.passable(id)?46.7:44.4)
-    const out=p.x>1.2 || ops.passable('hatch') && !ops.passable('yard')?way('hatch',5):way('yard',-4)
+    // Whichever room he walked through last is the way he is taking them.
+    if(Math.abs(p.x)>1.4 && p.d>37) facts.out=p.x>0?1:0
+    const out=facts.out ?? (ops.passable('hatch') && !ops.passable('yard'))?way('hatch',5):way('yard',-4)
     const waiting=locked(ops)
     if(!facts.keys) ops.aim(p.d<37.5?point(0,38.4):p.x>1.2?out:keyHook,p.x>1.2?'Bolted door':'Keys','Find a way out to the yard',
       p.d<37?'Lit guardroom on the left · Dark wash-house on the right':'The keys hang on the guardroom wall · The wash-house is unwatched')
