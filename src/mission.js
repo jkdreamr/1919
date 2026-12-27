@@ -18,7 +18,7 @@ const idle={aim:false,crouch:false,run:false,right:0,forward:0}
 const knocks=[.51,.78,1.24]
 const patrolSize=3
 // Exchanges that have to finish before the next objective or battle begins.
-const unhurried=new Set(['aid','escort','answer','report','rest','dispatch','defend','aftermath'])
+const unhurried=new Set(['aid','answer','report','rest','dispatch','defend','aftermath'])
 const guardFall=point(-1.03,22)
 const fenceFinish=point(-1.53,16)
 // Flag bearers closest to the gap in the procession, in walking order.
@@ -64,7 +64,7 @@ function stepProcession(game,dt){
   const forward=Math.cos(game.lastDirection??p.yaw)
   const passing=p.speed>.5 && Math.abs(forward)>.6 && Math.abs(p.x)<1.25
   for(const a of game.crowd){
-    if(a.shelter) continue
+    if(a.shelter || a.away) continue
     const m=a.march
     m.lastX=a.x
     m.lastD=a.d
@@ -227,9 +227,7 @@ export class Mission extends Chapter {
     return Math.max(0,1-gap/.135)**2
   }
   get escortBehind(){
-    if(this.refuge) return distance(this.p,this.tags.elder)>4.5
-    return this.index===1 && this.objective?.event==='arrest' &&
-      (distance(this.p,this.tags.daughter)>4.5 || !canSee(this,this.p,this.tags.daughter))
+    return !!this.refuge && distance(this.p,this.tags.elder)>4.5
   }
   get canInteract(){
     return !this.vault && !this.complete && (!this.busy||this.walkAndTalk||!!this.step?.live)
@@ -281,8 +279,6 @@ export class Mission extends Chapter {
     }
     if(this.index===1){
       if(target.event==='chant') return talkingTo(t.friend)
-      if(target.event==='escort') return talkingTo(t.daughter)
-      if(target.event==='arrest') return distance(p,t.friend)<4.5 && canSee(this,p,t.friend)
     }
     if(target.cell){
       const prisoner=t[target.cell]
@@ -436,12 +432,7 @@ export class Mission extends Chapter {
       for(let j=0;j<3;j++) add('kid'+j,'child',j-1,28+j).activity='play'
     }
     if(this.index===1){
-      const friend=add('friend','friend',-.86,12)
-      // Start within sleeve reach, then lead Jun-seo into the procession.
-      if(!this.stage && distance(this.p,this.chapter.steps[0])>6){
-        friend.dest=friend.routineCenter=point(friend.x,friend.d)
-        Object.assign(friend,{x:-.86,d:3.1,speed:2.75})
-      }
+      add('friend','friend',-.86,12)
       add('printer','man',-1.3,29)
       add('daughter','woman',2.02,38).activity='daughter'
       let pair
@@ -580,7 +571,6 @@ export class Mission extends Chapter {
     }
     if(event==='road'&&remaining===3) this.emit('sobs',this.tags.bereaved)
     if(event==='crackdown'&&remaining===1) this.event('panic',false)
-    if(event==='arrest' && this.queue[0]===this.objective.lines[1]) this.event('arrest',false)
   }
   roadAftermath(restore){
     const {toddler,officer,bereaved}=this.tags
@@ -853,7 +843,6 @@ export class Mission extends Chapter {
   linesForStep(step){
     const told=this.ops?.plan.lines?.[step.event]?.(this.ops,step)
     if(told) return told
-    if(step.event==='arrest' && this.friendCalled) return step.lines.slice(1)
     if(step.event==='warning' && this.warned) return []
     if(step.event==='dispatch' && this.destination) return [...courier[this.destination].reply,...step.lines]
     if(step.event==='rest' && this.destination) return [...step.lines,...courier[this.destination].request]
@@ -908,12 +897,10 @@ export class Mission extends Chapter {
       this.coverUntil=0
       this.emit('combat',false)
     }
-    // The arrest happens on the officer's order, after Min-jae calls out.
     // The half-second handoff finishes before the walk to the gate.
-    if(!['arrest','papers'].includes(step.event)) this.event(step.event,false)
+    if(step.event!=='papers') this.event(step.event,false)
     const lines=this.linesForStep(step)
     this.say(this.chalkPending?lines.slice(0,2):lines)
-    if(step.event==='arrest' && this.queue[0]===step.lines[1]) this.event('arrest',false)
     this.wait=Math.max(this.wait,.5)
   }
   startRace(x,d,elapsed){
@@ -991,11 +978,7 @@ export class Mission extends Chapter {
         break
       case 'panic':
         this.panic=restore?100:0
-        for(const id of this.invited){
-          const person=t[id]
-          person.wave=0
-          this.seekShelter(person,Math.sign(person.x)*3.5,.2,restore)
-        }
+        for(const id of this.invited) t[id].wave=0
         for(let i=0;i<this.crowd.length;i++){
           const a=this.crowd[i]
           a.wave=0
@@ -1028,17 +1011,6 @@ export class Mission extends Chapter {
       case 'aid':
         t.printer.bandaged=true
         play('breath')
-        break
-      case 'escort':
-        this.escorting=true
-        if(restore) move(t.daughter,2.02,38)
-        break
-      case 'arrest':
-        this.escorting=false
-        move(t.guard4,this.p.x+.55,this.p.d+.8,3)
-        move(t.guard3,t.friend.x-.8,t.friend.d+.5,3.6)
-        this.company.arrest(restore)
-        play('hurt')
         break
       case 'knock': play('cry',t.cell4); break
       case 'alarm':
@@ -1288,7 +1260,7 @@ export class Mission extends Chapter {
       if(a.side || !a.hp || a.hidden || a.walk || a.down || a.seated || a.march || a.partner) continue
       if(a===this.tags.bereaved || a===this.tags.officer || a.role==='enemy') continue
       const companion=a===this.tags.sister && this.follow || a===this.tags.elder && this.refuge ||
-        a===this.tags.daughter && this.escorting || this.sit && a===this.tags.child
+        this.sit && a===this.tags.child
       const meal=this.index===0 && !this.past('walk') && a===this.tags.mother
       if((companion || meal || a===this.speaker && !a.listeningUntil) &&
         distance(a,this.p)<4.5 && canSee(this,a,this.p) && !this.showingSlate){
@@ -1457,7 +1429,7 @@ export class Mission extends Chapter {
     if(this.bonus) this.advanceBonus(dt,input)
     // Stay with the people Jun-seo is answering, with free look and skip
     // available throughout both exchanges.
-    if(this.complete && ['aid','escort'].includes(this.objective.event)) input=idle
+    if(this.complete && this.objective.event==='aid') input=idle
     if(this.company && !this.locked) input=this.company.steer(input)
     super.tick(dt,this.locked?idle:this.ops?.steer(input)??input)
     if(this.p.hp>0) this.ops?.update(dt,input)
@@ -1492,12 +1464,6 @@ export class Mission extends Chapter {
     this.updateVillage(dt)
     if(this.p.hp<=0) return
     if(this.objective.approach && this.canInteract && this.near) this.finish()
-    if(this.objective.event==='arrest' && !this.complete && !this.friendCalled &&
-      distance(this.p,this.tags.friend)<10 && canSee(this,this.p,this.tags.friend)){
-      this.friendCalled=true
-      this.walkAndTalk=true
-      this.say(this.objective.lines.slice(0,1))
-    }
     if(this.objective.event==='answer'&&!this.complete){
       const answering=input.interact&&this.near&&this.canInteract
       const time=answering?this.hold:this.knockTime
@@ -1597,11 +1563,6 @@ export class Mission extends Chapter {
         s.speed=clamp(distance(s,s.dest)*2,2.8,6)
       }
     }
-    if(this.escorting){
-      const woman=this.tags.daughter
-      woman.speed=distance(woman,this.p)>2?6:3.2
-      woman.dest=followSpot(this,woman,.99,-1.13)
-    }
     if(this.refuge){
       const man=this.tags.elder
       const gap=distance(man,this.p)
@@ -1615,7 +1576,7 @@ export class Mission extends Chapter {
       }
     }
     if(this.index===1 && this.panic===undefined){
-      for(const id of this.invited) this.tags[id].wave=1
+      if(this.marching) for(const id of this.invited) this.tags[id].wave=1
       const raise=this.marching && (input.fire||this.chanting)
       this.flagLift=(this.flagLift||0)+(Number(!!raise)-(this.flagLift||0))*(1-Math.exp(-dt*6))
       if(this.marching && input.fire && !this.raised && !(this.cheerUntil>this.clock)){
@@ -1634,7 +1595,7 @@ export class Mission extends Chapter {
       }
       const echo=this.queue[0]===stepOf(1,'crackdown').lines[0]
       for(const a of this.crowd){
-        if(a.shelter) continue
+        if(a.shelter || a.away) continue
         const m=a.march
         // Measure after contact resolution. An exact multiple of 1/60 can
         // leave a rounding-sized final substep that would erase the stride.

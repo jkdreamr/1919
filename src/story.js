@@ -8,6 +8,9 @@ const live=(title,event,lines=[])=>({title,event,lines,live:true})
 const fight=(title,d,waves,lines,event)=>({title,d,waves,lines,event})
 const roadDefense=(...args)=>({...fight(...args),columns:true})
 
+// Called across the crowd if the player hangs back.
+export const sleeveCall='Min-jae|내 소매 잡아. 사람 많다.|Hold my sleeve. Look how many came.'
+
 // Jun-seo answers Eun-ji's question in the fields after the last lesson.
 export const promise={
   father:'Jun-seo|아버지랑 대문부터 달아야지. 설거지도 내가 할게.|I’ll help Father hang the gate first. And I’ll do the dishes.',
@@ -107,35 +110,34 @@ export const chapters=[
     ]
   },
   {
-    name:'만세',part:'Chapter I',date:'March 1919  ·  Korea',
-    stakes:'Your village has come to call for independence. Stay close to Min-jae.',
+    name:'만세',part:'Chapter I',date:'March 1919  ·  Market day',
+    stakes:'Everyone you invited has come, and nobody has come to shop.',
     context:'On March 1, declarations of independence and demonstrations began a movement that spread across Korea. Colonial police and troops violently suppressed gatherings.',
-    start:[0,2,0,0],
-    intro:['Min-jae|내 소매 잡아. 사람 많다.|Hold my sleeve. Look how many came.'],
+    start:[0,-27,0,0],
+    intro:[],
     steps:[
-      go('Join Min-jae in the procession',-.86,12,[
-        'Min-jae|어머니한테는 시장에 간다고 했어. 넌 뭐라고 했어?|I told Mother I was going to market. What did you say?',
-        'Jun-seo|나도 장에 간다고 했지.|Same as you. To market.',
-        'Crowd|대한 독립 만세!|Long live Korean independence!'
-      ],'chant'),
-      go('Join the chant at the front',0,24,[
+      live('Pass out the handbills','market'),
+      live('Stand between Min-jae and his mother','mother'),
+      live('Share your mother’s rice balls','share'),
+      live('See what Tae-sik is writing','notebook'),
+      live('Read it aloud','read'),
+      go('Join Min-jae in the procession',-.86,12,[],'chant'),
+      go('Take the call to the front',0,24,[
         'Crowd|대한 독립 만세! 만세!|Long live Korean independence! Manse!',
         'Officer|解散しろ！ 道を空けろ！|Disperse! Clear the road!',
         'Min-jae|준서야, 엎드려!|Jun-seo, get down!'
       ],'crackdown'),
       go('Bandage the wounded printer',-1.3,29,[
-        'Printer|내 딸이 저쪽에… 파란 저고리…|My daughter went that way. Blue jacket…',
-        'Jun-seo|여기 누르고 계세요. 제가 찾아볼게요.|Keep your hand here. I’ll look for her.'
+        'Printer|옥분이가… 저쪽에… 파란 저고리…|Ok-bun… she went that way… blue jacket…',
+        'Jun-seo|여기 누르고 계세요. 제가 찾아볼게요.|Keep your hand here. I’ll look for her.',
+        'Printer|활자 챙기라고 해. 그래야 여길 떠나.|Tell her to save the type. It’s the only way she’ll leave.',
+        'Jun-seo|활자가 그렇게 중요해요?|Does the type matter that much?',
+        'Printer|… 아니.|…No.'
       ],'aid'),
-      go('Find the printer’s daughter in blue',2.02,38,[
-        'Woman|아버지는요? 같이 왔는데…|Where’s my father? We came together.',
-        'Jun-seo|다치셨어요. 저 앞에 제 친구가 있어요. 같이 도움을 청해요.|He’s hurt. My friend’s up ahead. Let’s get him to help.'
-      ],'escort'),
-      go('Bring her to Min-jae for help',-.52,51,[
-        'Min-jae|준서야! 이쪽이야!|Jun-seo! Over here!',
-        'Officer|動くな！|Don’t move!',
-        'Jun-seo|민재야!|Min-jae!'
-      ],'arrest')
+      live('Stop Ok-bun before she reaches them','escort'),
+      live('Get off the road','column'),
+      live('Save what you can from the print shop','typecase'),
+      live('Give Ok-bun time to get away','arrest')
     ]
   },
   {
