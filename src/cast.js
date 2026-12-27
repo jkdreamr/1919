@@ -3587,6 +3587,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   if(activity==='printer') Object.assign(style,{coat:0x3d5f86,bottom:0x3c3f49,trim:0x2c2f38,ink:new THREE.Color(style.skin).lerp(new THREE.Color(0x15171f),.72).getHex()})
   // The grandmother of the soy jar. Older than the war and most of the hills.
   if(activity==='gran') Object.assign(aged(style),{coat:0xd3c8ae,bottom:0x6d6459,trim:0x6b5a4a,hair:0xb9b2a6,skin:0xc99a78,height:.885,grey:true,portrait:7})
+  // Kang Tae-sik. Everybody in the village knows the glasses.
+  if(role==='official' && seed===121) style.frames=true
   if(activity==='injured') style.hat=false
   if(activity==='merchant') style.coat=0xdda436
   const { young, skirt, phase, armed, height, build } = style

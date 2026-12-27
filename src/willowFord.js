@@ -1,13 +1,13 @@
 import {arrive} from './arrivals.js'
 import {bearing,clamp,distance,point} from './field.js'
 import {crawlSpace,places,river} from './settlement.js'
-import {raise} from './sentries.js'
+import {look,raise,settle} from './sentries.js'
 import {Lesson} from './lesson.js'
-import {carry,deed,has,idle,names,only,rest,say,unload,walk,went,within} from './willowCast.js'
+import {carry,deed,has,idle,names,only,rest,say,unload,walk,went,whereabouts,within} from './willowCast.js'
 
 // The river half of the last chapter. One rope, one family at a time, and
 // then the only time in the game that he turns round and goes back.
-const {J,S,N,K,M,O,R,B,W,Y,A,P,Q,C,H,V,G}=say
+const {J,S,N,K,M,O,R,B,W,Y,A,P,Q,C,H,V,G,X}=say
 const {ford:shallows,north,bank}=places
 const hill=point(0,175)
 
@@ -88,7 +88,8 @@ const ford={
       }
       if(p.crouch>2) return false
     }
-    if(going){
+    if(going && facts.rope<3) retie(ops,going,dt)
+    else if(going){
       const crossing=members(ops,going)
       ops.aim(ops.standing().some(a=>!a.calm)?null:crossing[0],'','Keep the soldiers off the bank until '+parties[going].label+' '+(going==='last'?'is':'are')+' over',
         facts.stuck?'They can’t move while the soldiers can see them':done+' of 4 across')
@@ -139,6 +140,7 @@ function dugout(ops,dt){
     if(ops.offer('dugout',at,'Knock on the boards',{time:.9,reach:2.6,height:.4,hands:'answer'})){
       facts.dugout=1
       facts.climb=0
+      game.deeds.add('millSafe')
       game.emit('knock',at)
       ops.talk([J('장도식 씨. 장연이.','Jang Do-sik. Jang Yeon-i.'),V('…우리 이름을 어떻게 아시오?','…How do you know our names?'),J('어디 적혀 있었어요. 이제 나오세요.','They were written down somewhere. You can come out now.')])
       ops.save()
@@ -158,6 +160,8 @@ function start(ops,id){
   facts.stuck=0
   for(const a of members(ops,id)) Object.assign(a,{still:null,path:null,leg:0})
   if(id==='last') facts.time.last=0
+  // Nobody comes back to this with one round in the rifle.
+  if(!ops.standing().length) ops.game.ammo.long=6
   ops.save()
 }
 // The way over: into the shallows, along the rope, up the far side.
@@ -168,7 +172,7 @@ function wade(ops,id,dt){
   const {facts,game,clock}=ops,list=members(ops,id),{pace}=parties[id]
   const seen=list.some(a=>a.d>136 && a.d<158 && exposed(ops,a)>1)
   // Two rifles with a clear view are enough to stop a family in the water.
-  if(seen && !(facts.dash>clock)){
+  if(seen && !(facts.dash>clock) && !(facts.rope<3)){
     if(!facts.stuck) ops.chat('stuck'+id,[W('엎드려! 줄 놓지 마!','Get down! Don’t let go of the rope!')])
     facts.stuck=1
     if(ops.elapsed('stuck'+id,dt)>6+(facts.pins??0)*2){
@@ -185,7 +189,7 @@ function wade(ops,id,dt){
       }
     }
   }else if(!seen) facts.stuck=0
-  const held=facts.stuck && !(facts.dash>clock)
+  const held=facts.stuck && !(facts.dash>clock) || facts.rope>0 && facts.rope<3
   let ahead=null
   for(const [i,a] of list.entries()){
     if(held && a.leg<trail.length){
@@ -200,6 +204,13 @@ function wade(ops,id,dt){
     }
     ahead=a
   }
+  // The third family is in the middle when a bullet finds the near stake.
+  if(!facts.rope && Object.values(facts.over).filter(at=>at==='over').length===2 && list.some(a=>a.d>151)){
+    facts.rope=1
+    game.emit('wood',stake)
+    ops.talk([has(ops,'namil')?N('줄 풀렸다! 준서야, 말뚝!','The rope’s come off! Jun-seo, the stake!'):S('줄이 풀렸다! 준서야, 말뚝!','The rope’s come off! Jun-seo, the stake!')],true)
+    ops.save()
+  }
   // Near the far side somebody lets go of a hand.
   if(id==='last' && !facts.slipped) slip(ops,dt)
   if(!list.every(a=>a.leg>=trail.length || a.key==='child')) return
@@ -207,7 +218,51 @@ function wade(ops,id,dt){
   facts.stuck=0
   if(id==='yuns') ops.talk([Y('아이고, 버선 다 젖었네.','Oh, now my socks are soaked.')])
   if(id==='pupils') ops.talk([P('선생님! 우리 건넜어요!','Teacher! We did cross!'),A('‘건넜습니다.’','“We have crossed.”')])
-  if(id==='rice') ops.talk([R('쌀 안 젖었어!','The rice is dry!')])
+  if(id==='rice') ops.talk([facts.riceLost?R('…반 가마 남았어.','…Half a sack left.'):R('쌀 안 젖었어!','The rice is dry!')])
+  ops.save()
+}
+// Father's knot, with wet hands: twice round, and the end toward yourself.
+const stake=point(-3.3,142)
+function retie(ops,id,dt){
+  const {facts,game}=ops,t=ops.elapsed('rope',dt)
+  ops.prop('loose','rope',stake.x+.25,stake.d-.3,{y:.05})
+  ops.aim(stake,'The stake','Tie the rope before they let go',facts.rope===2?'Which way does the end go?':'')
+  if(facts.rope===1 && ops.offer('wind'+(facts.turn??0),stake,facts.turn?'Wind it round twice':'Wind it round once',{time:1.4,reach:2.2,height:.8,hands:'fence'})){
+    facts.turn=facts.turn?0:1
+    if(!facts.turn) facts.rope=2
+    game.emit('wood',stake)
+  }else if(facts.rope===2){
+    // Away from yourself is quicker, and the river pulls it straight out.
+    if(ops.offer('toward',stake,'Bring the end toward you',{time:.9,reach:2.2,height:.8,front:.5,hands:'fence'})) tied(ops)
+    else if(ops.offer('away',point(-3.3,143.1),'Push the end through',{time:.5,reach:2.6,height:.8,front:.86,hands:'fence'})){
+      facts.rope=1
+      game.emit('wood',stake)
+      ops.talk([J('…아니야. 내 쪽으로.','…No. Toward me.')],true)
+    }
+  }
+  if(facts.rope===3) return
+  if(t>9) ops.chat('numb',[W('손에 감각이 없어요!','I can’t feel my hands!')])
+  if(t>26 && !facts.swept){
+    facts.swept=1
+    game.emit('splash',members(ops,id)[0])
+    if(id==='rice'){
+      facts.riceLost=1
+      ops.talk([R('쌀! 쌀 떠내려간다!','The rice! There goes the rice!'),J('놔요! 줄 잡아요!','Let it go! Hold the rope!')],true)
+    }else{
+      const a=members(ops,id).find(a=>a.role!=='child')
+      if(a) a.wound=1
+      ops.talk([J('조금만 더 버텨요!','Hold on! Just a bit longer!')],true)
+    }
+  }
+}
+function tied(ops){
+  const {facts,game}=ops
+  facts.rope=3
+  ops.unprop('loose')
+  ops.prop('tied','knot',stake.x,stake.d,{y:1.02})
+  game.emit('wood',stake)
+  ops.talk([J('됐어요! 건너요!','It’ll hold! Go!')],true)
+  if(!facts.swept) game.deeds.add('ropeHeld')
   ops.save()
 }
 // She never crosses. While everyone looks south, she goes along the bank.
@@ -251,7 +306,7 @@ function waves(ops,dt){
     column(ops,'fields',5,[36,104],[[24,110],[15,119]])
     ops.talk([has(ops,'namil')?N('동쪽 밭! 돌아온다!','East field! They’re coming round!'):S('동쪽 밭이다!','The east field!')],true)
   }
-  if(due('mill',turns>2 && (ops.elapsed('t3',dt)>7))){
+  if(due('mill',turns>2 && (ops.elapsed('t3',dt)>2))){
     column(ops,'mill',5,[-34,104],[[-22,112],[-14.5,118]])
     ops.talk([has(ops,'mansu')?M('방앗간 쪽! 내 수레 또 맞네!','By the mill! There goes my cart again!'):S('방앗간 쪽!','By the mill!')],true)
   }
@@ -273,18 +328,17 @@ function waves(ops,dt){
 // --- One short ----------------------------------------------------------------
 const roll=ops=>['bonggu','geumsun','buni','teacher','makdong','makmother','granny','bokrye','millgirl','miller','okbun','bereaved'].filter(name=>{
   const a=ops.who(name)
-  return a?.hp && !a.hidden && !(a.lift<-1) && a.x>-12
+  // Whoever is still in the dugout by the mill has not come over.
+  return a?.hp && !a.hidden && !(a.lift<-1) && (a.d>150 || a.x>-12)
 })
 const spots=[[-5.2,167.2],[-4.1,168.1],[-2.9,168.8],[-1.6,169.2],[-.3,169.4],[1,169.2],[2.3,168.7],[3.4,168],[4.4,167.1],[5.2,166],[-6,166.1],[5.6,164.7]]
 const numbers=[['하나','One'],['둘','Two'],['셋','Three'],['넷','Four'],['다섯','Five'],['여섯','Six'],['일곱','Seven'],['여덟','Eight'],['아홉','Nine'],['열','Ten'],
-  ['열하나','Eleven'],['열둘','Twelve'],['열셋','Thirteen'],['열넷','Fourteen'],['열다섯','Fifteen']]
+  ['열하나','Eleven'],['열둘','Twelve'],['열셋','Thirteen'],['열넷','Fourteen'],['열다섯','Fifteen'],['열여섯','Sixteen'],['열일곱','Seventeen'],['열여덟','Eighteen'],['열아홉','Nineteen']]
 const count={
   enter(ops){
     const {facts,game}=ops
     // It took until dark to get everybody over.
-    facts.dusk=1
-    game.dusk=true
-    game.duskAt=game.clock
+    facts.hour='dusk'
     facts.counted=[]
     gone(ops)
     for(const a of ops.people) if(a.side<0 && a.hp) Object.assign(a,{hidden:true,fled:true,side:0,post:true,path:null})
@@ -298,7 +352,6 @@ const count={
     walk(ops,'mentor',[[0,159],[-1.4,164.2]],3)
   },
   resume(ops){
-    ops.game.dusk=true
     if(ops.facts.gaveBook) ops.game.held='roster'
   },
   update(ops,dt){
@@ -353,18 +406,20 @@ const count={
       game.emit('blast',point(-10,60))
       for(const fire of ops.field.flames?.store??[]) fire.lit=true
       // Whoever he found on the way is walking out of the smoke.
-      if(!deed(ops,'notebookTaken')){
+      if(!facts.dugout){
         const man=ops.who('miller')
         Object.assign(man,{lift:0,wound:1,x:-13.4,d:138.6,still:null})
         walk(ops,'miller',[[-3,141.6],[-1.3,148],[-1,158.6],[.4,163]],2.6)
       }
       ops.save()
     }
-    if(!deed(ops,'notebookTaken')){
+    if(!facts.dugout){
       const man=ops.who('miller')
       ops.aim(man,'','Somebody is in the water','')
       if(man.d<157 && man.path) return false
-      if(ops.once('miller',[V('날 업고 나오셨어요. 그러곤 다시 들어가셨어요.','He carried me out. Then he went back in.'),V('지붕이 무너졌어요.','The roof came down.')])) return false
+      if(ops.once('miller',[V('날 업고 나오셨어요. 그러곤 다시 들어가셨어요.','He carried me out. Then he went back in.'),
+        ...deed(ops,'notebookTaken')?[J('…두 사람이라고 적혀 있었는데.','…It said two people.'),V('연이는 물 뜨러 갔어요. 안 왔어요.','Yeon-i went for water. She didn’t come back.')]:[],
+        V('지붕이 무너졌어요.','The roof came down.')])) return false
     }else if(ops.once('fell',[only(ops,'namil',N('…지붕 내려앉는 소리다.','…That was a roof.'))[0]??O('…지붕 내려앉는 소리야.','…That was a roof.')])) return false
     if(!idle(ops)) return false
     // He knows. So does the player.
@@ -381,9 +436,8 @@ const count={
     return false
   },
   skip(ops){
-    Object.assign(ops.facts,{dusk:1,gaveBook:1,roof:1,gone:1})
+    Object.assign(ops.facts,{hour:'dusk',gaveBook:1,roof:1,gone:1})
     ops.facts.counted=roll(ops)
-    ops.game.dusk=true
     for(const fire of ops.field.flames?.store??[]) fire.lit=true
     ops.game.kind='long'
   }
@@ -395,15 +449,19 @@ const count={
 const watchers=[
   {at:[1.2,113],round:[[1.2,113,Math.PI,6],[-3.4,117,-.8,4]],lantern:true},
   {at:[-1.4,111.6],round:[[-1.4,111.6,0,9]]},
-  {at:[-9.6,96],round:[[-9.6,96,-1.4,3],[-16.4,100,-1.2,4],[-9,104,0,3]],lantern:true},
+  {at:[-9.6,96],round:[[-9.6,96,-1.4,3],[-13.4,100,-1.2,4],[-7,105,.4,5]],lantern:true},
   {at:[-4,79],round:[[-4,79,-1.6,4],[-14,79.6,-1.2,4]],lantern:true},
   {at:[4.4,71],round:[[4.4,71,-1.2,8]]},
   {at:[-7.4,61.4],round:[[-7.4,61.4,-2,4],[-16.8,61,0,4],[-12,62.6,1.6,2]],lantern:true},
   {at:[-3.6,48],round:[[-3.6,48,-1.5,5],[-4.4,56,0,3]]}
 ]
 const store=places.hollow,mouth=places.crawl
+// Wood that answers when he knocks on it, all of it along the way round.
+const boards=[point(-14.6,56.6),point(-14.6,44.2),point(-5.6,57.5),point(-7.4,70)]
 const back={
   enter(ops){
+    // The fallen from this afternoon are no news to anybody.
+    for(const a of ops.people) if(a.side<=0 && !a.hp) a.noted=true
     const spots=arrive(ops.game,watchers.map(({at})=>point(...at)),{min:40})
     watchers.forEach(({round,lantern},i)=>{
       const [a]=ops.section('night',[[spots[i].x,spots[i].d,Math.PI]],{calm:true})
@@ -412,13 +470,12 @@ const back={
     })
     // He got as far as the hatch before the roof came down on it.
     Object.assign(ops.who('mentor'),{hidden:false,path:null,staged:true,x:mouth.x,d:46.6,yaw:Math.PI,still:null,duck:.9})
-    Object.assign(ops.who('child'),{hidden:false,still:{x:-12.5,d:52.6,yaw:2.4,seated:true},x:-12.5,d:52.6})
+    Object.assign(ops.who('child'),{hidden:false,still:{x:hiding.x,d:hiding.d,yaw:2.4,seated:true},x:hiding.x,d:hiding.d})
     ops.talk([...only(ops,'namil',N('야! 너까지 가면 줄은 누가 잡아!','Hey! And who’s going to hold the rope?'),J('형이요.','You are.'))])
-    ops.facts.taps=0
+    Object.assign(ops.facts,{taps:0,heard:0,hush:0})
   },
   resume(ops){
     ops.stealth=true
-    ops.game.dusk=true
     ops.game.held=null
     hold(ops)
   },
@@ -426,40 +483,65 @@ const back={
     const {facts,p,game}=ops,gap=distance(p,store)
     const loud=ops.tension
     hold(ops)
-    ops.aim(p.d>139 && p.x>-12?point(-15.6,138.2):p.d>120?point(-19.4,118):gap>16?point(-17.4,63):mouth,p.d>120?'The mill path':'The grain store','Go back for them',
-      loud?'They know somebody is here':p.d>150?'':'The road is watched. Lanterns see a long way, and see badly past their own light')
-    // Two taps. He taught her that.
-    if(gap<44){
+    settle(ops,10)
+    ops.aim(p.d>139 && p.x>-12?point(-15.6,138.2):p.d>120?point(-19.4,118):p.d>92?point(-19.6,90):gap>16?point(-17.4,63):mouth,p.d>120?'The mill path':'The grain store',facts.heard>2?'Tap back, or she won’t stop':'Go back for them',
+      loud?'They know somebody is here':facts.hush>0?'She has stopped. They are looking where you knocked. Move':gap<34?'Two taps mean “I’m here.” The soldiers can hear her too':
+        p.d>150?'':'The road is watched. Lanterns see a long way, and see badly past their own light')
+    facts.hush=Math.max(0,facts.hush-dt)
+    // Two taps. He taught her that, and now she won't stop.
+    if(gap<44 && !facts.hush){
       const t=ops.elapsed('taps',dt)
       if(t>5.5){
         facts.time.taps=0
         facts.taps++
         game.emit('knock',store)
-        if(p.speed<1.5 || facts.taps%2) ops.notice(gap<20?'Two taps, under the store':'Two taps, somewhere ahead')
+        ops.notice(gap<20?'Two taps, under the store':'Two taps, somewhere ahead')
+        if(gap<32 && !loud) overheard(ops)
       }
-      if(facts.taps===2) ops.chat('hear',J('…여기 있어. 나도 여기 있어.','…I’m here. I’m here too.'))
+    }
+    // Answer, and she knows. So does whoever is listening, but he comes here.
+    if(gap<30) for(const [i,at] of boards.entries()) if(!facts.hush && ops.offer('answer'+i,at,'Tap twice',{reach:2.3,height:.7,front:.2})){
+      facts.hush=26
+      facts.heard=0
+      facts.time.taps=0
+      game.emit('knock',at)
+      ops.once('hear',[J('…여기 있어. 나도 여기 있어.','…I’m here. I’m here too.')])
+      for(const a of ops.enemies) if(a.calm && distance(a,at)<24) look(ops,a,point(at.x+(at.x<-14?1.2:0),at.d+.8),11)
     }
     return gap<8.4 && p.d<48.5 || distance(p,mouth)<2.6
   },
   skip(ops){
     Object.assign(ops.who('mentor'),{hidden:false,x:mouth.x,d:46.6,staged:true})
-    Object.assign(ops.who('child'),{hidden:false,x:-12.5,d:52.6})
+    Object.assign(ops.who('child'),{hidden:false,x:hiding.x,d:hiding.d})
   }
+}
+// Each time she taps and nobody answers, the man with the lantern is surer.
+function overheard(ops){
+  const {facts,game}=ops,n=++facts.heard
+  const man=ops.enemies.filter(a=>a.calm && distance(a,store)<24).sort((a,b)=>distance(a,store)-distance(b,store))[0]
+  if(!man || n<3) return
+  if(n===3) ops.talk([X('…何の音だ。','…What’s that noise?')],true)
+  if(n<8) return look(ops,man,point(-8.6,55.4),5.6)
+  ops.talk([X('床の下だ！','Under the floor!')],true)
+  raise(ops,man,'heard',store)
 }
 // He stands in the hatch with the floor on his back.
 function hold(ops){
   const him=ops.who('mentor')
   Object.assign(him,{side:0,staged:true,duck:.72,yaw:Math.PI,x:-10.55,d:46.7,walk:0,aim:0,hidden:false,still:{x:-10.55,d:46.7,yaw:Math.PI}})
 }
+// Where she has got to, away from the heat.
+const hiding=point(-12.6,52.7)
 const roof={
   enter(ops){
     ops.set('hatchBeam','whole')
-    ops.facts.pulled=0
+    ops.set('crawlWest','whole')
+    Object.assign(ops.facts,{pulled:0,n:0})
   },
   resume(ops){
     ops.stealth=true
-    ops.game.dusk=true
     ops.set('hatchBeam','whole')
+    ops.set(ops.facts.has?'crawlEast':'crawlWest','whole')
     hold(ops)
     ops.game.unseenBy=()=>crawlSpace(ops.p)
   },
@@ -470,10 +552,13 @@ const roof={
       ops.aim(him,'Seong-ho','Get to him','')
       if(distance(p,him)>3.2) return false
       facts.spoke=1
-      ops.talk([J('최 선생님!','Mr Choi!'),S('…왔냐.','…There you are.'),S('애부터. 안쪽에 있다.','The girl first. She’s at the back.')],true)
+      ops.talk([J('최 선생님!','Mr Choi!'),S('…왔냐.','…There you are.'),S('애부터. 안쪽에 있다.','The girl first. She’s at the back.'),
+        S('스물까지 센다. 그 안에 나와라.','I’ll count to twenty. Be out by then.')],true)
       ops.save()
       return false
     }
+    if(!facts.out) counting(ops,dt)
+    if(p.hp<=0) return false
     if(!facts.lifted){
       if(idle(ops) && ops.offer('beam',him,'Lift the beam off him',{time:2.6,reach:2.3,cost:.8,height:.9,hands:'aid'})){
         facts.lifted=1
@@ -481,42 +566,48 @@ const roof={
         ops.talk([S('그만둬라. 나무 이기는 사람 못 봤다.','Leave it. I never saw a man beat a tree.')])
       }
     }
-    if(!facts.answered){
-      ops.aim(girl,'','Crawl in and find her','C to crouch')
-      if(crawlSpace(p) && ops.offer('tap',girl,'Tap twice',{reach:3.4,front:-.2,height:.6})){
-        facts.answered=1
-        facts.time.reply=0
+    if(!facts.has){
+      // It is too dark to look for her. She can only be heard.
+      const close=distance(p,girl)<2.7 && facts.answered
+      ops.aim(facts.answered && close?girl:crawlSpace(p)?null:mouth,'',facts.answered?'Go to the tapping':'Crawl in. Tap, and listen','C to crouch')
+      if(facts.reply!==undefined){
+        facts.reply+=dt
+        if(facts.reply>1.1){
+          facts.reply=undefined
+          facts.answered=1
+          game.emit('knock',girl)
+          ops.notice('Two taps, '+whereabouts(p,girl),4)
+        }
+      }else if(!close && crawlSpace(p) && ops.offer('tap',point(p.x+Math.sin(p.yaw),p.d+Math.cos(p.yaw)),'Tap twice',{reach:3,front:-1,height:.5})){
+        facts.reply=0
         game.emit('knock',p)
       }
-      return false
-    }
-    if(!facts.mama){
-      const t=ops.elapsed('reply',dt)
-      if(t>=1.1 && t-dt<1.1) game.emit('knock',girl)
-      if(t<1.9) return false
-      facts.mama=1
-      ops.talk([C('엄마가 여기 있으랬어요.','Mama said to stay here.'),J('알아. 잘 기다렸어.','I know. You waited very well.'),J('엄마한텐 내가 말할게. 데리고 간다고.','I’ll tell her myself. That I took you.')])
-      return false
-    }
-    if(!facts.has){
-      ops.aim(girl,'','Take her on your back','')
+      if(!close) return false
+      if(ops.once('told to stay',[C('엄마가 여기 있으랬어요.','Mama said to stay here.'),J('알아. 잘 기다렸어.','I know. You waited very well.'),
+        C('엄마가 늦어요.','Mama’s late.'),J('…난 안 늦었지?','…I’m not, though. Am I?'),C('…조금요.','…A little.')])) return false
+      if(ops.game.queue.length>1) return false
       if(ops.offer('take',girl,'Hold out your hand',{time:1,reach:2.6,front:-.1,height:.6,hands:'assist'})){
         facts.has=1
+        ops.talk([J('엄마한텐 내가 말할게. 데리고 간다고.','I’ll tell her myself. That I took you.')])
         carry(ops,'child')
         game.kind='short'
         game.ammo.short=9
+        // The way he came is gone. The boards on the other side have burnt through.
+        ops.set('crawlEast','whole')
+        ops.set('crawlWest','broken')
+        game.emit('blast',point(-9,49.8))
         ops.save()
       }
       return false
     }
-    ops.aim(point(-11.4,44.4),'','Get her out','')
-    if(p.d<49.4 && ops.once('last',[S('…'+numbers[total(ops)-1][0]+'. 다 됐다.','…'+numbers[total(ops)-1][1]+'. That’s everybody.'),J('하나 더 있어요. 선생님이요.','There’s one more. You.'),
-      S('…세는 사람은 안 센다니까.','…I told you. The one counting doesn’t count.')])) return false
-    if(p.d<45.6 && ops.said('last')){
-      if(!idle(ops)) return ops.elapsed('bye',dt)>9
-      return true
-    }
-    return false
+    ops.aim(p.d>44.9?point(-11.2,44.1):him,'','Get her out','')
+    if(p.d<49 && ops.once('last',[S('…그래. '+numbers[total(ops)-1][0]+'. 다 됐다.','…There. '+numbers[total(ops)-1][1]+'. That’s everybody.'),J('하나 더 있어요. 선생님이요.','There’s one more. You.'),
+      S('…세는 사람은 안 센다니까.','…I told you. The one counting doesn’t count.')])) facts.out=1
+    if(p.d>44.9 || !facts.out) return false
+    if(!idle(ops) && ops.elapsed('bye',dt)<9) return false
+    // The number he has been keeping back.
+    if(ops.once('twenty',[S('스물.','Twenty.')])) return false
+    return ops.elapsed('let go',dt)>1.5
   },
   leave(ops){
     const him=ops.who('mentor'),{game}=ops
@@ -530,43 +621,118 @@ const roof={
     Object.assign(ops.facts,{has:1,spoke:1})
     Object.assign(ops.who('mentor'),{hp:0,down:1,vital:false})
     ops.set('hatchFall','whole')
+    ops.set('crawlWest','broken')
     carry(ops,'child')
     ops.game.kind='short'
   }
 }
+// He counts as fast as he said he would, up to nineteen. Then he stays there
+// for as long as his back does.
+function counting(ops,dt){
+  const {facts,p,game}=ops,t=ops.elapsed('count',dt)
+  if(t<2.1) return
+  facts.time.count=0
+  const n=facts.n=(facts.n??0)+1
+  if(n===9) game.emit('blast',point(-9.6,51))
+  if(n>26){
+    p.hp=0
+    game.emit('blast',point(p.x,p.d))
+    game.emit('hurt',null)
+    return
+  }
+  if(!idle(ops) || n%2 && n<14) return
+  if(n===22) ops.talk([S('…아직 열아홉이다.','…Still nineteen.')])
+  else ops.talk([S('…'+numbers[Math.min(n,19)-1][0]+'.','…'+numbers[Math.min(n,19)-1][1]+'.')])
+}
 const total=ops=>roll(ops).length+1
 
-// Everybody heard that. Nothing is quiet on the way out.
+// Every lantern in the village runs toward that noise, and the road is empty
+// for as long as they stand looking at it. He goes out by the other side, and
+// the girl nobody could get a word out of tells him where they are.
+const inward=[
+  [[1.2,99],[1.4,84],[-1,66],[-6.4,58.6,16],[-6.4,66,6]],
+  null,
+  [[-14,84],[-15.8,66],[-9.6,58.4,18],[-9.6,64,6]],
+  [[-6.4,70],[-8,59.4,18],[-12,62,5]],
+  [[1,64],[-4.6,59,18],[-4.6,64,6]],
+  [[-11,59,18],[-14,62,5]],
+  [[-4.6,55.4],[-4.4,58.4,18],[-3.4,62,6]]
+]
+const friends=['namil','deokjae','mansu','scout']
+const school=point(17.6,70.4),corner=point(17.7,84.6)
 const run={
   enter(ops){
-    const {game}=ops
-    for(const a of ops.every('night')) if(a.hp && a.calm) raise(ops,a,'crash',ops.p)
-    const spots=arrive(game,[[-4,20],[-2,19],[0,21],[2,19.4]].map(([x,d])=>point(x,d)),{min:26})
-    const men=ops.section('hunt',spots.slice(0,game.difficulty==='story'?2:4).map(({x,d})=>[x,d,0]))
-    for(const [i,a] of men.entries()) ops.send(a,[[-6+i*.8,40],[-4+i,60]],3.9,{errand:true}),a.cooldown=3+i*.5
-    game.emit('signal',men[0])
-    // The others come back over to the near side, as far as the bank.
-    for(const [name,x] of [['namil',4.6],['deokjae',-4.6],['mansu',8],['scout',-8]]) if(ops.who(name)?.hp){
-      const a=ops.who(name)
-      a.still=null
-      ops.send(a,[[0,159],[0,142],[x,134.4]],4.4,{errand:true})
+    const {game,facts}=ops
+    for(const [i,way] of inward.entries()){
+      const a=ops.who('night'+i)
+      if(!a?.hp || !a.calm || !way) continue
+      Object.assign(a,{round:way.map(([x,d,wait=0])=>({x,d,yaw:Math.PI,wait})),leg:0,pace:3.5,curious:null,waypoint:null,waitFrom:null,notice:0})
     }
+    // Four more come up from the pines to see what fell.
+    const spots=arrive(game,[[-4,14],[-2,13],[0,15],[2,13.4]].map(([x,d])=>point(x,d)),{min:28})
+    const men=ops.section('hunt',spots.slice(0,game.difficulty==='story'?2:4).map(({x,d})=>[x,d,0]),{calm:true})
+    for(const [i,a] of men.entries()) Object.assign(a,{lantern:!i,pace:3.1,round:[{x:-4.6+i*.7,d:22,yaw:0,wait:3+i*.4},{x:-6+i,d:37,yaw:0,wait:1},{x:-9+i*1.2,d:43,yaw:0,wait:9},{x:-2+i,d:47,yaw:0,wait:3},{x:0+i,d:70,yaw:0,wait:9}]})
+    game.emit('signal',men[0])
+    facts.step=0
+    ops.save()
   },
   resume(ops){
-    ops.game.dusk=true
+    ops.stealth=true
     ops.facts.warn=0
   },
   update(ops,dt){
-    const {facts,p,game}=ops
-    for(const name of ['namil','deokjae','mansu','scout']){
+    const {facts,p,game}=ops,loud=ops.tension
+    settle(ops,9)
+    for(const name of friends){
       const a=ops.who(name)
       if(a?.hp && !a.path && !a.guardPoint && a.d<140) ops.stay(a,a.x,a.d,Math.PI)
     }
-    ops.aim(p.d<64?point(1,68):p.d<96?point(.6,99):p.d<131?point(0,134):p.d<144?point(0,146):north,p.d<131?'The river':'The far bank','Get her to the river','Don’t stop. Shoot only to make them duck')
+    // The others come back over to the near side, as far as the bank.
+    if((p.d>100 || loud) && !facts.called){
+      facts.called=1
+      for(const [name,x] of [['namil',4.6],['deokjae',-4.6],['mansu',8],['scout',-8]]) if(ops.who(name)?.hp){
+        const a=ops.who(name)
+        a.still=null
+        ops.send(a,[[0,159],[0,142],[x,134.4]],4.4,{errand:true})
+      }
+    }
+    const ahead=p.d>=144?north:p.d>=131?point(0,146):p.d>=118?point(0,134):p.d>=104?point(4.2,121):p.d>=90?point(11.4,111):
+      p.x>13 && p.d>66?facts.clear||loud?point(17.4,93):corner:p.x>-5?school:point(-3.6,44.6)
+    const waiting=ahead===corner
+    ops.aim(ahead,p.d>118?'The river':p.d>90?'The crossroads':'Behind the school',waiting?'Wait until she taps':'Get her to the river',
+      loud?'Don’t stop. Shoot only to make them duck':waiting?'She can see behind you':p.d>118?'Run':'They are all looking at the fire. Stay low')
+    // Behind the school, with two of them on the other side of the fence.
+    if(p.x>10 && p.d>58 && p.d<90) ops.once('pencil',[C('학교예요.','That’s the school.'),J('…응.','…Yes.'),C('저기 내 연필 있어요.','My pencil’s in there.'),J('하나 새로 깎자.','We’ll sharpen a new one.')])
+    if(!facts.patrol && p.x>13 && p.d>73 && p.d<90){
+      facts.patrol=1
+      const at=arrive(game,[point(3,103),point(4.4,104.4)],{min:22})
+      for(const [i,a] of ops.section('fence',at.map(({x,d})=>[x,d,Math.PI]),{calm:true}).entries())
+        Object.assign(a,{lantern:!i,pace:1.9,round:[{x:8+i*1.4,d:95.6,yaw:1.9,wait:.4},{x:13.2+i*1.5,d:92.8,yaw:1.8,wait:3.4},{x:6+i*1.4,d:96.4,yaw:-1.6,wait:.4},{x:-3+i*1.4,d:92,yaw:-1.6,wait:4},{x:-4+i*1.4,d:74,yaw:-1.6,wait:14}]})
+    }
+    if(facts.patrol && !facts.clear && !loud){
+      const pair=ops.standing('fence')
+      if(pair.some(a=>a.d<99) && idle(ops)) ops.once('hush',[C('…와요.','…Someone’s coming.')])
+      if(waiting && ops.said('hush') && idle(ops) && ops.elapsed('hush',dt)>2.6) ops.once('after twenty',[C('아저씨. 스물 다음은 뭐예요?','Mister. What comes after twenty?'),J('…스물하나.','…Twenty-one.')])
+      if(!pair.length || pair.every(a=>a.leg===3 || a.leg===4 || a.leg===2 && a.x<10)){
+        facts.clear=1
+        game.emit('knock',p)
+        ops.notice('Two taps on your shoulder',4)
+        ops.save()
+      }
+    }
+    // Once he is on the open bank somebody sees him, and then everybody does.
+    if(p.d>124 && !facts.seen){
+      facts.seen=1
+      const chase=arrive(game,[point(-1.6,98),point(.4,97),point(2.2,98.6),point(-3.4,99.4),point(4,97.6)],{min:24}).slice(0,game.difficulty==='story'?3:5)
+      const men=ops.section('chase',chase.map(({x,d})=>[x,d,0]))
+      for(const [i,a] of men.entries()) ops.send(a,[[-3+i*1.6,110],[-2.6+i*1.3,122]],4,{errand:true}),a.cooldown=1.6+i*.5
+      for(const a of ops.enemies) if(a.calm && a.d>80) raise(ops,a,'call',p)
+      game.emit('signal',men[0])
+      ops.talk([X('川だ！川へ行ったぞ！','The river! They’re at the river!')],true)
+    }
     // She can see behind him. He can't.
-    const t=ops.elapsed('warn',dt)
-    if(t>3.2 && idle(ops)){
-      const foe=ops.enemies.filter(a=>distance(a,p)<30 && game.field.visible(a,p,1.5,1.2)).map(a=>{
+    if(ops.elapsed('warn',dt)>3.2 && idle(ops)){
+      const foe=ops.enemies.filter(a=>distance(a,p)<(a.calm?17:30) && game.field.visible(a,p,1.5,1.2)).map(a=>{
         const off=Math.atan2(Math.sin(bearing(p,a)-p.yaw),Math.cos(bearing(p,a)-p.yaw))
         return {a,off}
       }).filter(({off})=>Math.abs(off)>.75).sort((u,v)=>distance(u.a,p)-distance(v.a,p))[0]
@@ -578,18 +744,18 @@ const run={
     }
     // Two short, one long. That is where the rope is.
     const w=ops.elapsed('call',dt),him=ops.who('namil')
-    if(w>7 && p.d>58){
+    if(w>7 && p.d>92){
       facts.time.call=0
       game.emit('whistle',him?.hp?him:point(0,135))
     }
-    if(p.d>126) ops.chat('rope',[has(ops,'namil')?N('여기다! 줄 잡아!','Over here! Grab the rope!'):O('여기야! 줄 잡아!','Over here! Grab the rope!')])
+    if(p.d>129) ops.chat('rope',[has(ops,'namil')?N('여기다! 줄 잡아!','Over here! Grab the rope!'):O('여기야! 줄 잡아!','Over here! Grab the rope!')])
     if(p.d<159.6) return false
-    for(const unit of ['night','hunt']) ops.breakOff(unit,point(0,60))
+    for(const unit of ['night','hunt','fence','chase']) ops.breakOff(unit,point(0,60))
     return true
   },
   leave(ops){
     ops.talk([C('…다 왔어요?','…Are we there?'),J('응. 다 왔어.','Yes. We’re there.')])
-    for(const name of ['namil','deokjae','mansu','scout']) if(ops.who(name)?.hp){
+    for(const name of friends) if(ops.who(name)?.hp){
       ops.release(ops.who(name))
       walk(ops,name,[[0,142],[0,159],[2,172]],3.6,{errand:true})
     }
@@ -612,7 +778,6 @@ const hearth={
     if(facts.back) game.kind=''
   },
   resume(ops){
-    ops.game.dusk=true
     const left=ops.facts.back
     if(ops.clock<.3) for(const [name,[x,d]] of Object.entries(ring)) if(ops.who(name)?.hp && ops.who(name).d>150) settleDown(ops,name,x,d)
     if(left) ops.game.kind=''
@@ -651,7 +816,7 @@ const hearth={
     if(!idle(ops)) return false
     if(!facts.ate){
       game.held=null
-      if(ops.once('rice2',[R('댁들 쌀이라니까. 다 먹어요.','I told you, it’s your rice. Eat up.'),
+      if(ops.once('rice2',[facts.riceLost?R('강이 반 먹었어. 나머진 드셔.','The river had half. You have the rest.'):R('댁들 쌀이라니까. 다 먹어요.','I told you, it’s your rice. Eat up.'),
         ...has(ops,'gran')&&deed(ops,'jarCarried')?[Y('이게 간장이야?','You call this soy sauce?'),G('사십 년 됐어.','It’s forty years old.'),Y('…조금만 줘 봐.','…Well. Give me a drop.')]:
           has(ops,'gran')?[G('간장이 있었으면 좋았을 걸.','Now, if I still had my soy sauce.'),Y('나도 있었어. 어제까진.','I had some too. Until yesterday.')]:[Y('싱겁네.','Needs salt.')]])) return false
       ops.aim(girl,'','There is one rice ball left','')
