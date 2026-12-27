@@ -1,4 +1,5 @@
 import {point} from './field.js'
+import {setPage} from './book.js'
 import {dots,read,same,timing} from './rhythm.js'
 import {ahead,by,play,tail} from './cues.js'
 import {Head} from './gestures.js'
@@ -352,7 +353,7 @@ const type=point(-2.62,4.35)
 function typesetting(ops){
   const {facts,game}=ops,done=facts.strokes??0
   if(done>1 || !facts.served.includes('cell1') || game.queue.length>1) return
-  if(!ops.offer('stroke'+done,type,done?'Lean the second stroke on it':'Lay the first stroke for him',{time:1.1,height:.4,reach:1.9,front:.2,hands:'lay',cost:-.6})) return
+  if(!ops.offer('stroke'+done,type,done?'Lean the second stroke on it':'Lay the first stroke for him',{time:1.1,height:.4,reach:1.9,front:.2,hands:'lay',cost:-.6,kneel:.04})) return
   facts.strokes=done+1
   game.emit('chalk',type)
   ops.talk(done?[
@@ -455,7 +456,7 @@ const interpret={
         if(game.queue.length>1) return false
         ops.aim(given,'Desk','Take back what is yours','')
         if(!facts.slid){facts.slid=1;game.emit('chalk',given)}
-        if(!ops.offer('chalk',given,'Take the chalk',{height:.8,front:.2})) return ops.elapsed('slow',dt)>16 && !!(facts.chalk=1)
+        if(!ops.offer('chalk',given,'Take the chalk',{height:1.05,front:.2})) return ops.elapsed('slow',dt)>16 && !!(facts.chalk=1)
         facts.chalk=1
         game.emit('chalk',given)
       },
@@ -474,7 +475,7 @@ const interpret={
       ops=>{
         if(game.queue.length>1) return false
         ops.aim(sheet,'Statement','Write your own name','Hold E')
-        if(!ops.offer('name',sheet,'Write your name',{time:5.4,height:.8,front:.2,hands:'write'})){
+        if(!ops.offer('name',sheet,'Write your name',{time:5.4,height:1.05,front:.2,hands:'write'})){
           if(ops.active) brush(ops,dt)
           return false
         }
@@ -538,14 +539,14 @@ function rest(ops,dt){
   const {facts,game}=ops
   if(game.queue.length>1) return false
   ops.aim(sheet,'Statement','Three more lines','')
-  if(!facts.dead && ops.offer('dead',sheet,'Write your grandfather’s name',{time:4.2,height:.8,front:.93,hands:'write'})){
+  if(!facts.dead && ops.offer('dead',sheet,'Write your grandfather’s name',{time:4.2,height:1.05,front:.93,hands:'write'})){
     facts.dead=1
     ops.talk([K('…그 어른은 좀 멀리 계시지 않냐.','…Doesn’t he live rather far away?'),J('산소에.','In the graveyard.')])
     ops.save()
     return
   }
   if(ops.active && ops.holding==='dead') brush(ops,dt)
-  if(ops.offer('down',point(desk.x-.55,41.86),'Put the brush down',{height:.8,front:.93})) return void game.emit('wood',desk)
+  if(ops.offer('down',point(desk.x-.55,41.86),'Put the brush down',{height:1.05,front:.93})) return void game.emit('wood',desk)
   if(ops.elapsed('blank',dt)>9) ops.chat('blank',I('書け。','Write.'))
   return ops.facts.time.blank>22
 }
@@ -717,7 +718,7 @@ const bowls={
     ops.dry=scrubbing?0:(ops.dry??0)+dt
     if(scrubbing && Math.floor(ops.held/.62)!==Math.floor((ops.held-dt)/.62)) game.emit('slosh',tub)
     if(facts.topic<suds.length || game.queue.length && !ops.facts.cue?.smoke){
-      if(ops.offer('wash',tub,scrubbing?'Keep washing':'Wash a bowl',{time:7,height:.4,hands:'wash'})){
+      if(ops.offer('wash',tub,scrubbing?'Keep washing':'Wash a bowl',{time:7,height:.4,hands:'wash',kneel:.42})){
         game.emit('ceramic',tub)
         facts.washed++
         ops.spent=false
@@ -776,3 +777,9 @@ export const detention={
   },
   beats:{night,wall:wallTalk,bucket,interpret,register,bowls,alarm}
 }
+
+// Whoever he got as far as the reeds with, by the only names they had there.
+setPage(2,({known})=>{
+  const way=deed=>known.has(deed)?'here':'gone'
+  return [['민재','gone'],['두 형제','gone'],['임씨',known.has('printerLeft')?'gone':way('printerFreed')],['훈장님',way('teacherFreed')],['사공',way('boatmanFreed')],['학생',way('studentFreed')]]
+})

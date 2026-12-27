@@ -1,5 +1,7 @@
 import {attention,onDuty} from './attention.js'
 import {arrive} from './arrivals.js'
+import {bandage,closeUp,dress,falls,goDown,hitAgain,lie,limp,losingHeart} from './wounded.js'
+import {findCover} from './cover.js'
 import {takeFright} from './bystanders.js'
 import {rouse,underFire} from './contacts.js'
 import {maneuver,recruit,yieldLane} from './fighters.js'
@@ -58,6 +60,7 @@ export class Battle {
     this.ammo={long:6,short:9}
     this.reload=0
     this.swap=0
+    this.dressing=0
     this.kick=0
     this.focus=1
     this.slow=false
@@ -84,30 +87,31 @@ export class Battle {
     return (this.index===0 || this.index===3) && Math.abs(x)<4 && d>-2.85 && d<3.55
   }
   get fighting(){return this.pending>0||this.people.some(a=>a.side===-1 && a.hp>0 && !a.retreating && !a.fled)}
-  get handsBusy(){return !!(this.vault || this.signalTime || this.helpTime || this.hold)}
+  get handsBusy(){return !!(this.vault || this.signalTime || this.helpTime || this.hold || this.dressing)}
   canAid(person){
     const {p}=this
     return !this.vault && !p.jump && !p.slide && distance(p,person)<1.5 &&
       Math.cos(bearing(p,person)-p.yaw)>.1 && this.field.visible(p,person,p.y,.35)
   }
   get treating(){
+    if(this.dressing) return this.patient
     if(this.signalTime && this.front.prop==='aid') return this.contact
     if(this.helpTime && this.bonus?.aid) return this.tags.casualty
     if(this.hold && this.objective?.event==='aid') return this.tags.printer
   }
-  get aidProgress(){return this.signalTime || this.helpTime || (this.hold?this.hold/this.holdDuration:0)}
+  get aidProgress(){return this.dressing || this.signalTime || this.helpTime || (this.hold?this.hold/this.holdDuration:0)}
   get covering(){return this.clock<this.coverUntil && this.fighting}
   get arcade(){return this.front && !this.opening}
   requestCover(){
     if(this.index<4 || !this.fighting || this.handsBusy || this.clock<this.supportReady) return
-    if(!this.people.some(a=>a.side===1 && a.hp && !a.hidden && !a.down && !a.shelter && distance(a,this.p)<20)) return
+    if(!this.people.some(a=>a.side===1 && a.hp && !a.hidden && !a.down && !a.spent && !a.shelter && distance(a,this.p)<20)) return
     this.coverFire(5)
     this.supportReady=this.clock+(this.difficulty==='story'?12:this.difficulty==='veteran'?32:21)
     this.emit('whistle')
   }
   get squad(){
     return this.people.filter(a=>a.side===1 && a.hp && !a.hidden && !a.shelter &&
-      !a.down && a!==this.evacuee && distance(this.p,a)<24 && !a.guardPoint)
+      !a.down && !a.spent && a!==this.evacuee && distance(this.p,a)<24 && !a.guardPoint)
   }
   rally(hold){
     if(this.index<4 || this.handsBusy) return
@@ -501,6 +505,7 @@ export class Battle {
     const brace=1-.29*p.aim-.16*p.crouch-.21*p.cover*p.aim
     p.brace=brace
     this.kick=0
+    p.shotEnd=point(end.x,end.d)
     this.warnBystanders(p,end)
     this.suppressAlong(end,hit)
     this.emit(this.kind==='long'?'shot':'pistol',p,end)
@@ -562,10 +567,12 @@ export class Battle {
       this.emit('cloth',a)
       return
     }
+    // Something he is lying behind took it.
+    if(a===this.p && this.ops?.spare?.(shooter)) return
     if(a===this.p && this.difficulty==='story') amount*=.58
-    // Someone the story still needs goes down wounded and stays alive.
-    if(a.vital && a.downed) return
-    a.hp=Math.max(a.vital?1:0,a.hp-amount)
+    if(a.downed) return hitAgain(this,a,amount)
+    const fallen=a!==this.p && a.hp<=amount && falls(this,a)
+    a.hp=Math.max(fallen?1:0,a.hp-amount)
     if(a===this.p){
       this.sinceHit=0
       this.emit('hurt',at,shooter?{flight:distance(shooter,a)/720}:undefined)
@@ -578,10 +585,10 @@ export class Battle {
       a.mind.stepAt=this.clock
     }
     a.wound=1
-    if(a.vital && a.hp<=1){
-      Object.assign(a,{downed:true,downedAt:this.clock,target:null,waypoint:null})
-      this.emit('bark',a,'down')
-    }
+    if(fallen){
+      goDown(this,a)
+      this.emit('cry',a,{kind:'down',flight:at.flight})
+    }else if(a.hp) this.emit('cry',a,{kind:'hit',flight:at.flight})
     if(shooter){
       const yaw=bearing(shooter,a)
       const lateral=(at.x-a.x)*Math.cos(a.yaw)-(at.d-a.d)*Math.sin(a.yaw)
@@ -595,14 +602,15 @@ export class Battle {
         mate.mind.stepAt=this.clock+.16*mate.mind.tempo
       }
       this.emit('fall',a,{flight:at.flight})
+      // A man shot through the head makes no sound, whoever fired.
+      const instant=at!==a && at.y>(a.headOffset?a.headOffset.y-.09:heightOf(a)-.22)
+      this.emit('cry',a,{kind:instant?'instant':'death',flight:at.flight})
       a.marked=true
+      if(a.side>0) closeUp(this,a)
     }
   }
   // Someone has reached a downed companion, or the shooting is long over.
-  revive(a,hp=45){
-    if(!a.downed) return
-    Object.assign(a,{downed:false,rising:true,bandaged:true,hp:Math.max(a.hp,hp),cooldown:Math.max(a.cooldown,1.6)})
-  }
+  revive(a,hp){bandage(a,hp)}
   walk(a,dest,speed,dt){
     if(distance(a,dest)<.18) return
     if(!a.waypoint||a.pathTime<this.clock||distance(a,a.waypoint)<.24){
@@ -716,7 +724,7 @@ export class Battle {
     p.crouch+=(Number(low)-p.crouch)*(1-Math.exp(-dt*crouchRate))
     // A man's weight on your shoulder sets the pace, whatever the keys say.
     const speed=!moving?0:this.hauling?this.haulSpeed:
-      (3.25+(2.65+(this.sprintBonus||0))*p.sprint-1.6*p.crouch-1.1*p.aim)*(input.pace??1)
+      (3.25+(2.65+(this.sprintBonus||0))*p.sprint-1.6*p.crouch-1.1*p.aim)*(input.pace??1)*(this.burden??1)
     // Blend horizontal velocity so a strafe reversal passes through a
     // weight transfer. Keep mouse aim and the direction of a vault direct.
     const airborne=p.jump>0
@@ -846,6 +854,8 @@ export class Battle {
       this.swap=Math.max(0,this.swap-dt*2)
       if(this.swap<.5) this.kind=this.next
     }
+    // Whoever put the rifle down for something heavier stopped loading it.
+    if(!props[this.kind]) this.reload=0
     if(this.reload && !this.handsBusy){
       this.reload+=dt/props[this.kind].duration
       if(this.reload>=1){
@@ -862,6 +872,8 @@ export class Battle {
     this.elapsed+=dt
     if(this.pending && this.reinforcing(dt)) this.spawn()
     attention(this,this.people,dt)
+    dress(this,dt,input)
+    losingHeart(this,findCover)
     for(const a of this.people) {
       a.fire=Math.max(0,a.fire-dt*6)
       a.cooldown-=dt
@@ -870,13 +882,15 @@ export class Battle {
       a.aim=0
       if(!a.hp) {
         a.down=Math.min(1,a.down+dt*1.8)
-      }else if(a.downed) a.down=Math.min(1,a.down+dt*1.8)
+      }else if(a.downed) lie(this,a,dt)
+      else if(a.spent || a.mending && !this.rescue?.holds(a)) limp(this,a,dt)
       else if(a.rising){
         a.down=Math.max(0,a.down-dt*.9)
         a.rising=a.down>0
       }else if(a.side) this.ai(a,dt)
       else if(a.post) continue
-      else if(!this.ops && takeFright(this,a,dt)) continue
+      // Whoever has reached shelter in a standalone front stays sat down there.
+      else if(!this.ops && !(this.front && a.seated) && takeFright(this,a,dt)) continue
       else if(a.dest && distance(a,a.dest)>=.18){
         a.station=null
         this.walk(a,a.dest,a.speed||1.8,dt)
