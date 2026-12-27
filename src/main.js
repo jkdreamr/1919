@@ -748,7 +748,7 @@ function hudLabel(node,value){
 // Whoever in the squad the player is looking at, close enough to know him.
 function facedFriend(){
   const {p}=game
-  return game.people.find(a=>a.side>0 && a.hp && !a.hidden && !a.down && distance(a,p)<9 && Math.abs(Math.sin(bearing(p,a)-p.yaw))*distance(a,p)<.4 && Math.cos(bearing(p,a)-p.yaw)>0)
+  return game.people.find(a=>a.side>0 && a.hp && !a.hidden && !a.down && nameOf(game,a).en && distance(a,p)<9 && Math.abs(Math.sin(bearing(p,a)-p.yaw))*distance(a,p)<.4 && Math.cos(bearing(p,a)-p.yaw)>0)
 }
 function showBearers(){
   const guides=$('guides')
@@ -1060,7 +1060,8 @@ function hud(dt){
       if(game.losses) heading+='   ·   '+game.losses+' lost'
     }else if(!step.waves||game.front?.relay||game.front===breakthrough||game.front&&!game.fighting){
       const goal=game.front===breakthrough?game.contact:target
-      if(!marker.dataset.label) heading=Math.round(distance(p,goal))+' m'
+      // Metres to something nobody has named, or to somebody he is talking to, say nothing.
+      if(!marker.dataset.label && task && distance(p,goal)>3.2) heading=Math.round(distance(p,goal))+' m'
     }
     else{
       if(!heading && game.front) heading='Patrol '+game.round+' of '+game.rounds
@@ -1138,7 +1139,7 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
   }
   $('focus').hidden=!game.arcade||!armed||!game.fighting
   if(!$('focus').hidden){
-    $('focus').classList.toggle('slow',game.slow)
+    $('focus').classList.toggle('slow',!!game.slow)
     $('focus').style.setProperty('--energy',game.focus)
     const label=game.quickUntil>game.clock?'Quick reload · Focus boost':
       game.slow?'Focus':game.focus<.32?'Catching breath':'Aim + Shift  ·  Slow time'
@@ -1158,7 +1159,7 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
   $('drops').hidden=options.reduced
   $('injury').style.opacity=(100-p.hp)/130+Math.max(0,.85-game.sinceHit)
   $('fallback').hidden=!!document.pointerLockElement
-  $('dialogue').classList.toggle('meal',game.complete && (step.event==='rest'||game.index===0&&step.event==='meal'))
+  $('dialogue').classList.toggle('meal',!!game.complete && (step.event==='rest'||game.index===0&&step.event==='meal'))
   subtitle(game.queue[0])
 }
 const down=code=>Number(keys.has(code))

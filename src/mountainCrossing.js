@@ -1,6 +1,7 @@
 import {distance,point} from './field.js'
 import {march} from './march.js'
 import {elders,villagers} from './mountainHollow.js'
+import {called} from './squadNames.js'
 
 // Along the crest with the column on the valley road below, both of them on
 // the way to the only bridge. Then everybody has to get over it.
@@ -13,7 +14,6 @@ const waiting=[[-6.6,220.4],[-8,218.8],[-9.4,221],[-7.2,223],[-8.8,223.8],[-10.6
 const over=[[9,222],[18,224.6],[22,226],[38.6,226],[41.2,234],[41,244]]
 const perch=point(14.4,206.8)
 const size=(g,story,resistance,veteran)=>({story,veteran}[g.difficulty]??resistance)
-const called={lee:'Dong-wook',manSu:'Man-su',sunDal:'Sun-dal',deokJae:'Deok-jae',haeSu:'Hae-su',namIl:'Nam-il',giTae:'Gi-tae',lookout:'Baek',chilBok:'Chil-bok'}
 const lamed=g=>g.log.dressed!=='giTae'
 
 const halt=i=>{
