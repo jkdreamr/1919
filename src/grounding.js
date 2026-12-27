@@ -179,6 +179,7 @@ export function actorLight(obj,options,index){
   obj.traverse(({material})=>{
     if(!material?.isMeshStandardMaterial || material.userData.actorLight) return
     material.userData.actorLight=true
+    material.defines={...material.defines,BODY:1}
     const compile=material.onBeforeCompile
     const key=material.customProgramCacheKey()
     material.customProgramCacheKey=()=>key+(options.quality?'actorLight'+rim:'')
