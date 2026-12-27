@@ -2,16 +2,15 @@ import {inView} from './arrivals.js'
 import {distance,point} from './field.js'
 import {halt,march} from './march.js'
 import {elders} from './mountainHollow.js'
+import {cairn,extra,hearth,jar} from './mountainPlaces.js'
 import {writeName} from './rosterNames.js'
 
 // Down the far side with one arm round Dong-wook, and the morning after.
 const down=[[41,243],[36,253],[27,261],[18.6,264.6],[10,272],[3,281],[-1.6,290],[.6,297.4]]
-const cairn=point(20.4,267.6),bench=point(39.4,245.6)
+const bench=point(39.4,245.6)
 const behindHut=[[-1.6,290],[-3.4,295],[-3.4,307],[-9,308.4]]
-const hearth=point(-1.4,297.4),jar=point(-4.6,293.6)
 const everyone=['mentor','lookout','haeSu','giTae','chilBok','sunDal','grandmother','dol','manSu','deokJae','namIl','v0','v1','v2','v3','v4','v5']
 const circle=[[-3.6,299.4],[-4.6,297.4],[-3.8,295.2],[-1.8,294.2],[.6,294.4],[2,296],[-2.2,300.4],[2.6,298.2]]
-const extra=point(.9,299.9)
 // Ten bowls came north. Nine people have one of their own.
 const diners=g=>['grandmother','dol','mentor','chilBok','giTae','sunDal','lookout','haeSu','v0','v3','v4','v2'].filter(tag=>g.tags[tag]?.hp).slice(0,8)
 
@@ -129,9 +128,9 @@ export const partingPhases=[
           if(second) now.said=true
           g.checkpoint()
         }
-        if(m.at>m.end-2.4){
+        if(m.at>m.end-3){
+          // He lies where his legs gave out. Nobody is moved to a better spot.
           Object.assign(g.lower({lying:true}),{down:1,yaw:-1.3,bandaged:true})
-          g.put(lee,1.9,298.6,{down:1,lying:true,yaw:-1.3})
           g.next()
         }
       }else if(now.step==='cairn' && now.stone && !g.queue.length && g.since>1.4){
@@ -155,7 +154,6 @@ export const partingPhases=[
       const {lee}=g.tags
       for(const tag of everyone) if(g.tags[tag]?.hp) Object.assign(g.tags[tag],{path:null,hidden:true,leaves:false,dest:null})
       if(g.log.lee!=='gone') Object.assign(lee,{down:1,lying:true,bandaged:true,vital:false,hp:60,support:0,dest:null,yaw:-1.3,seated:false})
-      if(distance(lee,{x:1.9,d:298.6})>3) g.put(lee,1.9,298.6,{down:1,lying:true,yaw:-1.3})
       g.complete=false
       g.coveredAt=null
       g.coatSide=null
@@ -206,7 +204,10 @@ export const partingPhases=[
       Object.assign(mentor,{dest:g.field.nearest(-.8,298.4),speed:1.25})
       g.step('comes')
     },
-    describe(g){g.mark(g.tags.mentor,g.now.step==='book'?'Write his name':'')},
+    describe(g){
+      const book=g.now.step==='book'
+      g.mark(book?g.tags.mentor:g.tags.lee,book?'Write his name':'')
+    },
     action(g){
       if(g.now.step==='book' && !g.queue.length && g.beside(g.tags.mentor,3.4)) return {title:'Take the book',book:true}
     },
@@ -222,7 +223,10 @@ export const partingPhases=[
     update(g){
       const {now}=g
       if(now.step==='comes'){
-        if(g.tags.mentor.dest || g.since<2.5) return
+        const {mentor}=g.tags
+        // Seong-ho comes as far as the two of them and no further.
+        if(distance(mentor,g.p)<2.2) mentor.dest=null
+        if(mentor.dest || g.since<2.5) return
         if(g.once('shallI')) return g.talk('shallI')
         if(!g.queue.length) g.step('book')
       }else if(now.step==='written' && !g.queue.length && g.since>3.4) g.fade(()=>g.next())

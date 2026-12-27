@@ -14,7 +14,7 @@ import {distance,random} from '../../src/field.js'
 import {Visit} from './visit.mjs'
 import {listener} from './knocks.mjs'
 import {finalPlayer} from './willow.mjs'
-import {Journey,start} from './mountains.mjs'
+import {playMountains} from './mountains.mjs'
 import {act as nightHands} from './night.mjs'
 import {playRaid} from './raid.mjs'
 
@@ -82,11 +82,9 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
     }
     const first=opening(part,carry)
     if(part===5){
-      const bot=new Journey(start(first,difficulty),{seed,hurry,skill})
-      bot.watch=g=>watch(g,bot.dt??1/30)
-      bot.journey({limit,until:()=>!!stuck,difficulty})
-      ;({game,deaths,conjured}=bot)
-      stages=bot.legs
+      const run=playMountains({...first,seed,skill,difficulty,limit,mode:hurry?'sprint':'first',watch:g=>watch(g,1/60),until:()=>!!stuck})
+      ;({game,deaths,conjured}=run)
+      stages=Object.entries(run.per)
     }else{
       const field=build(mapOf(part),null,chapters[part].ground??false)
       const make=save=>{

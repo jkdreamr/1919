@@ -20,7 +20,8 @@ const wanted=(state,a)=>{
   if(a.dragging) return 'drag'
   if(a.draggedBy) return 'dragged'
   if(held(a) || holding(a)) return null
-  const name=actOf(a)??(a.holding?'hold':null)
+  const kind=a.holding?.kind??a.holding
+  const name=actOf(a)??(a.still?.low && !a.path?.length?'hide':null)??({notebook:'note',megaphone:'announce'}[kind]??(kind?'hold':null))
   if(!name || a.down>.3) return null
   return acts[name].still && state.walk>.2?null:name
 }

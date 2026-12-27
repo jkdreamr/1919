@@ -9,7 +9,7 @@ import {write} from './hangul.js'
 //
 // Metres. Every prop rests on y=0 with its front towards +z. Paper lies face
 // up. Things made to be gripped have their grip at userData.grip.
-const {PI,sin,cos,min,max}=Math
+const {PI,abs,sin,cos,sqrt,min,max}=Math
 const vector=(...v)=>new T.Vector3(...v)
 const at=(x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1)=>new T.Matrix4().compose(vector(x,y,z),
   new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ')),Array.isArray(s)?vector(...s):vector(s,s,s))
@@ -306,6 +306,81 @@ const builders={
     s.rope([[0,.322*k,.135*k],[.02,.3*k,.15*k],[.012,.26*k,.166*k]],.004*k,0xb08c55)
     return {grip:[.17*k,.17*k,0]}
   },
+  // Police issue, black cloth boards, folded back on itself. The names are
+  // in here, in the nicest handwriting of his year.
+  notebook(s,{names=people}){
+    const sheet=page(256,384,(ctx,w,h,rng)=>{
+      paper(ctx,w,h,rng,'#ece2c8')
+      ctx.strokeStyle='#4a6a8050'
+      ctx.lineWidth=1.4
+      for(let c=0;c<=5;c++) ctx.strokeRect(20+c*43,18,.1,h-36)
+      ctx.strokeStyle='#20242c'
+      for(const [i,name] of names.slice(0,9).entries()) write(ctx,name,20+(4-Math.floor(i/2))*43+7,26+i%2*170,29,{rng,down:true,weight:.075})
+    })
+    s.box(.106,.004,.162,0x17191d,0,.002,0).box(.1,.01,.156,(x,y,z,i)=>i%5?0xe6dcc1:0xcdbf9d,0,.009,0)
+    s.box(.106,.016,.007,0x17191d,0,.008,-.081).box(.106,.003,.03,0x17191d,0,.0155,-.068)
+    return {extra:[leaf(sheet,.099,.142,(u,v)=>.0148+.004*v*v*u,8,at(0,0,.006))],grip:[0,.005,.03]}
+  },
+  pencil(s){
+    s.rod([0,.018,0],[0,.142,0],.0036,0x7d2420,.0036,6).rod([0,.006,0],[0,.018,0],.0011,0xd9b684,.0035,6)
+    s.rod([0,0,0],[0,.007,0],.0003,0x222225,.0012,6).rod([0,.142,0],[0,.147,0],.0034,0x2a1b18,.0034,6)
+    return {grip:[0,.05,0],tool:true}
+  },
+  // Rolled out of office paper. It makes him louder and not any taller.
+  megaphone(s){
+    const sheet=(x,y,z)=>tint.set(0xe2d8bd).multiplyScalar(.84+.12*sin(Math.atan2(z,x)*2+y*14)+.05*sin(y*160)).getHex()
+    s.turned([[.021,0],[.04,.09],[.068,.2],[.102,.335],[.099,.335],[.065,.2],[.037,.09],[.018,0]],sheet,28)
+    s.box(.004,.3,.018,0xbfb08c,-.061,.17,.004,0,0,.245)
+    s.rope([[-.062,.12,0],[-.1,.11,0],[-.1,.17,0],[-.07,.185,0]],.005,0x8c7752)
+    return {grip:[-.05,.12,0],tool:true}
+  },
+  // Quilted for somebody with bad feet. Tied together so neither gets lost.
+  socks(s){
+    const cloth=(x,y,z)=>tint.set(0xe9dfc8).multiplyScalar(.8+.2*abs(sin(x*170))*abs(sin(z*170+y*60))).getHex()
+    for(const side of [-1,1]){
+      const m=at(side*.058,0,0,0,-side*.09,0)
+      s.add(new T.CapsuleGeometry(.041,.15,6,16).rotateX(PI/2).scale(1,.72,1),cloth,m.clone().multiply(at(0,.03,.03)))
+      s.add(new T.CylinderGeometry(.043,.039,.1,18,3).translate(0,.05,0).rotateX(-1.25),cloth,m.clone().multiply(at(0,.034,-.04)))
+      s.rope(Array.from({length:10},(_,i)=>[side*.058+.042*cos(i/10*2*PI),.045+.036*sin(i/10*2*PI),-.1]),.0035,0x6f3337,true)
+    }
+    s.rope([[-.05,.08,-.1],[-.02,.05,-.12],[.02,.055,-.12],[.05,.08,-.1]],.0035,0x6f3337)
+    return {grip:[0,.03,.05]}
+  },
+  // 등사기. A flat box, a silk frame on hinges, one roller. A hundred an hour
+  // if nobody knocks on the door.
+  press(s){
+    s.box(.37,.075,.5,grainy(0x8b5e3a),0,.0375,0).box(.345,.012,.47,0x2b2a2c,0,.078,0)
+    for(const x of [-1,1]) s.box(.026,.026,.49,grainy(0x6d472c),x*.168,.095,0)
+    for(const z of [-1,1]) s.box(.36,.026,.026,grainy(0x6d472c),0,.095,z*.234)
+    s.box(.31,.003,.44,(x,y,z)=>abs(x)<.11 && abs(z)<.16?0x24262b:0xbdb393,0,.098,0)
+    for(const x of [-.12,.12]) s.box(.034,.012,.02,brass,x,.1,-.25)
+    s.rod([-.115,.128,.05],[.115,.128,.05],.021,0x1b1c20,.021,14).rod([0,.128,.05],[0,.142,.2],.011,grainy(pale),.013)
+    s.box(.24,.03,.3,(x,y,z,i)=>i%6?0xe7dec6:0xcabd9c,0,-.016,0)
+    for(const x of [-.1,.1]) s.rope([[x,-.034,-.255],[x,.1,-.262],[x,.115,0],[x,.1,.262],[x,-.034,.255]],.006,0x9a7a45)
+    return {grip:[0,.05,.2]}
+  },
+  harness(s){
+    for(const x of [-.1,.1]) s.rope([[x,.4,-.215],[x,.505,-.09],[x*1.05,.518,.015],[x*1.12,.45,.125],[x*1.25,.31,.172],[x*1.75,.17,.1],[x*1.95,.09,-.03],[x*1.5,.05,-.215]],.011,0xb9a77f)
+    return {}
+  },
+  // What is left of the jar, in what is left of the soy sauce.
+  shards(s){
+    const wet=new T.CircleGeometry(.34,40).rotateX(-PI/2),{position}=wet.attributes
+    for(let i=1;i<position.count;i++){
+      const a=Math.atan2(position.getZ(i),position.getX(i)),k=.72+.2*sin(a*3+1)+.13*sin(a*7)
+      position.setXYZ(i,position.getX(i)*k,.006,position.getZ(i)*k)
+    }
+    s.add(wet,0x150a06)
+    const rng=random(57),clay=(x,y,z)=>tint.set(0x5a392a).multiplyScalar(.75+.4*abs(sin(x*41+y*30+z*27))).getHex()
+    for(let i=0;i<17;i++){
+      const r=.1+.08*rng(),arc=.35+.75*rng(),h=.04+.09*rng(),a=i*2.4,reach=.05+.27*sqrt(rng())
+      const piece=new T.LatheGeometry([[r,0],[r*1.07,h*.5],[r,h],[r-.009,h],[r*1.07-.009,h*.5],[r-.009,0]].map(([x,y])=>new T.Vector2(x,y)),6,-arc/2,arc)
+      piece.translate(0,-h/2,-r)
+      s.add(piece,clay,at(reach*cos(a),.02+.012*rng(),reach*sin(a),-PI/2+(i%4?.5*(rng()-.5):1.5),a,.5*(rng()-.5)))
+    }
+    s.ball(.1,.012,.1,0xcfc09c,at(.2,.014,.13),(x,y,z)=>.8+.2*sin(Math.atan2(x,z)*9))
+    return {}
+  },
   // Oiled paper on split bamboo, carried by a loop. The candle is a light.
   lantern(s){
     for(let i=0;i<6;i++){
@@ -505,7 +580,7 @@ function knot(s,where,r,ground=-1){
   s.rope(all.map(([x,y,z])=>[x,max(ground,y),z]),.0098*scale)
 }
 
-const finish={cauldron:[.6,.35],kettle:[.55,.4],hammer:[.6,.3],bowl:[.28,0],basin:[.7,0]}
+const finish={cauldron:[.6,.35],kettle:[.55,.4],hammer:[.6,.3],bowl:[.28,0],basin:[.7,0],shards:[.42,0]}
 export const propKinds=Object.keys(builders)
 const shared=new Map()
 // `spec` may be a kind or a field.props entry with options of its own.
@@ -520,7 +595,7 @@ export function propMesh(spec){
   // Same shape, same buffer. Only paper is written fresh.
   const key=[kind,lid,whole,empty,rice,color,r,turn,size].join()
   let entry=shared.get(key)
-  const plain=!['letter','handbill','packet','roster','slate','lantern'].includes(kind)
+  const plain=!['letter','handbill','packet','roster','slate','notebook','lantern'].includes(kind)
   if(!entry || !plain){
     const shape=new Shape(),info=make(shape,options)??{}
     entry={geometry:shape.parts.length?shape.geometry:null,info}
@@ -591,7 +666,7 @@ const palm=vector(),other=vector(),axis=vector(),lean=new T.Euler(),grip=vector(
 export function handProps(state,obj,list,weight,clock=0){
   const props=state.props??=new Map()
   const used=new Set()
-  if(list && obj.userData.palm) for(const [i,spec] of list.entries()){
+  if(list) for(const [i,spec] of list.entries()){
     const key=i+spec.kind
     used.add(key)
     if(!props.has(key)){
@@ -600,8 +675,8 @@ export function handProps(state,obj,list,weight,clock=0){
       if(mesh) mesh.visible=false
     }
     const mesh=props.get(key)
-    if(!mesh) continue
-    if(mesh.parent!==obj) obj.add(mesh)
+    if(!mesh || !spec.back && !obj.userData.palm) continue
+    if(!spec.back && mesh.parent!==obj) obj.add(mesh)
     // Brought out of a sleeve or a basket as the work begins.
     mesh.visible=weight>.45
     flicker(mesh,clock)
@@ -609,6 +684,17 @@ export function handProps(state,obj,list,weight,clock=0){
     if(spec.at){
       mesh.position.fromArray(spec.at)
       mesh.rotation.set(spec.tilt??0,spec.turn??0,0,'YXZ')
+      continue
+    }
+    if(spec.back){
+      // Rides on the shoulders, whichever way they are bent.
+      const {back}=obj.userData
+      if(back && mesh.parent!==back) back.add(mesh)
+      mesh.position.fromArray(spec.back)
+      if(obj.userData.distant) mesh.position.y+=.82
+      mesh.rotation.set(spec.kind==='harness'?0:-PI/2,0,0)
+      mesh.scale.setScalar(1)
+      mesh.visible=true
       continue
     }
     const side=(spec.hand??spec.from)==='right'?-1:1
@@ -634,6 +720,7 @@ export const holds={
   chalk:{right:'grip',eye:[.055,-.115,-.31],inHand:[-.058,.032,-.066],lie:[0,0,1.95],rightTurn:[.1,-.25,.12]},
   letter:paperHold(.15),handbill:paperHold(.165),packet:paperHold(.142),
   roster:{...paperHold(.3,-.075),eye:[0,-.15,-.42]},
+  notebook:paperHold(.11,-.05),socks:{left:'cup',right:'open',eye:[0,-.19,-.38],tilt:.7,leftAt:[-.1,-.03,.05],rightAt:[.1,-.03,.05],roll:.3},
   slate:{left:'grip',eye:[.02,-.13,-.42],tilt:1.2,leftAt:[-.128,-.05,.02],roll:.45},
   bowl:{left:'cup',eye:[-.1,-.17,-.38],inHand:[.099,-.036,-.036]},
   rice:{left:'cup',eye:[-.1,-.165,-.37],inHand:[.092,.002,-.036],lie:[.18,.35,0]},

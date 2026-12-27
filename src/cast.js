@@ -382,7 +382,7 @@ function wardrobe(role, seed, activity) {
 }
 function dressed(role, seed) {
   // Recurring characters retain their likeness even if spawn order changes.
-  const identity = { mother: 8, father: 10, sister: 1, mentor: 24, lee: 7, friend: 12 }[role]
+  const identity = { mother: 8, father: 10, sister: 1, mentor: 24, lee: 7, friend: 12, clerk: 41 }[role]
   let state = Math.imul((identity ?? (Number(seed) || 0)) + 17, 2654435761) >>> 0
   const random = () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
@@ -391,7 +391,7 @@ function dressed(role, seed) {
   const pick = values => values[Math.floor(random() * values.length)]
   const young = role === 'sister' || role === 'child'
   const skirt = ['mother', 'sister', 'woman'].includes(role) || (role === 'child' && random() > .5)
-  const guard = ['general','soldier','official','enemy'].includes(role)
+  const guard = ['general','soldier','official','enemy','clerk'].includes(role)
   // Officers in a line have consecutive seeds. Vary their silhouettes and
   // the wear of the dye independently of the animation clock.
   const uniform = role==='enemy' || role==='soldier'
@@ -418,6 +418,7 @@ function dressed(role, seed) {
     enemy: [kit?.coat, rankIndex%2 ? 0x756a51 : 0x605b40, 0x952c27],
     general: [0x494a3d, 0x373932, 0xa83426],
     official: [0x36414c, 0x252d34, 0x293342],
+    clerk: [0x20242c, 0x1b1e24, 0xd8d0b8],
     soldier: [kit?.coat, 0x56543c, 0x9d362a],
     prisoner: [0x948d81, 0x6a6964, 0x565658]
   }
@@ -450,6 +451,10 @@ function dressed(role, seed) {
     if(senior) Object.assign(style,{jaw:1.02,nose:1.1,brow:1.04,lips:.0245,stubble:.17})
     else Object.assign(style,{hair:0x1c181a,jaw:.93,nose:.98,lips:.0262,eyeGap:.0378})
   }
+  // Tae-sik, twenty-one, who writes the lists. The pale cap band, the band on
+  // his arm and the round glasses have to say so from across a square.
+  if(role==='clerk') Object.assign(style,{height:.972,build:.885,portrait:10,frames:'round',jaw:.9,nose:.96,lips:.0245,
+    skin:0xe4b592,hair:0x1c181a,cant:0,incline:.03})
   if(fighter){
     // Three of the five cuts are buttoned tunics. The others keep the
     // crossed farm jacket and neckcloth they left home in.
@@ -1028,10 +1033,10 @@ function headShape(style) {
     }
     if(style.frames){
       // Narrow wire rims follow the brow back to the ears.
-      const metal=0x67574a
+      const horn=style.frames==='round',metal=horn?0x17120f:0x67574a
       for(const side of [-1,1]){
         grid(24,6,(t,r)=>{
-          const radius=24+1.5*cos(tau*r)
+          const radius=(horn?26:24)+(horn?2.6:1.5)*cos(tau*r)
           const x=37+radius*cos(tau*t)
           point(side*x,139+radius*sin(tau*t),143-.23*x+1.5*sin(tau*r),new THREE.Color(metal))
         },side<0)
@@ -1284,10 +1289,10 @@ function sculptedHead(style) {
     }
     if(style.frames){
       // Narrow wire rims follow the brow back to the ears.
-      const metal=0x67574a
+      const horn=style.frames==='round',metal=horn?0x17120f:0x67574a
       for(const side of [-1,1]){
         grid(24,6,(t,r)=>{
-          const radius=24+1.5*cos(tau*r)
+          const radius=(horn?26:24)+(horn?2.6:1.5)*cos(tau*r)
           const x=37+radius*cos(tau*t)
           point(side*x,139+radius*sin(tau*t),143-.23*x+1.5*sin(tau*r),new THREE.Color(metal),[0,0])
         },side<0)
@@ -2614,7 +2619,7 @@ function fingers(batch, skin, side, grip) {
 // One continuous sleeve per arm. The existing two-point reach solver
 // drives the shoulder and elbow bones independently in torso space.
 function sleeveShape(material,style,side,cache) {
-  const { coat, trim, guard, armed, skin, role }=style
+  const { coat, trim, guard, armed, role }=style,skin=style.ink??style.skin
   const loose=!guard&&!armed
   const striped=role==='sister'
   const piping=new THREE.Color(coat).multiplyScalar(.71)
@@ -2624,7 +2629,7 @@ function sleeveShape(material,style,side,cache) {
   const width=loose?1.09:1
   const drop=loose?.027:.006
   const companion=role==='mentor'||role==='lee'
-  const band=armed&&!guard&&!companion?0xcfc5ae:coat
+  const band=armed&&!guard&&!companion?0xcfc5ae:role==='clerk'&&side>0?0xe9e1cb:coat
   if(role==='mentor') sleeve.finish=finish.wool
   sleeve.loft(coat,[0,0,0],[
     [-.555,.046,.049],[-.528,.05,.054],[-.517,.054,.057,0,-.004],
@@ -2860,7 +2865,7 @@ function distantBody(style){
     body.line(0x6a4d33,[-.17,.95,.125],[.12,1.31,.09],.017,.017,4)
     body.line(0x6a4d33,[-.17,.95,-.12],[.12,1.31,-.1],.017,.017,4)
   }
-  if(guard && style.armed){
+  if(guard && (style.armed || role==='clerk')){
     body.loft(coat,[0,0,0],[[1.58,.117,.134],[1.673,.127,.138]],10)
     body.box(trim,0,1.599,.117,.21,.036,.064)
     body.box(0x332622,0,1.575,.16,.19,.021,.085)
@@ -2909,7 +2914,7 @@ export function distantActor(role,seed,activity){
     const arm=new Batch()
     arm.loft(coat,[0,0,0],[
       [-.557,.052,.054,0,0,style.tunic?coat:ivory],[-.518,.059,.066],[-.288,.069,.077,0,-.03],
-      [-.204,.073,.082],[-.1,.078,.083,0,0,style.armed&&!style.guard?band:coat],
+      [-.204,.073,.082],[-.1,.078,.083,0,0,style.armed&&!style.guard?band:role==='clerk'&&side>0?0xe9e1cb:coat],
       [-.054,.073,.082],[.041,.05,.058,-side*.028]
     ],7)
     arm.oval(skin,0,-.591,0,.038,.072,.044,6)
@@ -2923,6 +2928,8 @@ export function distantActor(role,seed,activity){
   let standingHeight,previousTime
   const motion=bodyMotion(phase)
   root.userData.flagHand=limbs[1].sleeve
+  root.userData.back=chest
+  root.userData.distant=true
   root.userData.pose=({time,pace,gait,walk=0,down=0,wave=0,aim=0,riflePitch=0,rifleYaw=0,fire=0,working=false,carryingFlag=false,lookYaw=0,call=0,speaking=false,fear=0,duck=0})=>{
     const cycle=pace??(time*7.6+phase)
     const step=sin(cycle)*walk*(1-down)
@@ -3576,6 +3583,10 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   if(activity==='elder') aged(style)
   if(activity==='commander') style.armed=true
   if(activity==='daughter') style.coat=0x446c9b
+  // Ok-bun has been up to the elbows in the printing since spring.
+  if(activity==='printer') Object.assign(style,{coat:0x3d5f86,bottom:0x3c3f49,trim:0x2c2f38,ink:new THREE.Color(style.skin).lerp(new THREE.Color(0x15171f),.72).getHex()})
+  // The grandmother of the soy jar. Older than the war and most of the hills.
+  if(activity==='gran') Object.assign(aged(style),{coat:0xd3c8ae,bottom:0x6d6459,trim:0x6b5a4a,hair:0xb9b2a6,skin:0xc99a78,height:.885,grey:true,portrait:7})
   if(activity==='injured') style.hat=false
   if(activity==='merchant') style.coat=0xdda436
   const { young, skirt, phase, armed, height, build } = style
@@ -4548,6 +4559,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   }
   const head=portrait(style,torso,skin,seed,activity,cache,neckRest)
   root.userData.head=head
+  if(activity==='blind'){
+    // Jun-seo's scarf, twice round and over both eyes.
+    const band=new Batch()
+    band.loft(0x7f8f96,[0,0,0],[[.112,.092,.126],[.116,.101,.136],[.139,.104,.14,0,0,0x6d7d85],[.143,.105,.139],[.166,.106,.137],[.17,.098,.128]],24)
+    band.oval(0x6d7d85,.02,.14,-.136,.024,.02,.02)
+    band.mesh(head,material,'Scarf')
+  }
   const dispose=root.userData.dispose
   root.userData.dispose=()=>{
     head.geometry.dispose()
@@ -4603,6 +4621,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   if(armed) root.userData.tip=tip
   if(activity==='injured') root.userData.receivingHand=limbs[0].lower
   root.userData.flagHand=limbs[1].lower
+  root.userData.back=torso
   root.userData.shoulder=(side,out)=>limbs[side<0?0:1].upper.localToWorld(out.set(0,-.055,0))
   root.userData.armpit=(side,out)=>torso.localToWorld(out.set(side*.15,.36,-.05))
   root.userData.palm=(side,y,out)=>limbs[side<0?0:1].lower.localToWorld(out.set(0,y,0))
@@ -6342,7 +6361,7 @@ export function hands(kind,flag) {
     // pistol snaps over the wrists and dips as the slide returns.
     const force=(still?.18:1)*brace
     const setback=force*smooth(shotAge,0,.021)*(1-smooth(shotAge,.021,long?.146:.091))
-    const flip=smooth(shotAge,0,long?.051:.043)*(1-smooth(shotAge,.051,long?.191:.136))
+    const flip=smooth(shotAge,0,long?.045:.043)*(1-smooth(shotAge,.051,long?.235:.136))
     const catchUp=smooth(shotAge,.081,.15)*(1-smooth(shotAge,.15,long?.278:.213))
     const kick=force*(flip-.103*catchUp)
     const work=cycling*(1-lift)*(still?.22:1)
@@ -6380,8 +6399,8 @@ export function hands(kind,flag) {
     // Recoil, unlocking and the roll toward the loading hand.
     position.x+=.017*work-(long?.066:.087)*lift
     position.y+=(long?.029:.076)*lift+.008*kick-.028*work
-    position.z+=(long?.02:-.091)*lift+(long?.054:.028)*setback+.018*stroke*work
-    rotation.x+=(long?.124:.175)*kick+(long?.059:.054)*lift-(.025+.024*stroke)*work
+    position.z+=(long?.02:-.091)*lift+(long?.071:.028)*setback+.018*stroke*work
+    rotation.x+=(long?.152:.175)*kick+(long?.059:.054)*lift-(.025+.024*stroke)*work
     rotation.y+=(long?.358:-.93)*lift+.039*work+.012*twist
     rotation.z+=.042*kick+.021*twist+(long?.42:-.73)*lift+.075*turn+(.084+.075*stroke)*work
     if(plant && palm && !reload){
