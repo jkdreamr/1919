@@ -3,6 +3,7 @@ import {Battle} from './battle.js'
 import {Company} from './company.js'
 import {neighborhood,storyRoutines} from './residents.js'
 import {canSee,reachedPoint,routePastPlayer,withinReach} from './attention.js'
+import {asides,cast,open,play as playScene,within} from './scenes.js'
 import {patrol} from './patrol.js'
 import {spaceActors} from './spacing.js'
 import {Lesson} from './lesson.js'
@@ -162,6 +163,10 @@ export class Chapter extends Battle {
     this.earlyCrossings=0
     this.helpTime=0
     this.valley=checkpoint?.valley
+    // Parts of the current step that are finished, and the time of day.
+    this.marks=new Set(Array.isArray(checkpoint?.marks)?checkpoint.marks:[])
+    this.hour=null
+    this.cut=null
   }
   // Everything to hand to the next chapter.
   get remembered(){return [...this.invited,...this.deeds]}
@@ -178,7 +183,8 @@ export class Chapter extends Battle {
     const [,original,line]=this.queue[0].split('|')
     const length=recordings[original]?.[1]||0
     const pause=original.endsWith('…')?.48:original.endsWith('?')?.06:.12
-    const duration=length?Math.max(length+pause,.36+line.length*.038):2.55
+    // Hold an unrecorded line for as long as it would take to say.
+    const duration=Math.max(length?length+pause:Math.max(1.9,.5+original.length*.15),.36+line.length*.038)
     const playing=this.playingLine===this.queue[0]
     if(this.lineTime>duration && (!playing || this.lineTime>duration+5)) this.skip()
   }
@@ -197,10 +203,12 @@ export class Mission extends Chapter {
         if(Array.isArray(checkpoint?.guided) && checkpoint.guided.includes(i)) this.shelterMarcher(i,true)
       }
     }
+    if(index<4) cast(this)
     if(index<2) this.company=new Company(this,checkpoint?.helped)
     this.routines=storyRoutines(this)
     this.locals=neighborhood(this,.2)
     for(const step of this.chapter.steps.slice(0,this.stage)) this.event(step.event,true)
+    this.restored=!!checkpoint
     // A saved supper starts beside the cookfire. The companions would
     // otherwise have to cross the entire camp before joining the dialogue.
     if(this.objective.event==='rest'){
@@ -217,6 +225,7 @@ export class Mission extends Chapter {
       this.walkAndTalk=true
     }
     this.activate()
+    this.restored=false
     spaceActors(this)
   }
   get objective(){
@@ -226,6 +235,7 @@ export class Mission extends Chapter {
   actorFor(speaker){
     const t=this.tags
     return {
+      ...this.speakers,
       'Sun-hee':t.mother,'Eun-ji':t.sister,'Dae-hyun':t.father,'Min-jae':t.friend||t.cell3,
       'Seong-ho':t.mentor,'Dong-wook':t.lee,Shopkeeper:t.shop,Commander:t.officer,
       Officer:t.guard4,Mother:t.bereaved,Child:t.child,Guard:t.guard,Printer:t.printer||t.cell1,
@@ -235,9 +245,56 @@ export class Mission extends Chapter {
   }
   get busy(){ return this.wait>0||this.queue.length>0 }
   get marching(){ return this.index===1 && this.panic===undefined && (this.at('crackdown')||this.complete&&this.at('chant')) }
+  // One step can hold several small tasks. This is the one in hand.
+  get spot(){
+    if(!this.objective?.spots || this.complete || this.p.jump || this.p.slide) return
+    return open(this).filter(spot=>within(this,spot)).sort((a,b)=>distance(this.p,a)-distance(this.p,b))[0]
+  }
+  // Where the marker points while a step still has work in several places.
+  get guide(){
+    if(!this.objective?.spots || this.complete) return
+    return open(this).map(spot=>({...spot,x:(this.tags[spot.who]??spot).x,d:(this.tags[spot.who]??spot).d}))
+      .sort((a,b)=>distance(this.p,a)-distance(this.p,b))[0]
+  }
+  // Somebody who could use a hand and isn't part of the errand.
+  get aside(){
+    if(this.index>3 || !this.canInteract || this.near || this.recipient || this.pursuit) return
+    return asides(this).find(spot=>within(this,spot))
+  }
+  // How far the hands are through a task made of several holds.
+  get worked(){
+    const {spots,need}=this.objective||{}
+    return spots?(this.marks.size+(this.hold?this.hold/this.holdDuration:0))/(need??spots.length):0
+  }
+  take(spot){
+    const step=this.objective
+    this.marks.add(spot.id)
+    this.hold=0
+    if(spot.deed) this.deeds.add(spot.deed)
+    this.queue.splice(1)
+    this.say(spot.lines)
+    this.walkAndTalk=true
+    if(spot.sound) this.emit(spot.sound,this.tags[spot.who]??point(this.p.x,this.p.d))
+    playScene(this,step.event,'spot',spot)
+    if(this.marks.size>=(step.need??step.spots.length)) this.finish()
+    else this.emit('save',this.saved)
+  }
+  help(aside){
+    this.deeds.add(aside.id)
+    this.hold=0
+    this.queue.splice(1)
+    this.say(aside.lines)
+    this.walkAndTalk=true
+    if(aside.sound) this.emit(aside.sound,this.tags[aside.who]??point(aside.x,aside.d))
+    playScene(this,aside.id,'spot',aside)
+    this.emit('save',this.saved)
+  }
   get holdDuration(){
+    const spot=this.spot||this.aside
+    if(spot) return spot.hold||0
+    if(this.objective?.spots) return 0
+    if(this.objective?.hold) return this.objective.hold
     if(this.objective?.event==='answer') return 1.55
-    if(this.objective?.event==='fence') return 1.15
     if(this.objective?.event==='aid') return .95
     return 0
   }
@@ -254,7 +311,7 @@ export class Mission extends Chapter {
       (distance(this.p,this.tags.daughter)>4.5 || !canSee(this,this.p,this.tags.daughter))
   }
   get canInteract(){
-    return !this.vault && !this.complete && (!this.busy||this.walkAndTalk)
+    return !this.vault && !this.complete && this.cut==null && (!this.busy||this.walkAndTalk)
   }
   get atBreakfast(){
     return this.index===0 && this.at('meal') && this.complete
@@ -297,6 +354,8 @@ export class Mission extends Chapter {
   get travelBlocked(){ return !!this.travelRestriction }
   get near(){
     const target=this.objective
+    if(target?.spots) return !!this.spot
+    if(target?.who) return within(this,target)
     if(!target||target.waves||this.escortBehind||distance(this.p,target)>=2.75) return false
     const {p,tags:t}=this
     const facing=spot=>Math.cos(bearing(p,spot)-p.yaw)>=0
@@ -305,8 +364,6 @@ export class Mission extends Chapter {
       if(target.event==='meal') return !p.jump && !p.slide && distance(p,target)<1.85 &&
         facing(target) && this.field.visible(p,target,p.y,.5) && canSee(this,p,t.mother)
       if(target.event==='walk') return t.sister.d>3.55 && talkingTo(t.sister)
-      if(target.event==='fence') return !p.jump && !p.slide && distance(p,fencePost)<1.85 &&
-        facing(fencePost) && canSee(this,p,t.father) && this.field.visible(p,fencePost,p.y,1)
       if(target.event==='patrol') return withinReach(this,t.shop)
       if(target.event==='papers') return withinReach(this,t.friend)
       if(target.approach || target.event==='gate') return distance(p,t.sister)<5.5 && canSee(this,p,t.sister)
@@ -343,9 +400,11 @@ export class Mission extends Chapter {
   }
   get saved(){
     const position=this.vault?.to||this.p
-    const save={index:this.index,stage:this.stage,pose:[position.x,position.d,this.p.yaw,this.p.pitch],invited:[...this.invited]}
+    const pose=this.cut!=null?this.objective.start.slice():[position.x,position.d,this.p.yaw,this.p.pitch]
+    const save={index:this.index,stage:this.stage,pose,invited:[...this.invited]}
     if(this.index<4) Object.assign(save,{v:2,step:this.objective.event})
     if(this.deeds.size) save.deeds=[...this.deeds]
+    if(this.marks.size) save.marks=[...this.marks]
     if(this.destination) save.destination=this.destination
     if(this.valley) save.valley=this.valley
     if(this.savedFighter) save.savedFighter=true
@@ -553,7 +612,7 @@ export class Mission extends Chapter {
     this.emit('save',this.saved)
   }
   get showingSlate(){
-    if(this.index!==3 || ![1,2].includes(this.stage) || distance(this.p,this.tags.shop)>4) return false
+    if(this.index!==3 || !['report','homeward'].includes(this.objective.event) || distance(this.p,this.tags.shop)>4) return false
     const lines=stepOf(3,'report').lines
     return this.queue[0]===lines.at(-2) || this.queue[0]===lines.at(-1)
   }
@@ -638,6 +697,7 @@ export class Mission extends Chapter {
       }
       this.emit('nightfall')
     }
+    if(this.index<4) this.beginScene()
     if(this.objective.event==='answer') this.knockTime=0
     if(this.objective.event==='defend') this.event('return',false)
     if(this.carrying){
@@ -842,6 +902,25 @@ export class Mission extends Chapter {
     this.raceResult='The villagers heard the bell · No more waves here'
     this.completeBonus()
   }
+  // Some steps open somewhere else, or hours later. The screen is black
+  // while people change places.
+  beginScene(){
+    if(this.objective.start && !this.restored) this.cut=this.duskAt=this.clock
+    else this.setScene(this.restored)
+  }
+  setScene(restore){
+    const step=this.objective,{steps}=this.chapter
+    this.hour=steps.slice(0,this.stage+1).findLast(({hour})=>hour!==undefined)?.hour||null
+    if(step.start && !restore){
+      const [x,d,yaw,pitch=0]=step.start
+      this.company?.leave()
+      Object.assign(this.p,{x,d,yaw,pitch,speed:0,slide:0,jump:0,vy:0,sprint:0,crouch:0})
+    }
+    playScene(this,step.event,'enter',restore)
+    if(restore) return
+    this.say(step.open)
+    if(this.queue.length) this.walkAndTalk=true
+  }
   stow(){
     this.stowed=this.kind
     this.kind=''
@@ -868,8 +947,14 @@ export class Mission extends Chapter {
       this.emit('save',{...this.saved,pose:this.gateStart})
       return
     }
+    const {aside,spot}=this
+    if(aside){
+      if(!aside.hold) this.help(aside)
+      return
+    }
     if(this.company?.press()) return
     if(!this.near||!this.canInteract||this.holdDuration) return
+    if(spot) return this.take(spot)
     if(this.objective.event==='rescue'){
       this.say(this.objective.lines)
       this.walkAndTalk=true
@@ -893,10 +978,7 @@ export class Mission extends Chapter {
       this.queue.splice(1)
       return this.challenged?[step.lines[1]]:step.lines.slice(0,2)
     }
-    if(step.event==='fence'){
-      this.queue.splice(1)
-      return step.lines.slice(1)
-    }
+    if(step.event==='fence') return step.lines.slice(1)
     if(!this.queue.length) return step.lines
     const current=this.queue[0]
     // If Jun-seo runs ahead, the returning scout interrupts the camp
@@ -942,6 +1024,7 @@ export class Mission extends Chapter {
     // The arrest happens on the officer's order, after Min-jae calls out.
     // The half-second handoff finishes before the walk to the gate.
     if(!['arrest','papers'].includes(step.event)) this.event(step.event,false)
+    if(this.index<4) playScene(this,step.event,'done',false)
     const lines=this.linesForStep(step)
     this.say(this.chalkPending?lines.slice(0,-1):lines)
     if(step.event==='arrest' && this.queue[0]===step.lines[1]) this.event('arrest',false)
@@ -957,6 +1040,7 @@ export class Mission extends Chapter {
   }
   event(id,restore){
     const t=this.tags
+    if(restore && this.index<4) playScene(this,id,'done',true)
     const play=(name,a)=>{ if(!restore) this.emit(name,a) }
     const move=(a,x,d,speed=1.85)=>{
       const dest=point(x,d)
@@ -1548,11 +1632,17 @@ export class Mission extends Chapter {
       this.queue.splice(1)
       this.say(this.objective.lines.slice(0,1))
     }
-    if(this.holdDuration && this.canInteract && this.near && input.interact){
+    const aside=this.aside,spot=this.spot
+    if(this.holdDuration && this.canInteract && (this.near||aside) && input.interact){
       if(this.objective.event==='fence' && !this.hold) this.emit('wood',fencePost)
       this.hold+=dt
-      if(this.hold>=this.holdDuration) this.finish()
+      if(this.hold>=this.holdDuration){
+        if(aside) this.help(aside)
+        else if(spot) this.take(spot)
+        else this.finish()
+      }
     }else this.hold=0
+    if(spot?.walk && this.canInteract) this.take(spot)
     if(this.sit){
       const from=this.seatStart
       const t=input.still?1:Math.min(1,this.interactionTime/.92)
@@ -1566,6 +1656,12 @@ export class Mission extends Chapter {
       p.yaw=from.yaw+Math.atan2(Math.sin(turn),Math.cos(turn))*step
       p.pitch=from.pitch+(-.13-from.pitch)*lower
     }
+    if(this.cut!=null && this.clock-this.cut>.6){
+      this.cut=null
+      this.setScene(false)
+      this.emit('save',this.saved)
+    }
+    if(this.index<4) playScene(this,this.objective.event,'update',dt,input)
     if(this.index===0){
       const t=this.tags
       for(const {id} of merchants){
@@ -1732,7 +1828,8 @@ export class Mission extends Chapter {
       // A packet occupies both hands until put away, and the final exchanges
       // of a chapter need to finish before switching scenes.
       const next=this.chapter.steps[this.stage+1]
-      const moving=next && !this.locked && !this.readingPacket && !unhurried.has(this.objective.event) &&
+      const moving=next && !this.locked && !this.readingPacket && !next.start &&
+        !unhurried.has(this.objective.event) && !this.objective.listen &&
         (this.objective.event!=='crackdown'||this.panic!==undefined)
       if(!moving && this.queue.length) return
       if(this.objective.event==='door') this.emit('door')
@@ -1748,6 +1845,7 @@ export class Mission extends Chapter {
         }
       }
       this.walkAndTalk=this.queue.length>0
+      this.marks.clear()
       this.stage++
       if(this.objective) this.activate()
       else this.done=true
@@ -1755,7 +1853,7 @@ export class Mission extends Chapter {
   }
   get farewellSide(){return this.farewell && farewellSide(this)}
   get locked(){
-    return !!this.lesson||!!this.chalkPending||this.sit||this.complete&&(['road','goodbye'].includes(this.objective?.event)||
+    return this.cut!=null||!!this.lesson||!!this.chalkPending||this.sit||this.complete&&(['road','goodbye'].includes(this.objective?.event)||
       this.objective?.event==='rest' && (!this.destination || this.wait>0) ||
       this.atBreakfast && (this.wait>0 || this.queue.length>1) ||
       this.index===3&&['meal','pouch','bury'].includes(this.objective?.event)&&this.wait>0)
