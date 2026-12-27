@@ -31,7 +31,7 @@ export class Journey extends Visit {
       plan.interact=true
       return plan
     }
-    if(g.veil) return plan
+    if(g.veiled) return plan
     const goal=point(g.objective?.x??p.x,g.objective?.d??p.d)
     plan.go=goal
     const {action}=g

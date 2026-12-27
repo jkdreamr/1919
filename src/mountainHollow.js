@@ -1,6 +1,7 @@
 import {arrive} from './arrivals.js'
 import {distance,point} from './field.js'
 import {halt,march} from './march.js'
+import {bills,bowls,pack,pot,scratch} from './mountainPlaces.js'
 import {streamHalfWidth,streamX} from './mountains.js'
 
 // The first evening: up the stream, through Spring Hollow, a night without a
@@ -27,8 +28,6 @@ export const elders=(g,x,d,props={},boy={})=>{
   g.person('grandmother','woman',x,d,0,{seed:known?191:226,activity:'halmoni',...props})
   g.person('dol','child',x+1,d+1.4,0,{seed:204,activity:'boy',watch:true,...boy})
 }
-const bowls=point(4.1,28.6),pot=point(-4.1,33),pack=point(1.6,80),scratch=point(-27.4,84)
-export const bills=[point(-6,28.6),point(5.2,38.4),point(-7.4,41.4)]
 // Places an old woman might sit down where nobody would look twice.
 const nooks=[point(-9.2,105.2),point(9,101.8),point(6.2,115.2)]
 const guestSeat={manSu:[-30.6,86.6],deokJae:[-25.2,87.4],namIl:[-31,83.4]}
@@ -159,7 +158,10 @@ export const hollowPhases=[
         now.bills[bill]=false
         g.emit('paper')
         if(!now.bills.some(Boolean)) g.deeds.add('billsDown')
-      }else if(wrapped) g.step('days')
+      }else if(wrapped){
+        g.once('wrapped')
+        g.step('days')
+      }
       else if(lifted){
         Object.assign(now,{pair:'lee',empty:true,pace:.66})
         delete now.march.who.lee
@@ -269,7 +271,7 @@ export const hollowPhases=[
     update(g){
       const {now,tags,log}=g
       if(now.step==='walk'){
-        if(now.march.at<now.march.end-5 || g.veil) return
+        if(now.march.at<now.march.end-5 || g.curtain) return
         g.fade(()=>{
           halt(g)
           now.light='night'

@@ -185,7 +185,7 @@ function page(name){
     sound.pause(true)
     screen('map','<div class="atlas"><canvas id="region"></canvas></div>'+
       '<div class="legend"><h2>'+game.chapter.name+'</h2><p>'+game.objective.title+'</p><p>'+game.hint+'</p>'+
-      '<small>North ↑ · Green dots mark evacuees. Red means pinned down. A ? marks a missing party.</small>'+btn('Back · M','resume')+'</div>','map')
+      '<small>North ↑ · Green dots are the people walking with you.</small>'+btn('Back · M','resume')+'</div>','map')
     paintValley($('region'),game)
     return
   }
@@ -1017,7 +1017,7 @@ function hud(dt){
     hint=key?(key==='D'?'D  →':'S  ↓')+'   ·   Trace the gold stroke   ·   Hold E for help':
       game.lesson.name??(game.lesson.finale?'미나  ·  Mi-na':'미자  ·  Mi-ja')
   }
-  if(game.mountain){
+  if(game.mountain && !game.lesson){
     task=game.complete?'':step.title
     hint=game.hint
   }
@@ -1030,7 +1030,7 @@ function hud(dt){
   $('race').hidden=!hint
   $('race').classList.toggle('timed',countdown!==null)
   if(countdown!==null) $('race').style.setProperty('--left',countdown)
-  $('mapHint').hidden=game.mountain?game.stage>=9:waiting||!game.field.districts||game.travelBlocked
+  $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||game.travelBlocked
   if(game.mountain){
     hudText('mapHint','M  Valley map')
     sound.rain=rainfall(5,game.clock)
@@ -1099,7 +1099,7 @@ function hud(dt){
     heading+='   ·   '+left+(left===1?' more hit':' straight hits')+' for cover'
   }
   if(game.orderUntil>game.clock) heading+='   ·   '+game.orderStatus
-  hudText('heading',game.mountain && game.stage===9?'':heading)
+  hudText('heading',game.mountain && game.parting?'':heading)
   const actions={meal:game.index===0?'Eat breakfast':'Look at the bowls',walk:'Race Eun-ji',
     fence:'Tie the fence',aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
     chant:'March with Min-jae',crackdown:'Chant for independence',gate:'Leave the village',arrest:'Ask Min-jae for help',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}

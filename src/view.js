@@ -14,10 +14,9 @@ import {Season} from './season.js'
 import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol,uploadCastTextures} from './cast.js'
 import {weaponShader} from './heldWeapons.js'
 import {bearing,chestDrop,clamp,distance,random,rifleHeight,seatedDrop} from './field.js'
-import {countrysideLife} from './nature.js'
+import {climate,countrysideLife} from './nature.js'
 import {atmosphere,flashTexture} from './atmosphere.js'
-import {deck} from './relief.js'
-import {register} from './mountains.js'
+import {MountainStage} from './mountainStage.js'
 import {fencePost} from './mission.js'
 import {handProps,holdOf,propArt} from './props.js'
 import {Scarecrows} from './scarecrow.js'
@@ -26,25 +25,6 @@ import {burst,objectArt} from './objectArt.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,woundedFirst} from './staging.js'
 
 const blankSlate=new Lesson()
-
-function timberGate(scene,tex){
-  const gate=new T.Group()
-  const wood=new T.MeshLambertMaterial({map:tex.timber,color:0x855338})
-  const pale=new T.MeshLambertMaterial({map:tex.timber,color:0xd4a56a})
-  function beam(w,h,l,y,z,tilt=0,brace=false){
-    const mesh=new T.Mesh(new T.BoxGeometry(w,h,l),brace?pale:wood)
-    mesh.position.set(brace?-.16:0,y,z)
-    mesh.rotation.x=tilt
-    mesh.castShadow=mesh.receiveShadow=true
-    gate.add(mesh)
-  }
-  for(const z of [-2.22,0,2.22]) beam(.24,1.55,.24,.775,z)
-  for(let i=0;i<6;i++) beam(.26,.21,4.94,.13+.25*i,0,.011*Math.sin(i))
-  for(const sign of [-1,1]) beam(.08,.15,2.54,.77,sign*1.13,sign*.5,true)
-  gate.position.set(deck.x,deck.height,-deck.d)
-  scene.add(gate)
-  return gate
-}
 
 const impacts={
   water:{chips:[0xb1d6df,0xe1eae6],dust:0xc6e2e2,sparks:0,count:24,force:2.3,width:.009,stretch:2.8},
@@ -457,18 +437,13 @@ export class View {
     this.trail=null
     this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality)
     this.field=build(index,this.art,barricades)
-    this.timberGate=this.field.elevation?timberGate(this.scene,this.tex):null
+    climate.rain=null
+    this.valley=this.field.elevation?new MountainStage(this):null
     this.nextPlume=this.nextBreath=0
     this.art.finish()
-    if(this.field.elevation){
-      // Keep the number of lights fixed as fire spreads up the road.
-      for(const [x,d,size,stage] of [[9,27,1.2,2],[-8,43,1.55,3],[-9,64,1.2,4],[1,86,1.6,5],[-3,86,1.2,5]]){
-        this.art.fires.push({x,d,y:this.field.elevation(x,d)+2.5,size,stage,lit:false})
-      }
-    }
     if(this.options.ultra) this.art.sun.shadow.mapSize.set(4096,4096)
     this.bell=index===4?warningBell(this.scene,this.tex):null
-    if(index===4 || this.field.elevation){
+    if(index===4){
       this.orders=new T.Mesh(new T.BoxGeometry(.24,.016,.16),new T.MeshLambertMaterial({color:0xe6d4a7}))
       const seal=new T.Mesh(new T.BoxGeometry(.038,.004,.04),new T.MeshLambertMaterial({color:0x92331d}))
       seal.position.set(.075,.009,.03)
@@ -497,7 +472,7 @@ export class View {
       this.pouchGlow=this.art.glow(1.8,.16,2.25,.79,0xffb171,.38)
       this.bury=burial(this.scene,this.tex)
     }
-    this.props=[2,4,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
+    this.props=[2,4,5,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
     // Missions place their objects after the map has been built.
     this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
     this.small=propArt(this.scene,this.art,this.field)
@@ -830,15 +805,6 @@ export class View {
   }
   mountainEffects(game){
     const {p,clock}=game
-    const gate=this.timberGate
-    gate.visible=!!game.cutOff
-    // Each hit knocks a brace off the panel before the last shot drops it.
-    const hits=game.breached?3:game.stage===6?game.lineHeld:0
-    gate.children.at(-1).visible=hits<1
-    gate.children.at(-2).visible=hits<2
-    const fall=game.breached?clamp((clock-game.breachAt)*1.65,0,1):0
-    gate.rotation.z=-Math.PI*.5*fall*fall
-    gate.position.y=deck.height-.22*fall
     if(clock>=this.nextPlume){
       this.nextPlume=clock+.16
       for(const plume of game.smoke){
@@ -965,6 +931,7 @@ export class View {
     const obj=distant?distantActor(a.role,a.seed,a.activity):
       actor(a.role,a.seed,a.activity,this.tex.linen,this.tex.stain,this.dampness,this.preparing?this.castBuffers:null)
     if(a.small) obj.scale.multiplyScalar(.73)
+    obj.userData.dress=a.activity
     actorLight(obj,this.options,this.index)
     this.scene.add(obj)
     return obj
@@ -977,7 +944,7 @@ export class View {
     const reserved=reserve?.get(a.seed) || reserve?.values().next().value
     if(reserved) reserve.delete(reserved.userData.seed)
     const prepared=!distant && this.preparedModels.get(a.seed)
-    const obj=reserved || prepared || this.makeModel(a,distant)
+    const obj=reserved || (prepared?.userData.dress===a.activity && prepared) || this.makeModel(a,distant)
     // Ground contact is batched. This carries each body's resting place.
     const shade=new T.Object3D()
     let flag
@@ -996,7 +963,7 @@ export class View {
     a.seed??=this.actors.size+7
     const {obj,shade,flag}=this.replayCast.get(a.seed) || this.actorParts(a,distant)
     const gait={index:this.index,speed:0,length:0,run:0,forward:1,across:0,dx:0,dz:0,turn:0,spin:0,bank:0}
-    const entry={obj,shade,flag,distant,x:a.x,d:a.d,yaw:a.yaw,pace:obj.userData.strideProfile.phase,walk:a.walk||0,gait}
+    const entry={obj,shade,flag,distant,dress:a.activity,x:a.x,d:a.d,yaw:a.yaw,pace:obj.userData.strideProfile.phase,walk:a.walk||0,gait}
     this.actors.set(a,entry)
     if((!a.hp||a.wound)&&!a.marked){
       this.stain(a)
@@ -1087,7 +1054,7 @@ export class View {
       this.warmBattle=!!game.front || game.index>=4 || game.index===2
       this.firstReserve=game.people.length+7
       // The pass has its own reinforcement schedule, independent of legacy waves.
-      if(game.mountain && game.stage<9) this.castQueue.push(...Array(20).fill('enemy'))
+      if(game.mountain && !game.phase.calm) this.castQueue.push(...Array(18).fill('enemy'))
       if(game.ops) this.castQueue.push(...Array(game.ops.plan.reserves??4).fill('enemy'))
       const upcoming=game.mountain?[]:game.chapter.steps.slice(game.stage)
       for(const [i,step] of upcoming.entries()){
@@ -1209,6 +1176,8 @@ export class View {
       // Stay inside the closest separation allowed by spaceActors, including
       // shoulder-supported fighters passing the player on the mountain road.
       const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=.59||!a.hp||a.side<0||involved(a)||a===game.tags.lee&&game.farewellSide)
+      // Somebody who has put on another man's jacket is drawn afresh.
+      if(this.actors.has(a) && this.actors.get(a).dress!==a.activity) this.removeActor(a,this.actors.get(a))
       const entry=this.actors.get(a)
       if(!visible){
         a.headOffset=null
@@ -1417,7 +1386,7 @@ export class View {
         escort:a.support===1?a.supportWeight:grasp?.escort??0,carried:a.support===-1?a.supportWeight:grasp?.carried??0,
         supportSide:a.support||grasp?.supportSide,between:grasp?.between,propped:hauled?this.haul.weight:0,act:grasp?.act,
         casualty:a===game.tags.casualty || a===game.contact && game.front.prop==='aid' ||
-          game.mountain && a===game.tags.lee && game.stage<9,
+          game.mountain && a===game.tags.lee && !game.parting,
         wound:this.options.reduced?0:(a.wound??0)*(a.impact?1:1-bandage),impact:a.impact,field:game.field,wave:rally?state.call:a.wave,
         call:rally?0:state.call,waiting,resting:a.attention==='rest',alert:a.attention==='alert',
         seated,
@@ -1561,7 +1530,7 @@ export class View {
     }else{
       pose.walk=still?0:p.walk
       const inCamp=game.chapter?.steps[0]?.event==='join'
-      const atEase=(game.mountain || inCamp) && game.stage<2 && !p.fire && !game.reload
+      const atEase=(game.mountain?game.atEase:inCamp && game.stage<2) && !p.fire && !game.reload
       pose.rest=T.MathUtils.lerp(pose.rest??Number(atEase),Number(atEase),1-Math.exp(-dt*9))
       pose.tuck=Math.max(p.cover,pose.wall,pose.rest*.8)*(1-p.aim)
       pose.haul=this.haul?T.MathUtils.smoothstep(this.haul.weight,0,1):0
@@ -2016,7 +1985,7 @@ export class View {
     // The cut to dusk also applies to a restored checkpoint and the return
     // from the memory. This same map hosts daytime combat and Front Lines.
     const evening=this.index===6 && (game.objective?.event==='remember'||!!game.sit)
-    const facts=game.ops?.facts
+    const facts=game.ops?.facts??game.sky
     this.art.animate(t,p,dt,game.clock,evening,facts?.night??0,facts?.dawn??0)
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
@@ -2033,14 +2002,8 @@ export class View {
     }
     if(this.orders){
       const runner=game.runner
-      if(game.mountain){
-        this.orders.visible=game.stage===5 && !game.rosterSaved && !game.aidBurning
-        this.orders.position.set(register.x,this.field.ground(register)+.06,-register.d)
-        this.orders.rotation.y=-.3
-        this.orders.scale.setScalar(1.45)
-        for(const fire of this.art.fires) fire.lit=fire.stage===5?game.aidBurning:game.stage>=fire.stage
-      }else this.orders.visible=!!runner && !runner.hp
-      if(this.orders.visible && !game.mountain){
+      this.orders.visible=!!runner && !runner.hp
+      if(this.orders.visible){
         this.orders.position.set(runner.x+.25,.047,-runner.d)
         this.orders.rotation.y=runner.yaw
       }
@@ -2081,7 +2044,10 @@ export class View {
     this.people(game,t,dt)
     this.nature?.(game,t,dt,this.options.quality,this.warmBattle,this.actors)
     this.field.procession?.(game,t,dt)
-    if(game.mountain) this.mountainEffects(game)
+    if(game.mountain){
+      this.valley.update(game,t,dt)
+      this.mountainEffects(game)
+    }
     this.fx(game.slow?dt*.44:dt,p)
     // Submit scenery behind the player once during loading. Turning at the
     // first flag would otherwise compile the camp kitchen and its shadows.

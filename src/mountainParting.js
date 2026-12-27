@@ -2,16 +2,15 @@ import {inView} from './arrivals.js'
 import {distance,point} from './field.js'
 import {halt,march} from './march.js'
 import {elders} from './mountainHollow.js'
+import {cairn,extra,hearth,jar} from './mountainPlaces.js'
 import {writeName} from './rosterNames.js'
 
 // Down the far side with one arm round Dong-wook, and the morning after.
 const down=[[41,243],[36,253],[27,261],[18.6,264.6],[10,272],[3,281],[-1.6,290],[.6,297.4]]
-const cairn=point(20.4,267.6),bench=point(39.4,245.6)
+const bench=point(39.4,245.6)
 const behindHut=[[-1.6,290],[-3.4,295],[-3.4,307],[-9,308.4]]
-const hearth=point(-1.4,297.4),jar=point(-4.6,293.6)
 const everyone=['mentor','lookout','haeSu','giTae','chilBok','sunDal','grandmother','dol','manSu','deokJae','namIl','v0','v1','v2','v3','v4','v5']
 const circle=[[-3.6,299.4],[-4.6,297.4],[-3.8,295.2],[-1.8,294.2],[.6,294.4],[2,296],[-2.2,300.4],[2.6,298.2]]
-const extra=point(.9,299.9)
 // Ten bowls came north. Nine people have one of their own.
 const diners=g=>['grandmother','dol','mentor','chilBok','giTae','sunDal','lookout','haeSu','v0','v3','v4','v2'].filter(tag=>g.tags[tag]?.hp).slice(0,8)
 
