@@ -146,9 +146,6 @@ export function storyRoutines(game){
       route(a,pace,[[a.x,a.d,a.yaw,2.4],[a.x,a.d+side*1.26,a.yaw,1.7],[a.x,a.d-side*.47,a.yaw,1.3]])
     }
   }
-  if(game.index===3){
-    route(t.shop,.69,[[2.02,36,right,2.2],[1.72,34.86,right,3.1],[2,37.23,right,1.9]])
-  }
   if(game.index===4){
     route(t.mentor,.96,[[-1.2,3.6,right,1.4],[-1.83,4.5,0,1.9],[-1.45,3,Math.PI,1.5]])
     route(t.lee,1.18,[[1.16,3.3,left,1.6],[1.67,2.54,Math.PI,1.2],[1.22,4.26,0,1.7]])
