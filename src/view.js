@@ -23,6 +23,7 @@ import {atmosphere,flashTexture} from './atmosphere.js'
 import {MountainStage} from './mountainStage.js'
 import {fencePost} from './places.js'
 import {handProps,holdOf,propArt} from './props.js'
+import {Reins} from './reins.js'
 import {Scarecrows} from './scarecrow.js'
 import {HollowArt} from './hollowArt.js'
 import {NightCamp,moment} from './nightCamp.js'
@@ -2183,6 +2184,7 @@ export class View {
       if(child.visible && child.matrixWorldAutoUpdate) child.updateMatrixWorld()
     }
     c.updateMatrixWorld()
+    if(this.reins || game.ops?.cart?.state.tug!=null) (this.reins??=new Reins(this.scene)).update(this,game)
     this.daylight.update(p,c,this.warmBattle || !game.clock)
     if(this.options.quality && this.lighting.capable) this.lighting.render(this.scene,this.index,this.art.sun,{
       still:this.options.still,aim:game.kind && game.fighting?p.aim:0,seated:menu?0:this.settled(game,dt),focus:this.attention(game,dt),dt

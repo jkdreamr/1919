@@ -280,7 +280,7 @@ export class OxArt {
       upper.rotation.x=-pace*.36*swing
       lower.rotation.x=(hind?-1:1)*pace*.55*lift+(hind?.05:0)
     }
-    head.rotation.set(.3+.05*Math.sin(t*.7)+pace*.05*Math.sin(stride*2)+(state.strain?.22:0),.12*Math.sin(t*.31),0)
+    head.rotation.set(.3+.05*Math.sin(t*.7)+pace*.05*Math.sin(stride*2)+(state.strain?.22:0),.12*Math.sin(t*.31)-.32*(state.tug??0),0)
     tail.rotation.set(.12,0,.32*Math.sin(t*1.7)*Math.max(0,Math.sin(t*.43)))
     if(state.load==='rice') this.pour(state,field,t)
     if(this.rice) this.rice.root.visible=state.load==='rice'

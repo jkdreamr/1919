@@ -140,6 +140,16 @@ export const builders={
     knot(s,at(-.137,.034,.01,0,.2,0,.62),.03,.012)
     return {grip:[-.137,.034,0]}
   },
+  // The two ends of the ox's rope, each through a fist with its tail hanging.
+  // reins.js moves them with the hands and draws the rest of the way to her nose.
+  reins(){
+    const extra=[-1,1].map(s=>{
+      const end=new Shape()
+      end.rope([[s*.03,-.2,.05],[s*.012,-.13,.025],[0,-.06,-.02],[0,0,-.027],[0,.045,-.032],[0,.066,-.06],reinsLead],.0082,0xa98a58)
+      return new T.Mesh(end.geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:.95}))
+    })
+    return {extra}
+  },
   // The same knot where it does its work: round a post, a shaft or a bar.
   knot(s,{r=.05,turn=0}){
     knot(s,at(0,0,0,0,turn),r)
@@ -697,6 +707,8 @@ export function propArt(scene,art,field){
   }
 }
 
+// Where the rope leaves the fist.
+export const reinsLead=[0,.07,-.125]
 const palm=vector(),other=vector(),axis=vector(),lean=new T.Euler(),grip=vector(),upright=vector(0,1,0)
 // What an actor is using. `list` comes from the stage directions in acts.js.
 export function handProps(state,obj,list,weight,clock=0){
@@ -764,6 +776,7 @@ export const holds={
   jar:{left:'open',right:'open',eye:[0,-.445,-.41],tilt:.12,leftAt:[-.205,.235,.03],rightAt:[.205,.2,.04],roll:.55},
   lantern:{right:'grip',eye:[.24,.0,-.52],inHand:[0,0,-.025],lie:[0,0,0],scale:.86,hang:true},
   rope:{left:'grip',right:'grip',eye:[0,-.13,-.42],tilt:1.25,leftAt:[-.105,-.11,.03],rightAt:[.137,-.01,.03],roll:.5},
+  reins:{left:'grip',right:'grip',eye:[0,-.215,-.45],tilt:0,leftAt:[-.15,0,0],rightAt:[.15,0,0],roll:.45},
   jacket:{left:'open',right:'open',eye:[0,-.215,-.45],tilt:.4,leftAt:[-.185,.035,.09],rightAt:[.185,.035,.09],roll:.4},
   tool:{right:'grip',eye:[.17,-.24,-.42],inHand:[0,0,-.025],lie:[-.25,0,0],rightTurn:[0,0,-.12]},
   // Under the left arm, points first.
