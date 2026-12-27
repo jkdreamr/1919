@@ -1,7 +1,7 @@
 import {arrive} from './arrivals.js'
 import {bearing,clamp,distance,point} from './field.js'
 import {crawlSpace,places,river} from './settlement.js'
-import {look,raise,settle} from './sentries.js'
+import {look,raise,regroup,settle} from './sentries.js'
 import {Lesson} from './lesson.js'
 import {hold as takePost,tags as riflemen} from './riflemen.js'
 import {falls,goDown} from './wounded.js'
@@ -68,7 +68,9 @@ const ford={
   resume(ops){
     const {facts}=ops
     if(facts.dugout) for(const name of ['miller','millgirl']) ops.who(name).lift=0
-    if(facts.held) post(ops)
+    if(!facts.held) return
+    post(ops)
+    regroup(ops)
   },
   update(ops,dt){
     const {facts,p,game}=ops
@@ -121,7 +123,7 @@ const ford={
       const free=waiting.filter(id=>id!=='last' || waiting.length===1)
       const t=ops.elapsed('choose'+done,dt)
       const lead=parties[free[0]].who.map(name=>ops.who(name)).find(a=>a?.hp)
-      ops.aim(done?null:lead,done?'':'Who goes first','Choose who crosses next',free.map(id=>parties[id].label).join('  ·  '))
+      ops.aim(done?null:lead,done?'':'Who goes first','Choose who crosses next',free.map(id=>parties[id].label.replace(/^./,c=>c.toUpperCase())).join('  ·  '))
       for(const id of free){
         const a=members(ops,id)[0]
         if(a && ops.offer('send-'+id,a,'Send '+parties[id].label,{reach:6.5,front:.9,height:.7})) start(ops,id)

@@ -32,4 +32,7 @@ export function nameOf(game,a){
   const [ko,en]=names[a.who%names.length]
   return {ko,en}
 }
+// What he is called over a prompt. The chapters know their people by key.
+const keyed=Object.fromEntries(Object.entries(called).map(([key,en])=>[key.toLowerCase(),en]))
+export const callName=(game,a)=>nameOf(game,a).en??keyed[(a.key??'').toLowerCase()]??(['woman','sister'].includes(a.role)?'her':a.role==='child'?'the child':'him')
 export const fallen=game=>game.people.filter(a=>unnamed(a) && !a.hp).map(a=>nameOf(game,a).ko)

@@ -128,6 +128,9 @@ export function settlement(art){
   ford()
 
   // --- The far bank ---
+  // The river left these where the road comes out of it. Room behind each for two.
+  boulder(3.3,161.3,2.3,1.35)
+  boulder(-4.5,161.5,2.5,1.4)
   for(const [x,d,s] of [[-7,163,1.5],[6.4,164,1.4],[-12,168,1.7],[11,170,1.8],[-5.8,173,1.3],[7.4,177,1.5],[-13,181,1.9],[5.8,185,1.4],
     [-9.4,193,1.6],[3.6,196,1.5],[12,190,1.8],[-16,174,1.6],[16,181,1.7],[-3,202,1.7],[9,203,1.9],[-14,203,1.8]]) tree(x,d,s)
   boulder(-6.6,186.4,3.4,2.6)

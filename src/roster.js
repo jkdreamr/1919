@@ -15,8 +15,8 @@ export function saveActor(a){
 }
 
 // Put a saved person back. The first shot waits long enough to read the
-// scene. Fallen bodies stay where they fell.
-export function restoreActor(game,record,grace=2.5){
+// scene and get behind something. Fallen bodies stay where they fell.
+export function restoreActor(game,record,grace=record?.side<0?4.4:2.5){
   if(!record || !Number.isFinite(record.x) || !Number.isFinite(record.d)) return null
   const {role,x,d,side=0,...rest}=record
   const spot=record.hp && !record.down && !game.field.open(x,d)?game.field.nearest(x,d):{x,d}

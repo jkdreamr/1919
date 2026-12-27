@@ -11,6 +11,7 @@ import {chapters} from '../../src/story.js'
 import {Mission} from '../../src/mission.js'
 import {build} from '../../src/world.js'
 import {distance,random} from '../../src/field.js'
+import {callName} from '../../src/squadNames.js'
 import {Visit} from './visit.mjs'
 import {listener} from './knocks.mjs'
 import {finalPlayer} from './willow.mjs'
@@ -61,12 +62,17 @@ export const hands={0:hurry=>borrowed(villager({hurry})),1:hurry=>borrowed(march
 
 export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance',hurry=false,limit=2700,patience=100,tell,look}={}){
   Math.random=random(seed*977)
-  const track=[],lines=[]
+  const track=[],lines=[],holes=new Set()
   let time=0,second=-1,line,shots=0,last=0,mark='',since=0,stuck=null,fought=0
   const watch=(g,dt)=>{
     time+=dt
     g.listen?.(dt)
     look?.(g,time,dt)
+    // Everything that gets printed, looked through for words that never arrived.
+    const step=g.objective
+    for(const text of [g.queue[0],step?.title,step?.text,step?.aim,g.action?.title,g.action?.why,g.ops?.title,g.ops?.hint,g.ops?.label,g.offer?.label,g.company?.offer?.label,g.prompt,g.hint,g.patient && 'Bandage '+callName(g,g.patient)]){
+      if(typeof text==='string' && /undefined|null|NaN|\[object|Bandage (him|her)$/.test(text)) holes.add(text+' · '+(step?.event??g.stage))
+    }
     if(Math.floor(time)!==second) second=Math.floor(time),track.push({x:g.p.x,d:g.p.d})
     if(g.shots<last) last=0
     if((g.shots??0)>last) shots+=g.shots-last,last=g.shots
@@ -115,7 +121,7 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
       ;({game,deaths,stages,conjured}=bot)
     }
   }
-  return {part,game,done:!!game.done && !stuck,stuck,time,deaths,shots,fought,lines,stages,conjured,...retraced(track),carry:carried(game)}
+  return {part,game,done:!!game.done && !stuck,stuck,time,deaths,shots,fought,lines,stages,conjured,holes:[...holes],...retraced(track),carry:carried(game)}
 }
 
 if(process.argv[1]===fileURLToPath(import.meta.url)){

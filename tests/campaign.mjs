@@ -23,6 +23,9 @@ for(const part of asked.length?asked:order){
     assert.ok(!/[가-힣ぁ-ん]/.test(english),line)
   }
   assert.ok(run.done,name+' stopped: '+JSON.stringify(run.stuck))
+  assert.deepEqual(run.holes,[],name+': a word is missing on the screen')
+  // Falling again and again from the same checkpoint is the checkpoint's fault.
+  assert.ok(run.deaths<5,name+': fell '+run.deaths+' times')
   // One scene that never lets go looks like progress to everything above.
   for(const [scene,t] of run.stages) assert.ok(part===5 || t<480,name+': '+scene+' took '+Math.round(t/60)+' minutes')
   assert.deepEqual(run.conjured,[],name+': somebody appeared or vanished in plain sight')

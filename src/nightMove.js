@@ -1,6 +1,6 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {arrive,inView} from './arrivals.js'
-import {look,settle} from './sentries.js'
+import {look,regroup,settle,unaware} from './sentries.js'
 import {lure} from './dark.js'
 import {play} from './cues.js'
 import {doli} from './lesson.js'
@@ -608,6 +608,7 @@ const searches=[
   [[40,-22,2.4],[46,-31,2.8],[44,-46,3],[33,-38,-1.2]],
   [[56,-24,2],[68,-29,1.8],[67,-47,2.8],[55,-41,-1.4]]
 ]
+const bridgehead=[[91.6,-30.6,-1.57],[91.4,-33.6,-1.57],[89.8,-31.8,-1.9],[93,-32.4,-1.57]]
 const lanterns={
   enter(ops){
     const men=ops.every('van').filter(a=>a.hp)
@@ -617,7 +618,7 @@ const lanterns={
       Object.assign(a,{staged:false,calm:true,aim:0,lantern:i%2===0,path:null,unit:'search'+(i>>1),wary:false,leg:0,home:null,pace:i>>1>1?2.1:1.7,
         round:way.map(([x,d,yaw],k)=>({x:x+(i%2)*2.2,d:d-(i%2)*1.6,yaw,wait:2.6+(k%2)*1.4}))})
     }
-    ops.section('bridge',[[91.6,-30.6,-1.57],[91.4,-33.6,-1.57],[89.8,-31.8,-1.9],[93,-32.4,-1.57]],{calm:true,guard:true})
+    ops.section('bridge',bridgehead,{calm:true,guard:true})
       .forEach((a,i)=>Object.assign(a,{lantern:i===0,fixed:i<2}))
     for(const id of mine(ops)){
       ops.who(id).still=null
@@ -628,7 +629,15 @@ const lanterns={
     ops.talk([B('왜 쏴요? 저기 아무도 없는데.','Why are they shooting? There’s nobody there.'),
       J('등불이 몇 갠지 세어 볼래? 속으로만.','Can you count the lanterns for me? Only in your head.')])
   },
-  resume(ops){ops.stealth=true},
+  resume(ops){
+    ops.stealth=true
+    // Those four go back to their bridge. The rest take up the search again.
+    for(const [i,a] of ops.every('bridge').entries()) if(!a.calm && a.hp){
+      const [x,d,yaw]=bridgehead[i]
+      unaware(a,{x,d,yaw,home:null})
+    }
+    regroup(ops)
+  },
   alarm(ops){ops.talk([C('いたぞ！ あそこだ！','There! Over there!')],true)},
   update(ops,dt){
     const {facts,p}=ops
@@ -689,7 +698,8 @@ function peril(ops,dt){
     ops.leave('gran')
     ops.game.emit('fall',gran)
     ops.talk([B('할머니?','Grandmother?'),D('준서야. …애 데리고 가. 가!','Jun-seo. …Take the boy. Go!')],true)
-    ops.save()
+    // Nothing is written down here, with them at his heels. If he falls as
+    // well, he gets the whole field again, and her with it.
   }
 }
 // Being shot at, or shooting, with a full jar in both hands.

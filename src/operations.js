@@ -167,9 +167,17 @@ export class Operations {
     }).filter(Boolean)
     return {v:1,facts:plain(this.facts),people,things:saveThings(game.field),player:savePlayer(game)}
   }
+  // Bleeding, or with somebody aiming at him from close by, is no place to
+  // come back to. It waits until he has got out of it.
+  get cornered(){
+    const {p,field}=this
+    return p.hp<45 && this.tension || this.enemies.some(a=>!a.calm && !a.staged && !a.captive && distance(a,p)<15 && field.visible(a,p,1.5,1))
+  }
   save(){
     const {game}=this
     if(game.p.hp<=0 || game.menuBackdrop) return
+    this.owed=!!game.kind && this.cornered
+    if(this.owed) return
     game.emit('save',game.saved)
     this.savedAt=game.clock
   }
@@ -704,6 +712,7 @@ export class Operations {
       if(this.clock-game.curtain.from>.85) this.open()
       return
     }
+    if(this.owed && !this.cornered) this.save()
     this.plan.always?.(this,dt,input)
     this.makeWay(input,dt)
     for(const a of this.people){

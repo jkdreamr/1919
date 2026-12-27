@@ -1,5 +1,6 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {inspect,noticed} from './dark.js'
+import {arrive} from './arrivals.js'
 
 // Soldiers who do not know yet. A sentry walks his round, looks where he is
 // walking, turns toward a noise and goes to see. What he knows comes from his
@@ -190,3 +191,27 @@ export function settle(ops,seconds=11){
     if(clock-a.lostAt>seconds) Object.assign(a,{calm:true,wary:true,notice:0,lostAt:null,waypoint:null,path:null})
   }
 }
+
+// A checkpoint taken while they were on top of him. As many of them as before,
+// but nobody wakes up in front of ten rifles. Men who were searching search
+// again, from the far end of their round. The others have to come up once more.
+export function regroup(ops){
+  const {game,p,field}=ops,close=ops.enemies.filter(a=>!a.calm && !a.staged && distance(a,p)<42)
+  if(!close.length) return
+  const hunting=close.filter(a=>{
+    const far=(a.round??[]).map((post,leg)=>({post,leg,range:distance(post,p)})).sort((m,n)=>n.range-m.range)[0]
+    if(!(far?.range>18)) return true
+    const {x,d}=field.nearest(far.post.x,far.post.d)
+    unaware(a,{x,d,yaw:far.post.yaw??a.yaw,leg:far.leg})
+  })
+  const back=arrive(game,hunting.map(a=>point(a.x+.5*(a.x-p.x),a.d+(a.d>p.d?26:-26))),{min:44})
+  for(const [i,a] of hunting.entries()){
+    const {x,d}=a.rally??a
+    Object.assign(a,back[i]&&{x:back[i].x,d:back[i].d},{wallAt:null,cooldown:3+i*.3})
+    a.yaw=bearing(a,p)
+    ops.send(a,[[x,d]],4,{errand:'bold'})
+  }
+  if(!ops.tension) ops.facts.alarm=0
+  p.hp=Math.max(p.hp,game.difficulty==='veteran'?80:100)
+}
+export const unaware=(a,post)=>Object.assign(a,{calm:true,wary:true,notice:0,curious:null,target:null,path:null,waypoint:null,lostAt:null,waitFrom:null,guardPoint:null,aim:0},post)
