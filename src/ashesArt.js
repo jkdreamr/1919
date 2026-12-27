@@ -239,8 +239,9 @@ export const home=[
   {id:'half2',parts:[[0,.0063,0,.0125,.0125,.034,0xf4f1e6,.02]],at:game=>facts(game).halves===1?{x:desk.x-.0045,d:desk.d-.0185,y:.318,yaw:1.5}:null,far:8,shadow:false},
 
   // Behind the house.
-  {id:'pit',parts:[[0,.004,0,1.02,.01,.74,0x2c231c,.05],...Array.from({length:22},(_,i)=>[.6*Math.cos(i*2.4)+.05*Math.sin(i),.05,.45*Math.sin(i*2.4),.13+.03*(i%4),.1,.12,[0x57432f,0x4b3a2a,0x624c36][i%3],i])],
-    at:game=>during(game,'burial')||game.past?.('burial')?{...grave}:null},
+  // It opens with every spadeful, and closes again.
+  ...[1,2,3].map(n=>({id:'pit'+n,parts:[[0,.004,0,.34*n,.01,.25*n,0x2c231c,.05],...Array.from({length:4+6*n},(_,i)=>[(.1+.17*n)*Math.cos(i*2.4)+.05*Math.sin(i),.05,(.08+.125*n)*Math.sin(i*2.4),.13+.03*(i%4),.1,.12,[0x57432f,0x4b3a2a,0x624c36][i%3],i])],
+    at:game=>(during(game,'burial')?facts(game).dug??0:game.past?.('burial')?3:0)===n?{...grave}:null})),
   {id:'redpouch',parts:[[0,.035,0,.12,.07,.1,0x9c2f2a,.3],[0,.08,0,.05,.03,.05,0x86261f,.3],[.05,.075,.03,.09,.008,.012,0xc9a45a,.9]],
     at:game=>facts(game).grave>2 && !(facts(game).earth>=1)?{x:grave.x-.02,d:grave.d+.18,y:.01}:null},
   {id:'board',look:'wood',parts:[[0,.44,0,.26,.88,.035,0xa07c55],[0,.89,0,.2,.06,.035,0xa07c55]],at:game=>during(game,'burial')||game.past?.('burial')?{...board,yaw:0,pitch:-.05}:null},

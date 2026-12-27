@@ -14,8 +14,10 @@ import {distance,random} from '../../src/field.js'
 import {Visit} from './visit.mjs'
 import {listener} from './knocks.mjs'
 import {finalPlayer} from './willow.mjs'
-import {Journey,start} from './mountains.mjs'
+import {playMountains} from './mountains.mjs'
 import {act as nightHands} from './night.mjs'
+import {act as valleyHands} from './valley.mjs'
+import {actRiver} from './river.mjs'
 import {act as villager} from './prologue.mjs'
 import {act as marcher} from './march.mjs'
 import {playRaid} from './raid.mjs'
@@ -48,8 +50,8 @@ const borrowed=text=>{
     return true
   }
 }
-const hands={0:hurry=>borrowed(villager({hurry})),1:hurry=>borrowed(marcher({hurry})),2:()=>listener(),3:()=>listener(),6:()=>finalPlayer({patient:true}),8:()=>finalPlayer({patient:true}),
-  7:()=>borrowed(nightHands('careful'))}
+const hands={0:hurry=>borrowed(villager({hurry})),1:hurry=>borrowed(marcher({hurry})),2:()=>listener(),3:()=>listener(),4:()=>(0,eval)(valleyHands()),6:()=>finalPlayer({patient:true}),8:()=>finalPlayer({patient:true}),
+  7:()=>borrowed(nightHands('careful')),9:hurry=>borrowed(actRiver({listen:!hurry}))}
 
 export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance',hurry=false,limit=2700,patience=100,tell,look}={}){
   Math.random=random(seed*977)
@@ -87,11 +89,9 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
     }
     const first=opening(part,carry)
     if(part===5){
-      const bot=new Journey(start(first,difficulty),{seed,hurry,skill})
-      bot.watch=g=>watch(g,bot.dt??1/30)
-      bot.journey({limit,until:()=>!!stuck,difficulty})
-      ;({game,deaths,conjured}=bot)
-      stages=bot.legs
+      const run=playMountains({...first,seed,skill,difficulty,limit,mode:hurry?'sprint':'first',watch:g=>watch(g,1/60),until:()=>!!stuck})
+      ;({game,deaths,conjured}=run)
+      stages=Object.entries(run.per)
     }else{
       const field=build(mapOf(part),null,chapters[part].ground??false)
       const make=save=>{
@@ -99,7 +99,7 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
         g.difficulty=difficulty
         return g
       }
-      const bot=new Visit(make(),{seed,skill,hurry,listen:part<2,choose:hurry && ![0,1,7].includes(part)?undefined:hands[part]?.(hurry)})
+      const bot=new Visit(make(),{seed,skill,hurry,listen:part<2,choose:hurry && ![0,1,7,9].includes(part)?undefined:hands[part]?.(hurry)})
       if(part===7) bot.cautious=true
       bot.watch=g=>watch(g,bot.dt??1/30)
       bot.run({limit,until:()=>!!stuck,reload:()=>make(saved)})

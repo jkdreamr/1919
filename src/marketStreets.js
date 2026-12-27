@@ -484,7 +484,9 @@ export const streets={
       }
       if(held){
         for(const name of ['friend','taesik','guard4','printer','master']) look(ops,name,dad,dt)
+        // The rope may have carried him on a few steps since.
         if(distance(dad,p)<1.4) dad.path=null
+        else if(!dad.path?.length) send(ops,'father',[[p.x+.75,p.d+.25]],1.9)
         look(ops,'father',p,dt)
         if(!ops.said('retie')){
           if(speaking(ops,'Dae-hyun','Officer') || distance(dad,p)>2.1) return false

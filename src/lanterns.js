@@ -8,8 +8,10 @@ export function noticing(game,dt){
   for(const a of game.people){
     if(a.side>=0 || !a.calm || !a.hp || a.hidden) continue
     const range=distance(a,p)
-    const low=p.crouch>.65?.52:1
-    const reach=(a.lantern?15:11.5)*low*(1+.35*p.sprint)*(game.phase.sight??1)
+    // Sitting beside somebody in the bushes is as hidden as anyone gets.
+    const low=game.now.low?.28:p.crouch>.65?.52:1
+    // Somebody with his eyes on his officer sees only what is under his nose.
+    const reach=(a.rapt>game.clock?5.4:a.lantern?15:11.5)*low*(1+.35*p.sprint)*(game.phase.sight??1)
     const facing=Math.cos(bearing(a,p)-a.yaw)
     let rate=-.45
     if(range<reach && (facing>.15 || range<2.2) && field.exposedPlayer(a,p)) rate=1/(.35+range*.1*(low<1?1.5:1))
@@ -27,7 +29,7 @@ export function alarm(game,source,range=48){
   const roused=game.people.filter(a=>a.calm && a.hp && !a.hidden && distance(a,source)<=range)
   if(!roused.length) return
   for(const a of roused){
-    Object.assign(a,{calm:false,beat:null,path:null,wary:0,cooldown:Math.max(a.cooldown,1.1+Math.random()*.8),
+    Object.assign(a,{calm:false,beat:null,path:null,leaves:false,wary:0,cooldown:Math.max(a.cooldown,1.1+Math.random()*.8),
       rally:point(game.p.x,game.p.d)})
     if(a!==source) a.guardPoint=null
   }

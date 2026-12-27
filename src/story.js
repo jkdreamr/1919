@@ -205,7 +205,21 @@ export const chapters=[
       live('Learn the rifle on something that isn’t a man','range'),
       live('Find out why Nam-il hasn’t whistled','tracks'),
       live('Get the old man away from the soldiers','lure'),
-      live('Make it look as if nobody came','hide')
+      live('Make it look as if nobody came','hide'),
+      live('Get Nam-il out of the straw','ankle'),
+      live('Watch the far road and count','watch'),
+      live('Keep the old soldier company','packet'),
+      live('Find out who sat down in the snow','light'),
+      live('Send word to one house','parting'),
+      live('Help Ok-bun print the notices','press'),
+      live('See what Man-su is bringing','hens'),
+      live('Teach the first lesson','school'),
+      live('Eat with Mak-dong’s family','dinner'),
+      live('Hang the village gate the way Father does','knot'),
+      live('Get to the houses before the list does','register'),
+      live('Walk with the cart','lane'),
+      live('Keep them off the cart','flight'),
+      live('It’s your turn to make breakfast','dawn')
     ]
   },
   {
@@ -293,6 +307,25 @@ export const chapters=[
       live('Read them the names','names'),
       live('Write her name','write')
     ]
+  },
+  {
+    // Between Ashes and the winter with the company, on its own piece of ground.
+    name:'The Ice',part:'Chapter III',date:'Winter 1919  ·  The Tumen River',map:4,ground:'river',
+    stakes:'Mi-ja knows of somebody who takes people over the river. You’ll know him by his whistle. It’s a bad one.',
+    context:'Koreans had been crossing the Tumen for decades, for land, for work and to get away. After March 1919 more of them went by night. Nam-il and the people on his rope are fictional.',
+    start:[.8,-8.6,-.36,-.03],intro:[],
+    // Built and spoken in src/river.js.
+    steps:[
+      live('Find the man who can’t whistle','reeds'),
+      live('See if he’ll take you across','pay'),
+      live('Get everybody on one rope','rope'),
+      live('Put your feet where Nam-il puts his','cross'),
+      live('Get closer to the far bank','lamp'),
+      live('Get Dol-i out of the water','fallen'),
+      live('Find a way Nam-il doesn’t know','sounding'),
+      live('See to Dol-i’s feet','bank'),
+      live('Go with the cart','parting')
+    ]
   }
 ]
 
@@ -305,9 +338,36 @@ export const deeds={
   studentFreed:'The student got out',
   boatmanFreed:'The boatman got out',
   porterFreed:'The porter got out',
+  printerLeft:'The printer was left at the wall with half a message',
+  // Chapter IV
+  praised:'Deok-jae was told he shoots well',
+  elderHome:'The old man at the end of the lane got home',
+  threeBowls:'The soldiers counted three bowls and left',
+  namilWrote:'Nam-il learned to write “Mother”',
+  metOkbun:'He went out to the light and found Ok-bun',
+  toldOkbun:'He told Ok-bun he had seen her father',
+  threeHens:'All three New Year hens were caught',
+  chalkShared:'Bun-i has a quarter of Eun-ji’s chalk',
+  grannyAte:'Old Mrs Yun’s bowl filled up by itself',
+  yunsOut:'Mak-dong’s family was out before the soldiers came',
+  nameKept:'He went back down the road for a child and what she had dropped',
+  riceKept:'At least half of Willow Hollow’s rice got over the rise',
+  willowAll:'All four houses were empty when the list was read',
+  // Later
   deadNames:'He gave the police his grandfather’s name, and his grandfather is dead',
   taesikHurt:'Tae-sik was struck for bringing back only one name',
   namesKept:'He knocked for the two brothers after they were gone',
+  doorHung:'The old man’s door is back on its pins, with no house behind it',
+  salt:'Min-jae’s mother gets her salt, on Min-jae’s account',
+  lesson:'Eun-ji’s class learned the round letter',
+  socks:'He is carrying Mi-ja’s padded socks for whoever has big feet',
+  noticeTorn:'He tore down the notice with his own face on it',
+  answered:'He said “here” when the police called his name over the ruins',
+  doorGiven:'The old man’s door went under the ice, and Dol-i didn’t',
+  dolHauled:'Dol-i came out of the river on the end of Father’s knot, and the old man kept his door',
+  lastStone:'Sun-deok’s prettiest stone is in his pocket',
+  stonesOwed:'He owes Sun-deok eight pretty stones',
+  socksGiven:'Nam-il put his new socks on a boy with wet feet',
   billsDown:'Ok-bun’s handbills came down before the column could ask who printed them',
   heldFire:'Nobody fired at the narrows',
   haeSuHome:'Jeong Hae-su walked out of the valley',
@@ -315,12 +375,6 @@ export const deeds={
   legBound:'The last bandage went on Gi-tae’s leg',
   armBound:'The last bandage went on Sun-dal’s arm',
   letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket',
-  doorHung:'The old man’s door is back on its pins, with no house behind it',
-  salt:'Min-jae’s mother gets her salt, on Min-jae’s account',
-  lesson:'Eun-ji’s class learned the round letter',
-  socks:'He is carrying Mi-ja’s padded socks for whoever has big feet',
-  noticeTorn:'He tore down the notice with his own face on it',
-  answered:'He said “here” when the police called his name over the ruins'
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)

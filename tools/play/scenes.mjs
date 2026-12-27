@@ -188,6 +188,20 @@ Object.assign(scenes,{
       cameras:[[x-1.9,d-.4,1.35,x-1.9,d+2,.6],[x+1.9,d-.4,1.35,x+1.9,d+2,.6],[x-1.9,d+1.9,1.4,x-1.9,d+4.2,.55],[x+1.9,d+1.9,1.4,x+1.9,d+4.2,.55],[x-4.6,d+1.4,1.3,x-1.2,d+2.3,.6]],
       times:[2.2,2.75]}
   }},
+  // The clerk among people he could be mistaken for, and Ok-bun with her press.
+  names:{width:960,height:540,async setup({game}){
+    const {add,walk}=await company(game)
+    const clerk=add('man',0,2.6,Math.PI,{side:0,tag:'taesik',holding:'notebook'})
+    const caller=add('man',1.5,2.8,Math.PI,{side:0,tag:'taesik',holding:'megaphone'})
+    const girl=add('woman',-1.5,2.6,Math.PI-.4,{side:0,tag:'okbun',load:'press'})
+    const back=add('woman',-2.9,3,.5,{side:0,tag:'okbun',load:'press'})
+    add('woman',2.4,1.6,Math.PI,{side:0,key:'gran',seed:191,holding:'jar',still:{low:true}})
+    add('enemy',2.9,3.4,Math.PI,{side:0})
+    add('enemy',4.1,3.7,Math.PI,{side:0})
+    const {x,d}=at
+    return {tick(dt){walk(back,.8,0,dt)},people:[clerk,caller,girl,back],
+      cameras:[[x+.2,d+.7,1.5,x+.2,d+2.7,1.3],[x-1.8,d+.3,1.45,x-1.8,d+2.8,.95],[x+1.2,d-.6,1.5,x+1.3,d+2.8,.8],[x+.6,d-17,1.6,x+.6,d+3,1]],times:[1.2,4.6]}
+  }},
   // Three coats on sticks: from the enemy's side, from close by, and going down.
   coats:{width:960,height:540,async setup({game,view}){
     const {add}=await company(game)

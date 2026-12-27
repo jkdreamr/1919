@@ -29,8 +29,11 @@ node tools/visual/skylight.mjs > src/skyProbes.js
 | Files | Source | Licence | Changes |
 | --- | --- | --- | --- |
 | `public/voices/*.mp3` | [Supertonic 3](https://huggingface.co/Supertone/supertonic-3), run locally. `crowd` takes and ids without a name in them are older, some made with [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) | OpenRAIL-M, Apache 2.0 | Preset voices blended and shifted per character, levelled, 24 kHz mono at 48 kbps |
-| `public/sound/*.mp3` | See `public/credits.txt` | CC0 1.0 and CC BY 3.0 | |
+| `public/voices/cry-*.mp3` | `tools/voices/cries.mjs`: grunts and groans from Supertonic 3, screams reshaped from `cry.mp3`, `call.mp3` and `panic.mp3` in `public/sound` | As above and CC BY 3.0 | Pitch, length and throat changed per character, broken off, breath added |
+| `public/sound/walla.mp3`, `manse.mp3` | A street and a march mixed from the minor voices by `tools/voices/walla.mjs` | As above | |
+| Other `public/sound/*.mp3` | See `public/credits.txt` | CC0 1.0 and CC BY 3.0 | |
 | Everything else you hear | Made while the game runs by `src/audio.js` | Own work | |
 
 `tools/voices/setup.sh` fetches the model once. After that `node tools/voices/fill.mjs` records every line that has no take yet, wherever it
-is in `src/`. Who sounds like what is in `tools/voices/cast.json`. `node tools/sound/render.mjs` renders cues to WAV for checking.
+is in `src/`. Who sounds like what is in `tools/voices/cast.json`. `node tools/voices/cries.mjs` does the same for
+cries of pain. `node tools/sound/render.mjs` renders cues to WAV for checking.

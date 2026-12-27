@@ -38,7 +38,7 @@ function store(key,data){
 }
 const savedOptions=read('settings')
 const options={...defaults,difficulty:'resistance',fov:65,guide:true,toggleAim:false,ultra:false,...savedOptions}
-const sound=new Sound(),hearing=new Hearing(sound)
+const sound=new Sound(),hearing=new Hearing(sound,options)
 let checkpoint=read('save')
 if(checkpoint?.opening) checkpoint=readRaidSave(checkpoint)
 else if(!chapters[checkpoint?.index] || stageOf(checkpoint)<0) checkpoint=null
@@ -188,7 +188,7 @@ function page(name){
     sound.pause(true)
     screen('map','<div class="atlas"><canvas id="region"></canvas></div>'+
       '<div class="legend"><h2>'+game.chapter.name+'</h2><p>'+game.objective.title+'</p><p>'+game.hint+'</p>'+
-      '<small>North ↑ · Green dots mark evacuees. Red means pinned down. A ? marks a missing party.</small>'+btn('Back · M','resume')+'</div>','map')
+      '<small>North ↑ · Green dots are the people walking with you.</small>'+btn('Back · M','resume')+'</div>','map')
     paintValley($('region'),game)
     return
   }
@@ -296,14 +296,7 @@ menu.addEventListener('input',e=>{
   if(key==='scale'||key==='quality') view.resize()
   if(e.target.type==='range') e.target.previousElementSibling.textContent=settingValue(key)
   if(key==='quality' && view.art){
-    const sun=view.art.sun
-    sun.castShadow=options.quality>0
-    const size=options.ultra?4096:options.quality===2?2048:1536
-    sun.shadow.mapSize.set(size,size)
-    sun.shadow.map?.dispose()
-    sun.shadow.map=null
-    sun.shadow.needsUpdate=view.renderer.shadowMap.needsUpdate=true
-    view.art.quality=options.ultra?3:options.quality
+    view.relight()
     view.scene.traverse(o=>{
       if(o.material) o.material.needsUpdate=true
     })
@@ -386,6 +379,7 @@ function event(name,a,b){
   if(name==='combat') return sound.combat(a)
   // a is the speaker, b the kind listed at the top of squads.js.
   if(name==='bark') return hearing.event(game,name,a,b)
+  if(name==='cry') return overhear(hearing.event(game,name,a,b))
   if(name==='street'){
     if(!game || mode!=='play') return
     const pan=Math.sin(bearing(game.p,a)-game.p.yaw)
@@ -647,9 +641,16 @@ function speakerMix(actor,line=game.lastLine){
   const gain=clamp((reach-range)/(reach-3),0,1)
   return [pan,actor.hidden?0:gain*(clear?1:.45)]
 }
+// What a wounded man says is captioned while nobody else is speaking.
+function overhear(line){
+  if(!line) return
+  game.overheard=line
+  game.overheardUntil=game.clock+(takeOf(line)?.[1]??1.5)+1
+}
 function subtitle(line){
+  const shown=line||(game.clock<game.overheardUntil?game.overheard:'')
   if(sound.pendingLine && game.voiceWait>=1.5) sound.stopLine()
-  const visible=!!line && !!options.subtitles
+  const visible=!!shown && !!options.subtitles
   const changed=game.lastLine!==line
   game.mouth=changed?0:sound.articulation()
   game.speechPose=!changed && sound.line && game.speaker && line
@@ -663,8 +664,8 @@ function subtitle(line){
   }
   if(!changed && game.speaker && sound.line) sound.followSpeaker(...speakerMix(game.speaker))
   if(!changed && visible===!$('dialogue').hidden) return
-  const [speaker,original,en]=(line||'').split('|')
-  const active=game.actorFor?.(speaker)
+  const [speaker,original,en]=(shown||'').split('|')
+  const active=line && game.actorFor?.(speaker)
   game.lastLine=line
   game.playerTalking=speaker==='Jun-seo'
   game.speaker=active
@@ -686,7 +687,7 @@ function interlude(part,carry){
   sound.stopLine()
   const c=titleOf(part)
   sound.combat(false)
-  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[]}
+  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[],9:[]}
   const reading=references[part].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
   // The page he has just written, beside the one about to begin.
   const done=order.indexOf(part)-1
@@ -992,7 +993,7 @@ function hud(dt){
     hint=key?(key==='D'?'D  →':'S  ↓')+'   ·   Trace the gold stroke   ·   Hold E for help':
       game.lesson.name??(game.lesson.finale?'미나  ·  Mi-na':'미자  ·  Mi-ja')
   }
-  if(game.mountain){
+  if(game.mountain && !game.lesson){
     task=game.complete?'':step.title
     hint=game.hint
   }
@@ -1005,7 +1006,7 @@ function hud(dt){
   $('race').hidden=!hint
   $('race').classList.toggle('timed',countdown!==null)
   if(countdown!==null) $('race').style.setProperty('--left',countdown)
-  $('mapHint').hidden=game.mountain?game.stage>=9:waiting||!game.field.districts||game.travelBlocked
+  $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||game.travelBlocked
   if(game.mountain){
     hudText('mapHint','M  Valley map')
     sound.rain=rainfall(5,game.clock)
@@ -1074,7 +1075,7 @@ function hud(dt){
     heading+='   ·   '+left+(left===1?' more hit':' straight hits')+' for cover'
   }
   if(game.orderUntil>game.clock) heading+='   ·   '+game.orderStatus
-  hudText('heading',game.mountain && game.stage===9?'':heading)
+  hudText('heading',game.mountain && game.parting?'':heading)
   const actions={meal:game.index===0?'Eat breakfast':'Look at the bowls',walk:'Race Eun-ji',
 aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
     chant:'March with Min-jae',crackdown:'Chant for independence',gate:'Leave the village',arrest:'Ask Min-jae for help',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
@@ -1182,7 +1183,7 @@ function tick(dt){
     if(game.front) game.runTime+=dt*step/elapsedGame
     game.update(step,input)
   }
-  hearing.follow(game,elapsedGame)
+  overhear(hearing.follow(game,elapsedGame))
   if(game.campaign && !game.done && game.checkpoints!==checkpoints) saveOpening()
   hud(dt)
   if(game.p.hp<=0){

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {distance} from './field.js'
 import {OxArt} from './oxcart.js'
+import {propMesh} from './props.js'
 
 // Draws the things an operation can open, break or push. The state comes from
 // objects.js every frame, so a door on screen can't disagree with the one the
@@ -99,6 +100,9 @@ const small={
   // Two turns, and one toward the person who has to open it.
   knot:()=>[[0,0,0,.13,.035,.13,0xc2a878],[0,.045,0,.13,.035,.13,0xb79c6b],[.02,.02,.08,.05,.1,.05,0xccb385,.5],[.1,-.05,.09,.03,.2,.03,0xc2a878,0,0,.6]],
   light:()=>[],
+  // Two posts, a bed, a screw and a bar to pull. As heavy as it looks.
+  press:()=>[[0,.09,0,.5,.12,.62,black],[-.22,.44,0,.055,.62,.07,iron],[.22,.44,0,.055,.62,.07,iron],[0,.74,0,.52,.09,.1,black],[0,.56,0,.05,.32,.05,iron,0,0,0,10],
+    [0,.36,0,.4,.05,.46,iron],[0,.18,0,.4,.06,.5,brass],[.02,.62,-.2,.03,.03,.46,oak],[.02,.62,-.45,.05,.05,.09,dark],[0,.215,0,.34,.02,.42,0x26262a]],
   mat:()=>[[0,.012,0,2.5,.024,2.1,0xa88a5c],[0,.028,-.98,2.5,.012,.09,0x5c4632],[0,.028,.98,2.5,.012,.09,0x5c4632]],
   rifles:()=>[-.22,.02,.25].flatMap((d,i)=>[[-.12,.62,d,.045,1.24,.05,brown,.1*i,0,.2],[-.2,1.02,d,.022,.62,.022,iron,.1*i,0,.2],[-.02,.16,d,.05,.34,.12,0x6b4830,.1*i,0,.2]]),
   shoe:()=>[[0,.045,0,.095,.07,.25,0xa98d5b],[0,.07,-.05,.085,.05,.12,0x3c3024]],
@@ -118,7 +122,7 @@ const small={
 
 export class PropArt {
   constructor(scene,field,tex,art){
-    Object.assign(this,{scene,field,things:new Map(),shared:new Map(),lanterns:[]})
+    Object.assign(this,{scene,field,art,things:new Map(),shared:new Map(),lanterns:[]})
     this.glow=art.glow.bind(art)
     this.wood=new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null})
     this.metal=new T.MeshPhongMaterial({vertexColors:true,specular:0x55504a,shininess:26})
@@ -181,6 +185,9 @@ export class PropArt {
         }
       }
     }
+    // A fire somebody has thrown a wet mat over.
+    const out=game.ops?.facts.doused
+    if(game.ops) for(const f of this.art.fires) if(f.stage===undefined) f.lit=!(out && Math.hypot(f.x-out[0],f.d-out[1])<.5)
     this.carryLanterns(game,t)
     this.scatter(game,t)
     if(game.ops?.cart) (this.wagon??=new OxArt(this.scene)).update(game.ops.cart,this.field,t,game.still)
@@ -196,9 +203,11 @@ export class PropArt {
     for(const [id,it] of decor??[]){
       let item=this.decor.get(id)
       if(!item){
-        if(!this.shared.has(it.look)) this.shared.set(it.look,small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
-        const mesh=new T.Mesh(this.shared.get(it.look),this.wood)
-        mesh.castShadow=!['runner','hobble','boots','fall','paper','mat'].includes(it.look)
+        const kept=!small[it.look]
+        if(!kept && !this.shared.has(it.look)) this.shared.set(it.look,small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
+        const mesh=kept?propMesh({kind:it.look,...it.spec})??new T.Group():new T.Mesh(this.shared.get(it.look),this.wood)
+        mesh.rotation.order='YXZ'
+        if(!kept) mesh.castShadow=!['runner','hobble','boots','fall','paper','mat'].includes(it.look)
         mesh.receiveShadow=true
         this.scene.add(mesh)
         item={mesh,look:it.look}
@@ -207,7 +216,7 @@ export class PropArt {
       }
       const {mesh,halo}=item
       mesh.position.set(it.x,this.field.ground(it)+it.y,-it.d)
-      mesh.rotation.y=-it.yaw
+      mesh.rotation.y=-it.yaw+(small[it.look]?0:Math.PI)
       mesh.visible=!it.hidden && distance(it,game.p)<70
       if(halo){
         halo.visible=!it.hidden
@@ -218,7 +227,7 @@ export class PropArt {
   }
   carryLanterns(game,t){
     const {p}=game
-    const held=game.people.filter(a=>a.lantern && a.hp && !a.hidden && distance(a,p)<46)
+    const held=game.people.filter(a=>a.lantern && a.hp && !a.hidden && distance(a,p)<(a.far??46))
       .sort((a,b)=>distance(a,p)-distance(b,p))
     while(this.lanterns.length<held.length){
       const body=new T.Mesh(this.lamp??=build([[0,0,0,.13,.2,.13,0x33302c],[0,.12,0,.17,.025,.17,black],[0,-.11,0,.17,.025,.17,black],[0,.2,0,.015,.14,.015,black]]),this.metal)

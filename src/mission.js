@@ -436,7 +436,7 @@ export class Mission extends Chapter {
     if(this.index===3){
       Object.assign(add('shop','woman',2.02,36),{yaw:0,seed:191,activity:'search'})
     }
-    if(this.index>=4){
+    if(this.index>=4 && this.index<9){
       const side=this.index===4?0:1
       add('mentor','mentor',-.88,3.6,side).story=true
       if(this.index<6) add('lee','lee',1.16,3.3,side).story=true
@@ -455,10 +455,10 @@ export class Mission extends Chapter {
   }
   get choosing(){
     // Wait until Seong-ho has mentioned the courier.
-    return this.complete && this.objective?.event==='rest' && !this.destination && this.queue.length<=2
+    return !this.ops && this.complete && this.objective?.event==='rest' && !this.destination && this.queue.length<=2
   }
   sendCourier(destination){
-    if(!this.choosing || !Object.hasOwn(courier,destination)) return
+    if(!(this.choosing || this.ops?.courier) || !Object.hasOwn(courier,destination)) return
     this.destination=destination
     // An early decision lets the current speaker finish before the request.
     this.queue.splice(1)
@@ -753,7 +753,7 @@ export class Mission extends Chapter {
     if(told) return told
     if(step.event==='warning' && this.warned) return []
     if(step.event==='dispatch' && this.destination) return [...courier[this.destination].reply,...step.lines]
-    if(step.event==='rest' && this.destination) return [...step.lines,...courier[this.destination].request]
+    if(step.event==='rest' && this.destination && !this.ops) return [...step.lines,...courier[this.destination].request]
     // Fast players reach the next speaker before the previous exchange ends.
     // Use shorter, self-contained takes so speech stays near its source.
     if(this.index===0 && step.event==='walk'){
@@ -963,7 +963,7 @@ export class Mission extends Chapter {
         if(restore && this.warned) this.evacuateSettlement(true)
         break
       case 'relief':
-        if(restore && this.savedFighter) this.revive(true)
+        if(restore && this.savedFighter) this.standUp(true)
         break
       case 'loss':
         // Keep the blast and the next interaction where he actually fought.
@@ -1026,7 +1026,8 @@ export class Mission extends Chapter {
     if(!this.menuBackdrop) patrol(this,dt)
     spaceActors(this)
   }
-  revive(restore=false){
+  // The man bleeding in the first village. Anybody else gets Battle.revive.
+  standUp(restore=false){
     this.savedFighter=true
     const fighter=this.tags.casualty
     Object.assign(fighter,{hp:70,side:1,watch:false,bandaged:true,wound:0})
@@ -1096,7 +1097,7 @@ export class Mission extends Chapter {
     }else if(this.bonus.aid){
       this.helpTime+=dt
       if(this.helpTime<1) return
-      this.revive()
+      this.standUp()
       this.raceResult='The wounded fighter is back on his feet'
     }else this.raceResult='Valley crossed · No more waves here'
     this.completeBonus()
