@@ -305,7 +305,10 @@ export class Operations {
     this.decor.set(id,{look,x,d,y:0,yaw:0,...more})
   }
   unprop(...ids){for(const id of ids) this.decor.delete(id)}
-  hitch(at){return this.cart=new OxCart(this,at)}
+  hitch(at){
+    this.facts.cart=null
+    return this.cart=new OxCart(this,at)
+  }
   // Write somebody's name, stroke by stroke. True once it stands there.
   write(name,strokes,title,more){
     if(this.facts.said['wrote'+name]) return true

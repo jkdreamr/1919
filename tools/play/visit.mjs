@@ -121,6 +121,7 @@ export class Visit extends Pilot {
         if(!reload || this.deaths>25) return false
         this.time+=5
         this.game=reload()
+        this.shown=null
         this.sheltering=false
         this.brain.seen.clear()
         this.brain.stuck=0

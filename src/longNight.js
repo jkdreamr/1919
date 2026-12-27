@@ -401,7 +401,7 @@ export const light={
 
 // ---- Twelve: one house ----------------------------------------------------------------
 const knot=point(-84.9,-19.2),page=point(-84.7,-20.8)
-const parting=[
+const goodbyes=[
   ops=>{
     const place=point(-86.3,-20.6)
     ops.aim(place,'Fire','Sit down by the fire with the others','')
@@ -489,10 +489,10 @@ const parting=[
     return ops.elapsed('off',dt)>6
   }
 ]
-export const rest={
+export const parting={
   resume(ops){ops.game.kind=''},
   update(ops,dt){
     hearth(ops,3)
-    return steps(ops,'rest',parting,dt) && ops.cut('New Year, 1920')
+    return steps(ops,'parting',goodbyes,dt) && ops.cut('New Year, 1920')
   }
 }

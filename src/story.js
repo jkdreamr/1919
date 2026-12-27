@@ -209,9 +209,15 @@ export const chapters=[
       live('Watch the far road and count','watch'),
       live('Keep the old soldier company','packet'),
       live('Find out who sat down in the snow','light'),
-      live('Send word to one house','rest'),
+      live('Send word to one house','parting'),
       live('Help Ok-bun print the notices','press'),
-      live('See what Man-su is bringing','hens')
+      live('See what Man-su is bringing','hens'),
+      live('Teach the first lesson','school'),
+      live('Eat with Mak-dong’s family','dinner'),
+      live('Hang the village gate the way Father does','knot'),
+      live('Get to the houses before the list does','register'),
+      live('Stay between them and the cart','lane'),
+      live('It’s your turn to make breakfast','dawn')
     ]
   },
   {
@@ -314,7 +320,12 @@ export const deeds={
   namilWrote:'Nam-il learned to write “Mother”',
   metOkbun:'He went out to the light and found Ok-bun',
   toldOkbun:'He told Ok-bun he had seen her father',
-  threeHens:'All three New Year hens were caught'
+  threeHens:'All three New Year hens were caught',
+  chalkShared:'Bun-i has a quarter of Eun-ji’s chalk',
+  grannyAte:'Old Mrs Yun’s bowl filled up by itself',
+  yunsOut:'Mak-dong’s family was out before the soldiers came',
+  noShot:'The village got away without a shot',
+  willowAll:'All four houses were empty when the list was read'
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)
