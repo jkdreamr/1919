@@ -1,6 +1,6 @@
 import {Field,random} from './field.js'
 import {hearth,supplyCases} from './camp.js'
-import {barrier,cows,fireAt,height,heap,hurdles,kitchen,lamps,lures,onRun,run,stopAt,streamX,tents,wagon} from './bivouacPlaces.js'
+import {arms,barrier,bed,bench,cows,fireAt,height,heap,hurdles,kitchen,lamps,lures,naps,onRun,plank,run,stopAt,streamX,tents,wagon} from './bivouacPlaces.js'
 
 // A hillside at night: the gully with one small fire at the bottom, the road
 // up, and fifty men asleep at the top of it beside a stream.
@@ -37,7 +37,23 @@ export function bivouac(art){
     hearth(kit,fireAt.x,fireAt.d)
     // What is left of the cart, stacked to burn.
     for(let i=0;i<6;i++) timber(-4.6+.1*(i%3),.08+.09*Math.floor(i/3),6.6+.2*(i%3),.13,.08,1.9,i%2?0x8f6d4b:0x74543a,.16*Math.sin(i*2))
+    timber(bench.x,.1,bench.d,.29,.19,2.3,0x74543a,-bench.yaw)
+    timber(plank.x,.1,plank.d,.27,.19,2.1,0x8a6846,-plank.yaw)
+    // An armful at the feeder's elbow.
+    for(let i=0;i<7;i++) pole(-1.02+.05*Math.sin(i*2.2),.04+.05*Math.floor(i/3),5.02+.06*(i%3),.045,.62,.045,i%2?0x5a4230:0x6b4e36,.5+.2*Math.sin(i),Math.PI/2)
   }
+  for(const at of arms) field.block(at.x,at.d,.5,.5,1.1,false,'wood')
+
+  // Straw under whoever is lying down.
+  const litter=({x,d,yaw},n=54)=>{
+    if(!art) return
+    const s=Math.sin(yaw),c=Math.cos(yaw)
+    for(let i=0;i<n;i++){
+      const along=.15-2*rng(),side=(rng()-.5)*1.05
+      shape('stalk',x+along*s+side*c,.025+.045*rng(),d+along*c-side*s,.12,.03,.62,i%4?0xb99a58:0xcbb06c,-yaw+(rng()-.5)*1.5,(rng()-.5)*.1)
+    }
+  }
+  for(const at of [bed,...Object.values(naps)]) litter(at)
 
   // ---- The road and the slope ----
   const near=(x,d,r)=>run.some(q=>Math.abs(q.x-x)<r && Math.abs(q.d-d)<r)

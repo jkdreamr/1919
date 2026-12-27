@@ -3,7 +3,8 @@ import {SetArt} from './setArt.js'
 import {hideMaterial,ox as figure} from './oxBody.js'
 import {clamp,distance,point} from './field.js'
 import {climate} from './nature.js'
-import {barrier,boots,cows,height,hooves,hurdles,medic,onRun,rubs,supper,tents} from './bivouacPlaces.js'
+import {restingRifle} from './cast.js'
+import {arms,barrier,bed,boots,cows,height,hooves,hurdles,medic,naps,onRun,rubs,supper,tents} from './bivouacPlaces.js'
 
 // Nureongi, two of her colleagues, the captain's lamp-lit tent and everything
 // that hangs, stands or leans in the way between it and the gully.
@@ -131,6 +132,36 @@ export class OxCamp extends SetArt {
     scene.add(this.halter)
     this.lodge()
     this.prints()
+    this.stacks()
+    this.covers=['deokjae',...Object.keys(naps)].map(id=>({id,at:naps[id]??bed,mesh:this.blanket(id==='deokjae'?0x6a5140:0x6d6a55)}))
+  }
+  // Nobody holds a rifle at a fire. Three and three, leaning on each other.
+  stacks(){
+    for(const [k,at] of arms.entries()) for(let i=0;i<3;i++){
+      const a=k+i*2*Math.PI/3,root=new T.Group(),rifle=restingRifle()
+      rifle.rotation.x=-.19
+      root.add(rifle)
+      root.position.set(at.x+.23*Math.sin(a),height(at.x,at.d),-at.d+.23*Math.cos(a))
+      root.rotation.y=a
+      this.scene.add(root)
+    }
+  }
+  // Wool over somebody's legs, from the belt to the shins.
+  blanket(color){
+    const g=new T.PlaneGeometry(1,1,18,16),{position}=g.attributes,colors=new Float32Array(position.count*3),tone=new T.Color()
+    g.rotateX(-Math.PI/2)
+    for(let i=0;i<position.count;i++){
+      const u=position.getX(i)*2,v=position.getZ(i)*2,x=u*.5,z=v*.6
+      const body=.265*Math.sqrt(Math.max(0,1-(x/.33)**2))*(1-.16*v*v),fold=.012*Math.sin(x*23+z*7)+.009*Math.sin(z*19-x*8)
+      position.setXYZ(i,x+.03*Math.sin(z*6),Math.max(.035,body)+fold,z+.025*Math.sin(x*9))
+      tone.set(color).multiplyScalar((Math.abs(v)>.72&&Math.abs(v)<.84?.55:1)*(.9+.12*Math.sin(x*61)*Math.sin(z*57))).toArray(colors,i*3)
+    }
+    g.setAttribute('color',new T.BufferAttribute(colors,3))
+    g.computeVertexNormals()
+    const mesh=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+    mesh.castShadow=mesh.receiveShadow=true
+    this.scene.add(mesh)
+    return mesh
   }
   // Two halves of a hoof where she walked, and boots up the road. Low to the
   // ground they stand out. Standing up, in the dark, it is all just mud.
@@ -260,6 +291,15 @@ export class OxCamp extends SetArt {
     for(const mesh of [this.hooves,this.soles]){
       mesh.visible=searching
       mesh.material.opacity+=((mesh===this.hooves?p.crouch>.5?.7:.26:p.crouch>.5?.8:.4)-mesh.material.opacity)*(1-Math.exp(-dt*3))
+    }
+    for(const {id,at,mesh} of this.covers){
+      // Thrown off, it lies where it fell.
+      const a=game.ops?.who(id),under=a?.pose==='sleep' && !a.hidden,s=Math.sin(at.yaw),c=Math.cos(at.yaw)
+      const x=at.x-.62*s,d=at.d-.62*c
+      mesh.visible=!!a && distance(p,at)<40
+      mesh.scale.y=under?1:.16
+      mesh.position.set(x+(under?0:.5*c),this.field.ground({x,d})+.015,-d+(under?0:.5*s))
+      mesh.rotation.y=Math.PI-at.yaw
     }
     const state=f.ox??game.ops?.ox?.state
     this.ox.root.visible=!!state

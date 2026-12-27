@@ -16,6 +16,19 @@ export function height(x,d){
 
 export const fireAt=point(0,3.7)
 export const lookout=point(2.1,10.6)
+// The evening round the fire: two planks off the cart to sit on, straw for the
+// one who can't sit, six rifles on their butts. Feet to the fire.
+export const bench={x:-1.66,d:3.8,yaw:0},plank={x:1.26,d:5.02,yaw:2.33},bed={x:3.4,d:4.6,yaw:-1.918},arms=[point(-2.95,2.2),point(-3.2,3.2)]
+export const ring={
+  mentor:{x:-1.6,d:3.2,yaw:1.4,seated:true,holding:'notebook'},
+  lee:{x:-1.6,d:4.35,yaw:1.85,seated:true,pose:'warm'},
+  rifle1:{x:-.52,d:4.86,yaw:2.71,pose:'feed'},
+  rifle2:{x:.91,d:5.23,yaw:-2.376,seated:true,pose:'passes'},
+  namil:{x:1.49,d:4.67,yaw:-2.376,seated:true,pose:'receives'},
+  deokjae:{...bed,pose:'sleep'},
+  okbun:{x:3.8,d:5.58,yaw:2.79,pose:'tend'},
+  mansu:{x:lookout.x,d:lookout.d,yaw:-.02,holding:'rope'}
+}
 export const gap=point(.2,14.6)
 export const supper=point(2.3,12.5)
 
@@ -49,6 +62,8 @@ export const canvas=point(12.6,100.55)
 export const desk=point(12.5,101.7)
 export const kitchen=point(-5.4,97.4)
 export const medic=point(4.7,95)
+// Where the ones who ought to be awake have made themselves comfortable.
+export const naps={farm:{x:-6.7,d:113.6,yaw:-2},sleepy:{x:-.7,d:111.75,yaw:2.4},cook:{x:-7.6,d:95.4,yaw:1.4},medic:{...medic,yaw:.6}}
 export const barrier={x:-1,d:84.6,w:7.6}
 
 // Things an ox would rather be doing.
