@@ -14,7 +14,9 @@ export function play(ops,id,dt,cues){
     const cue=cues[i]
     if(typeof cue==='function'){
       if(cue(ops,dt)===false) return false
-      continue
+      // What was just done may change what comes next. Ask for the list again.
+      at[id]=i+1
+      return i+1===cues.length && !ops.game.queue.length
     }
     if(ops.game.queue.length) return false
     if(typeof cue!=='number') ops.talk(cue)

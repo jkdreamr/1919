@@ -94,5 +94,9 @@ export function places(field,art,index){
     // Eun-ji's writing desk, by the window.
     lowTable(field,art,desk.x,desk.d,.86,.58,.31,0x7d4c30)
   }
+  if(index===3){
+    schoolhouse(field,art,true)
+    lowTable(field,art,desk.x,desk.d,.86,.58,.31,0x3b2c25)
+  }
   if(index<2) printShop(field,art)
 }

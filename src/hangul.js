@@ -37,6 +37,8 @@ const last=['','ㄱ','ㄲ','ㄱㅅ','ㄴ','ㄴㅈ','ㄴㅎ','ㄷ','ㄹ','ㄹㄱ'
 
 // Lines of points for one syllable, in a unit square with y pointing down.
 export function syllable(letter){
+  // A letter on its own, the way it is taught.
+  if(consonants[letter]) return consonants[letter]
   const code=letter.charCodeAt(0)-0xac00
   if(code<0 || code>11171) return letter==='.'?[[[.1,.9],[.14,.94]]]:letter===','?[[[.14,.84],[.06,1]]]:[]
   const vowel=middle[Math.floor(code/28)%21],end=last[code%28]

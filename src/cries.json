@@ -1,1 +1,5 @@
-{}
+{
+  "Soldier": {"hit":[["cry-soldier-hit1",0.46]],"breath":[["cry-soldier-breath1",0.5]],"death":[["cry-soldier-death1",0.96]]},
+  "Jun-seo": {"breath":[["cry-jun-seo-breath1",0.42]],"hit":[["cry-jun-seo-hit1",0.5],["cry-jun-seo-hit2",0.58]]},
+  "Dong-wook": {"breath":[["cry-dong-wook-breath1",0.38]],"hit":[["cry-dong-wook-hit1",0.32]]}
+}

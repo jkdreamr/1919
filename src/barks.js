@@ -89,6 +89,9 @@ export const barks={
     aid:['Volunteer|피가 나요! 누가 좀!|He’s bleeding! Somebody!']
   },
   Soldier:{
+    light:['Soldier|あそこ、灯りが見える。|There’s a light over there.'],
+    fooled:['Soldier|誰もいない… 騙されたか。|Nobody here… Did they trick us?'],
+    where:['Soldier|どこに隠れた？|Where’d he hide?'],
     wounded:['Soldier|お母さん…|Mother…','Soldier|痛い… 痛い…|It hurts… it hurts…'], // voice: weak
     contact:['Soldier|いたぞ！|There he is!','Soldier|前に敵！|Enemy in front!'],
     cover:['Soldier|撃つぞ、行け！|I’m firing, go!'],
@@ -103,6 +106,9 @@ export const barks={
     clear:['Soldier|誰もいない。|Nobody here.']
   },
   Conscript:{
+    light:['Conscript|あっちに灯りが！|A light, over there!'],
+    fooled:['Conscript|人じゃない… 空っぽだ。|That’s not a man… it’s empty.'],
+    where:['Conscript|どこだ… どこにいる？|Where… where are you?'],
     wounded:['Conscript|母さん… 母さん…|Mama… Mama…','Conscript|死にたくない…|I don’t want to die…'], // voice: weak
     contact:['Conscript|あそこだ！|Over there!','Conscript|て、敵です！|E-enemy, sir!'],
     cover:['Conscript|援護します！|Covering!'],
@@ -117,6 +123,9 @@ export const barks={
     clear:['Conscript|異常ありません。|All clear.']
   },
   Sergeant:{
+    light:['Sergeant|灯りだ。見てこい。|A light. Go and look.'],
+    fooled:['Sergeant|囮だ！ 周りを見ろ！|It’s a decoy! Look around you!'],
+    where:['Sergeant|まだ近くにいる。探せ。|He’s still close. Find him.'],
     wounded:['Sergeant|まだだ… まだ…|Not yet… not yet…'], // voice: weak
     contact:['Sergeant|敵襲！ 撃て！|We’re under attack! Fire!'],
     cover:['Sergeant|撃ち続けろ！|Keep firing!'],
