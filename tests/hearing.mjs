@@ -150,7 +150,7 @@ const world=(more={})=>({p:{x:0,d:0,y:1.65,yaw:0,pitch:0,hp:100,effort:0,breath:
   assert.notEqual(barkLine(a,'contact'),barkLine(a,'contact'),'the wording changes')
   assert.equal(barkLine(b,'push'),undefined)
 }
-{ // Four deaths in ten are heard on either side, whoever does the killing.
+{ // Four in ten of those who drop are heard on either side, whoever fired.
   const battle=new Battle(new Field(120,300,-300),5,()=>{})
   const run=(seed,options)=>{
     Math.random=random(seed)
@@ -168,7 +168,8 @@ const world=(more={})=>({p:{x:0,d:0,y:1.65,yaw:0,pitch:0,hp:100,effort:0,breath:
       const a=person(Math.random()*70-35,Math.random()*70-35,{side:i%3?-1:1,seed:i%8,yaw:0,role:i%3?'enemy':'ally'})
       if(i%10===0) a.name='Man-su'
       const shot=y=>battle.damage(a,34,{x:a.x,d:a.d,y},{x:0,d:0,side:-a.side})
-      while(a.hp) shot(1.1)
+      // Some of ours go down alive. That is a man dropping like any other.
+      while(a.hp && !a.downed) shot(1.1)
       fallen[a.side]=(fallen[a.side]??0)+1
     }
     return {share:side=>(tally[side]??0)/fallen[side],screams,takes}
@@ -198,6 +199,14 @@ const world=(more={})=>({p:{x:0,d:0,y:1.65,yaw:0,pitch:0,hp:100,effort:0,breath:
     battle.damage(person(3,i,{dummy:true,yaw:0}),200,{x:3,d:i,y:1.1},{x:0,d:0})
   }
   assert.deepEqual(heard,[])
+}
+{ // Jun-seo grunts too, about every other time, and right in the middle.
+  Math.random=random(9)
+  const heard=[],mix={play(){},cry:(...args)=>heard.push(args)}
+  const hearing=new Hearing(mix),game=world()
+  for(let i=0;i<60;i++) hearing.event(game,'hurt',person(9,-20),{flight:.05})
+  assert.ok(heard.length>20 && heard.length<46,'grunts '+heard.length)
+  assert.ok(heard.every(([id,,pan,gain])=>id.startsWith('cry-jun-seo') && !pan && gain>.7))
 }
 { // A man left lying calls for help until somebody kneels beside him.
   const heard=[],mix={play(){},loop(){},cry:(id,a,pan,gain,{kind})=>heard.push([a,kind,game.clock])}

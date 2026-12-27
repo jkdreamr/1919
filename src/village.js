@@ -146,8 +146,8 @@ const beats={
     resume(ops){
       const {sister,father,surveyor}=ops.game.tags
       ops.game.follow=false
-      if(distance(sister,stakes[4])>6) put(ops,'sister',11.6,20.4,-2)
-      if(distance(father,stakes[2])>7) put(ops,'father',6.2,16.6,-1)
+      if(distance(sister,stakes[4])>6) stand(ops,'sister',11.6,20.4,-2)
+      if(distance(father,stakes[2])>7) stand(ops,'father',6.2,16.6,-1)
       if(!surveyor.path?.length && surveyor.d>24){
         send(ops,'surveyor',[[2.3,20.9]],2.3)
         send(ops,'taesik',[[1.9,19.4]],2.3)

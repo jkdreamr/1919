@@ -122,18 +122,39 @@ export class Sunlight {
       `
     })
     this.file=new T.ShaderMaterial({
-      depthTest:false,depthWrite:false,toneMapped:false,uniforms:{sheet:{value:null},layer:{value:0}},
+      depthTest:false,depthWrite:false,toneMapped:false,uniforms:{sheet:{value:null},layer:{value:0},layers:{value:1}},
       vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader:`
         uniform sampler2D sheet;
-        uniform float layer;
+        uniform int layer,layers;
+        vec4 cell(ivec3 at){
+          return texelFetch(sheet,at.xy+ivec2(at.z%${columns},at.z/${columns})*${across},0);
+        }
+        // Walls are thinner than a cell, so blending two neighbours would
+        // carry daylight through them. Where the light drops sharply from one
+        // cell to the next, let the darker one win and the lighter side of
+        // the wall read one cell further out.
         void main(){
-          ivec2 tile=ivec2(int(layer)%${columns},int(layer)/${columns});
-          gl_FragColor=texelFetch(sheet,ivec2(gl_FragCoord.xy)+tile*${across},0);
+          ivec2 at=ivec2(gl_FragCoord.xy);
+          int level=layer%layers;
+          float mine=cell(ivec3(at,level)).a,least=mine;
+          ivec3 from=ivec3(at,level);
+          for(int i=0;i<6;i++){
+            ivec3 next=ivec3(at,level);
+            next[i/2]+=(i&1)*2-1;
+            if(any(lessThan(next,ivec3(0))) || any(greaterThanEqual(next,ivec3(${across},${across},layers)))) continue;
+            float there=cell(next).a;
+            if(there<least && there<.42*mine){
+              least=there;
+              from=next;
+            }
+          }
+          gl_FragColor=cell(ivec3(from.xy,from.z+layer-level));
         }
       `
     })
     this.directions=[]
+    this.rough={}
     this.focus=new T.Vector3()
     this.aim=new T.Vector3()
     this.sunward=new T.Vector3(0,1,0)
@@ -160,7 +181,16 @@ export class Sunlight {
     this.ages=0
     light.skyReady.value=0
     light.sunShape.value.w=0
-    if(!quality && !(this.half && this.outdoors)) return
+    // A depth texture nobody has drawn to can't be sampled, even unused.
+    this.blank??=depthTarget(1)
+    const target=renderer.getRenderTarget()
+    renderer.setRenderTarget(this.blank)
+    renderer.clear()
+    renderer.setRenderTarget(target)
+    light.sunNear.value=light.sunFar.value=this.blank.depthTexture
+    light.sunNearDepth.value=this.blank.texture
+    if(!this.outdoors) return
+    if(!quality && !this.half) return
     const near=[256,1536,2048,4096][quality]
     this.nearSize=near
     this.reach=[15,15,17,25][quality]
@@ -174,7 +204,7 @@ export class Sunlight {
     this.far.shadow.mapSize.setScalar(far)
     this.far.shadow.map=depthTarget(far)
     light.sunFar.value=this.far.shadow.map.depthTexture
-    if(!this.half || !this.outdoors) return
+    if(!this.half) return
     const cover=[320,448,512,768][quality]
     this.cover.shadow.mapSize.setScalar(cover)
     this.cover.shadow.map=depthTarget(cover)
@@ -188,11 +218,15 @@ export class Sunlight {
     this.front=0
     this.origins={fine:new T.Vector4(),coarse:new T.Vector4()}
     this.centres={fine:null,coarse:null}
-    const count=[14,20,28,44][quality]
-    this.directions=Array.from({length:count},(_,i)=>{
+    const spread=count=>Array.from({length:count},(_,i)=>{
       const y=(i+.5)/count,r=Math.sqrt(1-y*y),a=i*2.399963+.4
       return new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r)
     })
+    // Nobody should wait for the last few directions of sky. Open with a
+    // rough map and draw the good one a pass at a time during play.
+    this.quick=spread(8)
+    this.full=spread([14,20,28,44][quality])
+    this.rough={fine:true,coarse:true}
   }
   // Walls, roofs, rocks and trees are drawn once into the wide maps. People,
   // carts and anything else that moves only ever reach the near one.
@@ -261,7 +295,9 @@ export class Sunlight {
     light.sunFarShape.value.set(2*this.farReach,419.5,light.sunFarShape.value.z,1/this.far.shadow.mapSize.x)
     this.bake.farFromWorld.value.copy(this.far.shadow.matrix)
   }
-  begin(level,p){
+  begin(level,p,quick=false){
+    this.directions=quick?this.quick:this.full
+    this.rough[level]=quick
     const {layers,cell}=boxes[level]
     const origin=this.origins[level]
     // Snapping to whole cells lets a new box repeat the old one exactly
@@ -322,6 +358,7 @@ export class Sunlight {
         const low=job.layer<2*fine
         this.file.uniforms.sheet.value=this.sheets[low?'fine':'coarse'].texture
         this.file.uniforms.layer.value=low?job.layer:job.layer-2*fine
+        this.file.uniforms.layers.value=low?fine:coarse
         renderer.setRenderTarget(back,job.layer)
         this.quad.render(renderer)
       }
@@ -348,14 +385,15 @@ export class Sunlight {
     }
     // High refreshes the near map every second frame, in step with nothing
     // the eye can count. Ultra keeps up with every frame.
-    if(this.quality) if(loading || this.quality===3 || ++this.ages%(this.quality===2?2:3)===0 || !light.sunShape.value.w) this.drawNear(p)
+    const fresh=this.quality>0 && (loading || this.quality===3 || ++this.ages%(this.quality===2?2:3)===0 || !light.sunShape.value.w)
+    if(fresh) this.drawNear(p)
     light.nearFromView.value.multiplyMatrices(this.art.sun.shadow.matrix,camera.matrixWorld)
     light.farFromView.value.multiplyMatrices(this.far.shadow.matrix,camera.matrixWorld)
     if(!this.volumes) return
-    const due=()=>gone(this.centres.fine,across*cell*.16)?'fine':gone(this.centres.coarse,across*wide*.16)?'coarse':null
+    const due=()=>this.rough.fine||gone(this.centres.fine,across*cell*.16)?'fine':this.rough.coarse||gone(this.centres.coarse,across*wide*.16)?'coarse':null
     if(loading){
       for(const level of ['coarse','fine']) if(gone(this.centres[level],4)){
-        this.begin(level,p)
+        this.begin(level,p,true)
         while(this.job.next<this.directions.length) this.advance()
       }
       // Both sheets are complete now, so one filing serves them.
@@ -366,7 +404,8 @@ export class Sunlight {
       const level=due()
       if(level) this.begin(level,p)
     }
-    if(this.job) this.advance()
+    // Not on top of the frame that redraws the near shadows.
+    if(this.job && (!fresh || this.quality===3)) this.advance()
   }
   // Colours of the sky, the ground's return and the air at this hour.
   balance(){
@@ -414,8 +453,13 @@ export class Sunlight {
     light.airShape.value.x*=1+.5*wet
     light.airShape.value.z*=1+.7*wet
     light.airSun.value.copy(this.sunward)
+    if(probe) light.airBeam.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.intensity/Math.PI)
+    else light.airBeam.value.set(0,0,0)
+    light.airFill.value.set(...probe?[0,0,0]:[.045,.053,.07])
   }
   release(){
+    this.blank?.depthTexture.dispose()
+    this.blank?.dispose()
     this.far.shadow.map?.depthTexture?.dispose()
     this.far.shadow.map?.dispose()
     this.cover.shadow.map?.depthTexture?.dispose()
@@ -423,7 +467,7 @@ export class Sunlight {
     this.far.shadow.map=this.cover.shadow.map=null
     for(const target of [...Object.values(this.sheets??{}),...this.volumes??[]]) target.dispose()
     this.sheets=this.volumes=null
-    for(const name of ['sunNear','sunNearDepth','sunFar','skyMap']) light[name].value=null
+    light.skyMap.value=null
     light.skyReady.value=0
     light.sunShape.value.w=0
   }

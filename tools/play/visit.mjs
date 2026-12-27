@@ -63,6 +63,9 @@ export class Visit extends Pilot {
     else if(ops?.regard && step.live) plan.go=null,plan.face={x:ops.regard.x,d:ops.regard.d}
     else if(ops?.seat && step.live && (ops.seat.fixed || !ops.goal)) plan.go=null,plan.face=ops.seat.eyes??plan.face
     if(ops?.goal && !game.field.open(goal.x,goal.d,.3)) plan.near=1.3
+    // Do what it says on the screen.
+    if(/C to (keep low|crouch)/.test(ops?.hint??'')) this.lowUntil=this.time+4
+    if(this.time<this.lowUntil) plan.crouch=true
     const custom=this.choose?.(game,this,plan)
     if(custom===true) return plan
     if(danger && !(game.panic!==undefined)){

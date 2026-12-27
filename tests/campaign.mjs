@@ -13,6 +13,12 @@ for(const part of asked.length?asked:order){
   if(typeof part==='number') assert.ok(plans[part] || part===5,'part '+part+' has no plan')
   const run=playPart(part,{carry:{raid,known:[]},seed:3,limit:3000})
   const name=typeof part==='number'?chapters[part].name:part
+  // What was said is subtitled in two languages, and neither is the other.
+  for(const [,line] of run.lines){
+    const [who,said,english]=line.split('|')
+    assert.ok(who && said && english,line)
+    assert.ok(!/[가-힣ぁ-ん]/.test(english),line)
+  }
   assert.ok(run.done,name+' stopped: '+JSON.stringify(run.stuck))
   assert.deepEqual(run.conjured,[],name+': somebody appeared or vanished in plain sight')
   // Pacing a cell is not being sent back and forth.

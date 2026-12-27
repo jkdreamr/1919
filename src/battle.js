@@ -889,7 +889,8 @@ export class Battle {
         a.rising=a.down>0
       }else if(a.side) this.ai(a,dt)
       else if(a.post) continue
-      else if(!this.ops && takeFright(this,a,dt)) continue
+      // Whoever has reached shelter in a standalone front stays sat down there.
+      else if(!this.ops && !(this.front && a.seated) && takeFright(this,a,dt)) continue
       else if(a.dest && distance(a,a.dest)>=.18){
         a.station=null
         this.walk(a,a.dest,a.speed||1.8,dt)
