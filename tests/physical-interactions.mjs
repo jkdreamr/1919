@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Box3,Vector3} from 'three'
 import {attention,canSee} from '../src/attention.js'
-import {actor} from '../src/cast.js'
+import {actor,hands} from '../src/cast.js'
 import {prepareHands} from '../src/handMesh.js'
 import {bearing,distance,Field} from '../src/field.js'
 import {Mission} from '../src/mission.js'
@@ -28,6 +28,24 @@ for(const role of ['friend','lee','sister','mother']){
         assert.ok(knee.y>.05 && knee.y<.125,role+' knee near floor')
         assert.ok(knee.z>foot.max.z,role+' heels folded under hips')
       }
+    }
+  }
+}
+
+// The hands and people use different lenses. At either transfer the two
+// copies of the sheet must line up even at the widest camera setting.
+{
+  const rig=hands('papers')
+  const sheet=rig.getObjectByName('Folded declaration')
+  for(const zoom of [.65,1,1.2]){
+    for(const [received,pass,visible] of [[-.01,0,false],[0,0,true],[null,.55,true],[null,.56,false]]){
+      const target=new Vector3(.14,-.28,-1.16)
+      rig.userData.pose({time:0,walk:0,received,pass,zoom,transfer:target.clone()})
+      assert.equal(sheet.visible,visible)
+      const point=sheet.getWorldPosition(new Vector3())
+      assert.ok(Math.abs(point.x/point.z-zoom*target.x/target.z)<.005)
+      assert.ok(Math.abs(point.y/point.z-zoom*target.y/target.z)<.005)
+      assert.ok(Math.abs(sheet.scale.x/point.z-zoom/target.z)<.005)
     }
   }
 }

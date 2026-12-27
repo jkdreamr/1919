@@ -1356,6 +1356,8 @@ export class View {
       let copy=0
       if(a===game.tags.friend && game.objective?.event==='papers' && game.complete){
         copy=T.MathUtils.smoothstep(game.interactionTime,0,.45)
+      }else if(a===game.tags.friend && game.receivedAt!=null){
+        copy=1-T.MathUtils.smoothstep(game.clock-game.receivedAt,0,.32)
       }else if(game.handoff?.person===a){
         const elapsed=game.clock-game.handoff.at
         copy=T.MathUtils.smoothstep(elapsed,.19,.53)*(1-T.MathUtils.smoothstep(elapsed,.65,1))
@@ -1375,7 +1377,7 @@ export class View {
         eyeTarget,
         acting,lookYaw,lookPitch,listening:acting?!talking:!!partner&&!a.chatter&&(!a.ambient||partner===a.neighbor),speaking:talking||!!a.chatter,
         mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,copy,
-        holdingPaper:a===game.tags.friend || a.copy,copyDepth:clamp(range-.64,.22,.51),
+        holdingPaper:a===game.tags.friend?game.receivedAt==null:a.copy,copyDepth:clamp(range-.64,.22,.51),
         carryingFlag:!!flag && game.panic===undefined && a.hp>0,
         knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,
         accept,offeredHand:offer,touching:contact||arrest,
@@ -1527,7 +1529,7 @@ export class View {
     else if(game.refuge && game.clock-game.offeredAt<1.7) kind='assist'
     else if(game.treating) kind='aid'
     else if(game.hold) kind=event
-    else if(game.carrying) kind='papers'
+    else if(game.carrying || event==='papers' && game.complete) kind='papers'
     else if(game.marching) kind='flag'
     else if(event==='bury' && game.complete) kind='bury'
     else if(game.lesson) kind='slate'
@@ -1734,12 +1736,12 @@ export class View {
     if(game.helpTime) action=game.helpTime
     if(kind==='aid' && game.signalTime) action=game.signalTime
     if(kind==='assist') action=game.signalTime?game.signalTime*1.7:game.clock-game.offeredAt
+    const zoom=Math.tan(this.viewCamera.fov*Math.PI/360)/Math.tan(this.camera.fov*Math.PI/360)
     let grips
     if(kind==='cover'){
       action=game.clock-game.coveredAt
       const friend=this.actors.get(game.tags.lee)?.obj
       // Match the world lens so the fingers stay on the cloth.
-      const zoom=Math.tan(this.viewCamera.fov*Math.PI/360)/Math.tan(this.camera.fov*Math.PI/360)
       this.camera.updateMatrixWorld()
       if(friend) grips=[-1,1].map((hand,i)=>{
         const point=(this.grips??=[new T.Vector3(),new T.Vector3()])[i]
@@ -1755,7 +1757,11 @@ export class View {
     if(kind==='aid' && game.treating){
       const actor=this.actors.get(game.treating)?.obj
       const point=actor?.userData.dressingPoint?.()
-      if(point) dressing=this.camera.worldToLocal(point)
+      if(point){
+        dressing=this.camera.worldToLocal(point)
+        dressing.x*=zoom
+        dressing.y*=zoom
+      }
     }
     const palm=pose.vault?this.camera.worldToLocal(pose.palm.copy(pose.grip)):null
     if(palm){
@@ -1776,11 +1782,20 @@ export class View {
     }
     // Show the printed side during the hidden opening pass. Pocketed
     // papers skip both the print shader and its canvas upload.
-    const received=game.receivedAt==null?null:game.clock-game.receivedAt
+    let received=game.receivedAt==null?null:game.clock-game.receivedAt
+    let transfer
+    if(kind==='papers' && !this.warmBattle){
+      if(game.objective?.event==='papers' && game.complete) received=-game.wait
+      if(game.handoff || received!=null && received<.34){
+        const person=game.handoff?.person ?? game.tags.friend
+        const sheet=this.actors.get(person)?.obj.userData.leaflet
+        if(sheet) transfer=this.camera.worldToLocal(sheet.getWorldPosition(this.transfer??=new T.Vector3()))
+      }
+    }
     model.userData.pose({
-      knot,received:this.warmBattle && kind==='papers'?0:received,
+      knot,transfer,received:this.warmBattle && kind==='papers'?0:received,
       time:t,action,grips,pass,dressing,companion:this.companion,
-      zoom:Math.tan(this.viewCamera.fov*Math.PI/360)/Math.tan(this.camera.fov*Math.PI/360),clasp:this.clasp,knock:game.knockMotion,lesson,kneelSide:game.farewellSide,
+      zoom,clasp:this.clasp,knock:game.knockMotion,lesson,kneelSide:game.farewellSide,
       breakfast:game.atBreakfast,sharing:game.atBreakfast && game.shareAt!=null?game.clock-game.shareAt:0,
       unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),
       lift:game.flagLift||game.signalTime||0,walk:pose.walk,crouch:p.crouch,aim:p.aim,
@@ -1904,9 +1919,15 @@ export class View {
       // Look down to dress the wound and return to the player's aim before firing.
       const phase=game.aidProgress
       const weight=T.MathUtils.smoothstep(phase,0,.38)*(1-T.MathUtils.smoothstep(phase,.76,1))
-      const turn=bearing(p,helping)-p.yaw
-      c.rotation.y-=Math.atan2(Math.sin(turn),Math.cos(turn))*weight
-      const pitch=Math.atan2(.34+this.field.rise(p,helping)-c.position.y,distance(p,helping))+.145
+      // A fallen actor's origin stays at the legs. Centre the dressing
+      // over the chest, even when approaching from the side on a slope.
+      const point=this.actors.get(helping)?.obj.userData.dressingPoint?.()
+      const target=point?{x:point.x,d:-point.z}:helping
+      const height=point?point.y-this.field.ground(p):.34+this.field.rise(p,helping)
+      const range=distance(p,target)
+      const turn=bearing(p,target)-p.yaw
+      c.rotation.y-=Math.atan2(Math.sin(turn),Math.cos(turn))*weight*T.MathUtils.smoothstep(range,0,.45)
+      const pitch=Math.atan2(height-c.position.y,range)+.145
       c.rotation.x=T.MathUtils.lerp(c.rotation.x,pitch,weight)
     }
     c.position.y+=this.field.ground(p)

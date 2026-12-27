@@ -3827,6 +3827,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const paper=new Batch()
     paper.box(0xf7e3b7,0,0,0,.146,.214,.007)
     leaflet=paper.mesh(torso,material,'Declaration',0,.25,.34)
+    root.userData.leaflet=leaflet
     printDeclaration(leaflet)
     leaflet.rotation.x=-.32
   }
@@ -4945,7 +4946,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       head.rotation.z-=style.cant*.64*free
     }
     if(leaflet){
-      leaflet.visible=!!copy && !!holdingPaper
+      leaflet.visible=copy>.38 && !!holdingPaper
       leaflet.position.set(0,.13+.28*copy,.18+(copyDepth-.18)*copy)
     }
     if(copy) head.rotation.x+=.32*copy
@@ -5227,7 +5228,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         reach(upper,lower,target,side,1,direction,bend,rotation)
       }else if(copy){
         target.set(side*.085,leaflet.position.y-.03,leaflet.position.z)
-        reach(upper,lower,target,side,smooth(copy,0,.78),direction,bend,rotation)
+        reach(upper,lower,target,side,smooth(copy,0,.41),direction,bend,rotation)
       }else if(hoe?.visible){
         target.set(0,side>0 ? .147 : -.16-.035*work*stroke,0).applyQuaternion(hoe.quaternion).add(hoe.position)
         reach(upper,lower,target,side,1,direction,bend,rotation)
@@ -6042,15 +6043,31 @@ function activityHands(kind,flag){
     const sheet=paper.mesh(left,material,'Folded declaration',.092,.03,-.025)
     printDeclaration(sheet)
     right.visible=false
-    root.userData.pose=({time,walk,pace=time*9,received,pass})=>{
+    const offset=new THREE.Vector3()
+    root.userData.pose=({time,walk,pace=time*9,received,pass,transfer,zoom})=>{
       const sway=walk*sin(pace)
-      const take=received==null?0:1-smooth(received,.22,.81)
+      const take=received==null?0:smooth(received,-.39,0)*(1-smooth(received,.22,.81))
       const give=smooth(pass,0,.56)*(1-smooth(pass,.6,.98))
       const reach=Math.max(take,give)
       left.position.set(-.18+sway*.016+.075*give,-.58+sway*.015+.45*reach-.076*give,-.3-.26*reach-.1*give)
-      sheet.visible=pass<.56 && reach>0
+      sheet.visible=(pass>0 || received!=null && received>=0) && pass<.56 && reach>0
       left.userData.flex(smooth(pass,.54,.67)*(1-smooth(pass,.81,.98)))
-      left.rotation.set(-.37,.36,-.23+.09*sway-.64*(1-reach))
+      left.rotation.set(-.12,.23,-.23+.09*sway-.64*(1-reach))
+      // Match the projected centre and size of the other person's sheet
+      // at the instant ownership changes, then draw it toward the coat.
+      let size=1
+      if(transfer && transfer.z<-.1){
+        const weight=pass?smooth(pass,.12,.56)*(1-smooth(pass,.56,.96)):
+          smooth(received,-.39,0)*(1-smooth(received,0,.34))
+        const depth=THREE.MathUtils.clamp(-transfer.z,.4,.73)
+        const scale=zoom*depth/-transfer.z
+        transfer.set(THREE.MathUtils.clamp(transfer.x*scale,-.42,.42),
+          THREE.MathUtils.clamp(transfer.y*scale,-.51,.22),-depth)
+        transfer.sub(offset.copy(sheet.position).applyQuaternion(left.quaternion))
+        left.position.lerp(transfer,weight)
+        size=blend(1,scale,weight)
+      }
+      sheet.scale.setScalar(size)
     }
   }else if(kind==='slate'||kind==='memory'){
     const remember=kind==='memory'
