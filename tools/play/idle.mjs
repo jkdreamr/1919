@@ -8,7 +8,7 @@ import {playPart} from './campaign.mjs'
 
 export function idle(part,{seed=1,carry={raid:{manSu:'home',deokJae:'home',namIl:'fighting',orders:'delivered',losses:0},known:[]}}={}){
   const beats=new Map(),stretches=[]
-  let from=null,done=0,now=0
+  let from=null,done=0,now=0,spoken=-9
   const close=(g,time)=>{
     if(from && time-from.time>2) stretches.push({...from,long:time-from.time})
     from=null
@@ -20,7 +20,7 @@ export function idle(part,{seed=1,carry={raid:{manSu:'home',deokJae:'home',namIl
     beats.set(event,beat)
     beat.time+=dt
     const {p,ops}=g
-    // Danger, a held key, a load, a seat on a moving cart: all of that is something.
+    // Danger, a held key, a load, a seat on a moving cart, a pot about to boil over: all of that is something.
     // A press counts for as long as the hands are seen doing it.
     if(ops && !ops.counted){
       const {press}=ops
@@ -31,11 +31,13 @@ export function idle(part,{seed=1,carry={raid:{manSu:'home',deokJae:'home',namIl
         return did
       }
     }
-    const busy=time<done || ops?.active || ops?.stealth || ops?.carrying || g.suspicion>.05 || g.fighting || g.helpTime>0 || p.speed>.4 || p.reload ||
+    const busy=time<done || ops?.active || ops?.stealth || ops?.carrying || ops?.facts?.k?.pot || g.suspicion>.05 || g.fighting || g.helpTime>0 || p.speed>.4 || p.reload ||
       g.people?.some(a=>a.side<0 && a.hp && !a.hidden && !a.calm && !a.retreating && distance(a,p)<45)
-    if(busy || !g.queue.length || from && (from.event!==event || distance(p,from)>1.2)) return close(g,time)
+    // A breath between two speeches doesn't give him anything to do either.
+    if(g.queue.length) spoken=time
+    if(busy || time-spoken>2.5 || !g.queue.length && g.action && !g.action.why || from && (from.event!==event || distance(p,from)>1.2)) return close(g,time)
     beat.still+=dt
-    from??={time,event,x:p.x,d:p.d,line:g.queue[0].split('|').at(-1)}
+    from??={time,event,x:p.x,d:p.d,line:g.queue[0]?.split('|').at(-1)??'…'}
   }})
   return {run,beats,stretches}
 }
