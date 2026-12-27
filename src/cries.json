@@ -13,5 +13,12 @@
   "Seong-ho": {"breath":[["cry-seong-ho-breath1",0.46]],"hit":[["cry-seong-ho-hit1",0.33],["cry-seong-ho-hit2",0.53]],"death":[["cry-seong-ho-death1",1.41],["cry-seong-ho-death2",0.7],["cry-seong-ho-death3",1.34]],"moan":[["cry-seong-ho-moan1",0.84],["cry-seong-ho-moan2",0.8]]},
   "Man-su": {"breath":[["cry-man-su-breath1",0.39]],"hit":[["cry-man-su-hit1",0.27],["cry-man-su-hit2",0.3]],"death":[["cry-man-su-death1",1.08],["cry-man-su-death2",0.67],["cry-man-su-death3",1.44]],"moan":[["cry-man-su-moan1",1],["cry-man-su-moan2",1.31]]},
   "Nam-il": {"hit":[["cry-nam-il-hit1",0.33],["cry-nam-il-hit2",0.28]],"death":[["cry-nam-il-death1",0.91],["cry-nam-il-death2",0.77],["cry-nam-il-death3",1.26]],"breath":[["cry-nam-il-breath1",0.55]],"moan":[["cry-nam-il-moan1",1.31],["cry-nam-il-moan2",0.89]]},
-  "Deok-jae": {"hit":[["cry-deok-jae-hit1",0.35],["cry-deok-jae-hit2",0.62]],"death":[["cry-deok-jae-death1",1.4],["cry-deok-jae-death2",1.35],["cry-deok-jae-death3",0.74]],"breath":[["cry-deok-jae-breath1",0.45]]}
+  "Deok-jae": {"hit":[["cry-deok-jae-hit1",0.35],["cry-deok-jae-hit2",0.62]],"death":[["cry-deok-jae-death1",1.4],["cry-deok-jae-death2",1.35],["cry-deok-jae-death3",0.74]],"breath":[["cry-deok-jae-breath1",0.45]],"moan":[["cry-deok-jae-moan1",1.46],["cry-deok-jae-moan2",1.09]]},
+  "Hae-su": {"breath":[["cry-hae-su-breath1",0.43]],"hit":[["cry-hae-su-hit1",0.3]],"death":[["cry-hae-su-death1",1.14],["cry-hae-su-death2",0.88]],"moan":[["cry-hae-su-moan1",0.9]]},
+  "Gi-tae": {"breath":[["cry-gi-tae-breath1",0.53]],"hit":[["cry-gi-tae-hit1",0.63]],"death":[["cry-gi-tae-death1",0.78],["cry-gi-tae-death2",0.8]],"moan":[["cry-gi-tae-moan1",1.14]]},
+  "Sun-dal": {"breath":[["cry-sun-dal-breath1",0.46]],"hit":[["cry-sun-dal-hit1",0.55]],"death":[["cry-sun-dal-death1",1.16],["cry-sun-dal-death2",1.47]],"moan":[["cry-sun-dal-moan1",1.51]]},
+  "Chil-bok": {"breath":[["cry-chil-bok-breath1",0.48]],"hit":[["cry-chil-bok-hit1",0.27]],"death":[["cry-chil-bok-death1",0.96],["cry-chil-bok-death2",0.94]],"moan":[["cry-chil-bok-moan1",0.81]]},
+  "Baek": {"breath":[["cry-baek-breath1",0.49]],"hit":[["cry-baek-hit1",0.65]],"death":[["cry-baek-death1",1.31],["cry-baek-death2",0.82]],"moan":[["cry-baek-moan1",0.75]]},
+  "Woman": {"breath":[["cry-woman-breath1",0.49]],"hit":[["cry-woman-hit1",0.38],["cry-woman-hit2",0.56]],"death":[["cry-woman-death1",0.98],["cry-woman-death2",1.18],["cry-woman-death3",1.43]],"moan":[["cry-woman-moan1",0.88],["cry-woman-moan2",1.1]]},
+  "Girl": {"breath":[["cry-girl-breath1",0.44]],"hit":[["cry-girl-hit1",0.51]],"death":[["cry-girl-death1",1.17],["cry-girl-death2",1.21]],"moan":[["cry-girl-moan1",1.04]]}
 }

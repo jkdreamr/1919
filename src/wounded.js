@@ -61,12 +61,10 @@ export function closeUp(game,a){
 
 // The same losses at which the soldiers have had enough. With nobody there to
 // steady them, the last of a squad give up the open and hold from cover.
-const lines=new WeakMap()
 export function losingHeart(game,cover){
   if(game.clock<(game.heartAt??0)) return
   game.heartAt=game.clock+.7
-  if(!lines.has(game)) lines.set(game,new Map())
-  const squads=lines.get(game)
+  const squads=game.nerve??=new Map()
   for(const a of game.people){
     if(!unnamed(a) || a.hidden) continue
     const name=a.unit??'squad'

@@ -13,7 +13,7 @@ import {bandage,cornered,giveUp,haul} from './wounded.js'
 
 const training={
   story:{spread:1.08,bead:.9,steady:.84,lead:.34,cycle:.85,reaction:1,voice:6,flank:.35},
-  resistance:{spread:.78,bead:.62,steady:.9,lead:.7,cycle:.63,reaction:.72,voice:10,flank:.65},
+  resistance:{spread:.78,bead:.66,steady:.86,lead:.7,cycle:.63,reaction:.72,voice:10,flank:.65},
   veteran:{spread:.72,bead:1,steady:1.07,lead:.95,cycle:1.25,reaction:1.1,voice:13,flank:.9},
   ally:{spread:.77,bead:1.4,steady:.8,lead:.88,cycle:.62,reaction:.9,voice:11,flank:.72}
 }

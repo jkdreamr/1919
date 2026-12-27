@@ -1,7 +1,7 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {bench,desk,drawers,fencePost,signs} from './places.js'
 import {arrive,inView} from './arrivals.js'
-import {bring,closest,gone,line,look,near,put,send,speaking} from './scenes.js'
+import {bring,closest,gone,line,look,near,put,send,speaking,stand} from './scenes.js'
 
 // The day before market day. One road north through the village, one thing to
 // do with somebody at every stop, and home again after dark. Nobody dies of a
