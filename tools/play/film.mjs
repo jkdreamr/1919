@@ -40,7 +40,15 @@ const shots=[]
 try{
   await s.click('continue')
   await s.ready()
-  await s.page.evaluate(()=>{window.__1919.skip=()=>!window.play.draw})
+  // The crowd along the march moves as it is drawn, so walk it on in the dark.
+  await s.page.evaluate(()=>{
+    window.__1919.skip=()=>{
+      if(window.play.draw) return false
+      const {game,view}=window.__1919
+      view.field.procession?.crowd.step(game)
+      return true
+    }
+  })
   await s.page.addScriptTag({content:text,type:'module'})
   await s.page.waitForFunction(()=>window.cast,null,{polling:100})
   await s.page.evaluate(({index,seed,hurry})=>{
@@ -91,8 +99,8 @@ try{
     if(option('to') && info.event===option('to')) break
     if(from===null || time-from<next) continue
     const name=String(Math.round(time)).padStart(4,'0')+'-'+info.event+'.png'
-    // Two frames, so that everything that eases or accumulates has settled.
-    await s.page.evaluate(()=>{window.play.draw=true;for(let i=0;i<3;i++) window.play.step();window.play.draw=false})
+    // A few frames, so that everything that eases or accumulates has settled.
+    await s.page.evaluate(()=>{window.play.draw=true;for(let i=0;i<4;i++) window.play.step();window.play.draw=false})
     await s.shot(folder+'/'+name)
     shots.push(name)
     console.log('     ',name,info.x.toFixed(1),info.d.toFixed(1),'hp',Math.round(info.hp),'·',info.title??'','·',info.line?.split('|')[2]??'')
