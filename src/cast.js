@@ -496,6 +496,14 @@ function sculptedTexture() {
   return sculptedAtlas
 }
 
+// A checkpoint may face away from every close-up actor. Submit the maps
+// requested by this cast before the player turns back toward the column.
+export function uploadCastTextures(renderer){
+  for(const map of [portraitAtlas,sculptedAtlas,clothAtlas]){
+    if(map?.image) renderer.initTexture(map)
+  }
+}
+
 function skinTone(skin){
   return new THREE.Color(skin).lerp(new THREE.Color(0xc39a7c),.55)
 }

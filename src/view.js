@@ -8,7 +8,7 @@ import {canSee} from './attention.js'
 import {chest} from './company.js'
 import {campBeat,campActing} from './acting.js'
 import {build,alarmBell,sidearm} from './world.js'
-import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol} from './cast.js'
+import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol,uploadCastTextures} from './cast.js'
 import {weaponShader} from './heldWeapons.js'
 import {bearing,chestDrop,clamp,distance,random,rifleHeight} from './field.js'
 import {countrysideLife} from './nature.js'
@@ -972,6 +972,7 @@ export class View {
   drawOpening(game,time){
     this.preparing=false
     this.castBuffers.previous=null
+    uploadCastTextures(this.renderer)
     if(this.warmBattle){
       // Three uploads each model's buffers on first draw. Include the
       // reserves and the route markings here so an entire wave doesn't
@@ -1747,8 +1748,11 @@ export class View {
       knot.x=clamp(knot.x,-.5,.5)
       knot.y=clamp(knot.y,-.48,.38)
     }
+    // Show the printed side during the hidden opening pass. Pocketed
+    // papers skip both the print shader and its canvas upload.
+    const received=game.receivedAt==null?null:game.clock-game.receivedAt
     model.userData.pose({
-      knot,received:game.receivedAt==null?null:game.clock-game.receivedAt,
+      knot,received:this.warmBattle && kind==='papers'?0:received,
       time:t,action,grips,pass,dressing,companion:this.companion,
       zoom:Math.tan(this.viewCamera.fov*Math.PI/360)/Math.tan(this.camera.fov*Math.PI/360),clasp:this.clasp,knock:game.knockMotion,lesson,kneelSide:game.farewellSide,
       breakfast:game.atBreakfast,sharing:game.atBreakfast && game.shareAt!=null?game.clock-game.shareAt:0,
