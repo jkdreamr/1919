@@ -141,15 +141,24 @@ const shoeParts=()=>[0,1].flatMap(k=>[[k*.13,.018,0,.085,.022,.25,straw],[k*.13,
 // Wet earth: darker the deeper, and what came out of it thrown up all round
 // except where he kneels.
 function pit(){
-  const disc=new T.RingGeometry(.001,.42,30,5).rotateX(-PI/2),{position}=disc.attributes,tint=[],soil=new T.Color(),deep=new T.Color(0x3a2a1e)
+  const disc=new T.RingGeometry(.001,.42,30,5).rotateX(-PI/2),{position}=disc.attributes,tint=[],soil=new T.Color(),deep=new T.Color(0x4e3a2b)
   for(let i=0;i<position.count;i++){
     const x=position.getX(i),z=position.getZ(i),r=Math.hypot(x,z)/.42,a=Math.atan2(z,x)
     if(r>.9) position.setXYZ(i,x*(1+.07*sin(a*7)),.012,z*(1+.07*sin(a*7)))
-    soil.setHex(0x8d6a4a).lerp(deep,min(1,1.35*(1-r))).multiplyScalar(1+.12*sin(a*9+r*7))
+    soil.setHex(0xc0966c).lerp(deep,min(1,1.35*(1-r))).multiplyScalar(1+.12*sin(a*9+r*7))
     tint.push(soil.r,soil.g,soil.b)
   }
   disc.setAttribute('color',new T.Float32BufferAttribute(tint,3))
   return disc
+}
+// She has strewn straw over the place, thickest where the jar is.
+function strewn(){
+  const parts=[],n=k=>(sin(k*91.7)*24634.63)%1*.5+.5
+  for(let i=0;i<170;i++){
+    const a=i*2.4,r=.92*Math.sqrt(n(i))
+    parts.push([r*cos(a),.008+.012*n(i+2),r*sin(a),.009,.006,.16+.2*n(i+4),[0xd2b273,0xb8965a,0xe2c78c][i%3],6.3*n(i+9),.05*(n(i+6)-.5)])
+  }
+  return parts
 }
 function clods(){
   const list=[],matrix=new T.Matrix4(),turn=new T.Quaternion(),spin=new T.Euler(),color=new T.Color()
@@ -160,7 +169,7 @@ function clods(){
     const g=new T.IcosahedronGeometry(size,0),count=g.attributes.position.count
     const y=.015+.15*heap*max(0,1-Math.abs(r-.56)/.2)*n(i+5)
     g.applyMatrix4(matrix.compose(one.set(r*cos(a),y,-r*sin(a)),turn.setFromEuler(spin.set(i,2*i,3*i)),two.set(1.2,.8,1)))
-    color.setHex([0x8a6747,0x765539,0x9c7a57,0x634831][i%4])
+    color.setHex([0xc39a70,0xa98058,0xd2ab80,0x93704e][i%4])
     g.setAttribute('color',new T.Float32BufferAttribute(Array.from({length:count},()=>color.toArray()).flat(),3))
     list.push(g)
   }
@@ -203,6 +212,7 @@ export class HollowArt{
     this.heap=new T.Mesh(clods(),this.hole.material)
     this.heap.castShadow=this.heap.receiveShadow=this.hole.receiveShadow=true
     this.heap.position.set(hollow.jar.x,0,-hollow.jar.d)
+    this.mesh(strewn(),hollow.jar).castShadow=false
     this.hole.position.set(hollow.jar.x,.02,-hollow.jar.d)
     this.pot=propMesh({kind:'cauldron'})
     flicker(this.pot,0,false)

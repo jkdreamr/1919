@@ -113,11 +113,6 @@ export function springHollow(field,art){
   room(gran,{quilts:4,chest:1})
   shape('foundation',8.2,.07,-115.2,3.2,.16,2.6,tone.stone)
   for(const [x,d,s] of [[8.6,-114.3,1.35],[7.5,-114.4,1.05],[9.3,-115.6,1.1],[8.2,-116,.9],[7.2,-115.9,.75]]) jar(x,d,s)
-  // Wound straw over the one that is in the ground.
-  for(let i=0;i<30;i++){
-    const a=i/30*Math.PI*2
-    shape('stalk',hollow.jar.x+.62*Math.cos(a),.03,hollow.jar.d+.62*Math.sin(a),.2,.05,.62,0x9a8354,-a)
-  }
 
   // --- The potter: two rows of pots that haven't been sold ---
   room(potter,{quilts:1,shelves:1})
