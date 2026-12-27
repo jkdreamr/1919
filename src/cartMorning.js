@@ -3,7 +3,7 @@ import {S,D,J,N,M,K,fire,west,east,north,south,ahead,hush,lines,near,put,stage,s
 
 // It is his turn to make breakfast. There are more mouths than yesterday and
 // a handful of rice, so two of them take the cart out for more.
-const pot=point(-2,3),bin=point(-3.6,1.5),bucket=point(-.75,2.2),tub=point(1.35,6.2)
+const pot=point(-2,3),bin=point(-3.6,1.5),bucket=point(-1.32,1.86),tub=point(1.35,6.2)
 const guests=[['bokrye',1.9,1.6],['granny',1.5,3.2],['makmother',1.1,4.4],['makdong',2.2,4.2],['miller',-5.2,3.3],['millgirl',-5,2.2],['geumsun',3.4,2.6],['bonggu',3.6,3.6],['buni',2.8,3]]
 const count=['없음','하나','둘','셋','넷','다섯','여섯','일곱','여덟','아홉']
 // Two sheets he has written for Deok-jae's sister, side by side on the tail of the cart.

@@ -71,14 +71,13 @@ const looks={
 
 // Small things that belong to a moment. They stop nothing and are never saved,
 // because the scene that needs them puts them down again.
-const rice=0xeee6d2,clayware=0x6b5a49,brown=0x5a4130
+const clayware=0x6b5a49,brown=0x5a4130
 const vessel=(x,y,d,r,h,color,fill)=>[
   [x,y+h*.42,d,r*1.5,h*.85,0,color,0,0,0,14],[x,y+h*.8,d,r*2,h*.4,0,color,0,0,0,14],
   ...(fill?[[x,y+h*.99,d,r*1.78,h*.12,0,fill,0,0,0,14]]:[[x,y+h*.985,d,r*1.72,.006,0,0x3a2d24,0,0,0,14]])]
+// The same turned and glazed bowl as in anybody's hands, full or not.
+const table={bowl:{empty:true},rice:{kind:'bowl',rice:true}}
 const small={
-  bowl:()=>vessel(0,0,0,.075,.075,0xcabfa6),
-  rice:()=>[...vessel(0,0,0,.075,.075,0xcabfa6,rice),[0,.088,0,.09,.03,0,rice,0,0,0,10]],
-  stack:()=>[0,1,2,3,4].flatMap(i=>vessel(.006*(i%2),i*.042,0,.075,.075,i%2?0xc2b699:0xcabfa6)),
   gourd:()=>vessel(0,0,0,.11,.09,0xb8924f,0x8fa3a6),
   tub:()=>[[0,.17,0,.74,.34,0,oak,0,0,0,18],[0,.3,0,.77,.035,0,black,0,0,0,18],[0,.337,0,.68,.01,0,0x7b8a8d,0,0,0,18]],
   sack:()=>[[0,.24,0,.46,.46,.34,0xa9946c,.2],[0,.5,0,.2,.1,.18,0x9a855f,.2],[0,.47,0,.23,.03,.21,0x6e5b3c,.2]],
@@ -311,7 +310,7 @@ export class PropArt {
       if(!item){
         const soft=trails[it.look],kept=!small[it.look] && !soft
         if(!kept && !this.shared.has(it.look)) this.shared.set(it.look,soft?trodden(soft()):it.look==='heap'?strawHeap():small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
-        const mesh=kept?propMesh({kind:it.look,...it.spec})??new T.Group():new T.Mesh(this.shared.get(it.look),soft?this.snow:it.look==='chalk'?this.dust:it.look==='heap'?this.straw:this.wood)
+        const mesh=kept?propMesh({kind:it.look,...table[it.look],...it.spec})??new T.Group():new T.Mesh(this.shared.get(it.look),soft?this.snow:it.look==='chalk'?this.dust:it.look==='heap'?this.straw:this.wood)
         mesh.rotation.order='YXZ'
         if(!kept) mesh.castShadow=!soft && !['paper','mat','hole','chalk'].includes(it.look)
         mesh.receiveShadow=true

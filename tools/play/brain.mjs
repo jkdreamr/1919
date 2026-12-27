@@ -43,6 +43,8 @@ export class Brain {
     const {p,field}=game,{plan}=this
     const out={forward:0,right:0,run:false,crouch:!!plan.crouch,jump:false,aim:false,fire:false,interact:!!plan.interact,dyaw:0,dpitch:0,tap:[]}
     if(p.hp<=0) return out
+    const covered=this.stood && dt>0?distance(p,this.stood)/dt:9
+    this.stood={x:p.x,d:p.d}
     const goal=typeof plan.go==='function'?plan.go(game):plan.go
     this.done=!goal || distance(p,goal)<=(plan.near??.8)
     const armed=game.kind==='long'||game.kind==='short'
@@ -65,7 +67,8 @@ export class Brain {
         if(Math.abs(turn)<.75) out.forward=1
         out.run=plan.run!==false && Math.abs(turn)<.4
       }
-      if((out.forward||out.right) && p.speed<.5) this.stuck+=dt
+      // Ground covered, not legs moved: a cart pushes back.
+      if((out.forward||out.right) && Math.min(p.speed,covered)<.5) this.stuck+=dt
       else this.stuck=Math.max(0,this.stuck-dt*2)
       if(this.stuck>.45){
         // What a person does at an obstruction: step aside, then try jumping it.

@@ -914,8 +914,9 @@ export function build(index, art, barricades=false) {
       campTent(7.4,7,'bedding',0x708089,0x444955)
       campTent(8.6,13,'stores',0xa69f74,0xb99664)
       for(const d of [3,38]){
-        for(const side of [-1,1]) pole(-2+side*.72,.65,d,.075,1.63,.075,wood,0,0,side*.22)
-        timber(-2,1.31,d,2.12,.08,.09,beam)
+        // The bar is above a cook's eyes, so that whoever stirs can see into the pot.
+        for(const side of [-1,1]) pole(-2+side*.666,.9,d,.075,2.13,.075,wood,0,0,side*.22)
+        timber(-2,1.81,d,1.9,.08,.09,beam)
         if(art) kettleRig(art,-2,d)
         art?.shape('bowl',-2,.637,d,.691,.361,.691,0x372e27)
         pole(-2,1,d,.71,.055,.71,0x514946)

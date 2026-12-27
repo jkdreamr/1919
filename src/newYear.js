@@ -146,7 +146,7 @@ function nosy(ops,dt){
 const debt=[['S',210,34,210,132],['S',306,34,306,132],['D',210,82,306,82],['D',210,132,306,132],['S',384,24,384,148],['D',220,178,372,178],['S',296,180,268,216,214,250],['S',296,202,330,230,378,250]]
 const arrival=[
   ops=>{
-    ops.cart.go([[8,32],[1.4,29.5],[.6,24],[.4,19.6]],2.2)
+    ops.cart.go([[8,32],[2.1,29.5],[1.3,24],[1.1,19.6]],2.2)
     Object.assign(ops.who('mansu'),{beside:[-1.25,2.75],still:null})
     Object.assign(ops.who('deokjae'),{beside:[1.5,1.35],still:null})
     Object.assign(ops.who('gran'),{beside:[.3,-2.3],still:null})

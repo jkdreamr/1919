@@ -236,7 +236,8 @@ export const roster={
 }
 
 // ---- Three: twelve suppers -------------------------------------------------
-const pot=point(-2,3),bucket=point(-.55,2.35),lid=point(-1.15,2.05)
+// Water and lid on the open side of the frame, where the cook sees into the pot.
+const pot=point(-2,3),bucket=point(-1.32,1.86),lid=point(-2.66,1.84)
 // The tub is in the firelight, and the dry bowls go down three metres from it.
 const tub=point(1.05,4.35),dry=point(.75,1.2)
 const eaters=['namil','mansu','lee','deokjae','mentor']
