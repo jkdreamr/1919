@@ -42,6 +42,9 @@ export const hollowPhases=[
     enter(g){
       Object.assign(g.p,{x:streamX(-39),d:-39,yaw:.05})
       g.company(streamX(-36),-36)
+      // Everyone further up the valley is already busy when he gets there.
+      villagers(g)
+      elders(g,4.9,27.2,{yaw:-2.2})
       march(g,upstream,{lookout:[9.4,0],lee:[5,.4],haeSu:[-2.6,.5],mentor:[-4.4,-.4],giTae:[-6.2,.5],sunDal:[-8,-.4],chilBok:[-9.8,.4]})
       g.say(g.chapter.intro)
       g.step('walk')
@@ -72,6 +75,8 @@ export const hollowPhases=[
     },
     update(g,dt){
       const {now,p,log}=g,{lee}=g.tags
+      const wet=p.d<0 && Math.abs(p.x-streamX(p.d))<streamHalfWidth(p.d)+.8
+      now.pace=wet?.54:null
       if(p.d<-8 && Math.abs(p.x-streamX(p.d))>streamHalfWidth(p.d)+1.2){
         now.dry=(now.dry||0)+dt
         if(now.dry>2 && g.once('mud')){
@@ -340,7 +345,7 @@ export const hollowPhases=[
       if(step==='go'){
         const near=distance(g.p,grandmother)<11
         g.mark(near?grandmother:point(-4,101.5),'Find Dol’s grandmother before the patrol does',loud?'They know you’re here':g.wary>.35?'Get down. Keep still':'Listen for her pipe. Three knocks')
-      }else if(step==='talk') g.mark(grandmother,'She won’t come for being asked','Her bowls, or your back')
+      }else if(step==='talk' || step==='rise') g.mark(grandmother,step==='talk'?'She won’t come for being asked':'',step==='talk'?'Her bowls, or your back':'')
       else g.markPath('Walk her up to the others',loud?'':'Slowly. There are lanterns behind you',14)
     },
     action(g){

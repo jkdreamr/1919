@@ -204,6 +204,9 @@ export class Mountains extends Chapter {
   begin(id){
     const phase=phases[order.get(id)]
     const [x,d,yaw=0]=phase.start
+    this.people.length=0
+    this.tags={}
+    this.now={}
     Object.assign(this.p,this.field.nearest(x,d),{yaw,pitch:0,hp:100})
     if(order.get(id)>0) Object.assign(this.log,{shoe:'caught',jobs:['logs','pine'],dressed:'giTae',friends:!!this.raid})
     if(id==='hamlet' || id==='supper') this.log.jobs=[]
@@ -371,6 +374,7 @@ export class Mountains extends Chapter {
   interaction(){
     if(this.veil || this.locked) return
     const own=this.phase.action?.(this)
+    if(own) own.id=this.phase.id+':'+own.title
     if(own || this.quiet || this.phase.calm) return own
     const {p}=this
     const hurt=['giTae','sunDal','chilBok','lookout','haeSu','namIl','mentor'].find(tag=>this.tags[tag]?.downed && this.beside(this.tags[tag],2))
@@ -485,7 +489,7 @@ export class Mountains extends Chapter {
   }
   // Those who aren't soldiers walk where they are told and go to ground when
   // it gets close.
-  errands(){
+  errands(dt){
     for(const a of this.people){
       if(a.side<0 || !a.hp || a.down || a.borne || !a.path) continue
       if(a.pause>this.clock || a.pinned){
@@ -498,7 +502,7 @@ export class Mountains extends Chapter {
         a.dest=null
         continue
       }
-      if(Math.hypot(next[0]-a.x,next[1]-a.d)<.8){
+      if(this.closeEnough(a,point(next[0],next[1]),.8,dt)){
         a.path.shift()
         if(next[2]) a.pause=this.clock+next[2]
         a.waypoint=null
@@ -513,7 +517,7 @@ export class Mountains extends Chapter {
   // A bystander at the start of a narrow path can pin a file of people. Go
   // round their shoulder and pick the path up again.
   unstick(a){
-    if(!a.lastStep || distance(a,a.lastStep)>.65 || a.pause>this.clock){
+    if(!a.lastStep || distance(a,a.lastStep)>Math.min(.65,.8*(a.speed||3)) || a.pause>this.clock){
       a.lastStep=point(a.x,a.d)
       a.lastMoved=this.clock
       return
@@ -559,6 +563,14 @@ export class Mountains extends Chapter {
     this.emit('enemy',shooter,at)
     this.damage(a,amount,at,shooter)
   }
+  // Somebody may be standing on the very spot. Beside it will do.
+  closeEnough(a,at,r,dt){
+    const gap=distance(a,at)
+    a.crowded=gap<1.9?(a.crowded||0)+dt:0
+    if(gap>r && a.crowded<1.8) return false
+    a.crowded=0
+    return true
+  }
   ai(a,dt){
     // Finish pushing off the ground before taking a step or raising a rifle.
     if(a.down){
@@ -568,7 +580,7 @@ export class Mountains extends Chapter {
     if(a===this.lean || a.borne || a===this.pair || a.stun>0) return
     if(a.side<0 && a.path?.length) return tread(this,a,dt)
     if(a.dest){
-      if(distance(a,a.dest)<.5) a.dest=null
+      if(this.closeEnough(a,a.dest,.5,dt)) a.dest=null
       else return this.walk(a,a.dest,a.speed||3,dt)
     }
     if(a.side<0 && a.calm){
@@ -616,7 +628,7 @@ export class Mountains extends Chapter {
 
   update(dt,input){
     if(this.done || !this.p.hp) return
-    const {phase}=this
+    const {phase}=this,tracing=input.interact
     if(this.locked || this.veil) input={...input,forward:0,right:0,jump:false,interact:false,fire:false}
     if(this.lean) input={...input,run:false,jump:false,pace:.56}
     else if(this.now.pace) input={...input,run:false,jump:false,pace:this.now.pace}
@@ -625,7 +637,7 @@ export class Mountains extends Chapter {
     this.curtain(dt)
     if(!this.p.hp) return
     if(this.lesson){
-      if(this.lesson.update(dt,input.assist)) this.emit('chalk')
+      if(this.lesson.update(dt,tracing)) this.emit('chalk')
       if(this.lesson.finished){
         this.lesson=null
         this.written(this)
@@ -634,7 +646,7 @@ export class Mountains extends Chapter {
     this.carryAlong(dt)
     this.shoulders(dt)
     if(this.pair) this.besideOf(this.pair,this.p,1.05,.05,dt)
-    this.errands()
+    this.errands(dt)
     noticing(this,dt)
     this.fallOfShot()
     this.spareClip()

@@ -228,9 +228,9 @@ export const narrowsPhases=[
       }else if(now.step==='advance'){
         const front=Math.max(-Infinity,...this.coming(g).map(a=>a.d))
         if(front>122.6) g.alarm(p,70)
-        if(now.climb>.985) this.pull(g)
+        if(now.climb>.94) this.pull(g)
       }else if(now.step==='back'){
-        if(now.climb>.985) this.pull(g)
+        if(now.climb>.94) this.pull(g)
         else if(now.round<2 && g.since>13 && this.coming(g).every(a=>!a.path?.length)) this.forward(g)
       }else if(now.step==='hold') this.holding(g,lead,enemies)
       else{
@@ -276,7 +276,7 @@ export const narrowsPhases=[
       if(now.shoutAt<clock && g.once('called')) g.shout(now.east?'aroundEast':'aroundWest')
       for(const a of g.unit('round')) if(a.path && distance(a,p)<30 && g.field.visible(a,p,1.5,1.2)) a.path=null
       this.haeSu(g,t)
-      if(now.climb>.985 || climbers.every(a=>a.borne || !a.path?.length)) this.pull(g)
+      if(now.climb>.94 || climbers.every(a=>a.borne || !a.path?.length)) this.pull(g)
     },
     // The earth is thin where he lies, unless somebody did something about it.
     haeSu(g,t){
@@ -300,11 +300,11 @@ export const narrowsPhases=[
       const up=slope.slice(1,3)
       for(const [i,tag] of ['chilBok','haeSu','giTae','sunDal','lookout','namIl','mentor','lee'].entries()){
         const a=tags[tag]
-        if(!a?.hp) continue
+        if(!a?.hp || a.bears) continue
         if(a.downed) g.revive(a,60)
         g.sendOff(tag,[...up.map(([x,d])=>[x+(i%3)*.8,d]),rocks[tag]],{speed:tag==='lee'||tag==='mentor'?3.1:2.4,pause:g.clock+(tag==='lee'?5:Math.floor(i/2)*1.6)})
       }
-      for(const tag of ['grandmother','manSu','dol','deokJae']) if(tags[tag]){
+      for(const tag of ['grandmother','manSu','dol','deokJae',carrier(g)]) if(tags[tag]){
         Object.assign(tags[tag],{pinned:false,speed:1.8})
         if(!tags[tag].borne) place(tags[tag],...rocks[tag])
       }

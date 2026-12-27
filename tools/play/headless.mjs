@@ -40,7 +40,7 @@ export class Pilot {
     this.shown=now
     // What was there when the scene opened was simply there.
     if(!seen || this.time<.5) return
-    const watched=spot=>Math.abs(Math.atan2(Math.sin(bearing(game.p,spot)-game.p.yaw),Math.cos(bearing(game.p,spot)-game.p.yaw)))<.95 &&
+    const watched=spot=>!(game.dark>.97) && Math.abs(Math.atan2(Math.sin(bearing(game.p,spot)-game.p.yaw),Math.cos(bearing(game.p,spot)-game.p.yaw)))<.95 &&
       distance(game.p,spot)<80 && inView(game,spot)
     const note=(what,a,spot)=>this.conjured.push({what,who:a.key||a.name||a.role,side:a.side,stage:game.stage,
       at:+this.time.toFixed(1),range:Math.round(distance(game.p,spot))})
