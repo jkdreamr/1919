@@ -254,6 +254,19 @@ function patch(){
     // Set by lights_fragment_begin for whatever comes after it.
     vec4 skySeen,skyLow;
     float sunSeen;
+    // Daylight that lands on the far side of a paper screen and comes through.
+    vec3 throughPaper(vec3 at,vec3 n){
+      vec3 back=-normalize(mat3(worldFromView)*n);
+      vec4 seen,low;
+      skyAround((worldFromView*vec4(at,1.)).xyz+back*.5,seen,low);
+      vec3 behind=skyIrradiance(seen,low,back);
+      #if NUM_DIR_LIGHTS>0
+        vec3 toSun=directionalLights[0].direction;
+        float facing=-dot(n,toSun);
+        if(facing>0.) behind+=directionalLights[0].color*facing*(sunShape.w<.5?low.b:sunVisibility(at-n*.2,-n,toSun));
+      #endif
+      return behind*.115;
+    }
   `
   swap('lights_fragment_begin','IncidentLight directLight;',`IncidentLight directLight;
     vec3 worldAt=(worldFromView*vec4(geometryPosition,1.)).xyz;

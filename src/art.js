@@ -1899,7 +1899,6 @@ export class Art {
     }
     paper.customProgramCacheKey=()=>'paper'+this.index
     paper.onBeforeCompile=shader=>{
-      shader.uniforms.dayLeft=daylight
       if(charred) shader.uniforms.firewear={value:this.tex.firewear}
       shader.vertexShader=streetExterior+'varying vec3 screen;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
         #include <uv_vertex>
@@ -1913,7 +1912,7 @@ export class Art {
           vBumpMapUv=vMapUv;
         #endif
       `)
-      shader.fragmentShader='varying vec3 screen; uniform float dayLeft; uniform sampler2D firewear;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      shader.fragmentShader='varying vec3 screen; uniform sampler2D firewear;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
         // An occasional patched pane and the shadow of a brace behind it.
         float stain=sin(screen.y*13.+screen.z*61.)*.31+sin(screen.x*25.+screen.z*12.)*.16;
         float shade=1.-smoothstep(.028,.113,abs(screen.y-screen.z*.41-screen.x*.33));
@@ -1922,7 +1921,7 @@ export class Art {
         float occlusion=mix(.67,1.,fade)*(.78+.22*screen.z)-.14*shade-.12*mend;
         // Transmitted daylight through the thin paper between the slats.
         float daylight=smoothstep(.23,.76,diffuseColor.r);
-        outgoingLight+=diffuseColor.rgb*dayLeft*daylight*${this.index===0?'.255':this.index===1?'.105':'.045'};
+        outgoingLight+=diffuseColor.rgb*daylight*throughPaper(geometryPosition,geometryNormal);
         ${charred?`
           // Hanji burns away before the heavier lattice and meeting stiles.
           // Keep an opaque, soot-dark backing at the existing collision plane.
