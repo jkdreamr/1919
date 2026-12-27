@@ -438,6 +438,11 @@ const hold=`
   uniform sampler2D now,held;
   uniform mat4 lastLens;
   uniform float fresh;
+  // The people near the lens: where a head and a body are, how large, and
+  // the way back to where they were in the last picture.
+  uniform int movers;
+  uniform vec4 headAt[MOVERS],bodyAt[MOVERS];
+  uniform mat4 headWas[MOVERS],bodyWas[MOVERS];
   vec3 pack(vec3 c){ return c/(1.+max(c.r,max(c.g,c.b))); }
   vec3 unpack(vec3 c){ return c/max(.004,1.-max(c.r,max(c.g,c.b))); }
   vec3 toY(vec3 c){ return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25))); }
@@ -459,6 +464,25 @@ const hold=`
     mean/=9.;
     vec3 spread=sqrt(max(vec3(0.),square/9.-mean*mean));
     vec3 world=(eyeToWorld*vec4(rayAt(nearest)*z,1.)).xyz;
+    // A face that turns takes its eyes with it. Blended with the place on the
+    // screen where they were a moment ago, they would wash out.
+    float limbs=0.;
+    if(z<MOVED){
+      bool own=false;
+      for(int i=0;i<movers && !own;i++){
+        vec3 off=world-headAt[i].xyz;
+        if(dot(off,off)>headAt[i].w) continue;
+        world=(headWas[i]*vec4(world,1.)).xyz;
+        own=true;
+      }
+      for(int i=0;i<movers && !own;i++){
+        vec3 off=world-bodyAt[i].xyz;
+        if(dot(off.xz,off.xz)>.2 || off.y<.05 || off.y>bodyAt[i].w) continue;
+        world=(bodyWas[i]*vec4(world,1.)).xyz;
+        limbs=1.;
+        own=true;
+      }
+    }
     vec4 was=lastLens*vec4(world,1.);
     vec2 from=coord+(.5+.5*was.xy/was.w)-nearest;
     if(fresh>.5 || was.w<=0. || max(abs(from.x-.5),abs(from.y-.5))>.5){
@@ -486,6 +510,8 @@ const hold=`
     old=mean+(old-mean)/reach;
     // Take more of the new frame where the old one had to be bent to fit.
     float rate=mix(.07,.2,min(1.,(reach-1.)*.35))+min(.12,speed*.006);
+    // Arms and hems have ways of their own.
+    rate+=limbs*.06*min(1.,reach-1.);
     vec3 result=mix(old,centre,rate);
     gl_FragColor=vec4(unpack(fromY(result)),1.);
   }
@@ -601,6 +627,8 @@ const meterShader=`
 `
 
 const LAMPS=6
+// How many people are followed from one picture to the next, and how far off.
+const MOVERS=6,MOVED=11
 const jitter=Array.from({length:8},(_,i)=>{
   const halton=(n,base)=>{let r=0,f=1;while(n){f/=base;r+=f*(n%base);n=Math.floor(n/base)}return r}
   return [halton(i+1,2)-.5,halton(i+1,3)-.5]
@@ -639,6 +667,8 @@ export function lighting(renderer,camera){
     sunDirection:v(new T.Vector3()),sunLight:v(new T.Vector3()),groundNormal:v(new T.Vector3()),beamTint:v(new T.Vector3()),
     spin:v(0),clock:v(0),fresh:v(1),lampFill:v(0),eyeHeight:v(0),rayPower:v(1),indoors:v(0),dust:v(new T.Vector4()),
     lamps:v(Array.from({length:LAMPS},()=>new T.Vector4())),lampTints:v(Array.from({length:LAMPS},()=>new T.Vector4())),
+    movers:v(0),...Object.fromEntries(['headAt','bodyAt'].map(name=>[name,v(Array.from({length:MOVERS},()=>new T.Vector4()))])),
+    ...Object.fromEntries(['headWas','bodyWas'].map(name=>[name,v(Array.from({length:MOVERS},()=>new T.Matrix4()))])),
     swing:v(new T.Vector2()),focus:v(new T.Vector4()),chapter:v(0),grainPower:v(.02)
   }
   const pass=(fragmentShader,defines={})=>new FullScreenQuad(new T.ShaderMaterial({
@@ -647,7 +677,7 @@ export function lighting(renderer,camera){
   const level=levels[2]
   const passes={
     gather:pass(gather,{SLICES:level.SLICES,STEPS:level.STEPS,CONTACT:level.CONTACT,BOUNCE:level.BOUNCE,RADIUS:'1.5',REACH:'2.6',BOUNCED:'.85',OFFSET:'vec2(0.)'}),
-    settle:pass(settle),shafts:pass(shafts,{MARCH:level.MARCH,LAMPS}),compose:pass(compose),hold:pass(hold),
+    settle:pass(settle),shafts:pass(shafts,{MARCH:level.MARCH,LAMPS}),compose:pass(compose),hold:pass(hold,{MOVERS,MOVED:MOVED.toFixed(1)}),
     blur:pass(blurShader),meter:pass(meterShader),print:pass(print,{GRAIN:'1.'})
   }
   const present=new FullScreenQuad(new T.MeshBasicMaterial({map:resolved.texture,depthTest:false,depthWrite:false,toneMapped:false}))
@@ -660,6 +690,35 @@ export function lighting(renderer,camera){
   let bulbs=[]
   const before=new T.Matrix4(),eyeWas=new T.Vector3(),spare=new T.Vector3(),ahead=new T.Vector3()
   const clean=new T.Matrix4(),cleanInverse=new T.Matrix4()
+  // The world matrices of the last picture are kept with each person.
+  const known=new WeakMap(),centre=new T.Vector3()
+  function follow(people){
+    const near=[]
+    for(const obj of people){
+      const {head}=obj.userData
+      if(!head || !obj.visible) continue
+      const range=centre.setFromMatrixPosition(obj.matrixWorld).distanceToSquared(eyeWas)
+      if(range<(MOVED+2)**2) near.push({obj,head,range})
+    }
+    near.sort((a,b)=>a.range-b.range).splice(MOVERS)
+    uniforms.movers.value=near.length
+    near.forEach(({obj,head},i)=>{
+      let last=known.get(obj)
+      if(!last) known.set(obj,last={frame:-1,head:new T.Matrix4(),body:new T.Matrix4()})
+      const here=last.frame===count-1,{headAt,bodyAt,headWas,bodyWas}=uniforms
+      const tall=obj.matrixWorld.getMaxScaleOnAxis()
+      centre.set(0,.132,.012).applyMatrix4(head.matrixWorld)
+      headAt.value[i].set(centre.x,centre.y,centre.z,(.185*tall)**2)
+      centre.setFromMatrixPosition(obj.matrixWorld)
+      bodyAt.value[i].set(centre.x,centre.y,centre.z,1.6*tall)
+      for(const [way,kept,now] of [[headWas,last.head,head.matrixWorld],[bodyWas,last.body,obj.matrixWorld]]){
+        if(here) way.value[i].copy(now).invert().premultiply(kept)
+        else way.value[i].identity()
+        kept.copy(now)
+      }
+      last.frame=count
+    })
+  }
   // Lamps and fires near enough to light the air around them.
   function lamplight(scene,power){
     if(bulbs.scene!==scene || count%90===0){
@@ -742,7 +801,7 @@ export function lighting(renderer,camera){
     },
     // focus: metres to what the eye has settled on, or 0. seated: how far a
     // conversation has drawn it in, 0 to 1.
-    render(scene,index,sun,{still=false,aim=0,seated=0,focus=0,dt=1/60}={}){
+    render(scene,index,sun,{still=false,aim=0,seated=0,focus=0,dt=1/60,people=[]}={}){
       if(guarded!==scene){
         guardShades(scene)
         guarded=scene
@@ -797,6 +856,7 @@ export function lighting(renderer,camera){
       camera.projectionMatrixInverse.copy(cleanInverse)
       const old=past[count%2],next=past[1-count%2]
       uniforms.held.value=old.texture
+      follow(people)
       draw('hold',next)
 
       let input=next

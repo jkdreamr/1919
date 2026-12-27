@@ -2232,7 +2232,8 @@ export class View {
     c.updateMatrixWorld()
     this.daylight.update(p,c,this.warmBattle || !game.clock)
     if(this.options.quality && this.lighting.capable) this.lighting.render(this.scene,this.index,this.art.sun,{
-      still:this.options.still,aim:game.kind && game.fighting?p.aim:0,seated:menu?0:this.settled(game,dt),focus:this.attention(game,dt),dt
+      still:this.options.still,aim:game.kind && game.fighting?p.aim:0,seated:menu?0:this.settled(game,dt),focus:this.attention(game,dt),dt,
+      people:Array.from(this.actors.values(),state=>state.obj)
     })
     else{
       this.renderer.clear()
