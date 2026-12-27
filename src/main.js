@@ -437,7 +437,7 @@ function prepareScene(){
   if(game.front===raid){
     place='Manchuria · Spring 1920'
     title=game.part==='road'?'':raid.name
-    if(!game.stage) brief=raid.stakes
+    if(!game.stage) brief=raid.opening
   }else if(game.index===7 || game.index===11){
     place='Manchuria · Spring 1920'
     title=game.stage?game.objective.title:game.index===11?'That evening':'Later that night'
@@ -446,7 +446,7 @@ function prepareScene(){
     place=game.index===0 && !game.stage && read('road')?'One year earlier':game.chapter.date
     brief=game.stage?game.objective.title:game.chapter.stakes
   }
-  if((!game.front || game.campaign) && !game.stage && mode!=='dead') cardFor=brief?3.4:2.2
+  if((!game.front || game.campaign) && !game.stage && mode!=='dead') cardFor=brief?Math.max(3.4,1+brief.length/24):2.2
   screen('loading','<small role="status">'+place+'</small><h2>'+title+'</h2>'+(brief?'<p>'+brief+'</p>':''),'arrival')
 }
 function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,iron=false,world,part,carry,tries}={}){
