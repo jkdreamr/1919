@@ -1092,7 +1092,7 @@ export class View {
     const work=game.action?.at,ahead=a=>Math.cos(bearing(p,a)-p.yaw)
     const face=close(game.speaker)?game.speaker:game.people.filter(a=>close(a) && distance(a,p)<3.2 && ahead(a)>.6).sort((a,b)=>distance(a,p)-distance(b,p))[0]
     const at=face??(work && distance(work,p)<4?work:null),dark=this.art.night.value*(1-this.art.dawn.value)
-    const was=this.bounce??={x:p.x,d:p.d,y:1.7,power:0},rate=dt?1-Math.exp(-dt*3.4):1
+    const was=this.returned??={x:p.x,d:p.d,y:1.7,power:0},rate=dt?1-Math.exp(-dt*3.4):1
     if(at){
       // Between the two of them and a little to one side.
       const gap=distance(at,p),turn=bearing(p,at),near=Math.min(.85,gap*.55)
