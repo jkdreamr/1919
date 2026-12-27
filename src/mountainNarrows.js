@@ -94,7 +94,8 @@ export const narrowsPhases=[
       if(now.step==='meet'){
         if(g.once('reunion')) g.talk('reunion')
         if(g.queue.length) return
-        if(g.once('before')) return g.talk('before')
+        // He says it to their backs.
+        if(g.once('before')) g.talk('before')
         g.step('work')
       }else if(now.step==='work' && !g.queue.length && standing(g).some(a=>distance(a,g.tags.mentor)<16) && g.once('hill')) g.talk('hill')
       else if(now.step==='ready' && !g.queue.length && g.once('rope')) g.talk('rope','until')

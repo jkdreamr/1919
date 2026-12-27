@@ -71,7 +71,7 @@ export const hollowPhases=[
     action(g){
       const {shoe,step}=g.now
       if(step==='shoe' && distance(shoe,g.p)<2.3) return {title:'Catch the shoe',shoe:true}
-      if(step==='knot' && g.tags.lee.seated && !g.queue.length && g.beside(g.tags.lee,2.6)) return {title:'Twice around, then once toward him',time:2.4,knot:true}
+      if(step==='knot' && g.tags.lee.seated && !g.queue.length && g.beside(g.tags.lee,2.6)) return {title:'Twice around, then once toward him',time:2.4,hands:'tie',knot:true}
     },
     use(g,{shoe,knot}){
       if(shoe){
@@ -147,7 +147,7 @@ export const hollowPhases=[
       const {step,bills:up}=g.now
       if(step==='greet') g.mark(g.tags.grandmother,'Tell the old woman what is coming')
       else if(step==='bowls') g.mark(bowls,'Wrap her bowls so they survive the pass','There are ten. She has counted')
-      else if(step==='pot') g.mark(pot,g.queue.length>1?'Clear out the hollow':'Take the pot, so nobody else can use it',g.now.did.includes('tear') && up.some(Boolean)?'Handbills still on the walls: '+up.filter(Boolean).length:'')
+      else if(step==='pot') g.mark(pot,'Take the pot, so nobody else can use it',g.now.did.includes('tear') && up.some(Boolean)?'Handbills still on the walls: '+up.filter(Boolean).length:'')
       else if(step==='carry') g.markPath('Carry the pot up the lane with Dong-wook','He has the other handle')
       else if(step==='lash') g.mark(g.tags.sunDal??pack,'Lash the pot to Sun-dal’s frame')
       else g.mark(point(-7.4,81.6),'See them off before dark')
@@ -161,9 +161,9 @@ export const hollowPhases=[
       const {step,bills:up}=g.now
       const bill=bills.findIndex((at,i)=>up[i] && g.at(at,2.2))
       if(bill>=0 && step!=='carry' && step!=='lash') return {title:'Tear the handbill down',bill}
-      if(step==='bowls' && g.at(bowls,2.3)) return {title:'Wrap the bowls in straw',time:3,wrapped:true}
-      if(step==='pot' && g.at(pot,2.3) && g.queue.length<2) return {title:'Take one handle',lifted:true}
-      if(step==='lash' && g.at(g.tags.sunDal??pack,2.6)) return {title:'Lash it down',time:1.7,lash:true}
+      if(step==='bowls' && g.at(bowls,2.3)) return {title:['Wrap four bowls in straw','And four more','And the last two'][g.now.bundles??0],time:[3.4,3.4,2.2][g.now.bundles??0],hands:'tie',wrapped:true}
+      if(step==='pot' && g.at(pot,2.3)) return {title:'Take one handle',lifted:true}
+      if(step==='lash' && g.at(g.tags.sunDal??pack,2.6)) return {title:'Lash it down',time:1.7,hands:'tie',lash:true}
     },
     use(g,{bill,wrapped,lifted,lash}){
       const {tags,now}=g
@@ -171,12 +171,13 @@ export const hollowPhases=[
         now.bills[bill]=false
         g.emit('paper')
         if(!now.bills.some(Boolean)) g.deeds.add('billsDown')
-      }else if(wrapped){
-        // The rest of the argument goes on over her head while he clears the walls.
+      }else if(wrapped && (now.bundles=(now.bundles??0)+1)<3) g.emit('pottery',bowls)
+      else if(wrapped){
+        // She gives him the pot first. The rest of it follows them up the lane.
         g.once('wrapped')
         g.once('news')
         g.once('tear')
-        g.talk('list','days','pot')
+        g.talk('pot','list','days')
         g.step('pot')
         g.checkpoint()
       }
@@ -266,8 +267,8 @@ export const hollowPhases=[
         const feed=closest(g,hungry(g).filter(tag=>g.beside(g.tags[tag],2.3)))
         if(feed) return {title:'Hand over a piece of millet',feed}
       }
-      if(step==='sign' && !g.queue.length && !g.log.sign && g.at(scratch,3)) return {title:'Rub it out and put your name first',swap:true}
-      if(step==='boy' && !g.queue.length && g.beside(g.tags.dol,2.4)) return {title:'Do up the buttons',time:2.6,buttons:true}
+      if(step==='sign' && g.queue.length<2 && !g.log.sign && g.at(scratch,3)) return {title:'Rub it out and put your name first',swap:true}
+      if(step==='boy' && !g.queue.length && g.beside(g.tags.dol,2.4)) return {title:'Do up the buttons',time:2.6,hands:'grab',buttons:true}
     },
     use(g,{feed,swap,buttons}){
       if(feed){
@@ -292,7 +293,8 @@ export const hollowPhases=[
       const across=(p.x-way.x)*Math.cos(way.yaw)-(p.d-way.d)*Math.sin(way.yaw)
       now.wrong=soft && g.since>7 && p.speed>.5 && Math.cos(p.yaw-way.yaw)>-.2?(now.wrong||0)+dt:Math.max(0,(now.wrong||0)-dt)
       if(now.wrong>1.2 && g.once('toes')) g.shout('toesUp')
-      if(now.wrong>5 && !log.prints){
+      // On the last metres nobody has time to walk it over again.
+      if(now.wrong>(soft?5:2.5) && !log.prints){
         log.prints=true
         g.queue.length=0
         g.talk('company')
@@ -338,11 +340,11 @@ export const hollowPhases=[
       }else if(now.step==='sit'){
         if(g.queue.length || g.since<1) return
         if(g.once('none')) return g.talk('none')
-        if(g.once('shop')) return g.talk('shop')
+        if(g.once('shop')) g.talk('shop')
         g.step('sign')
       }else if(now.step==='sign'){
         // Left alone, it stands the way he wrote it.
-        if(!log.sign && g.since>7){
+        if(!log.sign && g.since>12){
           log.sign='lee'
           g.talk('first')
         }
@@ -361,8 +363,9 @@ export const hollowPhases=[
           g.talk('shiver')
         }
       }else if(now.step==='ask' && !g.queue.length){
-        if(g.once('send')) g.talk('send')
-        else g.next()
+        // He is off before they have finished talking about who should go.
+        g.talk('send')
+        g.next()
       }
       // He comes in from the trees when Seong-ho’s count is one too many.
       if(now.did.includes('count') && /^(Dol|Dong-wook)/.test(g.queue[0]??'') && g.once('crept')) Object.assign(tags.dol,{dest:point(-27.4,85.9),speed:2.2})
@@ -411,7 +414,7 @@ export const hollowPhases=[
     },
     action(g){
       const {step}=g.now,{grandmother}=g.tags
-      if(step==='go' && g.log.sign && !g.log.scuffed && g.at(scratch,2.1)) return {title:'Scuff out the sign with your foot',time:.9,scuff:true}
+      if(step==='go' && g.log.sign && !g.log.scuffed && g.at(scratch,2.1)) return {title:'Scuff out the sign with your foot',time:.9,hands:'none',scuff:true}
       if(step==='go' && g.beside(grandmother,2.3) && !g.hostile.some(a=>!a.calm && distance(a,g.p)<26)) return {title:'Sit down beside her',sit:true}
       if(step!=='talk' || g.queue.length || !g.beside(grandmother,3)) return
       // Look at the one you mean.

@@ -27,7 +27,7 @@ export const flock=[['f0',0,'man',845],['f1',0,'woman',632],['f2',1,'man',204],[
 
 export function villagers(ops){
   ops.cast('gran','woman',7.4,-122,{side:0,name:'Grandmother',seed:191,hidden:true,speed:2.45,elder:true})
-  ops.cast('boymother','woman',-8.1,-92.6,{side:0,seed:77,hidden:true,speed:2.8})
+  ops.cast('boymother','woman',-8.1,-92.6,{side:0,seed:77,activity:'unpinned',hidden:true,speed:2.8})
   ops.cast('dol','child',7.6,-89.2,{side:0,name:'Dol',hidden:true,speed:3})
   ops.cast('potter','man',8.4,-107.4,{side:0,name:'The potter',seed:851,hidden:true,speed:2.6,elder:true})
   ops.cast('groom','man',8.4,-98.4,{side:0,name:'The groom',seed:1181,hidden:true,speed:2.9})
@@ -287,7 +287,7 @@ function gran(ops,dt){
     facts.told=dug<3?1:2
     return
   }
-  if(!ops.offer('jarUp',jar,'Lift out the jar',{time:1.2,reach:1.9,height:.3,kneel:.2,hands:'bear'})) return
+  if(!ops.offer('jarUp',jar,'Lift out the jar',{time:1.2,reach:1.9,height:.3,kneel:.2,hands:'grab'})) return
   facts.jarUp=1
   delete facts.jar
   game.emit('pottery',jar)
@@ -535,7 +535,7 @@ function ghost(ops,dt){
   if(!facts.ghost){
     const shoes=facts.shoes??0
     ops.aim(boy,'Dol','Put his shoes on for him','')
-    if(ops.offer('shoe'+shoes,boy,shoes?'And the other one':'Tie his shoe',{time:3,reach:2.3,height:.4,kneel:.2,hands:'fence'})){
+    if(ops.offer('shoe'+shoes,boy,shoes?'And the other one':'Tie his shoe',{time:3,reach:2.3,height:.4,kneel:.2,hands:'tie'})){
       facts.shoes=shoes+1
       game.emit('cloth',boy)
     }
@@ -551,21 +551,24 @@ function ghost(ops,dt){
   if(!lee.path?.length && !lee.still) still(ops,'lee',-3.6,-90.9,{face:mother})
   const filling=facts.filling??0
   ops.aim(mother,'The spring',filling?'Fill the bowl for her':'Go and see what is at the spring','')
-  if(!near(ops,mother,4.6)) return
-  mother.still={x:-8.1,d:-92.6,face:boy}
+  mother.still={x:-8.1,d:-92.6,face:hollow.spring,low:true}
+  mother.holding=filling===1?null:'bowl'
+  if(!near(ops,mother,4.6)) return void(game.held=null)
   // It drips. Four hands get there sooner than two.
   if(!filling && quiet(ops) && ops.once('slow')){
     facts.filling=1
     ops.talk([B('사백서른둘.','Four hundred and thirty-two.'),T('…미안. 물이 늦게 고여서.','…I’m sorry. The water was slow to fill.')])
   }
   if(filling===1){
-    const full=ops.offer('fill',mother,'Hold the bowl under the drip',{time:6.5,reach:2.6,height:.7,kneel:.35,hands:'bear'})
+    const full=ops.offer('fill',mother,'Hold the bowl under the drip',{time:6.5,reach:2.6,height:.7,kneel:.35})
     if(ops.holding==='fill' && !ops.said('whose') && game.queue.length<2) ops.once('whose',[J('누구 주실 물이에요?','Who’s the water for?'),T('애 아버지요. 첫물이라야 돼서.','His father. It has to be the first of the day.'),J('언제 오시는데요?','When was he due back?'),T('재작년에요.','The year before last.')])
+    game.held=full?null:'bowl'
     if(full) facts.filling=2
     return
   }
   if(!play(ops,'four hundred',dt,[()=>quiet(ops),.7,[J('…지금 떠나셔야 돼요.','…You have to leave now.'),T('그릇은 두고 갈게요. 누가 마시겠죠.','I’ll leave the bowl. Somebody will drink it.')]])) return
   facts.mother=1
+  mother.holding=null
   for(const [id,x,d] of [['boymother',-1.2,-89],['dol',-.4,-88]]){
     ops.who(id).still=null
     ops.join(id)
@@ -679,7 +682,8 @@ const carry={
       ops.save()
       return false
     }
-    game.held=facts.lashed?null:'rope'
+    // It stays over his shoulder until there is something to tie.
+    game.held=facts.offDoor && !facts.lashed && !her.path?.length?'rope':null
     if(!facts.birthOpen){
       ops.aim(front(hollow.birthDoor),'Last house','Go in','')
       if(!ops.offer('openBirth',hollow.birthDoor,'Slide the door open',{reach:2.1,height:1.2})) return false
@@ -730,7 +734,7 @@ const carry={
       if(her.path?.length) return false
       her.still=null
       board(ops,-5.3,-79,Math.PI/2,.12,'ground')
-      if(!ops.offer('lash',her,'Tie her in with the rope',{time:2,reach:2.4,height:.6,kneel:.5,hands:'fence'})) return false
+      if(!ops.offer('lash',her,'Tie her in with the rope',{time:2,reach:2.4,height:.6,kneel:.5,hands:'tie'})) return false
       facts.lashed=1
       game.held=null
       game.emit('cloth',her)
