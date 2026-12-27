@@ -64,7 +64,7 @@ export class Household {
   }
   update(dt){
     const {ops,state}=this,{game,clock}=ops
-    if(!this.out) return
+    if(!this.out || this.at==='over') return
     if(this.at==='safe'){
       for(const [i,a] of this.people.entries()) this.settleIn(a,i,dt)
       return
@@ -84,7 +84,7 @@ export class Household {
     }
     if(this.at==='taken') return this.marched(dt)
     const ready=this.people.filter(a=>a.emerge==null)
-    if(!ready.length) return
+    if(!ready.length || state.held) return
     const lead=ready[0]
     // Fear first. They run again as soon as somebody gives them the chance.
     const shot=ready.some(a=>a.duckUntil>clock)

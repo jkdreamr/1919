@@ -196,6 +196,33 @@ function load(kind,material){
   }
   return new T.Mesh(mergeGeometries(parts),material)
 }
+// Two straw bales across the tail, one on the other, roped the way rice is.
+// They sink as they empty, and every hole pours.
+function bales(material){
+  const root=new T.Group(),grain=new T.MeshLambertMaterial({color:0xf4ecd6})
+  const pack=[0,1].map(i=>{
+    const parts=[]
+    const body=new T.CapsuleGeometry(.235,.72,5,14,1).rotateZ(Math.PI/2)
+    parts.push(paint(body,(x,y,z)=>Math.floor((x+2)*34+Math.atan2(z,y)*3)%3?0xc2a469:0xa98a50))
+    for(const x of [-.42,-.21,0,.21,.42]) parts.push(paint(new T.TorusGeometry(.238,.014,5,18).rotateY(Math.PI/2).translate(x,0,0),0x8a6d3c))
+    const mesh=new T.Mesh(mergeGeometries(parts.map(g=>{const n=g.index?g.toNonIndexed():g;for(const k of Object.keys(n.attributes)) if(!['position','normal','color'].includes(k)) n.deleteAttribute(k);return n})),material)
+    mesh.castShadow=mesh.receiveShadow=true
+    mesh.position.set(0,1.05+i*.41,-.84)
+    root.add(mesh)
+    return mesh
+  })
+  const pours=[[-.62,1.02],[.62,1.02],[-.62,1.38],[.62,1.38]].map(([x,y])=>{
+    const g=new T.CylinderGeometry(.012,.034,y,6,1).translate(0,-y/2,0),mesh=new T.Mesh(g,grain)
+    // The cart is drawn facing the other way along its own z.
+    mesh.position.set(x,y,-.84)
+    root.add(mesh)
+    return mesh
+  })
+  const trail=new T.InstancedMesh(new T.IcosahedronGeometry(.03,0).scale(1,.35,1),grain,420)
+  trail.count=0
+  trail.frustumCulled=false
+  return {root,pack,pours,trail,laid:0,last:0}
+}
 
 export class OxArt {
   constructor(scene){
@@ -211,6 +238,7 @@ export class OxArt {
   }
   update(oxcart,field,t,still){
     this.root.visible=!!oxcart && !oxcart.state.away
+    if(this.rice) this.rice.trail.visible=this.root.visible && oxcart.state.load==='rice'
     if(!this.root.visible) return
     const {state}=oxcart
     const {legs,head,tail,root}=this.ox
@@ -229,6 +257,8 @@ export class OxArt {
     }
     head.rotation.set(.3+.05*Math.sin(t*.7)+pace*.05*Math.sin(stride*2)+(state.strain?.22:0),.12*Math.sin(t*.31),0)
     tail.rotation.set(.12,0,.32*Math.sin(t*1.7)*Math.max(0,Math.sin(t*.43)))
+    if(state.load==='rice') this.pour(state,field,t)
+    if(this.rice) this.rice.root.visible=state.load==='rice'
     for(const kind of ['straw','sacks','bundles','all']){
       const wanted=state.load===kind
       if(wanted && !this.loads[kind]){
@@ -238,5 +268,33 @@ export class OxArt {
       }
       if(this.loads[kind]) this.loads[kind].visible=wanted
     }
+  }
+  // The white line it leaves behind is the road's to keep.
+  pour(state,field,t){
+    if(!this.rice){
+      this.rice=bales(this.material)
+      this.cart.root.add(this.rice.root)
+      this.root.parent.add(this.rice.trail)
+    }
+    const {pack,pours,trail}=this.rice,full=(state.rice??100)/100
+    for(const [i,mesh] of pack.entries()){
+      // The upper one empties first.
+      const left=Math.max(.16,Math.min(1,i?full*2-1:full*2))
+      mesh.scale.set(1,.3+.7*left,.8+.2*left)
+      mesh.position.y=i?1.05+.21*(pack[0].scale.y+left)-.02:.83+.23*mesh.scale.y
+      mesh.rotation.z=(1-left)*.09*(i?1:-1)
+    }
+    const leaks=state.leaks??[]
+    for(const [i,mesh] of pours.entries()){
+      mesh.visible=leaks.includes(i)
+      mesh.scale.x=mesh.scale.z=.85+.3*Math.sin(t*31+i*2)
+    }
+    if(!leaks.length || state.rolled-this.rice.last<.07/leaks.length) return
+    this.rice.last=state.rolled
+    const slot=this.rice.laid++%420,i=leaks[slot%leaks.length],s=i%2?-1:1
+    const at={x:state.x-Math.cos(state.yaw)*.62*s-.84*Math.sin(state.yaw)+.09*Math.sin(slot*7.1),d:state.d+Math.sin(state.yaw)*.62*s-.84*Math.cos(state.yaw)+.09*Math.sin(slot*4.3)}
+    trail.setMatrixAt(slot,new T.Matrix4().makeTranslation(at.x,field.ground(at)+.012,-at.d))
+    trail.count=Math.min(420,this.rice.laid)
+    trail.instanceMatrix.needsUpdate=true
   }
 }

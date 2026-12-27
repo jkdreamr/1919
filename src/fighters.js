@@ -6,14 +6,16 @@ import {credence,observe} from './contacts.js'
 import {findCover} from './cover.js'
 import {leadTime} from './npcFire.js'
 import {campBeat} from './acting.js'
+import {inspect} from './dark.js'
 import {routePast} from './attention.js'
-import {bark,fallBack,section,takeTurn,withhold} from './squads.js'
+import {bark,fallBack,gather,section,takeTurn,withhold} from './squads.js'
+import {bandage} from './wounded.js'
 
 const training={
   story:{spread:1.08,bead:.9,steady:.84,lead:.34,cycle:.85,reaction:1,voice:6,flank:.35},
   resistance:{spread:.78,bead:.7,steady:.83,lead:.7,cycle:.63,reaction:.72,voice:10,flank:.65},
   veteran:{spread:.74,bead:1.05,steady:1.05,lead:.95,cycle:1.4,reaction:1.1,voice:13,flank:.9},
-  ally:{spread:.81,bead:1.5,steady:.8,lead:.81,cycle:1,reaction:.9,voice:11,flank:.72}
+  ally:{spread:.76,bead:1.5,steady:.8,lead:.85,cycle:.63,reaction:.9,voice:11,flank:.72}
 }
 
 // A shared movement model with private memory, preferences and timing per actor.
@@ -245,9 +247,16 @@ function regroup(game,a,dt,center){
   const {clock,field,p}=game
   const m=a.mind
   const hostile=a.side<0
+  const calling=hostile && a.hurry
   if(distance(a,center)>3.8){
-    game.walk(a,center,hostile?2.2:3.7,dt)
+    game.walk(a,center,calling||(hostile?2.2:3.7),dt)
     m.step=null
+    return
+  }
+  if(calling){
+    a.duck=Math.min(1,(a.duck||0)+dt*6)
+    turnTo(a,bearing(a,a.tip),dt,4)
+    gather(game,a)
     return
   }
   if(clock>=m.stepAt){
@@ -413,6 +422,7 @@ function carryOut(game,a,dt){
   const near=task.trail?2.4:.7
   const arrived=distance(a,place)<near && (!task.trail || field.visible(a,place,1.4,.8))
   if(arrived || travel(game,a,place,task.goal==='probe'?2.1:2.45,dt)==='blocked'){
+    if(arrived) inspect(game,a)
     task.lookUntil=clock+1+.5*m.roll()
     task.yaw=a.yaw
     m.decideAt=clock
@@ -563,7 +573,8 @@ function seekCover(game,a,threat,dt){
     }
     return false
   }
-  if(clock<(m.coverAt||0) || a.fire>.5 || clock<m.boundAt+boundTime || clock<m.pinUntil) return false
+  // He ran out to the side to get a shot. He takes it before he hides again.
+  if(clock<(m.coverAt||0) || a.fire>.5 || clock<m.boundAt+boundTime+(m.boundAt>(a.shotAt??-9)?1.6:0) || clock<m.pinUntil) return false
   const gap=range(a,threat)
   if(gap<5.5) return false
   const stale=m.stale?.until>clock?m.stale:null
@@ -642,11 +653,66 @@ function attendExchange(game,a,dt){
   return true
 }
 
+// He can hear the others fighting and sees nothing from where he is. Nobody
+// stays behind a rock for that. He works forward to the next one that looks
+// onto the place, no farther from his post than he was told.
+function moveUp(game,a){
+  const {clock}=game
+  const {mind:m}=a,e=m.evidence
+  if(!e || clock-e.t>6 || clock<(m.upAt??0) || m.pressure>.3 || a.hp<50 || game.coverClock===clock || game.encounter?.struck==null) return
+  if(distance(a,a.guardPoint)>1.6 || clock-(a.shotAt??-9)<5) return
+  m.upAt=clock+2.5+3*m.roll()
+  const range=distance(a,e)
+  if(range<15) return
+  const base=a.base??=point(a.guardPoint.x,a.guardPoint.d)
+  game.coverClock=clock
+  const spot=findCover(game,a,{x:e.x,d:e.d,y:1.5},{reach:13,want:Math.max(15,range-8),keep:12,closer:range+2,
+    within:base,inside:a.roam,clear:s=>distance(a,s)>2 && !occupied(game,a,s,e)})
+  if(spot) a.guardPoint=point(spot.x,spot.d)
+}
+
+// The player is shooting at somebody and all a man behind him can see is his
+// back. Step out to where he can see it too, behind something if there is
+// anything, and never across the muzzle.
+function comeAbreast(game,a,dt,e){
+  const {clock,p,field}=game
+  const {mind:m}=a
+  if(m.abreast){
+    const gap=distance(a,m.abreast)
+    if(gap<.3 || clock>m.abreast.until){
+      m.abreastAt=clock+(gap<.3?2.4:1)
+      m.abreast=null
+      return false
+    }
+    m.goal='abreast'
+    leaveCover(m,clock+.4)
+    game.walk(a,m.abreast,3.9,dt)
+    return true
+  }
+  if(clock<(m.abreastAt??0) || m.pressure>.5 || game.coverClock===clock || field.visible(a,e,rifleHeight,1.2)) return false
+  m.abreastAt=clock+.8
+  game.coverClock=clock
+  const yaw=bearing(p,e),side=Math.sign(a.escortSide)
+  const spots=[]
+  for(const out of [2.2,3.6,5.2,7]) for(const hand of [side,-side]) for(const ahead of [0,1.6,-1.6]){
+    const spot=point(p.x+hand*out*Math.cos(yaw)+ahead*Math.sin(yaw),p.d-hand*out*Math.sin(yaw)+ahead*Math.cos(yaw))
+    if(!field.open(spot.x,spot.d,.4) || crowding(game,a,spot)>.6 || !field.visible(spot,e,rifleHeight,1.2)) continue
+    spots.push([distance(a,spot)+.4*out-(firingCover(field,spot,e,1.35)?3:0),spot])
+  }
+  const best=spots.sort((u,v)=>u[0]-v[0])[0]?.[1]
+  if(!best) return false
+  a.waypoint=null
+  m.abreast={...best,until:clock+3.5}
+  return true
+}
+
 // Keep the assignment through loss of contact and while reloading.
 // A move order temporarily overrides escort and sentry duties.
 function holdPost(game,a,dt){
   const {clock}=game
   const {mind:m,target}=a
+  // The wall he is shooting from is his post while there is somebody to shoot at.
+  if(m.cover && target && distance(m.cover,m.post)<2.9) return false
   const gap=distance(a,m.post)
   // Allow space to shoot around an obstruction before returning to
   // the exact mark. Sentries can use cover along their perimeter.
@@ -674,11 +740,14 @@ export function mindOf(a){
 }
 
 // Go to a companion on the ground, once it is quiet enough to kneel there.
-function tend(game,a,dt){
+export function tend(game,a,dt){
   const {clock,p}=game
   const m=a.mind
   if(m.aiding && (!m.aiding.downed || m.aiding.hidden)) m.aiding=null
-  const quiet=!game.fighting || clock-(game.hostileShotAt??-9)>1.6 || game.covering
+  // Nobody has fired at him lately. Waiting for the whole road to go quiet
+  // would mean waiting until the man is dead.
+  const quiet=!game.fighting || game.covering || clock-(game.hostileShotAt??-9)>1.6 ||
+    clock-(m.shotAtAt??-9)>2.5 && m.pressure<.2 && !(a.target && distance(a,a.target)<14)
   if(!m.aiding){
     if(clock<(m.aidAt||0)) return false
     m.aidAt=clock+.7
@@ -709,10 +778,11 @@ function tend(game,a,dt){
   a.duck=(a.duck||0)+(.86-(a.duck||0))*(1-Math.exp(-dt*7))
   turnTo(a,bearing(a,hurt),dt)
   m.aidTime+=dt
-  if(m.aidTime>2.4){
+  hurt.tendedAt=clock
+  if(m.aidTime>3.2){
     m.aiding=null
     m.aidAt=clock+3
-    game.revive(hurt)
+    bandage(hurt)
   }
   return true
 }
@@ -812,17 +882,21 @@ export function maneuver(game,a,dt){
   // Sentries investigate nearby fire within a short radius of their post.
   // Once they see a threat they can use the same cover as a moving patrol.
   const responding=post && hostile && (target || clock<m.alertUntil || clock<m.seenUntil || fresh)
+  if(a.roam && post===a.guardPoint && post && !target) moveUp(game,a)
   if(post && !responding && !(command && m.cover) && holdPost(game,a,dt)){
     m.goal=command?(a.command.target?'flank':a.command.advance?'advance':'hold'):'post'
     return false
   }
   if(!post && a.escortSide){
     const gap=distance(a,p)
-    const leash=m.cover && m.settled && fresh && p.speed<2?9.5:6.4
-    if(gap>leash || m.catchingUp && gap>3.7){
-      const flank=point(p.x+a.escortSide*1.55,p.d-1)
-      const goal=game.field.open(flank.x,flank.d) && game.field.visible(p,flank,.2,.2,.34)?flank:p
-      game.walk(a,goal,4.65+.52*m.bold,dt)
+    const leash=(m.cover && m.settled || m.abreast) && fresh && p.speed<2?9.5:6.4
+    // His place beside the player, by the way they are both walking.
+    const yaw=game.lastDirection??p.yaw
+    const flank=point(p.x+a.escortSide*1.55*Math.cos(yaw)-Math.sin(yaw),p.d-a.escortSide*1.55*Math.sin(yaw)-Math.cos(yaw))
+    const goal=game.field.open(flank.x,flank.d) && game.field.visible(p,flank,.2,.2,.34)?flank:p
+    if(gap>leash || m.catchingUp && gap>3.7 && distance(a,goal)>1.2){
+      game.walk(a,goal,(gap>8?5.5:4.65)+.52*m.bold,dt)
+      m.abreast=null
       m.goal='follow'
       m.catchingUp=true
       m.step=null
@@ -835,6 +909,16 @@ export function maneuver(game,a,dt){
       a.waypoint=null
       m.decideAt=clock
     }
+  }
+  // Somebody running to where he was called doesn't stop to trade shots, unless
+  // they are aimed at him or he has run into the enemy. The last few steps
+  // into the lee of a house are always worth it.
+  if(hostile && a.hurry && (distance(a,m.rally)<9?!(target && distance(a,target)<7):
+      clock-(m.shotAtAt??-9)>3 && !(target && distance(a,target)<26))){
+    regroup(game,a,dt,m.rally)
+    leaveCover(m,clock)
+    m.goal='run'
+    return false
   }
   const retreat=clock<m.retreatUntil
   const threat=e?.kind==='saw' && fresh?e:target??(fresh?e:null)
@@ -851,6 +935,7 @@ export function maneuver(game,a,dt){
     if(m.cover && !fresh) leaveCover(m,clock)
     if(attendExchange(game,a,dt)) return false
     if(retreat) return false
+    if(!hostile && a.escortSide && fresh && comeAbreast(game,a,dt,e)) return false
     if(hostile && fresh) return watch(game,a,dt,e)
     if(hostile && clock<(m.watchUntil||0) && e){
       m.goal='watch'

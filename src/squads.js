@@ -1,6 +1,7 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {inView} from './arrivals.js'
 import {findCover,hidingPlaces} from './cover.js'
+import {douse,takeLantern} from './dark.js'
 
 // What people shout, and what a section does together. Nobody here reads
 // anything a soldier on the ground could not have seen, heard or been told.
@@ -9,11 +10,11 @@ import {findCover,hidingPlaces} from './cover.js'
 // kind into a voice and a subtitle. Left and right are the player's own, so a
 // warning points at the side the danger will come from.
 //   either side  contact cover reload down lost clear
-//   enemy        heard flankLeft flankRight push fallback
-//   ally         ack cannot aid
+//   enemy        heard flankLeft flankRight push fallback light fooled where
+//   ally         ack cannot aid hit (he is the one on the ground)
 const again={contact:7,heard:7,cover:6,reload:5,down:4,lost:9,clear:12,flankLeft:4,flankRight:4,
-  push:7,fallback:12,ack:.5,cannot:1.2,aid:5}
-const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','aid'])
+  push:7,light:9,fooled:3,where:8,fallback:12,ack:.5,cannot:1.2,aid:5,hit:2.5}
+const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','aid','hit'])
 
 export function bark(game,a,kind){
   if(!a?.hp || a.hidden || distance(a,game.p)>48) return false
@@ -60,7 +61,40 @@ export function withhold(game,a){
   const {encounter:e,p,clock}=game
   // Any order is the player's own move.
   if(!e || game.ordered || game.covering || a.command?.until>clock || p.shotAt>=e.at-.6) return false
-  return clock<(e.struck==null?e.at+3.4:e.struck+1.5)
+  return clock<(e.struck==null?e.at+3:e.struck+.7)
+}
+
+// A bell, a whistle, a runner: these men have been told to go to a place and
+// what they will find there. They run, and look around once they arrive.
+export function summon(game,men,spot,{speed=3.9,at=spot}={}){
+  for(const a of men){
+    Object.assign(a,{rally:point(spot.x,spot.d),hurry:speed,tip:point(at.x,at.d),guardPoint:null,held:false,waypoint:null})
+    if(a.mind) a.mind.rally=a.rally
+  }
+}
+
+// Down behind the last wall until everybody is up. Then all of them go at
+// once, each for a wall of his own that looks onto the place.
+export function gather(game,a){
+  const {clock}=game
+  const {members}=a.mind.unit
+  a.mind.gatherAt??=clock
+  const ready=members.filter(b=>b.hp>0 && !b.fled && b.mind?.gatherAt)
+  if(clock-a.mind.gatherAt<4 && members.some(b=>b.hp>0 && !b.fled && b.hurry && !ready.includes(b))) return
+  const taken=[]
+  for(const b of ready){
+    const range=distance(b,b.tip)
+    // They know where to look.
+    Object.assign(b.mind,{gatherAt:null,watchUntil:clock+14,sound:b.tip,alertUntil:clock+7,
+      evidence:{kind:'told',x:b.tip.x,d:b.tip.d,t:clock,confidence:.85}})
+    b.hurry=0
+    const cover=range>12 && findCover(game,b,b.tip,{reach:18,closer:range-1,want:clamp(range-9,10,16),keep:7.5,looks:18,
+      clear:s=>!taken.some(other=>distance(other,s)<1.7)})
+    if(!cover) continue
+    taken.push(cover)
+    order(b,{goal:'push',x:cover.x,d:cover.d,cover,until:clock+7})
+  }
+  if(taken.length) bark(game,ready[0],'push')
 }
 
 // Men who arrive together belong together. A mission can name a section with
@@ -79,7 +113,7 @@ function enlist(game,a){
   return unit
 }
 
-const standing=a=>a.hp>0 && !a.fled && !a.downed && a.mind
+const standing=a=>a.hp>0 && !a.fled && !a.downed && !a.spent && a.mind
 // He has the enemy in his eyes now, not just in his head.
 const sees=(a,clock)=>a.target && clock-(a.mind.track?.t??-9)<.9
 export const officer=a=>a.mind?.rank==='officer'
@@ -126,6 +160,7 @@ function sweep(game,unit,left,e,goal){
     a.mind.order=null
     a.mind.watchUntil=clock+14
   }
+  if(pair.length) takeLantern(game,pair)
   unit.hunters=pair
   return pair.length>0
 }
@@ -186,13 +221,21 @@ function attack(game,unit,left){
   }
 }
 
+// A third of them left, or half of them when the others all went down in a
+// few seconds. Men on either side will only stand so much of that.
+export function hadEnough(unit,left,clock){
+  unit.falls=(unit.falls??[]).filter(t=>clock-t<14)
+  for(let i=left;i<(unit.left??left);i++) unit.falls.push(clock)
+  unit.left=left
+  return unit.size>=3 && left>0 && left<=unit.size*(unit.falls.length>=unit.size*.4?.5:1/3)
+}
+
 function think(game,unit){
   const {clock}=game
   unit.thinkAt=clock+.3
   const left=unit.members.filter(standing)
   if(!left.length || unit.broken) return
-  // A third of the section left and nobody to rally it. They have had enough.
-  if(unit.size>=3 && left.length<=unit.size/3 && !game.steadfast &&
+  if(hadEnough(unit,left.length,clock) && !game.steadfast &&
       (left.length===1 || !left.some(officer))) return breakOff(game,unit,left)
   const pace=nerves(game)
   let seer,seen,noise
@@ -207,7 +250,8 @@ function think(game,unit){
     if(unit.phase!=='fight'){
       unit.flankAt=clock+pace.flank*.6
       unit.pushAt=clock+pace.push*.75
-      for(const a of left) if(a.mind.order && a.mind.order.goal!=='flank') a.mind.order=null
+      douse(left)
+      for(const a of left) if(a.mind.order?.places) a.mind.order=null
     }
     unit.phase='fight'
     unit.seenAt=unit.checkedAt=clock
@@ -234,8 +278,13 @@ function think(game,unit){
     if(sweep(game,unit,left,noise,'probe')) unit.phase='search'
     return
   }
-  if(unit.phase==='search' && !unit.hunters.some(a=>standing(a) && a.mind.order)){
+  if(unit.phase==='search' && unit.hunters.some(a=>standing(a) && a.mind.order)){
+    if(clock-unit.checkedAt>5) bark(game,unit.hunters.find(a=>standing(a) && a.mind.order),'where')
+    return
+  }
+  if(unit.phase==='search'){
     unit.phase='duty'
+    douse(left)
     bark(game,left[0],'clear')
     for(const a of left) Object.assign(a.mind,{evidence:null,cover:null,settled:false,up:false,watchUntil:0})
   }

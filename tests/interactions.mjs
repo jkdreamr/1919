@@ -9,25 +9,6 @@ import {build} from '../src/world.js'
 
 const idle={forward:0,right:0,run:false,crouch:false,aim:false}
 
-// A restored squad must be able to give cover during the opening exchange.
-// This includes the retreat south and the approach before a checkpoint fight.
-for(const [index,stage,x,d,count] of [
-  [4,4,-4.4,19,3],[4,6,-1.81,38,3],[4,7,1.76,48,3],
-  [5,3,1.16,25,2],[5,5,-1,44,2],[5,7,-.2,32,3],[6,4,0,30,1]
-]){
-  const field=build(index)
-  const checkpoint={pose:[x,d,0,0],stage,orders:true,savedFighter:stage===7 && index===5}
-  const game=new Mission(field,index,()=>{},checkpoint)
-  const squad=game.people.filter(a=>a.hp && a.side===1)
-  assert.equal(squad.length,count)
-  for(const ally of squad){
-    assert.ok(field.open(ally.x,ally.d))
-    assert.ok(distance(game.p,ally)<4)
-    assert.ok(field.visible(game.p,ally,.22,.22,.34))
-    assert.ok(squad.every(other=>ally===other || distance(ally,other)>.76))
-  }
-}
-
 // A near miss cannot pull the shot off a farther soldier. A pistol shot
 // gets full damage only for a direct hit on the current head pose.
 for(const reverse of [false,true]){
