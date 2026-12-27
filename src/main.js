@@ -62,6 +62,8 @@ try{
 let game,mode='home',time=0,elapsed=0,pausedFrom,hit=0
 let nextPage=null,press=false,aim=false
 let advancing
+// Once somebody has turned a few lines himself, the reminder goes away.
+let turned=read('turned')||0
 const keys=new Set()
 function settings(){
   if(game) game.difficulty=options.difficulty
@@ -110,7 +112,7 @@ function home(){
   sound.combat(false)
   sound.stopLine()
   game=null
-  const saved=checkpoint?.opening?{part:checkpoint.part==='rest'?'Chapter V':'Spring 1920',name:raid.name}:checkpoint && chapters[checkpoint.index]
+  const saved=checkpoint?.opening?{part:checkpoint.part==='rest'?'Chapter VI':'Spring 1920',name:raid.name}:checkpoint && chapters[checkpoint.index]
   const resume=saved?btn('Continue<small>'+saved.part+' · '+saved.name+'</small>','continue'):''
   const petals=Array.from({length:13},(_,i)=>
     '<i style="--x:'+(42+i*23%63)+'vw;--duration:'+(13+i%7)+'s;--delay:-'+(i*3.7)+'s"></i>'
@@ -690,7 +692,7 @@ function interlude(part,carry){
   sound.stopLine()
   const c=titleOf(part)
   sound.combat(false)
-  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[],9:[]}
+  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[],9:[],10:[]}
   const reading=references[part].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
   // The page he has just written, beside the one about to begin.
   const done=order.indexOf(part)-1
@@ -1103,7 +1105,7 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
   }
   const contact=game.company?.offer
   if(!action && contact) action=(contact.hold?'Hold E':'E')+'  ·  '+contact.label
-  $('advance').hidden=!!game.front || game.fighting || !!game.lesson || !!game.choosing ||
+  $('advance').hidden=turned>3 || !!game.front || game.fighting || !!game.lesson || !!game.choosing ||
     !(game.queue.length || game.complete && game.wait>0)
   const recipient=game.recipient
   if(recipient) action='E  ·  Give the '+recipient.name+' a copy'
@@ -1244,6 +1246,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyE' && !game.front) game.interact()
   if(e.code==='KeyF' && !game.front && (game.queue.length || game.complete && game.wait>0)){
     advancing={step:game.objective,time:0}
+    if(game.queue.length && turned<4) store('turned',++turned)
     game.skip()
   }
   if(e.code==='KeyQ'||e.code==='Digit1'&&game.kind==='short'||e.code==='Digit2'&&game.kind==='long') game.switch()

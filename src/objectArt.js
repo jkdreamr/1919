@@ -911,7 +911,7 @@ export function objectArt(scene,art,field,quality){
     for(const thing of field.things.values()){
       // Gates with a look of their own are drawn by propArt.js.
       // The mountain chapter draws its own works in mountainStage.js.
-      if(thing.kind==='gate' && thing.look || thing.staged) continue
+      if(thing.kind==='gate' && thing.look || thing.look==='stall' || thing.staged) continue
       const entry=entries.get(thing.id)??create(thing)
       const {rig,group}=entry
       group.visible=!thing.cleared && (!p || distance(p,thing)<[57,94,120,150][quality]*entry.far)

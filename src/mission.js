@@ -1320,6 +1320,8 @@ export class Mission extends Chapter {
     if(this.panic!==undefined && this.panic<12) {
       const n=Math.floor(this.panic*1.7)
       this.panic+=dt
+      // Nobody runs with his arms still in the air.
+      for(const a of this.people) if(a.wave) a.wave=Math.max(0,a.wave-dt*5)
       if(n!==Math.floor(this.panic*1.7)){
         const a=this.tags['guard'+n%5]
         a.fire=1

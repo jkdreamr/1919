@@ -3,12 +3,12 @@ import {raid} from './raid.js'
 
 // The order the story is told in. It opens on the road in the spring of 1920,
 // goes back a year, and comes round to the same crossroads in time.
-export const order=['road',0,1,2,3,9,4,'raid',11,7,5,6,8]
+export const order=['road',0,1,2,3,9,4,'raid',11,7,10,5,6,8]
 export const after=part=>order[order.indexOf(part)+1]
 // The evening and the night after the raid belong to the same chapter and
 // have no cards.
 export const titles=order.slice(1).filter(part=>part!==7 && part!==11).map(part=>part==='raid'?
-  {level:'raid',part:'Chapter V',name:raid.name,date:'Spring 1920  ·  Manchuria',scene:'rear',
+  {level:'raid',part:'Chapter VI',name:raid.name,date:'Spring 1920  ·  Manchuria',scene:'rear',
     context:raid.context}:
   {level:part,part:chapters[part].part,name:chapters[part].name,date:chapters[part].date,scene:null,context:chapters[part].context})
 export const mapOf=index=>chapters[index].map??index

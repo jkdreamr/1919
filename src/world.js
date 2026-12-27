@@ -4,12 +4,14 @@ import {cellFront} from './cellBlock.js'
 import {place} from './objects.js'
 import {supplyCases,tentSupplies,kettleRig,hearth,passBridge} from './camp.js'
 import {mountains} from './mountains.js'
+import {marketTown} from './marketTown.js'
 import {riverland} from './riverland.js'
 import {bivouac} from './bivouac.js'
 import {mountainArt} from './mountainArt.js'
 import {multitude} from './multitude.js'
 import {prisonDoors,prisonYard,yardLamps} from './prisonYard.js'
 import {familyYard,declarations} from './keepsakes.js'
+import {springHollow} from './hollowPlace.js'
 import {settlement} from './settlement.js'
 import {homecoming} from './homecoming.js'
 import {places} from './places.js'
@@ -55,6 +57,7 @@ export function build(index, art, barricades=false) {
   if(index===6 && barricades==='settlement') return settlement(art)
   if(index===4 && barricades==='river') return riverland(art)
   if(index===4 && barricades==='bivouac') return bivouac(art)
+  if(index===4 && barricades==='town') return marketTown(art)
   if(index===0 && barricades==='liberation') return homecoming(build(0,art),art)
   const prison=index===2, home=index===0||index===3, street=index===1
   const burnt=index===3||index===6, forest=index===4||index===5
@@ -772,7 +775,10 @@ export function build(index, art, barricades=false) {
     prisonDoors(field)
     return field
   }
-  countryside(field,art,index)
+  const village=index===4 && barricades==='hollow'
+  // Spring Hollow lies where the map would have put another farm.
+  countryside(field,art,index,village?(i,j)=>!i && j===-2:undefined)
+  if(village) springHollow(field,art)
   // The road continues past both ends of the story lane to the adjoining districts.
   if(!forest){
     for(const s of [-1,1]){
