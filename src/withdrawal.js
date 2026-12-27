@@ -664,10 +664,12 @@ export class Mountains extends Chapter {
   get waiting(){return !!(this.now.waiting??this.phase.waiting)}
   lieLow(a,dt){
     const {p}=this,post=a.guardPoint
-    const gap=distance(a,post||p)
-    if(post?gap>.6:gap>(a.near??2.6)){
-      const side=a.escortSide||1
-      const goal=post||point(p.x+side*1.3*Math.cos(p.yaw)-1.2*Math.sin(p.yaw),p.d-side*1.3*Math.sin(p.yaw)-1.2*Math.cos(p.yaw))
+    const side=a.escortSide||1,place=(right,ahead)=>point(p.x+side*right*Math.cos(p.yaw)+ahead*Math.sin(p.yaw),p.d-side*right*Math.sin(p.yaw)+ahead*Math.cos(p.yaw))
+    // Whoever has something to say comes up to where he can be seen.
+    const front=!post && a===this.tags.lee && this.queue[0]?.startsWith('Dong-wook') && place(1.1,1.4)
+    const gap=distance(a,front||post||p)
+    if(front?gap>.7:post?gap>.6:gap>(a.near??2.6)){
+      const goal=front||post||place(1.3,-1.2)
       this.walk(a,!post && !this.field.open(goal.x,goal.d)?p:goal,post?2.6:clamp(1.8+gap*.55,2,5.2),dt)
       a.duck=Math.max(0,(a.duck||0)-dt*3)
     }else{
@@ -720,7 +722,7 @@ export class Mountains extends Chapter {
     }
     this.carryAlong(dt)
     this.shoulders(dt)
-    if(this.pair) this.besideOf(this.pair,this.p,1.05,.05,dt)
+    if(this.pair) this.besideOf(this.pair,this.p,.8,.95,dt)
     this.errands(dt)
     noticing(this,dt)
     this.fallOfShot()

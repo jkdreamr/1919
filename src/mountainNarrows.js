@@ -4,15 +4,15 @@ import {lengthOf,progress} from './march.js'
 import {elders} from './mountainHollow.js'
 import {ropes} from './mountainPlaces.js'
 import {writeName} from './rosterNames.js'
-import {muster,newlyLost,standing} from './riflemen.js'
+import {muster,newlyLost} from './riflemen.js'
 
 // The draw north of Spring Hollow. Two jobs before light, then a wait that is
 // over when an old woman has walked up a hill, not when the road is empty.
 // Nobody has to fire. Two ropes pulled at the right moment will do it.
 const jobs={
-  pine:{at:point(-6.2,112.8),title:'Cut the pine nearly through',by:'haeSu',spot:[-7.6,113.8],talk:'mill',label:'Cut the pine, for the first rope'},
-  logs:{at:point(3.4,123.4),title:'Stack the logs above the lane',by:'lee',spot:[1.6,123.6],talk:'morning',label:'Stack the logs, for the second rope'},
-  bank:{at:point(9.6,127.6),title:'Bank up earth in front of Hae-su',by:'lee',spot:[11.6,127.2],talk:'twigs',label:'Bank up earth where Hae-su lies'}
+  pine:{at:point(-6.2,112.8),title:'Cut the pine nearly through',by:'haeSu',label:'Cut the pine, for the first rope'},
+  logs:{at:point(3.4,123.4),title:'Stack the logs above the lane',by:'lee',label:'Stack the logs, for the second rope'},
+  bank:{at:point(9.6,127.6),title:'Bank up earth in front of Hae-su',by:'lee',label:'Bank up earth where Hae-su lies'}
 }
 const slope=[[-4.6,134.4],[-7,138],[-12,145],[-17,150],[-22,157]]
 const climb=lengthOf(slope)
@@ -57,16 +57,16 @@ export const narrowsPhases=[
     left(g){return Object.keys(jobs).filter(job=>!g.log.jobs.includes(job))},
     describe(g){
       const {step}=g.now
-      if(step==='meet') return g.mark(g.tags.mentor,'')
-      if(step==='ready') return g.mark(firstOf(g.log.jobs).pegs,g.log.jobs.includes('pine')?'Take the rope on the west knoll':'Take the rope on the east knoll','You will hear them before you see them')
+      if(step==='meet') return g.mark(g.now.did.includes('before')?g.tags.mentor:g.tags.grandmother,'')
+      if(step==='ready') return g.mark(firstOf(g.log.jobs).pegs,g.log.jobs.includes('pine')?'Take the rope on the west knoll':'Take the rope on the east knoll','Wait there for the soldiers')
       const next=this.left(g).map(job=>jobs[job]).sort((a,b)=>distance(a.at,g.p)-distance(b.at,g.p))[0]
-      g.mark(next.at,'Give Grandmother time to get up that hill',g.log.jobs.length?'One more job before light':'Two jobs before light. There are three to choose from')
+      g.mark(next.at,'Get the pass ready before the soldiers come',g.log.jobs.length?'One more job before light':'Do two of the three jobs')
     },
     ways(g){
       if(g.now.step==='work') return this.left(g).map(job=>({...jobs[job].at,y:.8,label:jobs[job].label}))
     },
     action(g){
-      if(g.now.step==='ready' && !g.queue.length && g.at(firstOf(g.log.jobs).pegs,2.6)) return {title:'Wind the rope round your hand',ropes:true}
+      if(g.now.step==='ready' && !g.queue.length && g.now.did.includes('rope') && g.at(firstOf(g.log.jobs).pegs,2.6)) return {title:'Wind the rope round your hand',ropes:true}
       if(g.now.step!=='work') return
       const job=this.left(g).find(job=>g.at(jobs[job].at,2.5))
       if(job) return {title:jobs[job].title,time:6,job}
@@ -74,10 +74,15 @@ export const narrowsPhases=[
     // The other pair of hands comes over, and the talk goes on over the work.
     working(g,part,{job}){
       if(!job) return
-      const {by,spot,talk}=jobs[job]
+      const {by,at}=jobs[job],{p}=g
       g.now.job={name:job,part,by}
-      if(g.once('go'+job)) g.post(by,...spot,{speed:4,guardPoint:null})
-      if(part>.12 && g.once(talk)) g.talk(talk)
+      if(g.once('go'+job)){
+        // Across the work from him, where they can see each other.
+        const k=1.7/Math.max(.5,distance(at,p))
+        g.post(by,at.x+(at.x-p.x)*k,at.d+(at.d-p.d)*k,{speed:4,guardPoint:null})
+      }
+      // The first time the two of them work side by side.
+      if(by==='lee' && (part>.6 || !g.tags.lee.dest) && g.once('morning')) g.talk('morning')
     },
     use(g,{job,ropes}){
       if(ropes) return g.next()
@@ -86,19 +91,26 @@ export const narrowsPhases=[
       g.now.job=null
       g.now.light=g.log.jobs.length>1?'dawn':'predawn'
       if(g.log.jobs.length<2) return g.checkpoint()
+      // He shows him the rope, so he stands beside it.
+      const {pegs}=firstOf(g.log.jobs)
+      g.post('mentor',pegs.x+1.7*Math.sign(pegs.x),pegs.d+1)
       g.step('ready')
       g.checkpoint()
     },
     update(g){
       const {now}=g
       if(now.step==='meet'){
-        if(g.once('reunion')) g.talk('reunion')
+        if(g.once('reunion')){
+          g.post('dol',-3.7,131.8,{speed:3.6})
+          g.post('manSu',-1.2,132.6,{speed:2.6})
+          g.talk('reunion','upHill')
+        }
         if(g.queue.length) return
-        // He says it to their backs.
-        if(g.once('before')) g.talk('before')
+        if(g.once('before')) return g.talk('until','before')
+        g.post('grandmother',-4.6,134.6,{speed:1.2})
+        g.post('dol',-5.6,135.4,{speed:1.6})
         g.step('work')
-      }else if(now.step==='work' && !g.queue.length && standing(g).some(a=>distance(a,g.tags.mentor)<16) && g.once('hill')) g.talk('hill')
-      else if(now.step==='ready' && !g.queue.length && g.once('rope')) g.talk('rope','until')
+      }else if(now.step==='ready' && !g.queue.length && g.at(firstOf(g.log.jobs).pegs,4) && g.once('rope')) g.talk('rope')
     }
   },
   {
@@ -121,7 +133,6 @@ export const narrowsPhases=[
       g.post('sunDal',-1.6,134.6)
       for(const [i,a] of muster(g,line).entries()) g.post(a.tag,...line[i])
       const back=carrier(g)
-      if(back==='manSu') g.talk('ox')
       if(back) g.bear(back,'grandmother')
       Object.assign(now,{waiting:true,climb:0,round:0,ropes:ropes.map(rope=>rope.id).filter(id=>log.jobs.includes(id))})
       for(const [i,tag] of [back,'dol','deokJae'].entries()) if(tags[tag] && (tag!==back || !i))
@@ -133,14 +144,16 @@ export const narrowsPhases=[
       const men=g.soldiers(Array.from({length:count},(_,i)=>at(i)),i=>({calm:true,speed:1.8,unit:i<4?'first':i<8?'second':'rear',
         ...i===4&&{tag:'officer',training:'officer'},path:[...upTheLane,stand(i)],exit:point(0,60),rally:point(0,125)}))
       tags.officer=men[4]
+      // The one who walked away in the night went out of sight.
+      if(tags.taesik?.hidden) g.remove(tags.taesik)
       const pen=g.person('taesik','man',men[4].x+1.4,men[4].d-.6,0,{seed:58,activity:'interpreter'})
-      Object.assign(pen,{path:[...upTheLane,[-1.2,97.8]],speed:1.55})
+      Object.assign(pen,{path:[...upTheLane,[-1.2,97.8]],speed:1.55,leaves:false,pause:0})
       g.step('wait')
     },
     describe(g){
       const {step,climb:part,pinned,ropes:left}=g.now
       const far=part>.8?'She’s nearly at the top':part>.45?'She’s halfway up':'She has the whole hill still to climb'
-      if(step==='wait') return g.mark(ropeOf(left[0]).pegs,'Keep still. Let them come','If you fire, it’s a battle')
+      if(step==='wait') return g.mark(ropeOf(left[0]).pegs,'Keep still. Let them come','Nobody has to fire. If you do, they’ll fire back')
       if(step==='call') return g.mark(point(-1.2,97.8),'Keep still. Nobody answers him',far)
       if(step==='advance'){
         const rope=ropeOf(left[0])
@@ -236,22 +249,20 @@ export const narrowsPhases=[
       // Up the hill behind them, at an old woman's pace.
       const lead=tags[tags.grandmother.borne]??tags.grandmother
       if(now.step!=='pull') now.climb=Math.max(now.climb,progress(slope,lead,now.climb*climb).at/climb)
-      if(now.climb>.22 && now.step==='hold' && !g.queue.length && g.once('rests')) g.talk('rests')
       if(now.climb>.76 && now.step==='hold' && !g.queue.length && g.once('nearly')) g.talk('nearly')
       if(now.climb>.5 && !g.queue.length && ['hold','back'].includes(now.step) && g.once('halfway')) g.talk('halfway')
       if(now.step==='wait'){
         now.shots??=g.shots
-        if(!g.queue.length && Math.max(...enemies.map(a=>a.d))>86 && g.once('still')) g.talk('still')
         if([...g.unit('first'),...g.unit('second')].every(a=>!a.path?.length) && !g.queue.length){
           g.step('call')
-          const {sign,scuffed,joke}=g.log
-          g.talk(!sign || scuffed?'callNobody':sign==='jun'?'callJun':'callLee',joke==='cats'?'callCats':joke?'callHeadache':'callAgain','callA')
+          const {sign,scuffed}=g.log
+          g.talk(!sign || scuffed?'callNobody':sign==='jun'?'callJun':'callLee','callA')
         }
       }else if(now.step==='call'){
         if(g.queue.length) now.quietAt=clock
         else if(clock-(now.quietAt??clock)>2.6){
           now.quietAt=clock
-          const next=['callB',...g.deeds.has('billsDown')?[]:['callBills'],'callC'].find(key=>!now.did.includes(key))
+          const next=['callB','callC'].find(key=>!now.did.includes(key))
           if(next && g.once(next)) g.talk(next)
           else this.forward(g)
         }
@@ -262,11 +273,10 @@ export const narrowsPhases=[
       }else if(now.step==='back'){
         // The officer wants a number, and there is one man who can give it.
         if(now.round>1 && g.since>5 && !g.queue.length && g.once('noRope')) g.talk('noRope')
-        if(now.round>1 && g.since>11 && !g.queue.length && g.once('howMany')) g.talk('howMany',g.log.joke==='cats'?'manyCats':'oldTrees')
+        if(now.round>1 && g.since>11 && !g.queue.length && g.once('howMany')) g.talk('howMany')
         // Their officer talks for as long as it takes to crawl over a lane.
         const rope=ropeOf(now.ropes[0]),ready=!rope || g.at(rope.pegs,2.8)
         if(rope && !ready && g.since>1.5 && !g.queue.length && g.once('cross')) g.talk('cross')
-        if(rope && ready && now.round && !g.queue.length && tags.haeSu?.hp && rope.id==='logs' && g.once('puffing')) g.talk('puffing')
         // Once he has asked his question, nobody sits and waits for the last few steps of it.
         if(now.climb>.94 || now.climb>.78 && now.did.includes('howMany') && !g.queue.length) this.pull(g)
         else if(now.round<2 && g.since>(ready?9:27) && this.coming(g).every(a=>!a.path?.length)) this.forward(g)
@@ -381,9 +391,9 @@ export const narrowsPhases=[
     },
     describe(g){
       const {step}=g.now
-      if(step==='choose') g.mark(g.tags.giTae,'Bandage Gi-tae’s leg or Sun-dal’s arm','There’s only one roll left')
+      if(step==='choose') g.mark(g.tags.giTae,'Bandage Gi-tae’s leg or Sun-dal’s arm','There is only one bandage left')
       else if(step==='eyes') g.mark(g.tags.chilBok,'Cover Chil-bok’s eyes')
-      else g.mark(g.tags.mentor,step==='book'?this.home(g)?'Put Hae-su in the book':'Write down who isn’t here':'')
+      else g.mark(g.tags.mentor,step==='book'?this.home(g)?'Write Hae-su’s name in the book':'Write down Hae-su’s name':'')
     },
     home:g=>!!g.tags.haeSu?.hp,
     ways(g){
@@ -425,7 +435,7 @@ export const narrowsPhases=[
       for(const tag of ['giTae','chilBok','sunDal']) if(tags[tag] && !tags[tag].dest) tags[tag].seated=true
       if(g.queue.length) return
       if(now.step==='count'){
-        if(g.age<1.4) return
+        if(g.age<2.2) return
         if(g.once('short')){
           const riflemen=newlyLost(g).length>0
           return g.talk(this.home(g)?riflemen?'countThem':'allHere':'short',...riflemen?['riflemen']:[])
@@ -437,7 +447,10 @@ export const narrowsPhases=[
       }else if(now.step==='call'){
         if(g.once('yourHand')) return g.talk(this.home(g)?'notYet':'yourHand')
         g.step('book')
-      }else if(now.step==='taught') g.next()
+      }else if(now.step==='taught'){
+        if(g.once('onward')) return g.talk('onward')
+        g.next()
+      }
     }
   }
 ]

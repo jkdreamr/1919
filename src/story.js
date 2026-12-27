@@ -186,10 +186,10 @@ export const chapters=[
   },
   {
     name:'The Mountains Remember',part:'Chapter VIII',date:'October 1920  ·  Manchuria',
-    stakes:'Spring Hollow gave the company four padded coats and a jar of soy sauce. Somebody wrote that down, and Japanese soldiers are coming with the list.',
+    stakes:'The Japanese army is burning every village that fed the independence fighters. Spring Hollow, which gave the company coats and food, is next on the list. Get its people over the mountains before the soldiers come.',
     context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. Japanese troops then burned villages they accused of feeding them. Spring Hollow, its people and this withdrawal are fictional composites.',
     scenes,
-    start:[0,1,0,0],intro:['Dong-wook|올해 첫비 맞던 날 생각나?|Remember the first rain this year?','Jun-seo|네 신발이 떠내려갔지.|Your shoes floated away.'],
+    start:[0,1,0,0],intro:['Seong-ho|왜놈들이 우리한테 밥 준 마을마다 불을 놓고 있다.|The soldiers are burning every village that fed us.','Seong-ho|다음은 샘골이다. 놈들보다 먼저 가야 해.|Spring Hollow is next. We have to get there first.'],
     steps:[
       go('Reach the forward company',-.6,6,['Seong-ho|다들 왔나? 동욱아!|Is everyone here? Dong-wook!'],'dispatch'),
       fight('Keep the pass open',21,[6,7,8],['Dong-wook|저쪽에서 손 흔든다! 우리 사람들이야.|They’re waving at us! They’re ours.']),
@@ -212,24 +212,25 @@ export const chapters=[
   {
     ground:'settlement',
     name:'The Forgotten',part:'Final chapter',date:'Late 1920  ·  Gando',
-    stakes:'Japanese troops hunting the independence army are burning Korean villages. Get the families out.',
+    stakes:'Dong-wook is dead. The people of Spring Hollow are safe across the river. But the next village on the soldiers’ list is Willow Hollow, which fed the company all winter. Bring everyone who is still there to the river.',
     context:'During the Gando massacre Japanese forces killed Korean civilians and destroyed homes and schools in Manchuria.',
     start:[0,-27,0,0],
     intro:[],
     steps:[
       live('See who is still in the village','descend'),
       live('Find whoever is left at Man-su’s house','listen'),
-      live('Get the Yuns out of the house','dishes'),
+      live('Get old Mrs Yun to leave her house','dishes'),
       live('Hide them under the grain store','boots'),
       live('Hear what Tae-sik wants','notebook'),
-      live('Get them out of the school','school'),
+      live('Get the children out of the school','school'),
       live('Take them to the river','late'),
       live('Get every family over the river','ford'),
       live('Count them again','count'),
-      live('Go back for them','back'),
+      live('Go back for Seong-ho and the girl','back'),
       live('Get her out from under the roof','roof'),
       live('Get her to the river','run'),
-      live('Carry her to the fire','hearth')
+      live('Carry her to the fire','hearth'),
+      live('Wake all the children','wake')
     ]
   },
   // The night after the raid, on the same ground. It has no card of its own.

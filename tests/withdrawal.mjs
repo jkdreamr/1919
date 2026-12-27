@@ -47,8 +47,8 @@ for(const options of only?[runs[only]]:runs){
 
   // And people remember it, up to the end of the chapter.
   // Whoever fires first or runs past never hears the officer ask.
-  assert.ok(!said(me.bills?'Headaches, sir':'Cats, sir'),label)
-  for(const answer of ['Cats, sir','Headaches, sir']) if(said(answer)) answers.add(answer)
+  assert.ok(!said(me.bills?'medicine, sir':'two days ago, sir'),label)
+  for(const answer of ['two days ago, sir','medicine, sir']) if(said(answer)) answers.add(answer)
   assert.equal(said('fourteen jeon'),!!options.deeds,label)
   assert.equal(said('left out the onion'),!!options.deeds,label)
   if(me.scuff) assert.ok(!said('I saw your sign'),label)
@@ -59,8 +59,8 @@ for(const options of only?[runs[only]]:runs){
 // Whoever is quick has found her before the officer comes up the lane. One who
 // waits for him hears what became of the handbills left on the walls.
 for(const bills of [true,false]) playMountains({seed:1,mode:'first',bills,from:'hamlet',until:g=>g.phase.id==='dig',watch(g){
-  for(const answer of ['Cats, sir','Headaches, sir']) if(g.queue[0]?.includes(answer)){
-    assert.equal(answer==='Cats, sir',bills)
+  for(const answer of ['two days ago, sir','medicine, sir']) if(g.queue[0]?.includes(answer)){
+    assert.equal(answer==='two days ago, sir',bills)
     answers.add(answer)
   }
 }})

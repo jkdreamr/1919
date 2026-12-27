@@ -1,5 +1,5 @@
 import {meets} from './contacts.js'
-import {distance,point} from './field.js'
+import {bearing,distance,point} from './field.js'
 import {march} from './march.js'
 import {elders,villagers} from './mountainHollow.js'
 import {muster,standing} from './riflemen.js'
@@ -97,9 +97,10 @@ export const crossingPhases=[
       for(const i of waiting.keys()) Object.assign(g.tags['v'+i],{seated:i%2>0,activity:'bundle'})
       // Whoever wasn't bandaged leans on somebody all the way.
       if(tags.manSu) g.bear('manSu','grandmother')
-      march(g,crest,{lookout:[7.4,-.6],mentor:[3,.9],lee:[-1.8,1.2],grandmother:[-3.4,-.6],...tags.manSu&&{manSu:[-3.4,-.6]},dol:[-4.8,.7],
-        ...!lamed(g)&&{giTae:[-6.4,-.5]},sunDal:[-7.8,.6],chilBok:[-9.2,-.3],...tags.haeSu?.hp&&{haeSu:[-10.6,.5]},...tags.deokJae&&{deokJae:[-8.8,.6]},...tags.namIl&&{namIl:[9.4,.6]},
-        rifle0:[9.4,-.6],rifle1:[-12,.5],rifle2:[-13.4,-.4]})
+      // Those who have something to say on the way go ahead of him.
+      march(g,crest,{lookout:[8.6,-.6],mentor:[6.8,.8],lee:[2.4,1],grandmother:[4.6,-.7],...tags.manSu&&{manSu:[4.6,-.7]},dol:[-3.2,.7],
+        ...!lamed(g)&&{giTae:[-6.4,-.5]},sunDal:[-7.8,.6],chilBok:[-9.2,-.3],...tags.haeSu?.hp&&{haeSu:[-10.6,.5]},...tags.deokJae&&{deokJae:[-8.8,.6]},...tags.namIl&&{namIl:[11,.6]},
+        rifle0:[10.4,-.6],rifle1:[-12,.5],rifle2:[-13.4,-.4]})
       const at=[[21.4,107],[22.8,107.4]]
       g.soldiers(Array.from({length:12},(_,i)=>[at[i%2][0],at[i%2][1]-Math.floor(i/2)*1.7]),i=>({calm:true,held:true,speed:1.36,unit:i<6?'road':'tail',
         waitFor:true,waits:true,path:halt(i),exit:point(20,120)}))
@@ -109,10 +110,10 @@ export const crossingPhases=[
     describe(g){
       const {step}=g.now
       if(step==='lift') return g.mark(g.tags.giTae,'Give Gi-tae your shoulder','He can’t put weight on that leg')
-      if(step==='count') return g.mark(point(-23,169.4),'See who is on the valley road')
-      if(step==='letter') return g.mark(g.tags.namIl,'Nam-il wants you to hold something','He won’t say what it is')
+      if(step==='count') return g.mark(point(-23,169.4),'Count the soldiers on the valley road')
+      if(step==='letter') return g.mark(g.tags.namIl,'Take Nam-il’s letter','')
       if(step==='hide') return g.mark(g.now.nook,'Get off the path and keep still',g.wary>.3?'Lower. Don’t move':'They’re coming along the crest')
-      if(step==='climb') return g.markPath('Get the wounded along the ridge','',14,20.6)
+      if(step==='climb') return g.markPath('Catch up with the villagers from Spring Hollow','',14,20.6)
       g.markPath('Reach the bridge before the soldiers do','',18)
     },
     action(g){
@@ -162,7 +163,7 @@ export const crossingPhases=[
     update(g){
       const {now,p,tags}=g
       if(now.step==='climb'){
-        g.chat([[5,'voice'],...g.lean?[[11,'heavy']]:[[11,'roof']]])
+        g.chat([[4,'voice'],[11,'roof']])
         if(now.march.at>17.4 && !g.queue.length){
           if(g.once('below')) return g.talk('below')
           g.step('count')
@@ -178,7 +179,6 @@ export const crossingPhases=[
         // He can take a hint. He keeps it himself, and it rains.
         if(g.since>24) this.away(g)
       }else if(now.step==='race'){
-        if(g.lean && !g.queue.length && now.march.at>24 && g.once('roof')) g.talk('roof')
         // Three men from the bridge, sent to see what the shelling hit.
         if(g.once('scouts')){
           if(!g.unit('scouts').length) scouts(g)
@@ -234,7 +234,9 @@ export const crossingPhases=[
       if(tags.manSu?.bears) g.unbear('manSu')
       const back={grandmother:[-7.4,219.6],dol:[-6,220],chilBok:[-5.4,218.8],sunDal:[-8.6,217.4],giTae:[-6.4,217.4],lookout:[-3.4,217.2],manSu:[-9.6,218],deokJae:[-7.6,217]}
       for(const [tag,[x,d]] of Object.entries(back)) if(tags[tag]) g.post(tag,x,d,{guardPoint:null,speed:2.4})
-      g.post('mentor',-3.8,215.8)
+      g.post('mentor',-.4,216.6)
+      // One of the families comes to meet them.
+      g.post('v0',-2.8,219.4,{speed:2.2})
       for(const [i,a] of muster(g,behind).entries()) g.post(a.tag,...behind[i])
       // He can't see to shoot. He keeps down with the families.
       if(tags.chilBok) Object.assign(tags.chilBok,{side:0})
@@ -253,15 +255,15 @@ export const crossingPhases=[
     describe(g){
       const {now,things,tags}=g,{step,frozen}=now
       const men=g.unit('picket').length
-      if(step==='picket') return g.mark(point(20,225),men>1?'Clear the bridge. '+men+' men are holding it':'Clear the bridge. One man is still holding it',g.unit('picket').some(a=>a.calm)?now.lured?'Nam-il has drawn two of them off':'They haven’t seen you':'')
+      if(step==='picket') return g.mark(point(20,225),men>1?'Clear the bridge for the villagers. '+men+' soldiers hold it':'Clear the bridge for the villagers. One soldier is left',g.unit('picket').some(a=>a.calm)?now.lured?'Nam-il has drawn two of them off':'They haven’t seen you':'')
       if(step==='timbers'){
         const n=beams(g)
-        return g.mark(point(29,226),n>1?n+' timbers between the children and the far bank':'One more. This one takes two','Pull them out, or keep the road quiet while Dong-wook does')
+        return g.mark(point(29,226),n>1?'Clear the timbers off the bridge. '+n+' left':'One more timber. This one takes two','Pull them out, or cover Dong-wook while he does')
       }
       const hurt=(step==='cross'||step==='shield') && !now.shooter && fallen(g)
       if(hurt) return g.mark(tags[hurt],tags[hurt].name+' is down '+(tags[hurt].x>25.5?'on the bridge':'on the near side'),'Get over there, or cover Seong-ho while he goes')
-      if(step==='cross') return g.mark(frozen?tags.dol:point(23.4,221.8),frozen?'Fetch Dol. He has stopped on the bridge':'Keep the road shut until they’re over',g.now.crossed.length+' of '+g.now.total+' across')
-      if(step==='shield') return g.mark(g.now.shooter && tags.marksman?.hp?tags.marksman:tags.lee,g.now.shooter?'Get that rifle off them':'Bring them over',g.now.crossed.length+' of '+g.now.total+' across')
+      if(step==='cross') return g.mark(frozen?tags.dol:point(23.4,221.8),frozen?'Fetch Dol. He has stopped on the bridge':'Hold the road until everyone is over',g.now.crossed.length+' of '+g.now.total+' across')
+      if(step==='shield') return g.mark(g.now.shooter && tags.marksman?.hp?tags.marksman:tags.lee,g.now.shooter?'Stop the man on the rock':'Hold on until they’re over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='last') return g.mark(point(41.2,230),'They’re over. Cross the bridge yourself')
       if(things.gap.state!=='whole') return g.mark(point(39.8,226.6),'Drop the bridge behind you',allOver(g)?'':'Not yet. '+(late(g)==='lee'?'Dong-wook is':late(g)?'Seong-ho is':'Our own men are')+' still on it')
       g.mark(point(41,243.4),'Go after them')
@@ -308,7 +310,6 @@ export const crossingPhases=[
         now.tugged=0
         now.leftAt=clock
         if(left===2) g.shout('oneGone')
-        if(left===1) g.shout('oldBridge')
         g.checkpoint()
       }
       // Nobody fired and still the bridge is empty. Somebody comes to see.
@@ -383,8 +384,6 @@ export const crossingPhases=[
           const n=now.crossed.length
           if(!g.queue.length && n===3) g.talk('tallyA')
           if(n===5 || n===9) g.checkpoint()
-          if(!g.queue.length && n===6) g.talk('groan')
-          if(!g.queue.length && n===8) g.talk('tallyB')
         }
       }
     },
@@ -394,7 +393,6 @@ export const crossingPhases=[
       const enemies=g.hostile
       if(now.step==='picket'){
         if(g.age>1.4 && g.once('stuck')) g.talk('stuck')
-        else if(!g.queue.length && g.once('trail')) g.talk('trail')
         if(now.whistleAt<clock && g.unit('picket').every(a=>a.calm)){
           // A bird that can't whistle, somewhere down by the old terraces.
           if(g.once('whistled')){
@@ -439,7 +437,6 @@ export const crossingPhases=[
         // The blind man and the boy go last, but they start early. They wait
         // behind the last rock before the road.
         if(now.sent?.length>4 && g.once('lastRock')) for(const [a,x] of [[dol,13.4],[chilBok,12.2]]) if(a?.hp) g.sendOff(a.tag,[[4,222],[x,222.4]],{speed:2})
-        if(now.sent?.includes('chilBok') && !now.frozen && !g.queue.length && chilBok?.hp && g.once('leftBit')) g.talk('leftBit')
         if(now.sent?.length>6 && g.once('third')) release(g,'rear',9)
         if(clock>now.roadAt && !g.queue.length){
           now.roadAt=null
@@ -454,7 +451,6 @@ export const crossingPhases=[
         if(sunDal?.hp && g.log.pot==='sunDal' && now.sent?.includes('sunDal') && sunDal.x>25 && sunDal.x<36 && g.hostile.some(a=>!a.calm && distance(a,sunDal)<60) && g.once('pot')){
           g.emit('impact-metal',sunDal)
           g.log.holed=true
-          g.talk('potHit')
         }
         this.file(g)
       }
@@ -465,14 +461,16 @@ export const crossingPhases=[
         if(g.once('frozen')){
           g.queue.length=0
           g.talk('frozen','run')
-          Object.assign(lee,{command:null,guardPoint:null})
+          // He comes up in front of Jun-seo to say it, and then he is gone.
+          const way=bearing(p,dol)
+          Object.assign(lee,{command:null,guardPoint:null,dest:g.field.nearest(p.x+2.4*Math.sin(way),p.d+2.4*Math.cos(way)),speed:4.6})
         }
-        if(/쏘는 건|동욱아|누룽지/.test(g.queue[0]??'') || !g.queue.length) now.go=true
+        if(/동욱아|누룽지/.test(g.queue[0]??'') || !g.queue.length) now.go=true
         if(now.go && !now.ran){
           now.ran=clock
           g.sendOff('lee',[...lee.x<20?[[21,226]]:[],[dol.x-1,226.2]],{speed:5.4})
         }
-        if(now.ran && (lee.x>dol.x-2.4 && Math.abs(lee.d-226)<3 || clock-now.ran>9)) this.shield(g)
+        if(now.ran && (lee.x>dol.x-2.4 && Math.abs(lee.d-226)<3 && !g.queue.length || clock-now.ran>9)) this.shield(g)
       }
       if(now.step==='shield') this.shielding(g)
       if(now.step==='last'){
