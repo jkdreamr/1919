@@ -13,5 +13,5 @@
   "Seong-ho": {"breath":[["cry-seong-ho-breath1",0.46]],"hit":[["cry-seong-ho-hit1",0.33],["cry-seong-ho-hit2",0.53]],"death":[["cry-seong-ho-death1",1.41],["cry-seong-ho-death2",0.7],["cry-seong-ho-death3",1.34]],"moan":[["cry-seong-ho-moan1",0.84],["cry-seong-ho-moan2",0.8]]},
   "Man-su": {"breath":[["cry-man-su-breath1",0.39]],"hit":[["cry-man-su-hit1",0.27],["cry-man-su-hit2",0.3]],"death":[["cry-man-su-death1",1.08],["cry-man-su-death2",0.67],["cry-man-su-death3",1.44]],"moan":[["cry-man-su-moan1",1],["cry-man-su-moan2",1.31]]},
   "Nam-il": {"hit":[["cry-nam-il-hit1",0.33],["cry-nam-il-hit2",0.28]],"death":[["cry-nam-il-death1",0.91],["cry-nam-il-death2",0.77],["cry-nam-il-death3",1.26]],"breath":[["cry-nam-il-breath1",0.55]],"moan":[["cry-nam-il-moan1",1.31],["cry-nam-il-moan2",0.89]]},
-  "Deok-jae": {"hit":[["cry-deok-jae-hit1",0.35]],"death":[["cry-deok-jae-death1",1.4],null,["cry-deok-jae-death3",0.74]]}
+  "Deok-jae": {"hit":[["cry-deok-jae-hit1",0.35],["cry-deok-jae-hit2",0.62]],"death":[["cry-deok-jae-death1",1.4],["cry-deok-jae-death2",1.35],["cry-deok-jae-death3",0.74]],"breath":[["cry-deok-jae-breath1",0.45]]}
 }
