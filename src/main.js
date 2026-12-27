@@ -1070,7 +1070,7 @@ function hud(dt){
       if(game.losses) heading+='   ·   '+game.losses+' lost'
     }else if(!step.waves||game.front?.relay||game.front===breakthrough||game.front&&!game.fighting){
       const goal=game.front===breakthrough?game.contact:target
-      if(!marker.dataset.label) heading=Math.round(distance(p,goal))+' m'
+      if(!marker.dataset.label && step.title!=='') heading=Math.round(distance(p,goal))+' m'
     }
     else{
       if(!heading && game.front) heading='Patrol '+game.round+' of '+game.rounds

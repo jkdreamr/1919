@@ -13,7 +13,6 @@ const waiting=[[-6.6,220.4],[-8,218.8],[-9.4,221],[-7.2,223],[-8.8,223.8],[-10.6
 const over=[[9,222],[18,224.6],[22,226],[38.6,226],[41.2,234],[41,244]]
 const perch=point(14.4,206.8)
 const size=(g,story,resistance,veteran)=>({story,veteran}[g.difficulty]??resistance)
-const called={lee:'Dong-wook',manSu:'Man-su',sunDal:'Sun-dal',deokJae:'Deok-jae',haeSu:'Hae-su',namIl:'Nam-il',giTae:'Gi-tae',lookout:'Baek',chilBok:'Chil-bok'}
 const lamed=g=>g.log.dressed!=='giTae'
 
 const halt=i=>{
@@ -222,7 +221,7 @@ export const crossingPhases=[
         return g.mark(point(29,226),n>1?n+' timbers between the children and the far bank':'One more. This one takes two','Pull them out, or keep the road quiet while Dong-wook does')
       }
       const hurt=(step==='cross'||step==='shield') && !now.shooter && fallen(g)
-      if(hurt) return g.mark(tags[hurt],called[hurt]+' is down '+(tags[hurt].x>25.5?'on the bridge':'on the near side'),'Get over there, or cover Seong-ho while he goes')
+      if(hurt) return g.mark(tags[hurt],tags[hurt].name+' is down '+(tags[hurt].x>25.5?'on the bridge':'on the near side'),'Get over there, or cover Seong-ho while he goes')
       if(step==='cross') return g.mark(frozen?tags.dol:point(23.4,221.8),frozen?'Dol has stopped on the bridge':'Keep the road shut until they’re over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='shield') return g.mark(g.now.shooter && tags.marksman?.hp?tags.marksman:tags.lee,g.now.shooter?'Get that rifle off them':'Bring them over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='last') return g.mark(point(41.2,230),'They’re over. Your turn')

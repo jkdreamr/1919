@@ -52,7 +52,7 @@ function noise(seed,scale=1){
 }
 // Keep the dome in the scene even while its panorama is in flight. A flat
 // clear colour behind fully fogged scenery would outline every distant roof.
-function sky(index,scene,evening,night,dawn){
+function sky(index,scene,evening,night,dawn,overcast){
   const sphere=new T.SphereGeometry(175,96,48,Math.PI/2)
   const uv=sphere.attributes.uv
   for(let i=0;i<uv.count;i++) uv.setY(i,Math.max(0,2*uv.getY(i)-1))
@@ -71,11 +71,11 @@ function sky(index,scene,evening,night,dawn){
   }
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
-      panorama,evening,night,dawn,zenith:{value:scene.background},mist:{value:scene.fog.color}
+      panorama,evening,night,dawn,overcast,zenith:{value:scene.background},mist:{value:scene.fog.color}
     })
     shader.fragmentShader=`
       uniform vec3 zenith,mist;
-      uniform float panorama,night,dawn;
+      uniform float panorama,night,dawn,overcast;
       uniform bool evening;
     `+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
@@ -105,7 +105,7 @@ function sky(index,scene,evening,night,dawn){
         vec2 cell=floor(grid);
         vec3 roll=fract(sin(vec3(dot(cell,vec2(12.99,78.23)),dot(cell,vec2(39.35,11.13)),dot(cell,vec2(73.16,52.24))))*43758.55);
         float star=step(.955,roll.x)*(1.-smoothstep(.05,.2+.1*roll.z,length(fract(grid)-.3-.4*roll.yz)));
-        dark+=vec3(.72,.8,1.)*star*(.25+.75*roll.y)*smoothstep(.1,.42,height)*(1.-smoothstep(.36,.75,cloud))*(1.-exp(-reach*.2));
+        dark+=vec3(.72,.8,1.)*star*(.25+.75*roll.y)*smoothstep(.1,.42,height)*(1.-smoothstep(.36,.75,cloud))*(1.-exp(-reach*.2))*(1.-overcast);
         skyColor=mix(skyColor,dark,smoothstep(.0,1.,night));
         // First light comes up red behind the ridge before anything else has colour.
         vec2 low=(vMapUv-vec2(.5,.06))*vec2(3.4,7.);
@@ -1394,6 +1394,7 @@ export class Art {
     // How dark it is, 0 to 1, and how far the next day has come.
     this.night={value:0}
     this.dawn={value:0}
+    this.overcast={value:0}
     this.batches={}
     this.grass={positions:[],colors:[],indices:[],floors:[]}
     this.bladeTint=new T.Color()
@@ -1569,7 +1570,7 @@ export class Art {
     scene.add(floor)
     this.floor=floor
     if(index!==2){
-      this.sky=sky(index,scene,this.evening,this.night,this.dawn)
+      this.sky=sky(index,scene,this.evening,this.night,this.dawn,this.overcast)
       scene.add(this.sky)
       this.road()
     }

@@ -23,7 +23,7 @@ const place=(a,x,d)=>a?.hp && Object.assign(a,{path:[[x,d]]})
 
 export const narrowsPhases=[
   {
-    id:'dig',start:[-3,130.6,3.1],light:'predawn',calm:true,
+    id:'dig',start:[-3,130.6,3.1],light:'predawn',calm:true,slung:g=>g.now.step==='meet',
     arrange(g){
       g.company(-4,134)
       Object.assign(g.log,{pot:'sunDal',jacket:'boy'})

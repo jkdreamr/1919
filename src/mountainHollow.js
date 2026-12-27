@@ -121,7 +121,7 @@ export const hollowPhases=[
     }
   },
   {
-    id:'hamlet',start:[1.6,17.4,-.1],calm:true,light:'rainy',rain:.1,walking:true,
+    id:'hamlet',start:[1.6,17.4,-.1],calm:true,slung:true,light:'rainy',rain:.1,walking:true,
     arrange(g){g.company(1,14)},
     enter(g){
       villagers(g)
@@ -357,6 +357,7 @@ export const hollowPhases=[
   },
   {
     id:'search',start:[-24,86.4,.7],light:'night',waiting:true,sight:1,
+    slung:g=>g.now.step==='talk' && !g.hostile.some(a=>!a.calm),
     arrange(g){
       g.company(-26,86)
       Object.assign(g.log,{pot:'sunDal',jacket:'boy',nook:1})
