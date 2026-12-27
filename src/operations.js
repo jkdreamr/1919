@@ -21,12 +21,11 @@ import {Household} from './households.js'
 //   ops.section(unit,spots) ops.breakOff(unit,exit)                   ops.put(id,kind,x,d,{look}) ops.set(id,'open')
 //   ops.join(key) single file behind the player                       ops.stealth=true + calm:true,round:[{x,d,yaw,wait}] sentries
 //   ops.beside(key,x,d) shoulder to shoulder while talking            ops.lead(key,[[x,d],...]) walks ahead and waits → true at the end
-//   ops.ask(id,person,[[label,lines,deed],...]) → the answer's index once given. The last answer is what silence means.
 // A beat with from:[x,d,yaw,pitch] opens there after a cut to black. hour:'dusk'|'night'|'dawn'|null sets the light from then on.
 // Families that leave a house together are in households.js, sentries in sentries.js, drawing in propArt.js.
 const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
-  'partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
+  'dummy','staged','chasing','elder','name','partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
 const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
 
 export class Operations {
@@ -194,33 +193,6 @@ export class Operations {
     if(title!==undefined) this.title=title
     this.hint=hint??''
   }
-  // Somebody wants an answer. Keep the question open while the player stands
-  // there, and take walking off or a long silence as the last answer.
-  ask(id,who,options){
-    const answers=this.facts.answers??={}
-    if(answers[id]!==undefined) return answers[id]
-    const {clock,p,game}=this
-    if(this.question?.id!==id) this.question={id,options,waited:0}
-    const q=this.question
-    q.seen=clock
-    // Hear them out first.
-    q.open=game.queue.length<2
-    if(q.open) q.waited+=clock-(q.last??clock)
-    q.last=clock
-    if(q.waited>16 || distance(p,who)>7.5) this.answer(options.length-1)
-    return answers[id]
-  }
-  get asking(){return this.question?.open && this.question}
-  answer(i){
-    const q=this.question
-    if(!q?.options[i]) return
-    const [,lines,deed]=q.options[i]
-    this.facts.answers[q.id]=i
-    if(deed) this.game.deeds.add(deed)
-    this.question=null
-    this.talk(lines??[],true)
-    this.save()
-  }
   elapsed(id,dt=0){return this.facts.time[id]=(this.facts.time[id]??0)+dt}
 
   // Ask every frame. True on the frame the player has done it.
@@ -281,6 +253,8 @@ export class Operations {
   // True while operations own this fighter. False hands him to the rifle AI.
   drive(a,dt){
     if(a.side<0){
+      // A scene is moving him itself.
+      if(a.staged) return a.path?.length?this.stride(a,dt):true
       if(a.retreating) return this.depart(a,dt)
       if(a.calm) return sentry(this,a,dt)
       if(a.path?.length && !(a.target?.hp && !a.errand)) return this.march(a,dt)
@@ -522,7 +496,7 @@ export class Operations {
     const age=this.clock-(this.game.duskAt??-9)
     return age>.5 && age<1
   }
-  get busy(){return this.live && !!(this.question || this.cutting || this.beat?.solemn)}
+  get busy(){return this.live && !!(this.cutting || this.beat?.solemn)}
   update(dt,input){
     const {game}=this
     if(this.cutting){
@@ -531,7 +505,6 @@ export class Operations {
       if(this.clock-this.cutAt>.62) this.open()
       return
     }
-    if(this.question && this.clock-this.question.seen>.2) this.question=null
     this.plan.always?.(this,dt,input)
     this.makeWay(input,dt)
     for(const a of this.people) if(!a.side && a.hp && !a.hidden && a.path?.length && !a.post) this.stride(a,dt)
