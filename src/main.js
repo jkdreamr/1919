@@ -64,6 +64,8 @@ let nextPage=null,press=false,aim=false
 let advancing
 // Once somebody has turned a few lines himself, the reminder goes away.
 let turned=read('turned')||0
+// The same goes for the map. The name of a place shows as he walks into it.
+let mapped=read('mapped')||0,place,placeAt=0
 const keys=new Set()
 function settings(){
   if(game) game.difficulty=options.difficulty
@@ -186,6 +188,7 @@ function capture(){
   }catch{fallback()}
 }
 function page(name){
+  if(name==='map' && mode==='play' && mapped<2) store('mapped',++mapped)
   if(name==='map' && mode==='play' && game.mountain && !game.locked){
     pausedFrom={mode,elapsed}
     sound.pause(true)
@@ -1020,6 +1023,7 @@ function hud(dt){
   $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||!!game.front
   if(game.mountain){
     hudText('mapHint','M  Valley map')
+    if(mapped>1) $('mapHint').hidden=true
     sound.rain=rainfall(5,game.clock)
     const delta=streamX(p.d)-p.x
     sound.river=Math.max(0,1-Math.abs(delta)/16)
@@ -1028,8 +1032,10 @@ function hud(dt){
   const district=districtAt(game.field,p)
   sound.house(game.inHouse)
   if(district){
-    const label=district.name?district.name+'   ·   M Map':'M Map'
-    if($('mapHint').textContent!==label) $('mapHint').textContent=label
+    const label=[district.name,mapped<2 && 'M Map'].filter(Boolean).join('   ·   ')
+    if(place!==label) place=label,placeAt=game.clock
+    if(!label || Math.abs(game.clock-placeAt)>6) $('mapHint').hidden=true
+    else if($('mapHint').textContent!==label) $('mapHint').textContent=label
     sound.district=district.kind
     sound.rain=rainfall(game.index,game.clock)
     sound.river=Math.max(0,1-Math.abs(p.x-riverX)/20)
