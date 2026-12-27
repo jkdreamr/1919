@@ -4,12 +4,13 @@ import './style.css'
 import {View} from './view.js'
 import {speechPose} from './acting.js'
 import {Vector3} from 'three'
-import {Mission,fencePost} from './mission.js'
+import {Mission} from './mission.js'
 import {Mountains} from './withdrawal.js'
 import {canSee} from './attention.js'
 import {Raid,raid} from './raid.js'
 import {raidSave,readRaidSave} from './raidSave.js'
-import {after,carried,mapOf,opening,titleOf,titles} from './campaign.js'
+import {after,carried,mapOf,opening,order,titleOf,titles} from './campaign.js'
+import {namesOf,openBook} from './book.js'
 import {Front,fronts,fastBonus,seriesTime,Breakthrough,breakthrough} from './front.js'
 import {prepareHands} from './handMesh.js'
 import {chapters,promise,stageOf,stepOf} from './story.js'
@@ -618,7 +619,7 @@ function start(index,save,invited,destination){
   }
   // In-progress saves made on the old pass retain their original geography.
   const mountain=index===5 && (!save || save.mountain)
-  const field=view.load(mapOf(index),mountain?'mountains':false)
+  const field=view.load(mapOf(index),mountain?'mountains':chapters[index].ground??false)
   if(field.scenery?.ready){
     field.scenery.loading=true
     const finish=()=>{field.scenery.loading=false}
@@ -688,8 +689,18 @@ function interlude(part,carry){
   sound.combat(false)
   const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15]}
   const reading=references[part].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
-  screen('interlude','<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+c.context+'</p>'+
-    btn('Continue','next')+'<div class="reading">'+reading+'</div>','chapter')
+  // The page he has just written, beside the one about to begin.
+  const done=order.indexOf(part)-1
+  const names=[...order[done]===7?namesOf('raid',carry):[],...namesOf(order[done],carry)]
+  screen('interlude',(names.length?'<canvas class="book" role="img" aria-label="Names in Jun-seo’s book"></canvas><div>':'<div>')+'<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+c.context+'</p>'+
+    btn('Continue','next')+'<div class="reading">'+reading+'</div></div>','chapter')
+  const canvas=menu.querySelector('.book')
+  if(canvas){
+    const draw=openBook(canvas,names,{seed:done+3,still:options.still})
+    const from=performance.now()
+    const frame=()=>{if(canvas.isConnected && !draw((performance.now()-from)/1000-.9)) requestAnimationFrame(frame)}
+    frame()
+  }
   nextPage=()=>part==='raid'?resumeRaid(carry):start(part,opening(part,carry),carry.known,carry.destination)
 }
 function memorial(i){
@@ -780,9 +791,9 @@ function showBearers(){
   return 'Optional · Hold left mouse beside marked marchers to send them back · '+guided+'/3'
 }
 const storyLabels=[
-  ['Breakfast','Eun-ji','Loose rail','Fields','Chalk stall','Min-jae','Village gate'],
+  {meal:'Breakfast',walk:'Eun-ji',fields:'Fields',patrol:'Chalk stall',papers:'Min-jae',gate:'Village gate'},
   ['Min-jae','Front of the march','Printer','Daughter in blue','Min-jae'],
-  ['Printer','Schoolmaster','Min-jae’s cell','Cell door','Pistol','','Packet','','','Trees'],
+  ['','','','','','','Pistol','','Packet','','',''],
   ['Market','Shopkeeper','Home','Table','Red pouch','Burial site'],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
   [],
@@ -807,13 +818,10 @@ function storyHint(step){
   }
   if(index===0){
     if(step.event==='walk') return 'Follow Eun-ji outside and face her to start the race'
-    if(step.event==='fence') return 'Face the loose rail beside Father and hold E'
     if(step.approach && distance(p,tags.sister)>=5.5) return 'Wait for Eun-ji to catch up'
     if(step.event==='patrol') return 'Walk to the red awning · Face the seller and press E'
     if(step.event==='papers') return 'Min-jae has news from Seoul · Press E at the blue awning'
   }
-  if(step.cell) return step.event==='answer'?'Face the bars on the left and hold E':
-    'Face the prisoner on the '+(step.x>0?'right':'left')+' and press E'
   if(step.approach) return 'Walk to the marker'
   if(!near) return 'Move close to the marker and press E'
   return ''
@@ -843,13 +851,14 @@ function hud(dt){
   const lookout=patrol?.find(a=>game.field.visible(p,a,p.y,1.3))||patrol?.[0]
   const post=game.roadHold!=null && game.round===2?game.chapter.steps[3]:null
   const tactical=lookout||game.runner||game.bonus||game.firingPosition||post
-  const objective=step.event==='fence'?fencePost:step.event==='chant'?game.tags.friend:step
-  const target=game.front?game.escapePoint||game.marker:game.escortBehind?companion:step.waves?tactical||game.target:objective
+  const objective=step.event==='chant'?game.tags.friend:step
+  const target=game.front?game.escapePoint||game.marker:game.escortBehind?companion:step.live && game.ops && !game.ops.goal?null:step.waves?tactical||game.target:objective
   const waiting=!game.canInteract
   const guidedStep=!game.front && !game.mountain && !step.waves && !waiting
   let label=game.front===raid?game.guideLabel:''
   if(guidedStep){
-    label=game.refuge?'Lanterns':storyLabels[game.index]?.[game.stage]
+    const labels=storyLabels[game.index]
+    label=game.refuge?'Lanterns':labels?.[game.stage]??labels?.[step.event]
     if(game.escortBehind) label=game.refuge?'Injured man':'Daughter'
   }
   let task=waiting?'':step.title
@@ -1091,7 +1100,7 @@ function hud(dt){
   if(game.orderUntil>game.clock) heading+='   ·   '+game.orderStatus
   hudText('heading',game.mountain && game.stage===9?'':heading)
   const actions={meal:game.index===0?'Eat breakfast':'Look at the bowls',walk:'Race Eun-ji',
-    fence:'Tie the fence',aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
+aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
     chant:'March with Min-jae',crackdown:'Chant for independence',gate:'Leave the village',arrest:'Ask Min-jae for help',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
   const prompt=actions[step.event]||step.title
   let action=game.near&&!waiting&&!step.approach?(game.holdDuration?'Hold E':'E')+'  ·  '+prompt:''

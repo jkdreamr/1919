@@ -948,7 +948,7 @@ const surfaces = new Set(['step', 'wood', 'stone', 'ash', 'grass', 'water', 'scr
 
 const own = new Set(['click', 'breath', 'inhale', 'exhale', 'hurt', 'nearMiss', 'crack'])
 // Anything a player might want to turn towards.
-const landmarks = new Set(['runnerWhistle', 'namil', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
+const landmarks = new Set(['runnerWhistle', 'namil', 'namilShort', 'namilCall', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
   'splinter', 'collapse', 'rubble', 'call', 'step', 'wood', 'stone', 'ash', 'grass', 'water', 'scrape', 'knock', 'door', 'pottery', 'signal'])
 
 function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, where) {
@@ -1348,6 +1348,21 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       voice.tone(1145*pitch,.47,.064,.002,1142)
       voice.tone(1760*pitch,.32,.038,.002)
       break
+    case 'tap':
+      // Knuckles on a plastered wall, heard with the ear against it.
+      voice.noise(720 * pitch, 1.5, 0.05, 0.34, 0.002)
+      voice.tone(196 * pitch, 0.13, 0.3, 0.002, 151)
+      voice.tone(402 * pitch, 0.07, 0.1, 0.002, 371)
+      break
+    case 'brush':
+      voice.noise(2350 * pitch, 1.4, 0.34, 0.1, 0.05)
+      voice.noise(4600 * pitch, 2.2, 0.26, 0.05, 0.08, 0.03)
+      break
+    case 'slosh':
+      voice.noise(540 * pitch, 0.9, 0.34, 0.24, 0.09)
+      voice.noise(1450 * pitch, 1.3, 0.24, 0.13, 0.06, 0.07)
+      voice.noise(range(2100, 3300), 2.6, 0.07, 0.07, 0.004, range(0.14, 0.32))
+      break
     case 'door':
       latch(voice, 0, 315, 0.38)
       voice.tone(285 * pitch, 0.57, 0.063, 0.14, 391, 0.063, mix.bank.bow, 63)
@@ -1371,10 +1386,12 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       }
       break
     case 'namil':
-      // Two short, one long, through the teeth.
-      for (const [at, seconds, from, to] of [[0, 0.13, 1480, 1600], [0.25, 0.13, 1480, 1600], [0.52, 0.85, 1620, 1330]]) {
-        voice.tone(from, seconds, 0.2, 0.02, to, at, 'sine', 9)
-        voice.noise(from, 9, seconds * 0.8, 0.03, 0.02, at)
+    case 'namilShort':
+    case 'namilCall':
+      // Two short, one long, through the teeth. Two alone mean stay away.
+      for(const [at,seconds,from,to] of [[0,.13,1480,1600],[.25,.13,1480,1600],[.52,.85,1620,1330]].slice(name==='namilCall'?2:0,name==='namilShort'?2:3)){
+        voice.tone(from,seconds,.2,.02,to,at,'sine',9)
+        voice.noise(from,9,seconds*.8,.03,.02,at)
       }
       voice.echo(0.2)
       break

@@ -82,7 +82,25 @@ function audible(game,a,b,range){
   m.sound=point(origin.x+error*(2*m.roll()-1),origin.d+error*(2*m.roll()-1))
   m.alertUntil=clock+(shot?3.8:1.5)
   believe(m,'heard',m.sound,clock,(shot?.7:.5)*(obscured?.7:1))
+  if(shot && m.evidence.kind==='heard') m.evidence.shot=true
   return true
+}
+
+// A round went past. The crack and the thump behind it say roughly where it
+// came from, and that somebody there means him.
+export function underFire(game,a,shooter){
+  const {clock}=game
+  const m=a.mind
+  m.shotBy=shooter
+  m.shotAtAt=clock
+  if(a.target===shooter) return
+  const from=shooter.shotOrigin??shooter
+  const error=.07*distance(a,from)
+  m.sound=point(from.x+error*(2*m.roll()-1),from.d+error*(2*m.roll()-1))
+  m.alertUntil=clock+4
+  believe(m,'heard',m.sound,clock,.85)
+  if(m.evidence.kind==='heard') m.evidence.shot=true
+  m.decideAt=Math.min(m.decideAt,clock+.22*m.tempo)
 }
 
 function loseContact(game,a){
@@ -133,11 +151,21 @@ export function observe(game,a){
     const aid=m.support && b.target===m.support?7:0
     // Nobody singles out the man the story needs.
     const spare=b.vital?8:0
-    const priority=range+threat+spare-aid-(b===a.target?2.1:0)-b.fire*3-(b===p?1+m.bold:0)+m.roll()*1.6-(ordered?65:0)
+    const priority=range+threat+spare+(b===p?claim:0)-aid-(b===a.target?2.1:0)-b.fire*3-(b===p?1+m.bold:0)+m.roll()*1.6-(ordered?65:0)
     if(priority<best){
       best=priority
       target=b
     }
+  }
+  // In any real fight somebody has to answer the player, and not everybody
+  // at once. Whoever is short of rifles on him turns that way.
+  let claim=0
+  if(a.side<0){
+    let on=0
+    for(const b of game.people) if(b!==a && b.side<0 && b.hp && b.target===p && !b.retreating) on++
+    claim=on<2?-9:on<3?-2:on>3?10:3
+    // The man who is shooting at you comes first.
+    if(clock-p.shotAt<2.5 && m.shotBy===p && clock-m.shotAtAt<4) claim-=10
   }
   for(const other of game.people) consider(other)
   // A mission can keep the player unnoticed while they read the scene.
@@ -158,8 +186,7 @@ export function observe(game,a){
       const e=m.evidence
       // He was holding the rifle on this very spot. It takes less to fire.
       const waiting=e?.kind==='saw' && clock-e.t<7 && distance(e,target)<2.2
-      const delay=(.44+.24*turn+.012*distance(a,target))*m.tempo*m.skill.reaction*m.nerve*(waiting?.62:1)
-      m.expecting=waiting
+      const delay=(.44+.24*turn+.012*distance(a,target))*m.tempo*m.skill.reaction*m.nerve*(waiting?.3:1)
       m.raiseTime=delay
       a.cooldown=Math.max(a.cooldown,delay)
     }

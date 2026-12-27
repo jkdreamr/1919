@@ -7,10 +7,18 @@ import {bearing,distance,point} from '../../src/field.js'
 
 const enemies=game=>game.people.filter(a=>a.side===-1 && a.hp>0 && !a.hidden && !a.retreating)
 
+// The near side of a thing, so that the thing itself doesn't hide it.
+const short=(p,at)=>{
+  const range=distance(p,at),k=Math.max(0,range-.8)/range
+  return point(p.x+(at.x-p.x)*k,p.d+(at.d-p.d)*k)
+}
 export class Visit extends Pilot {
-  constructor(game,{hurry=false,seed=1,skill=.45,choose,hz=30,bold=false}={}){
+  // listen: hear people out during live steps too, before doing the next thing.
+  constructor(game,{hurry=false,seed=1,skill=.45,choose,hz=30,bold=false,sloppy=false,listen=false}={}){
     super(game,{seed,skill,hz})
-    Object.assign(this,{hurry,choose,bold,pace:seed*3,acted:new Map(),log:[]})
+    this.met=new Set(['Jun-seo'])
+    this.pause=0
+    Object.assign(this,{hurry,choose,bold,sloppy,listen,pace:seed*3,acted:new Map(),log:[]})
   }
   // Somewhere close that nobody can see right now.
   refuge(){
@@ -37,10 +45,23 @@ export class Visit extends Pilot {
       else if(!foes.length && !game.step?.live) return plan
     }
     if(this.hurry && game.complete && game.wait>0) plan.tap='KeyF'
+    if(this.listen && !danger && !game.lesson){
+      // Read a new objective, and look at somebody new when they speak.
+      const speaker=game.queue[0]?.split('|')[0]
+      if(speaker && !this.met.has(speaker)) this.met.add(speaker),this.pause=this.time+2.5
+      if(step.title!==this.title) this.title=step.title,this.pause=Math.max(this.pause,this.time+1.4)
+      if(this.time<this.pause) return Object.assign(plan,{face:game.speaker??point(step.x??p.x,step.d??p.d)})
+    }
     const goal=point(step.x??0,step.d??p.d)
     plan.go=ops && step.live && !ops.goal?null:goal
     // Stand at the thing and look at it, the way anyone reads a prompt.
     if(ops?.goal) plan.face=goal
+    if(ops?.mark && step.live && distance(p,ops.mark)<16 && game.field.visible(p,short(p,ops.mark),p.y,.5)) Object.assign(plan,{go:null,shoot:game.wait>0||game.queue.length&&!this.hurry?null:ops.mark})
+    // A chore at a time, the nearest first, as somebody would who looks round.
+    const chore=!this.sloppy && ops?.todo?.length && ops.todo.reduce((a,b)=>distance(a,p)<distance(b,p)?a:b)
+    if(chore) Object.assign(plan,{go:chore,face:{x:chore.x,d:chore.d,y:.4},near:.9})
+    else if(ops?.seat && step.live) plan.go=null,plan.face=ops.seat.eyes??plan.face
+    if(ops?.goal && !game.field.open(goal.x,goal.d,.3)) plan.near=1.3
     const custom=this.choose?.(game,this,plan)
     if(custom===true) return plan
     if(danger && !(game.panic!==undefined)){
@@ -62,12 +83,15 @@ export class Visit extends Pilot {
     const calm=foes.filter(a=>a.calm && distance(a,p)<22)
     if(calm.length && !this.hurry) plan.crouch=true
     if(calm.length) plan.run=false
-    const {action}=game
-    if(action && action.id!=='wait' && !(this.acted.get(action.id)>=(action.time?9:2)) && !game.complete){
+    // Walk while people talk, but let them finish before touching the next thing.
+    const {action}=game,hearing=this.listen && step.live && game.queue.length>1
+    if(action && !hearing && action.id!=='wait' && !(this.acted.get(action.id)>=(action.time?9:2)) && !game.complete){
       const watched=hot.some(a=>distance(a,p)<40 && game.field.visible(a,p,1.5,p.y-.3))
       if(watched && action.time>.8 && !this.bold) return plan
       if(action.time){
-        plan.interact=true
+        // Some holds want a step back, and some want letting go in time.
+        plan.interact=!ops?.spent && !(action.until && game.helpTime>action.until+.2)
+        plan.back=!!action.pull && plan.interact
         plan.go=null
         plan.face=action.at
       }else if(this.lastTap===undefined || this.time-this.lastTap>.6){
@@ -81,6 +105,7 @@ export class Visit extends Pilot {
       if(game.holdDuration) plan.interact=true,plan.go=null,plan.face=goal
       else if(this.lastTap===undefined || this.time-this.lastTap>.5) plan.tap='KeyE',this.lastTap=this.time
     }else if(!step.live && distance(p,goal)<=.55) plan.face=goal
+    if(game.recipient && (this.lastTap===undefined || this.time-this.lastTap>.6)) plan.tap='KeyE',this.lastTap=this.time
     if(game.choosing){game.sendCourier('home')}
     if(game.lesson) plan.interact=true
     return plan

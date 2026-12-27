@@ -1,4 +1,4 @@
-import {bearing,clamp,distance,point} from './field.js'
+import {bearing,clamp,distance,point,random} from './field.js'
 import {canSee} from './attention.js'
 
 const liftTime=.72
@@ -11,6 +11,38 @@ const leaderSpot=point(-.55,24)
 
 // Someone lying on their back. Their position marks the feet.
 export const chest=a=>point(a.x-.98*a.down*Math.sin(a.yaw),a.d-.98*a.down*Math.cos(a.yaw))
+
+// Let a companion look around and change position while the player waits.
+// Keep the next spot on the player's side of the walls and market stalls.
+export function followSpot(game,person,x,d){
+  const {p,field,clock}=game
+  // Stop beside a waiting player and occasionally change footing. Keeping
+  // the same destination between changes avoids chasing a moving sine wave.
+  const waiting=person.waitNear
+  if(waiting && clock<waiting.until && distance(p,waiting)<.45 && p.speed<.5) return waiting.spot
+  const rng=person.followRandom??=random(Math.imul(person.seed,7919))
+  const resting=waiting && distance(p,waiting)<.45 && p.speed<.5
+  if(resting){
+    x+=rng()-.5
+    d+=Math.sign(d)*(rng()-.5)*1.2
+  }
+  const yaw=p.slide?game.slideAngle:game.lastDirection??0
+  const sin=Math.sin(yaw),cos=Math.cos(yaw)
+  let spot
+  // Follow the direction of travel, including strafing and doubling back.
+  // Try the shoulders and the opposite end of the lane before falling in.
+  for(const [side,ahead] of [[x,d],[-x,d],[x,0],[-x,0],[0,-d],[0,d]]){
+    const nearby=point(p.x+side*cos+ahead*sin,p.d-side*sin+ahead*cos)
+    if(field.open(nearby.x,nearby.d) && field.visible(p,nearby,.2,.2,.34)){
+      spot=nearby
+      break
+    }
+  }
+  spot??=point(p.x,p.d)
+  if(p.speed<.5) person.waitNear={x:p.x,d:p.d,spot,until:clock+2.7+2.8*rng()}
+  else person.waitNear=null
+  return spot
+}
 
 const wrap=angle=>Math.atan2(Math.sin(angle),Math.cos(angle))
 
@@ -58,7 +90,7 @@ export class Company {
       return !this.slipped && this.torn<1.7 && this.within(t.friend,graspRange,-.1)?
         {kind:'grasp',person:t.friend,hold:true,label:'Don’t let go'}:null
     }
-    if(!game.canInteract || game.near || game.recipient) return null
+    if(!game.canInteract || game.near || game.recipient || game.action || game.ops?.busy) return null
     if(game.index===1){
       const person=this.fallen.find(a=>this.within(a,1.85))
       if(person) return {kind:'lift',person,hold:true,label:'Pull '+(person.role==='woman'?'her':'him')+' to '+(person.role==='woman'?'her':'his')+' feet'}

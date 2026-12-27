@@ -36,11 +36,18 @@ export class Pilot {
   // front of the player. Whoever does is written down in `conjured`.
   lookAround(){
     const {game}=this,seen=this.shown,now=new Map()
+    // His eyes are shut between two scenes.
+    if(game.ops?.cutting){
+      this.shown=null
+      return
+    }
     for(const a of game.people) if(!a.hidden && !a.dummy) now.set(a,{x:a.x,d:a.d})
     this.shown=now
+    // Nobody sees who moves while the screen is black.
+    if(game.ops?.black) return
     // What was there when the scene opened was simply there.
     if(!seen || this.time<.5) return
-    const watched=spot=>Math.abs(Math.atan2(Math.sin(bearing(game.p,spot)-game.p.yaw),Math.cos(bearing(game.p,spot)-game.p.yaw)))<.95 &&
+    const watched=spot=>!(game.dark>.97) && Math.abs(Math.atan2(Math.sin(bearing(game.p,spot)-game.p.yaw),Math.cos(bearing(game.p,spot)-game.p.yaw)))<.95 &&
       distance(game.p,spot)<80 && inView(game,spot)
     const note=(what,a,spot)=>this.conjured.push({what,who:a.key||a.name||a.role,side:a.side,stage:game.stage,
       at:+this.time.toFixed(1),range:Math.round(distance(game.p,spot))})
