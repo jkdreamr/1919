@@ -316,6 +316,11 @@ function potter(ops,dt){
       facts.shouted=1
       ops.talk([P('누구야! 이 오밤중에!','WHO’S THAT? IN THE MIDDLE OF THE NIGHT!')],true)
       noise(ops,a,false)
+    }else if(facts.shouted && t>10 && quiet(ops)){
+      // Left to himself he looks up, and finds the answer there.
+      facts.hushed=1
+      facts.time.potter=0
+      ops.talk([P('…밤이네.','…So it is.')])
     }
     return
   }
@@ -384,8 +389,8 @@ function weds(ops,dt){
       (ops)=>void ops.game.emit('cloth',groom),.8])) return
     facts.wedOut=1
     ops.set('wedDoor','open')
-    still(ops,'groom',4.4,-98.3)
-    still(ops,'bride',4.6,-97)
+    still(ops,'groom',3.9,-98.4)
+    still(ops,'bride',4,-97)
     groom.holding='clock'
     ops.save()
     return
@@ -467,7 +472,8 @@ function dol(ops,dt){
     if(n===1) ops.talk([B('누구세요.','Who is it?'),J('준서라고 해. 나와야 돼.','My name’s Jun-seo. You have to come out.'),
       B('엄마가 아무한테도 열어 주지 말랬어요.','Mother said don’t open to anybody.'),...facts.told>1?[]:[J('급한 일이야.','It’s important.')]],true)
     if(n===2) ops.talk([B('호랑이도 그렇게 말했어요.','That’s what the tiger said.')],true)
-    if((facts.knocks?.dol??0)>=(facts.told>1?1:2) && quiet(ops)){
+    const knocks=facts.knocks?.dol??0
+    if(knocks>=(facts.told>1?1:2) && (quiet(ops) || knocks>4)){
       facts.dolAsks=1
       ops.talk([B('손 넣어 봐요. 종이에 구멍 있어요.','Put your hand in. There’s a hole in the paper.')])
     }
@@ -641,9 +647,11 @@ const carry={
       if(!play(ops,'birth',dt,[[W('살살요. 방금 잠들었어요.','Softly. She’s only just gone off.'),J('나가셔야 돼요.','You have to come with us.'),W('못 걸어요. 아직.','I can’t walk. Not yet.')],
         [D('업으면 되지.','I’ll take her on my back.'),G('사흘 된 산모를 업긴 뭘 업어.','Three days after a birth? You will not.'),J('…문이요.','…The door.'),D('문이 왜.','What about it?')]])) return false
       ops.chat('pins',[J('떼면 돼요. 한 높이에서만 빠져요.','It lifts off. But only at one height.')])
-      if(!ops.offer('pins',hollow.birthDoor,'Lift the door · Let go when it’s free',{time:1.5,until:.6,reach:2.2,height:1.1,hands:'bear'})) return false
+      if(!ops.offer('pins',hollow.birthDoor,facts.caught>2?'Lift the door together':'Lift the door · Let go when it’s free',{time:1.5,until:facts.caught>2?undefined:.6,reach:2.2,height:1.1,hands:'bear'})) return false
       if(ops.spoiled){
-        ops.talk([D('너무 들었다. 걸렸어.','Too high. It’s caught.')],true)
+        // After the third try there are four hands on it.
+        facts.caught=(facts.caught??0)+1
+        ops.talk([[D('너무 들었다. 걸렸어.','Too high. It’s caught.')],[D('이번엔 반만.','Only half as far this time.')],[D('비켜 봐. 위는 내가 잡을게.','Shift over. I’ll take the top.')]][Math.min(2,facts.caught-1)],true)
         game.emit('wood',hollow.birthDoor)
         return false
       }

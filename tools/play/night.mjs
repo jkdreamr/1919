@@ -19,8 +19,9 @@ export const endings={
 // can run the same hands: it is rebuilt there with only the game and brain.
 // Everything that can be done or left alone in Spring Hollow. A run may ask for
 // any of it: old (read the farmer his line), hen (button|out|look|no),
-// clock (hold|leave|no), lamp, hush, tuck, swing, patient at the doors.
-export const usual={old:1,hen:'button',clock:'hold',lamp:1,hush:1,tuck:1,swing:1,patient:1,low:1,gentle:1}
+// clock (hold|leave|no), lamp, hush, tuck, swing, patient at the doors, low
+// under the branch, gentle with the pins, listen (or skip every line).
+export const usual={old:1,hen:'button',clock:'hold',lamp:1,hush:1,tuck:1,swing:1,patient:1,low:1,gentle:1,listen:1}
 export const act=(mode='careful',will={})=>`(g,b)=>{
   const will=${JSON.stringify({...usual,...will})}
   const {plan}=b,{ops,p}=g,a=g.action,event=g.objective?.event
@@ -30,6 +31,11 @@ export const act=(mode='careful',will={})=>`(g,b)=>{
   plan.near=a && !a.why?1.25:.95
   plan.crouch=false
   plan.run=undefined
+  if(!will.listen && g.queue.length && Math.floor(g.clock*3)%2 && g.clock-(b.skipped??-1)>.3){
+    b.skipped=g.clock
+    plan.tap='KeyF'
+    return false
+  }
   if(g.lesson) return plan.interact=true,plan.go=null,false
   let goal=ops.goal??(a?a.at:null)
   const {facts}=ops
@@ -52,6 +58,7 @@ export const act=(mode='careful',will={})=>`(g,b)=>{
   // Nobody marks the old man's lamp. It is just the only light there is.
   const old=g.tags.farmer
   if(will.old && !facts.farmer && (event==='doors' && facts.mother || event==='carry' && facts.released) && !old.hidden) plan.go=plan.face=goal={x:old.x-.9,d:old.d}
+  if(facts.clock==='seen' && will.clock==='leave' && facts.wedOut!=='gone') plan.face={x:5.3,d:-99.2},plan.go=goal={x:3.9,d:-99.9}
   if(event==='carry' && facts.up && !facts.down){
     // He looks where the far end has to go, and the far end goes there.
     const way=${JSON.stringify(alley)},f=facts.front
@@ -77,14 +84,14 @@ export const act=(mode='careful',will={})=>`(g,b)=>{
   return g.done
 }`
 
-export function playNight({seed=1,ending='fighting',mode='careful',difficulty='resistance',skill=.55,reload=false,limit=1500,will={},watch}={}){
+export function playNight({seed=1,ending='fighting',mode='careful',difficulty='resistance',skill=.55,reload=false,limit=1500,will={},from,until,watch}={}){
   Math.random=random(seed*977)
   const field=build(4,null,chapters[7].ground)
   const run={clock:0,deaths:0,per:{},saves:[],conjured:[]}
   const hands=(0,eval)(act(mode,will))
   const make=save=>{
     const g=run.game=new Mission(field,7,(event,data)=>{if(event==='save') run.saves.push(JSON.stringify(data))},
-      save??{index:7,stage:0,fresh:true,raid:endings[ending]},[])
+      save??(from?JSON.parse(from):{index:7,stage:0,fresh:true,raid:endings[ending]}),[])
     g.difficulty=difficulty
     if(run.pilot) run.conjured.push(...run.pilot.conjured)
     run.pilot=new Pilot(g,{seed:seed+run.deaths,skill})
@@ -95,8 +102,8 @@ export function playNight({seed=1,ending='fighting',mode='careful',difficulty='r
     }
     return g
   }
-  let g=make(),stage=0
-  while(!g.done && run.clock<limit && run.deaths<8){
+  let g=make(),stage=g.stage
+  while(!g.done && run.clock<limit && run.deaths<8 && !(until && g.objective?.event===until)){
     run.pilot.play({fight:false},(g,b)=>hands(g,b) || reload && !g.done && g.stage!==stage,20)
     if(g.p.hp<=0 || reload && !g.done && g.stage!==stage){
       if(g.p.hp<=0) run.deaths++

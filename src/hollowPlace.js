@@ -55,6 +55,11 @@ export function springHollow(field,art){
     art?.fires.push(source)
   }
 
+  // Swept every morning by somebody: floors, thresholds, and round the jars.
+  const swept=doors.map(([,at])=>at).concat(across.map(({door})=>door),hollow.jar)
+  field.tidy=(x,d)=>d>-134 && d<-44 && Math.abs(x)<14 && (roofs.some(([hx,hd])=>Math.abs(x-hx)<3.3 && Math.abs(d-hd)<4) ||
+    swept.some(at=>Math.abs(d-at.d)<1.25 && Math.abs(x)<Math.abs(at.x)+1 && x*at.x>0) || Math.hypot(x-8.2,d+115.2)<2.1 || d>-66 && d<-51 && x>-2 && x<6.8)
+
   // --- Trodden earth ---
   const path=(x1,d1,x2,d2,w=3.4)=>{
     const length=Math.hypot(x2-x1,d2-d1)

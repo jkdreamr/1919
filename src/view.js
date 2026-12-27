@@ -1046,6 +1046,12 @@ export class View {
       light.intensity=11*lamp.power*beat
     }
   }
+  // Nothing grows on a floor, or where people walk from the door to the lane.
+  swept(game){
+    const {field}=this
+    if(this.yard?.of!==field) this.yard=Object.assign(Object.create(field),{of:field,open:(x,d,r)=>!field.tidy(x,d) && field.open(x,d,r)})
+    return Object.assign(Object.create(game),{field:this.yard})
+  }
   prepareCast(game){
     this.preparing=true
     recognise(game)
@@ -2115,7 +2121,7 @@ export class View {
     this.small.sync(game.clock)
     this.scarecrows.sync(game.people,this.field,game.clock,this.options.still)
     this.people(game,t,dt)
-    this.nature?.(game,t,dt,this.options.quality,this.warmBattle,this.actors)
+    this.nature?.(this.field.tidy?this.swept(game):game,t,dt,this.options.quality,this.warmBattle,this.actors)
     this.field.procession?.(game,t,dt)
     if(game.mountain){
       this.valley.update(game,t,dt)
