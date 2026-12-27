@@ -28,6 +28,12 @@ export const light={
   airShape:{value:new T.Vector4()},
   airTint:{value:new T.Vector3()},airGlow:{value:new T.Vector3()},
   airSun:{value:new T.Vector3(0,1,0)},airClock:{value:0},airBase:{value:0},
+  // The four nearest lamps or fires, for smoke and breath: position and reach,
+  // then colour. airBeam is the sun's own strength and airFill what is left
+  // where there is no sky.
+  lampAt:{value:Array.from({length:4},()=>new T.Vector4())},
+  lampGlow:{value:Array.from({length:4},()=>new T.Vector3())},
+  airBeam:{value:new T.Vector3()},airFill:{value:new T.Vector3()},
   // The light meter behind the print, for whatever is drawn after it.
   eyeMeter:{value:null},eyeReady:{value:0}
 }
@@ -165,6 +171,28 @@ export const skySample=`
     float share=clamp(seen.w+dot(seen.xyz,r),0.,1.);
     float ground=smoothstep(-.35,.25,r.y);
     return mix(clamp(2.4*seen.w,.12,1.),clamp(share/(.5+.5*max(r.y,0.)),.03,1.),ground);
+  }
+`
+
+// Light on a puff of smoke, breath or dust, worked out once per corner. Sky,
+// sun and lamps all reach it, so a plume goes from grey to gold as it drifts
+// past a lantern and stays dark under a roof.
+export const smokeLight=`
+  ${skySample}
+  uniform vec4 lampAt[4];
+  uniform vec3 lampGlow[4],airBeam,airFill,airSun;
+  vec3 smokeLight(vec3 p,vec3 eye){
+    vec4 seen,low;
+    skyAround(p,seen,low);
+    vec3 sum=airFill+(skyIrradiance(seen,low,vec3(0.,1.,0.))+skyIrradiance(seen,low,vec3(0.,-1.,0.)))*.159;
+    float front=max(0.,dot(normalize(p-eye),airSun));
+    sum+=airBeam*(skyReady>0.?low.b:1.)*(.1+.42*front*front*front*front);
+    for(int i=0;i<4;i++){
+      vec3 to=lampAt[i].xyz-p;
+      float gap=dot(to,to);
+      sum+=lampGlow[i]*.2/(gap+.4)*max(0.,1.-gap*lampAt[i].w);
+    }
+    return sum;
   }
 `
 

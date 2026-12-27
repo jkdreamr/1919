@@ -679,7 +679,13 @@ export function lighting(renderer,camera){
       const k=power*intensity*(1-T.MathUtils.smoothstep(one.range,28,42))
       tint.set(color.r*k,color.g*k,color.b*k,.45)
     })
-    return near.length?near.reduce((sum,{bulb,range})=>sum+bulb.intensity/(4+range*range),0):0
+    light.lampAt.value.forEach((lamp,i)=>{
+      const one=near[i],glow=light.lampGlow.value[i]
+      if(!one){glow.set(0,0,0);return}
+      const {color,intensity,distance}=one.bulb,e=one.bulb.matrixWorld.elements
+      lamp.set(e[12],e[13],e[14],1/(distance||12)**2)
+      glow.set(color.r,color.g,color.b).multiplyScalar(intensity)
+    })
   }
   return {
     // Every WebGL 2 browser in use can draw to half floats. One that can't

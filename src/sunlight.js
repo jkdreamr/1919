@@ -414,6 +414,9 @@ export class Sunlight {
     light.airShape.value.x*=1+.5*wet
     light.airShape.value.z*=1+.7*wet
     light.airSun.value.copy(this.sunward)
+    if(probe) light.airBeam.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.intensity/Math.PI)
+    else light.airBeam.value.set(0,0,0)
+    light.airFill.value.set(...probe?[0,0,0]:[.045,.053,.07])
   }
   release(){
     this.far.shadow.map?.depthTexture?.dispose()
