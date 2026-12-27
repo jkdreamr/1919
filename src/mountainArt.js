@@ -214,6 +214,7 @@ export function mountainArt(art,plan){
   const forest=woods(art,plan,leaves),plants=undergrowth(art,plan,leaves)
   // mountainStage.js stands it beside the lane and lets it fall.
   plan.pine=lonePine(art,leaves)
+  plan.press=plants.press
   root.add(terrain(art,textures),stream(art),village,forest.group,plants.group,elderCrown(art,elder,leaves),mist(art,art.quality),rain(art,art.quality))
   const facets=art.quality>=2?new T.DodecahedronGeometry(.5):new T.IcosahedronGeometry(.5)
   facets.deleteAttribute('normal')

@@ -7,6 +7,7 @@
 // --clean leaves out everything written on the screen.
 // --minds writes over everybody's head what he wants, why, and what is in his way.
 // 'raid' is The Stolen Orders from Front Lines and 'road' the opening of a new game, with --way=wall|yard|carry and --side=west|east.
+// 'f0' to 'f4' are the five Front Lines battles. Their scenes are called crossing0, crossing1 and so on.
 // --stage opens the chapter at that number. --from skips drawing (not playing) until that scene. --at counts seconds from there.
 import {build as bundle} from 'esbuild'
 import {mkdirSync,readFileSync} from 'node:fs'
@@ -51,7 +52,7 @@ const s=await open({url:option('url','http://localhost:5173/'),width,height,seed
   storage:isNaN(index)?{}:{save,checkpoint:save},settings:{quality:Math.min(2,quality),ultra:quality===3,scale:1,difficulty:'resistance'}})
 const shots=[]
 try{
-  for(const button of {raid:['fronts','raid','launchRaid'],road:['new']}[index]??['continue']) await s.click(button)
+  for(const button of {raid:['fronts','raid','launchRaid'],road:['new']}[index]??(/^f\d$/.test(index)?['fronts','deploy'+index[1]]:['continue'])) await s.click(button)
   await s.ready()
   // The crowd along the march moves as it is drawn, so walk it on in the dark, and
   // let smoke and dust grow old.
@@ -71,6 +72,14 @@ try{
   await s.page.waitForFunction(()=>window.cast,null,{polling:100})
   await s.page.evaluate(({index,seed,hurry,way,side})=>{
     const {cast,__1919:{game}}=window
+    if(/^f\d$/.test(index)){
+      const visit=window.visit={time:0,game,brain:new cast.Brain({seed,skill:.35}),decide(){
+        const g=this.game,relay=g.front.relay,sought=g.alive.filter(a=>a.target===g.p).length
+        return {go:g.escapePoint||g.marker,near:1.4,fight:relay?'move':'halt',run:relay || sought<2,interact:!g.signaled,crouch:!relay && sought>0,face:null}
+      }}
+      window.play.brain=visit.brain
+      return
+    }
     if(isNaN(index)){
       const visit=window.visit={time:0,brain:new cast.Brain({seed,skill:.55}),decide(){return this.brain.plan},
         play(plan,until,limit=60){
@@ -113,7 +122,7 @@ try{
       let info
       for(let n=0;n<batches;n++){
         const {game,mode,options}=window.__1919
-        info={mode,event:game?.step?.event??game?.objective?.event??game?.phase?.id,line:game?.queue?.[0],title:game?.objective?.title,
+        info={mode,event:game?.step?.event??game?.objective?.event??game?.phase?.id??(game?.front && 'crossing'+game.stage),line:game?.queue?.[0],title:game?.objective?.title,
           hp:game?.p.hp,x:game?.p.x,d:game?.p.d,done:game?.done}
         if(mode!=='play' || !game || game.done || game.p.hp<=0) return info
         // Here the game runs faster than its loudspeakers. No line waits for them.
@@ -141,6 +150,8 @@ try{
         if(mode==='play') break
         if(mode==='dead') await s.click('continue')
       }
+      // The game has forgotten which keys are down, so press them afresh.
+      await s.page.evaluate(()=>window.play.hold())
       continue
     }
     if(from===null && info.event===option('from')) from=time,next=at?at.shift():1

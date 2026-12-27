@@ -653,7 +653,7 @@ const school={
     return idle(ops) || p.d>90
   },
   leave(ops){
-    ops.set('schoolBeam','broken')
+    ops.set('schoolBeam','burnt')
     for(const name of ['bokrye','makdong','makmother','granny','child']) ops.leave(name)
     ops.talk([S('강까지 붙어서 가. 어른이 애 손 잡고.','To the river, and keep close. Every grown-up takes a child’s hand.')])
   },

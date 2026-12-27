@@ -394,13 +394,28 @@ export function undergrowth(art,plan,map){
     const mesh=instances(geometry,material,items,({hue,rust})=>rust?tint.setRGB(.95+.35*hue,.62+.2*hue,.5):tint.setRGB(.5+.3*hue,.47+.25*hue,.33+.17*hue))
     mesh.receiveShadow=true
     group.add(mesh)
-    patches.push(mesh)
+    patches.push({mesh,items})
   }
-  const reach=[24,40,56,68][quality]
+  const reach=[24,40,56,68][quality],pressed=new Set(),flat=new T.Matrix4()
   return {group,update(eye){
-    for(const mesh of patches){
+    for(const {mesh} of patches){
       const {center,radius}=mesh.boundingSphere
       mesh.visible=Math.hypot(eye.x-center.x,eye.z-center.z)<reach+radius
+    }
+  },
+  // Somebody sits or lies here now. Nothing grows through him.
+  press({x,d},room){
+    const spot=[Math.round(x*3),Math.round(d*3),room].join()
+    if(pressed.has(spot)) return
+    pressed.add(spot)
+    for(const {mesh,items} of patches){
+      const {center,radius}=mesh.boundingSphere
+      if(Math.hypot(x-center.x,d+center.z)>radius+room) continue
+      items.forEach((item,i)=>{
+        if(Math.hypot(item.x-x,item.d-d)>room) return
+        mesh.setMatrixAt(i,flat.makeScale(0,0,0).setPosition(item.x,item.y,-item.d))
+        mesh.instanceMatrix.needsUpdate=true
+      })
     }
   }}
 }

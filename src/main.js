@@ -748,7 +748,13 @@ function hudLabel(node,value){
 // Whoever in the squad the player is looking at, close enough to know him.
 function facedFriend(){
   const {p}=game
-  return game.people.find(a=>a.side>0 && a.hp && !a.hidden && !a.down && nameOf(game,a).en && distance(a,p)>1.6 && distance(a,p)<9 && Math.abs(Math.sin(bearing(p,a)-p.yaw))*distance(a,p)<.4 && Math.cos(bearing(p,a)-p.yaw)>0)
+  let first=null,range=9
+  // The nearest face in front of him is the one a name would be read on.
+  for(const a of game.people){
+    const far=distance(a,p),turn=bearing(p,a)-p.yaw
+    if(far<range && a.hp && !a.hidden && Math.cos(turn)>0 && Math.abs(Math.sin(turn))*far<.4) first=a,range=far
+  }
+  return range>1.6 && first?.side>0 && !first.down && nameOf(game,first).en?first:null
 }
 function showBearers(){
   const guides=$('guides')
@@ -775,8 +781,9 @@ function showBearers(){
     marker.hidden=!!bearer.shelter || said || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95 || bearer===looked && pos.y>.46
     if(marker.hidden) continue
     marker.style.left=(50+pos.x*50)+'%'
-    // Below the line of help, wherever his head is.
-    marker.style.top=clamp(50-pos.y*50,$('race').hidden?27:31,88)+'%'
+    // Below the line of help and the gold marker, wherever his head is. Those
+    // two don't shrink with a small window.
+    marker.style.top='max('+clamp(50-pos.y*50,$('race').hidden?27:31,88)+'%,11rem)'
   }
   if(!game.marching) return ''
   if(guided===game.bearers.length) return 'All three marchers turned back'

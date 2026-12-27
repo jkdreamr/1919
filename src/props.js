@@ -506,6 +506,11 @@ export const builders={
     for(const y of [.72,.76,.5]) s.ball(.007,.007,.005,iron,at(.012*(y*50%2),y,.067))
     return {}
   },
+  // Burnt through at one end, and still as heavy as it was.
+  beam(s){
+    s.box(1.9,.15,.17,grainy(0x4a3a30,30),-.1,.075,0,0,0,.02).box(.44,.13,.15,grainy(0x211d1b,30),1.02,.09,.01,0,.06,.05)
+    return {}
+  },
   // Tools are modelled upright with the hand at the origin.
   hammer(s){
     s.rod([0,-.06,0],[0,.235,0],.0125,grainy(pale),.0115)
