@@ -21,7 +21,7 @@ import {Sound} from './audio.js'
 import {Hearing} from './hearing.js'
 import {ahead,takeOf} from './takes.js'
 import {lines as raidLines} from './raidLines.js'
-import {paintMap,paintValley,destinations} from './map.js'
+import {paintMap,paintValley} from './map.js'
 import {streamX} from './relief.js'
 import {districtAt,riverX} from './districts.js'
 import {rainfall} from './nature.js'
@@ -198,16 +198,11 @@ function page(name){
   if(name==='map' && mode==='play' && game.field.districts && !game.locked && !game.front){
     pausedFrom={mode,elapsed}
     sound.pause(true)
-    const hint=game.travelRestriction||'Choose a destination to travel.'
-    screen('map','<div class="atlas"><canvas id="region"></canvas>'+destinations(game)+'</div>'+
-      '<div class="legend"><h2>'+game.chapter.name+'</h2><p>'+game.objective.title+'</p><p>'+hint+'</p>'+
-      '<small>North ↑ &nbsp; · &nbsp; 1,088 m across</small>'+btn('Back · M','resume')+'</div>','map')
+    screen('map','<div class="atlas"><canvas id="region"></canvas></div>'+
+      '<div class="legend"><h2>'+game.chapter.name+'</h2><p>'+(game.objective.title??'')+'</p>'+
+      '<small>North ↑ &nbsp; · &nbsp; Red ring: where you are needed</small>'+btn('Back · M','resume')+'</div>','map')
     paintMap($('region'),game)
     return
-  }
-  if(name.startsWith('travel')&&mode==='map'){
-    game.travel(Number(name.slice(6)))
-    return page('resume')
   }
   if(name==='home') return home()
   if(name==='back') return pausedFrom?pauseMenu():home()
@@ -1022,7 +1017,7 @@ function hud(dt){
   $('race').hidden=!hint
   $('race').classList.toggle('timed',countdown!==null)
   if(countdown!==null) $('race').style.setProperty('--left',countdown)
-  $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||game.travelBlocked
+  $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||!!game.front
   if(game.mountain){
     hudText('mapHint','M  Valley map')
     sound.rain=rainfall(5,game.clock)
