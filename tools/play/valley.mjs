@@ -60,7 +60,9 @@ export const act=(choices={})=>`(game,bot,plan)=>{
   }
   // Holding on past the moment is what a careless hand does.
   if(!c.clean && ['wind','blow','loop'].includes(a?.id)) return use()
-  if(event==='supper' && facts.pan && facts.at?.supper===1) return (facts.water??0)<c.water?want(at(-.55,2.35),'water'):want(at(-1.15,2.05),'lid')
+  // They stand side by side on the ground. He looks down at the one he means.
+  const low=(x,d)=>({x,d,y:.2})
+  if(event==='supper' && facts.pan && facts.at?.supper===1) return (facts.water??0)<c.water?want(low(-.55,2.35),'water'):want(low(-1.15,2.05),'lid')
   if(a?.id==='peek'){
     plan.go=null
     plan.face=a.at
@@ -98,7 +100,7 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     }
     return Object.assign(plan,{go:at(-64,82),run:true}),true
   }
-  if(event==='dawn' && facts.at?.dawn===1) return (facts.gourds??0)<c.water+1?want(at(-.75,2.2),'gourd'):want(at(-2,3),'lid')
+  if(event==='dawn' && facts.at?.dawn===1) return (facts.gourds??0)<c.water+1?want(low(-.75,2.2),'gourd'):want(at(-2,3),'lid')
   if(event==='dawn' && a?.id?.startsWith('send-')){
     const id=c.rifle?'rifle':'supper',page=ops.decor.get(id)
     plan.go=null
