@@ -1,6 +1,7 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {inView} from './arrivals.js'
 import {settle} from './sentries.js'
+import {bearers,flock,hollowBeats,ridge,villageThings,villagers,voices} from './springHollow.js'
 
 // The evening after the raid. The stolen orders are a list of everybody who
 // fed the company, so the camp has to be empty by morning and must not look
@@ -64,9 +65,7 @@ function camp(ops){
   if(went.manSu==='home') ops.cast('mansu','man',5.3,-1.6,{side:0,name:'Man-su'})
   if(went.deokJae==='home') ops.cast('deokjae','ally',-.7,1.15,{side:0,name:'Deok-jae'})
   ops.cast('okbun','woman',3.3,5.4,{side:0,name:'Ok-bun',seed:58})
-  ops.cast('gran','woman',-1.1,-21.8,{side:0,name:'Grandmother',seed:191,hidden:true,speed:2.45,elder:true})
-  ops.cast('boymother','woman',1.5,-22.4,{side:0,seed:77,hidden:true,speed:2.8})
-  ops.cast('dol','child',2.3,-21.7,{side:0,name:'Dol',hidden:true,speed:3})
+  villagers(ops)
 }
 const round=(ops,names)=>{for(const name of names) if(ops.who(name)) ops.who(name).still=null}
 
@@ -128,6 +127,7 @@ const list={
     const hurry=outcome(ops).orders!=='intercepted'
     if(ops.once('tonight',[S('마을이 몇이냐.','How many villages?'),J('일곱이요.','Seven.'),
       S('오늘 밤에 다 깨워야겠구나.','Then we wake all seven tonight.'),
+      S('샘골은 너희 둘이 가라.','You two take Spring Hollow.'),D('제가 밥 먹은 집이 거기 다섯이에요.','I’ve had supper in five houses there.'),
       O('백 장이면 돼요? 손으로 밀면 금방이에요.','Will a hundred do? I can pull them by hand before you’ve eaten.'),
       ...hurry?[S('놈들도 이걸 읽었다. 벌써 떠났을 거야.','They’ve read it too. They’ll be on the road already.')]:[],
       ...outcome(ops).namIl==='lost'?[S('다리 성한 애들은 다 보내라.','Send everyone who can still run.')]:outcome(ops).namIl==='hurt'?[N('내가 간다. 휘파람 불 줄 아는 놈이 나밖에 더 있어?','I’ll go. Who else here can whistle?')]:
@@ -319,12 +319,8 @@ function leaveNow(ops){
     return false
   }
   if(game.queue.length || ops.elapsed('away',1/60)<2.5) return false
-  if(ops.once('whistle')){
-    game.emit('runnerWhistle',point(2,44))
-    ops.talk(outcome(ops).namIl==='fighting'?[D('남일이다. …왔다.','That’s Nam-il. …They’re here.')]:[D('휘파람이다. …왔다.','That’s the whistle. …They’re here.')])
-    return false
-  }
-  return !game.queue.length
+  // The cart goes to the river. The two of them have eleven doors to knock on.
+  return ops.cut('Spring Hollow')
 }
 // A coat on a stick, as far as anybody across the field can tell.
 export function dress(ops,id){
@@ -339,6 +335,7 @@ const line=[[-9,26],[-5.5,24.6],[-1.6,25.4],[2,24.4],[5.8,25.6],[-12.4,27.5],[9.
 const grove={
   enter(ops){
     for(const id of ['gran','boymother','dol']) ops.who(id).hidden=false
+    if(ops.facts.woke) for(const id of ['gran','boymother','dol','potter']) Object.assign(ops.who(id),{path:null})
     ops.facts.fell=0
     ops.facts.volley=0
   },
@@ -347,6 +344,7 @@ const grove={
     round(ops,['lee'])
     for(const at of posts) if(ops.facts.done.includes(at.id)) dress(ops,at.id)
     for(const [i,id] of ['gran','boymother','dol'].entries()) ops.who(id).still={x:-1.2+i*1.5,d:-21.4-(i%2)*.5,face:point(0,0),low:true}
+    if(ops.facts.woke) ops.who('potter').still={x:-2.7,d:-21.8,face:point(0,0),low:true}
     ops.stay(ops.who('lee'),3.6,-21.6,0)
     if(ops.facts.marched && !ops.every('van').length) ops.facts.marched=0
   },
@@ -710,16 +708,21 @@ export const nightMove={
   sight:21,
   shout:20,
   shotRange:70,
-  stages:[0,1,2,3,4,5,6,7],
+  stages:[0,1,2,3,7,8,9,10],
   light,
-  voices:{'Dong-wook':'lee','Seong-ho':'mentor','Nam-il':'namil','Man-su':'mansu','Deok-jae':'deokjae','Ok-bun':'okbun',Grandmother:'gran',Dol:'dol',Mother:'boymother',
+  voices:{'Dong-wook':'lee','Seong-ho':'mentor','Nam-il':'namil','Man-su':'mansu','Deok-jae':'deokjae','Ok-bun':'okbun',Grandmother:'gran',Dol:'dol',Mother:'boymother',...voices,
     Soldier:ops=>ops.people.filter(a=>a.side===-1 && a.hp && !a.hidden && !a.fled).sort((a,b)=>distance(a,ops.p)-distance(b,ops.p))[0]},
   things(ops){
     covers.forEach(([x,d,w,l],i)=>ops.put('bank'+i,'wall',x,d,{w,l,h:1.02}))
     ops.put('ditch','wall',ditch.x,ditch.d,{w:ditch.w,l:ditch.l,h:1.06})
+    villageThings(ops)
     ops.put('lure','lantern',lanternPost.x,lanternPost.d,{y:1.75,state:'broken'})
   },
   cast:camp,
-  always(ops,dt){ops.follow(dt)},
-  beats:{list,bind,supper,coats,grove,lanterns,bait,dawn}
+  always(ops,dt){
+    ops.follow(dt)
+    ridge(ops,dt)
+    bearers(ops,dt)
+  },
+  beats:{list,bind,supper,coats,...hollowBeats,grove,lanterns,bait,dawn}
 }

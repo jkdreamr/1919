@@ -2,6 +2,7 @@
 //   node tools/play/night.mjs [seed] [fighting|hurt|alone] [careful|rush] [v]
 import {fileURLToPath} from 'node:url'
 import {Mission} from '../../src/mission.js'
+import {chapters} from '../../src/story.js'
 import {build} from '../../src/world.js'
 import {distance,point,random} from '../../src/field.js'
 import {Pilot} from './headless.mjs'
@@ -47,9 +48,9 @@ export const act=(mode='careful')=>`(g,b)=>{
   return g.done
 }`
 
-export function playNight({seed=1,ending='fighting',mode='careful',difficulty='resistance',skill=.55,reload=false,limit=420,watch}={}){
+export function playNight({seed=1,ending='fighting',mode='careful',difficulty='resistance',skill=.55,reload=false,limit=1200,watch}={}){
   Math.random=random(seed*977)
-  const field=build(4,null,true)
+  const field=build(4,null,chapters[7].ground)
   const run={clock:0,deaths:0,per:{},saves:[],conjured:[]}
   const hands=(0,eval)(act(mode))
   const make=save=>{

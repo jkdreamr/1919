@@ -250,7 +250,7 @@ export const chapters=[
   },
   // The night after the raid, on the same ground. It has no card of its own.
   {
-    name:'The Stolen Orders',part:'Chapter V',date:'Spring 1920  ·  Manchuria',map:4,
+    name:'The Stolen Orders',part:'Chapter V',date:'Spring 1920  ·  Manchuria',map:4,ground:'hollow',
     stakes:'',
     context:'Villages in Manchuria fed, clothed and hid the independence armies. This company and these villages are fictional.',
     start:[1.5,.4,-.75,-.06],
@@ -260,6 +260,9 @@ export const chapters=[
       live('Tie the bandage','bind'),
       live('Dish out what there is','supper'),
       live('Make the camp look lived in','coats'),
+      live('Wake Spring Hollow','hollow'),
+      live('Find his mother','doors'),
+      live('Take down the rope','carry'),
       live('Get out of the light','grove'),
       live('Take them across the fields','lanterns'),
       live('Draw them off the bridge','bait'),
