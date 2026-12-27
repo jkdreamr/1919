@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {beats,bedside} from './coat.js'
 import {Art,textureSet} from './art.js'
+import './shading.js'
+import {Sunlight} from './sunlight.js'
 import {lighting} from './lighting.js'
 import {actorLight,grounding} from './grounding.js'
 import {districtKey} from './districts.js'
@@ -21,6 +23,8 @@ import {fencePost} from './places.js'
 import {handProps,holdOf,propArt} from './props.js'
 import {Scarecrows} from './scarecrow.js'
 import {NightCamp,moment} from './nightCamp.js'
+import {dress} from './dressing.js'
+import './villageProps.js'
 import {Lesson} from './lesson.js'
 import {burst,objectArt} from './objectArt.js'
 import {SetArt} from './setArt.js'
@@ -330,6 +334,7 @@ export class View {
     this.tex=textureSet()
     this.camera=new T.PerspectiveCamera(65,1,.035,220)
     this.chalkTarget=new T.Vector3()
+    this.daylight=new Sunlight(r)
     this.lighting=lighting(r,this.camera)
     this.viewCamera=new T.PerspectiveCamera(65,1,.01,8)
     this.hud=new T.Scene()
@@ -357,6 +362,7 @@ export class View {
     // lost. The scene and source data stay available for the next upload.
     canvas.addEventListener('webglcontextlost',()=>{
       this.lighting.release()
+      this.daylight.release()
       if(this.scene){
         this.scene.environment?.dispose()
         this.art.sky?.material.map.dispose()
@@ -370,10 +376,15 @@ export class View {
       }
     })
     canvas.addEventListener('webglcontextrestored',()=>{
-      this.lastShadow=-Infinity
-      this.renderer.shadowMap.needsUpdate=true
+      if(this.scene) this.relight()
       this.resize()
     })
+  }
+  get quality(){return this.options.ultra?3:this.options.quality}
+  // Ready the shadow maps and the sky map for a new world or a new quality.
+  relight(){
+    this.art.quality=this.quality
+    this.daylight.enter(this.scene,this.art,this.field,this.quality,this.standing)
   }
   adaptResolution(dt,inProcession=false){
     if(this.options.scale!==0 || dt<=0) return
@@ -440,7 +451,6 @@ export class View {
     this.valley=this.field.elevation?new MountainStage(this):null
     this.nextPlume=this.nextBreath=0
     this.art.finish()
-    if(this.options.ultra) this.art.sun.shadow.mapSize.set(4096,4096)
     this.bell=index===4 && barricades!=='river'?warningBell(this.scene,this.tex):null
     if(index===4){
       this.orders=new T.Mesh(new T.BoxGeometry(.24,.016,.16),new T.MeshLambertMaterial({color:0xe6d4a7}))
@@ -472,24 +482,25 @@ export class View {
       this.bury=burial(this.scene,this.tex)
     }
     this.sets=barricades==='river'?null:sets[index]?new SetArt(this.scene,this.tex,sets[index]):null
-    this.props=[2,4,5,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
+    this.props=[0,1,2,4,5,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
     // Missions place their objects after the map has been built.
     this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
+    // Everything built so far stays where it is. What joins later moves.
+    this.standing=[...this.scene.children]
     this.small=propArt(this.scene,this.art,this.field)
     this.scarecrows=new Scarecrows(this.scene)
     this.camp=null
     this.kneel=0
-    this.lastShadow=-Infinity
     this.nature=this.field.districts?countrysideLife(this.scene,index,this.art.wind,this.tex):null
-    this.renderer.shadowMap.needsUpdate=true
-    this.art.sun.shadow.autoUpdate=false
-    this.art.sun.shadow.needsUpdate=true
     this.scene.environmentRotation.y=Math.PI/2+(this.art.sky?.rotation.y??.12)
     this.scene.environmentIntensity=this.hud.environmentIntensity=index===0?.36:.48
-    this.bounce.intensity=index===2?.86:1.21
     this.season=index===4?new Season(this.scene):null
     // The ice goes in after the snow has been laid, so that it stays bare.
     if(barricades==='river') this.sets=new RiverArt(this.scene,this.tex)
+    this.art.snow=this.season?.snow
+    this.relight()
+    const {scene}=this
+    this.field.scenery?.ready?.then(()=>{if(this.scene===scene) this.daylight.rebuild()})
     this.actors=new Map()
     this.ground=grounding(this.scene,this.index)
     // A Breakthrough restart keeps the same roster with new actor objects.
@@ -1008,9 +1019,6 @@ export class View {
       }finally{
         for(const obj of reserves) obj.visible=false
       }
-      // Draw the normal shadow casters after the wider scenery pass,
-      // before the first timed frame or the first word of dialogue.
-      this.lastShadow=-Infinity
     }
     this.render(game,time,0)
     this.objects.seal()
@@ -1041,6 +1049,7 @@ export class View {
     recognise(game)
     this.carryLight(game,0)
     this.objects.sync(game.clock)
+    if(game.ops && game.index<2) dress(game.ops)
     this.small.sync(game.clock)
     this.scarecrows.sync(game.people,this.field,game.clock,true)
     const ready=game.index===0 || game.crowd?.length?this.prepareStreet(game):this.prepareBattle(game)
@@ -1915,6 +1924,23 @@ export class View {
     this.renderer.clearDepth()
     this.renderer.render(this.hud,this.viewCamera)
   }
+  // Depth of field only where a camera operator would use it: sitting down
+  // with somebody who is talking, or looking along a rifle.
+  settled(game,dt){
+    const {p}=game
+    const listening=game.queue?.length && game.speaker && !game.fighting && (game.atBreakfast || game.sit || p.y<1.25 && !p.crouch)
+    this.intent??=0
+    this.intent+=(Number(!!listening)-this.intent)*(1-Math.exp(-dt*1.6))
+    return this.intent
+  }
+  attention(game,dt){
+    const {p}=game
+    const who=p.aim>.3?null:game.speaker
+    const goal=who?Math.max(.6,distance(p,who)):p.aim>.3?28:this.focus??3
+    this.focus??=goal
+    this.focus+=(goal-this.focus)*(1-Math.exp(-dt*4))
+    return this.focus
+  }
   render(game,t,dt,menu=false){
     const {p}=game,c=this.camera
     const pose=this.firstPersonMotion(game)
@@ -2055,10 +2081,6 @@ export class View {
       }
     }
     this.scene.userData.reducedMotion=this.options.still
-    if(this.options.quality>0 && t-this.lastShadow>=1/(this.options.ultra?48:this.options.quality===2?24:12)){
-      this.lastShadow=t
-      this.art.sun.shadow.needsUpdate=true
-    }
     this.key.castShadow=this.options.quality>0
     if(!this.options.quality && this.scene.environment){
       this.scene.environment.dispose()
@@ -2081,13 +2103,13 @@ export class View {
     if(!menu && game.crowd?.length && game.stage===0 && !this.models.flag){
       this.drawHands('flag',game,t)
     }
-    if(this.art.sun.shadow.needsUpdate) this.renderer.shadowMap.needsUpdate=true
     this.player=p
     this.props?.update(game,dt,t)
     this.carryLight(game,dt)
     this.sets?.update(game,p,dt)
     this.season?.update(game,p,dt,this.options.still)
     this.objects.sync(game.clock,this.warmBattle?null:p)
+    if(game.ops && game.index<2) dress(game.ops)
     this.small.sync(game.clock)
     this.scarecrows.sync(game.people,this.field,game.clock,this.options.still)
     this.people(game,t,dt)
@@ -2120,7 +2142,11 @@ export class View {
     for(const child of this.scene.children){
       if(child.visible && child.matrixWorldAutoUpdate) child.updateMatrixWorld()
     }
-    if(this.options.quality) this.lighting.render(this.scene,this.index,this.art.sun)
+    c.updateMatrixWorld()
+    this.daylight.update(p,c,this.warmBattle || !game.clock)
+    if(this.options.quality && this.lighting.capable) this.lighting.render(this.scene,this.index,this.art.sun,{
+      still:this.options.still,aim:game.kind && game.fighting?p.aim:0,seated:menu?0:this.settled(game,dt),focus:this.attention(game,dt),dt
+    })
     else{
       this.renderer.clear()
       this.renderer.render(this.scene,c)
@@ -2131,8 +2157,9 @@ export class View {
     this.key.color.copy(this.art.sun.color)
     this.key.position.setLength(2.4).applyQuaternion(c.quaternion.clone().invert())
     this.hud.environmentRotation.set(-c.rotation.x,this.scene.environmentRotation.y-c.rotation.y,-c.rotation.z,'XYZ')
-    this.key.intensity=this.art.sun.intensity*(this.index===0 && p.d<4?.54:.82)
-    this.bounce.intensity=(this.index===2?.86:1.21)*(1-.84*this.art.night.value)*(1-.4*this.art.dawn.value)
+    // The hands stand in the same sun, shade and sky as everyone else.
+    this.key.intensity=this.art.sun.intensity
+    this.bounce.intensity=this.index===2?.86:0
     if(this.warmBattle && game.index>=4) this.drawHands('short',game,t)
     if(!menu) this.held(game,t)
     this.warmBattle=false

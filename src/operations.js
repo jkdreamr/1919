@@ -527,8 +527,10 @@ export class Operations {
     if(!a?.hp) return
     a.guided=true
     a.path=null
-    a.dest=followSpot(this.game,a,x,d)
-    a.speed=clamp(distance(a,a.dest)*2,2.4,6)
+    // Looked at from close by, he looks back instead of stepping to the side.
+    const {p}=this,faced=distance(a,p)<2.4 && (p.speed||0)<.8 && Math.cos(bearing(p,a)-p.yaw)>.8
+    a.dest=faced?null:followSpot(this.game,a,x,d)
+    if(a.dest) a.speed=clamp(distance(a,a.dest)*2,2.4,6)
     if(!a.walk && canSee(this.game,a,this.p)) a.yaw=bearing(a,this.p)
   }
   // Show the way. Keep a few steps ahead, and wait when the player doesn't.
@@ -609,6 +611,8 @@ export class Operations {
     this.stealth=false
     this.carry(null,0)
     this.hens=null
+    // How much of his pace somebody leaning on him leaves.
+    this.game.burden=1
     this.seat=null
     this.todo=null
     this.decor.clear()
