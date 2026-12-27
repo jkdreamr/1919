@@ -156,7 +156,7 @@ const arrival=[
       ops.game.emit('soil',ahead(ops,1.6))
       ops.chat('first',[S('닭이 우리보다 먼저 먹는군.','The hens are eating before we do.')])
     }
-    for(const b of hens.left) if(!b.fright && ops.offer('hen'+b.i,b,'Pick her up',{reach:1.45,front:.4,height:.3,cost:-1})){
+    for(const b of hens.left) if(!b.fright && ops.offer('hen'+b.i,b,'Pick her up',{reach:1.6,front:.4,height:.3,cost:-1})){
       b.caught=1
       ops.game.emit('street',b,'cluck')
       ops.save()

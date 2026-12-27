@@ -56,6 +56,13 @@ export class Hens {
       }
       b.speed+=(speed-b.speed)*(1-Math.exp(-dt*9))
       b.heading+=clamp(turned(b.heading,yaw),-dt*8,dt*8)
+      // Under the cart nobody could reach them, so they go round it.
+      for(const [forward,r] of ops.cart?[[-.45,1.1],[.45,1.1],[2.05,.7],[2.9,.7]]:[]){
+        const c=ops.cart.beside(0,forward),gap=distance(b,c)
+        if(gap>=r) continue
+        const out=gap?Math.atan2(b.x-c.x,b.d-c.d):ops.cart.yaw+Math.PI/2
+        if(field.open(c.x+r*Math.sin(out),c.d+r*Math.cos(out),.16)) b.x=c.x+r*Math.sin(out),b.d=c.d+r*Math.cos(out)
+      }
       const x=b.x+b.speed*dt*Math.sin(b.heading),d=b.d+b.speed*dt*Math.cos(b.heading)
       if(field.open(x,d,.16)) b.x=x,b.d=d
       else{
