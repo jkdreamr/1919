@@ -1217,7 +1217,7 @@ export class View {
     const forwardX=Math.sin(p.yaw),forwardD=Math.cos(p.yaw)
     const halfFov=Math.atan(Math.tan(this.camera.fov*Math.PI/360)*this.camera.aspect)
     const cone=Math.cos(halfFov+.12)
-    const detailRadius=this.index===1?(this.options.ultra?10:[4,5.5,7][this.options.quality]):
+    const detailRadius=this.index===1?(this.options.ultra?10:[4,4.5,7][this.options.quality]):
       this.options.ultra?27:[6,10,19][this.options.quality]
     // Include the first row on the initial draw so that all the clothing
     // shadow shaders compile while the chapter card is still on screen.
@@ -1257,9 +1257,12 @@ export class View {
       // and upload all its detailed faces on the same frame.
       const radius=game.mountain?detailRadius+6+8*p.aim:
         a.march?detailRadius+(a.seed*7%11)*.12:detailRadius
-      const distant=!!simplify && !conversing && a!==game.speaker && a!==touch?.person &&
-        range>radius+(entry&&!entry.distant?2:0)
-      if(game.mountain && entry && !entry.alternate && entry.distant!==distant){
+      // Across a street, a small machine draws everybody who is simply standing
+      // or walking there in the plain way, whoever he is.
+      const thrifty=!simplify && this.options.quality<2 && !involved(a) && a.hp && !a.down && !a.wound && !a.support && !a.seated && !a.small && !a.stumble
+      const distant=(!!simplify||thrifty) && !conversing && a!==game.speaker && a!==touch?.person &&
+        range>(thrifty?14:radius)+(entry&&!entry.distant?2:0)
+      if((game.mountain||thrifty) && entry && !entry.alternate && entry.distant!==distant){
         entry.alternate=this.actorParts(a,distant).obj
       }
       if(entry?.alternate && entry.distant!==distant){
@@ -1283,7 +1286,8 @@ export class View {
         state.d=entry.d
       }
       const {obj,shade,flag}=state
-      obj.visible=shade.visible=true
+      obj.visible=true
+      shade.visible=this.options.quality>1 || range<16
       const cast=this.options.quality>0 && (range<shadowRadius || this.warmBattle)
       if(state.cast!==cast){
         obj.traverse(node=>{node.castShadow=cast})
