@@ -1,4 +1,5 @@
 import {sidearm} from './world.js'
+import {scenes} from './mountainLines.js'
 import {packetHook} from './prisonYard.js'
 
 const go=(title,x,d,lines,event)=>({title,x,d,lines,event})
@@ -210,9 +211,10 @@ export const chapters=[
     ]
   },
   {
-    name:'The Mountains Remember',part:'Chapter V',date:'1920  ·  Manchuria',
-    stakes:'Your company’s wounded are cut off across the valley. Bring them back to camp.',
-    context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. The following encounters are fictional composites.',
+    name:'The Mountains Remember',part:'Chapter VI',date:'October 1920  ·  Manchuria',
+    stakes:'Spring Hollow gave the company four padded coats and a jar of soy sauce. Somebody wrote that down, and the column is coming with the list.',
+    context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. Japanese troops then burned villages they accused of feeding them. Spring Hollow, its people and this withdrawal are fictional composites.',
+    scenes,
     start:[0,1,0,0],intro:['Dong-wook|올해 첫비 맞던 날 생각나?|Remember the first rain this year?','Jun-seo|네 신발이 떠내려갔지.|Your shoes floated away.'],
     steps:[
       go('Reach the forward company',-.6,6,['Seong-ho|다들 왔나? 동욱아!|Is everyone here? Dong-wook!'],'dispatch'),
@@ -305,7 +307,14 @@ export const deeds={
   porterFreed:'The porter got out',
   deadNames:'He gave the police his grandfather’s name, and his grandfather is dead',
   taesikHurt:'Tae-sik was struck for bringing back only one name',
-  namesKept:'He knocked for the two brothers after they were gone'
+  namesKept:'He knocked for the two brothers after they were gone',
+  billsDown:'Ok-bun’s handbills came down before the column could ask who printed them',
+  heldFire:'Nobody fired at the narrows',
+  haeSuHome:'Jeong Hae-su walked out of the valley',
+  chilBokHome:'Park Chil-bok crossed the bridge',
+  legBound:'The last bandage went on Gi-tae’s leg',
+  armBound:'The last bandage went on Sun-dal’s arm',
+  letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket'
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)

@@ -17,7 +17,7 @@ const fall=(a,still=false)=>Object.assign(a,{hp:0,wound:1,down:still?1:0,side:0}
 const idle={aim:false,crouch:false,run:false,right:0,forward:0}
 const patrolSize=3
 // Exchanges that have to finish before the next objective or battle begins.
-const unhurried=new Set(['aid','escort','report','rest','dispatch','defend','aftermath'])
+const unhurried=new Set(['aid','escort','report','rest','dispatch'])
 const guardFall=point(-1.03,22)
 const fenceFinish=point(-1.53,16)
 // Flag bearers closest to the gap in the procession, in walking order.

@@ -238,7 +238,7 @@ export class Field {
     const origin=nearby[0]
     const start=key(origin.x,origin.d)
     // A stranded walker must not flood the entire square kilometre in one frame.
-    const limit=Math.min(search.cursor+2048,16384)
+    const limit=Math.min(search.cursor+2048,32768)
     while(search.cursor<queue.length && search.cursor<limit && !next.has(start)){
       const p=queue[search.cursor++]
       for(const [dx,dd] of [[1,0],[-1,0],[0,-1],[0,1]]){

@@ -267,8 +267,6 @@ export class Operations {
     }
     if(this.holding!==best.id) this.held=0
     this.holding=best.id
-    // What his own hands are doing, for the art.
-    this.hands=best.hands
     this.active=true
     if(!best.pull || input.forward<0) this.held+=dt
     game.helpTime=Math.min(.999,this.held/best.time)
