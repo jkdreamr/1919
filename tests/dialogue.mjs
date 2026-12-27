@@ -50,29 +50,30 @@ for (const [index, chapter] of chapters.entries()) {
   }
 }
 
-// Sprinting through the procession can reach the next objective while
-// Jun-seo is still answering the printer's daughter, even during pursuit.
-const march = new Mission(build(1), 1, () => {}, {stage: 3})
-const [, reply] = march.objective.lines
-march.finish()
-march.skip()
-march.playingLine = reply
-for (let frame = 0; frame < 90; frame++) march.update(1/60)
-assert.equal(march.objective.event, 'arrest')
-march.pursuit = 4
-const elapsed = march.lineTime
-march.finish()
-assert.deepEqual(march.queue, [reply, ...march.objective.lines])
-assert.equal(march.lineTime, elapsed)
-for (let frame = 0; frame < 270; frame++) march.update(1/60)
-assert.equal(march.queue[0], reply)
-march.playingLine = null
-for (let frame = 0; frame < 60; frame++) march.update(1/60)
-assert.equal(march.queue[0], march.objective.lines[0])
-assert.equal(march.escorting, true)
-march.skip()
-assert.equal(march.queue[0], march.objective.lines[1])
-assert.equal(march.escorting, false)
+// Finish each reply beside the person it addresses, even during pursuit.
+for(const hz of [24,60,120]){
+  for(const [stage,d] of [[2,28],[3,37]]){
+    const march=new Mission(build(1),1,()=>{},{stage,pose:[0,d,0,0]})
+    march.pursuit=4
+    march.finish()
+    const hp=march.p.hp
+    for(let i=0;i<hz*2;i++) march.update(1/hz,{forward:1,right:0,run:true})
+    assert.equal(march.stage,stage)
+    assert.equal(march.p.hp,hp)
+    assert.ok(Math.abs(march.p.d-d)<1)
+    march.skipExchange()
+    march.update(1/hz)
+    assert.equal(march.stage,stage+1)
+  }
+  const march=new Mission(build(1),1,()=>{},{stage:4,pose:[0,43,0,0]})
+  march.update(1/hz)
+  assert.deepEqual(march.queue,march.objective.lines.slice(0,1))
+  march.skip()
+  assert.ok(march.escorting)
+  march.finish()
+  assert.deepEqual(march.queue,march.objective.lines.slice(1))
+  assert.equal(march.escorting,false)
+}
 
 // A restart can request the same cached recording before the first
 // request resolves. Only the new request may install a source.

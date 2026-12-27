@@ -18,6 +18,7 @@ const calls={
   loss:'Rifleman|한 명 당했다! 엄호해!|Man down! Cover us!',
   left:'Rifleman|왼쪽을 맡아!|Take the left!',
   right:'Rifleman|오른쪽을 맡아!|Take the right!',
+  contact:'Soldier|敵だ！ 伏せろ！|Enemy! Get down!',
   support:'Soldier|援護しろ！|Cover me!'
 }
 
@@ -135,7 +136,7 @@ export class Raid extends Battle {
       amount=this.difficulty==='story'?26:38
     }
     super.damage(actor,amount,at,shooter)
-    if(actor.side===1 && actor!==this.p && !actor.hp){
+    if(actor.side===1 && actor!==this.p && !actor.hp && distance(this.p,actor)<18){
       this.call('loss')
     }
   }
@@ -409,7 +410,7 @@ export class Raid extends Battle {
       this.stageCall='help'
     }
     if(this.clock>=(this.nextReply??3.5) && !this.queue.length && this.alive.some(a=>a.fire && distance(this.p,a)<24)){
-      this.call('support')
+      this.call(this.nextReply?'support':'contact')
       this.nextReply=this.clock+30
     }
     if(!this.p.hp || this.vault) return
@@ -456,7 +457,7 @@ export class Raid extends Battle {
       }
       if(clear){
         this.advanceStage()
-        this.tell(this.stopped?'Signal stopped · Only a half patrol guards the south road':'Rear guard clear · Take the orders south')
+        this.tell(this.stopped?'Signal stopped · Only a half patrol guards the south road':'Take the orders south to the tents')
       }
     }else if(this.stage===6){
       if(!this.pursued && this.p.d<22){

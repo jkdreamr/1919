@@ -5,6 +5,8 @@ const approach=(...args)=>({...go(...args),approach:true})
 const fight=(title,d,waves,lines,event)=>({title,d,waves,lines,event})
 const roadDefense=(...args)=>({...fight(...args),columns:true})
 
+export const raidMemory='Jun-seo|이 종이 한 장이 우리를 살렸다. 그날, 민재가 내게 건넨 것도 종이 한 장이었다.|One sheet of paper saved us. That day, Min-jae had handed me a single sheet, too.'
+
 // Jun-seo answers Eun-ji's question in the fields after the last lesson.
 export const promise={
   father:'Jun-seo|아버지랑 대문부터 달아야지. 설거지도 내가 할게.|I’ll help Father hang the gate first. And I’ll do the dishes.',
@@ -47,7 +49,7 @@ export const merchantNews={
 export const chapters=[
   {
     name:'When the World Was Still Ours',part:'Prologue',date:'Early 1919  ·  Korea',
-    stakes:'Tomorrow your village marches for independence. Today Eun-ji needs chalk, and Min-jae is waiting at the market.',
+    stakes:'Join your family at the table. After breakfast, take Eun-ji to buy chalk and meet Min-jae at the market.',
     context:'Japan annexed Korea in 1910. The colonial government placed restrictions on assembly, speech and the press.',
     start:[.53,-1.84,-.27,-.16],
     intro:['Sun-hee|준서야, 어서 와서 밥 먹어.|Jun-seo, come eat!'],
@@ -101,17 +103,17 @@ export const chapters=[
     start:[0,2,0,0],
     intro:['Min-jae|내 소매 잡아. 사람 많다.|Hold my sleeve. Look how many came.'],
     steps:[
-      go('Keep up with Min-jae in the procession',-.86,12,[
+      go('Join Min-jae in the procession',-.86,12,[
         'Min-jae|어머니한테는 시장에 간다고 했어. 넌 뭐라고 했어?|I told Mother I was going to market. What did you say?',
         'Jun-seo|나도 장에 간다고 했지.|Same as you. To market.',
         'Crowd|대한 독립 만세!|Long live Korean independence!'
       ],'chant'),
-      go('Stand with the marchers',0,24,[
+      go('Join the chant at the front',0,24,[
         'Crowd|대한 독립 만세! 만세!|Long live Korean independence! Manse!',
         'Officer|解散しろ！ 道を空けろ！|Disperse! Clear the road!',
         'Min-jae|준서야, 엎드려!|Jun-seo, get down!'
       ],'crackdown'),
-      go('Reach the wounded printer',-1.3,29,[
+      go('Bandage the wounded printer',-1.3,29,[
         'Printer|내 딸이 저쪽에… 파란 저고리…|My daughter went that way. Blue jacket…',
         'Jun-seo|여기 누르고 계세요. 제가 찾아볼게요.|Keep your hand here. I’ll look for her.'
       ],'aid'),
@@ -119,7 +121,7 @@ export const chapters=[
         'Woman|아버지는요? 같이 왔는데…|Where’s my father? We came together.',
         'Jun-seo|다치셨어요. 저 앞에 제 친구가 있어요. 같이 도움을 청해요.|He’s hurt. My friend’s up ahead. Let’s get him to help.'
       ],'escort'),
-      go('Lead the printer’s daughter to Min-jae',-.52,51,[
+      go('Bring her to Min-jae for help',-.52,51,[
         'Min-jae|준서야! 이쪽이야!|Jun-seo! Over here!',
         'Officer|動くな！|Don’t move!',
         'Jun-seo|민재야!|Min-jae!'

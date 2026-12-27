@@ -16,7 +16,7 @@ const idle={aim:false,crouch:false,run:false,right:0,forward:0}
 const knocks=[.51,.78,1.24]
 const patrolSize=3
 // Exchanges that have to finish before the next objective or battle begins.
-const unhurried=new Set(['answer','report','rest','dispatch','defend','aftermath'])
+const unhurried=new Set(['aid','escort','answer','report','rest','dispatch','defend','aftermath'])
 const guardFall=point(-1.03,22)
 const fenceFinish=point(-1.53,16)
 export const fencePost=point(-3.3,15.5)
@@ -869,6 +869,7 @@ export class Mission extends Chapter {
     }else this.finish()
   }
   linesForStep(step){
+    if(step.event==='arrest' && this.friendCalled) return step.lines.slice(1)
     if(step.event==='warning' && this.warned) return []
     if(step.event==='dispatch' && this.destination) return [...courier[this.destination].reply,...step.lines]
     if(step.event==='rest' && this.destination) return [...step.lines,...courier[this.destination].request]
@@ -909,12 +910,6 @@ export class Mission extends Chapter {
       }
       if(step.event==='papers'){
         this.queue.splice(current===fields.lines[0]?2:1)
-        return [step.lines[0],step.lines[3]]
-      }
-      if(step.event==='gate' && this.chapter.steps[5].lines.includes(current)){
-        const name=this.chapter.steps[5].lines[3]
-        this.queue.splice(current===fields.lines[0]?2:1)
-        if(current!==name) this.queue.push(name)
       }
     }
     return step.lines
@@ -939,6 +934,7 @@ export class Mission extends Chapter {
     if(!['arrest','papers'].includes(step.event)) this.event(step.event,false)
     const lines=this.linesForStep(step)
     this.say(this.chalkPending?lines.slice(0,-1):lines)
+    if(step.event==='arrest' && this.queue[0]===step.lines[1]) this.event('arrest',false)
     this.wait=Math.max(this.wait,.5)
   }
   startRace(x,d,elapsed){
@@ -1480,6 +1476,9 @@ export class Mission extends Chapter {
       }
     }
     if(this.bonus) this.advanceBonus(dt,input)
+    // Stay with the people Jun-seo is answering, with free look and skip
+    // available throughout both exchanges.
+    if(this.complete && ['aid','escort'].includes(this.objective.event)) input=idle
     if(this.company && !this.locked) input=this.company.steer(input)
     super.tick(dt,this.locked?idle:input)
     if(this.roadHold!=null && this.round>=2) this.holdRoad(dt)
@@ -1513,6 +1512,12 @@ export class Mission extends Chapter {
     this.updateVillage(dt)
     if(this.p.hp<=0) return
     if(this.objective.approach && this.canInteract && this.near) this.finish()
+    if(this.objective.event==='arrest' && !this.complete && !this.friendCalled &&
+      distance(this.p,this.tags.friend)<10 && canSee(this,this.p,this.tags.friend)){
+      this.friendCalled=true
+      this.walkAndTalk=true
+      this.say(this.objective.lines.slice(0,1))
+    }
     if(this.objective.event==='answer'&&!this.complete){
       const answering=input.interact&&this.near&&this.canInteract
       const time=answering?this.hold:this.knockTime

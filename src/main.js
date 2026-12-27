@@ -10,7 +10,7 @@ import {canSee} from './attention.js'
 import {Raid,raid} from './raid.js'
 import {Front,fronts,fastBonus,seriesTime,Breakthrough,breakthrough} from './front.js'
 import {prepareHands} from './handMesh.js'
-import {chapters,promise} from './story.js'
+import {chapters,promise,raidMemory} from './story.js'
 import {historyEntries} from './history.js'
 import {distance,bearing,clamp} from './field.js'
 import {Sound} from './audio.js'
@@ -247,10 +247,10 @@ function page(name){
     '<p>Starting the campaign replaces your checkpoint.</p>'+nav([btn('Start the raid','opening'),back()]),'chapter')
   if(name==='new'||name==='opening') return deploy(raid,{opening:true})
   if(name==='origins') return screen('campaign','<h3>Korea · February 1919</h3><h2>Carry the declaration</h2>'+
-    '<p>You’re Han Jun-seo, a farmer’s son. Tomorrow your village will march for Korean independence. The colonial police are already watching the gate.</p>'+
-    '<p>Your sister Eun-ji wants chalk for her red pouch. She dreams of teaching. You’re going to the market for Min-jae’s copies of the declaration. Pass them to the cloth and rice sellers so they can distract the sentry and join the march.</p>'+
+    '<p>You’re Han Jun-seo, a farmer’s son. Your sister Eun-ji dreams of teaching. Take her to the red awning to buy chalk.</p>'+
+    '<p>Your friend Min-jae has news from Seoul. Meet him under the blue awning. The colonial police are watching the gate.</p>'+
     (checkpoint?'<p>Starting a new game replaces your checkpoint.</p>':'')+
-    nav([btn('Join Min-jae at the market','market'),btn('Begin at home with your family','level0'),back()]),'chapter')
+    nav([btn('Start at the chalk stall','market'),btn('Begin at home with your family','level0'),back()]),'chapter')
   if(name==='market') return market()
   if(name.startsWith('level')) return start(Number(name.slice(5)))
   if(name==='chapters') return chapterMenu()
@@ -445,7 +445,7 @@ function openingPending(){
   return false
 }
 function market(afterRaid=false){
-  start(0,{stage:5,pose:[0,38.5,-.49,0]},[],undefined,afterRaid)
+  start(0,{stage:4,pose:[1.1,33.6,.45,0]},[],undefined,afterRaid)
 }
 function prepareScene(){
   if(openingFence) view.renderer.getContext().deleteSync(openingFence)
@@ -458,7 +458,7 @@ function prepareScene(){
   }else if(game.afterRaid){
     place='Korea · February 1919'
     title='Before the rifle'
-    brief='The orders you stole saved your company. A year earlier, you carried a different paper. Your sister Eun-ji wanted chalk. Your friend Min-jae had copies of Korea’s declaration of independence.'
+    brief='The orders gave your company time to escape. A year earlier, you carried a different paper. That morning, all your little sister Eun-ji wanted was a piece of chalk.'
   }else if(!game.front){
     place=game.chapter.date
     // The interlude has already introduced the next chapter.
@@ -620,6 +620,10 @@ function start(index,save,invited,destination,afterRaid=false){
   game=mountain?new Mountains(field,event,save,invited,destination,options.difficulty):
     new Mission(field,index,event,save,invited,destination)
   game.afterRaid=afterRaid
+  if(afterRaid){
+    game.say([raidMemory])
+    game.walkAndTalk=true
+  }
   game.difficulty=options.difficulty
   sound.house(game.inHouse)
   hit=0
@@ -675,9 +679,9 @@ function assignment(index){
   switch(index){
     case 1: {
       const turnout=['You got the declaration through the gate.','One merchant has joined you.','Both merchants have joined you.'][game.invited.size]
-      return turnout+' Stay with Min-jae. Raise your flag near the marked marchers to turn them back before the police fire.'
+      return turnout+' You left before Eun-ji woke. Find Min-jae and press E to hold his sleeve. He’ll lead you to the front of the march.'
     }
-    case 2: return 'The police seized you at the march. A guard left your cell unlatched when he ran toward the smoke. Find Min-jae before the guards return.'
+    case 2: return 'The police seized you at the march. A guard left your cell unlatched. Ask the prisoners where they took Min-jae.'
     case 3: return 'You escaped with a packet bearing Min-jae’s name. Min-jae never left. Now soldiers are burning villages that joined the marches. Find your family.'
     case 4: return 'No one is left at home, and the police still want you. You’ve crossed the border with Eun-ji’s pouch and Min-jae’s unopened packet. Join Choi Seong-ho’s company and protect Korean villages like yours.'
     case 5: return 'In spring, stolen orders helped your company escape a Japanese column. Now its wounded are cut off across the valley. Open a way through and bring them back to camp.'
@@ -769,7 +773,46 @@ function showBearers(){
   }
   if(!game.marching) return ''
   if(guided===game.bearers.length) return 'All three marchers turned back'
-  return 'Hold left mouse near marked marchers to signal them back · '+guided+' / '+game.bearers.length
+  return 'Optional · Hold left mouse beside marked marchers to send them back · '+guided+'/3'
+}
+const storyLabels=[
+  ['Breakfast','Eun-ji','Loose rail','Fields','Chalk stall','Min-jae','Village gate'],
+  ['Min-jae','Front of the march','Printer','Daughter in blue','Min-jae'],
+  ['Printer','Schoolmaster','Min-jae’s cell','Cell door','Pistol','','Packet'],
+  ['Market','Shopkeeper','Home','Table','Red pouch','Burial site'],
+  ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
+  [],
+  ['Mother','Shelter','','Ruins','','Injured man','','Survivor','Child']
+]
+function storyHint(step){
+  const {index,stage,near,company,tags,p}=game
+  if(game.escortBehind) return 'Wait for them or walk back to the marker'
+  if(index===1){
+    if(step.event==='chant'){
+      if(company.grip) return 'Min-jae is leading you · Release W to follow automatically'
+      if(near) return 'Press E to march together'
+      return 'Walk up to Min-jae with W · Face him and press E'
+    }
+    if(step.event==='crackdown'){
+      if(near) return 'Press E to call for independence'
+      if(!company.grip) return 'Walk to the front of the march and press E'
+    }
+    if(step.event==='aid') return 'Face the printer on the ground · Hold E beside him'
+    if(step.event==='escort') return 'Find the blue jacket · Face her and press E'
+    if(step.event==='arrest') return 'Stay beside her · Ask Min-jae to help her father'
+  }
+  if(index===0){
+    if(step.event==='walk') return 'Follow Eun-ji outside and face her to start the race'
+    if(step.event==='fence') return 'Face the loose rail beside Father and hold E'
+    if(step.approach && distance(p,tags.sister)>=5.5) return 'Wait for Eun-ji to catch up'
+    if(step.event==='patrol') return 'Walk to the red awning · Face the seller and press E'
+    if(step.event==='papers') return 'Min-jae has news from Seoul · Press E at the blue awning'
+  }
+  if(index===2 && stage<3) return step.event==='answer'?'Face the bars on the left and hold E':
+    'Face the prisoner on the '+(stage?'right':'left')+' and press E'
+  if(step.approach) return 'Walk to the marker'
+  if(!near) return 'Move close to the marker and press E'
+  return ''
 }
 function hud(dt){
   const p=game.p,step=game.objective
@@ -786,10 +829,17 @@ function hud(dt){
   const lookout=patrol?.find(a=>game.field.visible(p,a,p.y,1.3))||patrol?.[0]
   const post=game.roadHold!=null && game.round===2?game.chapter.steps[3]:null
   const tactical=lookout||game.runner||game.bonus||game.firingPosition||post
-  const objective=step.event==='fence'?fencePost:step
+  const objective=step.event==='fence'?fencePost:step.event==='chant'?game.tags.friend:step
   const target=game.front?game.escapePoint||game.marker:game.escortBehind?companion:step.waves?tactical||game.target:objective
   const waiting=!game.canInteract
+  const guidedStep=!game.front && !game.mountain && !step.waves && !waiting
+  let label=game.front===raid?game.guideLabel:''
+  if(guidedStep){
+    label=game.refuge?'Lanterns':storyLabels[game.index]?.[game.stage]
+    if(game.escortBehind) label=game.refuge?'Injured man':'Daughter'
+  }
   let task=waiting?'':step.title
+  if(step.event==='chant' && game.company?.grip) task='Follow Min-jae through the crowd'
   if(game.race) task='Race Eun-ji to the fence'
   if(game.escortBehind && !waiting) task=game.refuge?'Go back for the injured man':'Stay close to the printer’s daughter'
   const warning=game.suspicion>0 || game.pursuit>0
@@ -802,6 +852,7 @@ function hud(dt){
     $('danger').lastChild.style.transform='scaleX('+amount+')'
   }
   let hint=game.resultUntil>game.clock?game.raceResult:''
+  if(guidedStep && !hint) hint=storyHint(step)
   let countdown=null
   if(game.front===raid){
     task=game.objectiveTitle
@@ -919,14 +970,11 @@ function hud(dt){
   if(game.index===0 && step.event==='meal' && !game.complete && !game.near){
     hint='Walk to the table with W · Look at the bowls and press E'
   }
-  if(game.index===0 && game.stage===5 && !game.complete){
-    hint=game.near?'Min-jae has the copies for tomorrow’s march':
-      'Tomorrow we march for independence · Take the copies from Min-jae'
-  }else if(game.index===0 && step.event==='papers' && game.complete){
+  if(game.index===0 && step.event==='papers' && game.complete){
     hint='Taking the declaration'
   }
   if(game.carrying && !waiting){
-    let optional=game.invited.size===2?'Both copies delivered · Reach the gate':'Merchants in gold  '+game.invited.size+'/2'
+    let optional=game.invited.size===2?'Both copies delivered · Reach the gate':'Optional · E to give a copy to sellers in gold  '+game.invited.size+'/2'
     if(game.deliveryStart!=null) optional+='   ·   '+formatTime(game.clock-game.deliveryStart)
     hint=(game.clock-game.receivedAt<.8?'Hiding the copies':'Copies tucked away')+'   ·   '+optional
     const lure=game.tags.post.diversion
@@ -936,11 +984,12 @@ function hud(dt){
     else if(game.recipient && game.watched) hint=p.crouch>.6?'Keep the exchange low':'In sight · Hold C for a discreet handoff'
     else if(lure) hint='Sentry distracted · '+(lure.until-game.clock).toFixed(1)+' s · Slip past'
   }
-  if(game.index===1 && game.stage===0 && !waiting && game.invited.size && p.d<8){
-    hint=game.invited.size===2?'Both merchants came to march with you':'The '+(game.invited.has('cloth')?'cloth':'rice')+' seller came to march with you'
+  const signal=showBearers()
+  if(signal && !game.near && !game.complete && (game.company.grip || !hint)) hint=signal
+  if(!waiting && !game.pursuit && !(game.resultUntil>game.clock) && game.company?.hint && !game.near && !signal){
+    hint=game.company.hint
   }
-  hint=showBearers()||hint
-  if(!waiting && !game.pursuit && !(game.resultUntil>game.clock) && game.company?.hint) hint=game.company.hint
+  if(game.company?.offer?.kind==='lift') hint='Optional · Help a fallen marcher to delay the next volley'
   if(game.lesson){
     task=game.lesson.finale?'Teach Mi-na to write her name':'Write Mi-ja’s name with Eun-ji'
     const key=game.lesson.next
@@ -975,6 +1024,7 @@ function hud(dt){
     sound.riverPan=Math.sign(riverX-p.x)*Math.cos(p.yaw)
   }
   showRoads()
+  delete $('mark').dataset.label
   $('mark').hidden=!options.guide||!target||waiting||game.near||!!game.closeToBonus||!!game.complete||!!game.choosingSide
   let heading=game.respite?'Next wave in '+Math.ceil(game.respite)+' s':''
   if(target&&!waiting){
@@ -988,26 +1038,25 @@ function hud(dt){
     const at=edge?Math.sign(angle)*.46:Math.tan(angle)/Math.tan(halfWidth)*.5
     marker.style.left=(50+at*100)+'%'
     marker.style.top=(edge?48:step.waves?20:29)+'%'
+    if(!edge && label && options.guide){
+      const pos=markerPosition.set(target.x,game.field.ground(target)+2.4,-target.d).project(view.camera)
+      marker.style.left=clamp(50+pos.x*50,13,87)+'%'
+      marker.style.top=clamp(50-pos.y*50,26,39)+'%'
+      marker.dataset.label=label+' · '+Math.max(1,Math.round(distance(p,target)))+' m'
+    }
     if(game.front===raid){
-      if(!edge && game.guideLabel){
-        const pos=markerPosition.set(target.x,game.field.ground(target)+2.4,-target.d).project(view.camera)
-        marker.style.left=clamp(50+pos.x*50,10,90)+'%'
-        marker.style.top=clamp(50-pos.y*50,26,39)+'%'
-        marker.dataset.label=game.guideLabel+' · '+Math.round(distance(p,target))+' m'
-      }else delete marker.dataset.label
       heading=(game.stage+1)+' / '+raid.steps.length
       if(!game.choosingSide && (edge || !game.guideLabel || !options.guide)) heading+='   ·   '+Math.round(distance(p,target))+' m'
       if(game.losses) heading+='   ·   '+game.losses+' lost'
     }else if(!step.waves||game.front?.relay||game.front===breakthrough||game.front&&!game.fighting){
       const goal=game.front===breakthrough?game.contact:target
-      heading=Math.round(distance(p,goal))+' m'
+      if(!marker.dataset.label) heading=Math.round(distance(p,goal))+' m'
     }
     else{
       if(!game.respite) heading='Wave '+game.round+' / '+game.rounds
       if(tactical || game.escapePoint || game.front && !game.signaled) heading+='   ·   '+Math.round(distance(p,target))+' m'
     }
   }
-  if(game.front!==raid) delete $('mark').dataset.label
   if(step.event==='sacrifice' && !waiting){
     const safe=game.families.filter(pair=>pair.every(person=>person.crossed))
     heading+='   ·   Families through '+safe.length+' / 3'
@@ -1026,7 +1075,7 @@ function hud(dt){
   hudText('heading',game.mountain && game.stage===9?'':heading)
   const actions={meal:game.index===0?'Eat breakfast':'Look at the bowls',walk:'Race Eun-ji',
     fence:'Tie the fence',aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
-    gate:'Leave the village',arrest:'Go to Min-jae',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
+    chant:'March with Min-jae',crackdown:'Chant for independence',gate:'Leave the village',arrest:'Ask Min-jae for help',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
   const prompt=actions[step.event]||step.title
   let action=game.near&&!waiting&&!step.approach?(game.holdDuration?'Hold E':'E')+'  ·  '+prompt:''
   if(game.canShare) action='E  ·  Share your rice with Mother'

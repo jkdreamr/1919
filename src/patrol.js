@@ -11,7 +11,7 @@ export function patrol(game,dt){
   const village=index===0
   game.watched=false
   const march=game.panic!==undefined
-  const safe=game.complete && ['gate','arrest'].includes(game.objective.event)
+  const safe=game.complete && ['gate','aid','escort','arrest'].includes(game.objective.event)
   const police=[...game.people,...game.locals].filter(a=>a.role==='enemy'||a.role==='soldier')
   let witness=null,nearest=Infinity
   for(const guard of police){
