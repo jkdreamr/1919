@@ -187,7 +187,7 @@ export const scenes={
   tallyA:['Seong-ho|하나, 둘, 셋…|One, two, three…'],
   tallyB:['Seong-ho|일곱, 여덟…|Seven, eight…'],
   frozen:['Dol|못 가겠어요! 발이 안 움직여요!|I can’t! My feet won’t move!',
-    'Chil-bok|돌이야, 그냥 걸어. 난 아까부터 안 보고 걸었다.|Just walk, Dol-i. I’ve been doing it without looking all day.'],
+    'Chil-bok|돌이야, 그냥 걸어. 난 아까부터 안 보고 걸었다.|Just walk, Dol. I’ve been doing it without looking all day.'],
   run:['Dong-wook|쏘는 건 네가 낫지. 뛰는 건 내가 낫고.|You’re the better shot. I’m the better runner.',
     'Jun-seo|동욱아!|Dong-wook!','Dong-wook|누룽지 받으러 간다!|I’m off to collect my rice crust!'],
   rock:['Seong-ho|바위 위에 하나! 준서야!|One up on the rock! Jun-seo!'],
