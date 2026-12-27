@@ -88,7 +88,7 @@ const find=[
   },
   lines('ankle',J('발목은요.','Your ankle.'),N('안 아파. 금만 갔어.','It doesn’t hurt. It’s only cracked.')),
   ops=>ops.tell('elder',[N('나보다 저 너머 봐라. 넷이 노인 하나를 붙들고 있어. 날 숨겨 준 양반이야.','Never mind me. Look over there. Four of them have got the old man who hid me.'),
-    ...teacher(ops)?[N('옥에서 나온 선생이라던데. 말끝마다 고쳐 줘.','A schoolmaster, out of some prison. Corrects every word you say.'),J('…서 선생님.','…Mr. Seo. My schoolmaster.')]:[]]),
+    ...teacher(ops)?[N('옥에서 나온 선생이라던데. 말끝마다 고쳐 줘.','A schoolmaster, out of some prison. Corrects every word you say.'),J('…서 선생님.','…Mr Seo. My schoolmaster.')]:[]]),
 ]
 export const tracks={
   enter(ops){
