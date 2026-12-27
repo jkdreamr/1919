@@ -1475,10 +1475,14 @@ function ambience(mix, scene, combat, pulse, time, location) {
   const side = pulse % 10 ? 1 : -1
 
   if (pulse % 5 === 0) {
-    const wind = air(outside ? range(0.075, 0.143) : 0.062, side * range(0.42, 0.69))
+    // It comes and goes. A gust is louder and brighter, and what it moves
+    // starts moving with it. Without music it has the valley to itself.
+    const gust = mix.gust = Math.max(0.5, Math.min(1.7, (mix.gust ?? 1) + range(-0.6, 0.6)))
+    const wind = air(outside ? (location.hour ? 0.24 : 0.17) * gust : 0.062, side * range(0.42, 0.69))
     wind.pan.linearRampToValueAtTime(-side * 0.18, time + 6)
-    wind.noise(range(143, 243), 0.89, range(6, 7.5), outside && wet ? 1.04 - 0.36 * wet : 1.04, range(2, 3.2))
-    wind.noise(outside ? range(435, 966) : 335, 1.46, 5.64, 0.35, 1.93)
+    wind.noise(range(130, 170) * (0.6 + 0.5 * gust), 0.89, range(6, 7.5), outside && wet ? 1.04 - 0.36 * wet : 1.04, range(2, 3.2))
+    wind.noise(outside ? range(440, 640) * gust : 335, 1.46, 5.64, 0.35, 1.93)
+    if (location.hour && gust > 0.95) take(wind, 'leaves', 0.22 * gust, range(0.5, 0.65), range(1.2, 2.6))
     if (outside && !burning) {
       wind.noise(range(2160, 3890), 0.77, 5.9, grove ? 0.141 : 0.085, 2.2)
       if (grove || location.district === 'farm') {
@@ -1552,7 +1556,7 @@ function ambience(mix, scene, combat, pulse, time, location) {
   }
   river(mix, location, pulse, time)
   if (!combat && scene!==3 && scene!==6) {
-    if (location.district==='market' && pulse%3===0) crowd(air(.076),6)
+    if (location.district==='market' && pulse%6===0) crowd(air(.3),6)
     if (location.district==='temple' && pulse%37===1) effect(mix,'bell',time,.14,.33)
     if (!location.hour && !location.line && !location.nearby && time >= (mix.nextWork ?? 0) && pulse > 3) {
       const district = location.district
@@ -1564,9 +1568,9 @@ function ambience(mix, scene, combat, pulse, time, location) {
       }
     }
   }
-  if (scene === 1 && location.district==='story' && pulse % 4 === 0) {
+  if (scene === 1 && location.district==='story' && pulse % 8 === 0) {
     const intensity = 0.16 + Math.min(0.32, pulse / 160)
-    crowd(air(intensity, pulse % 8 ? -0.65 : 0.65), 8)
+    crowd(air(intensity, pulse % 16 ? -0.65 : 0.65), 8)
   }
   if ((combat && scene >= 4) || scene === 5) battle(mix, combat, pulse, time, location)
 }

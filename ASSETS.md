@@ -29,7 +29,8 @@ node tools/visual/skylight.mjs > src/skyProbes.js
 | Files | Source | Licence | Changes |
 | --- | --- | --- | --- |
 | `public/voices/*.mp3` | [Supertonic 3](https://huggingface.co/Supertone/supertonic-3), run locally. `crowd` takes and ids without a name in them are older, some made with [Qwen3-TTS](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) | OpenRAIL-M, Apache 2.0 | Preset voices blended and shifted per character, levelled, 24 kHz mono at 48 kbps |
-| `public/sound/*.mp3` | See `public/credits.txt` | CC0 1.0 and CC BY 3.0 | |
+| `public/sound/walla.mp3`, `manse.mp3` | A street and a march mixed from the minor voices by `tools/voices/walla.mjs` | As above | |
+| Other `public/sound/*.mp3` | See `public/credits.txt` | CC0 1.0 and CC BY 3.0 | |
 | Everything else you hear | Made while the game runs by `src/audio.js` | Own work | |
 
 `tools/voices/setup.sh` fetches the model once. After that `node tools/voices/fill.mjs` records every line that has no take yet, wherever it

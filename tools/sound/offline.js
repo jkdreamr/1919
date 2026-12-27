@@ -24,7 +24,8 @@ export async function render(calls,{seconds,index=5,levels=[.78,.75,.85,1],rate=
   clearInterval(sound.timer)
   sound.stopped=false
   // Recorded footsteps and voices arrive on their own time in the game.
-  while(!sound.bank.foley || !sound.bank.walla || !sound.bank.manse || Object.keys(sound.voices).length<4) await new Promise(done=>setTimeout(done,20))
+  const loaded=()=>['foley','walla','manse'].every(name=>sound.bank[name]) && Object.keys(sound.voices).length>3
+  for(let i=0;i<500 && !loaded();i++) await new Promise(done=>setTimeout(done,20))
   // Take one bus out of the mix without changing how the others react to it.
   for(const name of mute) sound[name==='speech'?'speech':'presence'].disconnect()
   // Without the bed there is no score, wind or distant battle, only the cues.
