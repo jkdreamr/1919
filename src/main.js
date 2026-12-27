@@ -62,6 +62,8 @@ try{
 let game,mode='home',time=0,elapsed=0,pausedFrom,hit=0
 let nextPage=null,press=false,aim=false
 let advancing
+// Once somebody has turned a few lines himself, the reminder goes away.
+let turned=read('turned')||0
 const keys=new Set()
 function settings(){
   if(game) game.difficulty=options.difficulty
@@ -1102,7 +1104,7 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
   }
   const contact=game.company?.offer
   if(!action && contact) action=(contact.hold?'Hold E':'E')+'  ·  '+contact.label
-  $('advance').hidden=!!game.front || game.fighting || !!game.lesson || !!game.choosing ||
+  $('advance').hidden=turned>3 || !!game.front || game.fighting || !!game.lesson || !!game.choosing ||
     !(game.queue.length || game.complete && game.wait>0)
   const recipient=game.recipient
   if(recipient) action='E  ·  Give the '+recipient.name+' a copy'
@@ -1238,6 +1240,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyE' && !game.front) game.interact()
   if(e.code==='KeyF' && !game.front && (game.queue.length || game.complete && game.wait>0)){
     advancing={step:game.objective,time:0}
+    if(game.queue.length && turned<4) store('turned',++turned)
     game.skip()
   }
   if(e.code==='KeyQ'||e.code==='Digit1'&&game.kind==='short'||e.code==='Digit2'&&game.kind==='long') game.switch()
