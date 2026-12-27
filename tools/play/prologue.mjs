@@ -1,12 +1,12 @@
 // Plays the day before market day with the shared Pilot, no renderer.
-//   node tools/play/prologue.mjs [seed] [visit|hurry] ['{"letter":"soft"}'] [v]
+//   node tools/play/prologue.mjs [seed] [visit|hurry] ['{"rice":"own"}'] [v]
 import {fileURLToPath} from 'node:url'
 import {bench,drawers} from '../../src/places.js'
-import {letters,pages,stakes,tree} from '../../src/village.js'
+import {stakes,toolbox} from '../../src/village.js'
 import {hands,play,report} from './hands.mjs'
 
 // What somebody can do differently. The other way round is the other choice.
-export const choices={hurry:false,pull:true,grab:true,stare:true,slide:true,slow:false,kite:true,notice:'read',letter:'true',pouch:true,tuck:true,
+export const choices={hurry:false,pull:true,grab:true,stare:true,slide:true,slow:false,pouch:true,tuck:true,
   beat:true,extra:true,rice:'mother',hide:true,low:true,leave:true}
 
 const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
@@ -39,45 +39,11 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     if(a){visit(a.at,1.3);a.pull?grip(a.id):a.time && away(a.at)<1.5 && grip(a.id)}
     return {special:true}
   }
-  if(event==='class' && facts.class===1){
-    const letter=['ㅅ','ㄴ','ㅁ','ㅅ','ㄴ'][facts.round],spot=${JSON.stringify(letters)}.find(at=>at.letter===letter)
-    plan.run=true
-    if(facts.calling && !pick.slow) visit(spot,.8)
-    else Object.assign(plan,{go:null})
-    return {special:true}
-  }
-  if(event==='class' && facts.class===2 && facts.spelt<2){
-    plan.run=true
-    visit(${JSON.stringify(letters)}.find(at=>at.letter===['ㅅ','ㄴ'][facts.spelt]),.8)
-    return {special:true}
-  }
-  if(event==='class' && facts.class===3) return visit(goal,.2),{special:!!goal}
-  if(event==='class' && facts.class===5){
-    if(pick.kite) visit(${JSON.stringify(tree)},1.4),grip('kite')
-    else visit({x:2,d:36},1.2)
-    return {special:true}
-  }
-  if(event==='letter' && !facts.letter && pick.notice && !facts.notice && away(who('granny'))<9){
-    if(pick.notice==='tear') visit({x:3.15,d:31.3},1.6),grip('tear')
-    else{
-      visit(who('granny'),1.5)
-      if(a?.id==='aloud' && !talking) tap()
-    }
-    return {special:!talking}
-  }
-  if(event==='letter' && facts.letter===2) return visit(who('friend'),1.6),{special:true}
-  if(event==='letter' && facts.letter===3){
-    if(pick.pouch && !facts.given){
+  if(event==='letter' && (facts.letter===2 || facts.letter===3)){
+    if(facts.letter===2 && pick.pouch && !facts.given){
       visit(who('sister'),1.1)
       if(a?.id==='pouch' && !facts.eyes) plan.interact=!ops.spent && !!Object.assign(plan,{go:null})
     }else Object.assign(plan,{go:null,face:who('post')})
-    return {special:true}
-  }
-  if(event==='letter' && facts.letter===5){
-    if(talking) return {special:true}
-    if(pick.letter==='true') return visit(${JSON.stringify(pages[1])},1),grip('page2'),{special:true}
-    visit(who('shop'))
-    if(a?.id==='give') tap()
     return {special:true}
   }
   if(event==='press' && !facts.print){
@@ -113,12 +79,12 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     plan.run=!pick.low
     return {hold:true}
   }
-  if(event==='mend' && facts.mend && goal){
-    visit(goal,1.5)
-    if(a?.id?.startsWith('hit') && pick.beat) tap(.3)
+  if(event==='mend' && !facts.mend){
+    visit(${JSON.stringify(toolbox)},1.5)
+    if(!talking) grip('box')
     return {special:true}
   }
-  if(event==='supper' && !facts.ate){
+  if(event==='supper' && facts.sat && !facts.ate){
     Object.assign(plan,{go:null,face:who(pick.rice==='own'?'father':pick.rice)})
     if(!talking && a?.id==='rice'+pick.rice[0].toUpperCase()+pick.rice.slice(1)) tap()
     return {special:true}

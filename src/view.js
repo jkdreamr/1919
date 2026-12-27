@@ -2204,7 +2204,7 @@ export class View {
     // during loading without appearing before the player collects them.
     if(this.warmBattle && this.index===0){
       if(!game.past('fence')) this.drawHands('fence',game,t)
-      if(!game.past('letter')) this.drawHands('slate',game,t,blankSlate),this.drawHands('papers',game,t)
+      if(!game.past('letter')) this.drawHands('papers',game,t)
     }
     if(!menu && game.company && !this.models.company) this.drawHands('company',game,t)
     if(!menu && game.crowd?.length && game.stage===0 && !this.models.flag){

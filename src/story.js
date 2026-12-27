@@ -49,21 +49,19 @@ export const courier={
 export const chapters=[
   {
     name:'When the World Was Still Ours',part:'Prologue',date:'March 1919  ·  The day before market day',
-    stakes:'Japanese surveyors are measuring your family’s field. You and your sister have pulled up five of their six stakes.',
+    stakes:'You are Han Jun-seo, a farmer’s son. Japan rules Korea and wants to build a road through your family’s field. You and your little sister Eun-ji are pulling out the surveyors’ stakes.',
     context:'Japan annexed Korea in 1910. The colonial government placed restrictions on assembly, speech and the press.',
     start:[39.75,41.4,1.2,-.24],
-    intro:['Eun-ji|마지막 하나! 빨리!|Last one! Hurry!'],
+    intro:['Eun-ji|마지막 하나! 빨리!|Last one! Hurry!','Eun-ji|이것만 뽑으면 우리 밭에 길 못 내!|Once it’s out, they can’t build a road through our field!'],
     steps:[
       live('Pull up the last stake','stakes'),
       live('Hide the stakes in the fence','fence'),
-      live('Join Eun-ji’s class','class'),
-      live('Get Eun-ji her chalk','letter'),
+      live('See what Min-jae wants','letter'),
       live('Print the declaration','press'),
-      live('Keep the print shop dark','hush'),
+      live('Hide everything before they look in','hush'),
       live('Get the handbills home in the dark','home'),
-      live('See what Father is doing out here','mend'),
+      live('Talk to Father at the fence','mend'),
       live('Eat supper with your family','supper'),
-      live('Fold the handbills','fold'),
       live('Wake Eun-ji','threshold')
     ]
   },
@@ -419,7 +417,7 @@ const numbered=[
 // Scenes that have been replaced, and the one that now tells the same thing.
 // By chapter: there is a meal in the first one as well as in the ruins.
 const renamed={
-  0:{meal:'stakes',walk:'stakes',tread:'fence',fields:'class',jegi:'class',notice:'letter',patrol:'letter',papers:'letter',merchants:'letter',checkpoint:'letter',gate:'press',salt:'home'},
+  0:{meal:'stakes',walk:'stakes',tread:'fence',fields:'letter',jegi:'letter',class:'letter',notice:'letter',patrol:'letter',papers:'letter',merchants:'letter',checkpoint:'letter',gate:'press',salt:'home',fold:'threshold'},
   2:{listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
   3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'}
 }
