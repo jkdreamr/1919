@@ -88,6 +88,15 @@ for(const quality of qualities.split(',').map(Number)) for(const index of chapte
         lines.push(drawn.calls+' calls '+(drawn.triangles/1e6).toFixed(2)+' M triangles')
       }
       console.log(`quality ${quality} chapter ${index}: `+lines.join(' | '))
+      if(process.env.BUDGET==='2'){
+        const sum={}
+        view.scene.traverseVisible(node=>{
+          if(!node.isMesh||!node.count&&node.isInstancedMesh) return
+          const g=node.geometry,n=(g.index??g.attributes.position)?.count/3*(node.count??1),name=node.name||node.material.type+' '+g.type
+          sum[name]=(sum[name]??0)+n
+        })
+        console.log(Object.entries(sum).sort((a,b)=>b[1]-a[1]).slice(0,22).map(([k,v])=>k+' '+Math.round(v/1000)+'k').join(', '))
+      }
     }
     // Draw what is hidden as well: distant stand-ins and passing effects.
     view.scene.traverse(node=>{node.visible=true;node.frustumCulled=false})

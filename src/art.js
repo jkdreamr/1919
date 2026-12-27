@@ -3,7 +3,7 @@ import {almanac} from './almanac.js'
 import {reedClump,reedMaterial} from './reeds.js'
 import {thatchEdges,tileRows} from './roofs.js'
 import {groundMaterial} from './ground.js'
-import {barkMaterial,chamfered,clayMaterial,stoneMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial,pebbleMaterial,onggiMaterial,basketMaterial} from './surfaces.js'
+import {barkMaterial,chamfered,clayMaterial,stoneMaterial,poleMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial,pebbleMaterial,onggiMaterial,basketMaterial} from './surfaces.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {coverGranite} from './coverGranite.js'
 import {random} from './field.js'
@@ -1385,7 +1385,7 @@ export class Art {
     // The district grid's road network is blended directly into the floor.
     if(type==='road') return
     // The farm and the village plots use two sizes of raised planting rows.
-    if(type==='box' && ((w===1.53&&h===.26&&l===19)||(w===1.6&&h===.09&&l===13))){
+    if(type==='box' && ((w===1.53&&h===.26&&l===19)||(h===.09&&l===13))){
       type='furrow'
       color=this.index===3||this.index===6?0x625446:0x997e5c
     }
@@ -1556,7 +1556,7 @@ export class Art {
       tent:tentPanel(false),tentEnd:tentPanel(true),
       foundation:new T.BoxGeometry(),awning:awning(),shortAwning:awning(true),
       pottery:turn(potProfile,this.quality>1?28:this.quality?18:12),basket:turn(trayProfile,12),
-      box:new T.BoxGeometry(),pole:new T.CylinderGeometry(.5,.47,1,8),
+      box:new T.BoxGeometry(),pole:new T.CylinderGeometry(.5,.47,1,this.quality>1?11:8),
       cone:new T.ConeGeometry(.5,1,8),rock:new T.IcosahedronGeometry(.5),fruit:new T.SphereGeometry(.5,6,4),
       litter:new T.OctahedronGeometry(.5),shade:new T.PlaneGeometry(),
       furrow:furrow(this.quality),gravel:gravel(this.quality),water:new T.BoxGeometry(),linen:hangingCloth(),
@@ -1627,7 +1627,7 @@ export class Art {
     const awningCloth=canopyFabric(this.tex.linen)
     const shade=new T.MeshBasicMaterial({map:this.tex.glow,transparent:true,color:0x18110b,opacity:.67,depthWrite:false})
     const chips=pebbleMaterial({quality:this.quality,index:this.index,tex:this.tex,wetness:this.wetness})
-    const bed=new T.MeshLambertMaterial(charred?{map:this.tex.ground_burnt,color:new T.Color(2.4,2.3,2.2)}:{map:this.tex.ground_loam,color:new T.Color(2.6,2.7,2.9)})
+    const bed=new T.MeshLambertMaterial(charred?{map:this.tex.ground_burnt,color:new T.Color(2.4,2.3,2.2)}:{map:this.tex.ground_loam,color:new T.Color(1.9,2.05,2.3)})
     bed.onBeforeCompile=shader=>{
       shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
         #include <uv_vertex>
@@ -1647,7 +1647,7 @@ export class Art {
     const {trees:spraysOf}=this.year,winter=spraysOf.length>1
     this.scene.userData.spring={value:winter?0:1}
     const spray=(name,later)=>foliageMaterial({quality:this.quality,map:this.tex['spray_'+name],later:later&&this.tex['spray_'+later],
-      wind:this.wind,spring:this.scene.userData.spring,wetness:this.wetness,key:name})
+      wind:this.wind,spring:this.scene.userData.spring,wetness:this.wetness,key:name,petals:/blossom|shrubs/.test(name)?2:1})
     const leaves=spray(...spraysOf)
     const pine=spray('pine')
     const blossom=this.year.blossom?spray('blossom'):leaves
@@ -1952,7 +1952,7 @@ export class Art {
       tent:awningCloth,tentEnd:awningCloth,fish,herb,slate,scroll,mat:woven,brass,ring:brass,
       porcelain,bottle:porcelain,broth,scallion:bowl,kimchi,rice,quilt,lid:pottery,
       paint,pane,fruit,pottery,basket,foundation,awning:awningCloth,shortAwning:awningCloth,window:paper,brick,tile,thatch,
-      blossom,oldBlossom:blossom,oldPine:pine,oldPineBark:pineBark,willow,willowBark:bark,
+      blossom,oldBlossom:blossom,oldPine:pine,oldPineBark:pineBark,willow,pole:poleMaterial(finish),willowBark:bark,
       shade,furrow:bed,gravel:chips,water,linen:fabric,leaves,pine,bowl,bark,pineBark,oldBark:bark,oldLeaves:leaves,timber,plaster,granite,cobble:granite
     }
     if(this.index===4){
@@ -1987,6 +1987,10 @@ export class Art {
       near[type]=sawn
       distant[type]=geometries.box
     }
+    if(this.quality){
+      near.gravel=geometries.gravel
+      distant.gravel=gravel(0)
+    }
     if(Object.values(this.batches).some(({groups})=>groups.reed)){
       geometries.reed=near.reed=reedClump(this.quality,!this.quality)
       if(this.quality) distant.reed=reedClump(this.quality,true)
@@ -2010,11 +2014,12 @@ export class Art {
       this.scene.add(group)
       for(const [name,items] of Object.entries(groups)){
         const mesh=batch(geometries[name],surfaces[name]||mat,items,!['shade','water','gravel','furrow','litter','stalk','pan','lid'].includes(name),group)
+        mesh.name=name
         if(name==='cellNumber') mesh.userData.localTexture=true
         if(name==='timber') this.timber.push({mesh,x,d,radius:detail?9:20})
         const shelter=name==='campCanvas'?'tent':name==='coverGranite'?'granite':name
         this.scene.userData.rainCover?.add(shelter,mesh,x,d)
-        if(distant[name]) lod.push({mesh,near:near[name],far:distant[name]})
+        if(distant[name]) lod.push({mesh,near:near[name],far:distant[name],fine:!treeParts.has(name)})
         if((name==='tile'||name==='thatch')&&this.quality>1){
           const rows=new T.Mesh(...(name==='tile'?[tileRows(items),coverTiles]:[thatchEdges(items),looseStraw]))
           rows.receiveShadow=true
@@ -2121,7 +2126,7 @@ export class Art {
       const range=[57,94,120,150][this.quality]
       const near=[18,31,45,58][this.quality]
       const trimRange=[16,22,28,36][this.quality]
-      const treeRange=[39,39,46,62][this.quality]
+      const treeRange=[39,39,46,62][this.quality],fineRange=[14,17,22,34][this.quality]
       for(const plate of this.signs){
         plate.visible=Math.hypot(p.x-plate.position.x,p.d+plate.position.z)<near+11
       }
@@ -2129,8 +2134,10 @@ export class Art {
         const dist=(x-p.x)**2+(d-p.d)**2
         group.visible=dist<(trim?trimRange:detail?near:range)**2
         if(group.visible && lod.length){
-          const close=dist<treeRange**2
+          // Planed edges and pebbles lose their shape long before a tree does.
+          const crownClose=dist<treeRange**2,fineClose=dist<(detail?fineRange:fineRange+9)**2
           for(const item of lod){
+            const close=item.fine?fineClose:crownClose
             // Pieces without a distant shape are only there up close.
             if(item.far) item.mesh.geometry=close?item.near:item.far
             else item.mesh.visible=close

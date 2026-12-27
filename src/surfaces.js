@@ -666,7 +666,7 @@ export const leafLight=`
 // Leaves, needles and petals on cards. The relief map says how each leaf is
 // turned and how much sun comes through it, so a crown lights up from behind
 // in patches and the twigs stay dark. later is what the buds open into.
-export function foliageMaterial({quality,map,later,wind,spring,wetness,key}){
+export function foliageMaterial({quality,map,later,wind,spring,wetness,key,petals=1}){
   const material=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.3,alphaToCoverage:quality>0})
   material.customProgramCacheKey=()=>'spray'+key+!!later+quality
   material.defines={RICH:quality>0?1:0,LATER:later?1:0}
@@ -706,6 +706,10 @@ export function foliageMaterial({quality,map,later,wind,spring,wetness,key}){
       #endif
       diffuseColor*=leaf;
       thin=way.b;
+    `).replace('#include <lights_fragment_maps>',`
+      #include <lights_fragment_maps>
+      // Light goes from leaf to leaf several times before it is lost.
+      irradiance*=1.+${(.45*petals).toFixed(2)}*thin;
     `).replace('#include <alphatest_fragment>',quality?softCut('vMapUv','1536.'):'#include <alphatest_fragment>').replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
       #if RICH
       {
@@ -732,10 +736,55 @@ export function pebbleMaterial({quality,index,tex,wetness}){
       float light=dot(vColor,vec3(.3,.59,.11));
       vec3 kind=stoneAt.z<.45?vec3(1.02,1.,.94):stoneAt.z<.75?vec3(1.12,.98,.8):vec3(.74,.72,.68);
       // Dust and ash from the road lie on all of them.
-      diffuseColor.rgb=mix(vColor,light*vec3(1.08,.98,.84),.75)*kind*rock*(${index===3||index===6?'.2+.14':'.42+.3'}*fract(stoneAt.z*5.7))*(1.-.4*wetness);
+      diffuseColor.rgb=mix(vColor,light*vec3(1.08,.98,.84),.75)*kind*rock*(${index===3||index===6?'.2+.14':'.66+.38'}*fract(stoneAt.z*5.7))*(1.-.4*wetness);
       slope=slopeOf(texture2D(stoneShape,at))*.8;
       rough=.8-.5*wetness;
       cavity=smoothstep(.05,.4,light);
+    `
+  })
+}
+
+// Posts, rails and handles: rounds split from a trunk and left out of doors.
+// Whatever isn't the colour of wood is taken for iron, cord or clay.
+export function poleMaterial({quality,index,tex,wetness}){
+  return physical(quality,{
+    key:'pole'+index,at:'poleAt.xy',
+    uniforms:{
+      pine:{value:tex.pineWood},pineShape:{value:tex.pineWood.userData.relief},
+      aged:{value:tex.timber},agedShape:{value:tex.timber.userData.relief},
+      weathering:{value:tex.weathering},wetness
+    },
+    head:'varying vec4 poleAt;\nvarying vec3 capAt;\n',
+    vertex:`
+      vec3 spans=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+      poleAt=vec4(uv.x*3.14*max(spans.x,spans.z),position.y*spans.y,max(spans.x,spans.z),fract(dot(instanceMatrix[3].xyz,vec3(.972,5.13,.357))));
+      capAt=vec3(position.xz*spans.xz,step(.9,abs(normal.y)));
+    `,
+    surface:`
+      vec3 place=worldAt();
+      float own=floor(poleAt.w*997.+.5)/997.;
+      float woody=smoothstep(1.2,1.6,vColor.r/max(.004,vColor.b))*smoothstep(.02,.05,poleAt.z);
+      vec2 at=poleAt.xy*vec2(1.7,.9)+hash2(own*17.);
+      vec3 cloud=texture2D(weathering,poleAt.xy*vec2(.9,.4)+own*7.).rgb;
+      float age=clamp(.5+.9*(cloud.r-.42),0.,1.);
+      vec3 grain=mix(texture2D(pine,at).rgb*1.9,texture2D(aged,at*vec2(.6,.7)+.3).rgb*2.1,age*.8);
+      float tone=dot(vColor,vec3(.3,.59,.11));
+      vec3 stain=mix(mix(tone*vec3(1.3,.97,.7),vColor,.3),tone*vec3(1.2,1.12,1.02)+.012,age*.66);
+      float foot=1.-smoothstep(.03,.45,place.y+.25*(cloud.g-.5));
+      vec3 wood=grain*stain*(.85+.36*hash1(own*17.+1.7))*(.78+.5*cloud.g)*mix(vec3(1.),vec3(.5,.45,.36),foot*.8);
+      slope=slopeOf(texture2D(pineShape,at))*(1.-age)+slopeOf(texture2D(agedShape,at*vec2(.6,.7)+.3))*age*1.2;
+      cavity=.55+.45*smoothstep(.05,.8,wood.g/max(.002,stain.g));
+      rough=.82;
+      if(capAt.z>.5){
+        float r=length(capAt.xy)*(1.+.06*sin(atan(capAt.y,capAt.x)*3.+own*20.));
+        float rings=mix(.5+.5*sin(r*1100.),.5,smoothstep(.3,1.4,fwidth(r*1100.)/3.14));
+        wood=stain*(.6+.35*rings)*(.7+.5*cloud.b);
+        slope*=0.;
+      }
+      wood*=1.-.3*wetness;
+      diffuseColor.rgb=mix(vColor*(.72+.5*cloud.b),wood,woody);
+      slope*=woody;
+      rough=mix(.68,rough,woody)-.25*wetness;
     `
   })
 }
