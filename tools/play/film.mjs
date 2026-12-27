@@ -95,10 +95,11 @@ try{
     }
     const visit=window.visit=new cast.Visit(game,{seed,skill:.45,listen:index<2,hurry,choose:cast.hands[index]?.(hurry)})
     window.play.brain=visit.brain
-    // The mountains decide for themselves, several times a second.
+    // The mountains decide for themselves. They count five frames between
+    // decisions, and here every call is one.
     if(index===5){
       const act=(0,eval)(cast.mountain(hurry?'sprint':'first'))
-      visit.decide=()=>{visit.brain.plan={fight:false};act(visit.game,visit.brain);return visit.brain.plan}
+      visit.decide=()=>{Object.assign(visit.brain,{plan:{fight:false},beat:4});act(visit.game,visit.brain);return visit.brain.plan}
     }
   },{index,seed:+option('seed',1),hurry,way:option('way','wall'),side:option('side','west')})
   let time=0,from=option('from')?null:0,next=from===null?Infinity:at?at.shift():2,deaths=0,last=''
