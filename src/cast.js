@@ -9,7 +9,7 @@ import {Coat,beats,gripStrength,tugStrength} from './coat.js'
 import {isWork,workHands} from './workHands.js'
 import {acts,direct} from './acts.js'
 import {holdOf,propMesh} from './props.js'
-import {ARM,Figure,SHOULDER,clothSurface,figures,foldTexture,outfitOf} from './figure.js'
+import {ARM,Figure,SHOULDER,clothSurface,figures,foldTexture,narrowed,outfitOf,skinLight} from './figure.js'
 import {EYE as FAR_EYE,FACE,HAIR,SKIN as FAR_SKIN,TINTED,flatPerson,isKnown} from './afar.js'
 import {bootDetails,coatRings,coatRoll,finish,greyWhiskers,looseHair,satchel,softCap,tailored} from './tailoring.js'
 
@@ -1193,6 +1193,7 @@ function sculptedHead(style) {
   const capped = guard || ['lee','mentor','ally'].includes(role)
   // Half of the men still tie their hair up. The rest had it cut by decree.
   const headband = !hat && !skirt && role === 'man' && !style.grey && phase%1.3<.5
+  const topknot = headband || style.topknot
   const complexion = skinTone(skin)
   const locks = new THREE.Color(hair)
   const likeness = personOf(style)
@@ -1251,7 +1252,7 @@ function sculptedHead(style) {
   }
   // Real hair, card by card. A hat or cap hides what lies under its rim.
   const shaved=!skirt && (guard&&!style.whiskers&&!style.grey || young&&phase%3<2)
-  const cut=skirt||shaved?'':capped?'crop':hat||style.grey||headband||role==='official'?'combed':role==='friend'?'tousled':
+  const cut=skirt||shaved?'':capped?'crop':hat||style.grey||topknot||role==='official'?'combed':role==='friend'?'tousled':
     young?(phase%2<1?'fringe':'crop'):['crop','combed','tousled','crop','combed'][Math.floor(phase*7)%5]
   const locksOf=cut&&hairstyle(cut,likeness,skull),distant=[]
   const rim=capped?(style.wrap?186:208):hat?196:1e3
@@ -1461,8 +1462,8 @@ function sculptedHead(style) {
       h.line(brass,[-.064,y+.002,z],[.07,y+.016,z+.002],.003)
       h.oval(trim,.069,y+.016,z+.002,.007,.0075,.0075)
     }
-  } else if(headband) {
-    linen(184,11)
+  } else if(topknot) {
+    if(headband) linen(184,11)
     // Twist the tied hair into a compact knot with a soft central fold.
     grid(18,8,(t,r)=>{
       const a=t*tau
@@ -1560,11 +1561,24 @@ function portrait(style,parent,material,seed,activity,cache,neckRest,unseen){
     recentHeads.set(key,shape)
     if(recentHeads.size>12) recentHeads.delete(recentHeads.keys().next().value)
   }else recentHeads.delete(key)
-  const {geometry,likeness,detailedCount,fineCount,coarseCount}=shape
-  material.userData.face=likeness
-  geometry.setDrawRange(0,detailedCount)
-  const mesh=new THREE.Mesh(geometry,material)
-  mesh.userData.coarse=[fineCount,coarseCount]
+  material.userData.face=shape.likeness
+  let worn=shape
+  const mesh=new THREE.Mesh(shape.geometry,material)
+  mesh.userData.wear=next=>{
+    worn=next
+    mesh.geometry=next.geometry
+    mesh.geometry.setDrawRange(0,next.detailedCount)
+    mesh.userData.coarse=[next.fineCount,next.coarseCount]
+  }
+  mesh.userData.wear(shape)
+  // He takes his hat off indoors. Both heads are there from the start.
+  if(role==='father' && style.hat && style.sculpted && !unseen && cache!==farCache){
+    const without=key+',bare'
+    const bare=cache?.previous?.get(without)??sculptedHead({...style,hat:false,topknot:true})
+    cache?.previous?.delete(without)
+    cache?.parts.set(without,bare)
+    mesh.userData.hats=[shape,bare]
+  }
   const rest=v(0,style.armed||role==='friend' ? .568 : .554,.014)
   const upright=new THREE.Quaternion(), settled=new THREE.Matrix4()
   mesh.onBeforeRender=(renderer,scene,camera)=>{
@@ -1577,8 +1591,8 @@ function portrait(style,parent,material,seed,activity,cache,neckRest,unseen){
     const depth=camera.isPerspectiveCamera ?
       Math.abs(world[12]*view[2]+world[13]*view[6]+world[14]*view[10]+view[14]) : 1
     const projectedHeight=.115*style.height*camera.projectionMatrix.elements[5]
-    if(projectedHeight<.052*depth) geometry.setDrawRange(fineCount,coarseCount)
-    else geometry.setDrawRange(0,detailedCount)
+    if(projectedHeight<.052*depth) worn.geometry.setDrawRange(worn.fineCount,worn.coarseCount)
+    else worn.geometry.setDrawRange(0,worn.detailedCount)
   }
   mesh.name='Head'
   mesh.castShadow=mesh.receiveShadow=true
@@ -3868,7 +3882,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         uniform sampler2D panels;
         uniform bool clothReady;
         uniform float dampness;
-      `+shader.fragmentShader.replace('#include <map_fragment>',`
+      `+shader.fragmentShader.replace('#include <lights_physical_pars_fragment>',skinLight).replace('#include <map_fragment>',`
+        besideLamp=bareSkin;
         vec2 foldNormal=vec2(0.);
         float cut=mod(panel.z+.01,8.);
         float surfaceKind=floor(panel.z/8.+.01);
@@ -3964,7 +3979,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   const source=new THREE.Vector2(.037+.027*cos(phase),.317+.026*sin(phase))
   const wrap=new THREE.Vector3(source.x,source.y,0)
   const woundUniforms={wound:stain,origin:{value:source},dressing:{value:wrap},stainMap:{value:stainMap??null},hasStain:{value:!!stainMap}}
-  if(armed) root.userData.woundPoint=()=>torso.localToWorld(v(source.x,source.y,0))
+  root.userData.woundPoint=()=>torso.localToWorld(v(source.x,source.y,0))
   root.userData.dressingPoint=()=>torso.localToWorld(v(wrap.x,wrap.y,.14))
   {
     // Keep the silhouette in the shadow pass in step with the colour pass.
@@ -4062,6 +4077,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   skin.roughness=.63
   // UV islands tag the forehead and cheeks
   // (< -1), lashes (.94), waterline (1.05), mouth (1.32), cornea (2) and hair (4).
+  const brim={value:style.hat ? 1 : style.wrap ? 0 : style.guard||['mentor','lee','ally'].includes(role) ? .56 : 0}
   const expression=new THREE.Vector4()
   const articulation=new THREE.Vector4() // lid offset, lip spread, jaw travel, facial asymmetry
   const reaction=new THREE.Vector4() // medial brow, lateral brow, lid lift (mm), cheek tension
@@ -4080,7 +4096,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const tile=skin.userData.face
     shader.uniforms.portraits={value:portraits}
     shader.uniforms.atlasReady=sculptedReady
-    shader.uniforms.brim={value:style.hat ? 1 : style.wrap ? 0 : style.guard||['mentor','lee','ally'].includes(role) ? .56 : 0}
+    shader.uniforms.brim=brim
     shader.uniforms.tile={value:new THREE.Vector2(tile%heads.wide,heads.high-1-Math.floor(tile/heads.wide))}
     shader.uniforms.hairs={value:hairTexture()}
     shader.uniforms.hairsReady=hairReady
@@ -4161,9 +4177,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       // Wrap only the skin's diffuse response. Use Three's incident light
       // after distance falloff and shadowing, including the breakfast lamp.
       float skinCoverage;
-      void shadeFace(const in IncidentLight light, const in vec3 pos,
+      void shadeFace(const in IncidentLight source, const in vec3 pos,
         const in vec3 n, const in vec3 v, const in vec3 coatNormal,
         const in PhysicalMaterial surface, inout ReflectedLight reflected){
+        IncidentLight light=source;
+        float besideLamp=skinCoverage;
+        ${narrowed}
         RE_Direct_Physical(light,pos,n,v,coatNormal,surface,reflected);
         if(skinCoverage>0.){
           float nl=dot(n,light.direction);
@@ -4175,6 +4194,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           float through=edge*edge*saturate(-nl);
           vec3 delta=wrapped/(1.+spread*.41)-saturate(nl)
                     +vec3(.15,.04,.018)*through;
+          delta=min(delta,0.)+max(delta,0.)/(1.+.5*glare);
           reflected.directDiffuse+=skinCoverage*delta*light.color*BRDF_Lambert(surface.diffuseColor);
         }
       }
@@ -4238,7 +4258,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           float layer=floor(t)-2.;
           vec2 cell=vec2(across*900.*(1.-.7*fract(t)),fract(t)*260.);
           float dot_=mix(grainAt(floor(cell)),dots,smoothstep(.5,1.4,fwidth(cell.x)));
-          if(dot_<.45+.2*layer+.3*layer*grazing) discard;
+          float edge=1.-smoothstep(.0,.16,fract(t));
+          if(dot_<.45+.2*layer+.3*layer*grazing+.5*edge) discard;
           hairDensity=.9+.25*layer;
         }
         // Loose hairs thin out towards the skin.
@@ -4267,8 +4288,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         vec3 sclera=mix(vec3(.58,.535,.485),vec3(.5,.26,.2),corner*corner*.7);
         diffuseColor.rgb=mix(sclera,iris,limbus)*lidShadow;
       }else if(portraitUV.x>1.1){
-        // Teeth and the lining fall into the shade of the lips.
-        diffuseColor.rgb*=(.2+.65*smoothstep(.05,.5,expression.y))*smoothstep(.055,.095,headPoint.z);
+        // Teeth and the lining fall into the shade of the lips, and the lower
+        // row, which only shows its edge, most of all.
+        bool teeth=portraitUV.x>1.18;
+        float inside=(teeth?mix(.16,.42,smoothstep(.057,.062,headPoint.y)):.3)*(.3+.7*smoothstep(.05,.5,expression.y));
+        diffuseColor.rgb*=inside*smoothstep(.055,.095,headPoint.z)*(teeth?vec3(1.,.88,.7):vec3(1.));
       }else if(portraitUV.x>.93 && portraitUV.x<.95){
         // Taper the lash roots along the existing strip. Fade the strands
         // before their spacing falls below a pixel.
@@ -4453,7 +4477,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const tile=skin.userData.face
     shader.uniforms.portraits={value:portraits}
     shader.uniforms.atlasReady=atlasReady
-    shader.uniforms.brim={value:style.hat ? 1 : style.wrap ? 0 : style.guard||['mentor','lee','ally'].includes(role) ? .56 : 0}
+    shader.uniforms.brim=brim
     shader.uniforms.tile={value:new THREE.Vector2(tile%4,3-Math.floor(tile/4))}
     shader.uniforms.weave={value:grain??null}
     shader.uniforms.woven={value:!!grain}
@@ -4812,11 +4836,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const cast=head.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide})
     cast.customProgramCacheKey=()=>'head'
     cast.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,{neckRest:{value:neckRest},hairs:{value:hairTexture()},hairsReady:hairReady})
-      shader.vertexShader='uniform mat4 neckRest; varying vec2 hairUV; varying float low;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      Object.assign(shader.uniforms,{expression:{value:expression},articulation:{value:articulation},neckRest:{value:neckRest},hairs:{value:hairTexture()},hairsReady:hairReady})
+      shader.vertexShader='attribute vec4 jaw; uniform vec4 expression,articulation; uniform mat4 neckRest; varying vec2 hairUV; varying float low;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         hairUV=uv;
         low=position.y;
+        // An open mouth takes its shadow down with it.
+        transformed+=jaw.xyz*.0296*(expression.y+(1.-smoothstep(.028,.05,position.y))*(articulation.z-min(articulation.z,expression.y)));
         if(uv.x < -1.) transformed=mix(transformed,(neckRest*vec4(transformed,1.)).xyz,1.-smoothstep(-.095,.004,position.y+.18*min(0.,position.z+.05)));
       `)
       shader.fragmentShader='uniform sampler2D hairs; uniform bool hairsReady; varying vec2 hairUV; varying float low;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
@@ -4827,6 +4853,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     }
   }
   root.userData.head=head
+  if(head.userData.hats) root.userData.bareheaded=off=>{
+    if(brim.value===Number(!off)) return
+    brim.value=Number(!off)
+    head.userData.wear(head.userData.hats[Number(off)])
+  }
   if(activity==='blind'){
     // Jun-seo's scarf, twice round and over both eyes.
     const band=new Batch()
@@ -4836,7 +4867,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   }
   const dispose=root.userData.dispose
   root.userData.dispose=()=>{
-    head.geometry.dispose()
+    for(const {geometry} of head.userData.hats??[head]) geometry.dispose()
     if(torso.material!==material){
       torso.geometry.dispose()
       torso.material.dispose()
