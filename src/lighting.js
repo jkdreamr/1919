@@ -1,23 +1,20 @@
 import * as T from 'three'
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js'
-import {directGrade,gradeShader} from './tone.js'
+import {eyeAdaptation,gradeShader,directGrade} from './tone.js'
 import {moonlight} from './moonlight.js'
+import {light,skySample,sunShadow} from './shading.js'
 
-// Air per chapter. haze: density near the ground, falloff per metre of
-// height, distance before it begins, and its ceiling. tint is the shaded side,
-// glow the side facing the sun. beam colours the lit dust in the shafts.
-const air=[
-  {haze:[.0045,.24,10,.46],tint:[.62,.66,.64],glow:[1.05,.8,.5],beam:[1.,.75,.44],rays:.34},
-  {haze:[.004,.22,12,.4],tint:[.72,.76,.8],glow:[1.,.9,.74],beam:[1.,.85,.62],rays:.17},
-  {haze:[.012,.5,6,.3],tint:[.02,.026,.036],glow:[.02,.026,.036],beam:[.37,.56,.8],rays:.6},
-  {haze:[.017,.32,6,.72],tint:[.27,.27,.275],glow:[.46,.37,.3],beam:[.72,.6,.5],rays:.1},
-  {haze:[.007,.17,14,.6],tint:[.5,.58,.62],glow:[1.05,.82,.52],beam:[1.,.78,.47],rays:.27},
-  {haze:[.0098,.13,13,.74],tint:[.42,.455,.465],glow:[.95,.82,.64],beam:[1.,.88,.68],rays:.25},
-  {haze:[.012,.23,8,.66],tint:[.19,.197,.212],glow:[.42,.34,.31],beam:[.6,.5,.44],rays:.07},
-  {haze:[.012,.2,8,.6],tint:[.075,.085,.12],glow:[.3,.16,.095],beam:[.5,.28,.18],rays:.05},
-  {haze:[.009,.2,12,.5],tint:[.02,.028,.046],glow:[.075,.1,.16],beam:[.34,.46,.75],rays:.2},
-  {haze:[.012,.2,12,.62],tint:[.15,.17,.225],glow:[.6,.29,.2],beam:[.9,.5,.32],rays:.12}
-]
+// The picture after the world has been drawn, in this order:
+//   gather   half size   light the forward pass can't know: nearby surfaces
+//                        that block the sky, those that throw light, and the
+//                        last few centimetres of the sun's shadow
+//   settle   half size   smooth that over space and over time
+//   shafts   third size  sunlight and lamplight caught by the air
+//   compose  full size   put them together, with puddles
+//   hold     full size   average jittered frames: clean edges, still noise
+//   glare, meter         what the lens scatters and how far it opens
+//   print    canvas      focus, shutter, exposure, grade and grain
+// The hands are drawn over the finished print with a lens of their own.
 
 const fullscreen=`
   varying vec2 coord;
@@ -26,132 +23,42 @@ const fullscreen=`
     gl_Position=vec4(position.xy,0.,1.);
   }
 `
-
-// Integrate sunlight through the actual scene shadows. Reconstructing the
-// viewing ray in light space makes each step just an offset and a depth read.
-function sunbeams(renderer,camera,depthTexture){
-  const volume=new T.WebGLRenderTarget(1,1,{depthBuffer:false,type:T.HalfFloatType})
-  const steps={value:24}
-  const uniforms={
-    sceneDepth:{value:depthTexture},
-    lightDepth:{value:null},
-    lightFromEye:{value:new T.Matrix4()},
-    lens:{value:camera.projectionMatrixInverse},
-    sun:{value:new T.Vector3()},
-    eyeToWorld:{value:camera.matrixWorld},
-    clock:{value:0},
-    clip:{value:new T.Vector2(camera.near,camera.far)}
-  }
-  const reconstruct=`
-      uniform sampler2D sceneDepth;
-      uniform mat4 lens;
-      uniform vec2 clip;
-      varying vec2 coord;
-      vec3 viewRay(){
-        return (lens*vec4(coord*2.-1.,1.,1.)).xyz;
-      }
-      float viewDepth(){
-        float z=texture2D(sceneDepth,coord).r;
-        return clip.x*clip.y/mix(clip.y,clip.x,z);
-      }
-      float grain(){
-        return fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005838))));
-      }
-  `
-  const pass=fragmentShader=>new FullScreenQuad(new T.ShaderMaterial({
-    depthTest:false,depthWrite:false,uniforms,defines:{STEPS:24},vertexShader:fullscreen,fragmentShader
-  }))
-  const scatter=pass(`
-      #include <packing>
-      ${reconstruct}
-      uniform sampler2D lightDepth;
-      uniform mat4 lightFromEye;
-      uniform vec3 sun;
-      void main(){
-        vec3 ray=viewRay();
-        float reach=min(38.,viewDepth()*length(ray));
-        vec3 direction=normalize(ray);
-        vec3 stepLight=mat3(lightFromEye)*direction*(reach/float(STEPS));
-        vec3 probe=lightFromEye[3].xyz+stepLight*grain();
-        float lit=0.;
-        for(int i=0;i<STEPS;i++){
-          float blocker=unpackRGBAToDepth(texture2D(lightDepth,probe.xy));
-          vec2 edge=abs(probe.xy-.5);
-          float valid=1.-smoothstep(.42,.5,max(edge.x,edge.y));
-          lit+=mix(.36,step(probe.z,blocker),valid);
-          probe+=stepLight;
-        }
-        float front=max(0.,dot(direction,sun));
-        float glow=.066+.49*pow(front,10.)+.44*pow(front,80.);
-        gl_FragColor=vec4(glow*lit*(1.-exp(-reach*.064))/float(STEPS),0.,0.,1.);
-      }
-  `)
-  const cells=pass(`
-      ${reconstruct}
-      uniform mat4 eyeToWorld;
-      uniform float clock;
-      ${moonlight}
-      void main(){
-        vec3 ray=viewRay();
-        float reach=min(26.,viewDepth()*length(ray));
-        vec3 direction=mat3(eyeToWorld)*normalize(ray);
-        vec3 eye=eyeToWorld[3].xyz;
-        // Finer steps near the eye, where the bar shadows are resolvable.
-        float lit=0.,noise=grain();
-        for(int i=0;i<STEPS;i++){
-          float t=(float(i)+noise)/float(STEPS);
-          vec3 p=eye+direction*reach*t*t;
-          // Dust hangs in the lower half of the beam and thins under the roof.
-          lit+=moonShaft(p,.0)*(1.1-.2*p.y)*(.55+.45*sin(p.x*2.3+p.y*3.1+clock*.21)*sin(p.z*1.9-p.y*2.2-clock*.16)+.35)*exp(-reach*t*t*.045)*2.*t*reach;
-        }
-        float phase=.62+.38*pow(max(0.,dot(direction,moonDirection(eye+direction*3.))),3.);
-        gl_FragColor=vec4(min(1.,lit*phase*.34/float(STEPS)),0.,0.,1.);
-      }
-  `)
-  return {
-    texture:volume.texture,
-    release(){
-      volume.dispose()
-      for(const quad of [scatter,cells]){
-        quad.material.dispose()
-        quad.dispose()
-      }
-    },
-    resize(width,height,quality){
-      const scale=[4,4,3,2][quality]
-      const samples=[24,24,32,48][quality]
-      if(steps.value!==samples){
-        steps.value=samples
-        for(const quad of [scatter,cells]){
-          quad.material.defines.STEPS=samples
-          quad.material.needsUpdate=true
-        }
-      }
-      volume.setSize(Math.ceil(width/scale),Math.ceil(height/scale))
-    },
-    render(light,indoors,clock){
-      uniforms.clock.value=clock
-      renderer.setRenderTarget(volume)
-      if(indoors){
-        cells.render(renderer)
-        return
-      }
-      uniforms.lightDepth.value=light.shadow.map.texture
-      uniforms.lightFromEye.value.multiplyMatrices(light.shadow.matrix,camera.matrixWorld)
-      uniforms.sun.value.subVectors(light.position,light.target.position).transformDirection(camera.matrixWorldInverse)
-      scatter.render(renderer)
-    }
-  }
-}
-
-// A restrained bloom from values above white, and a one-pixel light meter
-// that lets the eye settle between a dark room and the yard. Both stay on the
-// GPU, so there is no readback.
 // Degenerate normals can shade to NaN, which a float target keeps and a blur
 // or running average would then spread over the whole frame.
 const finite=`
   vec3 finite(vec3 c,float limit){
     return any(isnan(c))||any(isinf(c))?vec3(0.):clamp(c,0.,limit);
+  }
+`
+const lens=`
+  uniform highp sampler2D depthMap;
+  uniform vec2 pixel,clip;
+  uniform float focal;
+  uniform mat4 inverseLens,eyeToWorld;
+  varying vec2 coord;
+  float linear(float d){
+    return clip.x*clip.y/mix(clip.y,clip.x,d);
+  }
+  float depthAt(vec2 uv){
+    return linear(textureLod(depthMap,uv,0.).r);
+  }
+  // A ray that travels one metre in depth, so point=ray*depth.
+  vec3 rayAt(vec2 uv){
+    vec3 r=(inverseLens*vec4(uv*2.-1.,1.,1.)).xyz;
+    return r/-r.z;
+  }
+  float noiseAt(vec2 p){
+    return fract(52.982919*fract(dot(p,vec2(.06711056,.00583715))));
+  }
+  float slope(vec2 uv,float z,vec2 off){
+    float right=depthAt(uv+off)-z,left=z-depthAt(uv-off);
+    return abs(right)<abs(left)?right:left;
+  }
+  // On silhouettes use the neighbour on the same surface.
+  vec3 normalAt(vec2 uv,vec3 ray,float z){
+    vec2 g=vec2(slope(uv,z,vec2(pixel.x,0.)),slope(uv,z,vec2(0.,pixel.y)));
+    float unit=z/focal;
+    return normalize(vec3(g,unit+dot(g,ray.xy)));
   }
 `
 
@@ -170,534 +77,779 @@ function guardShades(scene){
   }
 }
 
-function response(renderer,source){
-  const options={depthBuffer:false,type:T.HalfFloatType}
-  const wide=[0,1,2,3].map(()=>new T.WebGLRenderTarget(1,1,options))
-  const meters=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{...options,minFilter:T.NearestFilter,magFilter:T.NearestFilter}))
-  const uniforms={image:{value:null},offset:{value:new T.Vector2()},threshold:{value:0},previous:{value:null},settle:{value:1}}
-  const pass=fragmentShader=>new FullScreenQuad(new T.ShaderMaterial({
-    depthTest:false,depthWrite:false,uniforms,vertexShader:fullscreen,fragmentShader
-  }))
-  const blur=pass(`
-    ${finite}
-    uniform sampler2D image;
-    uniform vec2 offset;
-    uniform float threshold;
-    varying vec2 coord;
-    vec3 tap(vec2 uv){
-      vec3 c=finite(texture2D(image,uv).rgb,6.);
-      float peak=max(c.r,max(c.g,c.b));
-      return c*(threshold>0.?smoothstep(threshold,threshold*2.2,peak):1.);
-    }
-    void main(){
-      vec3 total=tap(coord)*.227;
-      total+=(tap(coord+offset*1.385)+tap(coord-offset*1.385))*.3162;
-      total+=(tap(coord+offset*3.231)+tap(coord-offset*3.231))*.0703;
-      gl_FragColor=vec4(total,1.);
-    }
-  `)
-  const meter=pass(`
-    ${finite}
-    uniform sampler2D image,previous;
-    uniform float settle;
-    void main(){
-      float total=0.,weight=0.;
-      for(int y=0;y<9;y++) for(int x=0;x<13;x++){
-        vec2 uv=(vec2(x,y)+.5)/vec2(13.,9.);
-        vec2 off=uv-.5;
-        float w=exp(-dot(off,off)*5.);
-        total+=w*log(.012+dot(finite(texture2D(image,uv).rgb,2.),vec3(.2126,.7152,.0722)));
-        weight+=w;
-      }
-      float before=texture2D(previous,vec2(.5)).r;
-      float now=total/weight;
-      gl_FragColor=vec4(settle>=1.?now:mix(before,now,settle),0.,0.,1.);
-    }
-  `)
-  let current=0
-  return {
-    glow:wide[1].texture,
-    veil:wide[3].texture,
-    get meter(){return meters[current].texture},
-    release(){
-      for(const target of [...wide,...meters]) target.dispose()
-      for(const quad of [blur,meter]){
-        quad.material.dispose()
-        quad.dispose()
-      }
-    },
-    resize(width,height,active){
-      wide.forEach((target,i)=>{
-        const scale=i<2?4:12
-        if(active) target.setSize(Math.ceil(width/scale),Math.ceil(height/scale))
-        else target.setSize(1,1)
-      })
-    },
-    render(settle,bloom){
-      uniforms.image.value=source.texture
-      uniforms.previous.value=meters[current].texture
-      uniforms.settle.value=settle
-      current=1-current
-      renderer.setRenderTarget(meters[current])
-      meter.render(renderer)
-      if(!bloom) return
-      let input=source
-      for(let i=0;i<4;i++){
-        const output=wide[i]
-        uniforms.image.value=input.texture
-        uniforms.threshold.value=i===0?.92:0
-        uniforms.offset.value.set(i%2?0:1/output.width,i%2?1/output.height:0)
-        renderer.setRenderTarget(output)
-        blur.render(renderer)
-        input=output
-      }
-    }
-  }
-}
-
-const sceneDepth=`
-  uniform sampler2D depthMap;
-  uniform vec2 pixel,clip;
-  uniform float focal;
-  uniform mat4 inverseLens;
-  uniform vec3 groundNormal;
-  float depthAt(vec2 uv){
-    float d=texture2D(depthMap,uv).r;
-    return clip.x*clip.y/mix(clip.y,clip.x,d);
-  }
-`
-
-// High quality only. Estimate visibility of the sky and key light at half
-// resolution. Store linear depth alongside it for the edge-aware resolve.
-const contacts=`
+const gather=`
   #include <packing>
-  ${sceneDepth}
-  uniform vec3 sunDirection;
-  float slope(vec2 uv,float z,vec2 offset){
-    float right=depthAt(uv+offset)-z;
-    float left=z-depthAt(uv-offset);
-    return abs(right)<abs(left)?right:left;
+  ${lens}
+  ${finite}
+  ${sunShadow}
+  ${skySample}
+  uniform sampler2D image;
+  uniform mat4 lensMatrix;
+  uniform vec3 sunDirection,sunLight;
+  uniform float spin,lampFill;
+  // The arc of the hemisphere that one sample hides, as 24 cosine-weighted
+  // sectors. Light from a sample only counts where nothing nearer covers it.
+  uint sectors(float a,float b){
+    float lo=clamp(min(a,b),0.,1.)*24.,hi=clamp(max(a,b),0.,1.)*24.;
+    uint from=uint(floor(lo+.5)),to=uint(floor(hi+.5));
+    if(to<=from) return 0u;
+    return ((1u<<(to-from))-1u)<<from;
+  }
+  float count(uint v){
+    v=v-((v>>1u)&0x55555555u);
+    v=(v&0x33333333u)+((v>>2u)&0x33333333u);
+    v=(v+(v>>4u))&0x0f0f0f0fu;
+    return float((v*0x01010101u)>>24u);
+  }
+  float angle(float c){
+    float x=abs(c);
+    float a=(1.5707963-.16*x)*sqrt(max(0.,1.-x));
+    return c<0.?3.14159265-a:a;
   }
   void main(){
-    vec2 origin=2.*floor(gl_FragCoord.xy);
-    vec2 uv=(origin+.5)*pixel;
+    vec2 uv=(2.*floor(gl_FragCoord.xy)+.5+OFFSET)*pixel;
     float z=depthAt(uv);
-    if(z>=32.){
-      gl_FragColor=vec4(1.,1.,.75,1.);
+    if(z>90.){
+      gl_FragColor=vec4(1.,1.,1.,z);
       return;
     }
-    // On silhouettes use the neighbour on the same surface. Differentiating
-    // the perspective ray as well as depth keeps receding floors level.
-    vec3 ray=(inverseLens*vec4(uv*2.-1.,1.,1.)).xyz;
-    vec2 gradient=vec2(slope(uv,z,vec2(pixel.x,0.)),slope(uv,z,vec2(0.,pixel.y)));
-    float unit=z/focal;
-    vec3 normal=normalize(vec3(gradient,unit+dot(gradient,ray.xy)));
-    // Broaden the penumbra on floors and tables, keeping a smaller
-    // neighbourhood for fine detail such as clothing folds.
-    float up=dot(normal,groundNormal);
-    float spread=smoothstep(.45,.95,up);
-    float radius=clamp(mix(.19,.275,spread)/unit,5.,48.);
-    float reach=mix(.26,.39,spread);
-    // Rotate a golden-angle spiral between neighbours to avoid rings.
-    float angle=6.283185*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005838))));
-    vec2 dir=vec2(cos(angle),sin(angle));
-    mat2 turn=mat2(-.73737,.67549,-.67549,-.73737);
-    vec3 key=.5*sunDirection+.27*groundNormal;
-    vec2 edge=vec2(textureSize(depthMap,0)-1)-origin;
-    float shade=0.;
-    for(int i=0;i<TAPS;i++){
-      float t=(float(i)+.5)/float(TAPS);
-      // Use the sampled texel centre for the angular test, including
-      // clamped taps at the edge of the screen.
-      vec2 tap=clamp(floor(dir*(1.5+(radius-1.5)*t*t)+.5),-origin,edge);
-      float depth=depthAt(uv+tap*pixel);
-      vec3 delta=ray*(depth-z)+vec3(tap*(depth/focal),0.);
-      float dist2=dot(delta,delta);
-      vec3 toward=delta*inversesqrt(max(dist2,1e-8));
-      float horizon=max(dot(normal,toward)-.065,0.);
-      float range=max(1.-dist2/(reach*reach),0.);
-      shade+=horizon*range*range*(1.+dot(toward,key));
-      dir=turn*dir;
+    vec3 ray=rayAt(uv);
+    vec3 normal=normalAt(uv,ray,z);
+    vec3 at=ray*z;
+    vec3 back=-normalize(ray);
+    vec3 surface=finite(textureLod(image,uv,0.).rgb,8.);
+    // What the forward pass lit this point with. Recomputing it here is what
+    // lets occlusion touch the sky and leave the sun alone.
+    vec3 world=(eyeToWorld*vec4(at,1.)).xyz;
+    vec3 facing=normalize(mat3(eyeToWorld)*normal);
+    vec4 seen,low;
+    skyAround(world+facing*skyReach,seen,low);
+    vec3 sky=skyIrradiance(seen,low,facing)+lampFill;
+    float toward=max(0.,dot(normal,sunDirection));
+    float lit=0.;
+    if(sunShape.w>0. && toward>0.){
+      vec3 c=(nearFromView*vec4(at+normal*.03,1.)).xyz;
+      if(max(abs(c.x-.5),abs(c.y-.5))<.47) lit=texture(sunNear,vec3(c.xy,c.z-.00012));
+      else{
+        c=(farFromView*vec4(at+normal*.15,1.)).xyz;
+        lit=max(abs(c.x-.5),abs(c.y-.5))<.5?texture(sunFar,vec3(c.xy,c.z-.0005)):1.;
+      }
     }
-    float fill=.084*up+.071*dot(normal,sunDirection)-.052;
-    float occlusion=min(.68,shade*mix(.17,.24,spread)*(16./float(TAPS)));
-    gl_FragColor=vec4(packDepthToRG(z/32.),.75+fill-occlusion,1.);
+    float grain=noiseAt(gl_FragCoord.xy+spin*5.588238);
+    float grain2=noiseAt(gl_FragCoord.yx+spin*3.17+31.7);
+    // Feet, table legs and stones sit closer to the ground than the shadow
+    // map can tell. Look along the ray to the sun in the picture itself.
+    float contact=1.;
+    if(lit>0.){
+      float reach=min(.42,.05+.03*z);
+      vec3 from=at+normal*(.004+.0016*z);
+      for(int i=0;i<CONTACT;i++){
+        float t=(float(i)+grain2)/float(CONTACT);
+        vec3 p=from+sunDirection*reach*t;
+        vec4 q=lensMatrix*vec4(p,1.);
+        vec2 tap=.5+.5*q.xy/q.w;
+        if(max(abs(tap.x-.5),abs(tap.y-.5))>.5) break;
+        float gap=q.w-depthAt(tap);
+        if(gap>.003+.0012*z && gap<.05+.025*z){
+          contact=t*t*.5;
+          break;
+        }
+      }
+      contact=mix(contact,1.,smoothstep(14.,26.,z));
+    }
+    // Neighbours within arm's reach and, more loosely, across a room.
+    float radius=clamp(RADIUS*focal/z,7.,.32/pixel.y);
+    float open=0.;
+    vec3 thrown=vec3(0.);
+    float thick=.22+.018*z;
+    for(int s=0;s<SLICES;s++){
+      float phi=3.14159265*(float(s)+grain)/float(SLICES);
+      vec2 dir=vec2(cos(phi),sin(phi));
+      vec3 along=vec3(dir,0.);
+      vec3 ortho=along-dot(along,back)*back;
+      vec3 axis=normalize(cross(along,back));
+      vec3 flat_=normal-axis*dot(normal,axis);
+      float size=length(flat_);
+      float tilt=sign(dot(ortho,flat_))*angle(clamp(dot(flat_,back)/max(size,.0001),-1.,1.));
+      uint hidden=0u;
+      for(int side=0;side<2;side++){
+        float turn=side==0?1.:-1.;
+        for(int i=0;i<STEPS;i++){
+          float t=(float(i)+grain2)/float(STEPS);
+          vec2 tap=uv+turn*dir*pixel*(1.5+radius*t*t);
+          if(max(abs(tap.x-.5),abs(tap.y-.5))>.5) break;
+          float d=depthAt(tap);
+          vec3 there=rayAt(tap)*d;
+          vec3 delta=there-at;
+          float dist=length(delta);
+          if(dist<.004) continue;
+          vec3 way=delta/dist;
+          float front=angle(clamp(dot(way,back),-1.,1.));
+          float rear=angle(clamp(dot(normalize(delta-back*thick),back),-1.,1.));
+          // Angles from the normal within the slice, then cosine weighted.
+          float a=clamp(turn*front-tilt,-1.5707963,1.5707963);
+          float b=clamp(turn*rear-tilt,-1.5707963,1.5707963);
+          uint bits=sectors(.5+.5*sin(a),.5+.5*sin(b));
+          uint fresh=bits&~hidden;
+          if(fresh!=0u){
+            float share=count(fresh)/24.;
+            float near=1.-smoothstep(REACH*.5,REACH,dist);
+            // Past its reach a surface no longer blocks anything the sky map
+            // hasn't already taken into account.
+            open+=share*(1.-near);
+            #if BOUNCE
+              vec3 glow=min(finite(textureLod(image,tap,0.).rgb,6.),vec3(4.));
+              thrown+=glow*share*near*step(.02,dot(way,normal));
+            #endif
+            hidden|=bits;
+          }
+        }
+      }
+      open+=1.-count(hidden)/24.;
+    }
+    open=clamp(open/float(SLICES),0.,1.);
+    thrown*=3.14159265/float(SLICES);
+    vec3 direct=sunLight*toward*lit;
+    float lum=dot(surface,vec3(.2126,.7152,.0722));
+    vec3 whole=direct+sky;
+    // Lamps and fires are not in that sum. The surface can't reflect more
+    // than it receives, so the shortfall must be light we haven't counted.
+    float missing=max(0.,lum*3.14159265/.62-dot(whole,vec3(.2126,.7152,.0722)));
+    vec3 now=direct*contact+sky*open+missing*mix(.45,1.,open)+thrown*BOUNCED;
+    vec3 ratio=now/(whole+missing+.0001);
+    ratio=mix(ratio,vec3(1.),smoothstep(45.,90.,z));
+    gl_FragColor=vec4(clamp(ratio,0.,1.8),z);
   }
 `
 
-// Shade the world before drawing the hands. The view model has its own lens
-// and depth range, so its depth must never enter the scene reconstruction.
-export function lighting(renderer,camera){
-  const target=new T.WebGLRenderTarget(1,1,{
-    depthTexture:new T.DepthTexture(1,1),
-    colorSpace:T.SRGBColorSpace
-  })
-  directGrade(renderer)
-  const rays=sunbeams(renderer,camera,target.depthTexture)
-  const eye=response(renderer,target)
-  // Keep the depth filters and highlights on the same pixel grid as the
-  // world. Only the inexpensive final copy runs at canvas resolution.
-  const resolved=new T.WebGLRenderTarget(1,1,{depthBuffer:false,colorSpace:T.SRGBColorSpace})
-  const present=new FullScreenQuad(new T.MeshBasicMaterial({
-    map:resolved.texture,depthTest:false,depthWrite:false,toneMapped:false
-  }))
-  let upscale=false
-  let warmed=false
-  let adaptive=false
-  const ambient=new T.WebGLRenderTarget(1,1,{
-    depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter
-  })
-  const uniforms={
-    image:{value:target.texture},
-    contactMap:{value:ambient.texture},
-    rays:{value:rays.texture},
-    rayPower:{value:0},
-    blur:{value:new T.Vector2()},
-    depthMap:{value:target.depthTexture},
-    lens:{value:camera.projectionMatrix},
-    inverseLens:{value:camera.projectionMatrixInverse},
-    groundNormal:{value:new T.Vector3()},
-    sunDirection:{value:new T.Vector3()},
-    eyeHeight:{value:0},
-    pixel:{value:new T.Vector2()},
-    clip:{value:new T.Vector2(camera.near,camera.far)},
-    focal:{value:1},
-    glow:{value:eye.glow},
-    veil:{value:eye.veil},
-    meter:{value:null},
-    chapter:{value:0},
-    clock:{value:0},
-    eyeToWorld:{value:camera.matrixWorld},
-    sunWorld:{value:new T.Vector3()},
-    sunPower:{value:1},
-    haze:{value:new T.Vector4()},
-    hazeTint:{value:new T.Vector3()},
-    hazeGlow:{value:new T.Vector3()},
-    beamTint:{value:new T.Vector3()}
-  }
-  let last=-1,lastClock=0,guarded=null
-  // Every pass sees one air at a time. Dusk and dawn arrive by degrees, so
-  // the haze follows them while the grade changes over halfway.
-  const lit=new T.Vector3(),thick=new T.Vector4()
-  function setAir(index,{look=index,night=0,dawn=0}){
-    const day=air[look===7?7:index]
-    const blend=(target,name,v)=>{
-      target.fromArray(day[name])
-      if(night) target.lerp(v.fromArray(air[8][name]),night)
-      if(dawn) target.lerp(v.fromArray(air[9][name]),dawn)
+const settle=`
+  ${lens}
+  uniform sampler2D raw,held;
+  uniform mat4 lastLens;
+  uniform float fresh;
+  void main(){
+    vec2 texel=1./vec2(textureSize(raw,0));
+    vec4 mid=textureLod(raw,coord,0.);
+    float z=mid.a;
+    if(z>90.){ gl_FragColor=mid; return; }
+    vec2 bend=vec2(dFdx(z),dFdy(z));
+    bend=clamp(bend,-.12*z,.12*z);
+    vec3 total=mid.rgb,square=mid.rgb*mid.rgb;
+    float weight=1.;
+    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+      if(x==0 && y==0) continue;
+      vec2 off=vec2(x,y)*1.7;
+      vec4 tap=textureLod(raw,coord+off*texel,0.);
+      float gap=min(abs(tap.a-z),abs(tap.a-z-dot(bend,off)))/(.015+.018*z);
+      float w=exp(-gap*gap)*(x==0||y==0?.8:.6);
+      total+=tap.rgb*w;
+      square+=tap.rgb*tap.rgb*w;
+      weight+=w;
     }
-    blend(uniforms.haze.value,'haze',thick)
-    blend(uniforms.hazeTint.value,'tint',lit)
-    blend(uniforms.hazeGlow.value,'glow',lit)
-    blend(uniforms.beamTint.value,'beam',lit)
-    uniforms.rayPower.value=day.rays+(air[8].rays-day.rays)*night+(air[9].rays-day.rays)*dawn
-    uniforms.chapter.value=look
+    total/=weight;
+    vec3 spread=sqrt(max(vec3(0.),square/weight-total*total));
+    vec3 world=(eyeToWorld*vec4(rayAt(coord)*z,1.)).xyz;
+    vec4 was=lastLens*vec4(world,1.);
+    vec2 from=.5+.5*was.xy/was.w;
+    float keep=0.;
+    vec3 before=total;
+    if(max(abs(from.x-.5),abs(from.y-.5))<.5 && was.w>0.){
+      vec4 old=textureLod(held,from,0.);
+      float miss=abs(old.a-was.w)/(.04+.03*was.w);
+      keep=.9*exp(-miss*miss)*(1.-fresh);
+      before=clamp(old.rgb,total-spread*1.6-.03,total+spread*1.6+.03);
+    }
+    gl_FragColor=vec4(mix(total,before,keep),z);
   }
-  const visibility=new FullScreenQuad(new T.ShaderMaterial({
-    depthTest:false,depthWrite:false,toneMapped:false,uniforms,
-    defines:{TAPS:16},vertexShader:fullscreen,fragmentShader:contacts
+`
+
+// Air lit by the sun, through the same maps that shade the ground, and by
+// whatever lamps are burning. Steps are short near the eye, where a beam
+// through a doorway has edges.
+const shafts=`
+  #include <packing>
+  ${lens}
+  ${sunShadow}
+  uniform vec3 sunDirection;
+  uniform float spin,clock;
+  uniform vec4 dust;
+  uniform vec4 lamps[LAMPS];
+  uniform vec4 lampTints[LAMPS];
+  uniform int indoors;
+  ${moonlight}
+  float seenSun(vec3 p){
+    vec3 c=(nearFromView*vec4(p,1.)).xyz;
+    if(max(abs(c.x-.5),abs(c.y-.5))<.49 && c.z<1.) return texture(sunNear,vec3(c.xy,c.z-.0002));
+    c=(farFromView*vec4(p,1.)).xyz;
+    return max(abs(c.x-.5),abs(c.y-.5))<.5?texture(sunFar,vec3(c.xy,c.z-.0005)):1.;
+  }
+  void main(){
+    float z=depthAt(coord);
+    vec3 ray=rayAt(coord);
+    float stretch=length(ray);
+    vec3 heading=ray/stretch;
+    float grain=noiseAt(gl_FragCoord.xy+spin*5.588238);
+    float beams=0.;
+    vec3 way=mat3(eyeToWorld)*heading,eye=eyeToWorld[3].xyz;
+    if(indoors==1){
+      float reach=min(26.,z*stretch);
+      for(int i=0;i<MARCH;i++){
+        float t=(float(i)+grain)/float(MARCH);
+        vec3 p=eye+way*reach*t*t;
+        // Dust hangs in the lower half of the beam and thins under the roof.
+        beams+=moonShaft(p,.0)*(1.1-.2*p.y)*(.55+.45*sin(p.x*2.3+p.y*3.1+clock*.21)*sin(p.z*1.9-p.y*2.2-clock*.16)+.35)*exp(-reach*t*t*.045)*2.*t*reach;
+      }
+      float phase=.62+.38*pow(max(0.,dot(way,moonDirection(eye+way*3.))),3.);
+      beams=min(1.,beams*phase*.34/float(MARCH));
+    }else if(sunShape.w>0. && dust.x>0.){
+      float reach=min(dust.y,z*stretch);
+      for(int i=0;i<MARCH;i++){
+        float t=(float(i)+grain)/float(MARCH);
+        float s=reach*t*t;
+        vec3 p=heading*s;
+        float up=eye.y+way.y*s-dust.w;
+        beams+=seenSun(p)*exp(-max(0.,up)*dust.z)*exp(-s*dust.x)*2.*t;
+      }
+      float front=dot(heading,sunDirection);
+      // Fine dust throws most of the light onward and a little everywhere.
+      float phase=.16+.5*pow(max(0.,front),5.)+.9*pow(max(0.,front),26.);
+      beams*=reach*dust.x*phase/float(MARCH);
+    }
+    // A lamp in thin smoke has a closed form: the light that reaches each
+    // point of the ray falls with the square of its distance.
+    vec3 halo=vec3(0.);
+    float far=z*stretch;
+    for(int i=0;i<LAMPS;i++){
+      if(lampTints[i].w<=0.) continue;
+      vec3 to=lamps[i].xyz;
+      float along=dot(to,heading);
+      float away=sqrt(max(.0009,dot(to,to)-along*along));
+      float sum=(atan((far-along)/away)+atan(along/away))/away;
+      halo+=lampTints[i].rgb*sum*exp(-away*lampTints[i].w);
+    }
+    gl_FragColor=vec4(halo,beams);
+  }
+`
+
+const compose=`
+  ${lens}
+  ${finite}
+  uniform sampler2D image,contactMap,rays;
+  uniform mat4 lensMatrix;
+  uniform vec3 groundNormal,beamTint;
+  uniform float eyeHeight,rayPower;
+  uniform int indoors;
+  ${moonlight}
+  // Light arriving through the cell windows. Only the shaded colour is
+  // available here, so recover a rough reflectance from it.
+  vec3 windowLight(vec3 color,vec3 ray,float z){
+    vec3 point=(eyeToWorld*vec4(ray*z,1.)).xyz;
+    float lit=moonShaft(point,.004*z);
+    if(lit<.004) return color;
+    vec3 normal=mat3(eyeToWorld)*normalAt(coord,ray,z);
+    float facing=max(0.,dot(normal,moonDirection(point)));
+    float bright=dot(color,vec3(.2126,.7152,.0722));
+    vec3 albedo=mix(vec3(bright),color,.45)/(bright+.055)*(.03+.95*bright);
+    return color+albedo*vec3(.62,.83,1.12)*lit*facing*6.;
+  }
+  // Trace only on puddles. Misses and offscreen rays retain the sky already
+  // shaded by the ground material.
+  vec3 reflection(vec3 base,float weight,vec3 view,float z){
+    vec3 point=view*z;
+    if(abs(dot(point,groundNormal)+eyeHeight)>.035) return base;
+    vec3 ray=reflect(normalize(point),groundNormal);
+    float previous=0.;
+    for(int i=0;i<14;i++){
+      float stepSize=.09+.017*float(i*i);
+      float travel=previous+stepSize;
+      vec4 projected=lensMatrix*vec4(point+ray*travel,1.);
+      vec2 uv=.5+.5*projected.xy/projected.w;
+      vec2 edge=abs(uv-.5);
+      if(projected.w<=0. || max(edge.x,edge.y)>.5) break;
+      float gap=projected.w-depthAt(uv);
+      if(gap>0.){
+        if(gap>stepSize+.18) break;
+        // Narrow the crossing to avoid streaks at the feet of actors.
+        for(int j=0;j<3;j++){
+          float mid=(previous+travel)*.5;
+          projected=lensMatrix*vec4(point+ray*mid,1.);
+          vec2 probe=.5+.5*projected.xy/projected.w;
+          if(projected.w>=depthAt(probe)){
+            travel=mid;
+            uv=probe;
+          }else previous=mid;
+        }
+        float fade=1.-smoothstep(.41,.5,max(edge.x,edge.y));
+        fade*=1.-smoothstep(6.,14.,travel);
+        vec2 spread=pixel*(1.+.24*travel);
+        vec3 reflected=textureLod(image,uv,0.).rgb*.5+
+          (textureLod(image,uv+spread,0.).rgb+textureLod(image,uv-spread,0.).rgb)*.25;
+        return mix(base,finite(reflected,20.),weight*fade);
+      }
+      previous=travel;
+    }
+    return base;
+  }
+  void main(){
+    vec4 surface=textureLod(image,coord,0.);
+    float z=depthAt(coord);
+    vec3 color=finite(surface.rgb,60.);
+    vec3 ray=rayAt(coord);
+    if(surface.a<.98 && z<24.) color=reflection(color,1.-surface.a,ray,z);
+    if(z<90.){
+      vec2 size=vec2(textureSize(contactMap,0));
+      vec2 grid=coord*size-.5;
+      vec2 base=floor(grid),f=grid-base;
+      vec3 total=vec3(0.);
+      float weight=0.;
+      vec3 nearest=vec3(1.);
+      float best=1e9;
+      for(int i=0;i<4;i++){
+        vec2 o=vec2(i&1,i>>1);
+        vec4 tap=texelFetch(contactMap,ivec2(clamp(base+o,vec2(0.),size-1.)),0);
+        vec2 b=mix(1.-f,f,o);
+        float gap=abs(tap.a-z)/(.02+.02*z);
+        float w=(b.x*b.y+.02)*exp(-gap*gap);
+        if(gap<best){best=gap;nearest=tap.rgb;}
+        total+=tap.rgb*w;
+        weight+=w;
+      }
+      color*=weight>.004?total/weight:nearest;
+    }
+    if(indoors==1) color=windowLight(color,ray,z);
+    // Hide the dither of the marching steps, but not past a silhouette.
+    vec2 texel=1./vec2(textureSize(rays,0));
+    vec4 air=textureLod(rays,coord,0.)*.25;
+    for(int i=0;i<4;i++){
+      vec2 o=vec2(i&1,i>>1)*2.-1.;
+      air+=textureLod(rays,coord+o*texel*.9,0.)*.125;
+      air+=textureLod(rays,coord+vec2(o.x+o.y,o.y-o.x)*texel*.9,0.)*.0625;
+    }
+    color+=air.rgb+beamTint*rayPower*air.a;
+    gl_FragColor=vec4(color,1.);
+  }
+`
+
+// Each frame looks through a slightly different corner of the pixel. Average
+// them where the world stood still and start again where it didn't.
+const hold=`
+  ${lens}
+  ${finite}
+  uniform sampler2D now,held;
+  uniform mat4 lastLens;
+  uniform float fresh;
+  vec3 pack(vec3 c){ return c/(1.+max(c.r,max(c.g,c.b))); }
+  vec3 unpack(vec3 c){ return c/max(.004,1.-max(c.r,max(c.g,c.b))); }
+  vec3 toY(vec3 c){ return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0.,-.5)),dot(c,vec3(-.25,.5,-.25))); }
+  vec3 fromY(vec3 c){ return vec3(c.x+c.y-c.z,c.x+c.z,c.x-c.y-c.z); }
+  void main(){
+    vec3 mean=vec3(0.),square=vec3(0.),centre=vec3(0.);
+    float z=1e9;
+    vec2 nearest=coord;
+    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+      vec2 uv=coord+vec2(x,y)*pixel;
+      vec3 c=toY(pack(finite(textureLod(now,uv,0.).rgb,60.)));
+      mean+=c; square+=c*c;
+      if(x==0 && y==0) centre=c;
+      if(x==0 || y==0 || x==y){
+        float d=depthAt(uv);
+        if(d<z){ z=d; nearest=uv; }
+      }
+    }
+    mean/=9.;
+    vec3 spread=sqrt(max(vec3(0.),square/9.-mean*mean));
+    vec3 world=(eyeToWorld*vec4(rayAt(nearest)*z,1.)).xyz;
+    vec4 was=lastLens*vec4(world,1.);
+    vec2 from=coord+(.5+.5*was.xy/was.w)-nearest;
+    if(fresh>.5 || was.w<=0. || max(abs(from.x-.5),abs(from.y-.5))>.5){
+      gl_FragColor=vec4(unpack(fromY(centre)),1.);
+      return;
+    }
+    // Five bilinear taps of a Catmull-Rom kernel. A plain fetch would soften
+    // the picture a little more with every frame the camera moves.
+    vec2 size=1./pixel;
+    vec2 at=from*size,mid=floor(at-.5)+.5,f=at-mid;
+    vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f);
+    vec2 w12=w1+w2,t0=(mid-1.)*pixel,t3=(mid+2.)*pixel,t12=(mid+w2/w12)*pixel;
+    vec4 sum=vec4(0.);
+    #define TAP(u,v,w) {float k=w;sum+=vec4(pack(textureLod(held,vec2(u,v),0.).rgb),1.)*k;}
+    TAP(t12.x,t0.y,w12.x*w0.y)
+    TAP(t0.x,t12.y,w0.x*w12.y)
+    TAP(t12.x,t12.y,w12.x*w12.y)
+    TAP(t3.x,t12.y,w3.x*w12.y)
+    TAP(t12.x,t3.y,w12.x*w3.y)
+    vec3 old=toY(max(vec3(0.),sum.rgb/sum.a));
+    float speed=length((from-coord)*size);
+    vec3 box=spread*mix(1.35,.95,min(1.,speed*.25))+.0015;
+    vec3 off=(old-mean)/box;
+    float reach=max(1.,max(abs(off.x),max(abs(off.y),abs(off.z))));
+    old=mean+(old-mean)/reach;
+    // Take more of the new frame where the old one had to be bent to fit.
+    float rate=mix(.07,.2,min(1.,(reach-1.)*.35))+min(.12,speed*.006);
+    vec3 result=mix(old,centre,rate);
+    gl_FragColor=vec4(unpack(fromY(result)),1.);
+  }
+`
+
+const print=`
+  ${lens}
+  ${finite}
+  uniform sampler2D image,glow,veil,meter;
+  uniform vec2 swing;
+  uniform vec4 focus;
+  uniform int chapter;
+  uniform float clock,grainPower;
+  ${gradeShader}
+  ${eyeAdaptation}
+  float hash(vec3 p){
+    p=fract(p*.1031);
+    p+=dot(p,p.zyx+31.32);
+    return fract((p.x+p.y)*p.z);
+  }
+  float blurAt(float z){
+    // Signed circle of confusion in pixels. focus holds the distance in
+    // sharp, the near and far strength and the widest circle.
+    float miss=(z-focus.x)/max(z,.1);
+    return clamp(miss<0.?miss*focus.y:miss*focus.z,-1.,1.)*focus.w;
+  }
+  void main(){
+    vec3 color=finite(textureLod(image,coord,0.).rgb,60.);
+    float still=noiseAt(gl_FragCoord.xy);
+    if(focus.w>.5){
+      float z=depthAt(coord);
+      float mine=blurAt(z);
+      vec3 total=color;
+      float weight=1.;
+      for(int i=0;i<18;i++){
+        float r=sqrt((float(i)+.5)/18.);
+        float a=float(i)*2.399963+still*6.2831853;
+        vec2 uv=coord+vec2(cos(a),sin(a))*r*focus.w*pixel;
+        float there=blurAt(depthAt(uv));
+        // A sharp surface never bleeds into the blur behind it.
+        float size=there<0.?-there:min(abs(mine),there);
+        float w=smoothstep(-1.,1.,size-r*focus.w);
+        total+=finite(textureLod(image,uv,0.).rgb,60.)*w;
+        weight+=w;
+      }
+      color=total/weight;
+    }else if(dot(swing,swing)>4e-6){
+      vec3 total=color;
+      for(int i=0;i<7;i++){
+        float t=(float(i)+still)/7.-.5;
+        total+=finite(textureLod(image,clamp(coord+swing*t,pixel,1.-pixel),0.).rgb,60.);
+      }
+      color=total/8.;
+    }else{
+      // Averaging frames costs a little bite. Give it back to cloth and
+      // wood grain without drawing outlines round people.
+      vec3 round=textureLod(image,coord+vec2(pixel.x,0.),0.).rgb+textureLod(image,coord-vec2(pixel.x,0.),0.).rgb+
+        textureLod(image,coord+vec2(0.,pixel.y),0.).rgb+textureLod(image,coord-vec2(0.,pixel.y),0.).rgb;
+      vec3 detail=color-finite(round*.25,60.);
+      float bright=dot(color,vec3(.2126,.7152,.0722));
+      color+=clamp(detail*.42,-.1*bright,.1*bright);
+    }
+    color=mix(color,finite(texture2D(glow,coord).rgb,60.),.028);
+    color=mix(color,finite(texture2D(veil,coord).rgb,60.),.03);
+    float opening=exp2(adaptation(texture2D(meter,vec2(.5)).r,chapter));
+    color=chapterGrade(color,chapter,opening);
+    gl_FragColor=vec4(color,1.);
+    #include <colorspace_fragment>
+    // Silver grain, strongest in the mid tones, at the pace of film. The
+    // last term breaks up banding in fog and night skies.
+    float tone=dot(gl_FragColor.rgb,vec3(.3,.6,.1));
+    vec2 cell=gl_FragCoord.xy*GRAIN;
+    float t=floor(clock*24.)*7.13;
+    float speck=hash(vec3(floor(cell),t))+hash(vec3(floor(cell*.5+.25),t+3.1))-1.;
+    gl_FragColor.rgb+=speck*grainPower*(.35+2.6*tone*(1.-tone));
+    gl_FragColor.rgb+=(still-.5)/255.;
+  }
+`
+
+const blurShader=`
+  ${finite}
+  uniform sampler2D image;
+  uniform vec2 offset;
+  varying vec2 coord;
+  vec3 tap(vec2 uv){ return finite(textureLod(image,uv,0.).rgb,24.); }
+  void main(){
+    vec3 total=tap(coord)*.227;
+    total+=(tap(coord+offset*1.385)+tap(coord-offset*1.385))*.3162;
+    total+=(tap(coord+offset*3.231)+tap(coord-offset*3.231))*.0703;
+    gl_FragColor=vec4(total,1.);
+  }
+`
+const meterShader=`
+  ${finite}
+  uniform sampler2D image,previous;
+  uniform vec2 rates;
+  void main(){
+    float total=0.,weight=0.;
+    for(int y=0;y<11;y++) for(int x=0;x<15;x++){
+      vec2 uv=(vec2(x,y)+.5)/vec2(15.,11.);
+      vec2 off=(uv-vec2(.5,.45))*vec2(1.,1.15);
+      float w=exp(-dot(off,off)*4.5);
+      // A lamp or a patch of sky must not close the lens on a dark street.
+      float bright=min(dot(finite(textureLod(image,uv,3.).rgb,4.),vec3(.2126,.7152,.0722)),1.2);
+      total+=w*log2(.004+bright);
+      weight+=w;
+    }
+    float before=textureLod(previous,vec2(.5),0.).r,now=total/weight;
+    // The eye closes to light at once and takes its time in the dark.
+    float rate=now>before?rates.x:rates.y;
+    gl_FragColor=vec4(rate>=1.?now:mix(before,now,rate),0.,0.,1.);
+  }
+`
+
+const LAMPS=6
+const jitter=Array.from({length:8},(_,i)=>{
+  const halton=(n,base)=>{let r=0,f=1;while(n){f/=base;r+=f*(n%base);n=Math.floor(n/base)}return r}
+  return [halton(i+1,2)-.5,halton(i+1,3)-.5]
+})
+
+// Work per level. samples: the multisampling under the temporal average.
+const levels=[null,
+  {samples:0,SLICES:1,STEPS:5,CONTACT:5,BOUNCE:0,MARCH:14,shaft:4},
+  {samples:2,SLICES:1,STEPS:8,CONTACT:8,BOUNCE:1,MARCH:20,shaft:3},
+  {samples:4,SLICES:3,STEPS:10,CONTACT:14,BOUNCE:1,MARCH:40,shaft:2}
+]
+
+export function lighting(renderer,camera){
+  directGrade(renderer)
+  const float={type:T.HalfFloatType,depthBuffer:false,generateMipmaps:false}
+  const nearest={minFilter:T.NearestFilter,magFilter:T.NearestFilter}
+  const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1),type:T.HalfFloatType})
+  const raw=new T.WebGLRenderTarget(1,1,{...float,...nearest})
+  const soft=[0,1].map(()=>new T.WebGLRenderTarget(1,1,float))
+  const air=new T.WebGLRenderTarget(1,1,float)
+  const frame=new T.WebGLRenderTarget(1,1,float)
+  const past=[0,1].map(()=>new T.WebGLRenderTarget(1,1,float))
+  const wide=[0,1,2,3].map(()=>new T.WebGLRenderTarget(1,1,float))
+  const meters=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{...float,...nearest}))
+  // Keep every filter on the same pixel grid as the world. Only the last,
+  // inexpensive copy runs at canvas resolution.
+  const resolved=new T.WebGLRenderTarget(1,1,{depthBuffer:false,colorSpace:T.SRGBColorSpace})
+  const all=[target,raw,...soft,air,frame,...past,...wide,...meters,resolved]
+  const v=value=>({value})
+  const uniforms={
+    ...light,
+    depthMap:v(target.depthTexture),image:v(null),raw:v(raw.texture),held:v(null),now:v(frame.texture),contactMap:v(null),rays:v(air.texture),
+    glow:v(wide[1].texture),veil:v(wide[3].texture),meter:v(null),previous:v(null),
+    pixel:v(new T.Vector2()),clip:v(new T.Vector2(camera.near,camera.far)),focal:v(1),offset:v(new T.Vector2()),rates:v(new T.Vector2(1,1)),
+    lensMatrix:v(camera.projectionMatrix),inverseLens:v(camera.projectionMatrixInverse),eyeToWorld:v(camera.matrixWorld),lastLens:v(new T.Matrix4()),
+    sunDirection:v(new T.Vector3()),sunLight:v(new T.Vector3()),groundNormal:v(new T.Vector3()),beamTint:v(new T.Vector3()),
+    spin:v(0),clock:v(0),fresh:v(1),lampFill:v(0),eyeHeight:v(0),rayPower:v(1),indoors:v(0),dust:v(new T.Vector4()),
+    lamps:v(Array.from({length:LAMPS},()=>new T.Vector4())),lampTints:v(Array.from({length:LAMPS},()=>new T.Vector4())),
+    swing:v(new T.Vector2()),focus:v(new T.Vector4()),chapter:v(0),grainPower:v(.02)
+  }
+  const pass=(fragmentShader,defines={})=>new FullScreenQuad(new T.ShaderMaterial({
+    depthTest:false,depthWrite:false,toneMapped:false,uniforms,defines,vertexShader:fullscreen,fragmentShader
   }))
-  const screen=new FullScreenQuad(new T.ShaderMaterial({
-    depthTest:false,depthWrite:false,toneMapped:false,uniforms,
-    defines:{CONTACT_SHADING:0,BLOOM:0},
-    vertexShader:fullscreen,
-    fragmentShader:`
-      ${sceneDepth}
-      uniform sampler2D image,rays;
-      uniform mat4 lens;
-      uniform float eyeHeight;
-      uniform vec2 blur;
-      uniform float rayPower;
-      uniform sampler2D glow,veil,meter;
-      uniform mat4 eyeToWorld;
-      uniform vec4 haze;
-      uniform vec3 hazeTint,hazeGlow,beamTint,sunWorld;
-      uniform float clock,sunPower;
-      uniform int chapter;
-      varying vec2 coord;
-      ${finite}
-      ${gradeShader}
-      ${moonlight}
-      float hash(vec2 p){
-        return fract(sin(dot(p,vec2(41.3,289.1)))*4375.85);
-      }
-      float drift(vec2 p){
-        vec2 i=floor(p),f=fract(p);
-        f*=f*(3.-2.*f);
-        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),f.x),f.y);
-      }
-      // Fog settles in the valley floor. Integrate its exponential falloff
-      // along the ray, then break it up with two slow layers of drift.
-      vec3 groundMist(vec3 color,vec3 ray,float z){
-        vec3 path=mat3(eyeToWorld)*ray*min(z,150.);
-        float reach=length(path);
-        float fall=path.y*haze.y;
-        float height=max(0.,eyeToWorld[3].y)*haze.y;
-        float column=exp(-height)*(abs(fall)>.001?(1.-exp(-fall))/fall:1.);
-        vec3 heading=path/reach;
-        vec2 bank=eyeToWorld[3].xz+heading.xz*min(reach,46.);
-        float cloud=.62*drift(bank*.085+vec2(clock*.045,clock*.021))+.38*drift(bank*.24-vec2(clock*.07,0.));
-        float amount=(1.-exp(-max(0.,reach-haze.z)*haze.x*column*(.45+1.1*cloud)))*haze.w;
-        float facing=max(0.,dot(heading,sunWorld));
-        vec3 light=mix(hazeTint,hazeGlow*sunPower,.12+.5*pow(facing,3.)+.38*pow(facing,18.));
-        return mix(color,light,amount);
-      }
-      // Light arriving through the cell windows. Only the shaded colour is
-      // available here, so recover a rough reflectance from it.
-      vec3 windowLight(vec3 color,vec3 ray,float z){
-        vec3 point=(eyeToWorld*vec4(ray*z,1.)).xyz;
-        float lit=moonShaft(point,.004*z);
-        if(lit<.004) return color;
-        float right=depthAt(coord+vec2(pixel.x,0.))-z,left=z-depthAt(coord-vec2(pixel.x,0.));
-        float above=depthAt(coord+vec2(0.,pixel.y))-z,below=z-depthAt(coord-vec2(0.,pixel.y));
-        vec2 slope=vec2(abs(right)<abs(left)?right:left,abs(above)<abs(below)?above:below);
-        float unit=z/focal;
-        vec3 normal=mat3(eyeToWorld)*normalize(vec3(slope,unit+dot(slope,ray.xy)));
-        float facing=max(0.,dot(normal,moonDirection(point)));
-        float light=dot(color,vec3(.2126,.7152,.0722));
-        vec3 albedo=mix(vec3(light),color,.45)/(light+.055)*(.03+.95*light);
-        return color+albedo*vec3(.62,.83,1.12)*lit*facing*6.;
-      }
-      // Trace only on puddles. Misses and offscreen rays retain the sky
-      // already shaded by the ground material.
-      vec3 reflection(vec3 base,float weight,float z){
-        vec3 point=(inverseLens*vec4(coord*2.-1.,1.,1.)).xyz*z;
-        if(abs(dot(point,groundNormal)+eyeHeight)>.035) return base;
-        vec3 ray=reflect(normalize(point),groundNormal);
-        float previous=0.;
-        for(int i=0;i<14;i++){
-          float stepSize=.09+.017*float(i*i);
-          float travel=previous+stepSize;
-          vec3 samplePoint=point+ray*travel;
-          vec4 projected=lens*vec4(samplePoint,1.);
-          vec2 uv=.5+.5*projected.xy/projected.w;
-          vec2 edge=abs(uv-.5);
-          if(projected.w<=0. || max(edge.x,edge.y)>.5) break;
-          float gap=projected.w-depthAt(uv);
-          if(gap>0.){
-            if(gap>stepSize+.18) break;
-            // Narrow the crossing to avoid streaks at the feet of actors.
-            for(int j=0;j<3;j++){
-              float mid=(previous+travel)*.5;
-              projected=lens*vec4(point+ray*mid,1.);
-              vec2 probe=.5+.5*projected.xy/projected.w;
-              if(projected.w>=depthAt(probe)){
-                travel=mid;
-                uv=probe;
-              }else previous=mid;
-            }
-            float fade=1.-smoothstep(.41,.5,max(edge.x,edge.y));
-            fade*=1.-smoothstep(6.,14.,travel);
-            vec2 spread=pixel*(1.+.24*travel);
-            vec3 reflected=texture2D(image,uv).rgb*.5+
-              (texture2D(image,uv+spread).rgb+texture2D(image,uv-spread).rgb)*.25;
-            return mix(base,reflected,weight*fade);
-          }
-          previous=travel;
-        }
-        return base;
-      }
-      #if CONTACT_SHADING
-      #include <packing>
-      uniform sampler2D contactMap;
-      float contactLight(float z){
-        if(z>=32.) return 1.;
-        vec2 grid=(gl_FragCoord.xy-.5)*.5;
-        vec2 centre=floor(grid+.5);
-        vec2 texel=1./vec2(textureSize(contactMap,0));
-        // Reject unrelated geometry. A small neutral weight leaves thin
-        // silhouettes alone when none of the coarse samples match.
-        float tolerance=.035+.022*z;
-        float total=0.,weight=.08;
-        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
-          vec2 tap=centre+vec2(x,y);
-          vec3 data=texture2D(contactMap,(tap+.5)*texel).rgb;
-          float gap=(unpackRGToDepth(data.rg)*32.-z)/tolerance;
-          vec2 delta=tap-grid;
-          float w=max(0.,1.-.36*dot(delta,delta)-gap*gap);
-          total+=w*(data.b-.75);
-          weight+=w;
-        }
-        return 1.+(total/weight)*(1.-smoothstep(12.,32.,z));
-      }
-      #else
-      // Paired depth differences cancel the gradient on sloping surfaces.
-      // Limit the influence of foreground edges to a small physical radius.
-      float shelter(float z,vec2 direction,float radius){
-        vec2 offset=pixel*direction*radius;
-        float a=z-depthAt(coord+offset);
-        float b=z-depthAt(coord-offset);
-        float unit=z*radius/focal;
-        float range=.16+unit*1.8;
-        float edge=1.-smoothstep(range*.45,range,max(abs(a),abs(b)));
-        return smoothstep(unit*.13,unit*1.12,a+b)*edge;
-      }
-      #endif
-      void main(){
-        float z=depthAt(coord);
-        #if !CONTACT_SHADING
-        float r=clamp(focal*.09/z,2.,12.);
-        float shade=0.;
-        #endif
-        vec3 bright=vec3(0.);
-        vec3 nearColor=vec3(0.);
-        vec2 dir=vec2(1.,0.);
-        mat2 rotate=mat2(.7071,.7071,-.7071,.7071);
-        for(int i=0;i<4;i++){
-          #if !CONTACT_SHADING
-          shade+=shelter(z,dir,r)+shelter(z,dir,1.65);
-          #endif
-          vec2 stepUV=dir*pixel;
-          nearColor+=finite(texture2D(image,coord+stepUV).rgb,40.)+finite(texture2D(image,coord-stepUV).rgb,40.);
-          vec2 spread=stepUV*(5.+float(i)*2.);
-          bright+=max(vec3(0.),finite(texture2D(image,coord+spread).rgb,40.)-.58);
-          bright+=max(vec3(0.),finite(texture2D(image,coord-spread).rgb,40.)-.58);
-          dir=rotate*dir;
-        }
-        vec4 surface=texture2D(image,coord);
-        vec3 color=any(isnan(surface.rgb))?nearColor*.125:finite(surface.rgb,40.);
-        vec3 detail=color-nearColor*.125;
-        #if CONTACT_SHADING
-        // Keep fine fabric and wood detail without etching bright outlines.
-        color+=max(-.22*color,detail*.25/(1.+abs(detail)*32.));
-        #else
-        color+=clamp(detail,-.032,.032)*.36;
-        #endif
-        vec3 ray=(inverseLens*vec4(coord*2.-1.,1.,1.)).xyz;
-        if(surface.a<.98 && z<24.) color=reflection(color,1.-surface.a,z);
-        #if CONTACT_SHADING
-        color*=contactLight(z);
-        #else
-        color*=(1.-shade*.074*(1.-smoothstep(12.,32.,z)));
-        #endif
-        if(chapter==2) color=windowLight(color,ray,z);
-        color=groundMist(color,ray,z);
-        #if BLOOM
-        color+=texture2D(glow,coord).rgb*.05+texture2D(veil,coord).rgb*.045;
-        #else
-        color+=bright*.013;
-        #endif
-        if(rayPower>0.){
-          vec2 crossOffset=vec2(blur.x,-blur.y);
-          float scatter=texture2D(rays,coord).r*2.;
-          scatter+=texture2D(rays,coord+blur).r+texture2D(rays,coord-blur).r;
-          scatter+=texture2D(rays,coord+crossOffset).r+texture2D(rays,coord-crossOffset).r;
-          // A second, wider ring hides the dither of the marching steps.
-          vec2 wideX=vec2(blur.x*2.7,0.),wideY=vec2(0.,blur.y*2.7);
-          scatter=scatter*.45+.825*(texture2D(rays,coord+wideX).r+texture2D(rays,coord-wideX).r+
-            texture2D(rays,coord+wideY).r+texture2D(rays,coord-wideY).r);
-          // Preserve silhouettes in the foreground. Blend toward the
-          // colour of sunlit dust as the illuminated path grows longer.
-          float dust=scatter*(rayPower/6.)*smoothstep(.6,4.,z);
-          if(chapter==2) color+=beamTint*dust;
-          else color=mix(color,beamTint*(.55+.45*sunPower),min(.6,dust));
-        }
-        // Open up a little in the dark and close down in the light, by less
-        // than half a stop, so each chapter keeps its own key.
-        float adaptation=exp(clamp((-1.95-texture2D(meter,vec2(.5)).r)*.17,-.2,.26));
-        color=chapterGrade(color,chapter,adaptation);
-        gl_FragColor=vec4(color,1.);
-        #include <colorspace_fragment>
-        // Slow gradients in fog and night skies band without a little noise.
-        gl_FragColor.rgb+=(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005838))))-.5)/255.;
-      }
-    `
-  }))
+  const level=levels[2]
+  const passes={
+    gather:pass(gather,{SLICES:level.SLICES,STEPS:level.STEPS,CONTACT:level.CONTACT,BOUNCE:level.BOUNCE,RADIUS:'1.5',REACH:'2.6',BOUNCED:'.85',OFFSET:'vec2(0.)'}),
+    settle:pass(settle),shafts:pass(shafts,{MARCH:level.MARCH,LAMPS}),compose:pass(compose),hold:pass(hold),
+    blur:pass(blurShader),meter:pass(meterShader),print:pass(print,{GRAIN:'1.'})
+  }
+  const present=new FullScreenQuad(new T.MeshBasicMaterial({map:resolved.texture,depthTest:false,depthWrite:false,toneMapped:false}))
+  const draw=(name,to)=>{
+    renderer.setRenderTarget(to)
+    passes[name].render(renderer)
+  }
+  let upscale=false,warmed=false,adaptive=false,deep=null
+  let last=-1,lastClock=0,guarded=null,count=0,turn=0,settled=0,measured=0
+  let bulbs=[]
+  const before=new T.Matrix4(),eyeWas=new T.Vector3(),spare=new T.Vector3(),ahead=new T.Vector3()
+  const clean=new T.Matrix4(),cleanInverse=new T.Matrix4()
+  // Lamps and fires near enough to light the air around them.
+  function lamplight(scene,power){
+    if(bulbs.scene!==scene || count%90===0){
+      bulbs=[]
+      bulbs.scene=scene
+      scene.traverse(node=>{if(node.isPointLight) bulbs.push(node)})
+    }
+    const near=bulbs.filter(b=>b.visible && b.intensity>.02).map(bulb=>{
+      const at=spare.setFromMatrixPosition(bulb.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+      return {bulb,x:at.x,y:at.y,z:at.z,range:at.length()}
+    }).filter(b=>b.range<42).sort((a,b)=>a.range-b.range)
+    uniforms.lamps.value.forEach((lamp,i)=>{
+      const one=near[i],tint=uniforms.lampTints.value[i]
+      if(!one){tint.w=0;return}
+      const {color,intensity}=one.bulb
+      lamp.set(one.x,one.y,one.z,1)
+      const k=power*intensity*(1-T.MathUtils.smoothstep(one.range,28,42))
+      tint.set(color.r*k,color.g*k,color.b*k,.45)
+    })
+    light.lampAt.value.forEach((lamp,i)=>{
+      const one=near[i],glow=light.lampGlow.value[i]
+      if(!one){glow.set(0,0,0);return}
+      const {color,intensity,distance}=one.bulb,e=one.bulb.matrixWorld.elements
+      lamp.set(e[12],e[13],e[14],1/(distance||12)**2)
+      glow.set(color.r,color.g,color.b).multiplyScalar(intensity)
+    })
+  }
   return {
+    // Every WebGL 2 browser in use can draw to half floats. One that can't
+    // gets the direct path that Low uses.
+    get capable(){
+      return deep??=!!(renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float'))
+    },
     release(){
       warmed=false
       last=-1
-      guarded=null
-      eye.release()
-      rays.release()
-      resolved.dispose()
-      present.material.dispose()
-      target.dispose()
-      ambient.dispose()
-      visibility.material.dispose()
-      screen.material.dispose()
+      guarded=deep=null
+      for(const t of all) t.dispose()
+      for(const quad of [...Object.values(passes),present]) quad.material.dispose()
     },
     resize(width,height,quality,auto){
-      // High and Ultra keep light above white for the shoulder and bloom.
-      const deep=quality>=2 && (renderer.extensions.has('EXT_color_buffer_float') ||
-        renderer.extensions.has('EXT_color_buffer_half_float'))
-      const samples=deep?4:2
-      const type=deep?T.HalfFloatType:T.UnsignedByteType
-      if(target.samples!==samples || target.texture.type!==type || !quality) target.dispose()
-      target.samples=samples
-      target.texture.type=type
-      target.texture.colorSpace=deep?T.NoColorSpace:T.SRGBColorSpace
-      const contact=deep?1:0
-      const taps=quality===3?28:16
-      if(screen.material.defines.CONTACT_SHADING!==contact){
-        warmed=false
-        screen.material.defines.CONTACT_SHADING=screen.material.defines.BLOOM=contact
-        screen.material.needsUpdate=true
-        if(!contact) ambient.dispose()
-      }
-      if(visibility.material.defines.TAPS!==taps){
-        visibility.material.defines.TAPS=taps
-        visibility.material.needsUpdate=true
-      }
-      eye.resize(width,height,deep)
       const canvas=renderer.domElement
       adaptive=auto
+      last=-1
+      if(!quality || !this.capable){
+        for(const t of all){t.dispose();t.setSize(1,1)}
+        light.eyeReady.value=0
+        return
+      }
+      const set=levels[quality]
+      if(target.samples!==set.samples){
+        target.dispose()
+        target.samples=set.samples
+      }
+      const {gather,shafts}=passes
+      for(const quad of [gather,shafts]) for(const name of Object.keys(quad.material.defines)){
+        if(!(name in set) || quad.material.defines[name]===set[name]) continue
+        quad.material.defines[name]=set[name]
+        quad.material.needsUpdate=true
+        warmed=false
+      }
       upscale=adaptive && (width!==canvas.width || height!==canvas.height)
       if(upscale) resolved.setSize(width,height)
       else resolved.setSize(1,1)
-      if(!quality) return
-      if(contact) ambient.setSize(Math.ceil(width/2),Math.ceil(height/2))
-      target.setSize(width,height)
-      rays.resize(width,height,quality)
-      const spread=[3.6,3.6,3.1,2.1][quality]
-      uniforms.blur.value.set(spread/width,spread/height)
+      const fit=(t,k)=>t.setSize(Math.max(1,Math.ceil(width/k)),Math.max(1,Math.ceil(height/k)))
+      fit(target,1)
+      fit(frame,1)
+      past.forEach(t=>fit(t,1))
+      fit(raw,2)
+      soft.forEach(t=>fit(t,2))
+      fit(air,set.shaft)
+      wide.forEach((t,i)=>fit(t,i<2?4:16))
       uniforms.pixel.value.set(1/width,1/height)
+      const {material}=passes.print,grain=height>1300?'.5':'1.'
+      if(material.defines.GRAIN!==grain){
+        material.defines.GRAIN=grain
+        material.needsUpdate=true
+        warmed=false
+      }
     },
-    render(scene,index,sun){
-      if(target.texture.type===T.HalfFloatType && guarded!==scene){
+    // focus: metres to what the eye has settled on, or 0. seated: how far a
+    // conversation has drawn it in, 0 to 1.
+    render(scene,index,sun,{still=false,aim=0,seated=0,focus=0,dt=1/60}={}){
+      if(guarded!==scene){
         guardShades(scene)
         guarded=scene
       }
+      const {clock=0,sunlight=1,look=index,night=0}=scene.userData.air||{}
+      count++
+      turn=(turn+1)%64
+      const cut=last!==index || eyeWas.distanceToSquared(spare.setFromMatrixPosition(camera.matrixWorld))>9
+      last=index
+      settled=cut?0:settled+1
+      // Shift the lens by a fraction of a pixel. Everything after the world
+      // pass reads the shifted lens, except the average itself.
+      clean.copy(camera.projectionMatrix)
+      cleanInverse.copy(camera.projectionMatrixInverse)
+      const [jx,jy]=jitter[count%8]
+      camera.projectionMatrix.elements[8]+=2*jx/target.width
+      camera.projectionMatrix.elements[9]+=2*jy/target.height
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+      light.sunGrain.value=uniforms.spin.value=turn
       renderer.setRenderTarget(target)
       renderer.clear()
       renderer.render(scene,camera)
-      const {clock=0,sunlight=1}=scene.userData.air||{}
-      setAir(index,scene.userData.air||{})
+
       uniforms.clock.value=clock
-      uniforms.sunPower.value=sunlight
-      uniforms.sunWorld.value.subVectors(sun.position,sun.target.position).normalize()
-      if(index!==2 && !sun.shadow.map) uniforms.rayPower.value=0
-      if(uniforms.rayPower.value) rays.render(sun,index===2,clock)
-      const settle=last===index?1-Math.exp(-Math.max(0,Math.min(.1,clock-lastClock))*1.7):1
-      last=index
-      lastClock=clock
-      eye.render(settle,screen.material.defines.BLOOM)
-      uniforms.meter.value=eye.meter
+      uniforms.indoors.value=index===2?1:0
+      uniforms.fresh.value=cut?1:0
       uniforms.focal.value=target.height*camera.projectionMatrix.elements[5]*.5
       uniforms.groundNormal.value.set(0,1,0).transformDirection(camera.matrixWorldInverse)
-      if(screen.material.defines.CONTACT_SHADING){
-        uniforms.sunDirection.value.subVectors(sun.position,sun.target.position).transformDirection(camera.matrixWorldInverse)
-        renderer.setRenderTarget(ambient)
-        visibility.render(renderer)
-      }
+      uniforms.sunDirection.value.subVectors(sun.position,sun.target.position).transformDirection(camera.matrixWorldInverse)
+      uniforms.sunLight.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.intensity)
       uniforms.eyeHeight.value=camera.position.y+.015
+      uniforms.lampFill.value=index===2?.5:0
+      const {x,y}=light.airShape.value
+      const thick=index===2?1:x*2.2+.004
+      uniforms.dust.value.set(thick,index===2?26:46,y,light.airBase.value)
+      uniforms.beamTint.value.copy(uniforms.sunLight.value).multiplyScalar(index===2?0:.05)
+      uniforms.rayPower.value=1
+      if(index===2) uniforms.beamTint.value.set(.37,.56,.8).multiplyScalar(.6)
+      lamplight(scene,.0011+x*.16)
+
+      uniforms.image.value=target.texture
+      uniforms.lastLens.value.copy(before)
+      draw('gather',raw)
+      uniforms.held.value=soft[count%2].texture
+      draw('settle',soft[1-count%2])
+      uniforms.contactMap.value=soft[1-count%2].texture
+      draw('shafts',air)
+      draw('compose',frame)
+
+      // The average lives on the unshifted grid.
+      camera.projectionMatrix.copy(clean)
+      camera.projectionMatrixInverse.copy(cleanInverse)
+      const old=past[count%2],next=past[1-count%2]
+      uniforms.held.value=old.texture
+      draw('hold',next)
+
+      let input=next
+      for(let i=0;i<4;i++){
+        const output=wide[i]
+        uniforms.image.value=input.texture
+        uniforms.offset.value.set(i%2?0:1/output.width,i%2?1/output.height:0)
+        draw('blur',output)
+        input=output
+      }
+      // A new scene is metered afresh for its first few frames, and so is one
+      // that went on for a while without being drawn.
+      if(clock-lastClock>2) settled=0
+      const step=settled<3?1:Math.min(.1,Math.max(0,clock-lastClock))
+      lastClock=clock
+      uniforms.rates.value.set(settled<3?1:1-Math.exp(-step*3.2),settled<3?1:1-Math.exp(-step*.9))
+      uniforms.image.value=wide[1].texture
+      uniforms.previous.value=meters[measured].texture
+      measured=1-measured
+      draw('meter',meters[measured])
+      uniforms.meter.value=light.eyeMeter.value=meters[measured].texture
+      light.eyeReady.value=1
+
+      // A quarter-second of film holds what a 180 degree shutter let in.
+      const swing=uniforms.swing.value.set(0,0)
+      if(!still && !cut && dt>0){
+        ahead.set(0,0,-10).applyMatrix4(camera.matrixWorld).applyMatrix4(before)
+        const shutter=Math.min(1,1/(48*dt))
+        swing.set(-ahead.x*.5,-ahead.y*.5).multiplyScalar(shutter)
+        const speed=swing.length()
+        // Only a quick turn smears. Slower ones stay readable.
+        swing.multiplyScalar(speed>0?T.MathUtils.smoothstep(speed,.012,.03)*Math.min(1,.06/speed):0)
+      }
+      const deepFocus=Math.max(aim,seated)
+      uniforms.focus.value.set(focus||6,aim>seated?1.6:1.2,aim>seated?.35:.8,still||deepFocus<.05||!focus?0:deepFocus*target.height*.0055)
+      uniforms.chapter.value=look
+      uniforms.grainPower.value=still?.006:.012+.008*night
+      uniforms.image.value=next.texture
+      before.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+      eyeWas.setFromMatrixPosition(camera.matrixWorld)
+
       // Three compiles different output encodings for the canvas and a
       // texture. Exercise both on the first Auto frame so neither a drop
       // nor recovery has to compile in the middle of play.
       const warm=adaptive && !warmed
-      if(upscale || warm){
-        renderer.setRenderTarget(resolved)
-        screen.render(renderer)
-      }
+      if(upscale || warm) draw('print',resolved)
       renderer.setRenderTarget(null)
       renderer.clear()
       if(warm){
-        const alternate=upscale?screen:present
-        alternate.render(renderer)
+        ;(upscale?passes.print:present).render(renderer)
         warmed=true
       }
-      const output=upscale?present:screen
-      output.render(renderer)
+      ;(upscale?present:passes.print).render(renderer)
     }
   }
 }

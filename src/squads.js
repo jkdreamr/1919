@@ -2,6 +2,8 @@ import {bearing,clamp,distance,point} from './field.js'
 import {inView} from './arrivals.js'
 import {findCover,hidingPlaces} from './cover.js'
 import {douse,takeLantern} from './dark.js'
+import {nameOf} from './squadNames.js'
+import {fetch} from './wounded.js'
 
 // What people shout, and what a section does together. Nobody here reads
 // anything a soldier on the ground could not have seen, heard or been told.
@@ -9,17 +11,19 @@ import {douse,takeLantern} from './dark.js'
 // emit('bark',actor,kind) is the only outlet. The mission or the HUD turns a
 // kind into a voice and a subtitle. Left and right are the player's own, so a
 // warning points at the side the danger will come from.
-//   either side  contact cover reload down lost clear
+//   either side  contact cover reload down lost clear aid
 //   enemy        heard flankLeft flankRight push fallback light fooled where
-//   ally         ack cannot aid
+//   bystander    stare bump gun shot
+//   ally         ack cannot noshot empty pinned
 const again={contact:7,heard:7,cover:6,reload:5,down:4,lost:9,clear:12,flankLeft:4,flankRight:4,
-  push:7,light:9,fooled:3,where:8,fallback:12,ack:.5,cannot:1.2,aid:5}
-const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','aid'])
+  push:7,light:9,fooled:3,where:8,fallback:12,ack:.5,cannot:1.2,noshot:1.2,empty:1.2,pinned:1.2,aid:5,
+  stare:14,bump:3,gun:3,shot:25}
+const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','noshot','empty','pinned','aid'])
 
 export function bark(game,a,kind){
   if(!a?.hp || a.hidden || distance(a,game.p)>48) return false
   const {clock}=game
-  const calls=game.calls??={}
+  const calls=game.barks??={}
   const side=a.side<0?'-':'+'
   const line=side+kind
   if(clock<(calls[line]??-1) || clock<(a.barkUntil??-1) && !urgent.has(kind)) return false
@@ -31,6 +35,20 @@ export function bark(game,a,kind){
   a.barked={kind,at:clock}
   game.emit('bark',a,kind)
   return true
+}
+
+// An order gets an answer. Whoever it was meant for says that he is going, or
+// what keeps him, and the player can read it too.
+const excuses={pinned:'Pinned down',empty:'Loading',noshot:'No clear shot',cannot:'No way through'}
+export function hindrance(game,a){
+  const m=a.mind
+  if(m?.pressure>.62) return 'pinned'
+  if(m && game.clock<m.reloadUntil) return 'empty'
+}
+export function refuse(game,a,why){
+  bark(game,a,why)
+  game.orderUntil=game.clock+2.2
+  game.orderStatus=(nameOf(game,a).en??'Rifleman')+' · '+excuses[why]
 }
 
 // Seconds of waiting before a section tries something, by difficulty.
@@ -61,7 +79,7 @@ export function withhold(game,a){
   const {encounter:e,p,clock}=game
   // Any order is the player's own move.
   if(!e || game.ordered || game.covering || a.command?.until>clock || p.shotAt>=e.at-.6) return false
-  return clock<(e.struck==null?e.at+3.4:e.struck+1.5)
+  return clock<(e.struck==null?e.at+3:e.struck+.7)
 }
 
 // A bell, a whistle, a runner: these men have been told to go to a place and
@@ -108,12 +126,13 @@ function enlist(game,a){
     seenAt:-Infinity,checkedAt:-Infinity,suppressUntil:0,spot:null,broken:false})
   unit.members.push(a)
   unit.size=unit.members.length
-  // Someone who already ran before a reload is still running.
-  if(a.retreating) unit.broken=true
+  // Someone who already ran before a reload is still running. One who left
+  // with a wounded man, or gave up, says nothing about the others.
+  if(a.retreating && !a.relieved && !a.yielded) unit.broken=true
   return unit
 }
 
-const standing=a=>a.hp>0 && !a.fled && !a.downed && a.mind
+const standing=a=>a.hp>0 && !a.fled && !a.downed && !a.spent && a.mind
 // He has the enemy in his eyes now, not just in his head.
 const sees=(a,clock)=>a.target && clock-(a.mind.track?.t??-9)<.9
 export const officer=a=>a.mind?.rank==='officer'
@@ -221,13 +240,22 @@ function attack(game,unit,left){
   }
 }
 
+// Two in five of them left, or half of them when the others all went down in a
+// few seconds. Men on either side will only stand so much of that.
+export function hadEnough(unit,left,clock){
+  unit.falls=(unit.falls??[]).filter(t=>clock-t<14)
+  for(let i=left;i<(unit.left??left);i++) unit.falls.push(clock)
+  unit.left=left
+  return unit.size>=3 && left>0 && left<=unit.size*(unit.falls.length>=unit.size*.4?.5:.4)
+}
+
 function think(game,unit){
   const {clock}=game
   unit.thinkAt=clock+.3
   const left=unit.members.filter(standing)
+  if(left.length) fetch(game,unit,left)
   if(!left.length || unit.broken) return
-  // A third of the section left and nobody to rally it. They have had enough.
-  if(unit.size>=3 && left.length<=unit.size/3 && !game.steadfast &&
+  if(hadEnough(unit,left.length,clock) && !game.steadfast &&
       (left.length===1 || !left.some(officer))) return breakOff(game,unit,left)
   const pace=nerves(game)
   let seer,seen,noise
@@ -353,14 +381,14 @@ export function fallBack(game,a,dt){
   }
   if(m.wayOut){
     a.duck=(a.duck||0)*Math.exp(-dt*12)
-    game.walk(a,m.wayOut,4.2,dt)
+    game.walk(a,m.wayOut,a.dragging?1.5:4.2,dt)
   }else{
     a.duck=(a.duck||0)+(1-(a.duck||0))*(1-Math.exp(-dt*6))
     a.yaw=bearing(a,p)
   }
   if(clock<(m.lookAt??0)) return
   m.lookAt=clock+.35
-  m.unseen=distance(a,p)<25 || inView(game,a)?0:(m.unseen||0)+1
+  m.unseen=distance(a,p)<25 || inView(game,a) || a.dragging && inView(game,a.dragging)?0:(m.unseen||0)+1
   if(m.unseen<3) return
   a.fled=a.hidden=true
   a.target=null

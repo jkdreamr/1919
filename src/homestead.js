@@ -38,7 +38,7 @@ export function homestead(field,art,{burnt=false,seed=77}={}){
   }
 
   // ruin 0 stands, 1 is burnt but upright, 2 has fallen in and is only cover.
-  function house({x,d,w=7.6,l=6,yaw=0,ruin=0,door=0,gap=0,back=0,tile=false,room=false,floor=0,window}){
+  function house({x,d,w=7.6,l=6,yaw=0,ruin=0,door=0,gap=0,back=0,tile=false,room=false,floor=0,window,sill=false}){
     const {at,put,solid,screen}=frame(x,d,yaw)
     art?.shadow(x,d,w*1.5,w*1.5)
     const H=2.9+floor
@@ -85,7 +85,12 @@ export function homestead(field,art,{burnt=false,seed=77}={}){
       put('timber',door,1.2,l/2+.05,1.75,2.3,.1,tone.beam)
       screen(door,1.42,l/2+.12,1.5,1.75)
     }
-    put('foundation',0,.17,0,w+.26,.36,l+.26,tone.stone)
+    if(sill){
+      // Stones only under the walls: whoever stands inside stands on the floor.
+      for(const [from,to] of [[-w/2-.13,door-gap/2],[door+gap/2,w/2+.13]]) put('foundation',(from+to)/2,.17,l/2,to-from,.36,.42,tone.stone)
+      put('foundation',0,.17,-l/2,w+.26,.36,.42,tone.stone)
+      for(const s of [-1,1]) put('foundation',s*w/2,.17,0,.42,.36,l,tone.stone)
+    }else put('foundation',0,.17,0,w+.26,.36,l+.26,tone.stone)
     for(const s of [-1,1]){
       for(const v of [-l/2,l/2]) put('timber',s*w/2,H/2,v,.24,H,.24,tone.wood)
       const u=s*w*.31+door*.4

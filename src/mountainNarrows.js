@@ -1,7 +1,10 @@
 import {distance,point} from './field.js'
+import {arrive} from './arrivals.js'
 import {lengthOf,progress} from './march.js'
 import {elders} from './mountainHollow.js'
+import {pegs,ropes} from './mountainPlaces.js'
 import {writeName} from './rosterNames.js'
+import {muster,newlyLost,standing} from './riflemen.js'
 
 // The draw north of Spring Hollow. Two jobs before light, then a wait that is
 // over when an old woman has walked up a hill, not when the road is empty.
@@ -11,22 +14,22 @@ const jobs={
   logs:{at:point(3.4,123.4),title:'Stack the logs above the lane',by:'lee',spot:[1.6,123.6],talk:'morning',label:'Stack the logs, for the second rope'},
   bank:{at:point(9.6,127.6),title:'Bank up earth in front of Hae-su',by:'lee',spot:[11.6,127.2],talk:'twigs',label:'Bank up earth where Hae-su lies'}
 }
-// A white stone beside the lane for each rope. The first man to pass it is in
-// the right place for about four metres.
-export const ropes=[{id:'pine',title:'Pull the first rope',stone:point(1.9,107.4),until:112.4},{id:'logs',title:'Pull the second rope',stone:point(2.3,116.4),until:121}]
-export const pegs=point(-8,127.4)
 const slope=[[-4.6,134.4],[-7,138],[-12,145],[-17,150],[-22,157]]
 const climb=lengthOf(slope)
 const upTheLane=[[-2.6,65],[0,72],[0,80],[7.4,84],[7.4,91]]
 const rocks={mentor:[-14.8,149],lookout:[-19.6,154.6],lee:[-15.6,151.4],giTae:[-17.4,152.6],chilBok:[-19.2,151.6],sunDal:[-20,149.4],haeSu:[-16.2,154],
-  namIl:[-21.8,155],manSu:[-21.4,157.6],deokJae:[-20.4,157.4],grandmother:[-21.6,152.6],dol:[-20.6,153.4]}
+  namIl:[-21.8,155],manSu:[-21.4,157.6],deokJae:[-20.4,157.4],grandmother:[-21.6,152.6],dol:[-20.6,153.4],
+  rifle0:[-18.2,156.6],rifle1:[-23.6,156.4],rifle2:[-24,158.6]}
+// Where the riflemen lie, and the hill they have been watching from all night.
+const line=[[-15.6,131.8],[5.4,130.6],[15.8,130.4]]
+const hilltop=[[-25.4,166],[-26,168],[-26.6,170]]
 const size=(g,story,resistance,veteran)=>({story,veteran}[g.difficulty]??resistance)
 const carrier=g=>['manSu','deokJae','sunDal'].find(tag=>g.tags[tag]?.hp)
 const place=(a,x,d)=>a?.hp && Object.assign(a,{path:[[x,d]]})
 
 export const narrowsPhases=[
   {
-    id:'dig',start:[-3,130.6,3.1],light:'predawn',calm:true,
+    id:'dig',start:[-3,130.6,3.1],light:'predawn',calm:true,slung:g=>g.now.step==='meet',
     arrange(g){
       g.company(-4,134)
       Object.assign(g.log,{pot:'sunDal',jacket:'boy'})
@@ -35,8 +38,17 @@ export const narrowsPhases=[
     enter(g){
       const {tags}=g
       Object.assign(tags.lee,{dest:null,guardPoint:null})
+      // The last lantern is whistled back down the lane before it gets light.
+      const last=g.people.filter(a=>a.side<0 && a.hp && !a.hidden)
+      if(last.length) g.emit('whistle',point(4,76))
+      for(const [i,a] of last.entries()){
+        if(!a.calm) g.breakOff([a],[0,56])
+        else Object.assign(a,{beat:null,watching:null,leaves:true,speed:2.1,pause:g.clock+1+i,path:[[4,94],[7.4,91],[7.2,83],[0,72],[-2.6,64],[1.6+i,50]]})
+      }
       // Anyone the lanterns held up is here by now, or will be in a moment.
       for(const [tag,x,d] of [['dol',-5.6,135.2],['mentor',-3.2,133.4],['haeSu',1.4,133.6]]) if(tags[tag] && distance(tags[tag],{x,d})>9) g.post(tag,x,d,{guardPoint:null})
+      const hill=arrive(g,hilltop.map(([x,d])=>point(x,d)),{min:26,max:70}).map(({x,d})=>[x,d])
+      for(const [i,a] of muster(g,hill).entries()) g.sendOff(a.tag,[[-22,157],[-17,150],[-9,141],line[i]],{speed:2.4,pause:g.clock+7+i*1.3})
       g.step('meet')
     },
     left(g){return Object.keys(jobs).filter(job=>!g.log.jobs.includes(job))},
@@ -60,7 +72,7 @@ export const narrowsPhases=[
     working(g,part,{job}){
       if(!job) return
       const {by,spot,talk}=jobs[job]
-      g.now.job={name:job,part}
+      g.now.job={name:job,part,by}
       if(g.once('go'+job)) g.post(by,...spot,{speed:4,guardPoint:null})
       if(part>.12 && g.once(talk)) g.talk(talk)
     },
@@ -81,7 +93,8 @@ export const narrowsPhases=[
         if(g.queue.length) return
         if(g.once('before')) return g.talk('before')
         g.step('work')
-      }else if(now.step==='ready' && !g.queue.length && g.once('rope')) g.talk('rope','until')
+      }else if(now.step==='work' && !g.queue.length && standing(g).some(a=>distance(a,g.tags.mentor)<16) && g.once('hill')) g.talk('hill')
+      else if(now.step==='ready' && !g.queue.length && g.once('rope')) g.talk('rope','until')
     }
   },
   {
@@ -93,6 +106,7 @@ export const narrowsPhases=[
     },
     enter(g){
       const {tags,log,now}=g
+      for(const a of g.people.filter(a=>a.side<0 && a.hp && a.hidden)) g.remove(a)
       Object.assign(tags.lee,{dest:null,guardPoint:null,escortSide:1})
       g.post('mentor',-3.4,134)
       g.post('haeSu',10,127.8)
@@ -101,6 +115,7 @@ export const narrowsPhases=[
       g.post('lookout',-12.8,130.6)
       g.post('namIl',-6.4,132.6)
       g.post('sunDal',-1.6,134.6)
+      for(const [i,a] of muster(g,line).entries()) g.post(a.tag,...line[i])
       const back=carrier(g)
       if(back==='manSu') g.talk('ox')
       if(back) g.bear(back,'grandmother')
@@ -140,7 +155,7 @@ export const narrowsPhases=[
       const {now}=g
       now.ropes.shift()
       g.build(pull)
-      g.emit('timber',g.things[pull])
+      g.crash(g.things[pull],pull==='pine'?1.7:1.2)
       const rope=ropes.find(rope=>rope.id===pull)
       const men=this.coming(g)
       const lead=Math.max(-Infinity,...men.map(a=>a.d))
@@ -211,13 +226,16 @@ export const narrowsPhases=[
       // Up the hill behind them, at an old woman's pace.
       const lead=tags[tags.grandmother.borne]??tags.grandmother
       if(now.step!=='pull') now.climb=Math.max(now.climb,progress(slope,lead,now.climb*climb).at/climb)
+      if(now.climb>.22 && now.step==='hold' && !g.queue.length && g.once('rests')) g.talk('rests')
+      if(now.climb>.76 && now.step==='hold' && !g.queue.length && g.once('nearly')) g.talk('nearly')
       if(now.climb>.5 && !g.queue.length && ['hold','back'].includes(now.step) && g.once('halfway')) g.talk('halfway')
       if(now.step==='wait'){
         now.shots??=g.shots
         if(!g.queue.length && Math.max(...enemies.map(a=>a.d))>86 && g.once('still')) g.talk('still')
-        if(enemies.every(a=>!a.path?.length || a.unit==='rear') && !g.queue.length){
+        if([...g.unit('first'),...g.unit('second')].every(a=>!a.path?.length) && !g.queue.length){
           g.step('call')
-          g.talk('callA')
+          const {sign,scuffed,joke}=g.log
+          g.talk(!sign || scuffed?'callNobody':sign==='jun'?'callJun':'callLee',joke==='cats'?'callCats':joke?'callHeadache':'callAgain','callA')
         }
       }else if(now.step==='call'){
         if(g.queue.length) now.quietAt=clock
@@ -232,6 +250,9 @@ export const narrowsPhases=[
         if(front>122.6) g.alarm(p,70)
         if(now.climb>.94) this.pull(g)
       }else if(now.step==='back'){
+        // The officer wants a number, and there is one man who can give it.
+        if(now.round>1 && g.since>5 && !g.queue.length && g.once('noRope')) g.talk('noRope')
+        if(now.round>1 && g.since>15 && !g.queue.length && g.once('howMany')) g.talk('howMany',g.log.joke==='cats'?'manyCats':'oldTrees')
         if(now.climb>.94) this.pull(g)
         else if(now.round<2 && g.since>13 && this.coming(g).every(a=>!a.path?.length)) this.forward(g)
       }else if(now.step==='hold') this.holding(g,lead,enemies)
@@ -257,7 +278,15 @@ export const narrowsPhases=[
       // Anyone with a clear shot at the slope and a steady hand stops them.
       const watching=enemies.filter(a=>!a.calm && !(a.mind?.pressure>.3) && distance(a,lead)<44 && g.field.visible(a,lead,1.5,1.1)).length
       now.sight=watching>size(g,2,1,1)?(now.sight||0)+.0167:Math.max(0,(now.sight||0)-.03)
-      now.pinned=now.sight>.5
+      now.pinned=now.sight>.5 && !(clock<now.freeUntil)
+      // She doesn't lie there for ever. Somebody else draws their fire.
+      if(now.pinned) now.pinnedAt??=clock
+      else now.pinnedAt=null
+      if(now.pinned && clock-now.pinnedAt>size(g,8,12,17)){
+        now.freeUntil=clock+10
+        g.coverFire(7)
+        g.shout('draw')
+      }
       for(const a of climbers){
         a.pinned=now.pinned
         if(now.pinned) a.duckUntil=clock+.6
@@ -300,7 +329,7 @@ export const narrowsPhases=[
       g.shells.length=0
       g.shout(quiet?'overQuiet':'over')
       const up=slope.slice(1,3)
-      for(const [i,tag] of ['chilBok','haeSu','giTae','sunDal','lookout','namIl','mentor','lee'].entries()){
+      for(const [i,tag] of ['chilBok','haeSu','giTae','sunDal','lookout','namIl','mentor','lee','rifle0','rifle1','rifle2'].entries()){
         const a=tags[tag]
         if(!a?.hp || a.bears) continue
         if(a.downed) g.revive(a,60)
@@ -382,7 +411,10 @@ export const narrowsPhases=[
       if(g.queue.length) return
       if(now.step==='count'){
         if(g.age<1.4) return
-        if(g.once('short')) return g.talk(this.home(g)?'allHere':'short')
+        if(g.once('short')){
+          const riflemen=newlyLost(g).length>0
+          return g.talk(this.home(g)?riflemen?'countThem':'allHere':'short',...riflemen?['riflemen']:[])
+        }
         g.talk('oneRoll')
         g.step('choose')
       }else if(now.step==='eyes'){

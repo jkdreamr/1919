@@ -90,17 +90,3 @@ export function sharedFloorLight(material,painted){
   }
   return material
 }
-
-// Limewashed masonry sweats. Give the damp patches and the tarred dado a
-// lamp and window highlight without touching the painted wear beneath.
-export function dampMasonry(wall){
-  const damp=new T.MeshPhongMaterial({map:wall.map,normalMap:wall.normalMap,specular:0x5b6066,shininess:44})
-  damp.normalScale.copy(wall.normalScale)
-  damp.onBeforeCompile=shader=>{
-    wall.onBeforeCompile(shader)
-    shader.fragmentShader=shader.fragmentShader.replace('#include <specularmap_fragment>',`
-      float specularStrength=.05+1.5*wet*(.4+.6*chip.g)*(1.-flake)+.35*max(dado,seam)*chip.r;
-    `)
-  }
-  return damp
-}

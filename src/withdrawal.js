@@ -8,10 +8,13 @@ import {change,place,restoreThings,saveThings} from './objects.js'
 import {restorePlayer,savePlayer} from './roster.js'
 import {spaceActors} from './spacing.js'
 import {bounds,supplies as caches} from './mountains.js'
+import {dress} from './mountainProps.js'
 import {hollowPhases} from './mountainHollow.js'
 import {narrowsPhases} from './mountainNarrows.js'
 import {crossingPhases} from './mountainCrossing.js'
 import {partingPhases} from './mountainParting.js'
+import {tags as riflemen} from './riflemen.js'
+import {called} from './squadNames.js'
 import recordings from './voiceMap.json' with {type:'json'}
 
 // One day and a night on the way north, told as named phases on ground nobody
@@ -23,7 +26,7 @@ const order=new Map(phases.map((phase,i)=>[phase.id,i]))
 
 const actorKeys=['tag','role','side','x','d','hp','yaw','down','wound','hidden','story','vital','downed','guardPoint','rally','exit',
   'unit','retreating','fled','activity','seed','escortSide','bandaged','seated','dest','speed','watch','support','supportWeight',
-  'name','calm','beat','watching','bowl','shot','lantern','path','waitFor','leaves','looted','borne','bears','lying','look','perch','held']
+  'name','calm','beat','training','heel','watching','bowl','shot','lantern','path','waitFor','leaves','looted','blood','who','spent','borne','bears','lying','look','perch','held','waits']
 
 // Everything on the way that can be built, felled or broken. Collision, sight,
 // bullets, routes and the art all read the same state.
@@ -36,9 +39,12 @@ const works=[
   // Knocked down behind the last man. The gap stops everybody.
   {id:'gap',kind:'barricade',look:'gap',x:30,d:226,w:9,l:5.4,h:.5,hp:Infinity}
 ]
+const skies={rainy:{night:0,dawn:0},dusk:{night:.42,dawn:0},night:{night:.88,dawn:0},predawn:{night:.72,dawn:.45},dawn:{night:.1,dawn:.8},evening:{night:.36,dawn:.1},morning:{night:0,dawn:.42}}
 export const fighters=['lee','mentor','lookout','haeSu','giTae','chilBok','sunDal']
 export const guests=['manSu','deokJae','namIl']
 
+// How often this save has been loaded without getting any further.
+let tries={}
 export class Mountains extends Chapter {
   constructor(field,emit,save,invited,destination,difficulty='resistance'){
     super(field,5,emit,save,invited,destination)
@@ -47,7 +53,6 @@ export class Mountains extends Chapter {
     this.difficulty=difficulty
     this.canInteract=true
     this.walkAndTalk=true
-    this.travelBlocked=true
     this.supplies=caches.map(()=>true)
     this.reserve={long:difficulty==='veteran'?30:difficulty==='story'?72:48,short:27}
     this.dark=0
@@ -55,9 +60,9 @@ export class Mountains extends Chapter {
     this.log={jobs:[]}
     this.now={}
     this.shells=[]
-    this.things=Object.fromEntries(works.map(spec=>[spec.id,place(field,{...spec,state:spec.id==='timbers'?'whole':'absent'})]))
+    this.things=Object.fromEntries(works.map(spec=>[spec.id,place(field,{...spec,staged:true,state:spec.id==='timbers'?'whole':'absent'})]))
     if(save?.version>=2 && order.has(save.phase)) this.restore(save)
-    else if(save?.mountain) this.inherit(save)
+    else if(save?.mountain && !save.fresh) this.inherit(save)
     else this.enter('wade')
   }
   get difficultyScale(){return this.difficulty==='veteran'?1.25:this.difficulty==='story'?.7:1}
@@ -80,6 +85,10 @@ export class Mountains extends Chapter {
   get fighting(){
     return !this.quiet && this.people.some(a=>a.side<0 && a.hp && !a.calm && !a.retreating && !a.fled && !a.held && distance(a,this.p)<62)
   }
+  // How far the evening, or the morning, has come.
+  get sky(){return skies[this.light]??skies.rainy}
+  // Dust and smoke stay where a shell came down.
+  get smoke(){return this.shells.filter(s=>s.burst).map(({x,d,at})=>({x,d,radius:Math.max(0,2.4*(1-(this.clock-at)/8))}))}
   // Things worth walking to, when there is more than one of them.
   get waypoints(){return this.phase.ways?.(this)??null}
   actorFor(name){
@@ -91,8 +100,13 @@ export class Mountains extends Chapter {
 
   // ---- talk
   // The dead and the absent take their lines with them.
+  // What was said and done at the noodle stall changes how some of it goes.
+  told(key){
+    for(const [deed,ending] of [['noOnion','Onion'],['takings','Sold']]) if(this.deeds.has(deed) && this.lines[key+ending]) return key+ending
+    return key
+  }
   talk(...keys){
-    for(const key of keys) for(const line of this.lines[key]){
+    for(const key of keys) for(const line of this.lines[this.told(key)]){
       const name=line.split('|')[0],a=this.actorFor(name)
       if(name==='Jun-seo' || a?.hp && !a.hidden) this.say([line])
     }
@@ -104,7 +118,7 @@ export class Mountains extends Chapter {
     this.talk(key)
   }
   once(key){
-    const did=this.now.did??=[]
+    const {did}=this.now
     if(did.includes(key)) return false
     did.push(key)
     return true
@@ -112,7 +126,7 @@ export class Mountains extends Chapter {
   // Things said on the way, each at its own place on the path, never two at once.
   chat(list){
     const at=this.now.march?.at??0
-    const next=list.find(([metres,key])=>at>=metres && !this.now.did?.includes(key))
+    const next=list.find(([metres,key])=>at>=metres && !this.now.did.includes(key))
     if(next && !this.queue.length && this.once(next[1])) this.talk(next[1])
   }
   dialogue(dt){
@@ -140,7 +154,7 @@ export class Mountains extends Chapter {
   enter(id){
     this.stage=order.get(id)
     const {march:path}=this.now
-    this.now={began:this.clock}
+    this.now={began:this.clock,did:[]}
     // Whoever is walking keeps walking until the next scene says otherwise.
     if(path && this.phase.walking) this.now.march=path
     this.hold=0
@@ -152,11 +166,23 @@ export class Mountains extends Chapter {
   }
   next(){this.enter(phases[this.stage+1].id)}
   get age(){return this.clock-this.now.began}
+  // Nobody holds a rifle in the face of somebody he is talking to.
+  get slung(){
+    const {slung}=this.phase
+    return !!(typeof slung==='function'?slung(this):slung)
+  }
   armed(){
-    if(this.quiet || this.now.empty) this.kind=''
+    if(this.quiet || this.now.empty || this.slung) this.kind=''
     else if(!this.kind) this.kind='long'
   }
+  // Bleeding, or with somebody aiming at him from close by, is no place to
+  // come back to. It waits until he has got out of it.
+  get cornered(){
+    return !this.quiet && (this.p.hp<45 || this.hostile.some(a=>!a.calm && distance(a,this.p)<15 && this.field.visible(a,this.p,1.5,1)))
+  }
   checkpoint(){
+    this.owed=this.cornered
+    if(this.owed) return
     const {x,d,yaw,pitch}=this.p
     // `stage` keeps its old range, so older menus still accept the save.
     this.emit('save',structuredClone({
@@ -178,14 +204,17 @@ export class Mountains extends Chapter {
       const a=this.add(record.role,record.x,record.d,record.side)
       Object.assign(a,record)
       if(a.tag) this.tags[a.tag]=a
+      if(called[a.tag]) a.name=called[a.tag]
       if(!a.hp) a.down=1
       a.cooldown=2.6+Math.random()*1.4
     }
+    this.relent(save)
     this.lean=this.tags[lean]
     if(this.lean) this.p.support=1
     restoreThings(this.field,things)
     restorePlayer(this,player)
     this.kind=player.kind||''
+    this.p.hp=Math.max(this.p.hp,75)
     this.armed()
     // Give a retry time to get behind something before the first shot.
     if(this.fighting) this.coverFire(5)
@@ -201,6 +230,16 @@ export class Mountains extends Chapter {
     this.begin(id)
   }
   // Start anywhere, as if the way there had been walked.
+  // The third try at the same spot, and every one after it, meets fewer men.
+  // They are taken from the back, before anybody has looked.
+  relent(save){
+    const key=save.phase+save.clock
+    tries=tries.key===key?{key,n:tries.n+1}:{key,n:1}
+    const [x,d]=save.pose,here=point(x,d)
+    const spare=this.hostile.filter(a=>!a.tag && !a.calm).sort((a,b)=>distance(b,here)-distance(a,here))
+    const fewer=Math.min(Math.max(0,tries.n-2),Math.ceil(spare.length*.6))
+    for(const a of spare.slice(0,fewer)) this.remove(a)
+  }
   begin(id){
     const phase=phases[order.get(id)]
     const [x,d,yaw=0]=phase.start
@@ -209,7 +248,7 @@ export class Mountains extends Chapter {
     this.now={}
     Object.assign(this.p,this.field.nearest(x,d),{yaw,pitch:0,hp:100})
     if(order.get(id)>0) Object.assign(this.log,{shoe:'caught',jobs:['logs','pine'],dressed:'giTae',friends:!!this.raid})
-    if(id==='hamlet' || id==='supper') this.log.jobs=[]
+    if(['hamlet','supper','search','dig'].includes(id)) this.log.jobs=[]
     phase.arrange?.(this)
     this.enter(id)
   }
@@ -224,6 +263,8 @@ export class Mountains extends Chapter {
   person(tag,role,x,d,side=0,props={}){
     const {tags}=this
     if(!this.people.includes(tags[tag])) tags[tag]=this.spawnAt(role,x,d,side,{tag,story:true,...props})
+    // Whoever he looks at is somebody he knows by name.
+    if(called[tag]) tags[tag].name=called[tag]
     return tags[tag]
   }
   // Move someone while the screen is dark, or where nobody could have seen it.
@@ -300,18 +341,26 @@ export class Mountains extends Chapter {
     this.noticeUntil=this.clock+seconds
   }
   // Fade out, do something nobody should see, fade back in.
-  fade(act){this.veil??={act,at:this.clock}}
-  curtain(dt){
-    const {veil}=this
-    if(veil?.act){
-      this.dark=Math.min(1,this.dark+dt/1.1)
-      if(this.dark<1) return
-      this.veil={act:null,at:this.clock}
-      veil.act()
-    }else if(veil && this.clock-veil.at<.9) return
-    else{
-      this.veil=null
-      this.dark=Math.max(0,this.dark-dt/1.2)
+  fade(act,title){
+    if(this.curtain) return
+    this.curtain={from:this.clock,title}
+    this.behind=act
+  }
+  // Nobody walks, talks to anyone or gets on with the scene in the dark.
+  get veiled(){return !!this.curtain && !(this.curtain.opens<this.clock)}
+  drapes(){
+    const {curtain,clock}=this
+    if(!curtain) return
+    if(curtain.opens==null){
+      this.dark=Math.min(1,(clock-curtain.from)/.7)
+      if(clock-curtain.from<.9) return
+      const act=this.behind
+      this.behind=null
+      act()
+      curtain.opens=this.clock+(curtain.title?2.4:.5)
+    }else if(clock>curtain.opens){
+      this.dark=Math.max(0,1-(clock-curtain.opens)/.9)
+      if(!this.dark) this.curtain=null
     }
   }
   // A mountain gun back down the valley. The report comes first, then the
@@ -320,10 +369,19 @@ export class Mountains extends Chapter {
     const angle=Math.random()*Math.PI*2,off=Math.random()*spread
     const x=at.x+off*Math.sin(angle),d=at.d+off*Math.cos(angle)
     this.shells.push({x,d,at:this.clock+2.1})
-    this.emit('gun',{x:4,d:Math.max(bounds.start,at.d-90)})
-    this.emit('incoming',{x,d})
+    this.emit('far',{x:4,d:Math.max(bounds.start,at.d-90)})
+  }
+  // Timber gives way with a crack and arrives with a thump.
+  crash(thing,after){
+    this.emit('impact-wood',thing)
+    this.thump={thing,at:this.clock+after}
   }
   fallOfShot(){
+    if(this.thump?.at<this.clock){
+      this.emit('impact-wood',this.thump.thing)
+      this.emit('fall',this.thump.thing,{animal:true})
+      this.thump=null
+    }
     for(const s of this.shells) if(!s.burst && this.clock>=s.at){
       s.burst=true
       this.emit('blast',point(s.x,s.d))
@@ -360,8 +418,11 @@ export class Mountains extends Chapter {
     if(!this.hold) this.action=this.interaction()
   }
   think(){
+    if(this.owed && !this.cornered) this.checkpoint()
     this.friends()
+    this.armed()
     this.describe()
+    dress(this)
     this.nextThink=this.clock+.15
     if(this.inCombat===this.fighting) return
     this.inCombat=this.fighting
@@ -372,12 +433,12 @@ export class Mountains extends Chapter {
   }
   at(pos,r=2.4){return Math.hypot((pos.x??pos[0])-this.p.x,(pos.d??pos[1])-this.p.d)<r}
   interaction(){
-    if(this.veil || this.locked) return
+    if(this.veiled || this.locked) return
     const own=this.phase.action?.(this)
     if(own) own.id=this.phase.id+':'+own.title
     if(own || this.quiet || this.phase.calm) return own
     const {p}=this
-    const hurt=['giTae','sunDal','chilBok','lookout','haeSu','namIl','mentor'].find(tag=>this.tags[tag]?.downed && this.beside(this.tags[tag],2))
+    const hurt=['lee','giTae','sunDal','chilBok','lookout','haeSu','namIl','mentor',...riflemen].find(tag=>this.tags[tag]?.downed && this.beside(this.tags[tag],2))
     if(hurt) return {title:'Get him back on his feet',time:1.8,raise:hurt,patient:hurt}
     const cache=caches.findIndex((a,i)=>this.supplies[i] && distance(a,p)<2.5)
     if(cache>=0) return {title:'Take cartridges',cache}
@@ -511,11 +572,16 @@ export class Mountains extends Chapter {
       }else a.dest=point(next[0],next[1])
       this.unstick(a)
     }
-    for(const a of this.people) if(a.leaves && !a.path?.length && !a.hidden && !inView(this,a)){
+    for(const a of this.people) if(a.leaves && !a.borne && !a.path?.length && !a.hidden){
+      // Round the corner, and a breath longer.
+      if(this.watched(a)) a.seenAt=this.clock
+      if(this.clock-(a.seenAt??=this.clock)<.5) continue
       Object.assign(a,{hidden:true,leaves:false,dest:null})
       if(a.bears) Object.assign(this.tags[a.bears],{hidden:true})
     }
   }
+  // Two people on one pair of legs are seen together or not at all.
+  watched(a){return inView(this,a) || !!a.bears && inView(this,this.tags[a.bears])}
   // A bystander at the start of a narrow path can pin a file of people. Go
   // round their shoulder and pick the path up again.
   unstick(a){
@@ -525,13 +591,15 @@ export class Mountains extends Chapter {
       return
     }
     if(this.clock-a.lastMoved<=2) return
-    for(const side of Math.random()<.5?[1,-1]:[-1,1]){
-      const yaw=bearing(a,a.dest??this.p)
-      const around=point(a.x+1.5*side*Math.cos(yaw)+.7*Math.sin(yaw),a.d-1.5*side*Math.sin(yaw)+.7*Math.cos(yaw))
-      if(!this.field.open(around.x,around.d) || !this.field.visible(a,around,.2,.2,.34)) continue
+    // Ahead and to one side, then straight across, then a step back first.
+    const yaw=bearing(a,a.dest??this.p),first=Math.random()<.5?1:-1
+    for(const turn of [1.13,1.7,2.3]) for(const side of [first,-first]){
+      const around=point(a.x+1.65*Math.sin(yaw+side*turn),a.d+1.65*Math.cos(yaw+side*turn))
+      if(distance(around,this.p)<.9 || !this.field.open(around.x,around.d) || !this.field.visible(a,around,.2,.2,.34)) continue
       a.waypoint=around
       a.pathTime=this.clock+1.4
-      break
+      a.lastMoved=this.clock
+      return
     }
     a.lastMoved=this.clock
   }
@@ -541,7 +609,7 @@ export class Mountains extends Chapter {
   alarm(source=this.p,range){alarm(this,source,range)}
   switch(){if(!this.lean) super.switch()}
   fire(){
-    if(this.veil || this.locked || this.now.empty) return
+    if(this.veiled || this.locked || this.now.empty) return
     const before=this.shots
     super.fire()
     if(this.shots===before) return
@@ -612,6 +680,11 @@ export class Mountains extends Chapter {
       a.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*2.4))
     }
   }
+  // Backwards over soft ground, so the prints tell the other story.
+  walk(a,dest,speed,dt){
+    super.walk(a,dest,speed,dt)
+    if(a.heel) a.yaw+=Math.PI
+  }
   attend(a,dt){
     const speaking=this.queue.length && this.actorFor(this.queue[0].split('|')[0])
     const turn=(a.look??bearing(a,speaking && speaking!==a?speaking:this.now.look??this.p))-a.yaw
@@ -633,12 +706,13 @@ export class Mountains extends Chapter {
   update(dt,input){
     if(this.done || !this.p.hp) return
     const {phase}=this,tracing=input.interact
-    if(this.locked || this.veil) input={...input,forward:0,right:0,jump:false,interact:false,fire:false}
+    if(this.locked || this.veiled) input={...input,forward:0,right:0,jump:false,interact:false,fire:false}
     if(this.lean) input={...input,run:false,jump:false,pace:.56}
     else if(this.now.pace) input={...input,run:false,jump:false,pace:this.now.pace}
+    if(this.now.low) input={...input,crouch:true}
     this.tick(dt,input)
     this.dialogue(dt)
-    this.curtain(dt)
+    this.drapes()
     if(!this.p.hp) return
     if(this.lesson){
       if(this.lesson.update(dt,tracing)) this.emit('chalk')
@@ -661,7 +735,7 @@ export class Mountains extends Chapter {
     }
     this.holdAction(dt,input)
     if(phase!==this.phase) return
-    if(!this.veil) phase.update?.(this,dt,input)
+    if(!this.veiled) phase.update?.(this,dt,input)
     if(phase===this.phase) this.armed()
     if(this.parting && this.coveredAt!=null && !input.still) kneelBeside(this,dt)
   }

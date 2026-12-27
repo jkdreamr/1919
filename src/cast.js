@@ -366,7 +366,25 @@ const resistanceCoats = [
   {coat:0x645f4e, scarf:0x95aba9, strap:0x675642, bag:0x626252, roll:0x79644d, wear:.59}
 ]
 
-function wardrobe(role, seed) {
+// People whose clothes are part of the story. Set as the activity of an actor.
+const outfits={
+  // A tiger hunter from the hills: farm jacket, headcloth, no uniform at all.
+  hunter:{coat:0xa3957a,trim:0xe9dfc8,tunic:false,wrap:true,whiskers:24,grey:true,hair:0x5d5752,puttees:0xc2b497,portrait:15,face:15},
+  // An apron’s worth of town clothes on two men who own none.
+  vendor:{coat:0xcfc4a8,trim:0x4e5a5e,armed:false,tunic:false,wrap:true,cap:undefined,puttees:0xa79a7f},
+  porter:{coat:0x97866a,trim:0x5c4b3b,tunic:false,wrap:true,puttees:0x6e6049},
+  halmoni:{coat:0xd8cfba,bottom:0x716a66,trim:0x5a4a4a,hair:0xb8b3ab,height:.872,build:.94,face:18,grey:true},
+  boy:{skirt:false,coat:0xd2c7ab,bottom:0x8f8268,height:.66,hair:0x1c1a1c},
+  // The same boy in a grown man’s jacket.
+  jacket:{skirt:false,coat:0x605f5e,bottom:0x8f8268,height:.66,build:1.22,hair:0x1c1a1c},
+  lent:{coat:0xd9d0b9,tunic:false,trim:0x6b6156},
+  interpreter:{coat:0x333b44,bottom:0x2a3037,trim:0x20262c,hat:true,skirt:false,height:.985,face:10,frames:'round'}
+}
+function wardrobe(role, seed, activity) {
+  const style=dressed(role,seed)
+  return outfits[activity]?Object.assign(style,outfits[activity]):style
+}
+function dressed(role, seed) {
   // Recurring characters retain their likeness even if spawn order changes.
   const identity = { mother: 8, father: 10, sister: 1, mentor: 24, lee: 7, friend: 12, clerk: 41 }[role]
   let state = Math.imul((identity ?? (Number(seed) || 0)) + 17, 2654435761) >>> 0
@@ -539,10 +557,10 @@ function skinTone(skin){
 // The order of the people in art/people/persons.py.
 function personOf({role,young,skirt,guard,kit,grey,face,phase}){
   const named={mother:0,sister:1,father:2,friend:3,lee:4,mentor:5,clerk:10,general:23,official:16}
+  if(face!==undefined) return face
   if(role in named) return named[role]
   const pick=list=>list[Math.floor(phase*list.length/tau)%list.length]
   if(young) return skirt?21:pick([8,22])
-  if(face!==undefined) return face
   if(skirt) return grey?18:pick([6,19,20,7])
   if(grey) return 17
   return guard||kit?pick([9,12,13,11]):pick([11,14,15,16,13,9])
@@ -2927,7 +2945,7 @@ export function distantActor(role,seed,activity,grain,stain,dampness){
 }
 export function silhouette(role,seed,activity){
   const {root,material,variant}=rig(role)
-  const style=wardrobe(role,seed)
+  const style=wardrobe(role,seed,activity)
   if(activity==='elder') aged(style)
   const {height,build,skin,phase}=style
   const {coat,band}=distantDyes(style)
@@ -3703,7 +3721,7 @@ const readHead=tile=>{
 
 // far: everything on the body is drawn at once (src/afar.js).
 export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={value:0}, cache, far=false) {
-  const style = wardrobe(role, seed)
+  const style = wardrobe(role, seed, activity)
   if(activity==='elder') aged(style)
   if(activity==='commander') style.armed=true
   if(activity==='daughter') style.coat=0x446c9b
@@ -3711,6 +3729,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   if(activity==='printer') Object.assign(style,{coat:0x3d5f86,bottom:0x3c3f49,trim:0x2c2f38,ink:new THREE.Color(style.skin).lerp(new THREE.Color(0x15171f),.72).getHex()})
   // The grandmother of the soy jar. Older than the war and most of the hills.
   if(activity==='gran') Object.assign(aged(style),{coat:0xd3c8ae,bottom:0x6d6459,trim:0x6b5a4a,hair:0xb9b2a6,skin:0xc99a78,height:.885,grey:true,portrait:7})
+  // Kang Tae-sik. Everybody in the village knows the glasses.
+  if(role==='official' && seed===121) Object.assign(style,{frames:'round',face:10})
   if(activity==='injured') style.hat=false
   if(activity==='merchant') style.coat=0xdda436
   // Dressed for the capital: the long white coat, and the horsehair hat of a
@@ -4675,6 +4695,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   const looks=far?[role,seed,activity].join():''
   const head=portrait(style,torso,skin,seed,activity,cache,neckRest,far&&isKnown(looks))
   root.userData.head=head
+  if(activity==='blind'){
+    // Jun-seo's scarf, twice round and over both eyes.
+    const band=new Batch()
+    band.loft(0x7f8f96,[0,0,0],[[.112,.092,.126],[.116,.101,.136],[.139,.104,.14,0,0,0x6d7d85],[.143,.105,.139],[.166,.106,.137],[.17,.098,.128]],24)
+    band.oval(0x6d7d85,.02,.14,-.136,.024,.02,.02)
+    band.mesh(head,material,'Scarf')
+  }
   const dispose=root.userData.dispose
   root.userData.dispose=()=>{
     head.geometry.dispose()
@@ -6474,7 +6501,7 @@ function heldProp(kind){
       return
     }
     place(root,0,0,0)
-    root.rotation.set(-.35*hang,.02*sin(time*.7)*Number(!still),0)
+    root.rotation.set(-.35*hang,.02*sin(time*.7)*Number(!still),plan.list??0)
     prop.rotation.x=plan.tilt
     for(const [wrist,side] of [[left,-1],[right,1]]) if(wrist){
       wrist.position.fromArray(plan[side<0?'leftAt':'rightAt'])

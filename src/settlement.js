@@ -25,6 +25,7 @@ export const places={
   cart:{x:4.6,d:139.2},
   ford:{x:0,d:150,half:3.3},
   north:{x:0,d:161},
+  camp:{x:-2,d:169.2},
   fire:{x:-2,d:188}
 }
 export const river={south:143,north:157}
@@ -125,6 +126,9 @@ export function settlement(art){
   boulder(3.4,190.6,2.6,1.9)
   boulder(-10.6,168.4,1.8,1.3)
   hearth(places.fire.x,places.fire.d)
+  // Three sticks, lit when the shooting is over. Nobody asks if it is wise.
+  for(let i=0;i<4;i++) timber(places.camp.x+.05*Math.sin(i*3),.05+i*.02,places.camp.d,.06,.06,.62,0x39261c,i*1.2)
+  fire(places.camp.x,places.camp.d,.27,{stage:'camp'})
   for(const [x,d,yaw] of [[-4.1,188.7,.2],[-1.4,190.3,1.5],[.2,187.2,.6]]) shape('timber',x,.17,d,.34,.32,1.7,0x5a4434,yaw)
   shelter(-6.8,190.2)
 
@@ -158,7 +162,14 @@ export function settlement(art){
     shape('shade',x,.62,d,1.3,1.3,1,0x000000,0,-Math.PI/2)
     shape('pole',x,.6,d,1.15,.02,1.15,0x15171a)
   }
-  function kitchen({put}){
+  function kitchen({put,at}){
+    // A clay stove by the wall with last night's embers in the mouth of it,
+    // and the lamp she hasn't put out, because she hasn't finished.
+    put('plaster',-3.35,.32,1.05,1.05,.64,1.5,0x6e5a48)
+    for(const v of [.7,1.42]) put('bowl',-3.35,.7,v,.62,.24,.62,0x26221f)
+    put('timber',-2.8,.2,1.05,.06,.3,.42,0x15100d)
+    fire(...at(-2.72,1.05),.15,{y:.09,smoke:.12})
+    art?.lamp(...(([px,pd])=>[px,1.42,pd])(at(2.45,-2.2)),0xffad62)
     // Swept, folded and put away, as if nothing were happening outside.
     put('timber',-2.6,.3,-1.9,2.1,.5,1,0x7c5335)
     for(let i=0;i<4;i++) put('quilt',-2.6,.63+i*.13,-1.9,1.5,.17,.85,[0x8f4b46,0xb4a07a,0x46616c,0xa9774a][i])
@@ -187,7 +198,7 @@ export function settlement(art){
       field.block((x1+x2)/2,(d1+d2)/2,along?.3:length,along?length:.3,.82,false,'wood')
       for(let i=0;i<length/.34;i++){
         const s=(along?d1:x1)+.12+i*.34
-        timber(along?x1:s,.41,along?s:d1,along?.05:.13,.82,along?.13:.05,i%3?0x4a3b30:0x5b4a3c,0,0,(rng()-.5)*.1)
+        timber(along?x1:s,.53,along?s:d1,along?.05:.13,1.06,along?.13:.05,i%3?0x4a3b30:0x5b4a3c,0,0,(rng()-.5)*.1)
       }
     }
     slats(-7.5,46,-7.5,54)
@@ -196,22 +207,32 @@ export function settlement(art){
     slats(-13.5,46,-11.9,46)
     slats(-10.1,46,-7.5,46)
     for(const u of [-12,-9]) for(const v of [48.4,51.6]){
-      field.block(u,v,.24,.24,.9,false,'wood')
-      timber(u,.43,v,.24,.9,.24,0x3b2f28)
+      field.block(u,v,.24,.24,1.1,false,'wood')
+      timber(u,.53,v,.24,1.1,.24,0x3b2f28)
     }
     // Floorboards with gaps wide enough to see daylight, and boots, through.
-    for(let i=0;i<20;i++) timber(x,.92,46.2+i*.4,6.4,.07,.35,i%2?0x54443a:0x483a31)
-    for(const u of [-12.9,-10.5,-8.1]) timber(u,.83,d,.16,.14,8,0x32281f)
+    // Room for a grown-up to sit under, and no more.
+    for(let i=0;i<20;i++) timber(x,1.18,46.2+i*.4,6.4,.07,.35,i%2?0x54443a:0x483a31)
+    for(const u of [-12.9,-10.5,-8.1]) timber(u,1.09,d,.16,.14,8,0x32281f)
     // The room above only has to look like one, nobody goes up there.
     for(const [u,v,w,l] of [[-13.4,50,.2,8],[-10.5,46.1,6,.2],[-10.5,53.9,6,.2]]){
-      shape('plaster',u,2.2,v,w,2.5,l,tone.wall)
-      field.block(u,v,w,l,3.4).floor=.95
+      shape('plaster',u,2.33,v,w,2.24,l,tone.wall)
+      field.block(u,v,w,l,3.4).floor=1.15
     }
-    for(const v of [46.2,48.8,51.2,53.8]) timber(-7.6,2.2,v,.2,2.6,.2,tone.beam)
+    for(const v of [46.2,48.8,51.2,53.8]) timber(-7.6,2.3,v,.2,2.4,.2,tone.beam)
     for(let i=-4;i<=4;i++) timber(x,3.55,d+i*.95,7.3,.17,.17,tone.beam,0,0,.02*i)
     shape('thatch',x+.6,3.5,d+1.4,7.4,1.2,6.2,0x51463b,0,.05,.09)
-    timber(-7.1,.46,50.2,.8,.12,1.8,0x5b4a3c)
-    timber(-7.05,.22,50.2,.5,.4,1.6,0x463930)
+    timber(-7.1,.72,50.2,.8,.12,1.8,0x5b4a3c)
+    timber(-7.05,.33,50.2,.5,.66,1.6,0x463930)
+    // The thatch goes first, then what is under it.
+    fire(-9.4,52,1.5,{y:3.7,stage:'store'})
+    fire(-12.2,48.2,1.2,{y:3.5,stage:'store'})
+    fire(-8.2,47,.5,{y:1.2,stage:'store'})
+    // Where Tae-sik puts the lantern down to look under the floor.
+    if(art){
+      art.lamp(-10.45,.23,45.75,0xffb066)
+      art.lamps.at(-1).stage='hatch'
+    }
   }
   function schoolhouse(){
     const {x,d}=places.school

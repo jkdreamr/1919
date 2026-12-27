@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {beats,bedside} from './coat.js'
 import {Art,textureSet} from './art.js'
+import './shading.js'
+import {Sunlight} from './sunlight.js'
 import {lighting} from './lighting.js'
 import {actorLight,grounding} from './grounding.js'
 import {districtKey} from './districts.js'
@@ -11,42 +13,32 @@ import {build,alarmBell,sidearm} from './world.js'
 import {packetHook} from './prisonYard.js'
 import {PropArt,lightLamps} from './propArt.js'
 import {Season} from './season.js'
-import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol,uploadCastTextures} from './cast.js'
+import {actor,distantActor,hands,keepsake,flagCloth,droppedPistol,uploadCastTextures} from './cast.js'
 import {weaponShader} from './heldWeapons.js'
 import {bearing,chestDrop,clamp,distance,random,rifleHeight,seatedDrop} from './field.js'
-import {countrysideLife} from './nature.js'
+import {climate,countrysideLife} from './nature.js'
 import {atmosphere,flashTexture} from './atmosphere.js'
-import {deck} from './relief.js'
+import {MountainStage} from './mountainStage.js'
 import {fencePost} from './places.js'
 import {handProps,holdOf,propArt} from './props.js'
 import {Scarecrows} from './scarecrow.js'
+import {HollowArt} from './hollowArt.js'
 import {NightCamp,moment} from './nightCamp.js'
+import {dress} from './dressing.js'
+import './villageProps.js'
 import {Lesson} from './lesson.js'
 import {burst,objectArt} from './objectArt.js'
 import {SetArt} from './setArt.js'
+import {RiverArt} from './riverArt.js'
+import {OxCamp} from './bivouacArt.js'
+import {NoodleArt} from './noodleArt.js'
 import {sets} from './sets.js'
+import {grave} from './ashesPlaces.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,woundedFirst} from './staging.js'
 
 const blankSlate=new Lesson()
-
-function timberGate(scene,tex){
-  const gate=new T.Group()
-  const wood=new T.MeshLambertMaterial({map:tex.timber,color:0x855338})
-  const pale=new T.MeshLambertMaterial({map:tex.timber,color:0xd4a56a})
-  function beam(w,h,l,y,z,tilt=0,brace=false){
-    const mesh=new T.Mesh(new T.BoxGeometry(w,h,l),brace?pale:wood)
-    mesh.position.set(brace?-.16:0,y,z)
-    mesh.rotation.x=tilt
-    mesh.castShadow=mesh.receiveShadow=true
-    gate.add(mesh)
-  }
-  for(const z of [-2.22,0,2.22]) beam(.24,1.55,.24,.775,z)
-  for(let i=0;i<6;i++) beam(.26,.21,4.94,.13+.25*i,0,.011*Math.sin(i))
-  for(const sign of [-1,1]) beam(.08,.15,2.54,.77,sign*1.13,sign*.5,true)
-  gate.position.set(deck.x,deck.height,-deck.d)
-  scene.add(gate)
-  return gate
-}
+// Places on the open map that bring their own furniture.
+const elsewhere=['river','bivouac','town']
 
 const impacts={
   water:{chips:[0xb1d6df,0xe1eae6],dust:0xc6e2e2,sparks:0,count:24,force:2.3,width:.009,stretch:2.8},
@@ -100,7 +92,7 @@ function warningBell(scene,tex){
   frame.position.set(alarmBell.x,0,-alarmBell.d)
   frame.rotation.y=.68
   scene.add(frame)
-  const wood=new T.MeshLambertMaterial({map:tex.timber,color:0x795442})
+  const wood=new T.MeshLambertMaterial({map:tex.timber,color:new T.Color(0x795442).multiplyScalar(1.45)})
   const metal=new T.MeshPhongMaterial({color:0x856438,specular:0x877258,shininess:19})
   const rim=new T.MeshPhongMaterial({color:0xb48242,specular:0xfad192})
   function part(parent,geometry,material,x,y,z){
@@ -190,10 +182,9 @@ function fenceBinding(scene){
   }
 }
 
+// Earth goes in by the handful. Ashes says how much of it so far.
 function burial(scene,tex){
-  const group=new T.Group()
-  const bowls=familyBowls()
-  const soil=new T.MeshLambertMaterial({map:tex.forest,color:0xae8872})
+  const soil=new T.MeshLambertMaterial({map:tex.ground_loam,color:0xffe9d2})
   const mound=new T.Mesh(new T.IcosahedronGeometry(1,4),soil)
   const clumps=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),soil,144)
   const lump=new T.Object3D()
@@ -211,31 +202,19 @@ function burial(scene,tex){
   }
   const earth=new T.Group()
   earth.add(mound,clumps)
-  earth.position.y=-.015
+  earth.position.set(grave.x,.0,-grave.d)
   mound.scale.set(.54,.25,.44)
-  group.add(bowls,earth)
-  group.visible=false
-  scene.add(group)
+  scene.add(earth)
   return game=>{
-    if(!group.visible){
-      group.position.set(game.objective.x,.012,-game.objective.d)
-      group.rotation.y=-bearing(game.p,game.objective)
-      group.visible=true
-    }
-    const t=game.interactionTime
-    const first=T.MathUtils.smoothstep(t,1.38,2.08)
-    const second=T.MathUtils.smoothstep(t,3.1,3.8)
-    const fill=first*.42+second*.58
+    const fill=game.ops?.facts.earth??0
     earth.visible=fill>0
     earth.scale.set(.61+.39*fill,fill,.82+.18*fill)
-    bowls.position.y=-.115*fill
-    bowls.visible=fill<1
   }
 }
 
 // The dome contains only the upper hemisphere. Give polished surfaces
 // a dark ground return below the horizon and a filtered sky above it.
-function reflectionMap(art){
+export function reflectionMap(art){
   const canvas=document.createElement('canvas')
   canvas.width=512
   canvas.height=256
@@ -360,6 +339,7 @@ export class View {
     this.tex=textureSet()
     this.camera=new T.PerspectiveCamera(65,1,.035,220)
     this.chalkTarget=new T.Vector3()
+    this.daylight=new Sunlight(r)
     this.lighting=lighting(r,this.camera)
     this.viewCamera=new T.PerspectiveCamera(65,1,.01,8)
     this.hud=new T.Scene()
@@ -387,6 +367,7 @@ export class View {
     // lost. The scene and source data stay available for the next upload.
     canvas.addEventListener('webglcontextlost',()=>{
       this.lighting.release()
+      this.daylight.release()
       if(this.scene){
         this.scene.environment?.dispose()
         this.art.sky?.material.map.dispose()
@@ -400,10 +381,15 @@ export class View {
       }
     })
     canvas.addEventListener('webglcontextrestored',()=>{
-      this.lastShadow=-Infinity
-      this.renderer.shadowMap.needsUpdate=true
+      if(this.scene) this.relight()
       this.resize()
     })
+  }
+  get quality(){return this.options.ultra?3:this.options.quality}
+  // Ready the shadow maps and the sky map for a new world or a new quality.
+  relight(){
+    this.art.quality=this.quality
+    this.daylight.enter(this.scene,this.art,this.field,this.quality,this.standing)
   }
   adaptResolution(dt,inProcession=false){
     if(this.options.scale!==0 || dt<=0) return
@@ -464,20 +450,14 @@ export class View {
     // building on the entire map when only local actors and lights move.
     this.scene.matrixWorldAutoUpdate=false
     this.trail=null
-    this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality)
+    this.art=new Art(this.scene,index,this.tex,this.options.ultra?3:this.options.quality,barricades)
     this.field=build(index,this.art,barricades)
-    this.timberGate=this.field.elevation?timberGate(this.scene,this.tex):null
+    climate.rain=null
+    this.valley=this.field.elevation && barricades!=='bivouac' && !this.field.town?new MountainStage(this):null
     this.nextPlume=this.nextBreath=0
     this.art.finish()
-    if(this.field.elevation){
-      // Keep the number of lights fixed as fire spreads up the road.
-      for(const [x,d,size,stage] of [[9,27,1.2,2],[-8,43,1.55,3],[-9,64,1.2,4],[1,86,1.6,5],[-3,86,1.2,5]]){
-        this.art.fires.push({x,d,y:this.field.elevation(x,d)+2.5,size,stage,lit:false})
-      }
-    }
-    if(this.options.ultra) this.art.sun.shadow.mapSize.set(4096,4096)
-    this.bell=index===4?warningBell(this.scene,this.tex):null
-    if(index===4 || this.field.elevation){
+    this.bell=index===4 && !elsewhere.includes(barricades)?warningBell(this.scene,this.tex):null
+    if(index===4){
       this.orders=new T.Mesh(new T.BoxGeometry(.24,.016,.16),new T.MeshLambertMaterial({color:0xe6d4a7}))
       const seal=new T.Mesh(new T.BoxGeometry(.038,.004,.04),new T.MeshLambertMaterial({color:0x92331d}))
       seal.position.set(.075,.009,.03)
@@ -506,23 +486,28 @@ export class View {
       this.pouchGlow=this.art.glow(1.8,.16,2.25,.79,0xffb171,.38)
       this.bury=burial(this.scene,this.tex)
     }
-    this.sets=sets[index]?new SetArt(this.scene,this.tex,sets[index]):null
-    this.props=[2,4,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
+    this.sets=elsewhere.includes(barricades)?null:sets[index]?new SetArt(this.scene,this.tex,sets[index]):null
+    this.props=[0,1,2,4,5,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
     // Missions place their objects after the map has been built.
     this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
+    // Everything built so far stays where it is. What joins later moves.
+    this.standing=[...this.scene.children]
     this.small=propArt(this.scene,this.art,this.field)
     this.scarecrows=new Scarecrows(this.scene)
-    this.camp=null
+    this.camp=this.hollow=null
     this.kneel=0
-    this.lastShadow=-Infinity
     this.nature=this.field.districts?countrysideLife(this.scene,index,this.art.wind,this.tex):null
-    this.renderer.shadowMap.needsUpdate=true
-    this.art.sun.shadow.autoUpdate=false
-    this.art.sun.shadow.needsUpdate=true
     this.scene.environmentRotation.y=Math.PI/2+(this.art.sky?.rotation.y??.12)
     this.scene.environmentIntensity=this.hud.environmentIntensity=index===0?.36:.48
-    this.bounce.intensity=index===2?.86:1.21
     this.season=index===4?new Season(this.scene):null
+    // The ice goes in after the snow has been laid, so that it stays bare.
+    if(barricades==='river') this.sets=new RiverArt(this.scene,this.tex)
+    if(barricades==='bivouac') this.sets=new OxCamp(this.scene,this.tex,this.field)
+    if(barricades==='town') this.sets=new NoodleArt(this.scene,this.tex,this.field,this.art)
+    this.art.snow=this.season?.snow
+    this.relight()
+    const {scene}=this
+    this.field.scenery?.ready?.then(()=>{if(this.scene===scene) this.daylight.rebuild()})
     this.actors=new Map()
     this.ground=grounding(this.scene,this.index)
     // A Breakthrough restart keeps the same roster with new actor objects.
@@ -566,7 +551,7 @@ export class View {
     this.tint=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
     spray.setAttribute('color',this.tint.setUsage(T.DynamicDrawUsage))
     this.drops=new T.InstancedMesh(spray,new T.MeshBasicMaterial({...stainMaterial,vertexColors:true}),capacity)
-    this.dropColors=[new T.Color(0x6d0406),new T.Color(0xb8120b)]
+    this.dropColors=[new T.Color(0x3a0303),new T.Color(0x5c0705)]
     this.strawColors=[new T.Color(0xc9a95d),new T.Color(0xa27f3f)]
     for(const mesh of [this.pools,this.drops]){
       mesh.count=0
@@ -849,15 +834,6 @@ export class View {
   }
   mountainEffects(game){
     const {p,clock}=game
-    const gate=this.timberGate
-    gate.visible=!!game.cutOff
-    // Each hit knocks a brace off the panel before the last shot drops it.
-    const hits=game.breached?3:game.stage===6?game.lineHeld:0
-    gate.children.at(-1).visible=hits<1
-    gate.children.at(-2).visible=hits<2
-    const fall=game.breached?clamp((clock-game.breachAt)*1.65,0,1):0
-    gate.rotation.z=-Math.PI*.5*fall*fall
-    gate.position.y=deck.height-.22*fall
     if(clock>=this.nextPlume){
       this.nextPlume=clock+.16
       for(const plume of game.smoke){
@@ -907,7 +883,7 @@ export class View {
     this.smokeTime-=dt
     if(this.smokeTime<=0){
       this.smokeTime=this.options.quality===0?.58:.29
-      for(const s of this.art.steam) puff(s,0xffefd5,.31,1.56,.35,.16,{ambient:true,opacity:.48})
+      for(const s of this.art.steam) puff(s,0xffefd5,s.size??.31,s.life??1.56,.35,.16,{ambient:true,opacity:s.opacity??.48})
       if(p) for(const chimney of this.art.chimneys){
         if(distance(p,chimney)<43) puff(chimney,0xb3ada2,1.6,4.2,.65,.79,{ambient:true,opacity:.54})
       }
@@ -987,6 +963,7 @@ export class View {
     const obj=distant?distantActor(role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness):
       actor(role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness,this.preparing?this.castBuffers:null)
     if(a.small) obj.scale.multiplyScalar(.73)
+    obj.userData.dress=a.activity
     actorLight(obj,this.options,this.index)
     this.scene.add(obj)
     return obj
@@ -998,8 +975,8 @@ export class View {
     // spawn numbers. Reuse a model of the same role in that case.
     const reserved=reserve?.get(a.seed) || reserve?.values().next().value
     if(reserved) reserve.delete(reserved.userData.seed)
-    const prepared=!distant && this.preparedModels.get(a.seed)
-    const obj=reserved || prepared || this.makeModel(a,distant)
+    const prepared=distant?null:this.preparedModels.get(a.seed)
+    const obj=reserved || (prepared?.userData.dress===a.activity && prepared) || this.makeModel(a,distant)
     // Ground contact is batched. This carries each body's resting place.
     const shade=new T.Object3D()
     let flag
@@ -1018,7 +995,7 @@ export class View {
     a.seed??=this.actors.size+7
     const {obj,shade,flag}=this.replayCast.get(a.seed) || this.actorParts(a,distant)
     const gait={index:this.index,speed:0,length:0,run:0,forward:1,across:0,dx:0,dz:0,turn:0,spin:0,bank:0}
-    const entry={obj,shade,flag,distant,x:a.x,d:a.d,yaw:a.yaw,pace:obj.userData.strideProfile.phase,walk:a.walk||0,gait}
+    const entry={obj,shade,flag,distant,dress:a.activity,x:a.x,d:a.d,yaw:a.yaw,pace:obj.userData.strideProfile.phase,walk:a.walk||0,gait}
     this.actors.set(a,entry)
     if((!a.hp||a.wound)&&!a.marked){
       this.stain(a)
@@ -1049,9 +1026,6 @@ export class View {
       }finally{
         for(const obj of reserves) obj.visible=false
       }
-      // Draw the normal shadow casters after the wider scenery pass,
-      // before the first timed frame or the first word of dialogue.
-      this.lastShadow=-Infinity
     }
     this.render(game,time,0)
     this.objects.seal()
@@ -1060,6 +1034,7 @@ export class View {
   // people carrying one, so that the number of lights never changes.
   carryLight(game,dt){
     if(game.index===7) (this.camp??=new NightCamp(this.scene,this.art,this.field)).sync(game,dt,this.options.still)
+    if(this.field.hollow) (this.hollow??=new HollowArt(this.scene,this.art,this.field,this.tex)).sync(game,dt,this.options.still,this.actors)
     const light=this.props?.lights.at(-1)
     if(!light) return
     const {p}=game,mine=this.motion?.holding==='lantern'?this.motion.lift??0:0
@@ -1071,17 +1046,26 @@ export class View {
       light.position.set(p.x+x*Math.cos(p.yaw)+z*Math.sin(p.yaw),this.field.ground(p)+p.y-.38-.25*(1-mine),-(p.d-x*Math.sin(p.yaw)+z*Math.cos(p.yaw)))
       light.intensity=15*mine*beat
     }else if(!light.intensity){
-      const lamp=this.camp?.nearest(p)
+      const lamp=this.hollow?.nearest(p)??this.camp?.nearest(p)
       if(!lamp || lamp.range>30) return
       light.position.set(lamp.x,this.field.ground(lamp)+lamp.y,-lamp.d)
       light.intensity=11*lamp.power*beat
     }
+  }
+  // Nothing grows on a floor, or where people walk from the door to the lane.
+  swept(game,now){
+    const {field}=this,{clearings}=this.art
+    if(this.yard?.of!==field) this.yard=Object.assign(Object.create(field),{of:field,clearings,
+      open:(x,d,r)=>!clearings.has(x,d) && !field.tidy?.(x,d) && field.open(x,d,r)})
+    clearings.look(game,now)
+    return Object.assign(Object.create(game),{field:this.yard})
   }
   prepareCast(game){
     this.preparing=true
     recognise(game)
     this.carryLight(game,0)
     this.objects.sync(game.clock)
+    if(game.ops && game.index<2) dress(game.ops)
     this.small.sync(game.clock)
     this.scarecrows.sync(game.people,this.field,game.clock,true)
     const ready=game.index===0 || game.crowd?.length?this.prepareStreet(game):this.prepareBattle(game)
@@ -1132,7 +1116,7 @@ export class View {
       this.warmBattle=!!game.front || game.index>=4 || game.index===2
       this.firstReserve=game.people.length+7
       // The pass has its own reinforcement schedule, independent of legacy waves.
-      if(game.mountain && game.stage<9) this.castQueue.push(...Array(20).fill('enemy'))
+      if(game.mountain && !game.phase.calm) this.castQueue.push(...Array(18).fill('enemy'))
       if(game.ops) this.castQueue.push(...Array(game.ops.plan.reserves??4).fill('enemy'))
       const upcoming=game.mountain?[]:game.chapter.steps.slice(game.stage)
       for(const [i,step] of upcoming.entries()){
@@ -1255,6 +1239,8 @@ export class View {
       // Stay inside the closest separation allowed by spaceActors, including
       // shoulder-supported fighters passing the player on the mountain road.
       const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=.59||!a.hp||a.side<0||involved(a)||a===game.tags.lee&&game.farewellSide)
+      // Somebody who has put on another man's jacket is drawn afresh.
+      if(this.actors.has(a) && this.actors.get(a).dress!==a.activity) this.removeActor(a,this.actors.get(a))
       const entry=this.actors.get(a)
       if(!visible){
         a.headOffset=null
@@ -1468,7 +1454,7 @@ export class View {
         escort:a.support===1?a.supportWeight:grasp?.escort??0,carried:a.support===-1?a.supportWeight:grasp?.carried??0,
         supportSide:a.support||grasp?.supportSide,between:grasp?.between,propped:hauled?this.haul.weight:0,act:grasp?.act,
         casualty:a===game.tags.casualty || a===game.contact && game.front.prop==='aid' ||
-          game.mountain && a===game.tags.lee && game.stage<9,
+          game.mountain && a===game.tags.lee && !game.parting,
         wound:this.options.reduced?0:(a.wound??0)*(a.impact?1:1-bandage),impact:a.impact,field:game.field,wave:rally?state.call:a.wave,
         call:rally?0:state.call,waiting,resting:a.attention==='rest',alert:a.attention==='alert',
         seated,
@@ -1615,7 +1601,7 @@ export class View {
     }else{
       pose.walk=still?0:p.walk
       const inCamp=game.chapter?.steps[0]?.event==='join'
-      const atEase=(game.mountain || inCamp) && game.stage<2 && !p.fire && !game.reload
+      const atEase=(game.mountain?game.atEase:inCamp && game.stage<2) && !p.fire && !game.reload
       pose.rest=T.MathUtils.lerp(pose.rest??Number(atEase),Number(atEase),1-Math.exp(-dt*9))
       pose.tuck=Math.max(p.cover,pose.wall,pose.rest*.8)*(1-p.aim)
       pose.haul=this.haul?T.MathUtils.smoothstep(this.haul.weight,0,1):0
@@ -1643,9 +1629,7 @@ export class View {
     else if(game.hold) kind=event
     else if(game.carrying || event==='papers' && game.complete) kind='papers'
     else if(game.marching) kind='flag'
-    else if(event==='bury' && game.complete) kind='bury'
     else if(game.lesson) kind='slate'
-    else if(game.showingSlate) kind='memory'
     // A story prop takes both hands. The rifle comes back once it is put away.
     const pose=this.motion
     if(holdOf(wanted) || pose.lift){
@@ -1960,6 +1944,23 @@ export class View {
     this.renderer.clearDepth()
     this.renderer.render(this.hud,this.viewCamera)
   }
+  // Depth of field only where a camera operator would use it: sitting down
+  // with somebody who is talking, or looking along a rifle.
+  settled(game,dt){
+    const {p}=game
+    const listening=game.queue?.length && game.speaker && !game.fighting && (game.atBreakfast || game.sit || p.y<1.25 && !p.crouch)
+    this.intent??=0
+    this.intent+=(Number(!!listening)-this.intent)*(1-Math.exp(-dt*1.6))
+    return this.intent
+  }
+  attention(game,dt){
+    const {p}=game
+    const who=p.aim>.3?null:game.speaker
+    const goal=who?Math.max(.6,distance(p,who)):p.aim>.3?28:this.focus??3
+    this.focus??=goal
+    this.focus+=(goal-this.focus)*(1-Math.exp(-dt*4))
+    return this.focus
+  }
   render(game,t,dt,menu=false){
     const {p}=game,c=this.camera
     const pose=this.firstPersonMotion(game)
@@ -1995,9 +1996,17 @@ export class View {
       p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
       p.pitch+=(-.24-p.pitch)*ease
     }
-    const low=event==='meal'||event==='bury'||event==='pouch'||event==='rest'||event==='goodbye'||!!lifting
+    // Work near the ground is done on the knees, looking at the hands.
+    const work=game.ops?.active && game.action?.kneel!=null?game.action:null
+    const low=!!work||event==='meal'||event==='rest'||event==='goodbye'||!!lifting
     this.kneel+=(Number(low)-this.kneel)*(1-Math.exp(-dt*3))
     c.position.set(p.x,p.y+bob-.068*pose.landing*sway-.52*this.kneel*motion*(1-p.crouch),-p.d)
+    if(work && motion){
+      const ease=1-Math.exp(-dt*4.5),reach=distance(p,work.at)
+      const turn=bearing(p,work.at)-p.yaw
+      if(reach>.15) p.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*ease
+      p.pitch+=(Math.atan2(work.kneel+this.field.rise(p,work.at)-c.position.y,Math.max(.3,reach))-p.pitch)*ease
+    }
     if(event==='road'){
       const lower=motion*T.MathUtils.smoothstep(game.roadTime??0,.18,1.64)
       c.position.y-=lower*.59
@@ -2030,18 +2039,8 @@ export class View {
       p.pitch+=(-.17-p.pitch)*ease
     }
     if(this.index===3){
-      if(low&&motion){
-        const target=game.objective
-        const dx=bearing(p,target)-p.yaw
-        const reach=distance(p,target)
-        const y=event==='meal'?.51:.12
-        const pitch=event==='pouch'&&game.foundPouch?-.17:Math.atan2(y-c.position.y,Math.max(.2,reach))
-        const weight=1-Math.exp(-dt*4.5)
-        if(reach>.15) p.yaw+=Math.atan2(Math.sin(dx),Math.cos(dx))*weight
-        p.pitch+=(pitch-p.pitch)*weight
-      }
       this.pouch.visible=this.pouchGlow.visible=!game.foundPouch
-      if(event==='bury') this.bury(game)
+      this.bury(game)
     }
     // Let the shoulder absorb most of the impact. A hit should read even
     // at low frame rates without shaking the sights across the target.
@@ -2063,7 +2062,7 @@ export class View {
       const pitch=Math.atan2(height-c.position.y,range)+.145
       c.rotation.x=T.MathUtils.lerp(c.rotation.x,pitch,weight)
     }
-    c.position.y+=this.field.ground(p)
+    c.position.y+=this.field.ground(p)+(game.ops?.rideLift??0)
     this.viewCamera.fov=65-22*p.aim+motion*4*p.sprint
     // A rifle shot shoves the head back a finger's breadth. The point of aim
     // stays where the mouse put it.
@@ -2075,8 +2074,12 @@ export class View {
     this.viewCamera.updateProjectionMatrix()
     // The cut to dusk also applies to a restored checkpoint and the return
     // from the memory. This same map hosts daytime combat and Front Lines.
-    const facts=game.ops?.facts
+    const facts=game.ops?.facts??game.sky
     const evening=facts?.hour==='dusk' || this.index===6 && (game.objective?.event==='remember'||!!game.sit)
+    // Hours pass behind a black screen.
+    if(game.curtain) this.art.dated=false
+    // Behind a black screen it can be another hour at once.
+    if(game.curtain) this.art.dated=false
     this.art.animate(t,p,dt,game.clock,evening,facts?.night??Number(facts?.hour==='night'),facts?.dawn??Number(facts?.hour==='dawn'))
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
@@ -2093,20 +2096,13 @@ export class View {
     }
     if(this.orders){
       const runner=game.runner
-      if(game.mountain){
-        this.orders.visible=false
-        for(const fire of this.art.fires) fire.lit=fire.stage===5?game.aidBurning:game.stage>=fire.stage
-      }else this.orders.visible=!!runner && !runner.hp
-      if(this.orders.visible && !game.mountain){
+      this.orders.visible=!!runner && !runner.hp
+      if(this.orders.visible){
         this.orders.position.set(runner.x+.25,.047,-runner.d)
         this.orders.rotation.y=runner.yaw
       }
     }
     this.scene.userData.reducedMotion=this.options.still
-    if(this.options.quality>0 && t-this.lastShadow>=1/(this.options.ultra?48:this.options.quality===2?24:12)){
-      this.lastShadow=t
-      this.art.sun.shadow.needsUpdate=true
-    }
     this.key.castShadow=this.options.quality>0
     if(!this.options.quality && this.scene.environment){
       this.scene.environment.dispose()
@@ -2129,19 +2125,22 @@ export class View {
     if(!menu && game.crowd?.length && game.stage===0 && !this.models.flag){
       this.drawHands('flag',game,t)
     }
-    if(this.art.sun.shadow.needsUpdate) this.renderer.shadowMap.needsUpdate=true
     this.player=p
     this.props?.update(game,dt,t)
     this.carryLight(game,dt)
-    this.sets?.update(game)
+    this.sets?.update(game,p,dt)
     this.season?.update(game,p,dt,this.options.still)
     this.objects.sync(game.clock,this.warmBattle?null:p)
+    if(game.ops && game.index<2) dress(game.ops)
     this.small.sync(game.clock)
     this.scarecrows.sync(game.people,this.field,game.clock,this.options.still)
     this.people(game,t,dt)
-    this.nature?.(game,t,dt,this.options.quality,this.warmBattle,this.actors)
+    this.nature?.(this.swept(game,t),t,dt,this.options.quality,this.warmBattle,this.actors)
     this.field.procession?.(game,t,dt)
-    if(game.mountain) this.mountainEffects(game)
+    if(game.mountain){
+      this.valley.update(game,t,dt)
+      this.mountainEffects(game)
+    }
     this.fx(game.slow?dt*.44:dt,p)
     // Submit scenery behind the player once during loading. Turning at the
     // first flag would otherwise compile the camp kitchen and its shadows.
@@ -2165,7 +2164,11 @@ export class View {
     for(const child of this.scene.children){
       if(child.visible && child.matrixWorldAutoUpdate) child.updateMatrixWorld()
     }
-    if(this.options.quality) this.lighting.render(this.scene,this.index,this.art.sun)
+    c.updateMatrixWorld()
+    this.daylight.update(p,c,this.warmBattle || !game.clock)
+    if(this.options.quality && this.lighting.capable) this.lighting.render(this.scene,this.index,this.art.sun,{
+      still:this.options.still,aim:game.kind && game.fighting?p.aim:0,seated:menu?0:this.settled(game,dt),focus:this.attention(game,dt),dt
+    })
     else{
       this.renderer.clear()
       this.renderer.render(this.scene,c)
@@ -2176,8 +2179,9 @@ export class View {
     this.key.color.copy(this.art.sun.color)
     this.key.position.setLength(2.4).applyQuaternion(c.quaternion.clone().invert())
     this.hud.environmentRotation.set(-c.rotation.x,this.scene.environmentRotation.y-c.rotation.y,-c.rotation.z,'XYZ')
-    this.key.intensity=this.art.sun.intensity*(this.index===0 && p.d<4?.54:.82)
-    this.bounce.intensity=(this.index===2?.86:1.21)*(1-.84*this.art.night.value)*(1-.4*this.art.dawn.value)
+    // The hands stand in the same sun, shade and sky as everyone else.
+    this.key.intensity=this.art.sun.intensity
+    this.bounce.intensity=this.index===2?.86:0
     if(this.warmBattle && game.index>=4) this.drawHands('short',game,t)
     if(!menu) this.held(game,t)
     this.warmBattle=false

@@ -64,7 +64,7 @@ export class Shape{
 const wood=0x8a6443,dark=0x4e382a,pale=0xb58f61,iron=0x37383a,brass=0xb98b45,ink='#2b2320'
 const grainy=(tone,k=90)=>(x,y,z)=>tint.set(tone).multiplyScalar(.86+.2*Math.abs(sin(x*k+3*sin(y*k*.3)+z*k*.7))).getHex()
 
-function page(width,height,draw){
+export function page(width,height,draw){
   if(typeof document==='undefined') return null
   const canvas=document.createElement('canvas')
   canvas.width=width
@@ -76,7 +76,7 @@ function page(width,height,draw){
   return map
 }
 // Mulberry paper: long pale fibres, folds that have picked up dirt.
-function paper(ctx,w,h,rng,base='#e4d5b4',folds=[]){
+export function paper(ctx,w,h,rng,base='#e4d5b4',folds=[]){
   ctx.fillStyle=base
   ctx.fillRect(0,0,w,h)
   for(let i=0;i<w*h/90;i++){
@@ -100,7 +100,7 @@ function paper(ctx,w,h,rng,base='#e4d5b4',folds=[]){
   }
 }
 // A sheet of paper is never flat. lift(u,v) gives its height in metres.
-function leaf(map,w,h,lift,segments=14,where){
+export function leaf(map,w,h,lift,segments=14,where){
   const g=new T.PlaneGeometry(w,h,segments,segments)
   g.rotateX(-PI/2)
   const {position}=g.attributes
@@ -113,7 +113,7 @@ function leaf(map,w,h,lift,segments=14,where){
 }
 
 const people=['최성호','이동욱','윤남일','오만수','김덕재','한준서']
-const builders={
+export const builders={
   // Half of the stick they broke in two. One end is worn, the other is a break.
   chalk(s,{whole}){
     const long=whole?.088:.046,r=.0072
@@ -143,6 +143,24 @@ const builders={
   // The same knot where it does its work: round a post, a shaft or a bar.
   knot(s,{r=.05,turn=0}){
     knot(s,at(0,0,0,0,turn),r)
+  },
+  // As much as a hand can hold.
+  straw(s){
+    for(let i=0;i<26;i++){
+      const a=i*2.4,r=.004+.0055*Math.sqrt(i),x=r*cos(a),z=r*sin(a)
+      s.rod([x,-.09-.03*sin(i*1.7),z],[x*3.4+.01*sin(i),.12+.05*cos(i*2.3),z*3.4],.0016,i%3?0xc9a45c:0xb18b48)
+    }
+    return {grip:[0,0,0],tool:true}
+  },
+  // A very small grave: turned earth, patted down, and stones laid along it.
+  mound(s){
+    const soil=(x,y,z)=>(Math.floor(x*38)+Math.floor(z*31)+Math.floor(y*44))%3?0x5a4633:0x6d5640
+    s.ball(.36,.2,.6,soil,at(0,.02,0),(x,y,z)=>.8+.22*sin(x*31+z*17)*cos(z*43))
+    for(let i=0;i<13;i++){
+      const a=i/13*2*PI+.1*sin(i*5),r=.045+.022*Math.abs(sin(i*3.1))
+      s.ball(r*1.3,r*.8,r,i%3?0x8d867b:0xa39b8e,at(.4*sin(a),.03,.64*cos(a),0,i))
+    }
+    return {}
   },
   // Wrists tied in front.
   cord(s){
@@ -581,7 +599,8 @@ function knot(s,where,r,ground=-1){
 }
 
 const finish={cauldron:[.6,.35],kettle:[.55,.4],hammer:[.6,.3],bowl:[.28,0],basin:[.7,0],shards:[.42,0]}
-export const propKinds=Object.keys(builders)
+// Asked each time, because a chapter can bring builders of its own.
+export const propKinds={includes:kind=>Object.hasOwn(builders,kind)}
 const shared=new Map()
 // `spec` may be a kind or a field.props entry with options of its own.
 export function propMesh(spec){
@@ -591,11 +610,11 @@ export function propMesh(spec){
   if(!make) return null
   const root=new T.Group()
   root.name=kind
-  const {lid,whole,empty,rice,color,r,turn,size}=options
+  const {lid,whole,empty,rice,color,r,turn,size,small,open,torn,count,burnt,spilled}=options
   // Same shape, same buffer. Only paper is written fresh.
-  const key=[kind,lid,whole,empty,rice,color,r,turn,size].join()
+  const key=[kind,lid,whole,empty,rice,color,r,turn,size,small,open,torn,count,burnt,spilled].join()
   let entry=shared.get(key)
-  const plain=!['letter','handbill','packet','roster','slate','notebook','lantern'].includes(kind)
+  const plain=!['letter','handbill','packet','roster','slate','notebook','lantern','stake','jamo','tally','kite','notice','drying','flame'].includes(kind)
   if(!entry || !plain){
     const shape=new Shape(),info=make(shape,options)??{}
     entry={geometry:shape.parts.length?shape.geometry:null,info}

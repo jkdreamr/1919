@@ -1,27 +1,83 @@
 // The evening after the raid: seven villages, one camp to empty and a river
-// to cross. Played by keys only, for each way the raid can have ended.
+// to cross. Played by keys only: once with every kindness, once with none,
+// and from the village on with every line of talk skipped.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {playNight} from '../tools/play/night.mjs'
+import {retraced} from '../tools/play/campaign.mjs'
+import * as T from 'three'
+import {build} from '../src/world.js'
+import {chapters} from '../src/story.js'
+import {Mission} from '../src/mission.js'
 
-const runs=[
-  {seed:1,ending:'fighting',mode:'careful'},
-  {seed:2,ending:'hurt',mode:'rush',reload:true},
-  {seed:3,ending:'alone',mode:'careful',reload:true},
-  {seed:4,ending:'fighting',mode:'rush',difficulty:'veteran'}
-]
-for(const options of runs){
-  const label=JSON.stringify(options)
-  const heard=new Set()
-  const run=playNight({...options,watch(g){if(g.queue[0]) heard.add(g.queue[0])}})
-  const {game}=run
-  assert.ok(game.done,label+' stopped at '+game.objective?.event)
-  assert.deepEqual(run.conjured.map(c=>c.what+' '+c.who+' '+c.range),[],label)
-  const said=text=>[...heard].some(line=>line.includes(text))
-  // The dead don't speak and the living are remembered.
-  const spoke=name=>[...heard].some(line=>line.startsWith(name+'|'))
-  if(options.ending==='alone') assert.ok(!spoke('Man-su') && !spoke('Deok-jae'),label)
-  if(options.ending==='hurt') assert.ok(spoke('Man-su') && !spoke('Deok-jae'),label)
-  assert.equal(game.deeds.has('grandmotherSafe'),game.ops.who('gran').hp>0)
-  assert.equal(said('You’re the first who ever asked'),game.deeds.has('grandmotherSafe'),label)
+const play=options=>{
+  const heard=new Set(),track=[],label=JSON.stringify({...options,from:!!options.from})
+  let second=-1
+  const run=playNight({...options,watch(g,run){
+    if(g.queue[0]) heard.add(g.queue[0])
+    if(Math.floor(run.clock)!==second && ['hollow','doors','carry'].includes(g.objective?.event)) second=Math.floor(run.clock),track.push({x:g.p.x,d:g.p.d})
+  }})
+  assert.ok(options.until || run.game.done,label+' stopped at '+run.game.objective?.event)
+  assert.deepEqual(run.conjured.map(c=>c.what+' '+c.who+' '+c.range+' m, step '+c.stage),[],label)
+  return {...run,label,track,facts:run.game.ops?.facts,deeds:run.game.deeds,
+    said:text=>[...heard].some(line=>line.includes(text)),spoke:name=>[...heard].some(line=>line.startsWith(name+'|'))}
 }
-console.log('night ok')
+const only=(run,list)=>{for(const [name,on] of Object.entries(list)) assert.equal(run.deeds.has(name),!!on,run.label+' '+name)}
+const spots={}
+
+// --- Somebody patient ---
+const kind=play({seed:1,ending:'fighting'})
+only(kind,{springHollow:1,chilSeong:1,egg:1,clock:1})
+assert.equal(kind.deaths,0)
+assert.equal(kind.facts.ridge.sent,0,'nobody came down for a quiet village')
+assert.equal(kind.deeds.has('grandmotherSafe'),kind.said('You’re the first who ever asked'))
+assert.ok(kind.said('It’s two hens') && kind.said('I’m small') && !kind.said('More lanterns behind us'))
+const village=['hollow','doors','carry'].reduce((sum,id)=>sum+kind.per[id],0)
+assert.ok(village>240 && village<420,'the village took '+village.toFixed(0)+' s')
+// Going over to the old man's lamp and back is the only ground covered twice.
+const back=retraced(kind.track)
+assert.ok(back.share<.11,'walked the village twice over: '+JSON.stringify(back))
+for(const save of kind.saves) spots[JSON.parse(save).step]??=save
+
+// --- Somebody who isn't, and who stops playing at every step ---
+const rough={old:0,hen:'no',clock:'no',lamp:0,hush:0,tuck:0,swing:0,patient:0,low:0,gentle:0}
+const rude=play({seed:2,ending:'hurt',mode:'rush',reload:true,will:rough})
+only(rude,{springHollow:1,chilSeong:0,egg:1,clock:1})
+assert.ok(rude.facts.ridge.sent>0 && rude.said('More lanterns behind us') && rude.said('WHO’S THAT?'),'noise brought nobody')
+assert.ok(rude.said('I can’t see Grandfather Heo’s lamp') && rude.said('That’s four o’clock') && !rude.said('It’s two hens'))
+assert.ok(rude.spoke('Man-su') && !rude.spoke('Deok-jae'))
+
+// --- Somebody who doesn't listen to a word of it ---
+const deaf=play({seed:3,ending:'fighting',from:spots.hollow,will:{hen:'out',clock:'leave',listen:0,swing:0}})
+only(deaf,{springHollow:1,egg:0,clock:0})
+
+// --- A save from before there was a village ---
+const before=play({seed:4,from:readFileSync(new URL('./saves/night-before-spring-hollow.json',import.meta.url),'utf8')})
+only(before,{springHollow:0,chilSeong:0,egg:0,clock:0})
+assert.ok(!before.spoke('Potter') && !before.spoke('Bride'))
+
+// --- The village can be drawn at every step, and nothing in it is nowhere ---
+const nothing=new Proxy({},{get:()=>()=>({addColorStop(){}}),set:()=>true})
+globalThis.document={createElement:()=>({getContext:()=>nothing}),createElementNS:()=>({style:{},addEventListener(){}})}
+const {HollowArt}=await import('../src/hollowArt.js')
+const ground=build(4,null,chapters[7].ground),glow=(x,y,d,size)=>{
+  const sprite=new T.Sprite()
+  sprite.position.set(x,y,-d)
+  sprite.scale.setScalar(size)
+  return sprite
+}
+for(const save of kind.saves.filter((_,i)=>i%2)){
+  const game=new Mission(ground,7,()=>{},JSON.parse(save),[]),scene=new T.Scene(),actors=new Map()
+  const hollow=new HollowArt(scene,{glow},ground,{glow:new T.Texture()})
+  for(const a of game.people){
+    const obj=new T.Group(),[head,back]=[1.5,1].map(y=>{const part=new T.Object3D();part.position.y=y;obj.add(part);return part})
+    obj.position.set(a.x,0,-a.d)
+    obj.userData={head,back,palm:(side,y,out)=>back.localToWorld(out.set(side*.2,y,.3))}
+    actors.set(a,{obj})
+  }
+  for(let i=0;i<8;i++) game.update(1/30,{forward:0,right:0}),hollow.sync(game,1/30,false,actors)
+  scene.updateMatrixWorld(true)
+  scene.traverse(({matrixWorld:{elements},type})=>assert.ok(elements.every(Number.isFinite),JSON.parse(save).step+' draws a '+type+' nowhere'))
+}
+
+console.log('night ok',[kind,rude,deaf,before].map(run=>run.clock.toFixed(0)+' s').join(', '))

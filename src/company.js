@@ -1,5 +1,6 @@
 import {bearing,clamp,distance,point,random} from './field.js'
 import {canSee} from './attention.js'
+import {sleeveCall,stepOf} from './story.js'
 
 const liftTime=.72
 const graspRange=2.2
@@ -14,6 +15,11 @@ export const chest=a=>point(a.x-.98*a.down*Math.sin(a.yaw),a.d-.98*a.down*Math.c
 
 // Let a companion look around and change position while the player waits.
 // Keep the next spot on the player's side of the walls and market stalls.
+// Looked at from close by, a companion looks back. Stepping round to the
+// usual place at the player's shoulder would keep her out of reach for good.
+export function faced(p,a){
+  return distance(a,p)<2.4 && Math.cos(bearing(p,a)-p.yaw)>((p.speed||0)<.8?.8:.95)
+}
 export function followSpot(game,person,x,d){
   const {p,field,clock}=game
   // Stop beside a waiting player and occasionally change footing. Keeping
@@ -86,7 +92,7 @@ export class Company {
   get offer(){
     const game=this.game,t=game.tags
     if(!this.ready || this.grip) return null
-    if(game.index===1 && game.complete && game.objective.event==='arrest'){
+    if(this.torn!==undefined){
       return !this.slipped && this.torn<1.7 && this.within(t.friend,graspRange,-.1)?
         {kind:'grasp',person:t.friend,hold:true,label:'Don’t let go'}:null
     }
@@ -165,7 +171,7 @@ export class Company {
     this.touch={person,side,weight,until:this.game.clock+seconds}
   }
   get gathering(){
-    return this.game.past('chant') || this.game.complete ? leaderSpot : this.game.chapter.steps[0]
+    return this.game.past('chant') || this.game.complete ? leaderSpot : stepOf(1,'chant')
   }
   sendLeader(){
     const {friend}=this.game.tags
@@ -196,13 +202,6 @@ export class Company {
     if(this.grip) this.updateGrip(dt,input)
     this.updateLift(dt,input)
     if(this.torn!==undefined) this.updateArrest(dt,input)
-    else if(game.index===1 && game.complete && game.objective.event==='arrest'){
-      // He starts back towards them while he calls.
-      const {friend}=game.tags,gap=distance(friend,p)
-      friend.dest=gap>1.45?point(p.x+(friend.x-p.x)*1.25/gap,p.d+(friend.d-p.d)*1.25/gap):null
-      friend.speed=2.4
-      if(!friend.dest) friend.yaw=bearing(friend,p)
-    }
     if(this.chase) this.updateChase()
     for(const a of this.fallen) if(a.down<.92 && this.lift?.person!==a) a.down=Math.min(.92,a.down+(a.dest?0:dt*2.1))
     this.updateFallers()
@@ -493,7 +492,7 @@ export class Company {
     const line=this.calls===1 && {
       '0,meal':game.chapter.intro[0],
       '0,fence':game.objective.lines?.[0],
-      '1,chant':game.chapter.intro[0]
+      '1,chant':sleeveCall
     }[game.index+','+game.objective.event]
     if(!line) return
     game.walkAndTalk=true

@@ -1,6 +1,7 @@
 import {arrive} from './arrivals.js'
-import {distance,point} from './field.js'
-import {halt,march} from './march.js'
+import {bearing,distance,point} from './field.js'
+import {along,halt,march} from './march.js'
+import {bills,bowls,pack,pot,scratch} from './mountainPlaces.js'
 import {streamHalfWidth,streamX} from './mountains.js'
 
 // The first evening: up the stream, through Spring Hollow, a night without a
@@ -27,9 +28,9 @@ export const elders=(g,x,d,props={},boy={})=>{
   g.person('grandmother','woman',x,d,0,{seed:known?191:226,activity:'halmoni',...props})
   g.person('dol','child',x+1,d+1.4,0,{seed:204,activity:'boy',watch:true,...boy})
 }
-const bowls=point(4.1,28.6),pot=point(-4.1,33),pack=point(1.6,80),scratch=point(-27.4,84)
-export const bills=[point(-6,28.6),point(5.2,38.4),point(-7.4,41.4)]
 // Places an old woman might sit down where nobody would look twice.
+// The last of the pines, with the whole width of the draw in front of it.
+const edge=point(-12.4,99.4)
 const nooks=[point(-9.2,105.2),point(9,101.8),point(6.2,115.2)]
 const guestSeat={manSu:[-30.6,86.6],deokJae:[-25.2,87.4],namIl:[-31,83.4]}
 const mouths={haeSu:'forHaeSu',giTae:'forGiTae',chilBok:'forChilBok',sunDal:'forSunDal',lee:'forLee',deokJae:'forDeokJae'}
@@ -88,7 +89,7 @@ export const hollowPhases=[
         g.chat([[5,'water']])
         if(now.march.at>17 && !g.queue.length){
           now.shoe=point(lee.x,lee.d-.4)
-          g.emit('splash',now.shoe)
+          g.emit('impact-water',now.shoe)
           g.talk('shoe')
           g.step('shoe')
         }
@@ -115,12 +116,12 @@ export const hollowPhases=[
           now.march.who.lee??=[2.2,1.1]
           if(g.once('paste')) g.talk('paste')
         }
-        if(p.d>16.5 && Math.abs(p.x)<9) g.next()
+        if(p.d>15.6 && Math.abs(p.x)<9) g.next()
       }
     }
   },
   {
-    id:'hamlet',start:[1.6,17.4,-.1],calm:true,light:'rainy',rain:.1,walking:true,
+    id:'hamlet',start:[1.6,17.4,-.1],calm:true,slung:true,light:'rainy',rain:.1,walking:true,
     arrange(g){g.company(1,14)},
     enter(g){
       villagers(g)
@@ -159,7 +160,10 @@ export const hollowPhases=[
         now.bills[bill]=false
         g.emit('paper')
         if(!now.bills.some(Boolean)) g.deeds.add('billsDown')
-      }else if(wrapped) g.step('days')
+      }else if(wrapped){
+        g.once('wrapped')
+        g.step('days')
+      }
       else if(lifted){
         Object.assign(now,{pair:'lee',empty:true,pace:.66})
         delete now.march.who.lee
@@ -233,11 +237,12 @@ export const hollowPhases=[
       g.now.fed=[]
       march(g,toPines,{lookout:[8,0],lee:[1.8,1],haeSu:[-2.4,.8],mentor:[3.6,-.8],giTae:[-4,-.5],sunDal:[-5.6,.6],chilBok:[-7,-.4],...tags.manSu&&{manSu:[-8.6,.4]},...tags.deokJae&&{deokJae:[-9.8,-.4]},...tags.namIl&&{namIl:[-11,.4]}})
       g.sendOff('grandmother',[[-2,72],[-2.6,65],[1.6,62.6]],{speed:1.1,leaves:true})
+      g.talk('backwards')
       g.step('walk')
     },
     describe(g){
       const {step,fed}=g.now
-      if(step==='walk') g.markPath('Get under the pines before dark','They will look for smoke, so there won’t be any',14)
+      if(step==='walk') g.markPath('Walk backwards into the pines',g.now.wrong>.5?'Your toes point at the hill. Turn your back to the pines':'Prints that come out of the pines, not prints that go in',9)
       else if(step==='share') g.mark(g.tags[closest(g,hungry(g))]??g.p,'Share out the cold millet',fed.length?'':'Walk round the circle')
       else if(step==='boy') g.mark(g.tags.dol,'The boy is shivering')
       else if(step==='sign') g.mark(scratch,'','He has scratched a shop sign in the dirt')
@@ -266,19 +271,52 @@ export const hollowPhases=[
         g.step('ask')
       }
     },
-    update(g){
+    // The soft ground between the lane and the pine needles keeps a print until
+    // morning. Which way the toes point is all a tracker has to go by.
+    heel(g,dt){
+      const {now,p,log,tags,clock}=g,{path,at,who}=now.march
+      const way=along(path,at),soft=at>1.5 && at<now.march.end-5
+      now.pace=soft?.46:null
+      const across=(p.x-way.x)*Math.cos(way.yaw)-(p.d-way.d)*Math.sin(way.yaw)
+      now.wrong=soft && g.since>7 && p.speed>.5 && Math.cos(p.yaw-way.yaw)>-.2?(now.wrong||0)+dt:Math.max(0,(now.wrong||0)-dt)
+      if(now.wrong>1.2 && g.once('toes')) g.shout('toesUp')
+      if(now.wrong>5 && !log.prints){
+        log.prints=true
+        g.queue.length=0
+        g.talk('company')
+      }
+      // The others have done this before. All but one of them.
+      for(const tag of Object.keys(who)) if(tag!=='lookout' && tags[tag]) tags[tag].heel=soft && !log.prints
+      if(!soft || log.prints || g.queue.length) return
+      if(at>10 && g.once('tree')) return g.talk('anyTrees')
+      if(now.did.includes('tree') && g.once('thud')){
+        g.emit('knock',tags.lee)
+        return g.talk('oneTree')
+      }
+      if(Math.abs(across)>1.9 && !(clock<now.steerAt)){
+        now.steerAt=clock+4
+        g.talk(across>0?'steerRight':'steerLeft')
+      }
+    },
+    update(g,dt){
       const {now,tags,log}=g
       if(now.step==='walk'){
-        if(now.march.at<now.march.end-5 || g.veil) return
+        this.heel(g,dt)
+        if(now.march.at<now.march.end-5 || g.curtain) return
+        if(!log.prints && g.once('heels')) g.talk('heels')
+        if(!log.prints) g.deeds.add('noTracks')
+        if(g.queue.length) return
         g.fade(()=>{
           halt(g)
+          for(const a of g.people) a.heel=false
+          now.pace=null
           now.light='night'
           const seats={lee:[-28.8,83.9],haeSu:[-26.4,82.6],giTae:[-24.9,84.4],chilBok:[-25,86.2],sunDal:[-27.2,88],mentor:[-29.4,86.8],lookout:[-23.4,81.4],...guestSeat}
           for(const [tag,[x,d]] of Object.entries(seats)) if(tags[tag]) g.put(tags[tag],x,d,{seated:!['lookout','mentor'].includes(tag)})
           for(const [tag] of packing) if(tags[tag]) g.remove(tags[tag])
           Object.assign(g.p,g.field.nearest(-26.8,85.4),{yaw:-1.9,pitch:0})
           log.nook=Math.floor(Math.random()*nooks.length)
-          g.put(tags.grandmother,nooks[log.nook].x,nooks[log.nook].d,{seated:true})
+          g.put(tags.grandmother,nooks[log.nook].x,nooks[log.nook].d,{seated:true,brave:true})
           g.put(tags.dol,-19.4,92.4)
           g.talk('dark')
           g.step('share')
@@ -314,15 +352,17 @@ export const hollowPhases=[
         else g.next()
       }
       // He comes in from the trees when Seong-ho’s count is one too many.
-      if(now.did?.includes('count') && /^(Dol|Dong-wook)/.test(g.queue[0]??'') && g.once('crept')) Object.assign(tags.dol,{dest:point(-27.4,85.9),speed:2.2})
+      if(now.did.includes('count') && /^(Dol|Dong-wook)/.test(g.queue[0]??'') && g.once('crept')) Object.assign(tags.dol,{dest:point(-27.4,85.9),speed:2.2})
     }
   },
   {
     id:'search',start:[-24,86.4,.7],light:'night',waiting:true,sight:1,
+    slung:g=>g.now.step==='talk' && !g.hostile.some(a=>!a.calm),
     arrange(g){
       g.company(-26,86)
       Object.assign(g.log,{pot:'sunDal',jacket:'boy',nook:1})
-      elders(g,nooks[1].x,nooks[1].d,{seated:true})
+      // Her legs won't carry her, whoever is shooting. She gets down and stays.
+      elders(g,nooks[1].x,nooks[1].d,{seated:true,brave:true})
       g.put(g.tags.dol,-27,86)
     },
     enter(g){
@@ -333,10 +373,15 @@ export const hollowPhases=[
       const round=[[-26,95],[-26.6,108],[-21,124],[-15,133.4]]
       const spots={mentor:[-3.4,134.4],lookout:[-9.6,133.6],haeSu:[1.4,134.6],giTae:[4.6,133.2],chilBok:[6,134.8],sunDal:[-6.2,135.6],dol:[-4.6,136],manSu:[-8,136.4],deokJae:[-1,136.4],namIl:[2.8,136.6]}
       for(const [i,[tag,spot]] of Object.entries(spots).entries()) g.sendOff(tag,[...round,spot],{speed:2,pause:g.clock+3+i*1.3})
-      const beats=[[[1.4,96],[-1.6,108,2.4],[4.6,109,1.6]],[[-5,99],[-8.6,99.6,2.6],[-1,101.6,1.4]],[[7.4,91],[4.8,98,2],[12,97.6,2.4]]]
-      const wanted=[[3,84],[4.4,84.6],[-7.4,88],[9,86],...log.tracks?[[7.6,84]]:[]]
+      const beats=[[[1.4,96],[-1.6,108,2.4],[4.6,109,1.6]],[[-3.2,96.6],[-2.4,98.8,2.6],[-.6,101.6,1.4]],[[7.4,91],[4.8,98,2],[12,97.6,2.4]]]
+      const wanted=[[3,84],[4.4,84.6],[-7.4,88],...log.tracks||log.prints?[[9,86]]:[],...log.prints?[[-6,88.6]]:[]]
       arrive(g,wanted.map(([x,d])=>point(x,d)),{min:24,max:60}).forEach((at,i)=>g.spawnAt('enemy',at.x,at.d,-1,{calm:true,beat:true,unit:'patrol',lantern:i<3,speed:1.25,yaw:0,
         exit:point(0,60),path:beats[i%3].map(([x,d,wait])=>[x+(i>2?1.1:0),d-(i>2?1:0),wait])}))
+      // Two who haven't come to look for anybody. One has the paper, the other
+      // has to say what is written on it.
+      const [first,second]=arrive(g,[point(-.6,76),point(.8,74.6)],{min:22,max:50})
+      tags.officer=g.spawnAt('enemy',first.x,first.d,-1,{tag:'officer',training:'officer',calm:true,unit:'clerk',lantern:true,waitFor:true,speed:1.7,yaw:0,exit:point(0,60),path:[[0,72],[7.2,83],[7.4,92.4],[.6,93.4]]})
+      Object.assign(g.person('taesik','man',second.x,second.d,0,{seed:58,activity:'interpreter'}),{path:[[.8,71],[8.2,82],[8.4,91.6],[3.2,92.8]],speed:1.75})
       g.step('go')
     },
     describe(g){
@@ -345,12 +390,15 @@ export const hollowPhases=[
       if(step==='go'){
         // Once he has had time to hear where it comes from, so does the marker.
         const near=distance(g.p,grandmother)<(g.now.heard>8?24:11)
-        g.mark(near?grandmother:point(-4,101.5),'Find Dol’s grandmother before the patrol does',loud?'They know you’re here':g.wary>.35?'Get down. Keep still':'Listen for her pipe. Three knocks')
+        const waiting=!g.now.heardOut && !loud && !near
+        g.mark(near || !waiting?grandmother:edge,'Find Dol’s grandmother before the patrol does',loud?'They know you’re here':g.wary>.35?'Get down. Keep still':
+          g.queue.length && g.clock-g.now.heardOut>4?'They’re all looking at the officer. Cross behind them':waiting && g.at(edge,5)?'Lanterns between you and the pipe. Wait for your moment':'Listen for her pipe. Three knocks')
       }else if(step==='talk' || step==='rise') g.mark(grandmother,step==='talk'?'She won’t come for being asked':'',step==='talk'?'Her bowls, or your back':'')
       else g.markPath('Walk her up to the others',loud?'':'Slowly. There are lanterns behind you',14)
     },
     action(g){
       const {step}=g.now,{grandmother}=g.tags
+      if(step==='go' && g.log.sign && !g.log.scuffed && g.at(scratch,2.1)) return {title:'Scuff out the sign with your foot',time:.9,scuff:true}
       if(step==='go' && g.beside(grandmother,2.3) && !g.hostile.some(a=>!a.calm && distance(a,g.p)<26)) return {title:'Sit down beside her',sit:true}
       if(step!=='talk' || g.queue.length || !g.beside(grandmother,3)) return
       // The bundle sits on her left. Look at the one you mean.
@@ -358,7 +406,12 @@ export const hollowPhases=[
       const aim=at=>Math.cos(Math.atan2(at.x-g.p.x,at.d-g.p.d)-g.p.yaw)
       return aim(bundle)>aim(grandmother)+.012?{title:'Pick up her bowls',how:'bowls'}:{title:'Offer her your back',how:'back'}
     },
-    use(g,{sit,how}){
+    use(g,{sit,how,scuff}){
+      if(scuff){
+        g.log.scuffed=true
+        g.deeds.add('leftNothing')
+        return g.talk('scuffed')
+      }
       if(sit){
         g.step('talk')
         return g.talk('found')
@@ -367,23 +420,61 @@ export const hollowPhases=[
       g.talk(how==='bowls'?'forTheBowls':'forTheBack')
       g.step('rise')
     },
+    // The man with the paper asks. The boy with the good handwriting answers.
+    overhear(g){
+      const {now,p,tags,clock}=g,{officer,taesik}=tags
+      if(!officer?.calm || !taesik) return
+      if(!now.heardOut){
+        if(officer.path?.length>1 || distance(officer,officer.path?.[0]?point(...officer.path[0]):p)>1.4) return
+        if(distance(p,officer)>24 || g.queue.length || !g.once('clerk')) return
+        now.heardOut=clock
+        officer.yaw=bearing(officer,taesik)
+        // When an officer speaks, everybody looks at the officer. There won't
+        // be a better moment to cross.
+        // They come up to hear him, so nobody is left standing on the way across.
+        Object.assign(officer,{pause:clock+40,rapt:clock+40})
+        const near=[[-1.4,94.8],[2.2,95.4],[-2.6,92.8],[.4,96],[3.6,94.2]]
+        for(const [i,a] of g.unit('patrol').filter(a=>a.calm).entries()) Object.assign(a,{pause:0,rapt:clock+40,waitFor:true,speed:2.5,path:[near[i%5]]})
+        return g.talk(g.deeds.has('billsDown')?'cats':'headache')
+      }
+      if(clock-now.heardOut<6 || g.queue.some(line=>/^(Officer|Tae-sik)/.test(line)) || !g.once('clerkGoes')) return
+      // He takes two of them back down with him. The third still has the foot
+      // of the draw to look at. Low, and he sees nobody on the way across.
+      Object.assign(officer,{path:[[7.4,92.4],[7.2,83],[0,72],[-2.6,65],[1.6,60]],waitFor:false,leaves:true,pause:clock+1.6,rapt:0})
+      Object.assign(taesik,{path:[[8.4,91.6],[8.2,82],[.8,71],[-3.4,64],[.6,59]],leaves:true,pause:clock+2.6})
+      const patrol=g.unit('patrol').filter(a=>a.calm).sort((a,b)=>b.d-a.d)
+      for(const [i,a] of patrol.entries()) Object.assign(a,{
+        pause:clock+(i?1.5+i:9),rapt:clock+(i?14:9),waitFor:false,speed:1.25,...i?{beat:null,leaves:true,path:[[7.4,93],[7.2,83],[0,72],[-2.6,65],[1.6+i,60]]}:{path:[[-1,89.6,2],[2.4,90.2,1.5],[-3.4,87.8,2.6]]}})
+      g.talk('lower')
+      this.after(g)
+    },
+    after(g){
+      if(g.log.joke || g.now.step==='talk' || g.now.step==='rise') return
+      g.log.joke=g.deeds.has('billsDown')?'cats':'headache'
+      g.talk(g.log.joke+'After')
+    },
     alarmed(g){
       g.log.warned=true
+      if(g.tags.taesik) g.sendOff('taesik',[[8.4,91.6],[8.2,82],[.8,71],[-3.4,64],[.6,59]],{speed:4,leaves:true})
       g.now.waiting=false
       g.shout('seen')
       g.now.moreAt=g.clock+16
     },
     update(g){
       const {now,p,tags,clock}=g,{grandmother}=tags
+      // Sitting beside her he is no taller than she is.
+      now.low=now.step==='talk' || now.step==='rise'
+      if(now.low) this.overhear(g)
       if(now.step==='go'){
         if(!g.queue.length){
           if(g.age>4 && g.once('button')) g.talk('button')
           else if(p.d>93 && g.once('lamps')) g.talk('lamps')
         }
+        this.overhear(g)
         // Three short knocks of a pipe on wood, and then she listens too.
         if(clock>now.tapAt && !g.hostile.some(a=>!a.calm)){
           now.taps=(now.taps||0)+1
-          g.emit('tap',grandmother)
+          g.emit('knock',grandmother)
           if(distance(p,grandmother)<20) now.heard=(now.heard||0)+1
           now.tapAt=clock+(now.taps%3?.34:5.2)
         }
@@ -391,7 +482,7 @@ export const hollowPhases=[
           if(i!==g.log.nook && g.at(nook,2.6) && !g.queue.length && g.once('nook'+i)) g.talk('notHere')
         })
         // Someone comes over to see what the knocking is.
-        if(!g.log.warned && distance(p,grandmother)<9 && g.once('visit')){
+        if(!g.log.warned && now.did.includes('clerkGoes') && !g.queue.length && distance(p,grandmother)<9 && g.once('visit')){
           const nosy=g.unit('patrol').filter(a=>a.calm).sort((a,b)=>distance(a,grandmother)-distance(b,grandmother))[0]
           if(nosy){
             const side=nosy.x<grandmother.x?-1:1
@@ -401,8 +492,8 @@ export const hollowPhases=[
         }
         const {voice}=g
         if(voice?.calm){
-          if(voice.pause>clock && g.once('rustle')) g.talk('rustle')
-          else if(now.did?.includes('rustle') && !g.queue.length && voice.pause<clock && distance(voice,p)>9 && g.once('deer')) g.talk('deer')
+          if(voice.pause>clock && g.once('rustle')) g.talk(g.log.prints?'printsUp':'printsDown','rustle')
+          else if(now.did.includes('rustle') && !g.queue.length && voice.pause<clock && distance(voice,p)>9 && g.once('deer')) g.talk('deer')
         }
       }else if(now.step==='rise' && !g.queue.length){
         g.support(grandmother)
@@ -410,9 +501,10 @@ export const hollowPhases=[
         march(g,[[grandmother.x,grandmother.d],[1.4,111],[2,117],[0,122],[-3,130.4]],{lee:[-2.4,.9]})
         g.step('walk')
       }else if(now.step==='walk'){
-        if(!g.log.warned) g.chat([[7,'fashion']])
-        if(p.d>128){
-          g.lower({dest:point(-4.6,134.4),speed:1.3})
+        if(!g.log.warned) g.chat([[9,'fashion']])
+        if(now.did.includes('clerkGoes') && now.march.at>1.5 && !g.queue.length) this.after(g)
+        if(p.d>127.2){
+          g.lower({dest:point(-4.6,134.4),speed:1.3,brave:false})
           g.next()
         }
       }

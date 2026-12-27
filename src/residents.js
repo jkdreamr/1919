@@ -1,6 +1,9 @@
 import {bearing,clamp,distance,random} from './field.js'
 import {spacing,districtKey} from './districts.js'
 import {attention,canSee,reachedPoint} from './attention.js'
+import {takeFright} from './bystanders.js'
+import {manners} from './manners.js'
+import {inView} from './arrivals.js'
 
 function turn(a,yaw,dt){
   const delta=yaw-a.yaw
@@ -33,7 +36,6 @@ export function storyRoutines(game){
       if(returning && reachedPoint(game,a,a.dest,.25)) a.dest=null
       if(!a.hp || a.hidden || a.side || a.dest || a.seated || a.guided || game.sit || ready && !ready()) return
       if(game.complete && game.objective?.event==='rest') return
-      if(a===t.daughter && game.escorting) return
       if(center!==a.routineCenter){
         center=a.routineCenter
         deadline=0
@@ -42,7 +44,6 @@ export function storyRoutines(game){
         wait=.6
       }
       const cell=game.index===2
-      const showing=a===t.shop && game.showingSlate
       const range=distance(game.p,a)
       const speaking=game.speaker===a || game.playerTalking && a.listeningUntil>game.clock
       if(a===t.father && game.at('fence') && range<6 && !game.complete){
@@ -63,7 +64,7 @@ export function storyRoutines(game){
       const greeting=offering || selling || expecting || game.handoff?.person===a || speaking || a===t.shop && game.lesson ||
         a===t.daughter && game.panic!==undefined
       if(game.speaker===a) a.listeningUntil=game.clock+4
-      if(greeting && !showing && range<4.8 && canSee(game,a,game.p)){
+      if(greeting && range<4.8 && canSee(game,a,game.p)){
         turn(a,bearing(a,game.p),dt)
         a.gaze=game.p
         deadline=0
@@ -81,19 +82,19 @@ export function storyRoutines(game){
       }
       a.alarmed=false
       const [x,d,yaw]=posts[index]
-      const target=showing?{x:2.02,d:36.15}:{x,d:d+offset}
+      const target={x,d:d+offset}
       if(center){
         target.x+=center.x-posts[0][0]
         target.d+=center.d-posts[0][1]
       }
       const gap=distance(a,target)
       if(!deadline) deadline=game.clock+gap/pace+1.6
-      if(gap<.045 || !showing && game.clock>deadline){
+      if(gap<.045 || game.clock>deadline){
         const watch=(a.wave || a.gaze===game.p || range<1.8) && canSee(game,a,game.p)
-        turn(a,showing?right:watch?bearing(a,game.p):yaw,dt)
-        a.working=showing || !!a.activity && a.activity!=='play' && !watch && !a.copy && !game.pursuit && a.attention!=='rest'
+        turn(a,watch?bearing(a,game.p):yaw,dt)
+        a.working=!!a.activity && a.activity!=='play' && !watch && !a.copy && !game.pursuit && a.attention!=='rest'
         wait-=dt
-        if(!showing && wait<=0) nextPost()
+        if(wait<=0) nextPost()
         return
       }
       const heading=bearing(a,target)
@@ -129,11 +130,6 @@ export function storyRoutines(game){
     route(t.rice,1.05,[[-3.65,55,right,2.6],[-3.25,54.1,Math.PI,1.5],[-2.87,55.9,right,1.8]])
   }
   if(game.index===1){
-    for(const id of game.invited){
-      const a=t[id],side=Math.sign(a.x)
-      route(a,.94,[[a.x,6.8,0,.8],[side*1.63,7.9,0,1.4],[side*1.18,6.37,0,.6]],
-        ()=>game.panic===undefined)
-    }
     route(t.friend,.88,[[-.86,12,Math.PI,1.8],[-.36,12.66,0,1.3],[-1,11.65,Math.PI,1.5]])
     route(t.printer,.75,[[-1.3,29,Math.PI,1.4],[-.58,29.62,left,1.2],[-1.72,29.36,0,2.1]])
     route(t.daughter,.83,[[2,38,left,2.2],[1.65,37.18,Math.PI,1.2],[2.2,38.79,0,1.9]])
@@ -145,9 +141,6 @@ export function storyRoutines(game){
       const pace=a.wound?.36:.6+i*.04
       route(a,pace,[[a.x,a.d,a.yaw,2.4],[a.x,a.d+side*1.26,a.yaw,1.7],[a.x,a.d-side*.47,a.yaw,1.3]])
     }
-  }
-  if(game.index===3){
-    route(t.shop,.69,[[2.02,36,right,2.2],[1.72,34.86,right,3.1],[2,37.23,right,1.9]])
   }
   if(game.index===4){
     route(t.mentor,.96,[[-1.2,3.6,right,1.4],[-1.83,4.5,0,1.9],[-1.45,3,Math.PI,1.5]])
@@ -354,6 +347,21 @@ function perform(a,game,dt){
   }
   const {start,end,pause,phase}=a
   const exchange=game.exchange
+  // Gunfire ends the working day. They hide, and once nobody is looking they
+  // are indoors with the door barred.
+  if(a.lastSeen!==undefined && takeFright(game,a,dt)){
+    a.lastSeen=game.clock
+    a.alarmed=true
+    a.seated=false
+    a.barred=game.clock+90
+    return
+  }
+  // The day waits while he has words with somebody.
+  if(a.lastSeen!==undefined && !game.exchange && manners(game,a,dt)){
+    a.lastSeen=game.clock
+    a.held=(a.held||0)+dt
+    return
+  }
   if(game.clock<a.lastSeen){
     a.held=0
     a.nextSound=a.nextTalk=0
@@ -498,7 +506,8 @@ function streetLife(game,people){
 
 export function neighborhood(game,dt){
   const {field,p}=game
-  if(!field.districts) return []
+  // Nobody hoes a field in the dark.
+  if(!field.districts || game.ops?.facts.night>.4 || game.ops?.facts.hour==='dawn') return []
   const i=Math.round(p.x/spacing),j=Math.round((p.d-32)/spacing)
   const local=[]
   for(let dx=-1;dx<=1;dx++) for(let dd=-1;dd<=1;dd++){
@@ -506,6 +515,8 @@ export function neighborhood(game,dt){
     if(!tile || distance(p,tile)>78) continue
     tile.residents??=residents(tile,game)
     for(const a of tile.residents){
+      if(game.clock<a.barred && !a.fright && (a.home=a.home || !inView(game,a))) continue
+      a.home=false
       perform(a,game,clamp(dt,.001,.2))
       if(distance(a,p)<38) local.push(a)
     }

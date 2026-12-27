@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {build} from './propArt.js'
+import {propMesh} from './props.js'
 import {distance,random} from './field.js'
 
 // Small things a scene is about: rice grains on a board, shoes on a step. Each
@@ -9,7 +10,7 @@ export class SetArt {
   constructor(scene,tex,sets){
     this.scene=scene
     this.looks={
-      wood:new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null}),
+      wood:new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null,color:new T.Color(1.45,1.45,1.45)}),
       matte:new T.MeshLambertMaterial({vertexColors:true}),
       glaze:new T.MeshPhongMaterial({vertexColors:true,specular:0x5a574e,shininess:34})
     }
@@ -21,6 +22,10 @@ export class SetArt {
       const at=item.at(game)
       const shown=!!at && distance(at,game.p)<(item.far??34)
       if(shown && !item.mesh && item.page) item.mesh=this.page(item)
+      if(shown && !item.mesh && item.prop){
+        item.mesh=propMesh(item.prop)
+        this.scene.add(item.mesh)
+      }
       if(shown && !item.mesh){
         item.mesh=new T.Mesh(build(typeof item.parts==='function'?item.parts():item.parts),this.looks[item.look??'matte'])
         item.mesh.receiveShadow=true
@@ -40,8 +45,8 @@ export class SetArt {
   // much of it has been written so far.
   page(item){
     const {w,l,upright}=item.page,canvas=document.createElement('canvas')
-    canvas.width=256
-    canvas.height=Math.round(256*l/w)
+    canvas.width=item.page.px??256
+    canvas.height=Math.round(canvas.width*l/w)
     item.canvas=canvas
     item.map=new T.CanvasTexture(canvas)
     item.map.colorSpace=T.SRGBColorSpace

@@ -316,6 +316,15 @@ export function woods(art,plan,map){
   }}
 }
 
+// One pine that can be cut down. Its foot stands on the origin of the group.
+export function lonePine(art,map){
+  const mesh=instances(pine(41,true),leafMaterial(art,map),[{x:0,y:-.4,d:0,yaw:.4,scale:1.02}],()=>tint.setRGB(.6,.74,.52))
+  mesh.castShadow=mesh.receiveShadow=true
+  mesh.customDepthMaterial=leafDepth(map)
+  mesh.frustumCulled=false
+  return new T.Group().add(mesh)
+}
+
 // The village zelkova keeps the last gold of the year.
 export function elderCrown(art,limbs,map){
   const shape=new Shape(),rng=random(1392),leaf=new T.Color(),root=limbs.root

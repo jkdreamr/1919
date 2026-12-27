@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict'
 import {existsSync,readdirSync,statSync} from 'node:fs'
 import {Hearing,level,place} from '../src/hearing.js'
-import {barks,barkLine,voiceOf} from '../src/barks.js'
+import {barks,barkLine,cries,throatOf,voiceOf} from '../src/barks.js'
 import {ahead,takeOf} from '../src/takes.js'
-import {Field} from '../src/field.js'
+import {Battle} from '../src/battle.js'
+import {Field,random} from '../src/field.js'
 
 const heard=[]
 const sound={play:(name,pan,gain,openBolt,metres,flight,where)=>heard.push({name,pan,gain,metres,flight:flight||0,...where}),
@@ -148,6 +149,88 @@ const world=(more={})=>({p:{x:0,d:0,y:1.65,yaw:0,pitch:0,hp:100,effort:0,breath:
   assert.equal(voiceOf(b),'Dong-wook')
   assert.notEqual(barkLine(a,'contact'),barkLine(a,'contact'),'the wording changes')
   assert.equal(barkLine(b,'push'),undefined)
+}
+{ // Four in ten of those who drop are heard on either side, whoever fired.
+  const battle=new Battle(new Field(120,300,-300),5,()=>{})
+  const run=(seed,options)=>{
+    Math.random=random(seed)
+    const tally={},screams=[],takes=[],mix={speak(){},play(){},shout(){},loop(){},cry(id,a,pan,gain,{kind,metres}){
+      takes.push([id,kind])
+      if(kind==='death'||kind==='words') tally[a.side]=(tally[a.side]??0)+1,screams.push({at:game.clock,x:a.x,d:a.d})
+      assert.ok(gain>0 && gain<=1 && Math.abs(pan)<=1 && metres>=0)
+    }}
+    const hearing=new Hearing(mix,options),game=world()
+    battle.emit=(name,a,b)=>name==='cry' && hearing.event(game,name,a,b)
+    battle.people=[]
+    const fallen={}
+    for(let i=0;i<1200;i++){
+      game.clock+=.35+Math.random()*2.2
+      const a=person(Math.random()*70-35,Math.random()*70-35,{side:i%3?-1:1,seed:i%8,yaw:0,role:i%3?'enemy':'ally'})
+      if(i%10===0) a.name='Man-su'
+      const shot=y=>battle.damage(a,34,{x:a.x,d:a.d,y},{x:0,d:0,side:-a.side})
+      // Some of ours go down alive. That is a man dropping like any other.
+      while(a.hp && !a.downed) shot(1.1)
+      fallen[a.side]=(fallen[a.side]??0)+1
+    }
+    return {share:side=>(tally[side]??0)/fallen[side],screams,takes}
+  }
+  const {share,screams,takes}=run(4)
+  for(const side of [1,-1]) assert.ok(share(side)>.33 && share(side)<.46,'side '+side+' cries '+share(side))
+  assert.ok(Math.abs(share(1)-share(-1))<.06,share(1)+' against '+share(-1))
+  for(let i=1;i<screams.length;i++) for(let j=i-1;j>=0 && screams[i].at-screams[j].at<1.5;j--){
+    assert.ok(Math.hypot(screams[i].x-screams[j].x,screams[i].d-screams[j].d)>=25,'two screams on top of each other')
+  }
+  const deaths=takes.filter(([,kind])=>kind==='death').map(([id])=>id)
+  assert.ok(deaths.every((id,i)=>id!==deaths[i-1]),'the same scream twice running')
+  assert.ok(new Set(deaths).size>18)
+  const hits=takes.filter(([,kind])=>kind==='hit').length
+  assert.ok(hits>900 && hits<1500,'grunts '+hits)
+  // Reduced violence keeps the breath and nothing else.
+  assert.deepEqual([...new Set(run(4,{reduced:true}).takes.map(([,kind])=>kind))],['breath'])
+}
+{ // Nobody screams with a bullet through the head, and straw never does.
+  const heard=[],mix={cry:(id,a,pan,gain,{kind})=>heard.push(kind)}
+  const hearing=new Hearing(mix),game=world()
+  const battle=new Battle(new Field(120,300,-300),5,(name,a,b)=>name==='cry' && hearing.event(game,name,a,b))
+  battle.people=[]
+  for(let i=0;i<40;i++){
+    const a=person(3,i,{seed:i,yaw:0})
+    battle.damage(a,200,{x:a.x,d:a.d,y:1.66},{x:0,d:0})
+    battle.damage(person(3,i,{dummy:true,yaw:0}),200,{x:3,d:i,y:1.1},{x:0,d:0})
+  }
+  assert.deepEqual(heard,[])
+}
+{ // Jun-seo grunts too, about every other time, and right in the middle.
+  Math.random=random(9)
+  const heard=[],mix={play(){},cry:(...args)=>heard.push(args)}
+  const hearing=new Hearing(mix),game=world()
+  for(let i=0;i<60;i++) hearing.event(game,'hurt',person(9,-20),{flight:.05})
+  assert.ok(heard.length>20 && heard.length<46,'grunts '+heard.length)
+  assert.ok(heard.every(([id,,pan,gain])=>id.startsWith('cry-jun-seo') && !pan && gain>.7))
+}
+{ // A man left lying calls for help until somebody kneels beside him.
+  const heard=[],mix={play(){},loop(){},cry:(id,a,pan,gain,{kind})=>heard.push([a,kind,game.clock])}
+  const hearing=new Hearing(mix),game=world()
+  const down=person(12,14,{side:1,role:'lee',downed:true,down:1}),mate=person(30,30,{side:1})
+  game.people=[down,mate]
+  const wait=seconds=>{for(let i=0;i<seconds*20;i++){game.clock+=.05;hearing.follow(game,.05)}}
+  wait(60)
+  assert.ok(heard.length>=5 && heard.length<=11,'calls in a minute: '+heard.length)
+  assert.ok(heard.every(([a])=>a===down) && heard.some(([,kind])=>kind==='words') && heard.some(([,kind])=>kind==='moan'))
+  Object.assign(mate,{x:12.6,d:14.4})
+  const before=heard.length
+  wait(30)
+  assert.equal(heard.length,before)
+}
+{ // Everybody who can be shot has a throat, and each take is there and short.
+  const all=Object.entries(cries)
+  assert.ok(all.length>=20)
+  for(const [who,kinds] of all) for(const [kind,list] of Object.entries(kinds)) for(const [id,seconds] of list){
+    assert.ok(existsSync('public/voices/'+id+'.mp3'),who+' '+kind)
+    assert.ok(seconds>.15 && seconds<2.2,id+' '+seconds)
+  }
+  assert.equal(new Set([0,1,2,3].map(seed=>throatOf(person(0,0,{seed})))).size,4,'the enemy has more than one throat')
+  assert.equal(throatOf(person(0,0,{side:1,role:'mentor'})),'Seong-ho')
 }
 { // Only the next few lines are fetched, and each is small.
   const line='Dong-wook|저기 있다!|x'

@@ -9,9 +9,7 @@ import {mkdir} from 'node:fs/promises'
 const out=process.argv[2]||'public/surfaces'
 const size=1024
 const recipes=[
-  {name:'crag',id:'marble_cliff_03',like:'rock_face_03',tint:[1.01,1,.975],neutral:.86,contrast:1.5,occlusion:.8},
-  {name:'ash_ground',id:'burned_ground_01',like:'brown_mud_dry',tint:[1.02,1,.985],neutral:.55,contrast:2.3,occlusion:.8,lift:.84},
-  {name:'wet_mud',id:'brown_mud_03',like:'dirt_floor',tint:[1.05,1,.92],neutral:.3,contrast:1.3,occlusion:.7,lift:.88}
+  {name:'crag',id:'marble_cliff_03',like:'rock_face_03',tint:[1.01,1,.975],neutral:.86,contrast:1.5,occlusion:.8}
 ]
 const headers={'User-Agent':'1919-the-forgotten surface pipeline'}
 async function fetchMap(files,...names){

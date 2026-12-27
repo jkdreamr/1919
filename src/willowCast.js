@@ -1,5 +1,6 @@
 import {bearing,distance,point} from './field.js'
 import {places} from './settlement.js'
+import {posted} from './riflemen.js'
 
 // Who is in Willow Hollow, and what all its scenes share.
 const line=who=>(ko,en)=>who+'|'+ko+'|'+en
@@ -47,7 +48,7 @@ const people=[
   ['teacher','man',14.7,79.6,{speed:2.6,seed:52}],
   ['bereaved','woman',places.mother.x,places.mother.d,{speed:2.5,seed:97}],
   ['suna','child',places.mother.x-.7,places.mother.d-.3,{small:true,seed:21}],
-  ['miller','man',places.dugout.x-.4,places.dugout.d,{lift:-1.8,speed:2.4,elder:true,seed:71}],
+  ['miller','man',places.dugout.x-.4,places.dugout.d,{lift:-1.8,holding:'lantern',speed:2.4,elder:true,seed:71}],
   ['millgirl','child',places.dugout.x+.5,places.dugout.d+.2,{lift:-1.8,speed:2.8,seed:18}]
 ]
 export function cast(ops){
@@ -59,6 +60,7 @@ export function cast(ops){
   // His cart and what is left of his luck are already at the water.
   if(manSu==='home') kin('mansu','man',2.4,135.6,{still:{x:2.4,d:135.6,yaw:Math.PI,seated:true},seed:64})
   if(ops.game.valley?.savedFighter) kin('scout','ally',10.4,136,{side:1,vital:true,bandaged:true,still:{x:10.4,d:136,yaw:Math.PI}})
+  posted(ops,[[-12.6,134.4],[15.6,134.4],[1.2,134.2]])
   for(const [name,role,x,d,props] of people) kin(name,role,x,d,{fixed:true,...props})
   kin('okbun','woman',17.6,70.4,{activity:'daughter',speed:3.2,fixed:true,still:{x:17.6,d:70.4,yaw:-1.6}})
   kin('taesik','official',1.4,83,{side:-1,calm:true,staged:true,seed:38,hidden:true,vital:true})
@@ -72,7 +74,19 @@ export function rest(ops,name,x,d,props={}){
   const a=ops.who(name)
   if(!a?.hp) return
   Object.assign(a,{still:{x,d,...props},path:null,guardPoint:null,dest:null,waypoint:null,headway:null})
-  if(ops.clock<.3) Object.assign(a,{x,d,yaw:props.yaw??bearing(a,props.face==='player'||!props.face?ops.p:props.face),lift:0})
+  if(ops.clock<.3) Object.assign(a,{x,d,yaw:props.yaw??bearing(a,(typeof props.face==='string'?ops.who(props.face):props.face)??ops.p),lift:0})
+}
+// Set light to a place. It is still burning when he comes back to a save.
+export const light=(ops,...stages)=>{
+  const burns=ops.facts.burns??={}
+  for(const stage of stages) burns[stage]=1
+}
+// The same, with something to do there. at: where, pose and holding: his hands.
+export function settleAs(ops,name,{at:[x,d],pose=null,holding=null,...props}){
+  const a=ops.who(name)
+  if(!a?.hp) return
+  rest(ops,name,x,d,props)
+  Object.assign(a,{pose,holding})
 }
 export const walk=(ops,name,path,pace,props)=>ops.who(name)?.hp && ops.send(ops.who(name),path,pace,{staged:ops.who(name).side<0,...props})
 

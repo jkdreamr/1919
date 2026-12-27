@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {random} from './field.js'
+import {light,smokeLight} from './shading.js'
 
 // Tileable value noise. The second channel carries the large eddies used to
 // warp the fine detail. Build it once, then scroll the two scales separately.
@@ -52,13 +53,16 @@ function burning(scene,options,fires,noise){
   const shapes=stream('shape')
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,premultipliedAlpha:true,
-    uniforms:{noiseMap:{value:noise},time:{value:0},wind:{value:0}},
+    uniforms:{...light,noiseMap:{value:noise},time:{value:0},wind:{value:0}},
     vertexShader:`
+      ${smokeLight}
       attribute vec4 origin,shape;
       uniform float wind;
       varying vec2 coord;
       varying float seed,opacity,kind;
+      varying vec3 lit;
       void main(){
+        lit=shape.w<0.?smokeLight(origin.xyz,cameraPosition):vec3(0.);
         coord=position.xy;
         seed=origin.w;
         opacity=shape.z;
@@ -85,6 +89,7 @@ function burning(scene,options,fires,noise){
       uniform float time;
       varying vec2 coord;
       varying float seed,opacity,kind;
+      varying vec3 lit;
       void main(){
         vec3 light;
         float alpha;
@@ -102,6 +107,8 @@ function burning(scene,options,fires,noise){
           float heat=clamp(fuel+.18*grain+.2,0.,1.);
           light=mix(vec3(.95,.041,.002),vec3(1.,.44,.016),smoothstep(.08,.74,heat));
           light=mix(light,vec3(1.,.95,.53),smoothstep(.56,1.,heat));
+          // Burning gas outshines anything it lights.
+          light*=1.1+1.5*heat*heat;
           absorption=.47+.33*heat;
         }else if(kind<0.){
           float age=-kind-1.;
@@ -114,8 +121,8 @@ function burning(scene,options,fires,noise){
           // Dense soot shields the interior. Sky catches the thinner upper
           // folds while the underside picks up firelight near the source.
           float rim=clamp(.68-cloud+coord.y*.64+detail*.44,0.,1.);
-          light=mix(vec3(.027,.022,.021),vec3(.21,.204,.201),rim*rim);
-          light+=vec3(.46,.084,.012)*(1.-smoothstep(.0,.34,age+.45*coord.y));
+          light=mix(vec3(.05,.045,.043),vec3(.5,.49,.485),rim*rim)*lit;
+          light+=vec3(.6,.11,.016)*(1.-smoothstep(.0,.34,age+.45*coord.y));
           absorption=1.;
         }else{
           float r=length(coord);
@@ -172,7 +179,7 @@ function burning(scene,options,fires,noise){
       // dominates near the base and the expanding curls drift downwind.
       const camp=size<1
       const duration=(camp?3.7:6.3)+.56*sin(seed)
-      const density=Math.min(.86,(camp?.26:.62+.08*sin(seed))*9/billows)*haze
+      const density=Math.min(.86,(camp?.26:.62+.08*sin(seed))*9/billows)*haze*(f.source.smoke??1)
       for(let i=0;i<billows;i++){
         const age=(time/duration+i/billows+Math.abs(seed))%1
         const phase=seed+i*2.4
@@ -234,8 +241,9 @@ export function atmosphere(scene,options,fires=[],flashMap,elevation){
   geometry.setAttribute('floorHeight',floors.setUsage(T.DynamicDrawUsage))
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,premultipliedAlpha:true,
-    uniforms:{noiseMap:{value:noise},flashMap:{value:flashMap},density:{value:0}},
+    uniforms:{...light,noiseMap:{value:noise},flashMap:{value:flashMap},density:{value:0}},
     vertexShader:`
+      ${smokeLight}
       uniform float density;
       attribute vec4 centerAngle,sizePhase,tint;
       attribute float floorHeight;
@@ -253,6 +261,8 @@ export function atmosphere(scene,options,fires=[],flashMap,elevation){
         phase=sizePhase.z;
         glow=sizePhase.w;
         color=tint;
+        // Smoke is lit. Flashes and sparks are the light.
+        color.rgb*=glow>.5?vec3(3.2):smokeLight(centerAngle.xyz+vec3(0.,offset.y,0.),cameraPosition);
         float fog=view.z*density;
         color.a*=exp(-fog*fog)*smoothstep(.22,max(.74,.43*sizePhase.x),-view.z);
       }
@@ -324,7 +334,7 @@ export function atmosphere(scene,options,fires=[],flashMap,elevation){
     const wind=.66+.25*Math.sin(windTime*.82)
     let count=0
     if(wetness>.01 && options.quality && p){
-      mist.copy(scene.fog.color).lerp(rainColor,evening?.18:.5)
+      mist.copy(rainColor)
       const n=options.quality===2?banks.length:25
       for(let i=0;i<n;i++){
         const b=banks[i]

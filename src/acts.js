@@ -75,6 +75,27 @@ export const acts={
     s.grip=[.8,.8]
     s.props=[{kind:'cord',at:[0,.35,.33]}]
   }},
+  // On his knees with both hands where everybody can see them.
+  yield:{kneel:1,still:1,sling:1,play(s,t){
+    const shake=.008*sin(t*17)
+    s.bow=.1
+    s.nod=.2-.16*sometimes(t,6,2.4)
+    s.look=.3*sometimes(t,6,2.4)*sin(t*.8)
+    s.right=[-.27+shake,1.04+.02*sin(t*1.3),.12]
+    s.left=[.27+shake,1.06+.02*sin(t*1.1+1),.12]
+    s.grip=[.05,.05]
+  }},
+  // Both palms out at a barrel that is pointing the wrong way.
+  palms:{sling:1,play(s,t){
+    const shake=.007*sin(t*15)
+    s.bow=-.07
+    s.crouch=.05
+    s.nod=.06
+    s.right=[-.25+shake,1.27+.015*sin(t*1.7),.34]
+    s.left=[.25+shake,1.3+.015*sin(t*1.7+1),.33]
+    s.grip=[.04,.04]
+    s.palms=1
+  }},
   // Walking backwards with a man's weight on both hands.
   drag:{sling:1,play(s,t,{at,also,low=0,moving=0,pace=0}){
     const heave=moving*max(0,sin(2*pace-.4))
@@ -91,6 +112,19 @@ export const acts={
     s.right=[x,y+.02*heave,z-.03]
     s.left=[u,v+.02*heave,w-.03]
     s.grip=[.88,.88]
+  }},
+  // Both fists on somebody else's door, and a look back at the street.
+  pound:{still:1,play(s,t){
+    const beat=turn(t,2.35),left=beat<.5?sin(beat*2*PI):0,right=beat>=.5?sin((beat-.5)*2*PI):0
+    const back=sometimes(t+1,2.7,.8,.2)
+    s.bow=.1-.03*(left+right)
+    s.crouch=.03
+    s.twist=.07*(left-right)
+    s.look=1.05*back
+    s.nod=-.06
+    s.left=[.15,1.42+.09*left,.4-.16*left]
+    s.right=[-.15,1.42+.09*right,.4-.16*right]
+    s.grip=[.95,.95]
   }},
   // The man being dragged. Shoulders off the ground, boots trailing.
   dragged:{play(s,t,{moving=0,pace=0,sore=1,low=0}){
@@ -245,6 +279,47 @@ export const acts={
     s.left=mix(mix(palms(1),rubbed(1),rub),mouth(1),blow)
     s.grip=[.12+.4*blow,.12+.4*blow]
     s.palms=1-rub
+  }},
+  // Out of a river in winter: arms wrapped round himself, and he shakes.
+  shiver:{play(s,t,{hip,phase=0,moving=0}){
+    const shake=.006*sin((t+phase)*41)*(.4+.6*sometimes(t+phase*2,4.7,2.6,.5))
+    s.bow=.13
+    s.nod=.17
+    s.lean=.015*sin((t+phase)*.9)*(1-moving)
+    s.right=[.13+shake,hip+.31,.2]
+    s.left=[-.12+shake,hip+.24,.235]
+    s.grip=[.6,.6]
+  }},
+  // A wet hem, twisted until it stops dripping, and then the next piece.
+  wring:{still:1,sling:1,play(s,t){
+    const one=turn(t,.32),pull=smooth(one,.12,.5)*(1-smooth(one,.78,.95))
+    s.bow=.46
+    s.nod=.26
+    s.twist=.12*pull
+    s.right=[-.09-.07*pull,.6+.06*pull,.36]
+    s.left=[.09+.07*pull,.6-.05*pull,.38]
+    s.grip=[.95,.95]
+  }},
+  // Counting by hand, one small head after another.
+  pat:{still:1,sling:1,play(s,t){
+    const head=Math.floor(turn(t,.22)*3),down=smooth(turn(t,.66),.1,.45)*(1-smooth(turn(t,.66),.75,1))
+    s.bow=.24
+    s.nod=.28
+    s.look=.16*(head-1)
+    s.right=[-.05+.17*(head-1),1.2-.1*down,.47]
+    s.left=[.17,.98,.3]
+    s.grip=[.15,.3]
+  }},
+  // Along a rope that runs on his left, hand over hand, against the current.
+  cling:{sling:1,play(s,t,{moving=0,pace=0}){
+    const step=.13*moving*sin(pace)
+    s.bow=.2
+    s.lean=.07
+    s.crouch=.04
+    s.nod=.1
+    s.left=[.5,1.09,.3+step]
+    s.right=[.36,1.07,.3-step]
+    s.grip=[.95,.95]
   }}
 }
 

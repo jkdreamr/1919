@@ -9,6 +9,9 @@ const live=(title,event,lines=[])=>({title,event,lines,live:true})
 const fight=(title,d,waves,lines,event)=>({title,d,waves,lines,event})
 const roadDefense=(...args)=>({...fight(...args),columns:true})
 
+// Called across the crowd if the player hangs back.
+export const sleeveCall='Min-jae|내 소매 잡아. 사람 많다.|Hold my sleeve. Look how many came.'
+
 // Jun-seo answers Eun-ji's question in the fields after the last lesson.
 export const promise={
   father:'Jun-seo|아버지랑 대문부터 달아야지. 설거지도 내가 할게.|I’ll help Father hang the gate first. And I’ll do the dishes.',
@@ -40,11 +43,6 @@ export const courier={
       'Seong-ho|장날마다 두 사람 몫을 차려 놓으신단다. 네 밥까지.|Every market day she sets two places. One of them is yours.'
     ]
   }
-}
-export const merchantNews={
-  cloth:'Shopkeeper|포목점 아주머니가 은지의 석판을 주워 오셨어.|The cloth seller brought me Eun-ji’s slate.',
-  rice:'Shopkeeper|쌀집 아저씨가 잿더미에서 이걸 찾았어.|The rice seller found this in the ashes.',
-  both:'Shopkeeper|네가 종이를 건넨 그 두 사람이 이걸 찾아왔어.|The two you gave the papers to found this for me.'
 }
 
 // All dialogue is original fiction. A line contains speaker, original and translation.
@@ -108,35 +106,40 @@ export const chapters=[
     ]
   },
   {
-    name:'만세',part:'Chapter I',date:'March 1919  ·  Korea',
-    stakes:'Your village has come to call for independence. Stay close to Min-jae.',
+    name:'만세',part:'Chapter I',date:'March 1919  ·  Market day',
+    stakes:'Everyone you invited has come, and nobody has come to shop.',
     context:'On March 1, declarations of independence and demonstrations began a movement that spread across Korea. Colonial police and troops violently suppressed gatherings.',
-    start:[0,2,0,0],
-    intro:['Min-jae|내 소매 잡아. 사람 많다.|Hold my sleeve. Look how many came.'],
+    start:[0,-27,0,0],
+    intro:[],
     steps:[
-      go('Join Min-jae in the procession',-.86,12,[
-        'Min-jae|어머니한테는 시장에 간다고 했어. 넌 뭐라고 했어?|I told Mother I was going to market. What did you say?',
-        'Jun-seo|나도 장에 간다고 했지.|Same as you. To market.',
-        'Crowd|대한 독립 만세!|Long live Korean independence!'
-      ],'chant'),
-      go('Join the chant at the front',0,24,[
+      live('Paint the four corners of the flag','flag'),
+      live('Pass out the handbills','market'),
+      live('Stand between Min-jae and his mother','mother'),
+      live('Share your mother’s rice balls','share'),
+      live('See what Tae-sik is writing','notebook'),
+      live('Read it aloud','read'),
+      go('Join Min-jae in the procession',-.86,12,[],'chant'),
+      live('Carry the call up the street','street'),
+      live('Get them out of the front row','standoff'),
+      go('Call out with everyone',0,31,[
         'Crowd|대한 독립 만세! 만세!|Long live Korean independence! Manse!',
         'Officer|解散しろ！ 道を空けろ！|Disperse! Clear the road!',
         'Min-jae|준서야, 엎드려!|Jun-seo, get down!'
       ],'crackdown'),
       go('Bandage the wounded printer',-1.3,29,[
-        'Printer|내 딸이 저쪽에… 파란 저고리…|My daughter went that way. Blue jacket…',
-        'Jun-seo|여기 누르고 계세요. 제가 찾아볼게요.|Keep your hand here. I’ll look for her.'
+        'Printer|옥분이가… 저쪽에… 파란 저고리…|Ok-bun… she went that way… blue jacket…',
+        'Jun-seo|여기 누르고 계세요. 제가 찾아볼게요.|Keep your hand here. I’ll look for her.',
+        'Printer|활자 챙기라고 해. 그래야 여길 떠나.|Tell her to save the type. It’s the only way she’ll leave.',
+        'Jun-seo|활자가 그렇게 중요해요?|Does the type matter that much?',
+        'Printer|… 아니.|…No.'
       ],'aid'),
-      go('Find the printer’s daughter in blue',2.02,38,[
-        'Woman|아버지는요? 같이 왔는데…|Where’s my father? We came together.',
-        'Jun-seo|다치셨어요. 저 앞에 제 친구가 있어요. 같이 도움을 청해요.|He’s hurt. My friend’s up ahead. Let’s get him to help.'
-      ],'escort'),
-      go('Bring her to Min-jae for help',-.52,51,[
-        'Min-jae|준서야! 이쪽이야!|Jun-seo! Over here!',
-        'Officer|動くな！|Don’t move!',
-        'Jun-seo|민재야!|Min-jae!'
-      ],'arrest')
+      live('Pull him out from under the cart','cart'),
+      live('Stop Ok-bun before she reaches them','escort'),
+      live('Get off the road','column'),
+      live('Get Ok-bun to the print shop','wash'),
+      live('Save what you can from the print shop','typecase'),
+      live('Give Ok-bun time to get away','arrest'),
+      live('Keep up with the rope','rope')
     ]
   },
   {
@@ -177,25 +180,20 @@ export const chapters=[
     stakes:'Soldiers are burning villages that joined the marches. Find your family.',
     context:'In April 1919 Japanese troops killed residents at Jeam-ri and burned buildings. Jun-seo’s village is fictional.',
     start:[0,61,Math.PI,-.04],intro:[],
+    // Built and spoken in src/ashes.js.
     steps:[
-      go('Look for anyone left at the market',-2,42,['Jun-seo|아주머니? 저 준서예요.|Auntie? It’s Jun-seo.'],'search'),
-      go('Ask the shopkeeper about your family',2.02,36,[
-        'Jun-seo|아버지는요? 어머니랑 은지는요?|Where’s Father? And Mother and Eun-ji?',
-        'Shopkeeper|네 아버진 다른 분들하고 끌려가셨어.|They took your father with the others.',
-        'Shopkeeper|불이 났을 때 네 어머니가 은지를 찾으러 들어가셨어.|When the fire started your mother went back for Eun-ji.',
-        'Jun-seo|그래서요?|And then?',
-        'Shopkeeper|둘 다 못 나왔어.|Neither of them came out.',
-        'Shopkeeper|그 애가 내 이름을 써 줬어. 여기 봐.|She did teach me my name. Here.',
-        'Shopkeeper|한 번 쓰고 나니 손이 잊질 않아.|I wrote it once. My hand remembers.'
-      ],'report'),
-      approach('Follow the broken fence home',-2.6,16,['Jun-seo|어제 묶은 것 같은데.|Feels like we tied it yesterday.'],'homeward'),
-      go('Look at the unfinished meal',-.72,.98,[],'meal'),
-      go('Pick up Eun-ji’s red pouch',1.8,2.25,[],'pouch'),
-      go('Bury Mother’s and Eun-ji’s things by the field',2.75,22,[],'bury')
+      live('Go home to Eun-ji','doorstep'),
+      live('Go home to Eun-ji','shop'),
+      live('See why the children won’t go home','notice'),
+      live('See why the children won’t go home','schoolyard'),
+      live('Go home to Eun-ji','untie'),
+      live('Go home to Eun-ji','home'),
+      live('Put their things in the ground','burial'),
+      live('Get out of the village','called')
     ]
   },
   {
-    name:'독립군',part:'Chapter IV',date:'Winter 1919  ·  Manchuria',
+    name:'독립군',part:'Chapter V',date:'Winter 1919  ·  Manchuria',
     stakes:'Somebody took you over the river. Somebody else has a cart.',
     context:'Korean villages across the border fed, clothed and hid the independence armies. Fighters trained there under difficult conditions. This company and these villages are fictional.',
     start:[111,32,-1.57,-.1],
@@ -207,11 +205,25 @@ export const chapters=[
       live('Learn the rifle on something that isn’t a man','range'),
       live('Find out why Nam-il hasn’t whistled','tracks'),
       live('Get the old man away from the soldiers','lure'),
-      live('Make it look as if nobody came','hide')
+      live('Make it look as if nobody came','hide'),
+      live('Get Nam-il out of the straw','ankle'),
+      live('Watch the far road and count','watch'),
+      live('Keep the old soldier company','packet'),
+      live('Find out who sat down in the snow','light'),
+      live('Send word to one house','parting'),
+      live('Help Ok-bun print the notices','press'),
+      live('See what Man-su is bringing','hens'),
+      live('Teach the first lesson','school'),
+      live('Eat with Gap-su’s family','dinner'),
+      live('Hang the village gate the way Father does','knot'),
+      live('Get to the houses before the list does','register'),
+      live('Walk with the cart','lane'),
+      live('Keep them off the cart','flight'),
+      live('It’s your turn to make breakfast','dawn')
     ]
   },
   {
-    name:'The Mountains Remember',part:'Chapter VI',date:'October 1920  ·  Manchuria',
+    name:'The Mountains Remember',part:'Chapter VIII',date:'October 1920  ·  Manchuria',
     stakes:'Spring Hollow gave the company four padded coats and a jar of soy sauce. Somebody wrote that down, and the column is coming with the list.',
     context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. Japanese troops then burned villages they accused of feeding them. Spring Hollow, its people and this withdrawal are fictional composites.',
     scenes,
@@ -260,7 +272,7 @@ export const chapters=[
   },
   // The night after the raid, on the same ground. It has no card of its own.
   {
-    name:'The Stolen Orders',part:'Chapter V',date:'Spring 1920  ·  Manchuria',map:4,
+    name:'The Stolen Orders',part:'Chapter VI',date:'Spring 1920  ·  Manchuria',map:4,ground:'hollow',
     stakes:'',
     context:'Villages in Manchuria fed, clothed and hid the independence armies. This company and these villages are fictional.',
     start:[1.5,.4,-.75,-.06],
@@ -270,6 +282,9 @@ export const chapters=[
       live('Tie the bandage','bind'),
       live('Dish out what there is','supper'),
       live('Make the camp look lived in','coats'),
+      live('Wake Spring Hollow','hollow'),
+      live('Find his mother','doors'),
+      live('Take down the rope','carry'),
       live('Get out of the light','grove'),
       live('Take them across the fields','lanterns'),
       live('Draw them off the bridge','bait'),
@@ -295,8 +310,67 @@ export const chapters=[
       live('Read them the names','names'),
       live('Write her name','write')
     ]
+  },
+  {
+    // Between Ashes and the winter with the company, on its own piece of ground.
+    name:'The Ice',part:'Chapter IV',date:'Winter 1919  ·  The Tumen River',map:4,ground:'river',
+    stakes:'Mi-ja knows of somebody who takes people over the river. You’ll know him by his whistle. It’s a bad one.',
+    context:'Koreans had been crossing the Tumen for decades, for land, for work and to get away. After March 1919 more of them went by night. Nam-il and the people on his rope are fictional.',
+    start:[.8,-8.6,-.36,-.03],intro:[],
+    // Built and spoken in src/river.js.
+    steps:[
+      live('Find the man who can’t whistle','reeds'),
+      live('See if he’ll take you across','pay'),
+      live('Get everybody on one rope','rope'),
+      live('Put your feet where Nam-il puts his','cross'),
+      live('Get closer to the far bank','lamp'),
+      live('Get Dol-i out of the water','fallen'),
+      live('Find a way Nam-il doesn’t know','sounding'),
+      live('See to Dol-i’s feet','bank'),
+      live('Go with the cart','parting')
+    ]
+  },
+  {
+    // Between the night after the raid and the mountains. The only day the shop is open.
+    name:'One Day Only',part:'Chapter VII',date:'June 1920  ·  A border market town',map:4,ground:'town',
+    stakes:'The stolen orders name villages and no dates. The dates come by wire, to a window in a street. Dong-wook has a pot.',
+    context:'In June 1920 Korean independence fighters beat a Japanese column at Bongodong. The army in Korea was already preparing to cross the Tumen in force. Japanese consular police had posts in the market towns of Jiandao, on Chinese soil. This town, its post and its noodles are fictional.',
+    start:[.35,-38.2,0,-.06],intro:[],
+    // Built and spoken in src/noodles.js.
+    steps:[
+      live('Take the cart into town','cart'),
+      live('Open the shop','sign'),
+      live('Make the first bowl','first'),
+      live('Feed the street','rush'),
+      live('Serve the man in the glasses','glasses'),
+      live('Listen at the window','wire'),
+      live('Carry ten bowls into the police post','tray'),
+      live('Take the last bowl to the telegraph man','pencil'),
+      live('Get out through the yard','out'),
+      live('Count the money','hill')
+    ]
   }
 ]
+
+// The evening of the raid, between Chapter VI's fight and its night. Built and
+// spoken in src/oxNight.js, on its own hillside.
+chapters[11]={
+  name:'Gone to Get the Ox',part:'Chapter VI',date:'Spring 1920  ·  Manchuria',map:4,ground:'bivouac',
+  stakes:'The cart went over at the crossroads. Somebody was in front of it.',
+  context:'The company, the column and the ox are fictional. An ox was often the most valuable thing a farming family owned.',
+  start:[1.4,.6,-.25,-.06],intro:[],
+  steps:[
+    live('Help Seong-ho count','count'),
+    live('Learn to lead an ox','school'),
+    live('Find which way they led her','tracks'),
+    live('Follow the stream up to their camp','ditch'),
+    live('Get Nureongi off the picket line','lines'),
+    live('Lead her out through the tents','lead'),
+    live('Get your breath back','wake'),
+    live('Hold on','ride'),
+    live('Come home','home')
+  ]
+}
 
 // What Jun-seo did for people that a later chapter may speak of. Missions add
 // the id to game.deeds, and main.js hands them on with the save.
@@ -307,16 +381,66 @@ export const deeds={
   studentFreed:'The student got out',
   boatmanFreed:'The boatman got out',
   porterFreed:'The porter got out',
+  printerLeft:'The printer was left at the wall with half a message',
+  // Chapter V
+  praised:'Deok-jae was told he shoots well',
+  elderHome:'The old man at the end of the lane got home',
+  threeBowls:'The soldiers counted three bowls and left',
+  namilWrote:'Nam-il learned to write “Mother”',
+  metOkbun:'He went out to the light and found Ok-bun',
+  toldOkbun:'He told Ok-bun he had seen her father',
+  threeHens:'All three New Year hens were caught',
+  chalkShared:'Bun-i has a quarter of Eun-ji’s chalk',
+  grannyAte:'Old Mrs Yun’s bowl filled up by itself',
+  yunsOut:'Gap-su’s family was out before the soldiers came',
+  nameKept:'He went back down the road for a child and what she had dropped',
+  riceKept:'At least half of Willow Hollow’s rice got over the rise',
+  willowAll:'All four houses were empty when the list was read',
+  // Later
   deadNames:'He gave the police his grandfather’s name, and his grandfather is dead',
   taesikHurt:'Tae-sik was struck for bringing back only one name',
   namesKept:'He knocked for the two brothers after they were gone',
+  doorHung:'The old man’s door is back on its pins, with no house behind it',
+  salt:'Min-jae’s mother gets her salt, on Min-jae’s account',
+  lesson:'Eun-ji’s class learned the round letter',
+  socks:'He is carrying Mi-ja’s padded socks for whoever has big feet',
+  noticeTorn:'He tore down the notice with his own face on it',
+  answered:'He said “here” when the police called his name over the ruins',
+  doorGiven:'The old man’s door went under the ice, and Dol-i didn’t',
+  dolHauled:'Dol-i came out of the river on the end of Father’s knot, and the old man kept his door',
+  lastStone:'Sun-deok’s prettiest stone is in his pocket',
+  stonesOwed:'He owes Sun-deok eight pretty stones',
+  socksGiven:'Nam-il put his new socks on a boy with wet feet',
   billsDown:'Ok-bun’s handbills came down before the column could ask who printed them',
   heldFire:'Nobody fired at the narrows',
   haeSuHome:'Jeong Hae-su walked out of the valley',
   chilBokHome:'Park Chil-bok crossed the bridge',
   legBound:'The last bandage went on Gi-tae’s leg',
   armBound:'The last bandage went on Sun-dal’s arm',
-  letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket'
+  farmBoyTied:'He tied up a boy who had asked him to, so nobody could say the boy had slept',
+  farmBoyLeft:'A farm boy let the ox go and took the blame with his hands free',
+  namilFetched:'Nam-il came down the hill sitting on an ox',
+  caseFetched:'He took the orders back from beside a hand that went on writing',
+  medicine:'The column’s medic slept on a bag of beans, and Ok-bun has his tin',
+  cleanAway:'They took the ox and nothing else',
+  bootsTaken:'Dong-wook is wearing the boots of a boy who wrote home that he was warm',
+  bootsBack:'Dong-wook gave a barefoot soldier his boots back, hole and all',
+  letterSaid:'He told a frightened soldier, in the soldier’s own words, that it was warm here',
+  thirdOx:'A sentry counted three oxen, and one of them was a friend',
+  oxHome:'Nureongi was the twenty-third',
+  letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket',
+  springHollow:'Spring Hollow was empty before the column reached it',
+  chilSeong:'Heo Chil-seong left his lamp and his field, and had two hens written down, not three',
+  egg:'Dol’s hen laid an egg on the night of the lanterns',
+  clock:'The newly-weds’ clock came over the river with them',
+  // One day in June
+  fedKids:'Jeom-sun and Bau had a bowl of noodles and paid with a stone',
+  noOnion:'He left the onion out of Tae-sik’s bowl without being asked',
+  dateLeft:'He put the telegram back the way it was',
+  dayGained:'One pencil stroke gave Spring Hollow one more day',
+  tenDays:'He wrote ten days into a telegram, and somebody had to answer for it',
+  taesikBlamed:'Tae-sik said he had copied the date wrong',
+  takings:'Fourteen jeon, loose in Dong-wook’s trouser pocket',
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)
@@ -331,13 +455,28 @@ const numbered=[
   ['search','report','homeward','meal','pouch','bury']
 ]
 // Scenes that have been replaced, and the one that now tells the same thing.
-const renamed={listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'}
+// By chapter: there is a meal in the first one as well as in the ruins.
+const renamed={
+  2:{listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
+  3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'}
+}
+const halfway={
+  4:['roster','range','lure','light','hens','register','lane','flight'],
+  7:['grove'],
+  11:['school','tracks','ditch','lines','lead','wake','ride','home']
+}
 export function stageOf(save,index=save?.index){
   const steps=chapters[index]?.steps
   if(!steps || !save) return 0
+  // A chapter opened from its card is not an old save standing at number nought.
+  if(save.fresh && !save.stage) return 0
   const event=save.step??(save.v?null:numbered[index]?.[save.stage])
   const find=name=>steps.findIndex(step=>step.event===name)
-  const named=event?Math.max(find(event),renamed[event]?find(renamed[event]):-1):-1
-  if(named>=0) return named
-  return steps[save.stage]?save.stage:-1
+  const later=renamed[index]?.[event]
+  const named=event?Math.max(find(event),later?find(later):-1):-1
+  let stage=named>=0?named:steps[save.stage]?save.stage:-1
+  // Halfway through something, with nothing left that says how it stood: that
+  // evening is told again from where it began.
+  if(!save.field) while(stage>0 && halfway[index]?.includes(steps[stage].event)) stage--
+  return stage
 }

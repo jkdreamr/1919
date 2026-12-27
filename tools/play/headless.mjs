@@ -37,18 +37,20 @@ export class Pilot {
   lookAround(){
     const {game}=this,seen=this.shown,now=new Map()
     // His eyes are shut between two scenes.
-    if(game.ops?.cutting){
+    if(game.ops?.cutting || !game.ops && game.curtain && game.clock-game.curtain.from>.7){
       this.shown=null
       return
     }
     for(const a of game.people) if(!a.hidden && !a.dummy) now.set(a,{x:a.x,d:a.d})
     this.shown=now
+    const last=this.eye??game.p
+    this.eye={x:game.p.x,d:game.p.d,y:game.p.y,yaw:game.p.yaw}
     // Nobody sees who moves while the screen is black.
     if(game.ops?.black) return
     // What was there when the scene opened was simply there.
     if(!seen || this.time<.5) return
-    const watched=spot=>!(game.dark>.97) && Math.abs(Math.atan2(Math.sin(bearing(game.p,spot)-game.p.yaw),Math.cos(bearing(game.p,spot)-game.p.yaw)))<.95 &&
-      distance(game.p,spot)<80 && inView(game,spot)
+    const watched=(spot,eye=game.p)=>!(game.dark>.97) && Math.abs(Math.atan2(Math.sin(bearing(eye,spot)-eye.yaw),Math.cos(bearing(eye,spot)-eye.yaw)))<.95 &&
+      distance(eye,spot)<80 && inView({p:eye,field:game.field},spot)
     const note=(what,a,spot)=>this.conjured.push({what,who:a.key||a.name||a.role,side:a.side,stage:game.stage,
       at:+this.time.toFixed(1),range:Math.round(distance(game.p,spot))})
     for(const [a,at] of now){
@@ -56,7 +58,8 @@ export class Pilot {
       if(!before){if(watched(at)) note('appeared',a,at)}
       else if(distance(before,at)>1 && (watched(before) || watched(at))) note('jumped',a,at)
     }
-    for(const [a,at] of seen) if(!now.has(a) && watched(at)) note('vanished',a,at)
+    // He can't miss somebody he couldn't see a moment before.
+    for(const [a,at] of seen) if(!now.has(a) && watched(at) && watched(at,last)) note('vanished',a,at)
   }
   // Follow one plan until it is satisfied. Returns false on death or timeout.
   play(plan,until,limit=60){

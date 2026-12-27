@@ -23,17 +23,27 @@ function shift(field,a,nx,nd,amount){
   return (a.x-startX)*nx+(a.d-startD)*nd
 }
 
-function separate(field,a,b){
+function separate({field,clock},a,b,aside){
   const dx=b.x-a.x,dd=b.d-a.d
   const paired=a.support && a.support===-b.support
   // Someone sitting by a fire leaves room for a leg, and a friend who has
   // the player penned in against something turns a shoulder.
   const friend=a.role==='player' && b.side>=0
-  const limit=paired ? .52 : friend && a.squeeze>0 ? .12 : friend && b.seated ? .56 : radius(a)+radius(b)
+  // In a gate too narrow for two, people who have stood chest to chest for a
+  // moment turn sideways and go past each other. The same with a man who
+  // stays in the doorway, only that they give him longer.
+  const slim=a.role==='player' ? friend && b.slim : a.side*b.side>=0 && Math.max(a.slim||0,b.slim||0)
+  const room=friend && b.seated ? .56 : radius(a)+radius(b)
+  const limit=paired ? .52 : friend && a.squeeze>0 ? .12 : slim ? room+(.32-room)*slim : room
   const squared=dx*dx+dd*dd
+  // Each of them keeps to his own right.
+  if(aside && slim && squared<1 && Math.cos(a.yaw-b.yaw)<0){
+    for(const c of [a,b]) if(c.role!=='player') shift(field,c,Math.cos(c.yaw),-Math.sin(c.yaw),aside)
+  }
   if(squared>=limit*limit) return false
   // People on opposite sides of a thin fence cannot push one another.
   if(!field.visible(a,b,.25,.25)) return false
+  if(a.role==='player' && !b.side && a.speed>1.7) b.bumped=clock
   const length=Math.sqrt(squared)
   const nx=length?dx/length:1,nd=length?dd/length:0
   const overlap=limit-length+.001
@@ -42,10 +52,12 @@ function separate(field,a,b){
   let remaining=overlap
   if(amount>0) remaining-=shift(field,a,-nx,-nd,amount)
   // Nobody shoves the player aside to get through. A man with no room for a
-  // step doesn't take it.
+  // step doesn't take it. A hair's breadth is only the ground being uneven:
+  // whoever is stopped for that marches on the spot at his shoulder.
   if(remaining>.0001 && !weightA && a.role==='player' && b.stood){
     remaining-=shift(field,b,nx,nd,remaining)
-    if(remaining>.0001 && distance(a,b.stood)>distance(a,b)){
+    if(remaining<.004) return true
+    if(distance(a,b.stood)>distance(a,b)){
       b.x=b.stood.x
       b.d=b.stood.d
       remaining=limit-distance(a,b)
@@ -91,6 +103,19 @@ function settle(game){
   if(speed<.9) game.stalled=true
 }
 
+// Whoever walks for a second and is still in the same place is stuck behind
+// somebody. It stays true for a while after he has got going again.
+function jam(a,clock,dt){
+  // Turning a shoulder takes a moment, and so does turning back.
+  a.slim=Math.max(0,Math.min(1,(a.slim||0)+(a.jam>0?dt*2.5:-dt)))
+  const from=a.setOut
+  if(!a.walk || !from || clock-from.t>1.3) return a.setOut={x:a.x,d:a.d,t:clock},a.jam=a.walk?a.jam:0
+  if(clock-from.t<1) return
+  const stuck=distance(a,from)<.3
+  a.setOut={x:a.x,d:a.d,t:clock}
+  a.jam=stuck?(a.jam||0)+1:Math.max(0,(a.jam||0)-.5)
+}
+
 export function spaceActors(game){
   const actors=[game.p]
   for(const a of [...game.people,...game.locals]){
@@ -98,6 +123,8 @@ export function spaceActors(game){
     // A body being carried or dragged is part of whoever has hold of him.
     if(a.hp&&!a.hidden&&!a.carriedBy&&!a.carrying&&!a.draggedBy&&!(a.down&&a===game.tags?.lee&&game.farewellSide)) actors.push(a)
   }
+  const dt=Math.max(0,Math.min(.05,game.clock-(game.spacedAt??game.clock)))
+  game.spacedAt=game.clock
   for(let pass=0;pass<5;pass++){
     let touching=false
     for(let i=0;i<actors.length;i++){
@@ -105,7 +132,7 @@ export function spaceActors(game){
       for(let j=i+1;j<actors.length;j++){
         const b=actors[j]
         if(Math.abs(a.x-b.x)>1||Math.abs(a.d-b.d)>1) continue
-        if(separate(game.field,a,b)) touching=true
+        if(separate(game,a,b,pass?0:dt*.7)) touching=true
       }
     }
     if(!touching) break
@@ -113,6 +140,7 @@ export function spaceActors(game){
   settle(game)
   for(const a of actors){
     if(a!==game.p){
+      jam(a,game.clock,dt)
       a.stood??={x:0,d:0}
       a.stood.x=a.x
       a.stood.d=a.d

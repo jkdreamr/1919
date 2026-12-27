@@ -4,6 +4,10 @@ import {bearing,clamp,distance,point} from './field.js'
 import {alarmBell} from './world.js'
 import {spaceActors} from './spacing.js'
 import {routePastPlayer} from './attention.js'
+import {tend} from './fighters.js'
+import {findCover} from './cover.js'
+import {able,bandage} from './wounded.js'
+import {fallen,unnamed} from './squadNames.js'
 import {observe} from './contacts.js'
 import {summon} from './squads.js'
 import {fireRifle,trackContact} from './npcFire.js'
@@ -30,8 +34,15 @@ export const raid={
 }
 
 // The far bounds of the rear guard's retreat down the north road.
-const bounds=[112,94,77,58,40,30]
+const lull=34
+const bounds=[98.8,80,66,52,41,30]
 const outside=60
+// Riflemen at the mouth of the camp road: behind the boulder, the crates and
+// the tents. The last one looks up the way round on the right.
+const roadPosts=[point(-3.2,6.9),point(3.1,14.5),point(6.3,3),point(4.7,14.6),point(11.6,10.2),point(-6.4,1.6),point(1,2.6)]
+const crossroads=[point(-4.6,30.2),point(3.9,31.2),point(1.5,29),point(-1.2,28.6),point(6.1,28.9),point(-2.6,26.4),point(3.4,26.6)]
+// Where each of the rear guard runs, left and right of the middle of the road.
+const lanes=[-1.6,1.9,-.5,-3,3.2,.4]
 
 export class Raid extends Battle {
   // part: 'road' tells only the first stop, before the story goes back a year.
@@ -52,7 +63,7 @@ export class Raid extends Battle {
     this.locals=[]
     this.talk=[]
     this.callUntil=0
-    this.canInteract=this.travelBlocked=true
+    this.canInteract=true
     this.shots=this.splits.at(-1)?.shots||0
     this.hits=this.splits.at(-1)?.hits||0
     this.checkpoints=0
@@ -86,13 +97,13 @@ export class Raid extends Battle {
     const at=[start,point(0,28),point(-4,52),point(0,40)][stage]
     Object.assign(this.p,at)
     this.join('lee',at.x-1.7,at.d-.5,1,{name:'Dong-wook',key:'dongwook',story:true,vital:true,escortSide:-1})
-    for(const [i,pos] of [point(-3.2,6.9),point(3.1,14.5),point(6.3,3)].entries()){
-      this.join('ally',pos.x,pos.d,1,{key:'rifle'+i,guardPoint:pos})
+    for(const [i,pos] of roadPosts.entries()){
+      this.join('ally',pos.x,pos.d,1,{key:'rifle'+i,guardPoint:pos,roam:15})
     }
     const home=stage>0
     this.join('ally',home?4.1:1.55,home?3.4:20.4,1,{name:'Man-su',key:'mansu'})
     this.join('ally',home?4.5:1.5,home?2.1:21.7,1,{name:'Deok-jae',key:'deokjae',yaw:0,training:'recruit'})
-    this.join('ally',stage>1?at.x+1.6:market.x,stage>1?at.d-1:market.d,stage>1?1:0,{name:'Nam-il',key:'namil',story:true,vital:true,
+    this.join('ally',stage>1?at.x+1.6:market.x,stage>1?at.d-1:market.d,stage>1?1:0,{name:'Nam-il',key:'namil',story:true,mortal:true,
       wound:1,escortSide:stage>1?1:0,bandaged:stage>1})
     this.pairState=home?{state:'home',blood:80,savedBy:'squad'}:null
     this.orders={state:stage>1?'taken':'waiting',leg:0,rest:0,intercepted:stage>1}
@@ -118,8 +129,9 @@ export class Raid extends Battle {
   unit(name){return this.people.filter(a=>a.unit===name && a.hp>0 && !a.fled)}
   standing(name){return this.unit(name).filter(a=>!a.retreating)}
   get column(){return this.unit('column')}
+  get rifles(){return this.people.filter(a=>a.key?.startsWith('rifle') && able(a))}
   get companions(){
-    return [this.lee,this.scout,this.mentor,...this.unit('column')].filter(a=>a?.hp && a.side===1)
+    return [this.lee,this.scout,this.mentor,...this.unit('column').filter(able)].filter(a=>a?.hp && a.side===1)
   }
   gather(){
     this.lee=this.find('dongwook')
@@ -146,11 +158,11 @@ export class Raid extends Battle {
       // Back at the crossroads, there is a breath before the whistle.
       this.prelude=this.part==='rest' && !this.beats.has('fork')
       if(!this.prelude) this.disperse()
-      const holds=[point(-4.6,30.2),point(3.9,31.2),point(1.5,29)]
-      for(let i=0;i<3;i++){
-        const a=this.find('rifle'+i)
-        if(a) a.guardPoint=holds[i]
-      }
+      // Three of them come along. The others hold the crossroads.
+      this.rifles.forEach((a,i,{length})=>{
+        const along=i<Math.min(3,length-1)
+        Object.assign(a,{guardPoint:along?null:crossroads[i],base:null,roam:10,escortSide:along?[2,-2,3][i]:0})
+      })
       if(!this.beats.has('fork')){
         this.beats.add('fork')
         this.tell(...this.prelude?['who','name','good','whistled']:['scout'],'fork')
@@ -187,9 +199,9 @@ export class Raid extends Battle {
         [point(-1,15.2),point(.9,15.2),point(7.6,17.2),point(-1.9,21),point(4,14.6)]
       const from=arrive(this,posts.map((_,i)=>point(i%2?25+i:-24-i,24+i%3)),{min:22})
       posts.forEach((pos,i)=>this.enemy(from[i],'south',{key:'south'+i,guardPoint:pos,face:pos}))
-      this.follow(intercepted?6:8)
+      this.follow(intercepted?4:6)
       this.tell(intercepted?'few':'many')
-      if(this.rescue.state==='home' && this.rescue.carrier.hp){
+      if(this.rescue.state==='home' && this.rescue.hand){
         const {fence}=this.things
         // He has pulled two slats out so there's a way in from the road.
         fence.parts[2]=fence.parts[3]=0
@@ -308,7 +320,7 @@ export class Raid extends Battle {
     const {p,rescue,things,scout,orders}=this
     if(this.hauling || this.vault || p.jump || p.slide) return null
     const near=(spot,range)=>distance(p,spot)<range && Math.cos(bearing(p,spot)-p.yaw)>.1
-    if(rescue.reachable) return {kind:'lift',label:rescue.carrier.hp?'Take his other arm':'Pull him out',time:.45}
+    if(rescue.reachable) return {kind:'lift',label:rescue.hand?'Take his other arm':'Pull him out',time:.45}
     if(things.gate.state==='barred' && reach(p,things.gate)<1.15 && p.x<things.gate.x){
       return {kind:'gate',label:'Lift the bar',time:.4}
     }
@@ -336,11 +348,11 @@ export class Raid extends Battle {
     if(this.offer) return 'Hold E  ·  '+this.offer.label
     return ''
   }
-  get treating(){return this.signalTime && this.offer?.kind==='free'?this.scout:null}
-  get aidProgress(){return this.signalTime || this.helpTime}
-  get handsBusy(){return !!(this.vault || this.signalTime || this.helpTime || this.hauling)}
-  get haulSpeed(){return this.rescue.carrier.hp?1.98:1.3}
-  get haulWeight(){return this.hauling?this.rescue.carrier.hp?.65:1:0}
+  get treating(){return this.dressing?this.patient:this.signalTime && this.offer?.kind==='free'?this.scout:null}
+  get aidProgress(){return this.dressing || this.signalTime || this.helpTime}
+  get handsBusy(){return !!(this.vault || this.signalTime || this.helpTime || this.dressing || this.hauling)}
+  get haulSpeed(){return this.rescue.hand?1.98:1.3}
+  get haulWeight(){return this.hauling?this.rescue.hand?.65:1:0}
   handle(dt,input){
     const pressed=input.interact && !this.pressing
     this.pressing=!!input.interact
@@ -348,7 +360,7 @@ export class Raid extends Battle {
       this.offer=null
       this.signalTime=0
       // Off the road his friend can manage alone, and hands go back to the rifle.
-      const arrived=this.rescue.state==='safe' && this.rescue.carrier.hp
+      const arrived=this.rescue.state==='safe' && this.rescue.hand
       if(pressed || input.aim || arrived) this.rescue.release()
       return
     }
@@ -408,11 +420,9 @@ export class Raid extends Battle {
       this.emit('blood',at)
       return
     }
-    // Unnamed fighters carry their wounds for the whole raid.
-    if(shooter?.side===-1 && actor.side===1 && actor!==this.p) amount=this.difficulty==='story'?22:34
-    // The squad pins and wounds. Finishing the fight is left to the player.
-    if(shooter?.side===1 && shooter!==this.p) amount=Math.min(amount,24)
     super.damage(actor,amount,at,shooter)
+    // From now on he leans on somebody, today and tomorrow.
+    if(actor===this.scout && actor.side===1) actor.hurt=true
     if(actor.side===1 && actor!==this.p && !actor.hp && distance(this.p,actor)<26) this.shout('loss')
   }
   leave(a,exit){
@@ -633,7 +643,7 @@ export class Raid extends Battle {
     // Shot down a long way from the player, with nobody left to pick it up:
     // one of the rifles brings it over instead of making him walk back.
     if(!helper && orders.at>5 && distance(this.p,orders)>26){
-      const rifle=['rifle0','rifle1','rifle2'].map(key=>this.find(key)).filter(a=>a?.hp)
+      const rifle=this.rifles
         .sort((a,b)=>distance(a,orders)-distance(b,orders))[0]
       if(rifle){
         Object.assign(orders,{state:'fetched',carrier:rifle.key,picked:false})
@@ -744,7 +754,7 @@ export class Raid extends Battle {
   }
   get leaning(){
     const {lee,scout}=this
-    return !!scout?.hurt && lee?.hp && !lee.downed && this.rescue.helper!==lee && this.stage>=2 && this.captive.state==='free'
+    return !!scout?.hurt && scout.hp && !scout.downed && lee?.hp && !lee.downed && !lee.mind?.aiding && this.rescue.helper!==lee && this.stage>=2 && this.captive.state==='free'
   }
   support(dt){
     const {lee,scout,p}=this
@@ -771,22 +781,36 @@ export class Raid extends Battle {
   callRearGuard(){
     // They come out from behind the last houses on the north road, the old man
     // last of all, and the men hunting them come over the rise after that.
-    const [one,two,three,last]=arrive(this,[-1.4,1.6,-.4,.6].map((x,i)=>point(x,bounds[0]+i*1.2)),{min:34})
-    for(const [i,at] of [one,two,three].entries()) this.join('ally',at.x,at.d,1,{unit:'column',key:'column'+i,leg:i%2})
-    this.join('mentor',last.x,last.d,1,{name:'Seong-ho',key:'seongho',story:true,vital:true,leg:0,yaw:0})
+    const [last,...men]=arrive(this,[.6,...lanes].map((x,i)=>point(x,bounds[0]+(i?i%3:4)*1.1)),{min:34})
+    for(const [i,at] of men.entries()) this.join('ally',at.x,at.d,1,{unit:'column',key:'column'+i,leg:-1})
+    this.join('mentor',last.x,last.d,1,{name:'Seong-ho',key:'seongho',story:true,vital:true,leg:-1,yaw:0})
     this.mentor=this.find('seongho')
-    const behind=arrive(this,Array.from({length:6},(_,i)=>point((i%3-1)*2.6,bounds[0]+22+3*Math.floor(i/3))),{min:52})
+    const behind=arrive(this,Array.from({length:5},(_,i)=>point((i%3-1)*2.6,bounds[0]+32+3*Math.floor(i/3))),{min:70})
     for(const [i,at] of behind.entries()) this.enemy(at,'tail',{key:'tail'+i,face:point(0,60)})
     this.tell('heard')
+  }
+  // Where he runs to: the nearest thing to that line that will hide him from
+  // the men behind, on his own side of the road if there is one.
+  standFor(a,leg){
+    if(a.stand?.leg===leg) return a.stand
+    const at=this.field.nearest(a===this.mentor?.9:lanes[Number(a.key.at(-1))]??0,bounds[leg]+(a===this.mentor?2.5:0))
+    const men=[...this.column,this.mentor]
+    const spot=findCover(this,{...a,x:at.x,d:at.d},point(0,bounds[leg]+22),{reach:8,want:22,keep:9,
+      clear:s=>!men.some(b=>b!==a && b.stand && distance(b.stand,s)<1.2)})
+    return a.stand={leg,x:(spot??at).x,d:(spot??at).d}
   }
   // Two hold while two move, and the old man never goes ahead of anyone.
   fallBackInPairs(a,dt){
     if(this.stage!==2 || !this.warned) return false
     const {tail,clock}=this
     if(a.stun>0) return true
+    // Nobody is left lying in the road while there is a hand free.
+    if(tend(this,a,dt)) return true
     const movers=a===this.mentor?1:this.column.indexOf(a)%2
-    const goal=point(a===this.mentor?.9:[-1.6,1.9,-.5][Number(a.key.at(-1))]??0,bounds[Math.min(bounds.length-1,(a.leg||0)+1)]+(a===this.mentor?2.5:0))
-    const turn=tail.bound%2===movers
+    const goal=this.standFor(a,Math.min(bounds.length-1,(a.leg??-1)+1))
+    // Everybody gets behind something first. After that they take turns for as
+    // long as there is somebody on their heels.
+    const turn=a.leg<0 || tail.bound%2===movers || !this.standing('tail').some(b=>distance(a,b)<48)
     if(a.d<39 && a!==this.mentor) a.clear=true
     if(a.clear){
       const post=point(goal.x*2.2,29.5)
@@ -808,7 +832,7 @@ export class Raid extends Battle {
       this.walk(a,goal,4.5,dt)
       return true
     }
-    a.leg=(a.leg||0)+1
+    a.leg=(a.leg??-1)+1
     a.restUntil=clock+.6
     return true
   }
@@ -819,11 +843,19 @@ export class Raid extends Battle {
     for(const [i,at] of arrive(this,wanted,{min:24}).entries()) this.enemy(at,unit,{key:unit+i,face:to})
     summon(this,this.unit(unit),to,{at})
   }
+  // It takes them a while to come down off the pass. That is the time there is
+  // to bandage somebody, fill a magazine and get behind a wall.
   retreatStep(dt){
     const {tail,mentor,column}=this
+    if(!mentor){
+      tail.quiet=(tail.quiet??lull)-dt
+      if(tail.quiet>0) return
+      this.callRearGuard()
+      return this.mark()
+    }
     tail.time=(tail.time||0)+dt
-    const moving=[...column,mentor].filter(a=>a?.hp && !a.clear && (a===mentor?1:column.indexOf(a)%2)===tail.bound%2)
-    const settled=moving.every(a=>distance(a,point(a.x,bounds[Math.min(bounds.length-1,a.leg||0)]))<4)
+    const moving=[...column,mentor].filter(a=>able(a) && !a.clear && (a===mentor?1:column.indexOf(a)%2)===tail.bound%2)
+    const settled=moving.every(a=>!a.stand || a.leg>=a.stand.leg)
     if(tail.time>5.2 || settled && tail.time>3.4){
       tail.bound++
       tail.time=0
@@ -831,16 +863,16 @@ export class Raid extends Battle {
     for(const a of this.unit('tail')){
       if(!a.mind) continue
       // They follow the men they are hunting, not the player's position.
-      const last=[...column,mentor].filter(b=>b?.hp).sort((u,v)=>v.d-u.d)[0]
-      if(last) a.mind.rally=point(last.x+(a.x>0?2:-2),last.d+7)
+      const last=[...column,mentor].filter(able).sort((u,v)=>v.d-u.d)[0]
+      a.mind.rally=last?point(last.x+(a.x>0?2:-2),last.d+7):point(a.x>0?3:-3,67)
     }
     if(tail.bound>=2 && this.once('alley')){
       this.call('alley',3,bellWest)
       this.shout('alley')
     }
-    if(tail.bound>=3 && this.once('field')) this.call('field',this.intercepted?4:6,bellEast)
+    if(tail.bound>=3 && this.once('field')) this.call('field',this.intercepted?3:5,bellEast)
     if(mentor.d<80 && this.once('last')) this.tell('last')
-    const all=[...column.filter(a=>a.hp),mentor]
+    const all=[...column.filter(able),mentor]
     if(!all.every(a=>a.clear || a.d<41)) return
     this.emit('ready')
     this.tell(this.people.some(a=>a.unit==='column' && !a.hp)?'short':'through')
@@ -849,16 +881,20 @@ export class Raid extends Battle {
 
   // ---- Reading the situation ---------------------------------------------
   get losses(){
-    return this.people.filter(a=>(a.key?.startsWith('rifle') || a.unit==='column' || a.key==='mansu' || a.key==='deokjae') && !a.hp).length
+    return this.people.filter(a=>(unnamed(a) || ['mansu','deokjae','namil'].includes(a.key)) && !a.hp).length
   }
   get outcome(){
     const {rescue,captive,orders,scout}=this
+    // Somebody still bleeding when it ends only comes home if there is
+    // somebody beside him to carry him.
+    const left=a=>!a.hp || a.downed && a.blood!=null && ![this.p,...this.people].some(b=>b!==a && (b===this.p || able(b) && b.side===1) && distance(a,b)<17)
     return {
-      manSu:rescue.carrier.hp?'home':'lost',
+      manSu:left(rescue.carrier)?'lost':'home',
       deokJae:rescue.wounded.hp && ['safe','home'].includes(rescue.state)?'home':'lost',
       savedBy:rescue.savedBy,
-      namIl:captive.state!=='free'?'lost':scout.hurt?'hurt':'fighting',
-      orders:orders.intercepted?'intercepted':'post',first:this.first??1,losses:this.losses
+      namIl:captive.state!=='free' || left(scout)?'lost':scout.hurt || scout.downed?'hurt':'fighting',
+      ...captive.state==='free' && left(scout) && {namIlFell:true},
+      orders:orders.intercepted?'intercepted':'post',first:this.first??1,losses:this.losses,fallen:fallen(this)
     }
   }
   get intercepted(){return !!this.orders.intercepted}
@@ -867,7 +903,7 @@ export class Raid extends Battle {
   get waypoints(){
     const {rescue,captive,orders,scout,things}=this
     if(this.stage===0 && rescue.unresolved){
-      const men={...rescue.chest,y:1.1,label:rescue.carrier.hp?'Man-su & Deok-jae':'Deok-jae'}
+      const men={...rescue.chest,y:1.1,label:rescue.hand?'Man-su & Deok-jae':'Deok-jae'}
       if(this.hauling) return [{x:-2.6,d:7.2,y:1.4,label:'Cover'}]
       const ways=[men]
       if(!rescue.helper && this.clock<24 || distance(this.p,men)>9 && !this.committed){
@@ -884,7 +920,7 @@ export class Raid extends Battle {
         // Somebody is already bringing it.
         if(orders.state!=='fetched') list.push({x:at.x,d:at.d,y:2,label:this.packet?'Orders':'Runner'})
       }
-      if(rescue.unresolved && rescue.carrier.hp) list.push({...rescue.chest,y:1.1,label:'Man-su & Deok-jae'})
+      if(rescue.unresolved && rescue.hand) list.push({...rescue.chest,y:1.1,label:'Man-su & Deok-jae'})
       return list
     }
     return []
@@ -913,7 +949,7 @@ export class Raid extends Battle {
       if(free) return 'Stop the orders'
       if(taken) return 'Free Nam-il'
     }
-    if(this.stage===2 && this.warned) return 'Hold the road for the rear guard'
+    if(this.stage===2 && this.warned) return this.mentor?'Hold the road for the rear guard':'Get ready for the rear guard'
     if(this.stage===3 && this.waitingFor) return 'Cover them in'
     return this.objective.title
   }
@@ -930,7 +966,8 @@ export class Raid extends Battle {
       return ''
     }
     if(this.stage===2 && !this.warned) return this.closeToBonus?'':'Shoot the bell twice or ring it by hand'
-    if(this.stage===2 && this.mentor) return this.people.filter(a=>(a.unit==='column'||a===this.mentor)&&a.hp&&(a.clear||a.d<41)).length+' / '+(this.column.length+1)+' across'
+    if(this.stage===2 && !this.mentor) return this.people.some(a=>a.downed && a.side>0)?'Get to the wounded while it’s quiet':'Fill your rifle and find a wall'
+    if(this.stage===2) return this.people.filter(a=>(a.unit==='column'||a===this.mentor)&&able(a)&&(a.clear||a.d<41)).length+' / '+(this.column.filter(able).length+1)+' across'
     return ''
   }
   get closeToBonus(){
@@ -965,9 +1002,9 @@ export class Raid extends Battle {
     this.checkpoints++
   }
   settle(quiet){
-    const {carrier,wounded}=this.rescue
+    const {rescue}=this,{carrier,wounded}=rescue
     Object.assign(wounded,{side:0,duck:0,down:1,bandaged:true})
-    if(!carrier.hp) return
+    if(!rescue.hand) return
     carrier.guardPoint=gateSpot
     if(!quiet) this.tell('safe','debt')
   }
@@ -999,7 +1036,7 @@ export class Raid extends Battle {
       this.shout('hunters')
     }
     // Nobody is left lying at the edge of the tents because one man fell.
-    if(rescue.state==='safe' && !rescue.carrier.hp && !this.hauling && this.lee.hp) rescue.send(this.lee)
+    if(rescue.state==='safe' && !rescue.hand && !this.hauling && this.lee.hp) rescue.send(this.lee)
     if(this.noticed) this.noticedAt??=clock
     // The plan has been chosen with the feet. Nobody needs it explained.
     if(p.d>10 && Math.abs(p.x)>2.6) this.committed=true
@@ -1027,6 +1064,9 @@ export class Raid extends Battle {
       this.closing=true
       return this.tell(...this.rescue.state==='home'?['first','behind']:['fault','again','left'])
     }
+    // The crossroads is put in order for next year while the screen is black.
+    this.curtain??={from:this.clock}
+    if(this.clock-this.curtain.from<.9) return
     this.advanceStage(true)
     this.done=true
     this.emit('combat',false)
@@ -1035,12 +1075,13 @@ export class Raid extends Battle {
   regroup(){
     for(const unit of ['picket','hunter','reserve','yard']) for(const a of this.unit(unit)) if(a.hp) Object.assign(a,{fled:true,hidden:true,retreating:false})
     Object.assign(this.p,{x:1.4,d:27.6,yaw:0,pitch:0,hp:100,y:1.62})
-    const posts=[point(-4.6,30.2),point(3.9,31.2),point(-1.2,28.6)]
-    for(let i=0;i<3;i++){
-      const a=this.find('rifle'+i)
-      if(a?.hp) Object.assign(a,posts[i],{yaw:0,guardPoint:posts[i]})
+    this.rifles.forEach((a,i)=>Object.assign(a,crossroads[i],{yaw:0,guardPoint:crossroads[i]}))
+    // The hurt have been seen to by then, or it is too late for them.
+    for(const a of this.people) if(a.side>0 && a.downed){
+      bandage(a,60)
+      Object.assign(a,{rising:false,mending:0,down:0})
     }
-    if(this.lee.hp) Object.assign(this.lee,point(2.6,28.7),{yaw:-2.4,downed:false,down:0})
+    Object.assign(this.lee,point(2.6,28.7),{yaw:-2.4})
     this.part='rest'
   }
   atFork(dt){
@@ -1075,13 +1116,28 @@ export class Raid extends Battle {
     this.helpTime=0
     this.bonus=null
     this.beats.add('rung')
-    this.callRearGuard()
+    this.tell('steady')
     this.mark()
+  }
+  // Those who came down the road together go home together. They keep between
+  // him and the men behind, and move off again as soon as he does.
+  bringUpRear(){
+    const {p,clock}=this
+    if(clock<(this.rearAt||0)) return
+    this.rearAt=clock+.6
+    const men=[...this.column,this.mentor,...this.rifles.filter(a=>!a.escortSide)].filter(a=>a && able(a) && !a.thinned)
+    men.forEach((a,i)=>{
+      const back=p.d<12?Math.max(3,p.d-3+2*(i%4)):p.d+4+3*(i%3)
+      const post=a.guardPoint
+      if(post && post.d-back<(i%2?5:8)) return
+      a.guardPoint=this.field.nearest([-3.4,2.6,-1.2,4.4,.6][i%5],Math.min(back,29.5))
+    })
   }
   onWayHome(dt){
     const {p}=this
     if(this.arrivedAt==null){
       this.pursue()
+      this.bringUpRear()
       const south=this.standing('south')
       if(south.length && south.length<=1 && this.unit('south').length!==south.length) for(const a of south) this.leave(a,point(a.x<0?-outside:outside,26))
       const waiting=this.waitingFor
@@ -1097,6 +1153,8 @@ export class Raid extends Battle {
     if(this.done) this.emit('combat',false)
   }
   homecoming(){
+    // In the story the evening goes on in src/oxNight.js, and they are told there.
+    if(this.campaign) return this.emit('home')
     const {deokJae,manSu,orders}=this.outcome
     const pair=deokJae==='home'?manSu==='home'?['alive','cart']:['alive']:manSu==='home'?['empty']:['neither']
     this.talk.length=0

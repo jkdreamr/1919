@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {physical} from './surfaces.js'
 
 // Packed linear texture of hand-cut slabs. RG stores the two tangent slopes,
 // B the stone value including occlusion in the joints. Alpha carries boot
@@ -16,22 +17,20 @@ function flagstone(){
   return map
 }
 
-export function prisonFloor(textures){
+export function prisonFloor(textures,quality){
   const map=textures.flagstone??=flagstone()
-  const stone=new T.MeshPhongMaterial({map,color:0x9c958d,specular:0x97938b,shininess:92})
-  stone.onBeforeCompile=shader=>{
-    shader.uniforms.weathering={value:textures.weathering}
-    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
-      #include <uv_vertex>
-      vec3 world=(modelMatrix*vec4(position,1.)).xyz;
-      vMapUv=vec2(world.x,-world.z);
-    `)
-    shader.fragmentShader='uniform sampler2D weathering;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      vec2 p=vMapUv;
-      vec3 slab=texture2D(map,p/4.8+vec2(.5,.12)).rgb;
-      float scuffs=texture2D(map,p/vec2(4.8,9.6)+vec2(.5,.27)).a-.753;
+  return physical(quality,{
+    key:'flagstone',at:'floorAt',uniforms:{flags:{value:map},weathering:{value:textures.weathering}},
+    head:'varying vec2 floorAt;\n',
+    vertex:'floorAt=(modelMatrix*vec4(position,1.)).xz*vec2(1.,-1.);',
+    surface:`
+      vec2 p=floorAt;
+      vec3 slab=texture2D(flags,p/4.8+vec2(.5,.12)).rgb;
+      float scuffs=texture2D(flags,p/vec2(4.8,9.6)+vec2(.5,.27)).a-.753;
       vec3 stains=texture2D(weathering,p*.133).rgb;
       vec3 grit=texture2D(weathering,p*.83).rgb;
+      vec3 grain=texture2D(weathering,p*5.3).rgb;
+      float close=1.-smoothstep(1.,5.,length(vViewPosition));
       float x=abs(p.x);
       float curb=abs(2.51-x);
       float door=min(35.91-p.y,p.y+2.84);
@@ -39,11 +38,17 @@ export function prisonFloor(textures){
       float dirt=1.-smoothstep(.04,.76,edge+.28*(grit.r-.5));
       float wet=smoothstep(.525,.74,.84*stains.r+.34*grit.b+.18*dirt);
       float face=smoothstep(.16,.57,slab.b);
-      float dust=(.66+.66*stains.b)*(.73+.54*grit.g);
+      float dust=(.66+.66*stains.b)*(.73+.54*grit.g)*mix(1.,.72+.56*grain.g,close);
       float ao=.34+.66*smoothstep(-.02,.42,edge);
-      diffuseColor.rgb*=slab.b*dust*ao*mix(vec3(1.),vec3(.61,.48,.34),dirt*stains.g);
-      diffuseColor.rgb*=1.-.28*wet;
+      diffuseColor.rgb=vec3(.332,.3,.266)*slab.b*dust*mix(vec3(1.),vec3(.61,.48,.34),dirt*stains.g);
+      // A century of boots has polished a lane down the middle of the hall.
+      float lane=(1.-smoothstep(.5,1.7,x+.8*(stains.b-.5)))*face;
+      diffuseColor.rgb*=1.-.34*wet;
       diffuseColor.rgb*=max(.41,1.+scuffs*(.27+1.25*stains.g+1.65*dirt)*step(x,2.4));
+      slope=(slab.rg*2.-1.)*.8+(grit.rg-.5)*.1+(grain.rg-.5)*.3*close*(1.-.7*wet);
+      rough=mix(.84-.24*lane*grit.g,.16+.2*grain.r,wet*face);
+      cavity=ao*(.4+.6*face);
+      gloss=.4;
       // Cool light from the high windows interrupted by the bars. Leave
       // specular reflections to the actual lights (including broken bulbs).
       float shaft=abs(mod(p.y+.36*(5.6-x)+2.5,5.)-2.5);
@@ -54,93 +59,113 @@ export function prisonFloor(textures){
       float strength=.59+.41*sin(floor((p.y+.36*(5.6-x)+2.5)/5.)*3.94+sign(p.x)*1.24);
       float window=spread*smoothstep(.2,2.18,x)*(.22+.78*bars)*strength;
       totalEmissiveRadiance+=diffuseColor.rgb*vec3(.16,.29,.46)*window;
-    `).replace('#include <specularmap_fragment>',`
-      float specularStrength=(.026+wet*.81)*face*ao*grit.r;
-    `).replace('#include <normal_fragment_maps>',`
-      vec2 slope=(slab.rg*2.-1.)*.69+(grit.rg-.5)*.088;
-      normal=normalize(mat3(viewMatrix)*vec3(slope.x,1.,-slope.y));
-    `)
-  }
-  return stone
+    `
+  })
 }
 
 // Long straps, turned hinge pins and rounded rivets use the same metal.
 // Project the wear in metres so a lock and a three-metre bar have the
 // same scale of pitting. The outside corners have lost their blacking.
-function forgedIron(textures){
-  const metal=new T.MeshPhongMaterial({map:textures.weathering,specular:0x716862,shininess:31})
-  metal.onBeforeCompile=shader=>{
-    const varyings='varying vec3 ironPoint; varying vec4 ironFace;\n'
-    shader.vertexShader=varyings+shader.vertexShader.replace('#include <uv_vertex>',`
-      #include <uv_vertex>
+function forgedIron(textures,quality){
+  return physical(quality,{
+    key:'iron',at:'ironAt',uniforms:{weathering:{value:textures.weathering}},
+    head:`
+      varying vec3 ironPoint;
+      varying vec4 ironFace;
+      varying vec2 ironAt;
+    `,
+    vertex:`
       ironPoint=(instanceMatrix*vec4(position,1.)).xyz;
       vec3 dimensions=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
       vec2 spans=abs(normal.y)>.5?dimensions.xz:(abs(normal.x)>.5?dimensions.zy:dimensions.xy);
       ironFace=vec4(uv,spans);
-      vMapUv=ironPoint.xy+ironPoint.z*vec2(.93,-.41);
-    `)
-    shader.fragmentShader=varyings+shader.fragmentShader.replace('#include <map_fragment>',`
-      vec3 pits=texture2D(map,vMapUv*7.46).rgb;
-      vec3 scale=texture2D(map,vMapUv*.76).rgb;
-      float oxide=smoothstep(.84,1.01,scale.b+.43*pits.g+.17*(1.-smoothstep(.13,.72,ironPoint.y)));
-      vec2 ironEdge=min(ironFace.xy,1.-ironFace.xy)*ironFace.zw;
-      float edge=1.-smoothstep(.0003,.0029,min(ironEdge.x,ironEdge.y));
-      float worn=edge*smoothstep(.31,.76,pits.r)*(1.-smoothstep(2.5,8.,length(vViewPosition)));
-      diffuseColor.rgb*=.25+1.1*pits.b+.41*scale.g;
-    `).replace('#include <color_fragment>',`
-      #include <color_fragment>
+      ironAt=ironPoint.xy+ironPoint.z*vec2(.93,-.41);
+    `,
+    surface:`
+      float near=length(vViewPosition);
+      vec3 pits=texture2D(weathering,ironAt*7.46).rgb;
+      vec3 scale=texture2D(weathering,ironAt*.76).rgb;
+      vec3 fine=texture2D(weathering,ironAt*31.).rgb;
+      float close=1.-smoothstep(1.,4.,near);
       // Leave the yellow brass and recessed key slots clear.
       float ferrous=smoothstep(.005,.03,vColor.g)*(1.-smoothstep(.07,.22,vColor.r-vColor.b));
-      oxide*=ferrous;
-      worn*=smoothstep(.005,.03,vColor.g);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.176,.071,.032)*(.26+pits.r),oxide*.82);
-      diffuseColor.rgb+=vec3(.17,.14,.096)*worn;
-    `).replace('#include <specularmap_fragment>',`
-      float specularStrength=(.2+.81*pits.g+worn)*(1.-.78*oxide)*smoothstep(.005,.03,vColor.g);
-    `).replace('#include <opaque_fragment>',`
-      // Broken, cool reflection of the window at grazing angles.
-      float rim=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-      outgoingLight+=vec3(.038,.046,.053)*specularStrength*(rim*rim+.41*worn);
-      #include <opaque_fragment>
-    `)
-  }
-  return metal
+      float low=1.-smoothstep(.1,.8,ironPoint.y);
+      float oxide=smoothstep(.62,.86,scale.b+.34*(pits.g-.4)+.2*low+.18*close*(fine.r-.5))*ferrous;
+      vec2 ironEdge=min(ironFace.xy,1.-ironFace.xy)*ironFace.zw;
+      float edge=1.-smoothstep(.0004,.0034,min(ironEdge.x,ironEdge.y));
+      // Hands have rubbed the bars bright between waist and shoulder.
+      float held=smoothstep(.75,1.05,ironPoint.y)*(1.-smoothstep(1.35,1.7,ironPoint.y))*smoothstep(.35,.7,scale.r+.3*pits.r);
+      float worn=max(edge*smoothstep(.31,.7,pits.r),held*.55)*step(.02,vColor.g)*(1.-oxide*.6);
+      vec3 paint=vColor*(.55+.5*pits.b+.35*scale.g);
+      vec3 rust=mix(vec3(.05,.021,.011),vec3(.21,.088,.034),smoothstep(.3,.75,pits.r+.3*close*(fine.g-.5)));
+      diffuseColor.rgb=mix(mix(paint,vec3(.32,.3,.27),worn*.7),rust,oxide*.92);
+      metal=max(worn*.75,(1.-ferrous)*.8*step(.02,vColor.g))*(1.-oxide);
+      rough=mix(.42+.22*pits.g-.12*held,.93,oxide)+.1*(1.-ferrous);
+      slope=(vec2(pits.r,pits.g)-.5)*mix(.12,.5,oxide)+(fine.rg-.5)*close*.3*(.3+oxide);
+      cavity=1.-.35*low;
+      gloss=.55;
+    `
+  })
 }
 
-function limewash(textures){
-  const wall=new T.MeshLambertMaterial({map:textures.plaster,normalMap:textures.plaster.userData.relief})
-  wall.normalScale.setScalar(.85)
-  wall.onBeforeCompile=shader=>{
-    shader.uniforms.weathering={value:textures.weathering}
-    shader.uniforms.brick={value:textures.brick}
-    const varyings='varying vec3 wallPoint;\n'
-    shader.vertexShader=varyings+shader.vertexShader.replace('#include <uv_vertex>',`
-      #include <uv_vertex>
+// Limewash over brick, tarred to waist height. It sweats, blisters and comes
+// away in sheets, and each sheet leaves a ledge that catches the light.
+function limewash(textures,quality){
+  const mean='vec3(.59,.562,.515)'
+  return physical(quality,{
+    key:'limewash',at:'wallAt',
+    uniforms:{
+      clay:{value:textures.plaster},clayShape:{value:textures.plaster.userData.relief},weathering:{value:textures.weathering},
+      brick:{value:textures.brick},brickShape:{value:textures.brick.userData.relief}
+    },
+    head:`
+      varying vec3 wallPoint;
+      varying vec2 wallAt;
+    `,
+    vertex:`
       wallPoint=(instanceMatrix*vec4(position,1.)).xyz;
-      vec2 local=abs(normal.y)>.5?wallPoint.xz:vec2(wallPoint.x+wallPoint.z,wallPoint.y);
-      vNormalMapUv=vMapUv=local*.55;
-    `)
-    shader.fragmentShader=varyings+'uniform sampler2D weathering,brick;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
-      #include <map_fragment>
-      vec3 stain=texture2D(weathering,vMapUv*.63).rgb;
-      vec3 chip=texture2D(weathering,vMapUv*3.81).rgb;
-      float drip=texture2D(weathering,vMapUv*vec2(3.1,.39)).r;
-      float y=wallPoint.y;
-      float base=1.-smoothstep(.025,.86,y+.27*(stain.b-.5));
-      float wet=smoothstep(.58,.91,stain.g+.28*drip+.18*base);
-      float dado=1.-smoothstep(1.047,1.06,y+.016*chip.r);
-      float seam=1.-smoothstep(.012,.017,abs(y-1.082));
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.28,.36,.34),max(dado,seam));
-      vec3 mortar=texture2D(brick,vMapUv*vec2(.95,1.24)).rgb;
-      float flake=smoothstep(.987,1.07,stain.r+.42*chip.b+.26*base+.1*wet);
-      diffuseColor.rgb=mix(diffuseColor.rgb,mortar,flake);
-      diffuseColor.rgb*=(.58+.42*stain.b+.36*chip.g)*(1.-.42*wet-.45*base);
+      wallAt=abs(normal.y)>.5?wallPoint.xz:vec2(wallPoint.x+wallPoint.z,wallPoint.y);
+    `,
+    surface:`
+      vec3 stain=texture2D(weathering,wallAt*.35).rgb;
+      vec3 chip=texture2D(weathering,wallAt*2.1).rgb;
+      vec3 broad=texture2D(weathering,wallAt*.11+.3).rgb;
+      float drip=texture2D(weathering,wallAt*vec2(1.7,.21)).r;
+      float near=length(vViewPosition),y=wallPoint.y;
+      vec3 tone;vec4 shape;
+      untiled(clay,clayShape,wallAt*.43,broad.g,tone,shape);
+      tone/=${mean};
+      #if DETAIL
+        float close=1.-smoothstep(.8,3.4,near);
+        if(close>0.){
+          vec2 fine=wallAt.yx*1.9+.31;
+          tone*=mix(vec3(1.),texture2D(clay,fine).rgb/${mean},close*.55);
+          shape.xy+=(texture2D(clayShape,fine).xy-.5)*close*.8;
+        }
+      #endif
+      float base=1.-smoothstep(.025,.86,y+.35*(stain.b-.5));
+      float wet=smoothstep(.55,.85,stain.g+.3*(drip-.3)+.2*base);
+      float dado=1.-smoothstep(1.045,1.062,y+.02*chip.r);
+      // Damp lifts the wash. depth runs from the sound coat to the bare brick.
+      float depth=stain.r+.34*(chip.b-.45)+.26*base+.12*wet-.2*(tone.g-1.);
+      float flake=smoothstep(.66,.675,depth),ledge=smoothstep(.62,.66,depth)*(1.-flake);
+      vec3 mortar=texture2D(brick,wallAt*.52).rgb;vec4 courses=texture2D(brickShape,wallAt*.52);
+      vec3 coat=vColor*mix(vec3(1.02,1.02,.98),vec3(.2,.235,.225),dado)*tone*(.72+.5*stain.b);
+      coat*=mix(vec3(1.),vec3(.62,.6,.48),wet*.8);
+      // Every new coat was brushed over the last, down to the dark line.
+      coat=mix(coat,vColor*vec3(.8,.72,.55)*tone,smoothstep(.57,.6,depth)*(1.-dado)*.6);
+      diffuseColor.rgb=mix(coat*(1.+.3*ledge),mortar*(.55+.4*chip.g),flake)*(1.-.4*base);
+      slope=mix(slopeOf(shape)*1.1,slopeOf(courses)*1.1,flake);
+      vec2 step2=vec2(.012,0.);
+      slope+=ledge*(vec2(texture2D(weathering,wallAt*.35+step2.xy).r,texture2D(weathering,wallAt*.35+step2.yx).r)-stain.r)*-9.;
+      rough=mix(mix(.86,.52,dado),.32,wet*.8*(1.-flake))+.12*(chip.r-.5);
+      cavity=mix(1.,.72,flake)*(.6+.4*smoothstep(.2,.8,tone.g))*(1.-.35*base);
+      gloss=.35;
       float frame=abs(wallPoint.x)-1.03;
       float shadow=1.-smoothstep(.0,.36,max(frame,y-2.69));
       if(wallPoint.z < -35.97 && wallPoint.z > -36.24) diffuseColor.rgb*=1.-.76*shadow;
-    `)
-  }
-  return wall
+    `
+  })
 }
 
 function cellNumbers(canvas){
@@ -183,15 +208,15 @@ function highWindows(textures){
   return pane
 }
 
-export function prisonFinishes(geometries,surfaces,textures,canvas){
-  const iron=forgedIron(textures)
+export function prisonFinishes(geometries,surfaces,textures,canvas,quality){
+  const iron=forgedIron(textures,quality)
   geometries.cellWall=geometries.cellIron=geometries.cellGlass=geometries.box
   geometries.cellPin=new T.CylinderGeometry(.5,.5,1,10)
   geometries.cellBar=new T.CylinderGeometry(.5,.5,1,10,1,true)
   geometries.cellStud=new T.IcosahedronGeometry(.5)
   geometries.cellNumber=new T.PlaneGeometry()
   surfaces.cellIron=surfaces.cellPin=surfaces.cellBar=surfaces.cellStud=iron
-  surfaces.cellWall=limewash(textures)
+  surfaces.cellWall=limewash(textures,quality)
   surfaces.cellGlass=highWindows(textures)
   surfaces.cellNumber=cellNumbers(canvas)
 }

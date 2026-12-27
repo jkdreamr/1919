@@ -2,16 +2,17 @@ import {inView} from './arrivals.js'
 import {distance,point} from './field.js'
 import {halt,march} from './march.js'
 import {elders} from './mountainHollow.js'
+import {cairn,extra,hearth,jar} from './mountainPlaces.js'
 import {writeName} from './rosterNames.js'
+import {farbank} from './mountainCrossing.js'
+import {newlyLost,standing} from './riflemen.js'
 
 // Down the far side with one arm round Dong-wook, and the morning after.
 const down=[[41,243],[36,253],[27,261],[18.6,264.6],[10,272],[3,281],[-1.6,290],[.6,297.4]]
-const cairn=point(20.4,267.6),bench=point(39.4,245.6)
+const bench=point(39.4,245.6)
 const behindHut=[[-1.6,290],[-3.4,295],[-3.4,307],[-9,308.4]]
-const hearth=point(-1.4,297.4),jar=point(-4.6,293.6)
 const everyone=['mentor','lookout','haeSu','giTae','chilBok','sunDal','grandmother','dol','manSu','deokJae','namIl','v0','v1','v2','v3','v4','v5']
 const circle=[[-3.6,299.4],[-4.6,297.4],[-3.8,295.2],[-1.8,294.2],[.6,294.4],[2,296],[-2.2,300.4],[2.6,298.2]]
-const extra=point(.9,299.9)
 // Ten bowls came north. Nine people have one of their own.
 const diners=g=>['grandmother','dol','mentor','chilBok','giTae','sunDal','lookout','haeSu','v0','v3','v4','v2'].filter(tag=>g.tags[tag]?.hp).slice(0,8)
 
@@ -35,7 +36,7 @@ export const partingPhases=[
       const {tags,now}=g
       for(const a of g.hostile) g.breakOff([a],[18,190])
       for(const tag of ['manSu','lookout']) if(tags[tag]?.bears) g.unbear(tag)
-      Object.assign(tags.lee,{dest:g.field.nearest(bench.x,bench.d),path:null,guardPoint:null,speed:1.7,vital:true,downed:false,hp:60})
+      Object.assign(tags.lee,{dest:g.field.nearest(bench.x,bench.d),path:null,guardPoint:null,speed:1.7,vital:true,downed:false,down:0,hp:60})
       for(const [i,tag] of everyone.entries()){
         const a=tags[tag]
         if(!a?.hp) continue
@@ -46,6 +47,9 @@ export const partingPhases=[
       if(tags.manSu) g.bear('manSu','grandmother')
       if(tags.giTae?.hp && g.log.dressed!=='giTae') g.bear('lookout','giTae')
       now.rests=0
+      // The riflemen stay and watch the water until dark.
+      for(const [i,a] of standing(g).entries()) g.post(a.tag,...farbank[i],{look:-1.9})
+      if(newlyLost(g).length) g.talk('stayed')
       g.talk('shoelace')
       g.step('shoe')
     },
@@ -90,7 +94,9 @@ export const partingPhases=[
       const {now,p,tags}=g,{lee,mentor}=tags
       if(now.step==='shoe'){
         if(!g.queue.length && !mentor.path && g.once('mentorGoes')) g.sendOff('mentor',[...down.slice(1,6),...behindHut],{speed:2,leaves:true,pause:g.clock+1})
-        if(!lee.dest && !g.queue.length){
+        // Somebody may already be sitting on his stone. Any stone will do.
+        if(lee.dest && !lee.path && !now.did.includes('knotHolds') && (distance(lee,lee.dest)<1.4 || g.since>13 && distance(lee,bench)<7 || g.since>24)) lee.dest=null
+        if(!lee.dest && !lee.path && !g.queue.length && !now.did.includes('knotHolds')){
           lee.seated=true
           if(g.since>5 && distance(p,lee)<4.5 && g.once('knotHolds')){
             g.talk('knotHolds')
@@ -100,7 +106,7 @@ export const partingPhases=[
         if(now.standAt<g.clock && !g.queue.length){
           // He gets four steps.
           if(g.once('stand')) Object.assign(lee,{seated:false,dest:g.field.nearest(lee.x-1.6,lee.d+3.2),speed:1.1})
-          else if(!lee.dest || distance(lee,lee.dest)<.7){
+          else if(!lee.dest || distance(lee,lee.dest)<.7 || g.clock-now.standAt>5){
             Object.assign(lee,{dest:null,down:.02,lying:true,falling:true})
             g.emit('fall',lee,{})
             g.step('fallen')
@@ -129,9 +135,9 @@ export const partingPhases=[
           if(second) now.said=true
           g.checkpoint()
         }
-        if(m.at>m.end-2.4){
+        if(m.at>m.end-3){
+          // He lies where his legs gave out. Nobody is moved to a better spot.
           Object.assign(g.lower({lying:true}),{down:1,yaw:-1.3,bandaged:true})
-          g.put(lee,1.9,298.6,{down:1,lying:true,yaw:-1.3})
           g.next()
         }
       }else if(now.step==='cairn' && now.stone && !g.queue.length && g.since>1.4){
@@ -153,9 +159,17 @@ export const partingPhases=[
     },
     enter(g){
       const {lee}=g.tags
-      for(const tag of everyone) if(g.tags[tag]?.hp) Object.assign(g.tags[tag],{path:null,hidden:true,leaves:false,dest:null})
+      // They leave the two of them alone. Whoever isn't round the back of the
+      // hut yet hurries up.
+      for(const tag of everyone){
+        const a=g.tags[tag]
+        if(!a?.hp) continue
+        if(a.hidden || !a.borne && !g.watched(a)) Object.assign(a,{path:null,hidden:true,leaves:false,dest:null})
+        else if(!a.borne) Object.assign(a,{path:a.path?.length?a.path:[[-3.4,307],[-9,308.4]],pause:0,speed:Math.max(a.speed??0,2.7),leaves:true})
+        if(a.hidden && a.bears) g.tags[a.bears].hidden=true
+      }
+      for(const a of standing(g)) a.hidden=!g.watched(a)
       if(g.log.lee!=='gone') Object.assign(lee,{down:1,lying:true,bandaged:true,vital:false,hp:60,support:0,dest:null,yaw:-1.3,seated:false})
-      if(distance(lee,{x:1.9,d:298.6})>3) g.put(lee,1.9,298.6,{down:1,lying:true,yaw:-1.3})
       g.complete=false
       g.coveredAt=null
       g.coatSide=null
@@ -206,7 +220,10 @@ export const partingPhases=[
       Object.assign(mentor,{dest:g.field.nearest(-.8,298.4),speed:1.25})
       g.step('comes')
     },
-    describe(g){g.mark(g.tags.mentor,g.now.step==='book'?'Write his name':'')},
+    describe(g){
+      const book=g.now.step==='book'
+      g.mark(book?g.tags.mentor:g.tags.lee,book?'Write his name':'')
+    },
     action(g){
       if(g.now.step==='book' && !g.queue.length && g.beside(g.tags.mentor,3.4)) return {title:'Take the book',book:true}
     },
@@ -222,7 +239,10 @@ export const partingPhases=[
     update(g){
       const {now}=g
       if(now.step==='comes'){
-        if(g.tags.mentor.dest || g.since<2.5) return
+        const {mentor}=g.tags
+        // Seong-ho comes as far as the two of them and no further.
+        if(distance(mentor,g.p)<2.2) mentor.dest=null
+        if(mentor.dest || g.since<2.5) return
         if(g.once('shallI')) return g.talk('shallI')
         if(!g.queue.length) g.step('book')
       }else if(now.step==='written' && !g.queue.length && g.since>3.4) g.fade(()=>g.next())
@@ -255,7 +275,7 @@ export const partingPhases=[
       const {step,served,who}=g.now
       if(step==='water') g.mark(jar,'It was his turn')
       else if(step==='fire') g.mark(hearth,'It was his turn')
-      else if(step==='boil') g.mark(hearth,'')
+      else if(step==='boil') g.mark(hearth,'',g.deeds.has('takings')?'Let it come up three times':'')
       else if(step==='serve'){
         const next=who.filter(tag=>!served.includes(tag) && !g.tags[tag].dest && !g.tags[tag].hidden).map(tag=>g.tags[tag]).sort((a,b)=>distance(a,g.p)-distance(b,g.p))[0]
         g.mark(next??hearth,'',served.length?'':'Ten bowls')

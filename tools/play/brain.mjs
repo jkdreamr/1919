@@ -26,7 +26,7 @@ export class Brain {
     const {p,field,clock}=game
     let best,cost=Infinity
     for(const a of game.people){
-      if(a.side!==-1 || !a.hp || a.hidden) continue
+      if(a.side!==-1 || !a.hp || a.hidden || a.downed || a.yielded) continue
       const range=distance(p,a),height=1.3-chestDrop(a)
       if(range>(this.plan.range??40) || !field.visible(p,a,p.y,height)){this.seen.delete(a);continue}
       const off=Math.abs(wrap(bearing(p,a)-p.yaw))
@@ -56,6 +56,10 @@ export class Brain {
       if(engaged){
         // Keep moving toward the goal while the eyes stay on the target.
         if(plan.fight==='move'){out.forward=Math.round(Math.cos(turn));out.right=Math.round(Math.sin(turn))}
+      }else if(plan.back){
+        // Heels first, with his back to where he is going.
+        yaw=heading+Math.PI
+        if(Math.abs(wrap(yaw-p.yaw))<.5) out.forward=-1
       }else{
         yaw=heading
         if(Math.abs(turn)<.75) out.forward=1
@@ -71,6 +75,7 @@ export class Brain {
       }
     }
     if(plan.back) out.forward=-1
+    if(plan.strafe) out.right=plan.strafe
     if(enemy){
       const height=1.27-chestDrop(enemy)
       const range=distance(p,enemy)

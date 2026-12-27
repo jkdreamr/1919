@@ -11,10 +11,11 @@ import {eunji} from './lesson.js'
 //   printerFreed socks letterTrue letterSoft letterHeld
 //   dolSafe grandmotherSafe haeSuHome chilBokHome
 //   notebookTaken taesikShot taesikLeft millSafe
+//   washersSafe typeSaved chalkShared yunsOut
 const line=who=>(ko,en)=>who+'|'+ko+'|'+en
 const J=line('Jun-seo'),Y=line('Yeong-i'),D=line('Dol'),O=line('Ok-bun'),L=line('Printer'),B=line('Min-jae’s mother'),
   M=line('Mi-ja'),W=line('Old woman'),F=line('Dae-hyun'),N=line('Mi-na'),S=line('Bong-gu’s son'),C=line('Children'),
-  U=line('Sun-deok'),K=line('Mak-dong'),R=line('Dol-i')
+  U=line('Sun-deok'),K=line('Mak-dong'),R=line('Dol-i'),Z=line('Washerwoman')
 const deed=(ops,...ids)=>ids.some(id=>ops.game.deeds?.has(id))
 const idle=ops=>!ops.game.queue.length
 const south=Math.PI,north=0
@@ -31,10 +32,19 @@ export function roster(ops){
   add('이봉구','Lee Bong-gu','away',S('우리 아버지예요! …네!','That’s my dad! …Here!'))
   add('임옥분','Im Ok-bun','here',O('네.','Here.'),Y('어른도 대답해요?','Grown-ups have to answer too?'))
   deed(ops,'printerFreed')?add('임성관','Im Seong-gwan','here',L('네. 아직 서 있네.','Here. Still on my feet.')):add('임성관','Im Seong-gwan','lost',us)
-  if(raid) raid.manSu==='home'?
+  // On the prison register they were Go Tokushu, Cho Sui and Kin Eiki.
+  if(raid || deed(ops,'porterFreed','boatmanFreed','studentFreed','namesKept')){
+    deed(ops,'porterFreed')?add('고덕수','Go Deok-su','away',N('서울역에 계세요. 쌀가마가 그 빗장보다 무겁대요.','He’s at Seoul Station. A sack of rice weighs more than that bar did, he says.')):add('고덕수','Go Deok-su','lost',us)
+    deed(ops,'boatmanFreed')?add('조수','Jo Su','away',N('아직 배 저으세요. 이젠 낮에 건넌대요.','Still rowing. He crosses in daylight now.')):add('조수','Jo Su','lost',us)
+    deed(ops,'studentFreed')?add('김영기','Kim Yeong-gi','away',N('편지 왔어요. 이름을 맞게 적었느냐고.','He wrote. He wants to know if he spelled your name right.')):add('김영기','Kim Yeong-gi','lost',us)
+    add('날짜 묻던 어른','The old man who asked what day it was','lost',C('장날이요!','Market day!'))
+    // Nobody ever learned what they were called. They had a knock.
+    if(deed(ops,'namesKept')) list.push({ko:'',en:'Knock for the two brothers',state:'lost',knock:true,answer:[Y('그건 이름이 아니잖아요.','That’s not a name.'),J('그 형제 거야.','It was theirs.')]})
+  }
+  if(raid) raid.manSu==='home' && !deed(ops,'manSuFell')?
     add('오만수','Oh Man-su','away',N('신의주에 계세요. 아직도 수레가 첫째래요.','He’s up in Sinuiju. The cart still comes first.')):
     add('오만수','Oh Man-su','lost',us)
-  if(raid) raid.deokJae==='home'?
+  if(raid) raid.deokJae==='home' && !deed(ops,'deokJaeFell')?
     add('김덕재','Kim Deok-jae','away',N('손자 보셨대요. 총은 안 사 준대요.','He’s a grandfather. He won’t buy the boy a gun.')):
     add('김덕재','Kim Deok-jae','lost',us)
   if(valley) deed(ops,'haeSuHome')?
@@ -42,6 +52,9 @@ export function roster(ops){
     add('정해수','Jeong Hae-su','lost',us)
   add('장연이','Jang Yeon-i',deed(ops,'millSafe')?'away':'lost',deed(ops,'millSafe')?
     N('작년에 딸 낳았어요.','She had a little girl last year.'):us)
+  // Two children from Willow Hollow, and what each of them took from him.
+  if(deed(ops,'chalkShared')) add('강분이','Kang Bun-i','away',N('용정에서 선생님 해요. 분필은 꼭 반으로 잘라 쓴대요.','She’s a teacher in Yongjeong. She still breaks every piece of chalk in half.'))
+  if(deed(ops,'yunsOut')) add('윤갑수','Yun Gap-su','away',N('의원 차렸대요. 누가 와도 발부터 본대요.','He’s a doctor now. Whoever comes in, he looks at their feet first.'))
   // There are two of them, and always were.
   deed(ops,'dolSafe')?add('돌이','Dol','here',D('네!','Here!'),R('네!','Here!'),Y('둘이에요?','There are two?')):
     add('돌이','Dol','lost',R('…그건 제가 할게요. 이름이 같으니까.','…I’ll take that one. It’s my name too.'),R('네!','Here!'))
@@ -49,6 +62,7 @@ export function roster(ops){
   deed(ops,'grandmotherSafe')?add('간난이','Gan-nan','lost',Y('간장 할머니!','The soy sauce grandmother!'),us):
     add('샘골 할머니','The grandmother from Spring Hollow','lost',Y('이름이 없어요.','There’s no name.'),J('…아무도 안 여쭤봤어.','…Nobody asked her.'),us)
   add('순아','Sun-a','lost',Y('몇 살이에요?','How old is she?'),J('두 살.','Two.'),us)
+  add('서승재','Seo Seung-jae','lost',us,N('“여기 있습니다.”','“I am present.”'),C('여기 있습니다!','We are present!'))
   add('남일','Nam-il','lost',us,M('…대답도 잘하네.','…Listen to that. So polite.'))
   add('이동욱','Lee Dong-wook','lost',C('네!','Here!'))
   add('최성호','Choi Seong-ho','lost',C('네!','Here!'))
@@ -57,11 +71,13 @@ export function roster(ops){
   return list
 }
 // What Ok-bun has set in type, with her father at the end of the line.
-const printed=ops=>[...roster(ops).filter(({ko})=>ko!=='임성관').map(({ko})=>[...ko.replace(' ','')].slice(0,4).join('')),'임성관'].slice(-14)
+// Ok-bun has type for names. For the grandmother she set the village she came from.
+const set={'샘골 할머니':'샘골댁','날짜 묻던 어른':'','임성관':''}
+const printed=ops=>[...roster(ops).map(({ko})=>set[ko]??ko).filter(Boolean),'임성관']
 
 const seats=[[23.4,26.2],[24.5,26.9],[26.5,26.4],[27.5,27],[25.5,27.6]],girlSeat=[24.5,28.2]
 // Where each of them ends up, behind the school.
-const yard={okbun:[22.6,28.4],printer:[23.4,28.9],dol:[21.9,27.4],mija:[27.9,28.5],minmother:[28.8,27.6],father:[29.2,26.4]}
+const yard={okbun:[22.6,28.4],printer:[23.4,28.9],dol:[21.9,27.4],mija:[27.9,28.5],minmother:[28.8,27.6],father:[21,26.2]}
 const sits=new Set(['printer','mija','minmother','father'])
 const toSchool=[[.6,29.4],[8.8,29.2],[11.6,18.6],[19.6,18.2],[20.7,24.4]]
 function cast(ops){
@@ -73,6 +89,7 @@ function cast(ops){
   add('minmother','woman',-5.4,38.8,{elder:true,seed:205,still:{x:-5.4,d:38.8,yaw:Math.PI/2,seated:true}})
   add('mija','woman',street.shop.x,street.shop.d,{elder:true,seed:191,still:{...street.shop,face:'player'}})
   add('tmother','woman',street.bench.x,street.bench.d,{elder:true,seed:133,still:{...street.bench,yaw:-.7,seated:true}})
+  if(deed(ops,'washersSafe')) add('washer','woman',-2.6,28.3,{elder:true,seed:183,seated:true,pose:'wash',still:{x:-2.6,d:28.3,yaw:.9,seated:true}})
   add('father','father',street.father.x,street.father.d,{elder:true,still:{...street.father,yaw:south}})
   add('mina','woman',27,24.5,{seed:14,still:{x:27,d:24.5,face:'player'}})
   for(const [i,name] of ['boy','pupil0','pupil1','pupil2','pupil3'].entries()){
@@ -96,6 +113,25 @@ function follow(ops,...names){
   }
 }
 
+// He knocks, as they all did through the wall at night, and the class knocks
+// back whatever he knocked.
+function knocked(ops,at,label,dt){
+  const taps=ops.taps??=[],{game}=ops
+  if(ops.echo===undefined){
+    if(ops.offer('knock',at,label,{front:-1,height:1.4,reach:3})){
+      taps.push(ops.clock)
+      game.emit('tap',at)
+    }
+    if(taps.length && ops.clock-taps.at(-1)>1.3) ops.echo=0
+    return false
+  }
+  const from=ops.echo
+  ops.echo+=dt
+  for(const time of taps) if(from<=time-taps[0] && ops.echo>time-taps[0]) game.emit('tap',ops.who('pupil1'))
+  if(ops.echo<taps.at(-1)-taps[0]+1.2) return false
+  ops.taps=ops.echo=undefined
+  return true
+}
 const beats={
   arrive:{
     resume(ops){ops.field.hang?.()},
@@ -184,11 +220,19 @@ const beats={
       if(!facts.asked){
         if(range<4.6 && idle(ops)){
           facts.asked=1
-          ops.talk([O('다 박았어요. 한 자도 안 빼고.','It’s all printed. Every last name.'),O('한 글자가 누웠어요. 찾아봐요.','One letter’s lying down. See if you can find it.')])
+          ops.talk([...deed(ops,'typeSaved')?[O('그날 빼낸 활자예요. 하나도 안 잃어버렸어요.','It’s the type we got out that day. I never lost a piece.')]:[],O('다 박았어요. 한 자도 안 빼고.','It’s all printed. Every last name.'),O('한 글자가 누웠어요. 찾아봐요.','One letter’s lying down. See if you can find it.')])
         }
         return false
       }
-      if(facts.found) return idle(ops)
+      if(facts.found){
+        if(!idle(ops)) return false
+        // The old man's doorway, and where the door went.
+        const rode=deed(ops,'doorGiven')
+        if(rode || deed(ops,'dolHauled')) return !ops.once('door',[Y('저긴 왜 문이 없어요?','Why hasn’t that house got a door?'),...rode?
+          [J('돌이가 타고 강을 건넜어.','Dol-i rode it across a river.'),Y('거짓말.','You’re making that up.'),J('학교 가서 물어봐.','Ask him at school.')]:
+          [J('주인이 지고 강을 건넜어.','The owner carried it over a river.'),Y('집은요?','And the house?'),J('그건 무거워서.','Too heavy.')]])
+        return true
+      }
       const at=ops.letter=letterSpot(printed(ops).length-1,0)
       const turn=bearing(p,at)-p.yaw,rise=Math.atan2(at.y-p.y,distance(p,at))-p.pitch
       const off=Math.hypot(Math.atan2(Math.sin(turn),Math.cos(turn)),rise)
@@ -311,7 +355,8 @@ const beats={
       // Slowly, with her finger under the line. She doesn't want help.
       if(!facts.read && ops.elapsed('reads',dt)<1.4) return false
       if(ops.once('reading',kept?[M('어, 머, 니.','Mo. Ther.'),M('비가. 와서. 이 편지가. 갑니다.','It rained. So this letter. Is on its way.'),
-        ...deed(ops,'socks')?[M('버선은. 딱. 맞습니다.','The socks. Fit. Just right.')]:[],
+        ...deed(ops,'socksGiven')?[M('버선은. 발 젖은 애. 줬습니다.','The socks. I gave. To a boy with wet feet.'),M('…한 켤레 더 떠야겠네.','…I’ll have to make another pair.')]:
+          deed(ops,'socks')?[M('버선은. 딱. 맞습니다.','The socks. Fit. Just right.')]:[],
         ...deed(ops,'letterSoft')?[M('지난번 뒷장에. 찾지 말라고. 썼는데.','On the last page. I wrote. Don’t look for me.'),M('…비었다며?','…You told me it was blank.'),J('…글씨가 작아서요.','…The writing was very small.')]:
           deed(ops,'letterTrue')?[M('찾지 말라는. 그 말은. 지웁니다.','Don’t look for me. I’m crossing. That out.')]:[M('찾아와도. 됩니다.','You can come. And find me.')]]:
         [M('강. 건너는. 일을. 합니다.','I take. People. Over a river.'),M('…많이도 건네줬더라.','…He took a great many of them.')])) return false
@@ -328,16 +373,18 @@ const beats={
   asked:{
     enter(ops){ops.guide(ops.who('girl'),[[.2,24],[-.2,17],[-.7,15]],3)},
     update(ops,dt){
-      const {p,facts,game}=ops,her=ops.who('tmother')
-      ops.aim(facts.asking?null:point(.9,25.4),'','Go home','')
+      const {p,facts,game}=ops,her=ops.who('tmother'),washer=ops.who('washer')
+      if(washer && near(ops,washer,6.6) && p.d>27 && idle(ops)) ops.once('flag',[Z('이거? 주재소 깃발. 천이 좋더라고.','This? It’s the police station’s flag. It’s good cloth.'),J('뭐 하시게요?','What’s it going to be?'),Z('기저귀.','Diapers.')])
+      ops.aim(facts.answered?point(-.2,17):facts.asking?her:point(.9,25.4),facts.asking&&!facts.answered?'Old woman':'','Go home','')
       if(near(ops,her,4.4) && idle(ops) && p.d<29) ops.once('asks',[W('그 책 말이다. 우리 태식이도 있나?','That book of yours. Is my Tae-sik in it?'),W('강태식. 글씨 잘 쓰는 애.','Kang Tae-sik. The one with the nice handwriting.')])
-      if(p.d<17.5) return true
+      // A checkpoint in the middle of her answer would lose the rest of it.
+      if(p.d<17.5 && idle(ops)) return true
       if(!ops.said('asks') || !idle(ops)) return false
       facts.asking=1
       if(facts.answered) return true
       game.held='roster'
       ops.hint='Or walk on'
-      if(ops.offer('answer',her,'Open the book and look',{time:1.3,reach:3.4,height:.7,front:.1,hands:'papers'})){
+      if(ops.offer('answer',her,'Open the book and look',{time:1.3,reach:4.8,height:.7,front:.1,hands:'papers'})){
         facts.answered=1
         game.held=null
         ops.talk([J('…있어요. 다른 책에요.','…He is. In another book.'),
@@ -383,6 +430,7 @@ const beats={
       }
       if(facts.turns===2){
         // The end nearer to him, or the end nearer to the house.
+        // Whichever one he looks straight at.
         const mine=point(1.3,13.85),far=point(.7,12.4)
         if(ops.offer('near',mine,'Bring the end toward you',{time:.9,reach:2.6,front:.2,hands:'fence'})){
           facts.turns=3
@@ -393,8 +441,10 @@ const beats={
           ops.talk([F('그래. 그래야 네 손으로 풀지.','That’s it. So yours is the hand that can undo it.'),
             ...word?[F('대문부터 달자는 기별은 받았다.','I got your message. The gate first, you said.'),J('스물다섯 해 전인데요.','That was twenty-five years ago.'),F('혼자 다니까 자꾸 기울더라.','On my own it kept coming out crooked.')]:
               [F('혼자 다니까 자꾸 기울더라.','On my own it kept coming out crooked.')]])
-        }else if(ops.offer('far',far,'Push the end through',{time:.6,reach:3,front:.2,cost:.35,hands:'fence'}))
+        }else if((facts.through??0)<2 && ops.offer('far',far,'Push the end through',{time:.6,reach:3,front:.98,cost:-1.5,hands:'fence'})){
+          facts.through=(facts.through??0)+1
           ops.talk([F('그럼 밖에서 못 연다. 너도.','Then nobody gets in from outside. You either.')])
+        }
         return false
       }
       if(!facts.opened){
@@ -486,16 +536,23 @@ const beats={
       ops.facts.name=0
       ops.talk([N('한준서 학생. 지각이에요.','Han Jun-seo. You’re late.'),J('대문 다느라.','I was hanging a gate.'),N('말대꾸. 맨 앞줄.','Talking back. Front row.'),
         ...deed(ops,'kite')?[J('돌아. 연을 아직도 띄우냐.','Dol-i. Still flying that kite?'),R('지붕은 고쳤는데, 아버지가 아직 못 찾으셔서요.','I fixed the roof. Father still hasn’t found us.')]:[],
+        ...deed(ops,'doorGiven')?[Y('진짜 문 타고 강 건넜어요?','Did you really cross a river on a door?'),R('…반쯤.','…Halfway.')]:[],
         N('자, 이름 부르자. 대답 못 하시는 분은?','All right, names. And if somebody can’t answer?'),C('우리가 해요!','We do it for them!')])
     },
     update(ops,dt){
-      const {facts,game,p}=ops,list=roster(ops),close=near(ops,street.front,2.1)
-      ops.aim(close?null:street.front,'Front row','Read them the names','')
+      const {facts,game,p}=ops,list=roster(ops),close=near(ops,street.front,1.4)
+      // He came in along the wall. Whoever answers sits on his left.
+      const all=point(25.3,26.9),turned=Math.cos(bearing(p,all)-p.yaw)>.6
+      ops.aim(close?turned?null:all:street.front,close?'The class':'Front row','Read them the names','')
       if(!idle(ops)) return false
       if(close) game.held='roster'
       const next=list[facts.name],ahead=point(p.x+Math.sin(p.yaw),p.d+Math.cos(p.yaw))
       if(next){
-        if(close && ops.offer('name'+facts.name,ahead,next.en,{front:-1,height:1.4,reach:3})){
+        if(next.knock){
+          if(close && knocked(ops,ahead,next.en,dt)) facts.name++,ops.save(),ops.talk(next.answer)
+          return false
+        }
+        if(close && ops.offer('name'+facts.name,all,next.en,{front:.35,height:1.1,reach:4,cost:-2})){
           facts.name++
           if(facts.name%5===0) ops.save()
           ops.talk([J(next.ko+'.',next.en+'.'),...next.answer])
@@ -572,7 +629,7 @@ export const epilogue={
   own:true,
   reserves:0,
   voices:{'Yeong-i':'girl',Dol:'dol','Ok-bun':'okbun',Printer:'printer','Min-jae’s mother':'minmother','Mi-ja':'mija','Old woman':'tmother',
-    'Dae-hyun':'father','Mi-na':'mina','Bong-gu’s son':'boy',Children:'pupil1','Sun-deok':'sundeok','Mak-dong':'makdong','Dol-i':'doli'},
+    'Dae-hyun':'father','Mi-na':'mina','Bong-gu’s son':'boy',Children:'pupil1',Washerwoman:'washer','Sun-deok':'sundeok','Mak-dong':'makdong','Dol-i':'doli'},
   cast,
   things(ops){
     ops.put('homeGate','gate',0,street.gate.d,{w:2.4,l:.2,state:'open'})

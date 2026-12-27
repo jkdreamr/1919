@@ -37,5 +37,19 @@ assert.ok(crowd.people.every(a=>a.state==='gone'))
 const later=new Multitude(field)
 later.step({p:game.p,clock:0,panic:100,tags:{}},0)
 assert.ok(later.people.every(a=>a.state==='gone') && later.dropped.length>50)
+// Nobody stands in the street before the reading. Each line brings a lane.
+const early=new Multitude(field),reading={p:{x:0,d:-24},clock:0,tags:{},turnout:0}
+const out=()=>early.people.filter(a=>a.state!=='away').length
+const read=seconds=>{for(let i=0;i<seconds*60;i++) reading.clock+=1/60,early.step(reading,1/60)}
+read(60)
+assert.equal(out(),0)
+const came=[]
+for(const turnout of [.25,.5,.75,1]){
+  reading.turnout=turnout
+  read(20)
+  came.push(out())
+}
+assert.ok(came.every((n,i)=>n>(came[i-1]??0)+20),came.join())
+assert.equal(came[3],early.people.length)
 assert.equal(JSON.stringify(field.blocks),blocks)
 console.log('Background march, right of way, repression and restored checkpoints passed')
