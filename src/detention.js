@@ -1,6 +1,6 @@
 import {point} from './field.js'
 import {dots,read,same,timing} from './rhythm.js'
-import {ahead,by,play,tail} from './staging.js'
+import {ahead,by,play,tail} from './cues.js'
 import {Head} from './gestures.js'
 
 // The ten days before the fire. Jun-seo learns what day it is, who is still
