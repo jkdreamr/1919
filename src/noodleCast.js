@@ -51,16 +51,16 @@ const rounds={
   keeper:[[2.7,-11.5,-1.7,60,{seated:true}]],
   washer:[[-7.5,21.4,Math.PI,34,{pose:'wash',seated:true}],[-6.2,24.7,.2,12,{pose:'hold',holding:'jacket'}]],
   aunt:[[-6.1,22.5,Math.PI,46,{pose:'wash',seated:true}],[-6.2,19.6,-1.6,9,{pose:'hold',holding:'jar'}]],
-  wang:[[-9.8,-10.2,Math.PI,22,{pose:'tend'}],[-7,-8.3,.2,26]],
-  pyo:[[3.7,38,1.2,24,{pose:'drag'}],[3.6,42.4,1.6,22,{pose:'drag'}],[2.6,40.2,-1.5,16]],
+  wang:[[-9.8,-10.2,Math.PI,22,{pose:'tend'}],[-7,-8.3,.2,26,{pose:'tend'}]],
+  pyo:[[3.7,38,1.2,24,{pose:'drag'}],[3.6,42.4,1.6,22,{pose:'drag'}],[2.6,40.2,-1.5,6]],
   cop:[[3.4,36.8,-1.6,16],[-2.1,24.4,Math.PI,9],[1.7,9.6,Math.PI,11],[-1.6,-6.6,1.4,10],[1.8,18.2,.2,8]],
   bong:[[4.02,.9,-1.57,99,{pose:'peel',seated:true,lift:.12}]],
   okbun:[[4.1,13.2,-1.57,40,{pose:'stir'}],[4.05,15.1,1.57,16,{pose:'hold',holding:'handbill'}]],
-  shopman:[[-3.7,32.2,1.57,44],[-3.7,35.8,1.2,18,{pose:'tend'}]],
+  shopman:[[-3.7,32.2,1.57,44,{seated:true,pose:'hold',holding:'packet'}],[-3.7,35.8,1.2,18,{pose:'tend'}]],
   porter:[[-6.2,18.2,-1.9,9,{pose:'hold',holding:'jar'}],[-1.6,8,Math.PI,2],[-3.7,-7.8,-1.6,12],[-1.2,6,0,2]],
   piper:[[-3.75,2.9,1.57,99,{seated:true}]],
-  jeom:[[-2.2,20.4,2.2,12],[1.6,16.2,Math.PI,8],[-1.9,11.4,.3,10]],
-  bau:[[-2.9,20.9,1.8,14],[2.4,16.9,-2,8],[-2.6,12,.8,10]]
+  jeom:[[-2.2,20.4,2.2,12,{seated:true}],[1.6,16.2,Math.PI,3],[-1.9,11.4,.3,14,{seated:true}]],
+  bau:[[-2.9,20.9,1.8,14,{seated:true}],[2.4,16.9,-2,3],[-2.6,12,.8,14,{seated:true}]]
 }
 // Whoever is eating, talking or being chased has better things to do.
 export function streetLife(ops,dt){

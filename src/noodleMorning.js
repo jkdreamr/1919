@@ -244,7 +244,7 @@ export const sign={
       ops.save()
     }
     if(!facts.hung){
-      const rail={...point(at(ops).x,at(ops).d+1.2),y:1.7}
+      const rail={...point(at(ops).x,at(ops).d+1.2),y:2}
       see(ops,rail,'Hang it up','')
       if(!ops.offer('hang',rail,'Hang the sign',{time:1.1,reach:2.2,front:.2,height:1.4})) return false
       Object.assign(facts,{hung:1,writing:0})
