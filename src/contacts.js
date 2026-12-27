@@ -1,5 +1,6 @@
 import {bearing,chestDrop,distance,point} from './field.js'
 import {trackContact} from './npcFire.js'
+import {bark} from './squads.js'
 
 // A local call carries a position, never a live reference to an unseen
 // opponent. Only first-hand observations can generate another call.
@@ -19,6 +20,7 @@ function listen(game,a){
         m.pressure=Math.max(m.pressure,.62)
         m.flinchAt=clock
         m.stepAt=clock
+        bark(game,a,'down')
       }
       continue
     }
@@ -84,8 +86,10 @@ export function observe(game,a){
   let best=Infinity
   let target=null
   function consider(b){
-    if(!b.hp || b.hidden || b.side!==-a.side) return
+    if(!b.hp || b.hidden || b.downed || b.side!==-a.side) return
     const range=distance(a,b)
+    // Men who have thrown the fight away are left to go.
+    if(b.retreating && a.side>0 && range>13) return
     const ordered=game.ordered===b && m.ordered===b || a.command?.target===b && a.command.until>clock
     const following=b===a.target || ordered
     const heard=!following && audible(game,a,b,range)
@@ -117,6 +121,7 @@ export function observe(game,a){
   if(a.side<0 && !game.unseenBy?.(a)) consider(p)
   if(target!==a.target){
     if(!target) loseContact(game,a)
+    else if(!a.target) bark(game,a,'contact')
     if(a.side<0){
       m.boundAt=-Infinity
       m.pinUntil=0

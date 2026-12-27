@@ -5,6 +5,7 @@ import {bearing,chestDrop,clamp,distance,duckDrop,point,random,rifleHeight} from
 import {observe} from './contacts.js'
 import {leadTime} from './npcFire.js'
 import {campBeat} from './acting.js'
+import {bark,fallBack,section} from './squads.js'
 
 const training={
   story:{spread:1.36,lead:.34,cycle:1.16,reaction:1.4,voice:6,flank:.35},
@@ -20,7 +21,7 @@ export function recruit(a){
   const rank=a.training??(officer?'officer':a.seed%4===0?'recruit':'regular')
   const nerve=rank==='officer'?.84:rank==='recruit'?1.25:1
   return {
-    rank,nerve,heardAt:-Infinity,alertUntil:0,lossUntil:0,retreatUntil:0,retreatAt:0,flinchAt:0,
+    rank,nerve,home:point(a.x,a.d),goal:'duty',evidence:null,heardAt:-Infinity,alertUntil:0,lossUntil:0,retreatUntil:0,retreatAt:0,flinchAt:0,
     roll,bold:roll(),favor:roll()<.5?-1:1,tempo:.76+.48*roll(),
     decideAt:0,stepAt:0,turnAt:0,pressure:0,seenUntil:0,rounds:5,reloadUntil:0,
     peripheral:.08+.28*roll(),blockedUntil:0
@@ -390,6 +391,14 @@ export function maneuver(game,a,dt){
   const m=a.mind??=recruit(a)
   m.skill=a.side>0?training.ally:training[game.difficulty]??training.resistance
   const hostile=a.side<0
+  if(hostile){
+    section(game,a)
+    if(a.retreating && !(a.target===p && distance(a,p)<6.5)){
+      if(clock>=m.decideAt) observe(game,a)
+      fallBack(game,a,dt)
+      return false
+    }
+  }
   const command=!hostile && !a.shelter && a.command?.until>clock
   const post=command?a.command:a.guardPoint
   if(post!==m.post){

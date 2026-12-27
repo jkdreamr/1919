@@ -2,7 +2,8 @@
 // down where they were with the wounds they had, so dying and trying again
 // never empties the road or refills it.
 const flags=['role','side','x','d','yaw','hp','down','wound','bandaged','seated','duck','escortSide','training','name','key',
-  'story','speed','arrived','safe','clear','shielded','calm','bleeding','support','supportWeight','portrait']
+  'vital','downed','retreating','fled','unit','leg','held','hurt','pose','story','speed','arrived','safe','clear','shielded',
+  'calm','bleeding','support','supportWeight','portrait']
 const points=['guardPoint','rally','dest','shelter']
 const round=value=>typeof value==='number'?Math.round(value*1000)/1000:value
 
@@ -24,6 +25,8 @@ export function restoreActor(game,record,grace=2.5){
   a.hp=record.hp||0
   if(!a.hp) a.down=1
   a.marked=!a.hp
+  // Whoever had already run out of the fight stays gone.
+  if(a.fled) a.hidden=true
   a.cooldown=grace+Math.random()*1.5
   return a
 }
