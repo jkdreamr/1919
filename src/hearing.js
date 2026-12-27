@@ -151,6 +151,9 @@ export class Hearing {
       case 'hit':
         if(a?.dummy) return this.play('straw',a,{flight:distance(p,a)/900})
         return this.play(name,a,{flight})
+      case 'runnerWhistle':
+        // The runner blows a brass whistle. Nam-il only has his teeth.
+        return this.play(game.ops?.facts.night?'namil':name,a,{kind:'whistle'})
       case 'rescued': case 'grief': return
       case 'fall':
         this.play(name,a,{flight})

@@ -185,7 +185,8 @@ function delivery({original,speaker,file,hint}){
   }
   if(/[!！]/.test(original)) return person(speaker).calm?'firm':new RegExp(cast.loud).test(file)?'shout':'lively'
   if(/…$/.test(original.trim())) return 'quiet'
-  return 'spoken'
+  // Some files take place where nobody would raise their voice.
+  return Object.entries(cast.files).find(([name])=>new RegExp(name).test(file))?.[1]??'spoken'
 }
 
 export function direct(line){

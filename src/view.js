@@ -8,6 +8,9 @@ import {canSee} from './attention.js'
 import {chest} from './company.js'
 import {campBeat,campActing} from './acting.js'
 import {build,alarmBell,sidearm} from './world.js'
+import {packetHook} from './prisonYard.js'
+import {PropArt,lightLamps} from './propArt.js'
+import {Season} from './season.js'
 import {actor,distantActor,hands,keepsake,familyBowls,flagCloth,droppedPistol,uploadCastTextures} from './cast.js'
 import {weaponShader} from './heldWeapons.js'
 import {bearing,chestDrop,clamp,distance,random,rifleHeight,seatedDrop} from './field.js'
@@ -17,6 +20,7 @@ import {deck} from './relief.js'
 import {register} from './mountains.js'
 import {fencePost} from './mission.js'
 import {Lesson} from './lesson.js'
+import {burst,objectArt} from './objectArt.js'
 
 const blankSlate=new Lesson()
 
@@ -42,6 +46,7 @@ function timberGate(scene,tex){
 const impacts={
   water:{chips:[0xb1d6df,0xe1eae6],dust:0xc6e2e2,sparks:0,count:24,force:2.3,width:.009,stretch:2.8},
   glass:{chips:[0xe1f7ff,0x95b5c2],dust:0xdde5e6,sparks:0,count:16,force:2.5,width:.018,stretch:2.4},
+  pottery:{chips:[0x9b6a49,0x432a20],dust:0xa98567,sparks:0,count:15,force:2.7,width:.022,stretch:1.7},
   canvas:{chips:[0xf1dfb9,0x725238],dust:0xddc69d,sparks:0,count:6,force:1.5,width:.007,stretch:4.6},
   wood:{chips:[0xe6b575,0x996039],dust:0xd7b277,sparks:0,count:14,force:3.1,width:.011,stretch:5},
   stone:{chips:[0xbdb8ae,0x514f4a],dust:0xc5beb1,sparks:2,count:12,force:2.9,width:.018,stretch:1.4},
@@ -171,7 +176,7 @@ function fenceBinding(scene){
   return game=>{
     const tying=game.objective?.event==='fence'
     const progress=tying&&!game.complete?game.hold/game.holdDuration:1
-    binding.visible=tying||game.stage>2||game.menuBackdrop
+    binding.visible=tying||game.past('fence')||game.menuBackdrop
     binding.children.forEach((wrap,i)=>{
       wrap.visible=progress*6>i
       wrap.scale.setScalar(1+.26*clamp(i+1-progress*6,0,1))
@@ -474,7 +479,7 @@ export class View {
       this.packet=new T.Mesh(new T.BoxGeometry(.24,.17,.017),new T.MeshLambertMaterial({color:0xe2ca9a}))
       const band=new T.Mesh(new T.BoxGeometry(.034,.175,.02),new T.MeshLambertMaterial({color:0x952e19}))
       this.packet.add(band)
-      this.packet.position.set(0,1.34,-35.75)
+      this.packet.position.set(packetHook.x,1.34,-35.9)
       this.packet.rotation.z=.06
       this.scene.add(this.packet)
     }else this.sidearm=this.packet=null
@@ -488,6 +493,9 @@ export class View {
       this.pouchGlow=this.art.glow(1.8,.16,2.25,.79,0xffb171,.38)
       this.bury=burial(this.scene,this.tex)
     }
+    this.props=[2,4,6].includes(index)?new PropArt(this.scene,this.field,this.tex,this.art):null
+    // Missions place their objects after the map has been built.
+    this.objects=objectArt(this.scene,this.art,this.field,this.options.ultra?3:this.options.quality)
     this.kneel=0
     this.lastShadow=-Infinity
     this.nature=this.field.districts?countrysideLife(this.scene,index,this.art.wind,this.tex):null
@@ -497,6 +505,7 @@ export class View {
     this.scene.environmentRotation.y=Math.PI/2+(this.art.sky?.rotation.y??.12)
     this.scene.environmentIntensity=this.hud.environmentIntensity=index===0?.36:.48
     this.bounce.intensity=index===2?.86:1.21
+    this.season=index===4?new Season(this.scene):null
     this.actors=new Map()
     this.ground=grounding(this.scene,this.index)
     // A Breakthrough restart keeps the same roster with new actor objects.
@@ -615,8 +624,9 @@ export class View {
     this.nextScar=(this.nextScar+1)%capacity
     this.scars.instanceMatrix.needsUpdate=true
   }
-  impact(point,surface,direction){
-    if(surface==='wood' && direction) this.scarWood(point,direction)
+  impact(point,surface,direction,block){
+    // Objects that can break keep their own marks.
+    if(surface==='wood' && direction && !block?.thing) this.scarWood(point,direction)
     const at={x:point.x,d:point.d,y:Math.max(this.field.ground(point)+.025,point.y??.12)}
     const {count,force,dust,sparks}=impacts[surface]
     // Scenery ejects towards the shooter. A low grazing strike throws
@@ -775,7 +785,8 @@ export class View {
         puff(at,i%3?0x4e443d:0x73655c,2.4+1.6*rng(),2.4+rng()*1.7,.44+2.1*rng(),5)
       }
     }
-    if(name==='impact' && b) this.impact(a,b.surface||'soil',b.direction)
+    if(name==='impact' && b) this.impact(a,b.surface||'soil',b.direction,b.block)
+    if(name==='object') burst(this,a,b)
     if(name==='enemy'||name==='ally'){
       // Wait for the firing pose before locating the muzzle.
       this.volleys.push(a)
@@ -865,7 +876,7 @@ export class View {
         this.scatter({x:f.x,d:f.d,y:f.y+f.size*.7},4,1.5,true)
       }
     }
-    this.air.update(dt,p,rain,this.art.evening.value)
+    this.air.update(dt,p,rain,this.art.evening.value||this.art.night.value>.4)
     const pose=this.fragmentPose
     let count=0
     for(const e of this.effects){
@@ -999,9 +1010,11 @@ export class View {
       this.lastShadow=-Infinity
     }
     this.render(game,time,0)
+    this.objects.seal()
   }
   prepareCast(game){
     this.preparing=true
+    this.objects.sync(game.clock)
     const ready=game.index===0 || game.crowd?.length?this.prepareStreet(game):this.prepareBattle(game)
     if(!ready && !this.shadersQueued && this.art.skyReady){
       this.shadersQueued=true
@@ -1051,6 +1064,7 @@ export class View {
       this.firstReserve=game.people.length+7
       // The pass has its own reinforcement schedule, independent of legacy waves.
       if(game.mountain && game.stage<9) this.castQueue.push(...Array(20).fill('enemy'))
+      if(game.ops) this.castQueue.push(...Array(game.ops.plan.reserves??4).fill('enemy'))
       const upcoming=game.mountain?[]:game.chapter.steps.slice(game.stage)
       for(const [i,step] of upcoming.entries()){
         if(game.front && i && !game.front.barricades){
@@ -1069,7 +1083,7 @@ export class View {
     const until=performance.now()+28
     // Spread the opening squad across loading frames too. The evacuee
     // without a story tag still follows the normal distance selection.
-    if(game.front || game.mountain){
+    if(game.front || game.mountain || game.ops){
       for(const a of game.people){
         if((!a.side && !a.story) || !a.hp || this.preparedModels.has(a.seed) || this.replayCast.has(a.seed)) continue
         this.prepareModel(a)
@@ -1255,9 +1269,9 @@ export class View {
       const arc=acting?.focus?1.04:.72
       const lookYaw=acting?.listening?-.99:clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-arc,arc)
       const breakfast=game.index===0 && !game.menuBackdrop &&
-        (a===game.tags.mother && game.stage<2 || a===game.tags.sister && game.stage===0)
+        (a===game.tags.mother && !game.past('walk') || a===game.tags.sister && !game.past('meal'))
       const supper=game.complete && game.objective?.event==='rest' && (a===game.tags.lee||a===game.tags.mentor) && !a.dest
-      const eating=!!(breakfast||supper)
+      const eating=!!(breakfast||supper||a.eating)
       const eyeLevel=(['sister','child'].includes(a.role)?1.13:1.54)-(eating?seatedDrop(a):0)
       const tracking=a.hp && (a.target===p || a.pursuing && a.seesPlayer || a.fire && a.shotTarget?.part)
       let lookPitch=0
@@ -1281,9 +1295,9 @@ export class View {
         (game.index===2 && a===game.tags.cell3) ||
         (game.index===1 && game.panic!==undefined && !a.side && a.role!=='enemy') ||
         (game.index===6 && a===game.tags.bereaved && !a.seated) ||
-        (a===game.tags.lee && game.stage===3 && game.index===4)
+        a.afraid
       const smiling=(game.index===0 && (a===game.tags.sister || a===game.tags.mother)) ||
-        (game.index===4 && a===game.tags.lee && (!game.stage && !game.complete || supper))
+        (game.index===4 && a===game.tags.lee && supper) || a.glad
       const ease=1-Math.exp(-dt*5)
       const fear=frightened?1:Math.max(a.duck||0,(a.side && a.mind?.pressure || 0)*.65)
       a.fear=(a.fear||0)*(1-ease)+(a.hp?fear*ease:0)
@@ -1520,7 +1534,8 @@ export class View {
     const event=game.objective?.event
     const meal=game.complete && (event==='rest'||game.index===0&&event==='meal')
     let kind=game.kind
-    if(game.signalTime && !game.canWhistle) kind=game.front.prop
+    if(game.held) kind=game.held.kind??game.held
+    else if(game.signalTime && !game.canWhistle) kind=game.front.prop
     else if(game.helpTime) kind=game.bonus?.bell?'answer':'aid'
     else if(meal) kind='meal'
     else if(event==='fence' && game.complete) kind='fence'
@@ -1938,7 +1953,8 @@ export class View {
     // The cut to dusk also applies to a restored checkpoint and the return
     // from the memory. This same map hosts daytime combat and Front Lines.
     const evening=this.index===6 && (game.objective?.event==='remember'||!!game.sit)
-    this.art.animate(t,p,dt,game.clock,evening)
+    const facts=game.ops?.facts
+    this.art.animate(t,p,dt,game.clock,evening,facts?.night??0,facts?.dawn??0)
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
     const rain=this.art.wetness.value
@@ -1949,13 +1965,8 @@ export class View {
     this.bell?.(game,c)
     if(this.sidearm){
       this.sidearm.visible=!game.kind && !game.tags?.guard?.hp && game.statementAt==null
-      this.packet.visible=game.statementAt==null
-      for(const {d,light,bulb,halo,pool} of this.art.lamps){
-        const lit=!game.brokenLamps?.has(d)
-        // Keep the light count stable to avoid recompiling every material.
-        light.intensity=lit?7:0
-        bulb.visible=halo.visible=pool.visible=lit
-      }
+      this.packet.visible=game.statementAt==null && !game.ops?.facts.packet
+      lightLamps(this.art.lamps,game)
     }
     if(this.orders){
       const runner=game.runner
@@ -1990,8 +2001,8 @@ export class View {
     // during loading without appearing before the player collects them.
     if(this.warmBattle && this.index===0){
       if(!game.stage) this.drawHands('meal',game,t)
-      if(game.stage<=2) this.drawHands('fence',game,t)
-      if(game.stage<=4) this.drawHands('slate',game,t,blankSlate)
+      if(!game.past('fence')) this.drawHands('fence',game,t)
+      if(!game.past('patrol')) this.drawHands('slate',game,t,blankSlate)
       if(!game.carrying) this.drawHands('papers',game,t)
     }
     if(!menu && game.company && !this.models.company) this.drawHands('company',game,t)
@@ -1999,6 +2010,9 @@ export class View {
       this.drawHands('flag',game,t)
     }
     if(this.art.sun.shadow.needsUpdate) this.renderer.shadowMap.needsUpdate=true
+    this.props?.update(game,dt,t)
+    this.season?.update(game,p,dt,this.options.still)
+    this.objects.sync(game.clock,this.warmBattle?null:p)
     this.people(game,t,dt)
     this.nature?.(game,t,dt,this.options.quality,this.warmBattle,this.actors)
     this.field.procession?.(game,t,dt)
@@ -2038,6 +2052,7 @@ export class View {
     this.key.position.setLength(2.4).applyQuaternion(c.quaternion.clone().invert())
     this.hud.environmentRotation.set(-c.rotation.x,this.scene.environmentRotation.y-c.rotation.y,-c.rotation.z,'XYZ')
     this.key.intensity=this.art.sun.intensity*(this.index===0 && p.d<4?.54:.82)
+    this.bounce.intensity=(this.index===2?.86:1.21)*(1-.84*this.art.night.value)*(1-.4*this.art.dawn.value)
     if(this.warmBattle && game.index>=4) this.drawHands('short',game,t)
     if(!menu) this.held(game,t)
     this.warmBattle=false

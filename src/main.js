@@ -8,9 +8,11 @@ import {Mission,fencePost} from './mission.js'
 import {Mountains} from './withdrawal.js'
 import {canSee} from './attention.js'
 import {Raid,raid} from './raid.js'
+import {raidSave,readRaidSave} from './raidSave.js'
+import {after,carried,mapOf,opening,titleOf,titles} from './campaign.js'
 import {Front,fronts,fastBonus,seriesTime,Breakthrough,breakthrough} from './front.js'
 import {prepareHands} from './handMesh.js'
-import {chapters,promise,raidMemory} from './story.js'
+import {chapters,promise,stageOf,stepOf} from './story.js'
 import {historyEntries} from './history.js'
 import {distance,bearing,clamp} from './field.js'
 import {Sound} from './audio.js'
@@ -37,10 +39,8 @@ const savedOptions=read('settings')
 const options={...defaults,difficulty:'resistance',fov:65,guide:true,toggleAim:false,ultra:false,...savedOptions}
 const sound=new Sound(),hearing=new Hearing(sound)
 let checkpoint=read('save')
-if(checkpoint?.opening){
-  if(!raid.steps[checkpoint.stage] || !Array.isArray(checkpoint.splits) ||
-     checkpoint.splits.length!==checkpoint.stage) checkpoint=null
-}else if(!chapters[checkpoint?.index]?.steps[checkpoint.stage]) checkpoint=null
+if(checkpoint?.opening) checkpoint=readRaidSave(checkpoint)
+else if(!chapters[checkpoint?.index] || stageOf(checkpoint)<0) checkpoint=null
 let view
 try{
   if(!savedOptions){
@@ -99,7 +99,7 @@ const controls=[
   ['Call squad to hold here','H'],['Send squad ahead','V'],['Request covering fire','Z'],
   ['Peek over low cover','Hold C + right mouse'],['Signal a recruited merchant','Face the seller + X'],['Direct squad fire','Aim at a soldier + X'],
   ['Send a rifleman to flank','Aim at a soldier + B'],
-  ['Start the next wave early','G in story / F in Front Lines'],['Send the courier','1 or 2 at supper'],['Switch','Q or 1 / 2'],['District map','M'],['Pause','Esc or P']
+  ['Send the courier','1 or 2 at supper'],['Switch','Q or 1 / 2'],['District map','M'],['Pause','Esc or P']
 ]
 function home(){
   pausedFrom=null
@@ -108,27 +108,27 @@ function home(){
   sound.combat(false)
   sound.stopLine()
   game=null
-  const saved=checkpoint?.opening?{part:'Opening',name:raid.name}:checkpoint && chapters[checkpoint.index]
+  const saved=checkpoint?.opening?{part:checkpoint.part==='rest'?'Chapter V':'Spring 1920',name:raid.name}:checkpoint && chapters[checkpoint.index]
   const resume=saved?btn('Continue<small>'+saved.part+' · '+saved.name+'</small>','continue'):''
   const petals=Array.from({length:13},(_,i)=>
     '<i style="--x:'+(42+i*23%63)+'vw;--duration:'+(13+i%7)+'s;--delay:-'+(i*3.7)+'s"></i>'
   ).join('')
   screen('home','<div class="petals" aria-hidden="true">'+petals+'</div>'+
     '<header class="brand"><h1>1919</h1><h2>THE FORGOTTEN</h2><p lang="ko">잊혀진 사람들</p></header>'+
-    nav([resume,btn('New Game <small>The Stolen Orders · Campaign</small>','new'),
-      btn('Start in 1919 <small>Market or family home</small>','origins'),btn('Quick Battle <small>Breakthrough · 40 s</small>','breakthrough'),
+    nav([resume,btn('New Game','new'),
+      btn('Quick Battle <small>Breakthrough · 40 s</small>','breakthrough'),
       btn('Front Lines <small>Battles</small>','fronts'),
       btn('Chapter Selection','chapters'),btn('Historical Archive','archive')])+
     '<footer>'+btn('Settings','settings')+btn('Controls','controls')+btn('Credits','credits')+'</footer>'+
     '<aside><strong>Adults 21+</strong> &nbsp; Graphic violence, torture themes, massacres and the death of a child.<br>Fictional characters and missions inspired by historical events.'+
     (persistent?'':'<br>Storage unavailable. Progress lasts for this visit.')+'</aside>','home')
 }
-const chapterScenes=['village','march','prison','ashes','camp','dispatch','end']
+const chapterScenes={0:'village',1:'march',2:'prison',3:'ashes',4:'camp',raid:'rear',5:'dispatch',6:'end'}
 function chapterMenu(){
-  const entries=chapters.map((c,i)=>{
-    const current=checkpoint?.index===i
-    return btn('<img src="/scenes/'+chapterScenes[i]+'.webp" alt="">'+
-      '<small>'+c.part+'</small><span>'+c.name+'</span>'+(current?'<em>Saved</em>':''),'level'+i)
+  const entries=titles.map(({level,part,name})=>{
+    const current=checkpoint && (checkpoint.opening?level==='raid' && checkpoint.part==='rest':checkpoint.index===level||level==='raid' && checkpoint.index===7)
+    return btn('<img src="/scenes/'+chapterScenes[level]+'.webp" alt="">'+
+      '<small>'+part+'</small><span>'+name+'</span>'+(current?'<em>Saved</em>':''),'level'+level)
   })
   screen('chapters','<h2>Chapter Selection</h2><p>Starting a chapter replaces your checkpoint.</p>'+
     nav(entries)+back(),'panel chapters')
@@ -150,7 +150,7 @@ function frontMenu(){
   const iron=read('ironBest')
   const rushRecord=fastest?' · Best '+formatTime(fastest):''
   screen('fronts','<h2>Front Lines</h2><p>Fictional battles · Manchuria, 1920</p>'+
-    '<div class="series">'+btn('The Stolen Orders &nbsp; ›','raid')+'<span>Rescue the scout and intercept the runner before the camp falls.</span></div>'+
+    '<div class="series">'+btn('The Stolen Orders &nbsp; ›','raid')+'<span>Two men are down in the road. Get them home.</span></div>'+
     nav(entries)+'<div class="series">'+btn('Breakthrough'+rushRecord+' &nbsp; ›','breakthrough')+
     '<span>40 seconds. Three straight hits earn covering fire. Reach a flag under cover for up to 22 HP, or sprint or slide through for up to 40 HP and speed.</span></div>'+
     '<div class="series">'+btn('Iron Run'+(iron?' · Best '+formatTime(iron):'')+' &nbsp; ›','iron')+
@@ -167,7 +167,7 @@ function pause(){
 }
 function pauseMenu(){
   const restart=game.front===breakthrough?'Restart Run':'Restart Checkpoint'
-  const skip=game.opening?btn('Skip to the 1919 market','market'):''
+  const skip=game.part==='road'?btn('Skip to 1919','level0'):''
   screen('paused','<h2>Paused</h2><p>'+game.chapter.name+'</p>'+nav([btn('Resume','resume'),btn(restart,'continue'),skip,btn('Settings','settings'),btn('Controls','controls'),btn('Main Menu','home')]))
 }
 function capture(){
@@ -218,8 +218,7 @@ function page(name){
   }
   if(name==='fronts') return frontMenu()
   if(name==='raid') return screen('briefing','<h3>Manchuria · 1920</h3><h2>The Stolen Orders</h2>'+
-    '<p>A Japanese column is moving on your independence army camp. Your wounded scout knows the warning signal. An enemy runner carries the attack orders.</p>'+
-    '<p>Cover your men at the crossroads. Go west to rescue the scout first or east to catch the runner first. Use the north road to reach the other target and signal the withdrawal.</p>'+
+    '<p>A Japanese column is moving on your independence army camp. Man-su and Deok-jae went out for the rice cart, and now they can’t get back.</p>'+
     nav([btn('Launch raid','launchRaid'),back()]),'chapter')
   if(name==='launchRaid') return deploy(raid)
   if(name==='breakthrough') return deploy(breakthrough)
@@ -241,24 +240,22 @@ function page(name){
       series.lost+=game.runTime-checkpointTime
       series.retries++
     }
-    return deploy(front,{stage,elapsed:checkpointTime,splits,series,opening:game.opening})
+    return deploy(front,{stage,elapsed:checkpointTime,splits,series,opening:!!game.campaign,world:game.saved,part:game.part,carry:game.carry})
   }
-  if(name==='continue' && checkpoint?.opening) return deploy(raid,checkpoint)
+  if(name==='continue' && checkpoint?.opening) return deploy(raid,{...checkpoint,opening:true})
   if(name==='continue'&&checkpoint) return start(checkpoint.index,checkpoint)
-  if(name==='new' && checkpoint) return screen('campaign','<h2>The Stolen Orders</h2>'+
-    '<p>Starting the campaign replaces your checkpoint.</p>'+nav([btn('Start the raid','opening'),back()]),'chapter')
-  if(name==='new'||name==='opening') return deploy(raid,{opening:true})
-  if(name==='origins') return screen('campaign','<h3>Korea · February 1919</h3><h2>Carry the declaration</h2>'+
-    '<p>You’re Han Jun-seo, a farmer’s son. Your sister Eun-ji dreams of teaching. Take her to the red awning to buy chalk.</p>'+
-    '<p>Your friend Min-jae has news from Seoul. Meet him under the blue awning. The colonial police are watching the gate.</p>'+
-    (checkpoint?'<p>Starting a new game replaces your checkpoint.</p>':'')+
-    nav([btn('Start at the chalk stall','market'),btn('Begin at home with your family','level0'),back()]),'chapter')
-  if(name==='market') return market()
+  if(name==='new' && checkpoint) return screen('campaign','<h2>New Game</h2>'+
+    '<p>This replaces your checkpoint.</p>'+nav([btn('Begin','opening'),btn('Skip the opening','level0'),back()]),'chapter')
+  if(name==='new'||name==='opening'){
+    for(const key of ['road','raidOutcome']) store(key,null)
+    return deploy(raid,{opening:true,part:'road'})
+  }
+  if(name==='levelraid') return resumeRaid({known:[]})
   if(name.startsWith('level')) return start(Number(name.slice(5)))
   if(name==='chapters') return chapterMenu()
   if(name==='controls') return screen(name,'<h2>Controls</h2>'+controls.map(([key,text])=>'<div class="row"><span>'+key+'</span><span>'+text+'</span></div>').join('')+back())
   if(name==='archive') return screen(name,'<h2>Historical Archive</h2>'+nav(historyEntries.map((e,i)=>btn(e.title,'doc'+i)))+back())
-  if(name==='interlude') return interlude(game.index+1)
+  if(name==='interlude') return interlude(...lastCard)
   if(name.startsWith('doc')){
     const e=historyEntries[Number(name.slice(3))]
     const origin=mode==='interlude'?'interlude':'archive'
@@ -436,21 +433,24 @@ function openingPending(){
   openingFence=null
   return false
 }
-function market(afterRaid=false){
-  start(0,{stage:4,pose:[1.1,33.6,.45,0]},[],undefined,afterRaid)
+// Back to the crossroads, with the men in the road as this player left them.
+function resumeRaid(carry){
+  const world=read('road')
+  const kept=world?.version===2 && world.stage===1 && world.part==='rest'
+  deploy(raid,kept?{opening:true,stage:1,splits:[{seconds:0}],world,carry}:{opening:true,part:'whole',carry})
 }
 function prepareScene(){
   if(openingFence) view.renderer.getContext().deleteSync(openingFence)
   openingFence=null
   firstDraw=false
   let place='Loading',title=game.chapter.name,brief=''
-  if(game.opening && !game.stage){
+  if(game.front===raid){
     place='Manchuria · Spring 1920'
-    brief='A Japanese column is closing on your independence army camp. Two of your riflemen are trapped up the road. Cover them, then push to the crossroads.'
-  }else if(game.afterRaid){
-    place='Korea · February 1919'
-    title='Before the rifle'
-    brief='The orders gave your company time to escape. A year earlier, you carried a different paper. That morning, all your little sister Eun-ji wanted was a piece of chalk.'
+    title=game.part==='road'?'':raid.name
+    if(!game.stage) brief='Two of your men went out for the rice cart. They haven’t come back.'
+  }else if(game.index===7){
+    place='Manchuria · Spring 1920'
+    title=game.stage?game.objective.title:'That evening'
   }else if(!game.front){
     place=game.chapter.date
     // The interlude has already introduced the next chapter.
@@ -458,7 +458,7 @@ function prepareScene(){
   }
   screen('loading','<small role="status">'+place+'</small><h2>'+title+'</h2>'+(brief?'<p>'+brief+'</p>':''),'arrival')
 }
-function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,iron=false}={}){
+function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,iron=false,world,part,carry}={}){
   pausedFrom=null
   sound.pause(false)
   sound.stopLine()
@@ -467,7 +467,7 @@ function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,ir
   // Practice after a death starts partway through the roster.
   const replay=front===breakthrough && game?.front===front && !retry && !game.practice && firstDraw
   const field=replay?view.restartBreakthrough():view.load(front.index,front.barricades)
-  if(front===raid) game=new Raid(field,event,stage,elapsed,splits)
+  if(front===raid) game=new Raid(field,event,stage,elapsed,splits,world,part)
   else if(front===breakthrough) game=new Breakthrough(field,event,retry,iron)
   else game=new Front(field,front,event,stage,elapsed,splits)
   game.series=series
@@ -476,7 +476,8 @@ function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,ir
     sound.warm(Object.values(raidLines).map(line=>takeOf(line)?.[0]))
   }
   if(opening){
-    game.opening=true
+    game.campaign=true
+    game.carry=carry
     saveOpening()
   }
   const pace=front===breakthrough?read(game.iron?'ironPace':'breakthroughPace'):read('pace'+fronts.indexOf(front))
@@ -488,7 +489,7 @@ function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,ir
   capture()
 }
 function saveOpening(){
-  event('save',{opening:true,stage:game.stage,elapsed:game.checkpointTime,splits:game.splits.slice()})
+  event('save',raidSave(game))
 }
 function splitLabel(split){
   if(split.extracted) return 'Fighter clear'
@@ -497,8 +498,8 @@ function splitLabel(split){
   if(game.front.relay) return split.early?'On time':'Late'
   if(!split.early) return 'Held the line'
   if(game.index===5) return 'Delivered early'
-  if(game.index===6) return 'Wave averted'
-  return 'Called early'
+  if(game.index===6) return 'Patrol averted'
+  return 'Quick work'
 }
 function paceDelta(leg,elapsed){
   if(!game.bestPace) return ''
@@ -555,13 +556,27 @@ function finishRaid(){
   const improved=!best || game.runTime<best
   if(improved) store(record,game.runTime)
   sound.combat(false)
-  if(game.opening) return market(true)
-  const result=game.intercepted?'You stopped the runner before he could warn the post.':'The runner raised the alarm, but you recovered the orders.'
-  screen('victory','<h2>The Stolen Orders</h2><p>'+result+
-    ' The scout and the orders reached camp. Your warning gave the company time to withdraw.</p>'+
-    '<h3>'+(west?'West Market':'Riverside Fields')+' first · '+formatTime(game.runTime)+
+  if(game.campaign){
+    if(game.part==='road'||game.part==='rest' && game.stage===1){
+      store('road',game.saved)
+      return start(0)
+    }
+    store('raidOutcome',game.outcome)
+    // Straight on into the same evening, without a card in between.
+    const carry={...game.carry,raid:game.outcome}
+    return start(7,opening(7,carry),carry.known,carry.destination)
+  }
+  const {manSu,deokJae,namIl,orders,savedBy}=game.outcome
+  const both=manSu==='home' && deokJae==='home'
+  const way={squad:'You drew their fire',gate:'You opened the gate',player:'You carried him in'}[savedBy]
+  const pair=both?(way||'You held the road')+'. Man-su and Deok-jae came home.':
+    deokJae==='home'?'Deok-jae came home. Man-su didn’t.':manSu==='home'?'Man-su came home. Deok-jae didn’t.':'Man-su and Deok-jae never came home.'
+  const scout=namIl==='lost'?'Nam-il was taken north.':namIl==='hurt'?'Nam-il limped in on Dong-wook’s arm.':'Nam-il walked in on his own feet.'
+  const paper=orders==='intercepted'?'The orders never reached the post.':'The post read the orders before you did.'
+  screen('victory','<h2>The Stolen Orders</h2><p>'+pair+' '+scout+' '+paper+'</p>'+
+    '<h3>'+(west?'Nam-il':'The orders')+' first · '+formatTime(game.runTime)+
     (improved?' · New best':' · Best '+formatTime(best))+'</h3>'+
-    '<p>'+game.hits+' hits in '+game.shots+' shots · '+game.losses+' lost · '+(game.stopped?'Signal patrol stopped':'Survived the counterattack')+'</p>'+
+    '<p>'+game.hits+' hits in '+game.shots+' shots · '+game.losses+' lost</p>'+
     nav([btn('Raid again','raid'),btn('Front Lines','fronts'),btn('Main Menu','home')]))
 }
 function finishFront(){
@@ -592,10 +607,10 @@ function finishFront(){
     nav([btn('Next battle · '+fronts[(i+1)%fronts.length].name,'deploy'+((i+1)%fronts.length)),
       btn('Play again','deploy'+i),btn('Front Lines','fronts'),btn('Main Menu','home')]))
 }
-function start(index,save,invited,destination,afterRaid=false){
+function start(index,save,invited,destination){
   pausedFrom=null
   sound.pause(false)
-  sound.scene(index)
+  sound.scene(mapOf(index))
   sound.stopLine()
   sound.combat(false)
   if(!save?.stage){
@@ -603,7 +618,7 @@ function start(index,save,invited,destination,afterRaid=false){
   }
   // In-progress saves made on the old pass retain their original geography.
   const mountain=index===5 && (!save || save.mountain)
-  const field=view.load(index,mountain?'mountains':false)
+  const field=view.load(mapOf(index),mountain?'mountains':false)
   if(field.scenery?.ready){
     field.scenery.loading=true
     const finish=()=>{field.scenery.loading=false}
@@ -611,25 +626,21 @@ function start(index,save,invited,destination,afterRaid=false){
   }
   game=mountain?new Mountains(field,event,save,invited,destination,options.difficulty):
     new Mission(field,index,event,save,invited,destination)
-  game.afterRaid=afterRaid
-  if(afterRaid){
-    game.say([raidMemory])
-    game.walkAndTalk=true
-  }
   game.difficulty=options.difficulty
   sound.house(game.inHouse)
   hit=0
   prepareScene()
   capture()
 }
-function speakerMix(actor){
+function speakerMix(actor,line=game.lastLine){
   if(!actor) return [0,1]
   const range=distance(game.p,actor)
-  const pan=Math.sin(bearing(game.p,actor)-game.p.yaw)*.5
+  // Beside him a voice is nearly in the middle. Across a field it has a place.
+  const pan=Math.sin(bearing(game.p,actor)-game.p.yaw)*(.45+.4*clamp((range-2)/14,0,1))
   if(game.front===raid) return [pan,clamp(12/(range+4),.45,1)]
   // Projected orders carry across the square. Ordinary conversation fades
   // as Jun-seo walks away, with extra attenuation through walls.
-  const shout=actor===game.tags.guard4 || actor===game.tags.officer || actor===game.tags.lookout ||
+  const shout=/[!！]/.test(line?.split('|')[1]) || actor===game.tags.guard4 || actor===game.tags.officer || actor===game.tags.lookout ||
     game.index===2 && actor===game.tags.guard
   const reach=shout?32:14
   const clear=canSee(game,game.p,actor) || actor.down && game.field.visible(game.p,actor,game.p.y,.45)
@@ -658,7 +669,7 @@ function subtitle(line){
   game.playerTalking=speaker==='Jun-seo'
   game.speaker=active
   game.chanting=speaker==='Crowd'
-  if(changed) sound.speak(takeOf(line)?.[0],...speakerMix(active))
+  if(changed) sound.speak(takeOf(line)?.[0],...speakerMix(active,line))
   for(const id of ahead(game)) sound.cacheLine(id)
   $('dialogue').hidden=!visible
   $('speaker').textContent=game.index===3 && speaker==='Eun-ji'?'Eun-ji (memory)':speaker
@@ -666,34 +677,20 @@ function subtitle(line){
   $('spoken').textContent=original||''
   $('caption').textContent=en||''
 }
-function assignment(index){
-  switch(index){
-    case 1: {
-      const turnout=['You got the declaration through the gate.','One merchant has joined you.','Both merchants have joined you.'][game.invited.size]
-      return turnout+' You left before Eun-ji woke. Find Min-jae and press E to hold his sleeve. He’ll lead you to the front of the march.'
-    }
-    case 2: return 'The police seized you at the march. A guard left your cell unlatched. Ask the prisoners where they took Min-jae.'
-    case 3: return 'You escaped with a packet bearing Min-jae’s name. Min-jae never left. Now soldiers are burning villages that joined the marches. Find your family.'
-    case 4: return 'No one is left at home, and the police still want you. You’ve crossed the border with Eun-ji’s pouch and Min-jae’s unopened packet. Join Choi Seong-ho’s company and protect Korean villages like yours.'
-    case 5: return 'In spring, stolen orders helped your company escape a Japanese column. Now its wounded are cut off across the valley. Open a way through and bring them back to camp.'
-    case 6: {
-      const valley=game.valley
-      const report=valley?'At roll call, '+valley.safe+' of the thirteen made it back. '+(valley.savedFighter?'The scout you treated has joined the rear guard. ':''):''
-      const names=valley?.rosterSaved?'The register you carried out gives the company a name for every wounded fighter. ':''
-      return 'Dong-wook died in the mountains. '+report+names+'Japanese troops hunting the independence army are burning Korean villages. Stay with Seong-ho and get the families out.'
-    }
-  }
-}
-function interlude(index){
+// The chapters carry the story over themselves. A card only says where and
+// when, and what was really happening in the world.
+let lastCard
+function interlude(part,carry){
+  lastCard=[part,carry]
   sound.stopNeighbor()
   sound.stopLine()
-  const c=chapters[index]
+  const c=titleOf(part)
   sound.combat(false)
-  const references=[[],[1,2,11],[3],[4,12],[5,13],[6,7,10],[8,15]]
-  const reading=references[index].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
-  screen('interlude','<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+assignment(index)+'</p><p>'+c.context+'</p>'+
+  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15]}
+  const reading=references[part].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
+  screen('interlude','<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+c.context+'</p>'+
     btn('Continue','next')+'<div class="reading">'+reading+'</div>','chapter')
-  nextPage=()=>start(index,index===6 && game.valley?{index,stage:0,valley:game.valley}:null,[...game.invited],game.destination)
+  nextPage=()=>part==='raid'?resumeRaid(carry):start(part,opening(part,carry),carry.known,carry.destination)
 }
 function memorial(i){
   sound.scene(8)
@@ -726,28 +723,44 @@ function hudText(id,value){
   if(node.textContent!==value) node.textContent=value
 }
 const markerPosition=new Vector3()
-function showRoads(){
-  const roads=$('roads')
-  roads.hidden=!options.guide || !game.choosingSide
-  if(roads.hidden) return
-  const width=Math.tan(view.camera.fov*Math.PI/360)*view.camera.aspect
-  let previous
-  for(const [i,road] of raid.roads.entries()){
-    const label=roads.children[i]
-    const delta=bearing(game.p,road)-game.p.yaw
+// Everything worth walking to, named where it stands. Two or three real
+// choices read better in the world than as a sentence at the top.
+function showWays(){
+  const roads=$('roads'),ways=options.guide && game.waypoints || []
+  roads.hidden=!ways.length
+  if(roads.hidden) return false
+  while(roads.children.length<ways.length) roads.append(document.createElement('span'))
+  const half=Math.atan(Math.tan(view.camera.fov*Math.PI/360)*view.camera.aspect)
+  const rows=[]
+  for(const [i,label] of [...roads.children].entries()){
+    const way=ways[i]
+    label.hidden=!way
+    if(!way) continue
+    const range=distance(game.p,way)
+    const delta=bearing(game.p,way)-game.p.yaw
     const angle=Math.atan2(Math.sin(delta),Math.cos(delta))
-    const offset=Math.abs(angle)>Math.atan(width)?.5*Math.sign(angle):.5*Math.tan(angle)/width
-    const x=clamp(offset,-.39,.39)
-    label.className=offset<-.39?'left':offset>.39?'right':''
-    label.style.left=(50+x*100)+'%'
-    label.style.top=Math.abs(previous-x)<.23?'41%':'32%'
-    previous=x
+    const pos=markerPosition.set(way.x,game.field.ground(way)+(way.y||1.5)+.75,-way.d).project(view.camera)
+    const edge=Math.abs(angle)>half*.86
+    let x=edge?50+Math.sign(angle)*41:clamp(50+pos.x*50,9,91)
+    let y=edge?47:clamp(50-pos.y*50,24,46)
+    // Two names on one spot are stacked, never printed over each other.
+    while(rows.some(row=>Math.abs(row.x-x)<17 && Math.abs(row.y-y)<4.6)) y-=4.8
+    rows.push({x,y})
+    label.className=edge?(angle<0?'left':'right'):''
+    label.style.left=x+'%'
+    label.style.top=y+'%'
+    hudLabel(label,way.label+(range>3?' · '+Math.round(range)+' m':''))
+    label.style.opacity=game.p.aim>.5?.35:range<4?.5:1
   }
+  return true
+}
+function hudLabel(node,value){
+  if(node.textContent!==value) node.textContent=value
 }
 function showBearers(){
   const guides=$('guides')
-  const patrol=game.front===raid && game.stage===5 && !game.resolved ? game.callers : game.rearPatrol
-  const targets=game.marching?game.bearers:game.runner?[game.runner]:patrol||[game.ordered].filter(Boolean)
+  const patrol=game.rearPatrol
+  const targets=game.marching?game.bearers:game.runner && game.front!==raid?[game.runner]:patrol||[game.ordered].filter(Boolean)
   guides.hidden=!targets?.length
   if(guides.hidden) return ''
   let guided=0
@@ -769,14 +782,14 @@ function showBearers(){
 const storyLabels=[
   ['Breakfast','Eun-ji','Loose rail','Fields','Chalk stall','Min-jae','Village gate'],
   ['Min-jae','Front of the march','Printer','Daughter in blue','Min-jae'],
-  ['Printer','Schoolmaster','Min-jae’s cell','Cell door','Pistol','','Packet'],
+  ['Printer','Schoolmaster','Min-jae’s cell','Cell door','Pistol','','Packet','','','Trees'],
   ['Market','Shopkeeper','Home','Table','Red pouch','Burial site'],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
   [],
   ['Mother','Shelter','','Ruins','','Injured man','','Survivor','Child']
 ]
 function storyHint(step){
-  const {index,stage,near,company,tags,p}=game
+  const {index,near,company,tags,p}=game
   if(game.escortBehind) return 'Wait for them or walk back to the marker'
   if(index===1){
     if(step.event==='chant'){
@@ -799,8 +812,8 @@ function storyHint(step){
     if(step.event==='patrol') return 'Walk to the red awning · Face the seller and press E'
     if(step.event==='papers') return 'Min-jae has news from Seoul · Press E at the blue awning'
   }
-  if(index===2 && stage<3) return step.event==='answer'?'Face the bars on the left and hold E':
-    'Face the prisoner on the '+(stage?'right':'left')+' and press E'
+  if(step.cell) return step.event==='answer'?'Face the bars on the left and hold E':
+    'Face the prisoner on the '+(step.x>0?'right':'left')+' and press E'
   if(step.approach) return 'Walk to the marker'
   if(!near) return 'Move close to the marker and press E'
   return ''
@@ -814,6 +827,16 @@ function hud(dt){
     black.style.transition='none'
     black.style.opacity=clamp((.75-Math.abs(age-.75))/.5,0,1)
     if(age>=1.5) game.duskAt=null
+  }
+  if(game.curtain){
+    const {from,opens,title}=game.curtain,black=$('black')
+    const closed=opens==null || game.clock<opens
+    black.style.transition='none'
+    black.style.opacity=clamp(closed?(game.clock-from)/.7:1-(game.clock-opens)/.9,0,1)
+    black.textContent=title??''
+  }else if($('black').textContent){
+    $('black').textContent=''
+    $('black').style.opacity=0
   }
   const companion=game.refuge?game.tags.elder:game.tags.daughter
   const patrol=game.rearPatrol?.filter(a=>a.hp)
@@ -848,7 +871,6 @@ function hud(dt){
   if(game.front===raid){
     task=game.objectiveTitle
     hint=game.hint
-    if(game.stage===5 && !game.resolved) countdown=Math.max(0,game.signalAt-game.clock)/game.signalWindow
   }else if(game.front===breakthrough){
     const needed=game.hitsNeeded
     task=needed?'Land '+needed+(needed===1?' more hit':' hits'):'Sprint to the flag'
@@ -883,10 +905,10 @@ function hud(dt){
       const sheltered=game.family.filter(person=>person.seated).length
       task=game.atShelter?'Cover the family from here':'Run to shelter with the family'
       if(game.whistled && game.clock-game.contact.signalAt<3) task='Two guards approaching from the '+(step.shelter.x<0?'west':'east')
-      hint+='   ·   Safe '+sheltered+' / 2   ·   Beat the next wave'
+      hint+='   ·   Safe '+sheltered+' / 2   ·   Get there before the second patrol'
     }else if(game.index===6 && game.rounds===1){
       task='Family safe · Clear the road'
-      hint+='   ·   Second wave averted'
+      hint+='   ·   The second patrol turned back'
     }
     if(game.deadline){
       const remaining=Math.max(0,game.deadline-game.clock)
@@ -894,7 +916,6 @@ function hud(dt){
       const result=game.rounds===1?'Dispatch delivered early':game.pending?remaining.toFixed(1)+' s to deliver':'Reinforcements arrived'
       hint+='   ·   '+result
     }
-    if(game.pushUntil>game.clock) hint+='   ·   Focus restored'
     if(game.flank){
       const direction=step.flank.x<0?'West':'East'
       hint+='   ·   '+direction+' flag for crossfire · Other flag for support'
@@ -936,14 +957,13 @@ function hud(dt){
     }
   }
   if(game.bonus){
-    hint=game.bonus.aid?'Optional · Help him up to fall back sooner':'Optional · Reach the campfire before the next wave'
+    hint=game.bonus.aid?'Optional · Help him up to fall back sooner':'Optional · Reach the campfire before more arrive'
     if(game.bonus.bell){
       const left=3-(game.clock-game.bellShotAt)
       hint=left>0?'Shoot the bell again · '+left.toFixed(1)+' s':'Shoot the bell twice or hold E at the cord'
       if(game.orders && game.covering) hint='Orders captured · '+hint
     }
   }
-  if(!game.front && game.pushUntil>game.clock) hint='Wave '+game.round+(game.covering?' · Squad covering':' · Reinforcements arriving')
   if(game.pursuersAt!=null && game.clock-game.pursuersAt<2.5 && game.fighting) hint='Guards approaching from the cells'
   if(patrol){
     const left=game.signalAt-game.clock
@@ -982,14 +1002,18 @@ function hud(dt){
   }
   if(game.company?.offer?.kind==='lift') hint='Optional · Help a fallen marcher to delay the next volley'
   if(game.lesson){
-    task=game.lesson.finale?'Teach Mi-na to write her name':'Write Mi-ja’s name with Eun-ji'
+    task=game.lesson.title??(game.lesson.finale?'Teach Mi-na to write her name':'Write Mi-ja’s name with Eun-ji')
     const key=game.lesson.next
     hint=key?(key==='D'?'D  →':'S  ↓')+'   ·   Trace the gold stroke   ·   Hold E for help':
-      (game.lesson.finale?'미나  ·  Mi-na':'미자  ·  Mi-ja')
+      game.lesson.name??(game.lesson.finale?'미나  ·  Mi-na':'미자  ·  Mi-ja')
   }
   if(game.mountain){
     task=game.complete?'':step.title
     hint=game.hint
+  }
+  if(game.ops?.live){
+    label=game.ops.label??''
+    if(!(game.resultUntil>game.clock)) hint=game.ops.hint
   }
   hudText('task',task)
   hudText('race',hint)
@@ -1014,10 +1038,10 @@ function hud(dt){
     sound.river=Math.max(0,1-Math.abs(p.x-riverX)/20)
     sound.riverPan=Math.sign(riverX-p.x)*Math.cos(p.yaw)
   }
-  showRoads()
+  const named=showWays()
   delete $('mark').dataset.label
-  $('mark').hidden=!options.guide||!target||waiting||game.near||!!game.closeToBonus||!!game.complete||!!game.choosingSide
-  let heading=game.respite?'Next wave in '+Math.ceil(game.respite)+' s':''
+  $('mark').hidden=!options.guide||!target||waiting||game.near||!!game.closeToBonus||!!game.complete||named
+  let heading=game.deadline && game.respite?'Patrol due in '+Math.ceil(game.respite)+' s':''
   if(target&&!waiting){
     const delta=bearing(p,target)-p.yaw
     const angle=Math.atan2(Math.sin(delta),Math.cos(delta))
@@ -1037,14 +1061,14 @@ function hud(dt){
     }
     if(game.front===raid){
       heading=(game.stage+1)+' / '+raid.steps.length
-      if(!game.choosingSide && (edge || !game.guideLabel || !options.guide)) heading+='   ·   '+Math.round(distance(p,target))+' m'
+      if(!named && (edge || !game.guideLabel || !options.guide)) heading+='   ·   '+Math.round(distance(p,target))+' m'
       if(game.losses) heading+='   ·   '+game.losses+' lost'
     }else if(!step.waves||game.front?.relay||game.front===breakthrough||game.front&&!game.fighting){
       const goal=game.front===breakthrough?game.contact:target
       if(!marker.dataset.label) heading=Math.round(distance(p,goal))+' m'
     }
     else{
-      if(!game.respite) heading='Wave '+game.round+' / '+game.rounds
+      if(!heading && game.front) heading='Patrol '+game.round+' of '+game.rounds
       if(tactical || game.escapePoint || game.front && !game.signaled) heading+='   ·   '+Math.round(distance(p,target))+' m'
     }
   }
@@ -1070,7 +1094,7 @@ function hud(dt){
   const prompt=actions[step.event]||step.title
   let action=game.near&&!waiting&&!step.approach?(game.holdDuration?'Hold E':'E')+'  ·  '+prompt:''
   if(game.canShare) action='E  ·  Share your rice with Mother'
-  if(game.mountain && game.action) action=(game.action.time?'Hold E':'E')+'  ·  '+game.action.title
+  if((game.mountain || game.ops) && game.action) action=(game.action.time?'Hold E':'E')+'  ·  '+game.action.title
   if(game.readingPacket){
     if(game.unfoldAt==null) action='E  ·  Open the packet'
     else if(game.clock-game.unfoldAt>=.8) action='E  ·  Rejoin the fight'
@@ -1084,20 +1108,14 @@ function hud(dt){
   else if(game.lookout) action='X  ·  Signal the '+game.lookout.name+' to distract the sentry'
   if(game.closeToBonus && game.bonus.aid) action='Hold E  ·  Help the wounded fighter'
   if(game.closeToBonus && game.bonus.bell) action='Hold E  ·  Ring the warning bell'
-  if(game.front && game.near) action=game.front===breakthrough?'':'Hold E  ·  '+game.front.action
-  if(game.front===raid && game.near) action='Hold E  ·  Bandage the scout'
+  if(game.front && game.near && game.front!==raid) action=game.front===breakthrough?'':'Hold E  ·  '+game.front.action
+  if(game.front===raid && game.prompt) action=game.prompt
   if(game.canWhistle) action='Hold E  ·  Whistle and draw two guards'
   if(game.flank && game.near) action=game.rallyPoint===game.flank?'Hold E  ·  Signal crossfire':'Hold E  ·  Call reinforcements'
   if(game.holdFireUntil>game.clock && !game.signalTime) action='Hold fire  ·  Someone in your sights'
   if(!action && game.atCover && !game.reload && !game.swap){
     action=aim?'Release right mouse to duck':'Right mouse  ·  Aim over cover'
     if(!aim && game.exposedAtCover) action='Exposed  ·  Right mouse to peek'
-  }
-  if(!action && game.canPush && !game.reload){
-    const remaining=game.alive.length
-    const status=remaining===0?'Wave clear':remaining===1?'1 enemy left':remaining+' enemies left'
-    if(game.front) action=status+'  ·  F to start next wave and refill focus'
-    else action=status+'  ·  G for next wave'+(game.index===2?'':' + covering fire')
   }
   if(!action && !waiting && !game.reload && !p.jump && !p.slide && p.crouch<.1 && game.vaultLanding(p.yaw)) action='Space  ·  Vault'
   if(game.choosing) action='Send the courier\n[1]  Find Father        [2]  Tell Min-jae’s mother'
@@ -1170,7 +1188,7 @@ function tick(dt){
   game.loadingVoice=!!sound.pendingLine && game.queue[0]===game.lastLine
   game.playingLine=sound.line ? game.lastLine : null
   const elapsedGame=game.focusTime(dt,input)
-  const stage=game.stage
+  const {checkpoints}=game
   for(let remain=elapsedGame;remain>0 && !game.done && game.p.hp>0;remain-=1/60){
     const step=Math.min(1/60,remain)
     // Count real time up to the handoff, even during slow motion.
@@ -1178,7 +1196,7 @@ function tick(dt){
     game.update(step,input)
   }
   hearing.follow(game,elapsedGame)
-  if(game.opening && game.stage!==stage) saveOpening()
+  if(game.campaign && !game.done && game.checkpoints!==checkpoints) saveOpening()
   hud(dt)
   if(game.p.hp<=0){
     sound.stopNeighbor()
@@ -1191,7 +1209,7 @@ function tick(dt){
     else if(game.front===raid) finishRaid()
     else if(game.front) finishFront()
     else if(game.index===6) memory()
-    else interlude(game.index+1)
+    else interlude(after(game.index),carried(game))
   }
 }
 document.addEventListener('keydown',e=>{
@@ -1216,13 +1234,9 @@ document.addEventListener('keydown',e=>{
     if(e.code==='KeyD'||e.code==='ArrowRight') game.trace('D')
   }
   if(e.code==='KeyE' && !game.front) game.interact()
-  if(e.code==='KeyG' && !game.front) game.push?.()
-  if(e.code==='KeyF'){
-    if(game.front) game.push?.()
-    else if(game.queue.length || game.complete && game.wait>0){
-      advancing={step:game.objective,time:0}
-      game.skip()
-    }
+  if(e.code==='KeyF' && !game.front && (game.queue.length || game.complete && game.wait>0)){
+    advancing={step:game.objective,time:0}
+    game.skip()
   }
   if(e.code==='KeyQ'||e.code==='Digit1'&&game.kind==='short'||e.code==='Digit2'&&game.kind==='long') game.switch()
   if(e.code==='KeyR') game.reloadKey()
@@ -1310,7 +1324,7 @@ function frame(now){
   elapsed+=dt
   if(mode==='play') tick(dt)
   else if(mode==='memory'){
-    subtitle(chapters[0].steps[3].lines[0])
+    subtitle(stepOf(0,'fields').lines[0])
     $('black').style.opacity=elapsed>5?1:0
     if(elapsed>6.2) returnToFire()
   }else if(mode==='return'){

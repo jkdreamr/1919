@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {ImprovedNoise} from 'three/addons/math/ImprovedNoise.js'
 import {random,clamp} from './field.js'
+import {daylight} from './tone.js'
 import {districtAt,riverX} from './districts.js'
 
 // The pass supplies successive sections of each buttress from the foot up.
@@ -68,8 +69,10 @@ export function passCliffs(profiles,quality){
   return geo
 }
 
+// It doesn't rain while it snows. src/season.js sets this.
+export const climate={snow:0}
 export function rainfall(index,time){
-  if(![3,4,5,6].includes(index)) return 0
+  if(climate.snow || ![3,4,5,6].includes(index)) return 0
   const front=Math.cos(time*.072+[0,0,0,-1.23,2.75,-.42,.61][index])
   return clamp((front+.55)*.81,0,1)*(index===4?.48:.95)
 }
@@ -696,6 +699,7 @@ function meadow(scene,wind,index){
   mat.onBeforeCompile=shader=>{
     shader.uniforms.wind=wind
     shader.uniforms.radius=radius
+    shader.uniforms.dayLeft=daylight
     shader.vertexShader='uniform float wind,radius;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 world=(instanceMatrix*vec4(position,1.)).xyz;
@@ -718,7 +722,7 @@ function meadow(scene,wind,index){
         vColor.rgb*=.22+1.41*position.y;
       #endif
     `)
-    shader.fragmentShader=shader.fragmentShader
+    shader.fragmentShader='uniform float dayLeft;\n'+shader.fragmentShader
       .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')
       .replace('#include <map_fragment>',`
         #include <map_fragment>
@@ -727,7 +731,7 @@ function meadow(scene,wind,index){
       `)
       .replace('#include <opaque_fragment>',`
         float backlit=pow(max(0.,dot(normalize(-vViewPosition),directionalLights[0].direction)),4.);
-        outgoingLight+=diffuseColor.rgb*vec3(1.18,1.,.67)*(.12+.76*backlit);
+        outgoingLight+=diffuseColor.rgb*mix(vec3(.5,.62,.8),vec3(1.18,1.,.67),dayLeft)*(.12+.76*backlit)*dayLeft;
         #include <opaque_fragment>
       `)
   }

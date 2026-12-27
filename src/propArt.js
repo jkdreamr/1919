@@ -1,0 +1,242 @@
+import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {distance} from './field.js'
+import {OxArt} from './oxcart.js'
+
+// Draws the things an operation can open, break or push. The state comes from
+// objects.js every frame, so a door on screen can't disagree with the one the
+// guards walk through. Only things placed with a `look` are drawn here.
+const oak=0x73513a,dark=0x4a3224,pale=0x9a7650,iron=0x454442,black=0x2b2b2b,brass=0xbe9252
+const colour=new T.Color(),matrix=new T.Matrix4(),spin=new T.Euler(),turn=new T.Quaternion(),place=new T.Vector3(),size=new T.Vector3(1,1,1)
+
+// parts: [x,y,d,w,h,l,color,yaw,pitch,roll] boxes in metres, or a geometry.
+function build(parts){
+  const list=parts.map(([x,y,d,w,h,l,color,yaw=0,pitch=0,roll=0,round=0])=>{
+    const g=round?new T.CylinderGeometry(w/2,w/2,h,round).toNonIndexed():new T.BoxGeometry(w,h,l).toNonIndexed()
+    g.applyMatrix4(matrix.compose(place.set(x,y,-d),turn.setFromEuler(spin.set(pitch,-yaw,roll)),size))
+    const count=g.attributes.position.count,tint=new Float32Array(count*3)
+    colour.set(color)
+    for(let i=0;i<count;i++) tint.set([colour.r,colour.g,colour.b],i*3)
+    g.setAttribute('color',new T.BufferAttribute(tint,3))
+    return g
+  })
+  return mergeGeometries(list)
+}
+
+// A barred panel, hinged on its south edge. Matches cellFront().
+function cellPanel(){
+  const parts=[]
+  for(const u of [-.397,-.174,.174,.397]) parts.push([0,1.57,u,.045,3.1,.045,iron])
+  for(const u of [-.559,.559]) parts.push([0,1.57,u,.06,3.1,.06,black])
+  for(const y of [.307,1.087,2.266,2.56]) parts.push([0,y,0,.075,.097,1.16,black])
+  parts.push([0,1.101,.42,.12,.27,.3,iron],[-.066,1.08,.42,.02,.09,.09,brass],[-.05,2.266,0,.03,.17,.34,0x8d8872])
+  return parts.map(p=>[p[0],p[1],p[2]+.59,...p.slice(3)])
+}
+function leaf(w,h=2.05,tone=oak){
+  const parts=[],n=Math.max(4,Math.round(w/.21))
+  for(let i=0;i<n;i++){
+    colour.set(tone).offsetHSL(0,0,((i*7)%5-2)*.018)
+    parts.push([(i+.5)*w/n,h/2,0,w/n-.012,h-.03,.055,colour.getHex()])
+  }
+  for(const y of [.26,h*.53,h-.24]) parts.push([w/2,y,-.045,w-.05,.12,.045,dark])
+  for(const y of [.26,h-.24]) parts.push([w*.24,y,-.078,w*.46,.055,.016,black])
+  parts.push([w-.17,1.03,-.08,.11,.2,.04,iron],[w-.17,1.03,.05,.09,.16,.05,iron])
+  return parts
+}
+function grate(w,h){
+  const parts=[]
+  for(let u=.08;u<w;u+=.16) parts.push([u,h/2,0,.04,h,.04,iron])
+  for(const y of [.05,h/2,h-.05]) parts.push([w/2,y,0,w,.07,.06,black])
+  return parts
+}
+
+const looks={
+  cell:{parts:cellPanel,swing:1.86},
+  door:{parts:t=>leaf(Math.max(t.w,t.l)),swing:1.75},
+  double:{parts:t=>leaf(Math.max(t.w,t.l)/2,2.9,0x5f4431),swing:1.5,pair:true},
+  grate:{parts:t=>grate(Math.max(t.w,t.l),2),swing:0,aside:true}
+}
+
+// Small things that belong to a moment. They stop nothing and are never saved,
+// because the scene that needs them puts them down again.
+const mark=0x5e6b78,rice=0xeee6d2,clayware=0x6b5a49,brown=0x5a4130
+const print=(x,d,w,l,yaw=0,heel=false)=>{
+  const side=l*.31
+  return [[x+side*Math.sin(yaw),.006,d+side*Math.cos(yaw),w,.012,l*.6,mark,yaw],
+    [x-side*Math.sin(yaw),.006,d-side*Math.cos(yaw),w*.82,.012,l*.32,heel?0x465260:mark,yaw]]
+}
+const vessel=(x,y,d,r,h,color,fill)=>[
+  [x,y+h*.42,d,r*1.5,h*.85,0,color,0,0,0,14],[x,y+h*.8,d,r*2,h*.4,0,color,0,0,0,14],
+  ...(fill?[[x,y+h*.99,d,r*1.78,h*.12,0,fill,0,0,0,14]]:[[x,y+h*.985,d,r*1.72,.006,0,0x3a2d24,0,0,0,14]])]
+const small={
+  bowl:()=>vessel(0,0,0,.075,.075,0xcabfa6),
+  rice:()=>[...vessel(0,0,0,.075,.075,0xcabfa6,rice),[0,.088,0,.09,.03,0,rice,0,0,0,10]],
+  stack:()=>[0,1,2,3,4].flatMap(i=>vessel(.006*(i%2),i*.042,0,.075,.075,i%2?0xc2b699:0xcabfa6)),
+  gourd:()=>vessel(0,0,0,.11,.09,0xb8924f,0x8fa3a6),
+  tub:()=>[[0,.17,0,.74,.34,0,oak,0,0,0,18],[0,.3,0,.77,.035,0,black,0,0,0,18],[0,.337,0,.68,.01,0,0x7b8a8d,0,0,0,18]],
+  sack:()=>[[0,.24,0,.46,.46,.34,0xa9946c,.2],[0,.5,0,.2,.1,.18,0x9a855f,.2],[0,.47,0,.23,.03,.21,0x6e5b3c,.2]],
+  slack:()=>[[0,.07,0,.5,.13,.4,0xa9946c,.4],[.12,.13,.02,.26,.07,.2,0x9a855f,.8]],
+  book:()=>[[-.075,.012,0,.15,.02,.23,0xe9dfc4,0,0,.05],[.075,.012,0,.15,.02,.23,0xe4d9bb,0,0,-.05],[0,.003,0,.32,.008,.25,0x33465a]],
+  paper:()=>[[0,.006,0,.2,.006,.28,0xe9dfc4,.2]],
+  board:()=>[[0,1.18,0,1.5,.84,.05,0x26302b],[0,1.62,0,1.6,.07,.08,oak],[0,.74,0,1.6,.07,.1,oak],
+    [-.72,.62,-.1,.07,1.24,.07,dark,0,.12],[.72,.62,-.1,.07,1.24,.07,dark,0,.12]],
+  table:()=>[[0,.27,0,.74,.045,.52,0x6d3b27],[-.31,.13,.2,.05,.26,.05,0x55301f],[.31,.13,.2,.05,.26,.05,0x55301f],
+    [-.31,.13,-.2,.05,.26,.05,0x55301f],[.31,.13,-.2,.05,.26,.05,0x55301f]],
+  stool:()=>[[0,.2,0,.36,.4,0,0x7a5a3c,0,0,0,9],[0,.402,0,.33,.008,0,0xb28a5a,0,0,0,9]],
+  stick:()=>[[0,.03,0,.035,1.35,0,brown,0,Math.PI/2,0,7]],
+  bedroll:()=>[[0,.11,0,.22,1.05,0,0x7c7a68,0,0,Math.PI/2,12],[-.3,.11,0,.235,.05,0,brown,0,0,Math.PI/2,12],[.3,.11,0,.235,.05,0,brown,0,0,Math.PI/2,12]],
+  // Two turns, and one toward the person who has to open it.
+  knot:()=>[[0,0,0,.13,.035,.13,0xc2a878],[0,.045,0,.13,.035,.13,0xb79c6b],[.02,.02,.08,.05,.1,.05,0xccb385,.5],[.1,-.05,.09,.03,.2,.03,0xc2a878,0,0,.6]],
+  light:()=>[],
+  runner:()=>[-2.1,-.7,.7,2.1].flatMap((d,i)=>print(i%2?.12:-.12,d,.09,.25,i%2?.1:-.1)),
+  hobble:()=>[-1.5,-.5,.5,1.5].flatMap((d,i)=>[...print(.1,d,.09,.25,.12),[-.16,.006,d+.3,.07,.012,.62,mark,.05*i]]),
+  boots:()=>[-.95,-.32,.34,.97].flatMap((x,k)=>[-1.6,-.5,.6,1.7].flatMap((d,i)=>print(x+(i%2?.12:-.12),d+.23*k,.115,.3,i%2?.09:-.09,true))),
+  fall:()=>[[0,.006,0,.62,.012,1.25,mark,.5],[.42,.006,.4,.2,.012,.42,mark,1.1],...print(-.5,-.7,.09,.25,.2),[.1,.007,.1,.34,.013,.7,0x4d5964,.5]]
+}
+
+export class PropArt {
+  constructor(scene,field,tex,art){
+    Object.assign(this,{scene,field,things:new Map(),shared:new Map(),lanterns:[]})
+    this.glow=art.glow.bind(art)
+    this.wood=new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null})
+    this.metal=new T.MeshPhongMaterial({vertexColors:true,specular:0x55504a,shininess:26})
+    // Two lanterns can throw light at once. The rest only show their flame.
+    this.lights=[0,1].map(()=>{
+      const light=new T.PointLight(0xffa85c,0,8.5,1.6)
+      scene.add(light)
+      return light
+    })
+  }
+  geometry(thing){
+    const id=thing.look+':'+Math.max(thing.w,thing.l)
+    if(!this.shared.has(id)) this.shared.set(id,build(looks[thing.look].parts(thing)))
+    return this.shared.get(id)
+  }
+  make(thing){
+    const look=looks[thing.look]
+    const material=thing.look==='cell'||thing.look==='grate'?this.metal:this.wood
+    const along=thing.w>thing.l,span=Math.max(thing.w,thing.l)
+    const leaves=(look.pair?[-1,1]:[-1]).map(side=>{
+      const hinge=new T.Group()
+      const mesh=new T.Mesh(this.geometry(thing),material)
+      mesh.castShadow=mesh.receiveShadow=true
+      hinge.add(mesh)
+      // Cell panels are modelled along d, everything else along x.
+      if(thing.look==='cell') hinge.position.set(thing.x+(thing.x>0?-.04:.04),0,-(thing.d-.59))
+      else if(along) hinge.position.set(thing.x+side*span/2,0,-thing.d)
+      else hinge.position.set(thing.x,0,-(thing.d-span/2))
+      hinge.userData={side,rest:thing.look==='cell'?0:along?(side>0?Math.PI:0):Math.PI/2}
+      this.scene.add(hinge)
+      return hinge
+    })
+    const item={thing,look,leaves,open:null}
+    this.things.set(thing,item)
+    return item
+  }
+  update(game,dt,t){
+    const {p}=game
+    for(const thing of this.field.things?.values()??[]){
+      if(!looks[thing.look]) continue
+      const item=this.things.get(thing)??this.make(thing)
+      const near=distance(p,thing)<55
+      const target=thing.state==='open'||thing.state==='broken'?1:0
+      // A door already open when the chapter loads doesn't swing on screen.
+      item.open=item.open==null||game.clock<.1?target:item.open+(target-item.open)*(1-Math.exp(-dt*(thing.look==='double'?2.4:5)))
+      for(const hinge of item.leaves){
+        hinge.visible=near
+        const {side,rest}=hinge.userData
+        const swing=(thing.turns??1)*item.look.swing*item.open
+        hinge.rotation.set(0,rest+(thing.look==='cell'?(thing.x>0?-swing:swing):side*-swing),0)
+        if(item.look.aside){
+          // Pulled out and left leaning against the wall beside the hole.
+          hinge.position.set(thing.x-.42*item.open,0,-(thing.d-Math.max(thing.w,thing.l)/2)+1.7*item.open)
+          hinge.rotation.set(0,rest,0)
+          hinge.rotateX(.16*item.open)
+        }
+        if(thing.state==='broken' && !item.look.aside && thing.look!=='cell'){
+          hinge.rotation.set(0,rest,0)
+          hinge.rotateX(-1.42*item.open)
+        }
+      }
+    }
+    this.carryLanterns(game,t)
+    this.scatter(game,t)
+    if(game.ops?.cart) (this.wagon??=new OxArt(this.scene)).update(game.ops.cart,this.field,t,game.still)
+  }
+  scatter(game,t){
+    const decor=game.ops?.decor
+    this.decor??=new Map()
+    for(const [id,item] of this.decor) if(!decor?.has(id) || decor.get(id).look!==item.look){
+      this.scene.remove(item.mesh)
+      if(item.halo) item.halo.visible=false
+      this.decor.delete(id)
+    }
+    for(const [id,it] of decor??[]){
+      let item=this.decor.get(id)
+      if(!item){
+        if(!this.shared.has(it.look)) this.shared.set(it.look,small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
+        const mesh=new T.Mesh(this.shared.get(it.look),this.wood)
+        mesh.castShadow=!['runner','hobble','boots','fall','paper'].includes(it.look)
+        mesh.receiveShadow=true
+        this.scene.add(mesh)
+        item={mesh,look:it.look}
+        if(it.look==='light') item.halo=this.glow(0,0,0,it.size??2.2,0xffb765,.8)
+        this.decor.set(id,item)
+      }
+      const {mesh,halo}=item
+      mesh.position.set(it.x,this.field.ground(it)+it.y,-it.d)
+      mesh.rotation.y=-it.yaw
+      mesh.visible=!it.hidden && distance(it,game.p)<70
+      if(halo){
+        halo.visible=!it.hidden
+        halo.position.copy(mesh.position)
+        halo.material.opacity=.8+.1*Math.sin(t*7+it.x)
+      }
+    }
+  }
+  carryLanterns(game,t){
+    const {p}=game
+    const held=game.people.filter(a=>a.lantern && a.hp && !a.hidden && distance(a,p)<46)
+      .sort((a,b)=>distance(a,p)-distance(b,p))
+    while(this.lanterns.length<held.length){
+      const body=new T.Mesh(this.lamp??=build([[0,0,0,.13,.2,.13,0x33302c],[0,.12,0,.17,.025,.17,black],[0,-.11,0,.17,.025,.17,black],[0,.2,0,.015,.14,.015,black]]),this.metal)
+      const flame=new T.Mesh(this.wick??=new T.BoxGeometry(.142,.15,.142),this.fire??=new T.MeshBasicMaterial({color:0xffcf86}))
+      const halo=this.glow(0,0,0,1.5,0xffaa56,.5)
+      body.add(flame)
+      this.scene.add(body)
+      this.lanterns.push({body,halo})
+    }
+    for(const [i,{body,halo}] of this.lanterns.entries()){
+      const a=held[i]
+      body.visible=halo.visible=!!a
+      if(!a) continue
+      const sway=.05*Math.sin(t*3.1+a.seed)*(a.walk||.2)
+      const x=a.x+.34*Math.cos(a.yaw)+.2*Math.sin(a.yaw),d=a.d-.34*Math.sin(a.yaw)+.2*Math.cos(a.yaw)
+      const y=this.field.ground(a)+.72+(a.calm?.0:.05)
+      body.position.set(x,y,-d)
+      body.rotation.set(sway,a.yaw,sway)
+      halo.position.copy(body.position)
+    }
+    for(const [i,light] of this.lights.entries()){
+      const a=held[i],lamp=this.lanterns[i]
+      light.intensity=a?9*(.93+.07*Math.sin(t*9+i*2)):0
+      if(a) light.position.copy(lamp.body.position).add(place.set(0,.32,0))
+    }
+  }
+}
+
+// There are more lamps than lights. The nearest ones get them, so the number
+// of lights never changes and no material has to compile again.
+export function lightLamps(lamps,game){
+  const lights=lamps.map(lamp=>lamp.light).filter(Boolean)
+  const near=[...lamps].sort((a,b)=>distance(a,game.p)-distance(b,game.p))
+  for(const lamp of lamps){
+    const lit=!game.brokenLamps?.has(lamp.d)
+    lamp.bulb.visible=lamp.halo.visible=lamp.pool.visible=lit
+  }
+  for(const [i,light] of lights.entries()){
+    const lamp=near[i]
+    light.position.copy(lamp.bulb.position)
+    light.intensity=game.brokenLamps?.has(lamp.d)?0:7
+  }
+}

@@ -1,11 +1,12 @@
 import {sidearm} from './world.js'
+import {packetHook} from './prisonYard.js'
 
 const go=(title,x,d,lines,event)=>({title,x,d,lines,event})
 const approach=(...args)=>({...go(...args),approach:true})
+// Runs in src/operations.js. The step only names it and closes it.
+const live=(title,event,lines=[])=>({title,event,lines,live:true})
 const fight=(title,d,waves,lines,event)=>({title,d,waves,lines,event})
 const roadDefense=(...args)=>({...fight(...args),columns:true})
-
-export const raidMemory='Jun-seo|이 종이 한 장이 우리를 살렸다. 그날, 민재가 내게 건넨 것도 종이 한 장이었다.|One sheet of paper saved us. That day, Min-jae had handed me a single sheet, too.'
 
 // Jun-seo answers Eun-ji's question in the fields after the last lesson.
 export const promise={
@@ -78,7 +79,7 @@ export const chapters=[
         'Eun-ji|오빠, 우리나라를 되찾으면 뭐 할 거야?|What will you do when we get our country back?',
         'Jun-seo|너랑 밥 먹어야지.|Have dinner with you.',
         'Eun-ji|그럼 설거지는 오빠가 해!|Then you’re doing the dishes!'
-      ]),
+      ],'fields'),
       go('Get chalk at the red awning',2.32,36,[
         'Shopkeeper|돈은 됐어. 내 이름 쓰는 법이나 가르쳐 줘.|Keep your money. Teach me to write my name instead.',
         'Jun-seo|같이 써 봐요. 내일은 은지가 가르쳐 줄 거예요.|Let’s write it together. Tomorrow Eun-ji can teach you.',
@@ -135,17 +136,17 @@ export const chapters=[
     start:[0,0,-.16,.02],
     intro:['Prisoner|오늘이 며칠인지 아시오?|Do you know what day it is?','Jun-seo|아뇨. 밤인 줄 알았어요.|No. I thought it was night.'],
     steps:[
-      go('Listen to the printer through the bars',-2.3,5,[
+      {cell:'cell1',...go('Listen to the printer through the bars',-2.3,5,[
         'Printer|활자를 골랐어요. 인쇄소에서. 그게 내 일이니까.|I set the type. At the print shop. It was my job.',
         'Printer|누가 시켰느냐고 자꾸 물어요. 손을 이렇게 만들어 놓고.|They keep asking who put me up to it. Look what they did to my hands.'
-      ]),
-      go('Ask the schoolmaster about Min-jae',2.32,10,[
+      ],'listen')},
+      {cell:'cell2',...go('Ask the schoolmaster about Min-jae',2.32,10,[
         'Schoolmaster|고문이 끝나면 돌아와서 이름을 외워요.|When they bring us back from torture, we recite our names.',
         'Schoolmaster|옆방에 있던 두 사람은 어제 처형됐어요.|The two men next door were executed yesterday.',
         'Jun-seo|혹시 박민재라는 이름도 들으셨어요?|Did you hear the name Park Min-jae?',
         'Schoolmaster|박민재라고 했소? 저 끝에 있소.|Park Min-jae, you said? Down there at the end.'
-      ],'knock'),
-      go('Follow the knocking to Min-jae’s cell',-2.06,15,[
+      ],'knock')},
+      {cell:'cell3',...go('Follow the knocking to Min-jae’s cell',-2.06,15,[
         'Jun-seo|민재야, 나야.|Min-jae. It’s me.',
         'Min-jae|어머니한텐 장에 간다고 했어. 아직 기다리시겠지?|I told Mother I was going to market. Do you think she’s still waiting?',
         'Jun-seo|기다리시지. 우리 같이 돌아가자.|Of course she is. Let’s go home together.',
@@ -153,17 +154,19 @@ export const chapters=[
         'Min-jae|너까지 데려가는 게 아니었는데.|I wish I’d never taken you there.',
         'Min-jae|내가 시켰다고 해. 약속해.|Tell them I made you come. Promise me.',
         'Jun-seo|내가 간 거야. 내가.|I went. That was my choice.'
-      ],'answer'),
+      ],'answer')},
       go('Find a way to open Min-jae’s cell',1.3,19,[
         'Guard|火事だ！ 応援を呼べ！|Fire! Get help!',
         'Min-jae|문이 안 열려. 그냥 가!|The door’s jammed. Go!'
       ],'alarm'),
       go('Take the fallen guard’s sidearm',sidearm.x,sidearm.d,['Jun-seo|열쇠가 없어…|There’s no key…'],'arm'),
-      fight('Fight your way out of the prison',30,[2,2],['Jun-seo|민재야? 대답 좀 해 봐.|Min-jae? Say something.']),
-      go('Take the packet at the exit',0,35.75,[
-        'Jun-seo|박민재… 왜 네 이름이 여기 있어?|Park Min-jae… What’s your name doing here?',
-        'Jun-seo|집에 가야 해. 식구들이 기다려.|I have to get home. They’re waiting for me.'
-      ],'door')
+      live('Get past the guards','sweep',['Jun-seo|민재야? 대답 좀 해 봐.|Min-jae? Say something.']),
+      go('Take the packet by the door',packetHook.x,packetHook.d,[
+        'Jun-seo|박민재… 왜 네 이름이 여기 있어?|Park Min-jae… What’s your name doing here?'
+      ],'door'),
+      live('Find a way out to the yard','cells'),
+      live('Get over to the other side of the wall','yard'),
+      live('Reach the trees','over')
     ]
   },
   {
@@ -172,7 +175,7 @@ export const chapters=[
     context:'In April 1919 Japanese troops killed residents at Jeam-ri and burned buildings. Jun-seo’s village is fictional.',
     start:[0,61,Math.PI,-.04],intro:[],
     steps:[
-      go('Look for anyone left at the market',-2,42,['Jun-seo|아주머니? 저 준서예요.|Auntie? It’s Jun-seo.']),
+      go('Look for anyone left at the market',-2,42,['Jun-seo|아주머니? 저 준서예요.|Auntie? It’s Jun-seo.'],'search'),
       go('Ask the shopkeeper about your family',2.02,36,[
         'Jun-seo|아버지는요? 어머니랑 은지는요?|Where’s Father? And Mother and Eun-ji?',
         'Shopkeeper|네 아버진 다른 분들하고 끌려가셨어.|They took your father with the others.',
@@ -182,7 +185,7 @@ export const chapters=[
         'Shopkeeper|그 애가 내 이름을 써 줬어. 여기 봐.|She did teach me my name. Here.',
         'Shopkeeper|한 번 쓰고 나니 손이 잊질 않아.|I wrote it once. My hand remembers.'
       ],'report'),
-      approach('Follow the broken fence home',-2.6,16,['Jun-seo|어제 묶은 것 같은데.|Feels like we tied it yesterday.']),
+      approach('Follow the broken fence home',-2.6,16,['Jun-seo|어제 묶은 것 같은데.|Feels like we tied it yesterday.'],'homeward'),
       go('Look at the unfinished meal',-.72,.98,[],'meal'),
       go('Pick up Eun-ji’s red pouch',1.8,2.25,[],'pouch'),
       go('Bury Mother’s and Eun-ji’s things by the field',2.75,22,[],'bury')
@@ -290,5 +293,54 @@ export const chapters=[
         'Child|미나예요. 제 이름은 미나예요.|Mi-na. My name’s Mi-na.'
       ],'remember')
     ]
+  },
+  // The night after the raid, on the same ground. It has no card of its own.
+  {
+    name:'The Stolen Orders',part:'Chapter V',date:'Spring 1920  ·  Manchuria',map:4,
+    stakes:'',
+    context:'Villages in Manchuria fed, clothed and hid the independence armies. This company and these villages are fictional.',
+    start:[1.5,.4,-.75,-.06],
+    intro:[],
+    steps:[
+      live('See what the runner was carrying','list'),
+      live('Tie the bandage','bind'),
+      live('Dish out what there is','supper'),
+      live('Make the camp look lived in','coats'),
+      live('Get out of the light','grove'),
+      live('Take them across the fields','lanterns'),
+      live('Draw them off the bridge','bait'),
+      live('Write down who came','dawn')
+    ]
   }
 ]
+
+// What Jun-seo did for people that a later chapter may speak of. Missions add
+// the id to game.deeds, and main.js hands them on with the save.
+export const deeds={
+  prisonerFreed:'The old prisoner got out',
+  printerFreed:'The printer got out',
+  teacherFreed:'The schoolmaster got out and went north',
+  studentFreed:'The student got out',
+  boatmanFreed:'The boatman got out',
+  porterFreed:'The porter got out'
+}
+
+export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)
+
+// Saves used to number the stages of the first four chapters. Those chapters
+// have grown since, so a save now names its step. Read old numbers as the
+// step that stood there, or the nearest one that replaced it.
+const numbered=[
+  ['meal','walk','fence','fields','patrol','papers','gate'],
+  ['chant','crackdown','aid','escort','arrest'],
+  ['listen','knock','answer','alarm','arm','breakout','door'],
+  ['search','report','homeward','meal','pouch','bury']
+]
+export function stageOf(save,index=save?.index){
+  const steps=chapters[index]?.steps
+  if(!steps || !save) return 0
+  const event=save.step??(save.v?null:numbered[index]?.[save.stage])
+  const named=event?steps.findIndex(step=>step.event===event):-1
+  if(named>=0) return named
+  return steps[save.stage]?save.stage:-1
+}

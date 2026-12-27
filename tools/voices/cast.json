@@ -110,7 +110,10 @@
     "Prisoner": {"role": "elder", "voice": "elder-1"},
     "Scout": {"role": "lad", "voice": "lad-1"},
     "Survivor": {"role": "woman", "voice": "woman-2"},
-    "Woman": {"role": "woman", "voice": "woman-4"}
+    "Woman": {"role": "woman", "voice": "woman-4"},
+    "Boatman": {"role": "man", "voice": "man-3"},
+    "Porter": {"role": "man", "voice": "man-1"},
+    "Student": {"role": "lad", "voice": "lad-2"}
   },
   "deliveries": {
     "spoken": {"level": -18.5},
@@ -120,9 +123,14 @@
     "quiet": {"level": -21, "pace": 0.93, "presence": -1.5, "body": 1.5, "air": 1.5},
     "whisper": {"level": -23, "pace": 0.95, "whisper": 0.86, "low": 160},
     "breathless": {"level": -18, "lift": 0.8, "pace": 1.09, "presence": 1.5, "air": 2, "breath": 0.3},
-    "weak": {"level": -21.5, "lift": -0.3, "pace": 0.86, "presence": -2, "air": 2, "breath": 0.22}
+    "weak": {"level": -21.5, "lift": -0.3, "pace": 0.86, "presence": -2, "air": 2, "breath": 0.22},
+    "low": {"level": -20, "pace": 0.97, "presence": -0.5, "body": 0.8}
   },
   "loud": "^(barks|raid|front|battle|escape|operations|mountain|withdrawal|skirmish|prisonYard)",
+  "files": {
+    "^nightMove": "low",
+    "^cellBlock|^prison\\.": "low"
+  },
   "lines": {
     "대한 독립 만세!": {"delivery": "shout"},
     "민재야, 나야.": {"delivery": "whisper"},

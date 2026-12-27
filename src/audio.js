@@ -910,6 +910,7 @@ function earth(voice, digging) {
 }
 
 function crowd(voice, duration) {
+  if (murmur(voice, duration)) return
   // Overlapping bands with independent swells suggest a plaza full of people.
   voice.noise(345, 1.34, duration, 0.53, duration * 0.36)
   voice.noise(710, 1.76, duration, 0.39, duration * 0.29)
@@ -917,6 +918,23 @@ function crowd(voice, duration) {
   for (let i = 0; i < 4; i++) {
     voice.noise(range(380, 1040), 5.3, duration * 0.35, 0.59, duration * 0.076, duration * i * 0.21)
   }
+}
+
+// People talking over each other, a different stretch of it every time.
+// Windows of the same length half a window apart add up to a steady street.
+function murmur(voice, duration) {
+  const { mix, ctx, time } = voice
+  const { walla } = mix.bank
+  if (!walla) return false
+  const rate = range(0.95, 1.05)
+  const swell = gainNode(ctx, voice.input, 0)
+  swell.gain.setValueCurveAtTime(fieldEnvelope, time, duration)
+  const source = ctx.createBufferSource()
+  source.buffer = walla
+  source.playbackRate.value = rate
+  source.connect(swell)
+  mix.run(source, time, duration, range(0, walla.duration - duration * rate - 0.1), voice)
+  return true
 }
 
 // How crowded the mix may be before a cue is left out.
@@ -930,7 +948,7 @@ const surfaces = new Set(['step', 'wood', 'stone', 'ash', 'grass', 'water', 'scr
 
 const own = new Set(['click', 'breath', 'inhale', 'exhale', 'hurt', 'nearMiss', 'crack'])
 // Anything a player might want to turn towards.
-const landmarks = new Set(['runnerWhistle', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
+const landmarks = new Set(['runnerWhistle', 'namil', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
   'splinter', 'collapse', 'rubble', 'call', 'step', 'wood', 'stone', 'ash', 'grass', 'water', 'scrape', 'knock', 'door', 'pottery', 'signal'])
 
 function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, where) {
@@ -1321,7 +1339,8 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       }
       break
     case 'crowd':
-      crowd(voice, 3.7)
+      if (mix.bank.manse) voice.sample(mix.bank.manse, range(0.97, 1.03), 0.9)
+      else crowd(voice, 3.7)
       break
     case 'knock':
       voice.noise(950,1.6,.059,.32,.003)
@@ -1350,6 +1369,14 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
         voice.tone(2400*pitch,.17,.16,.01,2340*pitch,delay,'sine',31)
         voice.noise(2800,2,.17,.09,.01,delay)
       }
+      break
+    case 'namil':
+      // Two short, one long, through the teeth.
+      for (const [at, seconds, from, to] of [[0, 0.13, 1480, 1600], [0.25, 0.13, 1480, 1600], [0.52, 0.85, 1620, 1330]]) {
+        voice.tone(from, seconds, 0.2, 0.02, to, at, 'sine', 9)
+        voice.noise(from, 9, seconds * 0.8, 0.03, 0.02, at)
+      }
+      voice.echo(0.2)
       break
     case 'whistle':
       // Sustain the falling note past the initial volley.
@@ -1525,7 +1552,7 @@ function ambience(mix, scene, combat, pulse, time, location) {
   }
   river(mix, location, pulse, time)
   if (!combat && scene!==3 && scene!==6) {
-    if (location.district==='market' && pulse%5===0) crowd(air(.076),4.7)
+    if (location.district==='market' && pulse%3===0) crowd(air(.076),6)
     if (location.district==='temple' && pulse%37===1) effect(mix,'bell',time,.14,.33)
     if (!location.hour && !location.line && !location.nearby && time >= (mix.nextWork ?? 0) && pulse > 3) {
       const district = location.district
@@ -1539,7 +1566,7 @@ function ambience(mix, scene, combat, pulse, time, location) {
   }
   if (scene === 1 && location.district==='story' && pulse % 4 === 0) {
     const intensity = 0.16 + Math.min(0.32, pulse / 160)
-    crowd(air(intensity, pulse % 8 ? -0.65 : 0.65), range(4.4, 5.7))
+    crowd(air(intensity, pulse % 8 ? -0.65 : 0.65), 8)
   }
   if ((combat && scene >= 4) || scene === 5) battle(mix, combat, pulse, time, location)
 }
@@ -1673,6 +1700,13 @@ export class Sound {
         .then(bytes => ctx.decodeAudioData(bytes))
         .then(buffer => { bank.foley = buffer })
         .catch(() => console.warn('Using synthesized ambience'))
+      for (const name of ['walla', 'manse']) {
+        fetch('/sound/' + name + '.mp3')
+          .then(response => response.arrayBuffer())
+          .then(bytes => ctx.decodeAudioData(bytes))
+          .then(buffer => { bank[name] = buffer })
+          .catch(() => console.warn('No recorded crowd', name))
+      }
       const voices = this.voices = {}
       for (const name of ['sobs','cry','call','panic']) {
         fetch('/sound/' + name + '.mp3')

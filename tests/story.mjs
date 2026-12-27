@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {bearing,distance,random} from '../src/field.js'
 import {Mission} from '../src/mission.js'
-import {chapters,courier,merchantNews,promise,raidMemory} from '../src/story.js'
+import {chapters,courier,merchantNews,promise} from '../src/story.js'
 import {build} from '../src/world.js'
 import recordings from '../src/voiceMap.json' with {type:'json'}
 
@@ -17,7 +17,7 @@ const run=(game,seconds,until=()=>false)=>{
 for(const line of [
   ...chapters.flatMap(c=>[...c.intro,...c.steps.flatMap(step=>step.lines)]),
   ...Object.values(courier).flatMap(({request,reply})=>[...request,...reply]),
-  ...Object.values(merchantNews),...Object.values(promise),raidMemory
+  ...Object.values(merchantNews),...Object.values(promise)
 ]){
   const [speaker,original,english]=line.split('|')
   assert.ok(speaker && original && english)
@@ -32,9 +32,11 @@ function playthrough({merchants,route,mode,resume}){
   const heard=[]
   for(const [index,chapter] of chapters.entries()){
     let save,line,stage=-1,seconds=0,frame=0
-    const start=checkpoint=>new Mission(fields[index],index,(event,data)=>{
+    // This run follows the words, not the shooting. The fights have tests of
+    // their own.
+    const start=checkpoint=>Object.assign(new Mission(fields[index],index,(event,data)=>{
       if(event==='save') save=structuredClone(data)
-    },checkpoint,invited,destination)
+    },checkpoint,invited,destination),{difficulty:'story'})
     let game=start()
     while(!game.done && seconds<900){
       if(!game.p.hp || resume && game.stage!==stage){

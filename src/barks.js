@@ -3,6 +3,7 @@
 // recordings stay in the ordinary voice map.
 export const barks={
   'Dong-wook':{
+    clear:['Dong-wook|조용해졌다. 다들 살아 있어?|It’s gone quiet. Everybody alive?'],
     contact:['Dong-wook|저기 있다!|There they are!','Dong-wook|앞에 놈들이다!|Soldiers, dead ahead!'],
     cover:['Dong-wook|내가 엄호할게, 가!|I’ve got you. Go!'],
     reload:['Dong-wook|잠깐만, 장전 중!|Hold on, loading!','Dong-wook|총알 넣는다! 봐 줘!|Loading! Watch my side!'],
@@ -13,6 +14,7 @@ export const barks={
     aid:['Dong-wook|버텨! 내가 갈게!|Hang on! I’m coming!']
   },
   'Seong-ho':{
+    clear:['Seong-ho|물러갔다. 총알부터 세어라.|They’ve pulled back. Count your rounds.'],
     contact:['Seong-ho|적이다. 엎드려!|Enemy. Get down!'],
     cover:['Seong-ho|내가 막는다. 움직여!|I’ll hold them. Move!'],
     reload:['Seong-ho|장전한다!|Loading!'],
@@ -23,6 +25,7 @@ export const barks={
     aid:['Seong-ho|사람부터 데려와!|Get him out first!']
   },
   'Man-su':{
+    clear:['Man-su|갔나? …갔네.|Gone? …They’re gone.'],
     contact:['Man-su|저 앞에 있어!|Up there, in front!'],
     cover:['Man-su|내가 볼게, 뛰어!|I’m watching. Run!'],
     reload:['Man-su|탄 끼운다!|Putting rounds in!'],
@@ -33,6 +36,7 @@ export const barks={
     aid:['Man-su|기다려, 내가 업을게!|Wait, I’ll carry you!']
   },
   'Nam-il':{
+    clear:['Nam-il|다 도망갔다. 내 얼굴 봤나 봐.|They ran for it. Must’ve seen my face.'],
     contact:['Nam-il|보인다! 저쪽!|I see them! That way!'],
     cover:['Nam-il|엄호한다, 가!|Covering you, go!'],
     reload:['Nam-il|나 장전해!|I’m loading!'],
@@ -43,6 +47,7 @@ export const barks={
     aid:['Nam-il|움직이지 마, 내가 간다!|Stay still, I’m coming!']
   },
   Rifleman:{
+    clear:['Rifleman|이쪽은 끝났습니다.|All done on this side.'],
     contact:['Rifleman|일본군이다!|Japanese soldiers!','Rifleman|적이다!|Enemy!'],
     cover:['Rifleman|엄호할게!|I’ll cover you!'],
     reload:['Rifleman|장전!|Loading!','Rifleman|총알 바꾼다!|Changing clips!'],
@@ -53,6 +58,7 @@ export const barks={
     aid:['Rifleman|부상자다! 도와줘!|He’s wounded! Give me a hand!']
   },
   Hunter:{
+    clear:['Hunter|짐승도 이제 돌아오겠구먼.|Even the deer will come back now.'],
     contact:['Hunter|저기, 움직인다!|There, something’s moving!','Hunter|놈들이 온다!|Here they come!'],
     cover:['Hunter|내 총만 믿어라!|Trust my rifle!'],
     reload:['Hunter|한 발 넣고!|One in the chamber!'],
@@ -63,6 +69,7 @@ export const barks={
     aid:['Hunter|이보게, 정신 차려!|Hey there, stay with me!']
   },
   Volunteer:{
+    clear:['Volunteer|끝난 거예요? 진짜로?|Is it over? Really?'],
     contact:['Volunteer|앞에, 앞에 있어요!|In front, they’re in front!'],
     cover:['Volunteer|제가 쏠게요, 가세요!|I’ll shoot. You go!'],
     reload:['Volunteer|총알, 총알 넣어요!|Bullets, I’m loading!'],
