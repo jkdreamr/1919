@@ -69,7 +69,8 @@ export function groundMaterial({index,quality,textures,wetness,ripple,evening,sc
   const rich=quality>0,wet=index>2,burnt=index===3||index===6,winter=index===4
   const material=rich?new T.MeshStandardMaterial({metalness:0,roughness:1}):new T.MeshLambertMaterial()
   Object.assign(material.defines??={},{DETAIL:quality>1?1:0,TERRAIN_CHAPTER:index},rich?{RICH:1}:{})
-  const maps=layers[index].map(name=>textures['ground_'+name]),tint=cover?[...tints[index].slice(0,3),cover]:tints[index]
+  // The month tints what grows. Snow is the colour of the light on it.
+  const maps=layers[index].map(name=>textures['ground_'+name]),tint=cover && !winter?[...tints[index].slice(0,3),cover]:tints[index]
   const uniforms={
     weathering:{value:textures.weathering},scatter:{value:textures.scatter},
     wetness,ripple,evening,screenReflections,...(wet?rain.uniforms:{})
