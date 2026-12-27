@@ -38,7 +38,7 @@ function store(key,data){
 }
 const savedOptions=read('settings')
 const options={...defaults,difficulty:'resistance',fov:65,guide:true,toggleAim:false,ultra:false,...savedOptions}
-const sound=new Sound(),hearing=new Hearing(sound)
+const sound=new Sound(),hearing=new Hearing(sound,options)
 let checkpoint=read('save')
 if(checkpoint?.opening) checkpoint=readRaidSave(checkpoint)
 else if(!chapters[checkpoint?.index] || stageOf(checkpoint)<0) checkpoint=null
@@ -386,6 +386,7 @@ function event(name,a,b){
   if(name==='combat') return sound.combat(a)
   // a is the speaker, b the kind listed at the top of squads.js.
   if(name==='bark') return hearing.event(game,name,a,b)
+  if(name==='cry') return overhear(hearing.event(game,name,a,b))
   if(name==='memory') return sound.scene(7)
   if(name==='street'){
     if(!game || mode!=='play') return
@@ -648,9 +649,16 @@ function speakerMix(actor,line=game.lastLine){
   const gain=clamp((reach-range)/(reach-3),0,1)
   return [pan,actor.hidden?0:gain*(clear?1:.45)]
 }
+// What a wounded man says is captioned while nobody else is speaking.
+function overhear(line){
+  if(!line) return
+  game.overheard=line
+  game.overheardUntil=game.clock+(takeOf(line)?.[1]??1.5)+1
+}
 function subtitle(line){
+  const shown=line||(game.clock<game.overheardUntil?game.overheard:'')
   if(sound.pendingLine && game.voiceWait>=1.5) sound.stopLine()
-  const visible=!!line && !!options.subtitles
+  const visible=!!shown && !!options.subtitles
   const changed=game.lastLine!==line
   game.mouth=changed?0:sound.articulation()
   game.speechPose=!changed && sound.line && game.speaker && line
@@ -664,8 +672,8 @@ function subtitle(line){
   }
   if(!changed && game.speaker && sound.line) sound.followSpeaker(...speakerMix(game.speaker))
   if(!changed && visible===!$('dialogue').hidden) return
-  const [speaker,original,en]=(line||'').split('|')
-  const active=game.actorFor?.(speaker)
+  const [speaker,original,en]=(shown||'').split('|')
+  const active=line && game.actorFor?.(speaker)
   game.lastLine=line
   game.playerTalking=speaker==='Jun-seo'
   game.speaker=active
@@ -1206,7 +1214,7 @@ function tick(dt){
     if(game.front) game.runTime+=dt*step/elapsedGame
     game.update(step,input)
   }
-  hearing.follow(game,elapsedGame)
+  overhear(hearing.follow(game,elapsedGame))
   if(game.campaign && !game.done && game.checkpoints!==checkpoints) saveOpening()
   hud(dt)
   if(game.p.hp<=0){

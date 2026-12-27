@@ -32,7 +32,7 @@ export async function render(calls,{seconds,index=5,levels=[.78,.75,.85,1],rate=
   if(!bed) sound.nextNote=sound.nextAir=Infinity
   const queue=[...calls].sort((a,b)=>a[0]-b[0])
   // Decode what is going to be said first. The clock doesn't wait here.
-  await Promise.all(queue.filter(([,name])=>name==='speak'||name==='shout').map(([,,id])=>sound.cacheLine(id)))
+  await Promise.all(queue.filter(([,name])=>['speak','shout','cry'].includes(name)).map(([,,id])=>sound.cacheLine(id)))
   const stats={sources:0,voices:0,mean:0,ticks:0}
   const work=async at=>{
     while(queue.length && queue[0][0]<=at+tick/2){

@@ -1,8 +1,11 @@
+import cries from './cries.json' with {type:'json'}
+
 // What people shout for each kind of call in squads.js. Every line belongs to
 // one voice, so two riflemen beside each other never share a throat and the
 // recordings stay in the ordinary voice map.
 export const barks={
   'Dong-wook':{
+    wounded:['Dong-wook|야… 나 맞았어. 진짜로.|Hey… I’m hit. For real.','Dong-wook|나… 여기 있어. 여기…|I’m… over here. Here…'], // voice: weak
     clear:['Dong-wook|조용해졌다. 다들 살아 있어?|It’s gone quiet. Everybody alive?'],
     contact:['Dong-wook|저기 있다!|There they are!','Dong-wook|앞에 놈들이다!|Soldiers, dead ahead!'],
     cover:['Dong-wook|내가 엄호할게, 가!|I’ve got you. Go!'],
@@ -14,6 +17,7 @@ export const barks={
     aid:['Dong-wook|버텨! 내가 갈게!|Hang on! I’m coming!']
   },
   'Seong-ho':{
+    wounded:['Seong-ho|괜찮다. …먼저 가라.|I’m all right. …Go on ahead.'], // voice: weak
     clear:['Seong-ho|물러갔다. 총알부터 세어라.|They’ve pulled back. Count your rounds.'],
     contact:['Seong-ho|적이다. 엎드려!|Enemy. Get down!'],
     cover:['Seong-ho|내가 막는다. 움직여!|I’ll hold them. Move!'],
@@ -25,6 +29,7 @@ export const barks={
     aid:['Seong-ho|사람부터 데려와!|Get him out first!']
   },
   'Man-su':{
+    wounded:['Man-su|다리가… 다리가 안 움직여.|My leg… it won’t move.'], // voice: weak
     clear:['Man-su|갔나? …갔네.|Gone? …They’re gone.'],
     contact:['Man-su|저 앞에 있어!|Up there, in front!'],
     cover:['Man-su|내가 볼게, 뛰어!|I’m watching. Run!'],
@@ -36,6 +41,7 @@ export const barks={
     aid:['Man-su|기다려, 내가 업을게!|Wait, I’ll carry you!']
   },
   'Nam-il':{
+    wounded:['Nam-il|아… 아파. 누구 없어?|Ah… it hurts. Anybody there?'], // voice: weak
     clear:['Nam-il|다 도망갔다. 내 얼굴 봤나 봐.|They ran for it. Must’ve seen my face.'],
     contact:['Nam-il|보인다! 저쪽!|I see them! That way!'],
     cover:['Nam-il|엄호한다, 가!|Covering you, go!'],
@@ -47,6 +53,7 @@ export const barks={
     aid:['Nam-il|움직이지 마, 내가 간다!|Stay still, I’m coming!']
   },
   Rifleman:{
+    wounded:['Rifleman|어머니…|Mother…','Rifleman|아파… 아파…|It hurts… it hurts…'], // voice: weak
     clear:['Rifleman|이쪽은 끝났습니다.|All done on this side.'],
     contact:['Rifleman|일본군이다!|Japanese soldiers!','Rifleman|적이다!|Enemy!'],
     cover:['Rifleman|엄호할게!|I’ll cover you!'],
@@ -58,6 +65,7 @@ export const barks={
     aid:['Rifleman|부상자다! 도와줘!|He’s wounded! Give me a hand!']
   },
   Hunter:{
+    wounded:['Hunter|물… 물 좀 주게.|Water… give me some water.'], // voice: weak
     clear:['Hunter|짐승도 이제 돌아오겠구먼.|Even the deer will come back now.'],
     contact:['Hunter|저기, 움직인다!|There, something’s moving!','Hunter|놈들이 온다!|Here they come!'],
     cover:['Hunter|내 총만 믿어라!|Trust my rifle!'],
@@ -69,6 +77,7 @@ export const barks={
     aid:['Hunter|이보게, 정신 차려!|Hey there, stay with me!']
   },
   Volunteer:{
+    wounded:['Volunteer|엄마… 엄마…|Mama… Mama…','Volunteer|아파요… 저 여기 있어요…|It hurts… I’m over here…'], // voice: weak
     clear:['Volunteer|끝난 거예요? 진짜로?|Is it over? Really?'],
     contact:['Volunteer|앞에, 앞에 있어요!|In front, they’re in front!'],
     cover:['Volunteer|제가 쏠게요, 가세요!|I’ll shoot. You go!'],
@@ -80,6 +89,7 @@ export const barks={
     aid:['Volunteer|피가 나요! 누가 좀!|He’s bleeding! Somebody!']
   },
   Soldier:{
+    wounded:['Soldier|お母さん…|Mother…','Soldier|痛い… 痛い…|It hurts… it hurts…'], // voice: weak
     contact:['Soldier|いたぞ！|There he is!','Soldier|前に敵！|Enemy in front!'],
     cover:['Soldier|撃つぞ、行け！|I’m firing, go!'],
     reload:['Soldier|弾を込める！|Loading!'],
@@ -93,6 +103,7 @@ export const barks={
     clear:['Soldier|誰もいない。|Nobody here.']
   },
   Conscript:{
+    wounded:['Conscript|母さん… 母さん…|Mama… Mama…','Conscript|死にたくない…|I don’t want to die…'], // voice: weak
     contact:['Conscript|あそこだ！|Over there!','Conscript|て、敵です！|E-enemy, sir!'],
     cover:['Conscript|援護します！|Covering!'],
     reload:['Conscript|弾、弾をくれ！|Rounds, give me rounds!'],
@@ -106,6 +117,7 @@ export const barks={
     clear:['Conscript|異常ありません。|All clear.']
   },
   Sergeant:{
+    wounded:['Sergeant|まだだ… まだ…|Not yet… not yet…'], // voice: weak
     contact:['Sergeant|敵襲！ 撃て！|We’re under attack! Fire!'],
     cover:['Sergeant|撃ち続けろ！|Keep firing!'],
     reload:['Sergeant|装填！ 急げ！|Load! Hurry!'],
@@ -120,6 +132,11 @@ export const barks={
   }
 }
 
+// Nobody else has anything to shout, but they can be hurt too.
+const others={
+  'Deok-jae':['Deok-jae|매형… 나 여기 있어…|Man-su… I’m over here…','Deok-jae|추워… 왜 이렇게 춥지…|Cold… why’s it so cold…'], // voice: weak
+  Woman:['Woman|여보… 여보…|Darling… darling…'] // voice: weak
+}
 const stories={lee:'Dong-wook',mentor:'Seong-ho'}
 const allies=['Rifleman','Hunter','Volunteer'],enemies=['Soldier','Conscript']
 
@@ -132,7 +149,24 @@ export function voiceOf(a){
 }
 
 export function barkLine(a,kind){
-  const said=barks[voiceOf(a)][kind]
+  return turn(a,barks[voiceOf(a)][kind])
+}
+// Five throats under one uniform and as many under none. A cry has no words
+// to tell men apart by, so there are more of them than there are speakers.
+const doubles={Soldier:['Soldier','Private'],Conscript:['Conscript','Recruit'],Rifleman:['Rifleman','Fighter']}
+export function throatOf(a){
+  const name=a.name??stories[a.role]
+  if(cries[name]) return name
+  if(a.role==='child') return
+  if(['woman','mother','sister'].includes(a.role)) return (a.seed??0)%2?'Girl':'Woman'
+  const voice=voiceOf(a)
+  return doubles[voice]?.[(a.seed??0)>>1&1]??voice
+}
+// What a hurt man says, if he says anything.
+export const lastWords=a=>turn(a,(others[throatOf(a)]??barks[a.role==='woman'?'':voiceOf(a)]?.wounded))
+export {cries}
+
+function turn(a,said){
   if(!said) return
   // Take turns with the wording, starting from a different one per person.
   a.barkTurn=(a.barkTurn??a.seed??0)+1
