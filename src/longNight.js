@@ -396,7 +396,7 @@ const freed=ops=>ops.game.deeds.has('printerFreed')
 // The three lights come back down the road while they are out on the snow.
 const home=ops=>near(ops,yard.gate,2.8) || ops.p.d>-28.4 && ops.p.x<-83
 function returning(ops){
-  const from=arrive(ops.game,[0,1,2].map(i=>point(-41.5,9+i*2)),{min:40})
+  const from=arrive(ops.game,[0,1,2].map(i=>point(-41.5,5+i*2)),{min:40})
   for(const [i,a] of walkers(ops).entries()){
     Object.assign(a,{hidden:false,fled:false,retreating:false,post:false,side:-1,staged:true,calm:true,lantern:true,notice:0,x:from[i].x,d:from[i].d,yaw:Math.PI})
     ops.send(a,[[-41.4,0],[-43.6,-6-i],[-44,-34-i],[-44,-66-i*2]],2)
