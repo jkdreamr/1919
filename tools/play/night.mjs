@@ -46,15 +46,23 @@ export const act=(mode='careful',will={})=>`(g,b)=>{
     return false
   }
   if(event==='lanterns'){
-    plan.crouch=${mode==='careful'} && g.suspicion>.12
+    // Somebody careful looks over his shoulder, and gets low before a lamp does.
+    const lag=Math.max(0,...ops.file.map(a=>Math.hypot(a.x-p.x,a.d-p.d)))
+    const lamp=Math.min(99,...ops.enemies.filter(a=>a.calm).map(a=>Math.hypot(a.x-p.x,a.d-p.d)))
+    plan.crouch=${mode==='careful'} && (g.suspicion>.12 || lamp<23)
     plan.run=${mode!=='careful'}
+    b.waits=${mode==='careful'} && !ops.tension && lag>(b.waits?9:13)
+    // Two men and a lamp coming this way: lie low and let them go by.
+    if(g.clock-(b.looked??-9)>.5) b.closing=lamp<(b.lampWas??99)-.2,b.lampWas=lamp,b.looked=g.clock
+    b.lying=${mode==='careful'} && !ops.tension && b.closing && lamp<25 ? (b.lying||g.clock) : 0
+    if(b.waits || b.lying && g.clock-b.lying<14) goal=null
   }
   if(event==='bait'){
     plan.run=true
     if(ops.facts.lantern===1) plan.fight=false
   }
   plan.go=goal
-  plan.face=goal
+  plan.face=goal??ops.goal
   // Nobody marks the old man's lamp. It is just the only light there is.
   const old=g.tags.farmer
   if(will.old && !facts.farmer && (event==='doors' && facts.mother || event==='carry' && facts.released) && !old.hidden) plan.go=plan.face=goal={x:old.x-.9,d:old.d}

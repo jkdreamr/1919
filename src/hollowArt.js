@@ -229,7 +229,7 @@ export class HollowArt{
     this.count=36
     const lights=new T.BufferGeometry()
     for(const name of ['position','color']) lights.setAttribute(name,new T.BufferAttribute(new Float32Array(this.count*3),3).setUsage(T.DynamicDrawUsage))
-    this.lights=new T.Points(lights,new T.PointsMaterial({map:this.tex.glow,size:4.6,vertexColors:true,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}))
+    this.lights=new T.Points(lights,new T.PointsMaterial({map:this.tex.glow,size:6.4,vertexColors:true,transparent:true,depthWrite:false,fog:false,blending:T.AdditiveBlending}))
     this.lights.renderOrder=-8
     this.hill.frustumCulled=this.lights.frustumCulled=false
     this.far=new T.Group()
@@ -411,7 +411,7 @@ export class HollowArt{
     this.walked=(this.walked??0)+(still?0:dt*this.gait)
     const many=13+Math.round(min(1,r.u*1.25)*18),head=.12+.88*r.u,length=.1+.3*r.u,reach=192
     for(let i=0;i<this.count;i++){
-      const s=head-i/many*length,az=-.62+s*.74+.004*sin(i*5.3)
+      const s=head-i/many*length,az=-.34+s*.58+.004*sin(i*5.3)
       // Along the crest at first, then down this side of it.
       const h=this.crest(az)*(1-.82*max(0,(s-.5)/.5)**1.25)-.012+.0016*sin(this.walked*5.6+i*2.1)
       position.setXYZ(i,sin(az)*reach+.5*sin(this.walked*2.8+i),Math.tan(h)*reach,-cos(az)*reach)

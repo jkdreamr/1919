@@ -539,8 +539,8 @@ const lanterns={
     // Four pairs, one lamp to each. They walk out from where they stand.
     for(const [i,a] of men.entries()){
       const way=searches[i>>1]
-      Object.assign(a,{staged:false,calm:true,aim:0,lantern:i%2===0,path:null,unit:'search'+(i>>1),wary:false,leg:0,home:null,pace:i>>1>1?2.5:1.7,
-        round:way.map(([x,d,yaw],k)=>({x:x+(i%2)*2.2,d:d-(i%2)*1.6,yaw,wait:1.6+(k%2)}))})
+      Object.assign(a,{staged:false,calm:true,aim:0,lantern:i%2===0,path:null,unit:'search'+(i>>1),wary:false,leg:0,home:null,pace:i>>1>1?2.1:1.7,
+        round:way.map(([x,d,yaw],k)=>({x:x+(i%2)*2.2,d:d-(i%2)*1.6,yaw,wait:2.6+(k%2)*1.4}))})
     }
     ops.section('bridge',[[91.6,-30.6,-1.57],[91.4,-33.6,-1.57],[89.8,-31.8,-1.9],[93,-32.4,-1.57]],{calm:true,guard:true})
       .forEach((a,i)=>Object.assign(a,{lantern:i===0,fixed:i<2}))

@@ -510,7 +510,7 @@ function ghost(ops,dt){
     }
     if(lee.path?.length) return
     still(ops,'lee',2.9,-87.6)
-    if(!play(ops,'ghost',dt,[[D('준서야. 샘에… 하얀 거 있어.','Jun-seo. There’s something white… at the spring.'),J('사람이겠죠.','It’ll be a person.'),
+    if(!play(ops,'ghost',dt,[[D('준서야. 샘에… 하얀 거 있어.','Jun-seo. There’s something white… at the spring.'),...facts.hat?[J('솥부터 벗으세요.','Take the pot off first.'),D('쓰고 있는 게 덜 무서워.','I’m less scared with it on.')]:[J('사람이겠죠.','It’ll be a person.')],
       D('머리를 풀었어. 물만 떠. 말도 없이.','Its hair is down. It just keeps drawing water.'),B('우리 엄만데요.','That’s my mother.'),D('…알고 있었어.','…I knew that.')]])) return
     facts.ghost=1
     ops.send(boy,[[0,-88.6],[-5.6,-91.2],[-7.2,-91.9]],3.4,{errand:true})
@@ -759,7 +759,9 @@ function porters(ops,dt){
     }
   }
   if(!facts.boughDone && mid.d>hollow.bough.d-2.6){
-    ops.chat('duck',[D('가지. 낮춰.','Branch. Get low.')])
+    // He finds it first, backwards, with a pot on his head.
+    if(facts.hat && ops.once('clang')) game.emit('bell',lee,.12)
+    ops.chat('duck',facts.hat?[D('…가지다. 낮춰.','…That was a branch. Get low.')]:[D('가지. 낮춰.','Branch. Get low.')])
     ops.aim(hollow.bough,'Low branch','Take her under the branch','Hold C to stay low')
     if(mid.d>hollow.bough.d-.2){
       facts.boughDone=1
