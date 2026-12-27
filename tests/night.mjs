@@ -5,6 +5,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {playNight} from '../tools/play/night.mjs'
 import {retraced} from '../tools/play/campaign.mjs'
+import * as T from 'three'
+import {build} from '../src/world.js'
+import {chapters} from '../src/story.js'
+import {Mission} from '../src/mission.js'
 
 const play=options=>{
   const heard=new Set(),track=[],label=JSON.stringify({...options,from:!!options.from})
@@ -51,5 +55,29 @@ only(deaf,{springHollow:1,egg:0,clock:0})
 const before=play({seed:4,from:readFileSync(new URL('./saves/night-before-spring-hollow.json',import.meta.url),'utf8')})
 only(before,{springHollow:0,chilSeong:0,egg:0,clock:0})
 assert.ok(!before.spoke('Potter') && !before.spoke('Bride'))
+
+// --- The village can be drawn at every step, and nothing in it is nowhere ---
+const nothing=new Proxy({},{get:()=>()=>({addColorStop(){}}),set:()=>true})
+globalThis.document={createElement:()=>({getContext:()=>nothing}),createElementNS:()=>({style:{},addEventListener(){}})}
+const {HollowArt}=await import('../src/hollowArt.js')
+const ground=build(4,null,chapters[7].ground),glow=(x,y,d,size)=>{
+  const sprite=new T.Sprite()
+  sprite.position.set(x,y,-d)
+  sprite.scale.setScalar(size)
+  return sprite
+}
+for(const save of kind.saves.filter((_,i)=>i%2)){
+  const game=new Mission(ground,7,()=>{},JSON.parse(save),[]),scene=new T.Scene(),actors=new Map()
+  const hollow=new HollowArt(scene,{glow},ground,{glow:new T.Texture()})
+  for(const a of game.people){
+    const obj=new T.Group(),[head,back]=[1.5,1].map(y=>{const part=new T.Object3D();part.position.y=y;obj.add(part);return part})
+    obj.position.set(a.x,0,-a.d)
+    obj.userData={head,back,palm:(side,y,out)=>back.localToWorld(out.set(side*.2,y,.3))}
+    actors.set(a,{obj})
+  }
+  for(let i=0;i<8;i++) game.update(1/30,{forward:0,right:0}),hollow.sync(game,1/30,false,actors)
+  scene.updateMatrixWorld(true)
+  scene.traverse(({matrixWorld:{elements},type})=>assert.ok(elements.every(Number.isFinite),JSON.parse(save).step+' draws a '+type+' nowhere'))
+}
 
 console.log('night ok',[kind,rude,deaf,before].map(run=>run.clock.toFixed(0)+' s').join(', '))

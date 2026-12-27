@@ -280,13 +280,13 @@ export class HollowArt{
     return best
   }
   // Things people hold are hung on the hands, heads and backs they really have.
-  rig(a){
+  body(a){
     const obj=a && this.actors?.get(a)?.obj
     return obj?.visible && obj.userData.palm && obj.userData.head?obj.userData:null
   }
-  between(rig,mesh,yaw,up=0){
-    rig.palm(-1,-.34,one)
-    rig.palm(1,-.34,two)
+  between(body,mesh,yaw,up=0){
+    body.palm(-1,-.34,one)
+    body.palm(1,-.34,two)
     mesh.position.copy(one).add(two).multiplyScalar(.5)
     mesh.position.y+=up
     mesh.rotation.set(0,PI-yaw,0,'YXZ')
@@ -325,14 +325,14 @@ export class HollowArt{
       this.stretcher.rotation.y=PI-door.yaw
       this.lash.visible=!!facts.lashed
     }
-    const holds=this.rig(her)
+    const holds=this.body(her)
     this.baby.visible=!!holds && !her.hidden && !!facts.woke
     if(this.baby.visible){
       // Across her, in the crook of one arm.
       this.between(holds,this.baby,her.yaw,.055)
       this.baby.rotation.set(-.12,PI/2-her.yaw,.1+.012*sin(t*1.3),'YXZ')
     }
-    const groom=ops.who('groom'),full=facts.porters>=.5 && !facts.dawn,his=this.rig(groom)
+    const groom=ops.who('groom'),full=facts.porters>=.5 && !facts.dawn,his=this.body(groom)
     this.clockBox.visible=facts.clock==='left' || !!his && !!facts.woke && !!facts.wedOut && !groom.hidden
     if(facts.clock==='left'){
       this.clockBox.position.set(5.05,.2,98.7)
@@ -358,7 +358,7 @@ export class HollowArt{
     this.heap.scale.set(1,.4+.3*dug,1)
     // He ran out of hands.
     const lee=ops.who('lee')
-    const under=this.rig(lee)
+    const under=this.body(lee)
     this.pot.visible=!!facts.hat && !!lee?.hp && !facts.dawn && !!under
     if(this.pot.visible){
       under.head.localToWorld(this.pot.position.set(0,.315,-.01))
@@ -366,7 +366,7 @@ export class HollowArt{
       this.pot.rotateX(PI+.08)
       this.pot.scale.setScalar(.6)
     }
-    const boy=ops.who('dol'),small=this.rig(boy)
+    const boy=ops.who('dol'),small=this.body(boy)
     this.egg.visible=!!facts.dawn && facts.cue?.egg>2 && !!small
     if(this.egg.visible) small.palm(1,-.36,this.egg.position)
     if(facts.chalk && !this.slate) this.slate=this.step()
@@ -504,7 +504,7 @@ export class HollowArt{
     // Buttoned in to the neck, nothing shows. Otherwise she has a look round.
     if(facts.henAt && !facts.dawn) draw(Object.assign(hen,facts.henAt,{y:0,heading:1.2,feed:.6,alert:.2,size:.92}))
     else if(boy?.hp && !boy.hidden && (facts.hen===1 || facts.hen===1.5 || facts.hen && facts.dawn)){
-      const chest=this.rig(boy)?.back.localToWorld(one.set(0,.06,.1))
+      const chest=this.body(boy)?.back.localToWorld(one.set(0,.06,.1))
       if(chest) draw(Object.assign(hen,{x:chest.x,d:-chest.z,y:chest.y-.14,heading:boy.yaw+.35,feed:0,alert:facts.cluck===1?1:.35,look:.5*sin(t*1.7),size:.68}))
     }
   }
