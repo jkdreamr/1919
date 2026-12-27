@@ -5013,7 +5013,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       root.updateMatrix()
       floor.copy(root.matrix).invert()
       const place=point=>point && point.applyMatrix4(floor).toArray()
-      direct(stage,act.name,time,{...act,phase,hip:blend(.84,seatedHip,sit),pace:pace??0,at:place(act.at),also:place(act.also)})
+      direct(stage,act.name,time,{...act,phase,size:height,hip:blend(.84,seatedHip,sit),pace:pace??0,at:place(act.at),also:place(act.also)})
       duck*=1-busy
     }
     root.userData.props=busy?stage.props:null

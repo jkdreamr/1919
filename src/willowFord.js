@@ -28,6 +28,8 @@ const parties={
 }
 const members=(ops,id)=>parties[id].who.map(name=>ops.who(name)).filter(a=>a?.hp && !a.hidden && !(a.lift<-1))
 const across=(ops,id)=>ops.facts.over?.[id]==='over'
+// Beside the first stake, with the rope along her left hand.
+const rope=point(-3.72,142.5)
 const riverside={
   mentor:[-3.5,134.3],namil:[4.2,134.3],deokjae:[8,134.4],mansu:[-8.2,134.3],scout:[12,134.4]
 }
@@ -60,7 +62,7 @@ const ford={
       const [x,d]=wait[i]
       ops.send(a,[[1.2*Math.sign(x),131],[x*.35,135.8],[x,d]],id==='yuns'?1.9:2.5)
     })
-    walk(ops,'okbun',[[1,131],[-1.8,136],[-3.9,141.4]],3.2)
+    walk(ops,'okbun',[[1,131],[-1.8,136],[rope.x,rope.d]],3.2)
     for(const name of ['mentor','deokjae']) if(ops.who(name)) ops.release(ops.who(name))
   },
   resume(ops){
@@ -102,10 +104,16 @@ const ford={
     }
     // Ok-bun has the near end of the rope. She holds it down there, not up here.
     const holder=ops.who('okbun')
-    if(holder?.hp && !facts.broken && !holder.path && holder.d>140 && holder.d<144){
-      holder.still??={x:-3.9,d:141.4,yaw:Math.PI-.3}
-      holder.pose='cling'
-      if(ops.tension) holder.duckUntil=game.clock+.4
+    if(holder?.hp && !facts.broken){
+      holder.brave=true
+      if(!holder.path && distance(holder,rope)>.6){
+        holder.pose=null
+        walk(ops,'okbun',[[rope.x,rope.d]],3.2)
+      }else if(!holder.path){
+        holder.still??={...rope,yaw:Math.PI}
+        holder.pose='cling'
+        if(ops.tension) holder.duckUntil=game.clock+.4
+      }
     }
     const waiting=order.filter(id=>over[id]==='waiting'),going=order.find(id=>over[id]==='going')
     const done=order.filter(id=>over[id]==='over').length
@@ -271,7 +279,7 @@ function start(ops,id){
   ops.save()
 }
 // The way over: into the shallows, along the rope, up the far side.
-const trail=[[-1.9,141.7],[-2.65,145],[-2.65,153.6],[-1.2,159]]
+const trail=[[-1.9,141.7],[-2.8,144.6],[-2.8,153.8],[-1.2,159]]
 const exposed=(ops,a)=>ops.enemies.filter(b=>!b.calm && distance(a,b)<44 && !(b.mind?.pressure>.5) && ops.field.visible(b,a,1.5,1.05)).length
 const landing=a=>camp[a.key]?.at??[0,167]
 // Down in the water to the chin, both hands on the rope, until it is safe to go on.
@@ -317,6 +325,8 @@ function wade(ops,id,dt){
       a.queued=0
       if(a.leg>=trail.length) continue
       const goal=point(...trail[a.leg])
+      // Short arms have to stay closer to it.
+      if(a.role==='child' && goal.x<-2.5) goal.x-=.12
       game.walk(a,goal,pace*(a.d>river.south && a.d<river.north?.52:1.25),dt)
       if(distance(a,goal)<.55 && ++a.leg===trail.length) ops.send(a,[landing(a)],3)
     }else if((a.queued=(a.queued??0)+dt)>.7){
@@ -557,8 +567,8 @@ const count={
         const own={granny:[Y('조말순. 적어.','Jo Mal-sun. Write it down.')],bereaved:[H('…순아도 적어 주세요.','…Write Sun-a down too.'),J('네.','I will.')],
           bonggu:[P('저 아까 했는데요.','You did me already.'),J('다시 하는 거야.','We’re doing it again.')]}[name]??[]
         ops.talk([J(nameKo+'. '+ko+'.',nameEn+'. '+en+'.'),...own])
-        // Whoever has nothing in his hands looks up.
-        if(!looked.a.pose && !looked.a.holding) looked.a.still={...looked.a.still,face:'player'}
+        // Whoever isn't busy with somebody else looks up.
+        if(!looked.a.pose) looked.a.still={...looked.a.still,face:'player'}
       }
       if(facts.counted.length>=3 && ops.once('far')) game.emit('shot',point(-14,96))
       return false
@@ -693,7 +703,7 @@ function overheard(ops){
 // He stands in the hatch with the floor on his back.
 function hold(ops){
   const him=ops.who('mentor')
-  Object.assign(him,{side:0,staged:true,duck:.72,yaw:Math.PI,x:-10.55,d:46.7,walk:0,aim:0,hidden:false,still:{x:-10.55,d:46.7,yaw:Math.PI}})
+  Object.assign(him,{side:0,staged:true,duck:.72,yaw:Math.PI,x:-10.55,d:46.55,walk:0,aim:0,hidden:false,pose:'prop',unarmed:true,still:{x:-10.55,d:46.55,yaw:Math.PI}})
 }
 // Where she has got to, away from the heat.
 const hiding=point(-12.6,52.7)
@@ -769,7 +779,7 @@ const roof={
         game.ammo.short=9
         // The way he came is gone. The boards on the other side have burnt through.
         ops.set('crawlEast','whole')
-        ops.set('crawlWest','broken')
+        ops.set('crawlWest','burnt')
         game.emit('blast',point(-9,49.8))
         ops.save()
       }
@@ -787,16 +797,16 @@ const roof={
   leave(ops){
     const him=ops.who('mentor'),{game}=ops
     game.unseenBy=null
-    Object.assign(him,{staged:false,hp:0,down:1,vital:false,still:null})
+    Object.assign(him,{staged:false,hp:0,down:1,vital:false,still:null,pose:null})
     game.emit('blast',point(-10.4,48))
     ops.set('hatchFall','whole')
     ops.talk([C('…아저씨.','…Mister.'),J('보지 마. 꽉 잡아.','Don’t look. Hold on tight.')],true)
   },
   skip(ops){
     Object.assign(ops.facts,{has:1,spoke:1})
-    Object.assign(ops.who('mentor'),{hp:0,down:1,vital:false})
+    Object.assign(ops.who('mentor'),{hp:0,down:1,vital:false,pose:null})
     ops.set('hatchFall','whole')
-    ops.set('crawlWest','broken')
+    ops.set('crawlWest','burnt')
     carry(ops,'child')
     ops.game.kind='short'
   }

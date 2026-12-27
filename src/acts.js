@@ -235,15 +235,15 @@ export const acts={
     s.props=[{kind:'desk',at:[0,0,.53]},{kind:'roster',at:[0,.215,.53]},{kind:'brush',hand:'right',lean:-.2}]
   }},
   // Works while walking. The load rides against the chest.
-  carry:{sling:1,play(s,t,{moving=0,pace=0}){
-    const sway=.012*moving*sin(pace),settle=.014*moving*cos(2*pace)
-    s.bow=-.1
-    s.crouch=.03
+  carry:{sling:1,play(s,t,{moving=0,pace=0,low=0}){
+    const sway=.012*moving*sin(pace),settle=.014*moving*cos(2*pace)-.16*low
+    s.bow=-.1+.3*low
+    s.crouch=.03+.2*low
     s.nod=.08
-    s.right=[-.16+sway,.98+settle,.32]
-    s.left=[.17+sway,1+settle,.31]
+    s.right=[-.2+sway,.965+settle,.29]
+    s.left=[.21+sway,.985+settle,.28]
     s.grip=[.3,.3]
-    s.props=[{kind:'sack',at:[sway,1.02+settle,.37]}]
+    s.props=[{kind:'sack',at:[sway,1.005+settle,.31]}]
   }},
   hammer:{still:1,sling:1,play(s,t){
     // Four blows, then a look along the board.
@@ -377,6 +377,18 @@ export const acts={
     s.left=[-.12+shake,hip+.24,.235]
     s.grip=[.6,.6]
   }},
+  // A roof beam across the shoulders, and nothing under it but him.
+  prop:{sling:1,play(s,t){
+    const shake=.004*sin(t*23)+.003*sin(t*31),give=.035*sometimes(t,6.5,1.5,.5)
+    s.bow=.72+give
+    s.crouch=.27+give
+    s.nod=-.62+.4*sometimes(t+2,6.5,1.7,.4)
+    s.look=.12*sin(t*.5)
+    s.right=[-.42,.99-give+shake,.2]
+    s.left=[.4,.99-give-shake,.2]
+    s.grip=[.8,.8]
+    s.props=[{kind:'beam',at:[0,1-give+shake,.15]}]
+  }},
   // Hanging on to something that is going faster than he is.
   tow:{sling:1,play(s,t,{moving=0,pace=0}){
     const jolt=.03*moving*sin(2*pace)
@@ -407,14 +419,17 @@ export const acts={
     s.grip=[.15,.3]
   }},
   // Along a rope that runs on his left, hand over hand, against the current.
-  cling:{sling:1,play(s,t,{moving=0,pace=0}){
+  // Under fire he goes down into the water and hangs from it.
+  cling:{sling:1,play(s,t,{moving=0,pace=0,low=0}){
     const step=.13*moving*sin(pace)
-    s.bow=.2
+    s.bow=.2+.3*low
     s.lean=.07
-    s.crouch=.04
+    s.crouch=.04+.3*low
     s.nod=.1
-    s.left=[.5,1.09,.3+step]
-    s.right=[.36,1.07,.3-step]
+    s.twist=.38
+    s.look=-.3
+    s.left=[.43,1.09,.3+step]
+    s.right=[.41,1.08,.1-step]
     s.grip=[.95,.95]
   }}
 }
@@ -446,5 +461,14 @@ const blank={bow:0,lean:0,twist:0,nod:0,look:0,crouch:0,kneel:0,trail:0,raise:0,
 export function direct(stage,name,time,context){
   Object.assign(stage,blank)
   acts[name].play(stage,time+(context.phase??0)*1.7,context)
+  // The figures above are a grown-up's. A child's chest is lower and his arms
+  // are shorter, but the bowl is the same bowl, so nothing gets narrower.
+  const {size=1,at}=context
+  if(size<.85 && !at && name!=='cling'){
+    const shrink=spot=>spot && [spot[0]*(.5+.5*size),spot[1]*size,spot[2]*(.3+.7*size)]
+    stage.right=shrink(stage.right)
+    stage.left=shrink(stage.left)
+    stage.props=stage.props?.map(prop=>prop.at?.[1]?{...prop,at:shrink(prop.at)}:prop)??null
+  }
   return stage
 }
