@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {bearing,distance,random} from '../src/field.js'
 import {Mission} from '../src/mission.js'
-import {chapters,courier,merchantNews,promise,raidMemory} from '../src/story.js'
+import {chapters,courier,merchantNews,promise} from '../src/story.js'
 import {build} from '../src/world.js'
 import recordings from '../src/voiceMap.json' with {type:'json'}
 
@@ -17,7 +17,7 @@ const run=(game,seconds,until=()=>false)=>{
 for(const line of [
   ...chapters.flatMap(c=>[...c.intro,...c.steps.flatMap(step=>step.lines)]),
   ...Object.values(courier).flatMap(({request,reply})=>[...request,...reply]),
-  ...Object.values(merchantNews),...Object.values(promise),raidMemory
+  ...Object.values(merchantNews),...Object.values(promise)
 ]){
   const [speaker,original,english]=line.split('|')
   assert.ok(speaker && original && english)

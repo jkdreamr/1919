@@ -28,7 +28,7 @@ import {OxCart} from './oxcart.js'
 // Families that leave a house together are in households.js, sentries in sentries.js, drawing in propArt.js.
 const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
-  'guide','still','eating','onCart','strain','partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
+  'guide','still','eating','onCart','strain','afraid','glad','dummy','staged','chasing','elder','name','partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
 const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
 
 export class Operations {
@@ -328,6 +328,8 @@ export class Operations {
   // True while operations own this fighter. False hands him to the rifle AI.
   drive(a,dt){
     if(a.side<0){
+      // A scene is moving him itself.
+      if(a.staged) return a.path?.length?this.stride(a,dt):true
       if(a.retreating) return this.depart(a,dt)
       if(a.calm) return sentry(this,a,dt)
       if(a.path?.length && !(a.target?.hp && !a.errand)) return this.march(a,dt)
