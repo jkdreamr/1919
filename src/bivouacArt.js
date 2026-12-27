@@ -92,7 +92,7 @@ function writer(c,w,h,t,shown){
   c.fillRect(w*.7,h*.7,w*.03,h*.16)
 }
 
-const up=new T.Vector3(0,1,0),from=new T.Vector3(),to=new T.Vector3()
+const up=new T.Vector3(0,1,0),from=new T.Vector3(),to=new T.Vector3(),end=new T.Vector3()
 export class OxCamp extends SetArt {
   constructor(scene,tex,field){
     super(scene,tex,sets)
@@ -125,7 +125,9 @@ export class OxCamp extends SetArt {
     this.bell.add(this.straw)
     this.bell.position.set(0,.86,1.02)
     this.ox.root.add(this.bell)
-    this.halter=new T.Mesh(new T.CylinderGeometry(.013,.013,1,6),new T.MeshLambertMaterial({color:0xb39a68}))
+    this.halter=new T.Group()
+    const strand=new T.CylinderGeometry(.013,.013,1,6),hemp=new T.MeshLambertMaterial({color:0xb39a68})
+    for(let i=0;i<8;i++) this.halter.add(new T.Mesh(strand,hemp))
     scene.add(this.halter)
     this.lodge()
     this.prints()
@@ -209,6 +211,28 @@ export class OxCamp extends SetArt {
       post.position.set(x+px,floor+py/2,-d+pz)
       this.scene.add(post)
     }
+    // The line from the ridge to the corner post, for whoever leans on it.
+    from.set(rubs.x,floor+1.3,-rubs.d)
+    to.set(x-l,floor+h,-d).sub(from)
+    const long=to.length(),line=new T.Mesh(new T.CylinderGeometry(.012,.012,long,5),new T.MeshLambertMaterial({color:0xa38f68}))
+    line.position.copy(from).addScaledVector(to,.5)
+    line.quaternion.setFromUnitVectors(up,to.normalize())
+    this.scene.add(line)
+  }
+  // A rope between two places, hanging in the middle by as much as it has to spare.
+  hang(sag){
+    const {children}=this.halter,n=children.length
+    this.halter.visible=true
+    const at=(t,v)=>v.lerpVectors(from,to,t).setY(from.y+(to.y-from.y)*t-4*sag*t*(1-t))
+    for(const [i,part] of children.entries()){
+      at(i/n,part.position)
+      at((i+1)/n,end)
+      end.sub(part.position)
+      const long=end.length()
+      part.position.addScaledVector(end,.5)
+      part.scale.y=long*1.06
+      part.quaternion.setFromUnitVectors(up,end.divideScalar(long||1))
+    }
   }
   walk({root,head,legs,tail},{x,d,yaw,rolled=0,speed=0,nod=.1,look=0,ears=0,itch=0},t){
     const back=.2,at=point(x-back*Math.sin(yaw),d-back*Math.cos(yaw)),k=clamp(speed/1.4,0,1.7),stride=rolled*(speed>2.6?1.5:2.2)
@@ -244,16 +268,16 @@ export class OxCamp extends SetArt {
       this.walk(this.ox,state,t)
       this.straw.visible=!!state.stuffed
       this.bell.rotation.z=state.stuffed?0:.35*Math.sin((state.rolled??0)*4.4)*Math.min(1,(state.speed??0))
-      if(state.snag || state.held && !f.loose){
-        if(state.snag) from.set(6.9,this.field.ground({x:6.9,d:110.9})+1.75,-110.9)
-        else from.set(-10.5,this.field.ground({x:-10.5,d:113.2})+1,-113.2)
-        this.ox.head.getWorldPosition(to)
-        this.halter.visible=true
-        this.halter.position.copy(from).add(to).multiplyScalar(.5)
-        const run=to.sub(from),long=run.length()
-        this.halter.scale.y=long
-        this.halter.quaternion.setFromUnitVectors(up,run.divideScalar(long||1))
-      }
+      // Tied to the post, caught on a tent, or in Dong-wook's hand.
+      const lee=game.ops?.who('lee'),led=f.loose && !state.snag && ['lines','lead','wake'].includes(game.objective?.event) && lee && distance(lee,state)<2.4
+      this.ox.head.getWorldPosition(to)
+      to.y-=.12
+      if(state.snag) from.set(6.9,this.field.ground({x:6.9,d:110.9})+1.75,-110.9)
+      else if(led){
+        const side=Math.sign((state.x-lee.x)*Math.cos(lee.yaw)-(state.d-lee.d)*Math.sin(lee.yaw))||1
+        from.set(lee.x+.27*side*Math.cos(lee.yaw)+.12*Math.sin(lee.yaw),this.field.ground(lee)+.86-.3*(lee.duck||0),-lee.d+.27*side*Math.sin(lee.yaw)-.12*Math.cos(lee.yaw))
+      }else from.set(-10.5,this.field.ground({x:-10.5,d:113.2})+1,-113.2)
+      if(led || state.snag || state.held && !f.loose) this.hang(state.snag?.03:led?.34:.22)
     }
     for(const [i,cow] of this.others.entries()) if(distance(p,cows[i])<30) this.walk(cow,{...cows[i],nod:.15+.5*Math.max(0,Math.sin(t*.13+i*2)),look:.3*Math.sin(t*.2+i)},t+i*3)
     if(distance(p,tents.find(q=>q.id==='captain'))<24 && t-this.wall.at>.09){
