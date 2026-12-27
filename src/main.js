@@ -769,7 +769,8 @@ function showBearers(){
     const pos=markerPosition.set(bearer.x,game.field.ground(bearer)+(lying?.85:2.02),-bearer.d).project(view.camera)
     marker.className=lying?'hurt':bearer===looked?'who':''
     marker.dataset.name=lying||bearer===looked?nameOf(game,bearer).en:''
-    marker.hidden=!!bearer.shelter || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95
+    // The gold marker has said his name already.
+    marker.hidden=!!bearer.shelter || !!marker.dataset.name && !$('mark').hidden && $('mark').dataset.label?.startsWith(marker.dataset.name) || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95
     if(marker.hidden) continue
     marker.style.left=(50+pos.x*50)+'%'
     // Below the line of help, wherever his head is.
