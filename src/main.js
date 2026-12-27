@@ -4,7 +4,7 @@ import './style.css'
 import {View} from './view.js'
 import {speechPose} from './acting.js'
 import {Vector3} from 'three'
-import {Mission,fencePost} from './mission.js'
+import {Mission} from './mission.js'
 import {Mountains} from './withdrawal.js'
 import {canSee} from './attention.js'
 import {Raid,raid} from './raid.js'
@@ -790,7 +790,7 @@ function showBearers(){
   return 'Optional · Hold left mouse beside marked marchers to send them back · '+guided+'/3'
 }
 const storyLabels=[
-  ['Breakfast','Eun-ji','Loose rail','Fields','Chalk stall','Min-jae','Village gate'],
+  {meal:'Breakfast',walk:'Eun-ji',fields:'Fields',patrol:'Chalk stall',papers:'Min-jae',gate:'Village gate'},
   ['Min-jae','Front of the march','Printer','Daughter in blue','Min-jae'],
   ['Printer','Schoolmaster','Min-jae’s cell','Cell door','Pistol','','Packet','','','Trees'],
   ['Market','Shopkeeper','Home','Table','Red pouch','Burial site'],
@@ -817,7 +817,6 @@ function storyHint(step){
   }
   if(index===0){
     if(step.event==='walk') return 'Follow Eun-ji outside and face her to start the race'
-    if(step.event==='fence') return 'Face the loose rail beside Father and hold E'
     if(step.approach && distance(p,tags.sister)>=5.5) return 'Wait for Eun-ji to catch up'
     if(step.event==='patrol') return 'Walk to the red awning · Face the seller and press E'
     if(step.event==='papers') return 'Min-jae has news from Seoul · Press E at the blue awning'
@@ -843,13 +842,14 @@ function hud(dt){
   const lookout=patrol?.find(a=>game.field.visible(p,a,p.y,1.3))||patrol?.[0]
   const post=game.roadHold!=null && game.round===2?game.chapter.steps[3]:null
   const tactical=lookout||game.runner||game.bonus||game.firingPosition||post
-  const objective=step.event==='fence'?fencePost:step.event==='chant'?game.tags.friend:step
+  const objective=step.event==='chant'?game.tags.friend:step
   const target=game.front?game.escapePoint||game.marker:game.escortBehind?companion:step.waves?tactical||game.target:objective
   const waiting=!game.canInteract
   const guidedStep=!game.front && !game.mountain && !step.waves && !waiting
   let label=game.front===raid?game.guideLabel:''
   if(guidedStep){
-    label=game.refuge?'Lanterns':storyLabels[game.index]?.[game.stage]
+    const labels=storyLabels[game.index]
+    label=game.refuge?'Lanterns':labels?.[game.stage]??labels?.[step.event]
     if(game.escortBehind) label=game.refuge?'Injured man':'Daughter'
   }
   let task=waiting?'':step.title
@@ -1089,7 +1089,7 @@ function hud(dt){
   if(game.orderUntil>game.clock) heading+='   ·   '+game.orderStatus
   hudText('heading',game.mountain && game.stage===9?'':heading)
   const actions={meal:game.index===0?'Eat breakfast':'Look at the bowls',walk:'Race Eun-ji',
-    fence:'Tie the fence',aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
+aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'Take the declaration',patrol:'Take the chalk',
     chant:'March with Min-jae',crackdown:'Chant for independence',gate:'Leave the village',arrest:'Ask Min-jae for help',pouch:'Pick up the pouch',bury:'Bury their belongings',rest:'Share supper'}
   const prompt=actions[step.event]||step.title
   let action=game.near&&!waiting&&!step.approach?(game.holdDuration?'Hold E':'E')+'  ·  '+prompt:''

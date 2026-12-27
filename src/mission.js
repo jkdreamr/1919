@@ -21,7 +21,6 @@ const patrolSize=3
 const unhurried=new Set(['aid','escort','answer','report','rest','dispatch','defend','aftermath'])
 const guardFall=point(-1.03,22)
 const fenceFinish=point(-1.53,16)
-export const fencePost=point(-3.3,15.5)
 // Flag bearers closest to the gap in the procession, in walking order.
 const signalRows=[7,14,21]
 const runnerRoute=[point(5.9,32),point(8.6,42.5)]
@@ -217,7 +216,6 @@ export class Mission extends Chapter {
   get marching(){ return this.index===1 && this.panic===undefined && (this.at('crackdown')||this.complete&&this.at('chant')) }
   get holdDuration(){
     if(this.objective?.event==='answer') return 1.55
-    if(this.objective?.event==='fence') return 1.15
     if(this.objective?.event==='aid') return .95
     return 0
   }
@@ -277,8 +275,6 @@ export class Mission extends Chapter {
       if(target.event==='meal') return !p.jump && !p.slide && distance(p,target)<1.85 &&
         facing(target) && this.field.visible(p,target,p.y,.5) && canSee(this,p,t.mother)
       if(target.event==='walk') return t.sister.d>3.55 && talkingTo(t.sister)
-      if(target.event==='fence') return !p.jump && !p.slide && distance(p,fencePost)<1.85 &&
-        facing(fencePost) && canSee(this,p,t.father) && this.field.visible(p,fencePost,p.y,1)
       if(target.event==='patrol') return withinReach(this,t.shop)
       if(target.event==='papers') return withinReach(this,t.friend)
       if(target.approach || target.event==='gate') return distance(p,t.sister)<5.5 && canSee(this,p,t.sister)
@@ -871,10 +867,6 @@ export class Mission extends Chapter {
       this.queue.splice(1)
       return this.challenged?[step.lines[1]]:step.lines.slice(0,2)
     }
-    if(step.event==='fence'){
-      this.queue.splice(1)
-      return step.lines.slice(1)
-    }
     if(!this.queue.length) return step.lines
     const current=this.queue[0]
     // If Jun-seo runs ahead, the returning scout interrupts the camp
@@ -920,7 +912,7 @@ export class Mission extends Chapter {
     // The half-second handoff finishes before the walk to the gate.
     if(!['arrest','papers'].includes(step.event)) this.event(step.event,false)
     const lines=this.linesForStep(step)
-    this.say(this.chalkPending?lines.slice(0,-1):lines)
+    this.say(this.chalkPending?lines.slice(0,2):lines)
     if(step.event==='arrest' && this.queue[0]===step.lines[1]) this.event('arrest',false)
     this.wait=Math.max(this.wait,.5)
   }
@@ -968,7 +960,6 @@ export class Mission extends Chapter {
         break
       case 'fence':
         this.race=false
-        play('wood')
         break
       case 'patrol':
         if(restore) move(t.guard,-1.2,30)
@@ -1410,7 +1401,7 @@ export class Mission extends Chapter {
         if(this.lesson.finished) this.lesson=null
       }else if(this.lesson.finished||this.pursuit){
         this.lesson=null
-        if(!this.pursuit) this.say(this.objective.lines.slice(-1))
+        if(!this.pursuit) this.say(this.ops?.plan.lines?.lesson?.(this.ops,this.objective)??this.objective.lines.slice(2))
         this.tags.guard.dest=point(-1.2,30)
         this.emit('wood')
       }
@@ -1519,15 +1510,7 @@ export class Mission extends Chapter {
       }
       this.knockTime=answering?0:(time+dt)%4.8
     }
-    if(this.objective.event==='fence' && !this.complete && !this.fatherCalled &&
-        distance(this.p,fencePost)<5 && canSee(this,this.p,this.tags.father)){
-      this.fatherCalled=true
-      this.walkAndTalk=true
-      this.queue.splice(1)
-      this.say(this.objective.lines.slice(0,1))
-    }
     if(this.holdDuration && this.canInteract && this.near && input.interact){
-      if(this.objective.event==='fence' && !this.hold) this.emit('wood',fencePost)
       this.hold+=dt
       if(this.hold>=this.holdDuration) this.finish()
     }else this.hold=0

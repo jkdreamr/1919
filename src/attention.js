@@ -275,7 +275,7 @@ export function onDuty(game,a,dt){
   const officer=a.role==='enemy' && !a.side && game.panic===undefined
   const runner=game.front?.prop==='dispatch' && a.signalAt!=null
   const waitingFamily=game.front?.prop==='assist' && !game.signaled && game.family[1]===a
-  if(a.seated || a.down || !lookout && !officer && !runner && !waitingFamily) return
+  if(a.seated || a.down || a.guided || !lookout && !officer && !runner && !waitingFamily) return
   const range=distance(a,p)
   const watching=range<(lookout?19:3.6) && canSee(game,a,p) &&
     (range<2.8 || Math.cos(bearing(a,p)-a.yaw)>0 || a.pursuing || a===game.speaker)
