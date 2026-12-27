@@ -671,6 +671,8 @@ const bait={
     if(facts.woke) strike(ops,dt)
     if(facts.woke && ahead.some(id=>ops.who(id)?.hp && ops.who(id).hidden)) seat(ops,40)
     if(!facts.lantern){
+      // Nobody picks out a face behind a hedge from the far end of the field.
+      if(distance(p,lee)<5) for(const a of ops.enemies) if(distance(a,p)>14) Object.assign(a,{notice:0,target:null,calm:true})
       ops.aim(lee,'Dong-wook','Draw them off the bridge','')
       if(!game.queue.length || ops.said('take')) if(ops.offer('lamp',lee,'Take the lantern',{reach:2.6})){
         if(facts.jar===1){

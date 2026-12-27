@@ -51,16 +51,18 @@ export function planting(index,year){
   // Barley is drilled, two lines to a bed. The beds are where districts.js and
   // the farmyard (field.drills) put them.
   function rows(put,field,cellX,cellD,quality,bare,radius){
-    const px=cellX*8+4,pd=cellD*8+4,step=[.62,.46,.36][quality]
+    const px=cellX*8+4,pd=cellD*8+4,step=[.5,.32,.23][quality]
     const line=(x,d0,d1,key,lift)=>{
       if(Math.abs(x-px)>radius+6) return
       const from=Math.max(d0,Math.floor((pd-radius-6)/step)*step),to=Math.min(d1,pd+radius+6)
       for(let n=Math.ceil(from/step);n*step<to;n++){
         const rng=random(Math.imul(n,83492791)^Math.imul(key,2654435))
         const u=x+rng()*.1-.05,d=n*step+rng()*.16-.08,size=.72+rng()*.55,turn=rng()*6.28,light=.62+rng()*.5,thin=rng()
-        if((u-px)**2+(d-pd)**2>(radius+6)**2 || thin<.07 || bare(u,d,.1) || !field.open(u,d,.05)) continue
+        // Farther off, every other plant stands for two.
+        const range=(u-px)**2+(d-pd)**2,far=range>15**2
+        if(range>(radius+6)**2 || far && n&1 || thin<.05 || bare(u,d,.1) || !field.open(u,d,.05)) continue
         // A tall crop stands closer than a young one.
-        put('grass',u,d,lift,turn,(standing[0]<.5?.42:.8)*size,standing[0]*size*1.25,standing[1],light)
+        put('grass',u,d,lift,turn,(standing[0]<.5?.5:.8)*size*(far?1.6:1),standing[0]*size*1.25,standing[1],light)
       }
     }
     for(const [i,[x,from,to,lift]] of (field.drills??[]).entries()) line(x,from,to,i+7,lift)

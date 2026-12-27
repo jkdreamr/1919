@@ -773,7 +773,7 @@ export function countryside(field,art,index,skip){
         box(x+row*1.85,.13,d,1.53,.26,19,crop)
       }
       if(!ruined){
-        for(let k=0;k<3;k++) art?.shape('cone',x+7-k*2.1,1.29,d+8,2.1,2.6,2.1,0xb38a49)
+        for(let k=0;k<3;k++) art?.shape('rick',x+7-k*2.45,1.12+k%2*.12,d+8+(k%2)*.5,2.05,2.3+k%2*.25,2.05,[0xd8c08a,0xc9ae78,0xe0cb9a][k],k*2.1)
       }
       for(let k=-4;k<=4;k++) pole(x+s*10,.54,d+k*2.4,.13,1.12,.13,beam)
       timber(x+s*10,.64,d,.14,.09,19.6,beam)
