@@ -1,6 +1,6 @@
 import {farewellSide,kneelBeside} from './coat.js'
 import {Battle} from './battle.js'
-import {Company,followSpot} from './company.js'
+import {Company,faced,followSpot} from './company.js'
 import {neighborhood,storyRoutines} from './residents.js'
 import {canSee,reachedPoint,routePastPlayer,withinReach} from './attention.js'
 import {patrol} from './patrol.js'
@@ -1224,8 +1224,8 @@ export class Mission extends Chapter {
           }else friend.dest=null
         }else{
           this.pickupSpot=null
-          friend.dest=followSpot(this,friend,-1.15,-.95)
-          friend.speed=clamp(distance(friend,friend.dest)*2,2.4,6)
+          friend.dest=faced(this.p,friend)?null:followSpot(this,friend,-1.15,-.95)
+          if(friend.dest) friend.speed=clamp(distance(friend,friend.dest)*2,2.4,6)
         }
       }else if(this.objective.event==='gate' && this.complete && !t.friend.routineCenter){
         t.friend.routineCenter=point(t.friend.x,t.friend.d)
@@ -1246,8 +1246,8 @@ export class Mission extends Chapter {
       }else if(this.follow){
         const s=t.sister
         s.wave=Math.max(0,s.wave-dt)
-        s.dest=this.at('fence') && this.raceResult?fenceFinish:followSpot(this,s,1.32,2.1)
-        s.speed=clamp(distance(s,s.dest)*2,2.8,6)
+        s.dest=this.at('fence') && this.raceResult?fenceFinish:faced(this.p,s)?null:followSpot(this,s,1.32,2.1)
+        if(s.dest) s.speed=clamp(distance(s,s.dest)*2,2.8,6)
       }
     }
     if(this.complete && this.objective.event==='rest'){
