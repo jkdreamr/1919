@@ -22,9 +22,9 @@ export function idle(part,{seed=1,carry={raid:{manSu:'home',deokJae:'home',namIl
     const {p,ops}=g
     // Danger, a held key, a load, a seat on a moving cart, a pot about to boil over: all of that is something.
     // A press counts for as long as the hands are seen doing it.
-    if(ops && !ops.counted){
+    if(ops && !ops.idled){
       const {press}=ops
-      ops.counted=true
+      ops.idled=true
       ops.press=function(){
         const did=press.call(this)
         if(did && !this.game.action.why) done=now+.8
