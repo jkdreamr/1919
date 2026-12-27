@@ -526,11 +526,25 @@ export class View {
     this.fxRandom=random(814+index)
     this.effects=[]
     this.fragments=[]
-    this.shards=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial(),220)
-    this.shards.count=0
-    this.shards.setColorAt(0,new T.Color())
-    this.shards.frustumCulled=false
-    this.scene.add(this.shards)
+    // Earth and splinters take the light of the place. Only sparks give any.
+    const chip=(shape,material)=>{
+      const mesh=new T.InstancedMesh(shape,material,220)
+      mesh.count=0
+      mesh.setColorAt(0,new T.Color())
+      mesh.frustumCulled=false
+      this.scene.add(mesh)
+      return mesh
+    }
+    const lump=new T.IcosahedronGeometry(1)
+    // No clod has a straight edge or two equal sides.
+    for(let at=lump.attributes.position,i=0;i<at.count;i++){
+      const x=at.getX(i),y=at.getY(i),z=at.getZ(i)
+      const k=.72+.5*Math.abs(Math.sin(x*5.1+y*8.3+z*3.7))
+      at.setXYZ(i,x*k,y*k,z*k*.7)
+    }
+    lump.computeVertexNormals()
+    this.shards=chip(lump,new T.MeshLambertMaterial({flatShading:true}))
+    this.embers=chip(new T.OctahedronGeometry(1),new T.MeshBasicMaterial())
     this.scars=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshLambertMaterial({
       map:this.tex.splinter,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
     }),96)
@@ -586,7 +600,7 @@ export class View {
     }
     this.actors.clear()
     this.volleys.length=this.effects.length=this.fragments.length=this.marks.length=0
-    this.shards.count=this.pools.count=this.drops.count=0
+    this.shards.count=this.embers.count=this.pools.count=this.drops.count=0
     this.scars.count=this.nextScar=0
     this.air.clear()
     this.burstLight.intensity=this.shake=this.smokeTime=0
@@ -727,6 +741,7 @@ export class View {
     }
   }
   updateFragments(dt){
+    this.shards.count=this.embers.count=0
     const pose=this.fragmentPose
     let count=0
     for(const f of this.fragments){
@@ -750,18 +765,19 @@ export class View {
         pose.rotation.set(f.age*6,f.angle,f.angle+f.age*9)
       }
       pose.updateMatrix()
-      this.shards.setMatrixAt(count,pose.matrix)
+      const mesh=f.glow || f.glass?this.embers:this.shards,at=mesh.count++
+      mesh.setMatrixAt(at,pose.matrix)
       // A tumbling sliver briefly catches the sky along its flat face.
       if(f.glass){
         const glint=Math.cos(f.angle+f.age*17)**8
-        this.shards.setColorAt(count,this.markColor.copy(f.color).multiplyScalar(.37+1.6*glint))
-      }else this.shards.setColorAt(count,f.color)
+        mesh.setColorAt(at,this.markColor.copy(f.color).multiplyScalar(.12+1.6*glint))
+      }else mesh.setColorAt(at,f.color)
       this.fragments[count++]=f
     }
-    this.fragments.length=this.shards.count=count
-    if(count){
-      this.shards.instanceMatrix.needsUpdate=true
-      this.shards.instanceColor.needsUpdate=true
+    this.fragments.length=count
+    for(const mesh of [this.shards,this.embers]) if(mesh.count){
+      mesh.instanceMatrix.needsUpdate=true
+      mesh.instanceColor.needsUpdate=true
     }
   }
   effect(name,a,b){

@@ -139,13 +139,12 @@ function chapterMenu(){
     nav(entries)+back(),'panel chapters')
 }
 function frontMenu(){
-  const scenes=['camp','dispatch','lantern','rear','relay']
   const types=['Rally','Dispatch','Escort','Retreat','Sprint']
   const entries=fronts.map((front,i)=>{
     const best=read('front'+i)
     const fast=read('fast'+i)||0
     const record=best?'Best '+formatTime(best):'Play'
-    return btn('<img alt="" src="/scenes/'+scenes[i]+'.webp">'+
+    return btn('<img alt="" src="/scenes/front'+i+'.webp">'+
       '<small>'+types[i]+'</small><span>'+front.name+'</span><p>'+front.brief+'</p>'+
       '<strong>'+record+' &nbsp; ›</strong>'+(best?'<em>'+fast+' / '+front.steps.length+' fast stages</em>':''),'deploy'+i)
   })
