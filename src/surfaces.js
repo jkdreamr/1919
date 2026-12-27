@@ -177,15 +177,18 @@ export function timberMaterial({quality,index,tex,wetness,rain,charred,moving=fa
     `,
     surface:`
       vec3 place=worldAt();
+      // The number of a timber arrives with rounding noise, and a hash would
+      // turn that into grit all over the wood.
+      float own=floor(beam.y*997.+.5)/997.;
       float inside=${indoors(index)};
       float near=length(vViewPosition);
       // Stains run on from board to board, unless the whole thing drives off.
-      vec3 cloud=texture2D(weathering,${moving?'grainAt.xy*.31+beam.y*7.':'vec2(place.x+place.z,place.y*.6)*.31+beam.y'}).rgb;
+      vec3 cloud=texture2D(weathering,${moving?'grainAt.xy*.31+own*7.':'vec2(place.x+place.z,place.y*.6)*.31+own'}).rgb;
       // Anything wider than a hand and a half was made up from boards.
       float wide=grainAt.z*2.;
       float boards=wide>.36&&beam.x<.5?floor(wide/.23+.5):1.;
       float lane=(grainAt.x/wide+.5)*boards,board=min(floor(lane),boards-1.);
-      float seed=beam.y*17.+board*3.7;
+      float seed=own*17.+board*3.7;
       float joint=boards>1.?(.5-abs(fract(lane)-.5))*wide/boards:1.;
       vec2 at=grainAt.xy*vec2(2.1,1.05)+hash2(seed);
       vec3 sound=texture2D(pine,at).rgb*1.9;
@@ -221,11 +224,11 @@ export function timberMaterial({quality,index,tex,wetness,rain,charred,moving=fa
       #endif
       if(beam.x>.5){
         // Sawn end: growth rings about an off-centre heart, opened by drying.
-        vec2 heart=grainAt.xy-(hash2(beam.y*9.)-.5)*grainAt.zw*1.1;
-        float turn=atan(heart.y,heart.x),r=length(heart)*(1.+.05*sin(turn*3.+beam.y*20.))+.006*cloud.r;
+        vec2 heart=grainAt.xy-(hash2(own*9.)-.5)*grainAt.zw*1.1;
+        float turn=atan(heart.y,heart.x),r=length(heart)*(1.+.05*sin(turn*3.+own*20.))+.006*cloud.r;
         float rings=.5+.5*sin(r*1100.);
         rings=mix(rings,.5,smoothstep(.3,1.4,fwidth(r*1100.)/3.14));
-        float check=abs(sin(turn*1.5+beam.y*40.+.35*sin(r*26.)))*r;
+        float check=abs(sin(turn*1.5+own*40.+.35*sin(r*26.)))*r;
         float gap=(1.-smoothstep(.0008,.0034+fwidth(check),check))*smoothstep(.006,.03,r);
         wood=stain*(.52+.36*rings)*(.7+.5*cloud.b)*(1.-.8*gap);
         rough=.93;slope*=.25;cavity*=1.-.5*gap;
@@ -631,6 +634,19 @@ export function barkMaterial({quality,index,tex,wetness,evening},map,pine){
 }
 
 // Sun on a leaf, from either side. Needs wetness, and thin set per pixel.
+// A far leaf is smaller than a pixel. Cut the card where its picture ends up
+// close, and farther off drop the right share of its pixels, another share in
+// every jittered frame, so that the average is as thin as the real crown.
+export const softCut=(at,size)=>`
+      {
+        vec2 texel=fwidth(${at})*${size};
+        float far=smoothstep(.6,2.4,log2(max(max(texel.x,texel.y),1.)));
+        float noise=fract(52.982919*fract(dot(gl_FragCoord.xy+fract(${at}*911.)*61.,vec2(.06711056,.00583715))));
+        float kept=mix(clamp((diffuseColor.a-.34)/max(fwidth(diffuseColor.a),.002)+.5,0.,1.),diffuseColor.a,far);
+        if(kept<.03+.94*noise) discard;
+        diffuseColor.a=1.;
+      }
+`
 export const leafLight=`
       float thin;
       void RE_Direct_Leaf(const in IncidentLight directLight,const in vec3 geometryPosition,const in vec3 geometryNormal,const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in LambertMaterial material,inout ReflectedLight reflectedLight){
@@ -688,13 +704,9 @@ export function foliageMaterial({quality,map,later,wind,spring,wetness,key}){
           if(open.a>leaf.a*.6){leaf=open;way=texture2D(laterTurned,vMapUv).rgb;}
         }
       #endif
-      // Small mips average leaves with air. The cut follows them up, so that a
-      // far crown lets as much sky through as a near one.
-      vec2 step1=fwidth(vMapUv)*1536.;
-      leaf.a*=1.-.07*min(3.,max(0.,log2(max(step1.x,step1.y))));
       diffuseColor*=leaf;
       thin=way.b;
-    `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+    `).replace('#include <alphatest_fragment>',quality?softCut('vMapUv','1536.'):'#include <alphatest_fragment>').replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
       #if RICH
       {
         // vNormal is already bent to the crown. Lean it by each leaf's own tilt.

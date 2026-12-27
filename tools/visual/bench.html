@@ -13,7 +13,7 @@ const quality=+(q.get('q')??3)
 const options={quality:Math.min(2,quality),ultra:quality===3,scale:1,fov:65,still:false,reduced:false}
 const view=new View(document.getElementById('c'),options)
 const T0=performance.now()
-const settle=async()=>{let n=0;for(let i=0;i<400;i++){await new Promise(r=>setTimeout(r,60));const wait=Object.values(view.tex).filter(t=>t?.isTexture&&(!t.image||t.image.complete===false)).length;if(!wait&&++n>4&&view.art.skyReady) return}}
+const settle=async()=>{let n=0;for(let i=0;i<400;i++){await new Promise(r=>setTimeout(r,60));const wait=Object.values(view.tex).filter(t=>t?.isTexture&&(!t.image||t.image.complete===false||t.userData.waiting)).length;if(!wait&&++n>4&&view.art.skyReady) return}}
 window.bench={view,async load(index){
   await document.fonts.load('42px "Noto Serif KR"','立')
   const field=view.load(index,q.get('b')||(index==5?'mountains':false))
@@ -23,7 +23,7 @@ window.bench={view,async load(index){
   if(q.get('noenv')==null&&options.quality) view.scene.environment=reflectionMap(view.art)
   return performance.now()-T0
 },
-frame(x,d,yaw=0,pitch=0,{y,fov=65,clock=20,night=0,evening=false,passes=4,season,ox}={}){
+frame(x,d,yaw=0,pitch=0,{y,fov=65,clock=20,night=0,evening=false,passes=6,season,ox}={}){
   const f=this.field,c=view.camera,p={x,d,yaw,pitch,y:y??1.62,hp:100,pace:0,speed:0,aim:0,crouch:0}
   const game={p,field:f,clock,people:[],locals:[],index:this.index,stage:0,mountain:this.index==5,ops:{facts:{}},tags:{},past:()=>false,crowd:[],cast:[],...season}
   c.fov=fov;c.updateProjectionMatrix()

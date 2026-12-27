@@ -95,7 +95,7 @@ const tube=(points,r,color,sides=7,taper=1)=>{
 // Red-gold over the ribs, darker on neck and hump, pale where the skin is thin,
 // and dried yard mud up the hocks and on the haunches he lies on.
 function coat(x,y,z){
-  tint.setRGB(.36,.165,.052)
+  tint.setRGB(.3,.142,.05)
   tint.lerp(other.setRGB(.2,.08,.026),.75*smooth(.35,.9,z)*smooth(.85,1.25,y)+.35*smooth(1.2,1.34,y))
   tint.lerp(other.setRGB(.5,.31,.15),.8*(1-smooth(.62,.86,y))+.35*smooth(-.95,-1.08,z))
   const rough=grain(x,y,z)
@@ -129,15 +129,15 @@ export function hideMaterial(quality,tex={}){
     surface:`
       float bald=step(50.,furAt.x);
       vec2 lay=vec2(furAt.x+.014*sin(furAt.y*13.)+.02*sin(furAt.y*4.1+furAt.x*6.),furAt.y);
-      vec3 clump=texture2D(weathering,lay*vec2(3.1,.55)).rgb,hair=texture2D(weathering,lay*vec2(13.,1.25)+.3).rgb;
+      vec3 clump=texture2D(weathering,lay*vec2(5.3,1.7)).rgb,hair=texture2D(weathering,lay*vec2(31.,3.7)+.3).rgb;
       vec3 broad=texture2D(weathering,furAt*.7).rgb;
       float near=length(vViewPosition),close=1.-smoothstep(1.2,6.,near);
       float edge=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
-      vec3 fur=vColor*(.74+.5*broad.b)*(.66+.68*clump.g)*mix(1.,.55+.9*hair.g,.35+.65*close);
+      vec3 fur=vColor*(.7+.36*broad.b)*(.86+.28*clump.g)*mix(1.,.72+.56*hair.g,.3+.7*close);
       // Seen edge on, the tips of the hairs stand clear of the skin and glow.
       fur*=1.+.7*edge*edge*edge;
       diffuseColor.rgb=mix(fur,vColor*(.8+.4*hair.b),bald);
-      slope=mix(vec2((clump.r-.5)*.7+(hair.r-.5)*(.4+.9*close),(clump.b-.5)*.35),vec2(hair.r-.5,hair.b-.5)*.12,bald);
+      slope=mix(vec2((clump.r-.5)*.16+(hair.r-.5)*(.1+.5*close),(clump.b-.5)*.1),vec2(hair.r-.5,hair.b-.5)*.12,bald);
       rough=mix(.7+.25*hair.b,.3+.2*clump.g,bald);
       cavity=mix(.75+.25*hair.g,1.,bald);
       gloss=mix(.3,.9,bald);

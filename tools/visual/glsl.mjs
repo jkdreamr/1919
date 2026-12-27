@@ -2,6 +2,7 @@
 // one frame into a stand-in for WebGL that keeps the sources, and
 // glslangValidator (package glslang-tools) compiles and links them.
 //   node tools/visual/glsl.mjs <empty folder> [chapters 0,1,2…] [qualities 0,1,2,3]
+// BUDGET=1 also counts draw calls and triangles, LIST=1 names the pictures.
 import {execFileSync} from 'node:child_process'
 import {mkdirSync,statSync,writeFileSync} from 'node:fs'
 const [,,out,chapters='0,1,2,3,4,5,6',qualities='0,1,2,3']=process.argv
@@ -21,7 +22,7 @@ Object.assign(globalThis,{ImageData,devicePixelRatio:1,innerWidth:640,innerHeigh
 for(const name of ['HTMLImageElement','HTMLCanvasElement','ImageBitmap','OffscreenCanvas','VideoFrame','HTMLVideoElement']) globalThis[name]??=class{}
 
 // A WebGL2 context that accepts everything and remembers the programs.
-function context(programs){
+function context(programs,drawn){
   const constants={MAX_TEXTURE_IMAGE_UNITS:34930,MAX_VERTEX_TEXTURE_IMAGE_UNITS:35660,MAX_COMBINED_TEXTURE_IMAGE_UNITS:35661,VERSION:7938,SHADING_LANGUAGE_VERSION:35724,
     SCISSOR_BOX:3088,VIEWPORT:2978,VERTEX_SHADER:35633,FRAGMENT_SHADER:35632,FRAMEBUFFER_COMPLETE:36053,LINK_STATUS:35714,COMPILE_STATUS:35713,ACTIVE_UNIFORMS:35718,ACTIVE_ATTRIBUTES:35721}
   let next=90000
@@ -35,6 +36,10 @@ function context(programs){
     attachShader:(p,s)=>{p[s.type===35633?'vert':'frag']=s.source},
     getProgramParameter:(p,n)=>n===35714?true:0,getShaderParameter:()=>true,getProgramInfoLog:()=>'',getShaderInfoLog:()=>'',getShaderSource:s=>s.source,
     checkFramebufferStatus:()=>36053,getError:()=>0,isContextLost:()=>false,getUniformLocation:()=>null,getAttribLocation:()=>-1,getUniformBlockIndex:()=>0,
+    drawElements:(mode,count)=>{drawn.calls++;drawn.triangles+=count/3},
+    drawArrays:(mode,start,count)=>{drawn.calls++;drawn.triangles+=count/3},
+    drawElementsInstanced:(mode,count,type,at,n)=>{drawn.calls++;if(n<1e6) drawn.triangles+=count*n/3},
+    drawArraysInstanced:(mode,start,count,n)=>{drawn.calls++;if(n<1e6) drawn.triangles+=count*n/3},
     fenceSync:()=>({}),clientWaitSync:()=>37146
   }
   return new Proxy({drawingBufferColorSpace:'srgb',drawingBufferWidth:640,drawingBufferHeight:360},{get(o,k){
@@ -50,7 +55,7 @@ const {View,reflectionMap}=await import('../../src/view.js')
 const seen=new Set()
 let bad=0
 for(const quality of qualities.split(',').map(Number)) for(const index of chapters.split(',').map(Number)){
-  const programs=[],gl=context(programs)
+  const programs=[],drawn={calls:0,triangles:0},gl=context(programs,drawn)
   wanted.clear()
   const canvas=Object.assign(element(),{getContext:()=>gl,width:640,height:360,clientWidth:640,clientHeight:360})
   const view=new View(canvas,{quality:Math.min(2,quality),ultra:quality===3,scale:1,fov:65,still:false,reduced:false})
@@ -62,6 +67,28 @@ for(const quality of qualities.split(',').map(Number)) for(const index of chapte
     const p={x:0,d:6,yaw:0,pitch:0,y:1.62,hp:100,pace:0,speed:0,aim:0,crouch:0}
     view.camera.position.set(0,1.62+(field.ground?.(p)??0),-6)
     view.art.animate(1,p,.016,1,false,0,0)
+    if(process.env.BUDGET){
+      // What a steady frame costs from a few places, shadow maps included.
+      const {camera}=view,lines=[]
+      for(const [x,d,yaw] of [[0,6,0],[0,24,.6],[1,40,3]]){
+        Object.assign(p,{x,d,yaw})
+        camera.position.set(x,1.62+(field.ground?.(p)??0),-d)
+        camera.rotation.set(0,-yaw,0,'YXZ')
+        const game={p,field,clock:20,people:[],locals:[],index,stage:0,mountain:index===5,ops:{facts:{}},tags:{},past:()=>false,crowd:[],cast:[]}
+        view.art.animate(1,p,.016,1,false,0,0)
+        try{view.nature?.(game,1,.016,Math.min(2,quality),false,new Map());view.season?.update(game,p,.016,true)}catch(error){lines.push(error.message)}
+        view.scene.traverse(node=>{if(node.matrixAutoUpdate) node.updateMatrix()})
+        view.scene.updateMatrixWorld(true)
+        camera.updateMatrixWorld()
+        for(let i=0;i<4;i++){
+          drawn.calls=drawn.triangles=0
+          view.daylight?.update(p,camera,i===0)
+          if(quality) view.lighting.render(view.scene,index,view.art.sun,{still:true});else view.renderer.render(view.scene,camera)
+        }
+        lines.push(drawn.calls+' calls '+(drawn.triangles/1e6).toFixed(2)+' M triangles')
+      }
+      console.log(`quality ${quality} chapter ${index}: `+lines.join(' | '))
+    }
     // Draw what is hidden as well: distant stand-ins and passing effects.
     view.scene.traverse(node=>{node.visible=true;node.frustumCulled=false})
     if(quality) view.lighting.render(view.scene,index,view.art.sun)

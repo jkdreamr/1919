@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {bearing,distance,point} from './field.js'
+import {bearing,distance,point,random} from './field.js'
 import {hideMaterial,ox} from './ox.js'
 import {chamfered,timberMaterial} from './surfaces.js'
 
@@ -169,11 +169,45 @@ function cart(material,boards){
   root.add(...wheels)
   return {root,wheels}
 }
+// An armful of rice straw shaken out over the boards: a low mat, and several
+// hundred stalks lying every way on top of it with a few over the edge.
+function litter(){
+  const rng=random(919),position=[],normal=[],uv=[],color=[],index=[]
+  const height=(x,z)=>.822+.1*Math.max(0,1-(x/.56)**4)*Math.max(0,1-(z/.98)**6)*(.72+.3*Math.sin(x*7+z*3)*Math.sin(z*5-x*2))
+  const c=new T.Color(),p=new T.Vector3()
+  const cols=9,rows=17
+  for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++){
+    const x=(i/cols-.5)*1.14,z=(j/rows-.5)*1.96
+    c.setHex(0x6e552c).multiplyScalar(.6+.6*rng())
+    position.push(x,height(x,z)-.012,z);normal.push(0,1,0);uv.push(x,z);color.push(c.r,c.g,c.b)
+    if(i&&j){const n=position.length/3-1;index.push(n-cols-2,n-1,n-cols-1,n-cols-1,n-1,n)}
+  }
+  for(let k=0;k<620;k++){
+    const x=(rng()-.5)*1.12,z=(rng()-.5)*1.9,a=rng()<.6?(rng()-.5)*1.1+(k%2?1.57:0):rng()*3.14,l=.16+.34*rng()
+    const dx=Math.cos(a),dz=Math.sin(a),w=.0024+.0022*rng(),lift=.004+.022*rng(),bend=(rng()-.5)*.09,tip=rng()**3*.09
+    c.setRGB(.5+.24*rng(),.37+.2*rng(),.14+.12*rng()).multiplyScalar(rng()<.2?.55:1)
+    for(let s=0;s<=3;s++){
+      const t=s/3-.5,sway=bend*(1-4*t*t)
+      p.set(x+dx*l*t-dz*sway,0,z+dz*l*t+dx*sway)
+      p.x=Math.max(-.6,Math.min(.6,p.x))
+      p.z=Math.max(-.97,Math.min(.97,p.z))
+      p.y=height(p.x,p.z)+lift+tip*Math.max(0,t)*2
+      for(const e of [-1,1]){
+        position.push(p.x-dz*w*e,p.y,p.z+dx*w*e);normal.push(-dz*e*.5,.85,dx*e*.5);uv.push(k*.1+e*.004,t);color.push(c.r,c.g,c.b)
+        if(s&&e>0){const n=position.length/3-1;index.push(n-3,n-2,n-1,n-1,n-2,n)}
+      }
+    }
+  }
+  const g=new T.BufferGeometry()
+  for(const [name,list,size] of [['position',position,3],['normal',normal,3],['uv',uv,2],['color',color,3]]) g.setAttribute(name,new T.Float32BufferAttribute(list,size))
+  g.setIndex(index)
+  return [g.toNonIndexed()]
+}
 // What it carries: straw to sit on, sacks of grain, or people's bedding.
 function load(kind,material){
   const parts=[]
   if(kind==='straw' || kind==='all'){
-    for(let i=0;i<26;i++) parts.push(box(-.5+(i*.377)%1,.85+(i%4)*.022,-.9+(i*.531)%1.7,.07,.03,.66,i%3?0xc9a45c:0xb18b48,.05*Math.sin(i),i*.7))
+    parts.push(...litter())
   }
   if(kind==='sacks' || kind==='all'){
     for(const [x,y,z,r] of [[-.3,.98,.55,.2],[.3,.97,.6,-.15],[-.02,1.2,.58,.05],[.28,.97,-.05,.1]]) parts.push(paint(move(new T.SphereGeometry(1,12,8).scale(.27,.17,.36),x,y,z,0,r),0xa9946c))

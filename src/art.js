@@ -980,9 +980,12 @@ export function textureSet(){
     skin.image=loaded.image
     skin.needsUpdate=true
   })
+  const nothing=typeof ImageData==='undefined'?null:new ImageData(1,1)
   function surface(name){
     // Start with the procedural surface while the local scan decodes.
-    const map=new T.Texture(grain.image)
+    // A leaf or a reed has to wait unseen, or its card would show.
+    const map=new T.Texture(/^(spray_|meadow|reed)/.test(name)?nothing:grain.image)
+    map.userData.waiting=true
     map.wrapS=map.wrapT=T.RepeatWrapping
     map.anisotropy=/^ground|crag|rock_face|mud|dirt|ash/.test(name)?8:4
     map.colorSpace=T.SRGBColorSpace
@@ -999,6 +1002,7 @@ export function textureSet(){
       map.dispose()
       map.image=image
       map.needsUpdate=true
+      map.userData.waiting=false
     }
     // Load plaster directly into the fallback. The wear map takes the place
     // of its staging Texture so Three's UUIDs consume the same random sequence.

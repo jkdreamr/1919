@@ -167,7 +167,7 @@ function litter(scene,index,textures){
       vec3 chaff=mix(vec3(.3,.22,.12),vec3(.55,.45,.28),scrap.y);
       vec3 leaf=mix(vec3(.12,.065,.03),vec3(.3,.18,.085),scrap.y);
       diffuseColor.rgb=scrap.x<.5?stone:scrap.x<1.5?twig:scrap.x<2.5?chaff:leaf;
-      ${burnt?'diffuseColor.rgb=mix(diffuseColor.rgb,scrap.y>.72?vec3(.4,.39,.37):vec3(.035,.032,.03),.78);':''}
+      ${burnt?'diffuseColor.rgb=mix(diffuseColor.rgb,scrap.y>.72?vec3(.12,.115,.105):vec3(.035,.032,.03),.78);':''}
       diffuseColor.rgb*=1.-.4*wetness;
     `)
   }

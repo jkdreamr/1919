@@ -3,7 +3,7 @@ import {ImprovedNoise} from 'three/addons/math/ImprovedNoise.js'
 import {random,clamp} from './field.js'
 import {shrubs} from './shrubs.js'
 import {districtAt,riverX} from './districts.js'
-import {leafLight} from './surfaces.js'
+import {leafLight,softCut} from './surfaces.js'
 import {turf} from './turf.js'
 
 // The pass supplies successive sections of each buttress from the foot up.
@@ -599,15 +599,13 @@ function meadow(scene,wind,index,textures){
     `).replace('#include <map_fragment>',`
       vec4 leaf=texture2D(map,vMapUv);
       vec3 way=texture2D(turned,vMapUv).rgb;
-      vec2 texels=fwidth(vMapUv)*1536.;
-      leaf.a*=1.-.05*min(3.,max(0.,log2(max(texels.x,texels.y))));
       // Last year's straw, with this year's blades coming up through its foot.
       float grey=dot(leaf.rgb,vec3(.35,.55,.1));
       float fresh=max(growth.x,growth.y*(1.-smoothstep(.04,.3,rise+.1*way.r)));
-      leaf.rgb=mix(grey*vec3(1.5,1.14,.7),leaf.rgb,fresh);
+      leaf.rgb=mix(grey*vec3(1.42,1.2,.84),leaf.rgb,fresh);
       diffuseColor*=leaf;
       thin=way.b;
-    `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+    `).replace('#include <alphatest_fragment>',scene.userData.air?softCut('vMapUv','1536.'):'#include <alphatest_fragment>').replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
       normal=normalize(vNormal+vec3(way.rg*2.-1.,0.)*.8);
     `)
   }

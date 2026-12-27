@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {random} from './field.js'
-import {leafLight} from './surfaces.js'
+import {leafLight,softCut} from './surfaces.js'
 
 // Common reed in its second winter: hollow canes, blades that hang broken from
 // the joints, and grey plumes that all nod away from the wind. A clump is a
@@ -21,7 +21,7 @@ export function reedClump(quality,far=false){
       const s=broken&&t>.55?t-.55:0
       return p.copy(root).addScaledVector(out,high*(tilt*t+nod*t**3+s*.8)).addScaledVector(up,high*(t-.35*nod*t**3-s*1.5))
     }
-    c.setRGB(.44+.16*rng(),.34+.12*rng(),.19+.07*rng())
+    c.setRGB(.42+.16*rng(),.35+.13*rng(),.23+.08*rng())
     const cane=c.clone(),n=new T.Vector3(),p=new T.Vector3(),q=new T.Vector3()
     for(let j=0;j<=bends;j++){
       const t=j/bends,wide=(far?.0062:.0052)*(1-.62*t)
@@ -38,7 +38,7 @@ export function reedClump(quality,far=false){
     for(let l=0;l<blades;l++){
       const t=.18+.72*(l+rng())/blades,b=way+(l%2?.5:3.6)+(rng()-.5)*1.5,length=.26+.34*rng(),wide=(far?.016:.0095)+.006*rng(),fall=.5+1.5*rng()
       const run=new T.Vector3(Math.cos(b),0,Math.sin(b)),across=new T.Vector3(-run.z,0,run.x),start=at(t)
-      c.setRGB(.5+.2*rng(),.4+.16*rng(),.22+.1*rng())
+      c.setRGB(.48+.2*rng(),.41+.17*rng(),.27+.12*rng())
       if(rng()<.3) c.multiplyScalar(.6)
       const twist=(rng()-.5)*1.6
       for(let j=0;j<=steps;j++){
@@ -104,10 +104,11 @@ export function reedMaterial({quality,map,wind,wetness}){
       thin=.16;
       if(reed.x>1.5){
         vec4 plume=texture2D(map,vMapUv);
-        vec2 texels=fwidth(vMapUv)*vec2(768.,512.);
-        plume.a*=1.+.12*max(0.,log2(max(texels.x,texels.y)));
+        // Silk scatters the light on through the whole plume.
+        plume.rgb=mix(vec3(dot(plume.rgb,vec3(.4,.4,.2))),plume.rgb,.7)*1.75;
+        plume.a*=.9;
         diffuseColor*=plume;
-        thin=.8;
+        thin=1.;
       }else if(reed.x>.5) thin=.55;
       else{
         // Joints a hand apart, with the old sheath peeling below each.
@@ -117,6 +118,7 @@ export function reedMaterial({quality,map,wind,wetness}){
       // Mud and rot at the waterline, bleached heads above.
       diffuseColor.rgb*=mix(vec3(.4,.36,.3),vec3(1.),smoothstep(-.05,.75,reed.z))*(1.-.35*wetness);
     `)
+    if(quality) shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`if(reed.x>1.5)${softCut('vMapUv','vec2(768.,512.)')}`)
   }
   return material
 }
