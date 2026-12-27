@@ -2,7 +2,7 @@
 // and then. Only the pictures are drawn, so a chapter takes a minute or two.
 //
 //   node tools/play/film.mjs <part> <folder> [--every=20] [--from=event] [--to=event] [--at=12,40.5]
-//     [--size=960x540] [--quality=0..3] [--seed=1] [--hurry] [--url=…] [--save=file.json] [--limit=2700]
+//     [--settle=4] [--size=960x540] [--quality=0..3] [--seed=1] [--hurry] [--url=…] [--save=file.json] [--limit=2700]
 //
 // 'raid' is The Stolen Orders from Front Lines and 'road' the opening of a new game, with --way=wall|yard|carry and --side=west|east.
 // --stage opens the chapter at that number. --from skips drawing (not playing) until that scene. --at counts seconds from there.
@@ -18,7 +18,7 @@ const option=(name,value)=>{
 }
 const [width,height]=option('size','960x540').split('x').map(Number)
 const quality=+option('quality',2),every=+option('every',20),at=option('at')?.split(',').map(Number)
-const hurry=!!option('hurry',false),limit=+option('limit',2700)
+const settle=+option('settle',4),hurry=!!option('hurry',false),limit=+option('limit',2700)
 const index=isNaN(part)?part:+part
 mkdirSync(folder,{recursive:true})
 
@@ -142,7 +142,7 @@ try{
     if(from===null || time-from<next) continue
     const name=String(Math.round(time)).padStart(4,'0')+'-'+info.event+'.png'
     // A few frames, so that everything that eases or accumulates has settled.
-    await s.page.evaluate(()=>{window.play.draw=true;for(let i=0;i<4;i++) window.play.step();window.play.draw=false})
+    await s.page.evaluate(n=>{window.play.draw=true;for(let i=0;i<n;i++) window.play.step();window.play.draw=false},settle)
     await s.shot(folder+'/'+name)
     shots.push(name)
     console.log('     ',name,info.x.toFixed(1),info.d.toFixed(1),'hp',Math.round(info.hp),'·',info.title??'','·',info.line?.split('|')[2]??'')

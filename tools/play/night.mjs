@@ -79,6 +79,7 @@ export const act=(mode='careful',will={})=>`(g,b)=>{
     plan.interact=a?.id==='step' && !ops.spent
     return g.done
   }
+  if(facts.hen===1.5 && will.hen==='out' && facts.henGo && !facts.whistled) plan.face=facts.henGo
   const no=a && (a.id==='line' && event!=='dawn' && !will.old || a.id==='dark' && !will.lamp || a.id==='hush' && !will.hush || a.id==='tuck' && !will.tuck || a.id==='swing' && !will.swing ||
     a.id==='bundle' && will.clock==='no' || a.id==='pendulum' && will.clock!=='hold' || a.id==='leaveClock' && will.clock!=='leave' ||
     a.id==='coat' && will.hen==='no' || a.id==='button' && will.hen!=='button' || a.id==='henout' && will.hen!=='out' || a.id==='tug')

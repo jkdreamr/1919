@@ -392,7 +392,6 @@ function weds(ops,dt){
     ops.set('wedDoor','open')
     still(ops,'groom',3.9,-98.4)
     still(ops,'bride',4,-97)
-    groom.holding='clock'
     ops.save()
     return
   }
@@ -420,7 +419,6 @@ function weds(ops,dt){
     }
     if(ops.offer('leaveClock',point(5.3,-99.2),'Have them leave it on the step',{reach:2.4,front:.55,height:.6})){
       facts.clock='left'
-      groom.holding=null
       ops.talk([U('…밥은 줘 놨어요. 이레는 갈 거예요.','…I wound it yesterday. It’ll run all week.'),R('빈집에서요?','For nobody?')])
       return
     }
@@ -826,7 +824,7 @@ function leaveNow(ops,dt){
   const fetching=!came && p.d<-51.5 && ops.elapsed('fetch',dt)<75
   if(fetching && p.d<-53) ops.once('back',[D('야, 어디 가!','Hey! Where are you going?')])
   if(!facts.whistled){
-    if(!quiet(ops) || fetching || ops.active || ops.elapsed('whistle',dt)<(facts.hen===1.5?4.5:3.4)) return false
+    if(!quiet(ops) || fetching || ops.active || ops.elapsed('whistle',dt)<(facts.hen===1.5?10:4.4)) return false
     if(came && !ops.who('farmer').still && ops.elapsed('old legs',dt)<14) return false
     facts.whistled=1
     game.emit('runnerWhistle',point(2,44))
@@ -845,17 +843,21 @@ function coat(ops){
   if(facts.hen===1 && !facts.whistled && ops.offer('coat',boy,'Look at his coat',{reach:2.8,height:.8})){
     facts.hen=1.5
     facts.time.whistle=0
+    // The ground beside him, on the side where the player can see it.
+    const line=bearing(ops.p,boy)
+    facts.henGo={x:boy.x+.85*Math.cos(line),d:boy.d-.85*Math.sin(line)}
     ops.talk([J('배가 움직이는데.','Your stomach’s moving.'),B('…추워서요.','…It’s cold.')],true)
     return
   }
-  if(facts.hen!==1.5) return
+  if(facts.hen!==1.5 || facts.whistled) return
+  ops.aim(boy,'Dol','Button her in, or let her go','She’ll be out in the fields with you')
   if(ops.offer('button',boy,'Button him up to the neck',{time:.9,reach:2.8,height:.9,hands:'fence'})){
     facts.hen=2
     game.emit('cloth',boy)
     ops.talk([G('어두우면 밤인 줄 안다. 닭은.','Keep it dark and she’ll think it’s night. Hens do.'),B('밤이잖아요.','It is night.')])
-  }else if(ops.offer('henout',point(boy.x+.75,boy.d-.5),'Let the hen go',{time:.9,reach:2.6,front:.55,height:.4,hands:'lay'})){
+  }else if(ops.offer('henout',facts.henGo??=point(boy.x+.75,boy.d-.5),'Let the hen go',{time:.9,reach:2.9,front:.3,height:.3,hands:'lay'})){
     facts.hen=0
-    facts.henAt={x:boy.x+.9,d:boy.d-.8}
+    facts.henAt={...facts.henGo}
     game.emit('street',boy,'cluck')
     ops.talk([J('여기가 쟤 집이야.','She lives here.'),B('…저도요.','…So do I.')],true)
   }
@@ -878,6 +880,8 @@ function handOver(ops,dt){
 // She rides between them until they put her down on the far side.
 export function bearers(ops,dt){
   const {facts,field}=ops
+  // Both arms round the clock, until there is something heavier to carry.
+  if(facts.woke && facts.wedOut && !(facts.porters>=.5)) ops.who('groom').pose=facts.clock==='left'?null:'clutch'
   if(facts.porters!==1) return
   const back=ops.who('groom'),front=ops.who('f2')
   if(!back?.hp || !front?.hp) return
