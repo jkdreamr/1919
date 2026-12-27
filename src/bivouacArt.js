@@ -231,9 +231,19 @@ export class OxCamp extends SetArt {
   // Two halves of a hoof where she walked, and boots up the road. Low to the
   // ground they stand out. Standing up, in the dark, it is all just mud.
   prints(){
-    const half=new T.CircleGeometry(1,9)
-    half.rotateX(-Math.PI/2)
-    const mark=color=>new T.MeshBasicMaterial({color,transparent:true,opacity:.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
+    // A hole with a pushed-up lip that fades into the ground round it.
+    const pit=(hole,lip,toe)=>{
+      const g=new T.RingGeometry(0,1.7,14,7).rotateX(-Math.PI/2),{position}=g.attributes,tones=[],a=new T.Color(hole),b=new T.Color(lip)
+      for(let i=0;i<position.count;i++){
+        const x=position.getX(i),z=position.getZ(i),r=Math.hypot(x,z)
+        position.setX(i,x*(1+toe*z))
+        const up=T.MathUtils.smoothstep(r,.72,1.2)
+        tones.push(...a.clone().lerp(b,up).toArray(),(1-.5*up)*(1-T.MathUtils.smoothstep(r,1.05,1.7)))
+      }
+      g.setAttribute('color',new T.Float32BufferAttribute(tones,4))
+      return g
+    }
+    const mark=()=>new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
     const along=(path,step,put)=>{
       let n=0
       for(let i=1;i<path.length;i++){
@@ -241,8 +251,8 @@ export class OxCamp extends SetArt {
         for(let s=0;s<long;s+=step) put(ax+(bx-ax)*s/long,ad+(bd-ad)*s/long,yaw,n++)
       }
     }
-    const lay=(count,color,list)=>{
-      const mesh=new T.InstancedMesh(half,mark(color),count),m=new T.Matrix4(),q=new T.Quaternion(),size=new T.Vector3(),flat=new T.Quaternion()
+    const lay=(count,shape,list)=>{
+      const mesh=new T.InstancedMesh(shape,mark(),count),m=new T.Matrix4(),q=new T.Quaternion(),size=new T.Vector3(),flat=new T.Quaternion()
       let i=0
       const e=.12
       list((x,d,yaw,w,l)=>{
@@ -257,15 +267,11 @@ export class OxCamp extends SetArt {
       this.scene.add(mesh)
       return mesh
     }
-    const step=k=>put=>along(hooves,.42,(x,d,yaw,n)=>{
+    this.hooves=lay(900,pit(0x0b0e14,0xaebdce,.24),put=>along(hooves,.42,(x,d,yaw,n)=>{
       const side=(n%2?1:-1)*.17,u=x+side*Math.cos(yaw)+.05*Math.sin(n*3.1),v=d-side*Math.sin(yaw)
-      for(const s of [-1,1]) put(u+s*.036*Math.cos(yaw),v-s*.036*Math.sin(yaw),yaw+s*.12,.033*k,.075*k)
-    })
-    // The lip of snow round each half, and the hole it went into.
-    this.rims=lay(900,0xb4c4d6,step(1.42))
-    this.hooves=lay(900,0x0b0e14,step(1))
-    this.hooves.renderOrder=1
-    this.soles=lay(1400,0x0c0a08,put=>{
+      for(const s of [-1,1]) put(u+s*.036*Math.cos(yaw),v-s*.036*Math.sin(yaw),yaw+s*.12,.034,.076)
+    }))
+    this.soles=lay(1400,pit(0x0c0c0e,0x8d9aa9,-.12),put=>{
       for(let file=0;file<6;file++) along([[2+.5*file,15],[4+.6*file,27],[6+.6*file,44],[5+.6*file,62]],.7,(x,d,yaw,n)=>{
         const side=(n%2?1:-1)*.11
         put(x+side*Math.cos(yaw)+.1*Math.sin(n*7+file),d-side*Math.sin(yaw)+.12*Math.sin(n*5+file*3),yaw+.1*side,.045,.13)
@@ -357,10 +363,11 @@ export class OxCamp extends SetArt {
     super.update(game)
     const searching=['tracks','school'].includes(game.objective?.event)
     this.flow.value=t
-    for(const mesh of [this.hooves,this.rims,this.soles]){
+    for(const mesh of [this.hooves,this.soles]){
+      const seen=mesh.visible
       mesh.visible=searching
-      const [low,high]=mesh===this.hooves?[.85,.5]:mesh===this.rims?[.6,.22]:[.8,.42]
-      mesh.material.opacity+=((p.crouch>.5?low:high)-mesh.material.opacity)*(1-Math.exp(-dt*3))
+      const [low,high]=mesh===this.hooves?[.95,.5]:[.7,.4],want=p.crouch>.5?low:high
+      mesh.material.opacity+=(want-mesh.material.opacity)*(seen?1-Math.exp(-dt*3):1)
     }
     for(const {id,at,mesh} of this.covers){
       // Thrown off, it lies where it fell.
