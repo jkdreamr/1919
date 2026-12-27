@@ -77,7 +77,7 @@ const printed=ops=>[...roster(ops).map(({ko})=>set[ko]??ko).filter(Boolean),'임
 
 const seats=[[23.4,26.2],[24.5,26.9],[26.5,26.4],[27.5,27],[25.5,27.6]],girlSeat=[24.5,28.2]
 // Where each of them ends up, behind the school.
-const yard={okbun:[22.6,28.4],printer:[23.4,28.9],dol:[21.9,27.4],mija:[27.9,28.5],minmother:[28.8,27.6],father:[29.2,26.4]}
+const yard={okbun:[22.6,28.4],printer:[23.4,28.9],dol:[21.9,27.4],mija:[27.9,28.5],minmother:[28.8,27.6],father:[21,26.2]}
 const sits=new Set(['printer','mija','minmother','father'])
 const toSchool=[[.6,29.4],[8.8,29.2],[11.6,18.6],[19.6,18.2],[20.7,24.4]]
 function cast(ops){
@@ -89,7 +89,7 @@ function cast(ops){
   add('minmother','woman',-5.4,38.8,{elder:true,seed:205,still:{x:-5.4,d:38.8,yaw:Math.PI/2,seated:true}})
   add('mija','woman',street.shop.x,street.shop.d,{elder:true,seed:191,still:{...street.shop,face:'player'}})
   add('tmother','woman',street.bench.x,street.bench.d,{elder:true,seed:133,still:{...street.bench,yaw:-.7,seated:true}})
-  if(deed(ops,'washersSafe')) add('washer','woman',-2.9,30.8,{elder:true,seed:183,seated:true,pose:'wash',still:{x:-2.9,d:30.8,yaw:.9,seated:true}})
+  if(deed(ops,'washersSafe')) add('washer','woman',-2.6,28.3,{elder:true,seed:183,seated:true,pose:'wash',still:{x:-2.6,d:28.3,yaw:.9,seated:true}})
   add('father','father',street.father.x,street.father.d,{elder:true,still:{...street.father,yaw:south}})
   add('mina','woman',27,24.5,{seed:14,still:{x:27,d:24.5,face:'player'}})
   for(const [i,name] of ['boy','pupil0','pupil1','pupil2','pupil3'].entries()){
@@ -374,7 +374,7 @@ const beats={
     enter(ops){ops.guide(ops.who('girl'),[[.2,24],[-.2,17],[-.7,15]],3)},
     update(ops,dt){
       const {p,facts,game}=ops,her=ops.who('tmother'),washer=ops.who('washer')
-      if(washer && near(ops,washer,4.4) && p.d>27.5 && idle(ops)) ops.once('flag',[Z('이거? 주재소 깃발. 천이 좋더라고.','This? It’s the police station’s flag. It’s good cloth.'),J('뭐 하시게요?','What’s it going to be?'),Z('기저귀.','Diapers.')])
+      if(washer && near(ops,washer,6.6) && p.d>27 && idle(ops)) ops.once('flag',[Z('이거? 주재소 깃발. 천이 좋더라고.','This? It’s the police station’s flag. It’s good cloth.'),J('뭐 하시게요?','What’s it going to be?'),Z('기저귀.','Diapers.')])
       ops.aim(facts.answered?point(-.2,17):facts.asking?her:point(.9,25.4),facts.asking&&!facts.answered?'Old woman':'','Go home','')
       if(near(ops,her,4.4) && idle(ops) && p.d<29) ops.once('asks',[W('그 책 말이다. 우리 태식이도 있나?','That book of yours. Is my Tae-sik in it?'),W('강태식. 글씨 잘 쓰는 애.','Kang Tae-sik. The one with the nice handwriting.')])
       // A checkpoint in the middle of her answer would lose the rest of it.
@@ -540,8 +540,10 @@ const beats={
         N('자, 이름 부르자. 대답 못 하시는 분은?','All right, names. And if somebody can’t answer?'),C('우리가 해요!','We do it for them!')])
     },
     update(ops,dt){
-      const {facts,game,p}=ops,list=roster(ops),close=near(ops,street.front,2.1)
-      ops.aim(close?null:street.front,'Front row','Read them the names','')
+      const {facts,game,p}=ops,list=roster(ops),close=near(ops,street.front,1.4)
+      // He came in along the wall. Whoever answers sits on his left.
+      const all=point(25.3,26.9),turned=Math.cos(bearing(p,all)-p.yaw)>.6
+      ops.aim(close?turned?null:all:street.front,close?'The class':'Front row','Read them the names','')
       if(!idle(ops)) return false
       if(close) game.held='roster'
       const next=list[facts.name],ahead=point(p.x+Math.sin(p.yaw),p.d+Math.cos(p.yaw))
@@ -550,7 +552,7 @@ const beats={
           if(close && knocked(ops,ahead,next.en,dt)) facts.name++,ops.save(),ops.talk(next.answer)
           return false
         }
-        if(close && ops.offer('name'+facts.name,ahead,next.en,{front:-1,height:1.4,reach:3})){
+        if(close && ops.offer('name'+facts.name,all,next.en,{front:.35,height:1.1,reach:4,cost:-2})){
           facts.name++
           if(facts.name%5===0) ops.save()
           ops.talk([J(next.ko+'.',next.en+'.'),...next.answer])

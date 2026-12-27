@@ -102,7 +102,7 @@ Text unchanged. The museum page supports the noon broadcast, the delayed celebra
 
 ### Chapter VIII: Fact and Fiction
 
-Separates the mission from the record. The valley withdrawal and ford are invented. The high-ground fighting and the October 25 night raid in the Godong River valley are from AKS. No source describes this mission’s crossing.
+Separates the mission from the record. The village, its families, the pass and the crossing are invented. The high-ground fighting and the October 25 night raid in the Godong River valley are from AKS. No source describes this mission’s crossing.
 
 - [Academy of Korean Studies · Cheongsanri and the withdrawal (Korean)](https://encykorea.aks.ac.kr/Article/E0056468)
 - [Academy of Korean Studies · The valley at Bongodong (Korean)](https://encykorea.aks.ac.kr/Article/E0023974)

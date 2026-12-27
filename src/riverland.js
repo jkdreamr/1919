@@ -12,15 +12,12 @@ export function riverland(art){
     // Thick enough to hide in, and nobody walks straight through it.
     field.block(x,d,w,l,h,false,'grass')
     if(!art) return
-    for(let i=0;i<w*l*95;i++){
-      const u=x+(rng()-.5)*(w+.7),v=d+(rng()-.5)*(l+.7)
-      art.blade(u,v,h*(.62+.5*rng()),true)
-      if(i%5===0){
-        const tall=h*(.82+.26*rng()),lean=(rng()-.5)*.2
-        art.shape('pole',u,tall/2-.05,v,.014,tall,.014,0x9c8456,0,lean,(rng()-.5)*.2)
-        art.shape('pole',u+lean*.1,tall-.02,v-lean*tall*.5,.036,.17,.036,0x5d4226,0,lean,0)
-      }
+    for(let i=0;i<w*l*9;i++){
+      const u=x+(rng()-.5)*(w+.3),v=d+(rng()-.5)*(l+.3),k=h/2.05*(.86+.3*rng())
+      art.shape('reed',u,0,v,k,k*(.85+.3*rng()),k,[0xffffff,0xe6dcca,0xf4e6cc,0xd2c6b4][i%4],(rng()-.5)*.9)
     }
+    // Last year's canes, down among the living.
+    for(let i=0;i<w*l*26;i++) art.blade(x+(rng()-.5)*(w+1),d+(rng()-.5)*(l+1),h*(.08+.26*rng()**2),true)
   }
   for(const s of [[-9.4,8.6,3.4,1.5],[-12.8,11.2,2.6,1.6],[-3.2,4.2,1.3,3.6],[3.9,6.6,2.8,1.5],[7.6,10.2,3.2,1.6],[12.4,7.4,3.6,1.8],[-16.6,7.4,3,2],[17.6,10.4,3.4,1.4],[2.8,-3,1.4,3],[-7,.6,2.6,1.2],
     [-9.6,71.8,3.2,1.4],[8.8,72,2.8,1.3],[14.6,73.4,3.4,1.5],[-15.6,73,3,1.4]]) stand(...s)

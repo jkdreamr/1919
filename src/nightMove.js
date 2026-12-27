@@ -837,7 +837,9 @@ const seats={mentor:[128,-31.2],lee:[125.4,-33.6],gran:[129.7,-34.6],boymother:[
   potter:[127.2,-37.6],farmer:[124.6,-36.8],groom:[130.4,-37.4],bride:[129,-36.6],birth:[132,-35.4],
   rifle0:[121.6,-31.4],rifle1:[121,-37.6],rifle2:[123,-28.4],
   f0:[134.4,-32.2],f1:[135.2,-33],f2:[134,-38.4],f3:[135.4,-37.2],f4:[134.8,-35],f5:[136,-34.2],f6:[136.2,-36]}
-const sitting=['gran','boymother','namil','birth','farmer','f1','f3','f5']
+// Whoever has walked all night sits down where he stops. Rice goes round.
+const sitting=['gran','boymother','namil','birth','farmer','potter','bride','f1','f3','f4','f5','f6']
+const fed=['f1','f3','f4','f5','potter']
 const late=['gran','boymother','dol','lee','potter','farmer','groom','bride','birth','f2']
 // far: only people who are at least that far from the player's eyes.
 function seat(ops,far=0){
@@ -883,6 +885,7 @@ const dawn={
   update(ops,dt){
     const {facts,game,p}=ops,him=ops.who('mentor'),gran=ops.who('gran'),boy=ops.who('dol')
     const near=distance(p,him)<6
+    if(facts.woke && facts.fedAt) for(const id of fed) if(ops.who(id)?.hp && ops.who(id).still?.seated) ops.who(id).eating=true
     if(!facts.counted){
       ops.aim(him,'Seong-ho','Let him count you','')
       if(!near) return false

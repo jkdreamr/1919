@@ -1,7 +1,9 @@
 // The valley itself, what its saves hold and what they give back.
 import assert from 'node:assert/strict'
+import {Group,Scene,Sprite} from 'three'
 import {opening} from '../src/campaign.js'
 import {distance,random} from '../src/field.js'
+import {MountainStage} from '../src/mountainStage.js'
 import {bounds,deck,groundHeight,mountainHeight,streamX,waterHeight} from '../src/relief.js'
 import {Mountains,phases} from '../src/withdrawal.js'
 import {build} from '../src/world.js'
@@ -57,6 +59,12 @@ const make=(save,known=[])=>{
   const game=new Mountains(build(5,null,'mountains'),(name,data)=>{if(name==='save') kept.push(JSON.stringify(data))},save,known)
   return Object.assign(game,{kept})
 }
+// What the valley's own things look like needs no browser, only a canvas that
+// takes whatever is drawn on it.
+const brush=new Proxy({},{get:(o,key)=>o[key]??(()=>({width:9,data:[],addColorStop(){}})),set:(o,key,value)=>(o[key]=value,true)})
+globalThis.document={createElement:()=>({getContext:()=>brush})}
+field.scenery.pine=new Group()
+const stage=new MountainStage({scene:new Scene(),field,tex:{},art:{glow:()=>new Sprite()},actors:new Map(),puff(){}})
 const people=g=>g.people.filter(a=>a.hp>0 && !a.hidden).map(a=>a.tag||a.unit||a.role).sort().join()
 for(const {id} of phases){
   const game=make({index:5,stage:0,fresh:true,mountain:true})
@@ -67,6 +75,10 @@ for(const {id} of phases){
   assert.equal(people(again),people(game),id)
   assert.deepEqual(Object.values(again.things).map(t=>t.state),Object.values(game.things).map(t=>t.state),id)
   for(let i=0;i<60;i++) again.update(1/30,still)
+  for(const thing of [null,...Object.values(again.things)]){
+    if(thing) again.build(thing.id,thing.id==='timbers'?'broken':undefined)
+    for(const t of [0,1,3]) stage.update(again,t,1/30)
+  }
   assert.ok(again.p.hp>0,id)
 }
 // Saves from before the valley was rebuilt land in the scene nearest to theirs.

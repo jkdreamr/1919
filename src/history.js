@@ -172,7 +172,7 @@ export const historyEntries = [
   {
     title: "Chapter VIII: Fact and Fiction",
     date: "1920",
-    body: "In Chapter VIII, Jun-seo’s company withdraws across a mountain valley and a ford. That mission is a fictional composite. Its valley, crossing, fighters and outcome are invented, and it does not recreate Bongodong or Cheongsanri. It draws on documented conditions. Korean units fought from high ground, then withdrew under pursuit. On October 25, 1920, Japanese troops raided a Korean camp in the Godong River valley. The fighters escaped in the dark, regrouped, struck back and moved on.",
+    body: "In Chapter VIII, Jun-seo’s company crosses a ford into a mountain valley and takes the families of its village north, through a narrow pass and over a timber bridge. That journey is a fictional composite. Its valley, village, crossing, fighters and outcome are invented, and it does not recreate Bongodong or Cheongsanri. It draws on documented conditions. Korean units fought from high ground, then withdrew under pursuit. On October 25, 1920, Japanese troops raided a Korean camp in the Godong River valley. The fighters escaped in the dark, regrouped, struck back and moved on.",
     links: [
       {
         title: "Academy of Korean Studies · Cheongsanri and the withdrawal (Korean)",
