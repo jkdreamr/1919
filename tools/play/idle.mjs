@@ -8,19 +8,30 @@ import {playPart} from './campaign.mjs'
 
 export function idle(part,{seed=1,carry={raid:{manSu:'home',deokJae:'home',namIl:'fighting',orders:'delivered',losses:0},known:[]}}={}){
   const beats=new Map(),stretches=[]
-  let from=null
+  let from=null,done=0,now=0
   const close=(g,time)=>{
     if(from && time-from.time>2) stretches.push({...from,long:time-from.time})
     from=null
   }
   const run=playPart(part,{seed,carry,hurry:true,look(g,time,dt){
     g.hearsOut=true
+    now=time
     const event=g.step?.event??g.objective?.event??g.stage,beat=beats.get(event)??{time:0,still:0}
     beats.set(event,beat)
     beat.time+=dt
     const {p,ops}=g
     // Danger, a held key, a load, a seat on a moving cart: all of that is something.
-    const busy=ops?.active || ops?.stealth || ops?.carrying || g.suspicion>.05 || g.fighting || g.helpTime>0 || p.speed>.4 || p.reload ||
+    // A press counts for as long as the hands are seen doing it.
+    if(ops && !ops.counted){
+      const {press}=ops
+      ops.counted=true
+      ops.press=function(){
+        const did=press.call(this)
+        if(did && !this.game.action.why) done=now+.8
+        return did
+      }
+    }
+    const busy=time<done || ops?.active || ops?.stealth || ops?.carrying || g.suspicion>.05 || g.fighting || g.helpTime>0 || p.speed>.4 || p.reload ||
       g.people?.some(a=>a.side<0 && a.hp && !a.hidden && !a.calm && !a.retreating && distance(a,p)<45)
     if(busy || !g.queue.length || from && (from.event!==event || distance(p,from)>1.2)) return close(g,time)
     beat.still+=dt
@@ -35,6 +46,6 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     const {run,beats,stretches}=idle(part),all=[...beats.values()],sum=key=>all.reduce((n,b)=>n+b[key],0)
     console.log(part,(sum('time')/60).toFixed(1)+' min, listening without anything to do '+Math.round(sum('still')/sum('time')*100)+'%',run.done?'':'STOPPED')
     console.log('  ',[...beats].map(([event,b])=>event+' '+Math.round(b.time)+(b.still>4?'/'+Math.round(b.still):'')).join(' · '))
-    for(const s of stretches.filter(s=>s.long>11).sort((a,b)=>b.long-a.long).slice(0,8)) console.log('  ',Math.round(s.long)+' s',s.event,'“'+s.line+'”')
+    for(const s of stretches.filter(s=>s.long>(+process.env.OVER||11)).sort((a,b)=>b.long-a.long).slice(0,+process.env.TOP||8)) console.log('  ',Math.round(s.long)+' s',s.event,'“'+s.line+'”')
   }
 }
