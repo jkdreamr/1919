@@ -147,8 +147,7 @@ export const hollowPhases=[
       const {step,bills:up}=g.now
       if(step==='greet') g.mark(g.tags.grandmother,'Tell the old woman what is coming')
       else if(step==='bowls') g.mark(bowls,'Wrap her bowls so they survive the pass','There are ten. She has counted')
-      else if(step==='days') g.mark(g.tags.grandmother,'')
-      else if(step==='pot') g.mark(pot,'Take the pot, so nobody else can use it',g.now.did.includes('tear') && up.some(Boolean)?'Handbills still on the walls: '+up.filter(Boolean).length:'')
+      else if(step==='pot') g.mark(pot,g.queue.length>1?'Clear out the hollow':'Take the pot, so nobody else can use it',g.now.did.includes('tear') && up.some(Boolean)?'Handbills still on the walls: '+up.filter(Boolean).length:'')
       else if(step==='carry') g.markPath('Carry the pot up the lane with Dong-wook','He has the other handle')
       else if(step==='lash') g.mark(g.tags.sunDal??pack,'Lash the pot to Sun-dal’s frame')
       else g.mark(point(-7.4,81.6),'See them off before dark')
@@ -163,7 +162,7 @@ export const hollowPhases=[
       const bill=bills.findIndex((at,i)=>up[i] && g.at(at,2.2))
       if(bill>=0 && step!=='carry' && step!=='lash') return {title:'Tear the handbill down',bill}
       if(step==='bowls' && g.at(bowls,2.3)) return {title:'Wrap the bowls in straw',time:3,wrapped:true}
-      if(step==='pot' && g.at(pot,2.3) && !g.queue.length) return {title:'Take one handle',lifted:true}
+      if(step==='pot' && g.at(pot,2.3) && g.queue.length<2) return {title:'Take one handle',lifted:true}
       if(step==='lash' && g.at(g.tags.sunDal??pack,2.6)) return {title:'Lash it down',time:1.7,lash:true}
     },
     use(g,{bill,wrapped,lifted,lash}){
@@ -173,8 +172,13 @@ export const hollowPhases=[
         g.emit('paper')
         if(!now.bills.some(Boolean)) g.deeds.add('billsDown')
       }else if(wrapped){
+        // The rest of the argument goes on over her head while he clears the walls.
         g.once('wrapped')
-        g.step('days')
+        g.once('news')
+        g.once('tear')
+        g.talk('list','days','pot')
+        g.step('pot')
+        g.checkpoint()
       }
       else if(lifted){
         Object.assign(now,{pair:'lee',empty:true,pace:.66})
@@ -206,15 +210,11 @@ export const hollowPhases=[
           g.step('bowls')
         }
       }else if(now.step==='bowls'){
-        if(g.hold && g.once('list')) g.talk('list')
+        if(g.hold && g.once('news')) g.talk('early','tear')
       }else if(now.step==='days'){
-        if(g.once('list')) g.talk('list')
-        if(g.queue.length) return
-        if(g.once('early')) return g.talk('early','days','pot')
+        // Where older saves stood and listened.
+        g.once('tear')
         g.step('pot')
-        g.checkpoint()
-      }else if(now.step==='pot'){
-        if(!g.queue.length && g.once('tear')) g.talk('tear')
       }else if(now.step==='carry'){
         // She walks up the lane behind them. The boy runs ahead of her.
         now.march.who.grandmother??=[-3.4,1.6]
