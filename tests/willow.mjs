@@ -6,9 +6,11 @@ import {crawlSpace,settlement} from '../src/settlement.js'
 
 const listen=options=>{
   const heard=new Set(),scene={},burning={}
-  let counted=null,above=0
+  let counted=null,above=0,strayed=0
   const run=playWillow({...options,watch(g){
     const line=g.queue[0],event=g.objective?.event
+    // She waits where her mother left her, whoever is shooting in the street.
+    if(['back','roof'].includes(event) && g.ops && !g.ops.facts.has) strayed=Math.max(strayed,Math.hypot(g.tags.child.x+12.6,g.tags.child.d-52.7))
     // The boards are a metre up. From above them there is nothing to see.
     if(g.ops && crawlSpace(g.p) && g.p.d>46.8 && g.p.y>1) above+=1/60
     burning[event]??=Object.keys(g.ops?.facts.burns??{})
@@ -21,6 +23,7 @@ const listen=options=>{
   }})
   const label=JSON.stringify(options),lines=[...heard]
   assert.ok(run.game.done,label+' stopped at '+run.stuck)
+  assert.ok(strayed<.5,label+' the girl wandered off '+strayed.toFixed(1)+' m')
   assert.deepEqual(run.conjured.map(c=>c.what+' '+c.who+' '+c.range),[],label)
   return {run,game:run.game,label,scene,burning,counted,above,deeds:run.game.deeds,said:text=>lines.some(line=>line.includes(text)),
     spoke:name=>lines.some(line=>line.startsWith(name+'|'))}

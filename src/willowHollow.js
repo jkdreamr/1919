@@ -704,8 +704,8 @@ function parkFamilies(ops){
 // Behind the school. What each of them brought out is what they had in their
 // hands, and they still have it when they get to the river.
 const yard={
-  teacher:{at:[9.2,70.2],holding:'roster',face:'player'},geumsun:{at:[10.1,69.3],pose:'shiver',face:'teacher'},
-  bonggu:{at:[8.1,69.5],face:'teacher'},buni:{at:[8.5,68.3],pose:'shiver',face:'teacher'},okbun:{at:[11.2,70.1],holding:'packet',face:point(9.4,69.4)},
+  teacher:{at:[9.2,70.2],holding:'slate',face:'player'},geumsun:{at:[10.1,69.3],pose:'shiver',face:'teacher'},
+  bonggu:{at:[8.1,69.5],face:'teacher'},buni:{at:[8.5,68.3],pose:'shiver',face:'teacher'},okbun:{at:[11.2,70.1],holding:'basket',face:point(9.4,69.4)},
   bokrye:{at:[4.2,70.2],pose:'carry',face:point(8.4,69.2)},makmother:{at:[6,69.7],pose:'pat',face:'makdong'},makdong:{at:[5.4,69],holding:'bowl',face:point(9,70)},
   granny:{at:[6.9,68],seated:true,face:'makmother'},child:{at:[3.5,69.1],face:'player'}
 }
