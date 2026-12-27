@@ -756,7 +756,7 @@ export const holds={
   jacket:{left:'open',right:'open',eye:[0,-.215,-.45],tilt:.4,leftAt:[-.185,.035,.09],rightAt:[.185,.035,.09],roll:.4},
   tool:{right:'grip',eye:[.17,-.24,-.42],inHand:[0,0,-.025],lie:[-.25,0,0],rightTurn:[0,0,-.12]},
   // Under the left arm, points first.
-  armful:{left:'grip',eye:[-.27,-.29,-.5],tilt:.16,leftAt:[.03,.05,.08],roll:.2},
+  armful:{left:'grip',eye:[-.3,-.33,-.5],tilt:.1,leftAt:[.025,.045,.1],roll:.2},
   load:{left:'grip',right:'grip',eye:[0,-.34,-.52],tilt:.2,leftAt:[-.225,.115,.08],rightAt:[.225,.115,.08],roll:.45}
 }
 export const holdOf=kind=>holds[kind]??(propKinds.includes(kind)?propMesh(kind).userData.tool?holds.tool:holds.load:null)

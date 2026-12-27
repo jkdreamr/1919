@@ -6,7 +6,7 @@ import {letters,pages,stakes,tree} from '../../src/village.js'
 import {hands,play,report} from './hands.mjs'
 
 // What somebody can do differently. The other way round is the other choice.
-export const choices={hurry:false,pull:true,grab:true,slide:true,slow:false,kite:true,notice:'read',letter:'true',pouch:true,tuck:true,
+export const choices={hurry:false,pull:true,grab:true,stare:true,slide:true,slow:false,kite:true,notice:'read',letter:'true',pouch:true,tuck:true,
   beat:true,extra:true,hide:true,low:true,leave:true}
 
 const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
@@ -34,6 +34,8 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
   }
   if(event==='fence'){
     if(!pick.pull) return Object.assign(plan,{go:null}),{special:true}
+    // Look the man in the eye, or don't.
+    if(!a && facts.knot>2) return Object.assign(plan,{go:null,face:pick.stare?who('surveyor'):{x:-3.3,d:17.3,y:.7}}),{special:true}
     if(a){visit(a.at,1.3);a.pull?grip(a.id):a.time && away(a.at)<1.5 && grip(a.id)}
     return {special:true}
   }

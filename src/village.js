@@ -69,6 +69,14 @@ function chase(ops,name,at,pace){
   a.next=ops.clock+.3
   send(ops,name,[[at.x,at.d]],pace)
 }
+// Whose face is he looking at, and does he look at the fence? How far the
+// middle of the view is from a point, in radians.
+const off=(p,at,height)=>{
+  const range=distance(p,at),yaw=bearing(p,at),pitch=Math.atan2(height-p.y,range)
+  return Math.acos(clamp(Math.cos(pitch)*Math.cos(p.pitch)*Math.cos(yaw-p.yaw)+Math.sin(pitch)*Math.sin(p.pitch),-1,1))
+}
+// Along the fence and back, on the road side of it.
+const inspect=[[-2.15,18.9],[-2.2,17.7],[-1.7,19.2],[-2.2,18.2]]
 const lost=facts=>(facts.drops??[]).filter(drop=>!drop.got).length
 
 // Somebody at the roadside would like to know what it says. He can walk on.
@@ -104,6 +112,13 @@ function aside(ops,dt){
   }
 }
 
+// Nobody knows yet what this knot is for.
+const knots=[
+  J('왜 꼭 제 쪽이에요?','Why toward me?'),
+  D('그래야 푸는 것도 네 손이지.','So that you’re the one who can undo it.'),
+  E('저도 할 줄 알아요. 세 번 감으면 더 세요!','I can do it too. Three times is stronger!'),
+  D('세 번 감으면 아무도 못 푼다. 너도.','Three times and nobody gets it open. You either.')
+]
 const beats={
   // Five stakes out, one to go, and the man they belong to has looked round.
   stakes:{
@@ -184,6 +199,8 @@ const beats={
       }
       const father=ops.who('father')
       if(near(ops,father,18)) look(ops,'father',p,dt)
+      // Somebody that angry isn't quiet about it.
+      if(!facts.tangled && !game.queue.length) for(const [i,x] of [33,18].entries()) if(p.x<x) ops.once('shout'+i,[i?V('子供だと思うな！ 捕まえろ！','Never mind that they’re children! Catch them!'):V('待て！ 泥棒！','Stop! Thieves!')])
       const next=left.find(drop=>near(ops,drop,11) && drop.x<p.x+2.5)
       ops.aim(next??(p.x>22?point(20.6,28.1):p.x>14.4?point(14,28.1):p.x>3.5?point(3.4,20.4):father),
         next?'Stake':p.x>14.4?'Lane':p.x>3.5?'Fence':'Father','Run! Get the stakes home',
@@ -215,11 +232,11 @@ const beats={
       game.held=ops.who('sister').holding=facts.hid?null:'armful'
       facts.time.hunt=0
       delete facts.said.birds
-      Object.assign(facts,{coming:0,kick:0})
+      Object.assign(facts,{coming:0,kick:0,sweat:0,told:0,leg:-1})
       if(surveyor.d<26.5 && surveyor.x<12) put(ops,'surveyor',14,28.1,-right),put(ops,'taesik',15.2,28.4,-right)
     },
     update(ops,dt){
-      const {facts,game}=ops,{surveyor,taesik,father}=game.tags
+      const {facts,game,p}=ops,{surveyor,taesik,father}=game.tags
       const time=ops.elapsed('hunt',dt),busy=facts.knot<3
       // He has lost sight of them. He takes the long way round, out of breath.
       if(!facts.coming){
@@ -253,7 +270,14 @@ const beats={
             if(facts.knot===2) ops.talk([D('이제 네 쪽으로. 물러서면서.','Now toward you. Step back with it.')],true)
           }
         }
-      }else ops.aim(null,'','Keep a straight face','')
+      }else if(!here){
+        ops.aim(null,'','Keep a straight face',facts.coming?'Here he comes':'')
+        // There is time to ask, if the rope is tight before he is here.
+        if(!facts.asked && !game.queue.length){
+          facts.asked=1
+          ops.talk(knots)
+        }
+      }
       if(!here) return false
       for(const name of ['surveyor','taesik']) if(!facts.kick) look(ops,name,father,dt)
       for(const name of ['father','sister']) look(ops,name,surveyor,dt)
@@ -263,11 +287,30 @@ const beats={
         T('말뚝 여섯 개가 어디 갔냐고 하십니다.','He wants to know where his six stakes went.'),
         D('글쎄다. 까치가 집 지을 때라.','Hard to say. Magpies, maybe. They’re building nests.'),
         T('… カササギだそうです。','…Magpies, he says.'),
-        V('カササギ？','Magpies?'),
         E('큰 까치요.','Big ones.')
       ],true)
       if(!facts.kick){
-        if(speaking(ops,'Surveyor','Tae-sik','Eun-ji')) return false
+        // Whoever lies with his mouth shut lies with his eyes. The surveyor
+        // walks along the fence and watches what the boy is looking at.
+        if(!busy && !facts.told){
+          const fence=Math.min(...stakeRow.map(at=>off(p,at,.75))),face=off(p,surveyor,1.55)
+          const down=fence<face && fence<.3
+          facts.sweat=clamp((facts.sweat??0)+dt*(down?.62:face<.34?-.3:.2),0,1)
+          ops.watched='He’s watching your eyes'
+          game.suspicion=facts.sweat>.1?facts.sweat:0
+          ops.aim(surveyor,'Surveyor','Keep a straight face',down?'He’s looking where you’re looking':'Look at him. Don’t look at the stakes')
+          if(!surveyor.path?.length && ops.elapsed('stroll',dt)>1.1){
+            facts.time.stroll=0
+            facts.leg=(facts.leg??-1)+1
+            send(ops,'surveyor',[inspect[facts.leg%inspect.length]],.9)
+          }
+          if(facts.sweat>=1){
+            facts.told=1
+            surveyor.path=null
+            game.emit('grasp',surveyor)
+          }
+        }
+        if(!facts.told && speaking(ops,'Surveyor','Tae-sik','Eun-ji','Dae-hyun')) return false
         facts.kick=1
         send(ops,'surveyor',[[-2.35,18.5]],1.6)
         return false
@@ -278,10 +321,10 @@ const beats={
       if(ops.elapsed('boot',dt)<.55) return false
       game.emit('impact-wood',gap)
       if(busy) facts.fell=1
-      const named=busy || facts.seen
+      const named=busy || facts.seen || facts.told
       game.deeds.add(named?'named':'magpies')
       ops.talk(named?[
-        busy?V('これは何だ。','And what is this?'):V('この子だ。','It was this one.'),
+        busy || facts.told?V('これは何だ。','And what is this?'):V('この子だ。','It was this one.'),
         T('… 이름을 적으랍니다.','…He says to write down your name.'),
         D('네가 내 이름을 몰라 묻냐.','You know my name, Tae-sik.')
       ]:[
@@ -293,6 +336,7 @@ const beats={
     },
     leave(ops){
       Object.assign(ops.facts,{knot:3,hid:2,coming:0})
+      ops.watched=null
       ops.game.held=ops.who('sister').holding=null
       send(ops,'surveyor',[[1.3,28],[1.2,64],[2,97],[17,98]],2.1)
       send(ops,'taesik',[[.5,27],[.45,58.2]],2)
@@ -352,7 +396,7 @@ const beats={
         }
         const time=ops.elapsed(id,dt),there=distance(p,spot)<1.7
         look(ops,'sister',spot,dt)
-        ops.aim(null,'','Run to the letter she calls','“'+words[1].slice(0,-1)+'”')
+        ops.aim(null,'','Run to the letter she calls',call+'   ·   “'+words[1].slice(0,-1)+'”')
         if(time<limit && !there) return false
         facts.calling=0
         facts.round++
@@ -1189,12 +1233,9 @@ export const village={
     Officer:ops=>ops.who(ops.game.past('letter')?'guard':'post')
   },
   lines:{
-    fence:()=>[
+    fence:({facts})=>[
       D('태식아. 너희 밭에도 까치가 있었으면 좋았을걸.','Tae-sik. I wish your family’s field had had some magpies.'),
-      J('왜 꼭 제 쪽이에요?','Why toward me?'),
-      D('그래야 푸는 것도 네 손이지.','So that you’re the one who can undo it.'),
-      E('저도 할 줄 알아요. 세 번 감으면 더 세요!','I can do it too. Three times is stronger!'),
-      D('세 번 감으면 아무도 못 푼다. 너도.','Three times and nobody gets it open. You either.')
+      ...facts.asked?[]:knots
     ],
     // Whoever carried it, she can read.
     letter:({facts})=>[

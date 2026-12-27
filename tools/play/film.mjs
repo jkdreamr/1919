@@ -116,6 +116,8 @@ try{
         info={mode,event:game?.step?.event??game?.objective?.event??game?.phase?.id,line:game?.queue?.[0],title:game?.objective?.title,
           hp:game?.p.hp,x:game?.p.x,d:game?.p.d,done:game?.done}
         if(mode!=='play' || !game || game.done || game.p.hp<=0) return info
+        // Here the game runs faster than its loudspeakers. No line waits for them.
+        if(v.game!==game || !v.deaf) v.deaf=Object.defineProperty(game,'playingLine',{get:()=>null,set(){},configurable:true})
         v.game=game
         v.brain.plan=v.decide()
         for(let i=0;i<6;i++){

@@ -68,7 +68,7 @@ export function planting(index,year){
     for(const [i,[x,from,to,lift]] of (field.drills??[]).entries()) line(x,from,to,i+7,lift)
     for(const tile of field.districts?.values()??[]) if(tile.kind==='farm' && Math.abs(tile.x-px)<radius+34 && Math.abs(tile.d-pd)<radius+34){
       for(const s of [-1,1]) for(const t of [-1,1]) for(let row=-5;row<=5;row++) for(const side of [-1,1])
-        line(tile.x+s*16+row*1.85+side*.4,tile.d+t*16-9.2,tile.d+t*16+9.2,tile.key*97+row*4+side+s*31+t*57,.14)
+        line(tile.x+s*16+row*1.85+side*.4,tile.d+t*16-9.2,tile.d+t*16+9.2,tile.key*97+row*4+side+s*31+t*57,.17)
     }
   }
   return (put,field,cellX,cellD,quality,snowed)=>{

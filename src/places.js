@@ -91,6 +91,8 @@ export function printShop(field,art,burnt=false){
 export function places(field,art,index){
   if(index===0){
     schoolhouse(field,art)
+    // Her classroom: the children have swept it, or nobody could read the floor.
+    field.sweep(25.2,33.4,12.6,8.6)
     // Eun-ji's writing desk, by the window.
     lowTable(field,art,desk.x,desk.d,.86,.58,.31,0x7d4c30)
   }
