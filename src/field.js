@@ -34,6 +34,11 @@ export class Field {
     }
     return block
   }
+  // Nothing grows here: a yard that is swept, a floor laid by a chapter.
+  sweep(x,d,w,l,yaw=0){
+    const swept=this.swept??=[]
+    if(!swept.some(at=>at[0]===x && at[1]===d && at[2]===w && at[3]===l)) swept.push([x,d,w,l,yaw])
+  }
   open(x,d,r=.34) {
     const nearby=r>1?this.blocks:this.sectors.get(Math.floor(d/16)*128+Math.floor(x/16))
     return Math.abs(x)<=this.width-r && d>=this.start+r && d<this.end-r &&

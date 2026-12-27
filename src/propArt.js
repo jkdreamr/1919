@@ -124,7 +124,7 @@ export class PropArt {
   constructor(scene,field,tex,art){
     Object.assign(this,{scene,field,art,things:new Map(),shared:new Map(),lanterns:[]})
     this.glow=art.glow.bind(art)
-    this.wood=new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null})
+    this.wood=new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null,color:new T.Color(1.45,1.45,1.45)})
     this.metal=new T.MeshPhongMaterial({vertexColors:true,specular:0x55504a,shininess:26})
     // Two lanterns can throw light at once. The rest only show their flame.
     this.lights=[0,1].map(()=>{
@@ -191,7 +191,7 @@ export class PropArt {
     if(game.ops) for(const f of this.art.fires) f.lit=f.stage===undefined?!(out && Math.hypot(f.x-out[0],f.d-out[1])<.5):!!burns?.[f.stage]
     this.carryLanterns(game,t)
     this.scatter(game,t)
-    if(game.ops?.cart) (this.wagon??=new OxArt(this.scene)).update(game.ops.cart,this.field,t,game.still)
+    if(game.ops?.cart) (this.wagon??=new OxArt(this.scene,this.art,this.art?.quality)).update(game.ops.cart,this.field,t,game.still)
   }
   scatter(game,t){
     const decor=game.ops?.decor

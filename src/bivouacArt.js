@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {SetArt} from './setArt.js'
-import {ox as figure} from './oxcart.js'
+import {hideMaterial,ox as figure} from './oxBody.js'
 import {clamp,distance,point} from './field.js'
 import {climate} from './nature.js'
 import {barrier,boots,cows,height,hooves,hurdles,medic,onRun,rubs,supper,tents} from './bivouacPlaces.js'
@@ -99,9 +99,9 @@ export class OxCamp extends SetArt {
     this.field=field
     // A clear night. They can see their breath, and each other.
     climate.rain=0
-    this.coat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-    const brown=this.coat.clone()
-    brown.color.set(0xa98a72)
+    const {quality=1}=scene.userData
+    this.coat=hideMaterial(quality,tex)
+    const brown=hideMaterial(quality,tex,0xa98a72)
     this.ox=figure(this.coat)
     this.others=cows.map(at=>{
       const cow=figure(brown)
