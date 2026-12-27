@@ -910,7 +910,7 @@ export function objectArt(scene,art,field,quality){
     if(!field.things) return
     for(const thing of field.things.values()){
       // Gates with a look of their own are drawn by propArt.js.
-      if(!builders[thing.kind] || thing.kind==='gate' && thing.look) continue
+      if(thing.kind==='gate' && thing.look) continue
       const entry=entries.get(thing.id)??create(thing)
       const {rig,group}=entry
       group.visible=!thing.cleared && (!p || distance(p,thing)<[57,94,120,150][quality]*entry.far)
