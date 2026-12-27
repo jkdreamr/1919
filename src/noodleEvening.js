@@ -29,7 +29,11 @@ export const pencil={
     const {facts}=ops
     stallUp(ops)
     ops.game.held=facts.officeBowl===1?{kind:'stallBowl',turn:'21200'}:null
-    if(facts.laid && !facts.form) lean(ops)
+    if(facts.laid){
+      const yard={tele:[21.6,40.6],mess0:[21.4,41.4],mess1:[21.65,41.6],mess2:[21.9,41.8],sarge:[22.1,42]}
+      for(const [id,[x,d]] of Object.entries(yard)) Object.assign(ops.who(id),{x,d,eating:false}),wait(ops,id,x,d,1.6)
+      if(!facts.form) lean(ops)
+    }
   },
   update(ops,dt){
     const {facts,game,p}=ops,him=ops.who('taesik'),tele=ops.who('tele')
@@ -189,8 +193,10 @@ export const out={
     }
     Object.assign(ops.who('mess2'),point(20.2,57.6))
     wait(ops,'mess2',20.2,57.6,kids?Math.PI:1.5)
-    Object.assign(ops.who('mess1'),point(24,41.8))
-    ops.who('mess1').still=null
+    // He is out here already, wherever the ox left him.
+    const mess1=ops.who('mess1')
+    if(mess1.x<15) Object.assign(mess1,point(21.6,41.6))
+    Object.assign(mess1,{still:null,path:null})
   },
   resume(ops){
     stallUp(ops)

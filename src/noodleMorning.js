@@ -198,7 +198,7 @@ export const sign={
     }
     if((facts.fish??0)<3){
       look('broth','Put the anchovies in')
-      if(!facts.fish && !play(ops,'fish',dt,[[D('이게 뭐야. 물고기?','What’s this. Fish?'),J('멸치. 국물은 멸치야.','Anchovies. That’s what broth is.'),D('누가 그래?','Says who?'),J('우리 어머니.','My mother.')],[D('…넣어. 듬뿍.','…Put them in. Plenty.')]])) return false
+      if(!facts.fish) play(ops,'fish',dt,[[D('이게 뭐야. 물고기?','What’s this. Fish?'),J('멸치. 국물은 멸치야.','Anchovies. That’s what broth is.'),D('누가 그래?','Says who?'),J('우리 어머니.','My mother.')],[D('…넣어. 듬뿍.','…Put them in. Plenty.')]])
       if(ops.offer('fish',place('broth'),['A handful of anchovies','Another','And one more'][facts.fish??0],{reach:2.2,front:.3,height:1})){
         facts.fish=(facts.fish??0)+1
         game.emit('slosh',place('broth'))
@@ -223,7 +223,6 @@ export const sign={
     if(!facts.named){
       see(ops,lee,'Settle the name of the shop','')
       if(!play(ops,'name',dt,[
-        ...setting.price,
         [D('자. 간판. ‘동욱면옥’.','Right. The sign. “Dong-wook’s”.'),J('네가 안 만드는데.','You’re not cooking.'),D('‘만주제일면옥’.','“Finest Noodles in Manchuria”.'),J('첫날인데.','It’s our first day.'),D('그러니까 아직 아무도 못 이겼지.','So nobody’s beaten us yet.')],
         [J('그냥 국수.','Just “noodles”.'),D('그건 이름이 아니라 음식이잖아.','That’s not a name, that’s a food.'),J('글씨 쓰는 사람이 정하는 거야.','Whoever holds the brush decides.'),D('…글을 배웠어야 했는데.','…I knew I should’ve learned to write.')]
       ])) return false
@@ -335,6 +334,7 @@ export const first={
     const c=at(ops)
     goes(ops,'bong',[...past(c,ops.who('bong'),[c.x,c.d+4]),[c.x,c.d+4]],1.6)
     ops.facts.guest=null
+    ops.talk(setting.price.flat())
   },
   resume(ops){
     stallUp(ops)
