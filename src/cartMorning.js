@@ -65,7 +65,8 @@ const breakfast=[
     ops.prop('supper','letter',supper[1].x,supper[1].d,{y:.86,yaw:.1,spec:{text:'누나 덕재는 밥 잘 먹고 있습니다'}})
     ops.prop('rifle','letter',rifle[1].x,rifle[1].d,{y:.86,yaw:-.08,spec:{text:'누나 덕재는 총 받았습니다'}})
     ops.once('two',[K('어, 편지 썼네? 두 장이에요?','Oh, you did it! There are two?'),J('하나는 네가 말한 대로고, 하나는 누나가 듣고 싶은 거.','One says what you told me to. The other says what she wants to hear.')])
-    ops.aim(ops.cart.beside(0,-1.5),'Tail of the cart','Which one goes to his sister?','The rifle, or the supper')
+    const tail=ops.cart.beside(0,-1.5)
+    ops.aim(near(ops,tail,1.7)?null:tail,'Tail of the cart','Which one goes to his sister?','The rifle, or the supper')
     let sent=null
     for(const [id,at] of [supper,rifle]) if(ops.offer('send-'+id,at,id==='rifle'?'“They gave him a rifle.”':'“He is eating well.”',{reach:2.3,front:.2,height:.9,cost:-ops.gaze(at,.86)*20})) sent=id
     if(!sent) return false
@@ -102,12 +103,13 @@ const breakfast=[
   },
   (ops,dt)=>{
     const boy=ops.who('deokjae'),{facts,game}=ops,t=ops.elapsed('leaving',dt),i=waves.findIndex(([from,to])=>t>from && t<to)
-    ops.aim(null,'','See them off',i<0?'':'He is waving')
+    const {p}=ops,clear=i<0 || ops.field.visible(p,point(p.x+(boy.x-p.x)*.94,p.d+(boy.d-p.d)*.94),p.y-.3,1)
+    ops.aim(boy,'Deok-jae','See them off',i<0?'':clear?'He is waving':'He is waving. Step out where he can see you')
     if(t>3) ops.chat('list',[M('쌀, 소금, 바늘. 또 뭐?','Rice, salt, needles. What else?'),D('국수!','Noodles!'),M('안 들려!','Can’t hear you!')])
     if(t>10 && ops.once('tune')) game.emit('namil',ops.who('namil'))
     boy.pose=i>=0?'wave':null
     if(boy.pose) boy.yaw=Math.atan2(ops.p.x-boy.x,ops.p.d-boy.d)
-    if(i>=0 && !(facts.waved&1<<i) && ops.offer('wave'+i,ahead(ops),'Wave back',{reach:3,front:-1})){
+    if(i>=0 && !(facts.waved&1<<i) && ops.offer('wave'+i,boy,'Wave back',{reach:70,front:.8})){
       facts.waved|=1<<i
       if(facts.waved===7) ops.talk([K('팔 떨어지겠어요! 들어가요!','Your arm’ll fall off! Go in!')])
       else ops.chat('back',[K('반만 먹어요! 반은 형 먹고, 반은 동욱이 형!','Only half! Half for you, half for Dong-wook!')])

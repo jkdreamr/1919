@@ -106,6 +106,17 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     if(a.id==='send-'+id) tap()
     return true
   }
+  if(event==='dawn' && ops.title==='See them off' && ops.who('deokjae').beside){
+    const boy=ops.who('deokjae')
+    plan.go=boy.pose==='wave' && !a?.id?.startsWith('wave') && ops.hint.includes('Step out')?at(p.x-.6,p.d+3):null
+    plan.face=boy
+    if(a?.id?.startsWith('wave')) tap()
+    return true
+  }
+  if(event==='dawn' && ops.title.startsWith('Which one') && !a){
+    plan.face=ops.decor.get(c.rifle?'rifle':'supper')??plan.face
+    if(!ops.goal) return plan.go=null,true
+  }
   if(event==='dawn' && ops.title.startsWith('Half for him')){
     if(c.share) return want(ops.who('lee'),'share')
     if(a?.id==='all') return use()
