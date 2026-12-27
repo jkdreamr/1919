@@ -50,7 +50,8 @@ export class Visit extends Pilot {
     // A chore at a time, the nearest first, as somebody would who looks round.
     const chore=!this.sloppy && ops?.todo?.length && ops.todo.reduce((a,b)=>distance(a,p)<distance(b,p)?a:b)
     if(chore) Object.assign(plan,{go:chore,face:{x:chore.x,d:chore.d,y:.4},near:.9})
-    else if(ops?.seat && step.live) plan.go=null,plan.face=ops.seat.eyes??plan.face
+    else if(ops?.regard && step.live) plan.go=null,plan.face={x:ops.regard.x,d:ops.regard.d}
+    else if(ops?.seat?.fixed && step.live) plan.go=null,plan.face=ops.seat.eyes??plan.face
     const custom=this.choose?.(game,this,plan)
     if(custom===true) return plan
     if(danger && !(game.panic!==undefined)){
@@ -77,7 +78,7 @@ export class Visit extends Pilot {
       const watched=hot.some(a=>distance(a,p)<40 && game.field.visible(a,p,1.5,p.y-.3))
       if(watched && action.time>.8 && !this.bold) return plan
       if(action.time){
-        plan.interact=true
+        plan.interact=!ops?.spent
         plan.go=null
         plan.face=action.at
       }else if(this.lastTap===undefined || this.time-this.lastTap>.6){

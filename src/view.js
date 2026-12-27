@@ -2017,6 +2017,8 @@ export class View {
     // from the memory. This same map hosts daytime combat and Front Lines.
     const evening=this.index===6 && (game.objective?.event==='remember'||!!game.sit)
     const facts=game.ops?.facts
+    // Hours pass behind a black screen.
+    if(game.curtain) this.art.dated=false
     this.art.animate(t,p,dt,game.clock,evening,facts?.night??0,facts?.dawn??0)
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.

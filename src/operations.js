@@ -29,7 +29,7 @@ import {inView} from './arrivals.js'
 // Families that leave a house together are in households.js, sentries in sentries.js, drawing in propArt.js.
 const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
-  'guide','still','beside','leaving','pose','holding','eating','onCart','strain','afraid','glad','dummy','staged','chasing','elder','name','partnerKey','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
+  'guide','still','beside','leaving','pose','holding','eating','onCart','strain','afraid','glad','dummy','staged','chasing','elder','name','partnerKey','far','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
 const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
 
 export class Operations {
@@ -44,6 +44,8 @@ export class Operations {
     this.goal=null
     this.title=this.hint=''
     this.stealth=false
+    // With `scoped` two scenes may both call something 'look'.
+    this.scope=''
     this.decor=new Map()
     if(this.facts.cart) this.cart=new OxCart(this,this.facts.cart)
     plan.things?.(this)
@@ -171,12 +173,13 @@ export class Operations {
 
   // --- Talking to the player ----------------------------------------------
   once(id,lines){
+    id=this.scope+id
     if(this.facts.said[id]) return false
     this.facts.said[id]=1
     if(lines) this.talk(lines)
     return true
   }
-  said(id){return !!this.facts.said[id]}
+  said(id){return !!this.facts.said[this.scope+id]}
   // Banter never talks over a line that matters. Urgent lines clear the way.
   talk(lines,urgent=false){
     const {game}=this
@@ -186,7 +189,7 @@ export class Operations {
     game.walkAndTalk=true
   }
   chat(id,lines){
-    if(this.facts.said[id] || this.game.queue.length) return false
+    if(this.said(id) || this.game.queue.length) return false
     return this.once(id,lines)
   }
   notice(text,seconds=3.2){
@@ -208,12 +211,20 @@ export class Operations {
   }
   aim(at,label,title,hint){
     this.goal=at?point(at.x,at.d):null
-    this.mark=null
+    this.mark=this.regard=null
     this.label=label
     if(title!==undefined) this.title=title
     this.hint=hint??''
   }
-  elapsed(id,dt=0){return this.facts.time[id]=(this.facts.time[id]??0)+dt}
+  // A load on his back or in his arms sets the pace: 1 is none.
+  carry(kind,pace){
+    this.game.held=kind
+    this.burden=pace
+  }
+  elapsed(id,dt=0){
+    id=this.scope+id
+    return this.facts.time[id]=(this.facts.time[id]??0)+dt
+  }
 
   // Ask every frame. True on the frame the player has done it.
   offer(id,at,label,{time=0,reach=1.95,front=.42,height=1,why,cost=0}={}){
@@ -232,6 +243,11 @@ export class Operations {
     if(!field.visible(p,edge,p.y-.3,height)) return false
     this.candidates.push({id,at,label,time,why,cost:cost+gap*(1.6-facing)})
     return false
+  }
+  // How straight the player is looking at something y metres off the ground.
+  gaze(at,y=1){
+    const {p}=this,pitch=Math.atan2(y-p.y,Math.max(.1,distance(p,at)))
+    return Math.cos(pitch)*Math.cos(p.pitch)*Math.cos(bearing(p,at)-p.yaw)+Math.sin(pitch)*Math.sin(p.pitch)
   }
   press(){
     const action=this.game.action
@@ -277,6 +293,7 @@ export class Operations {
   }
   tell(id,lines,urgent){
     if(this.once(id)) this.talk(lines,urgent)
+    id=this.scope+id
     this.telling??={}
     if(!this.telling[id]) this.telling[id]=[lines].flat().at(-1)
     return !this.game.queue.includes(this.telling[id])
@@ -306,7 +323,7 @@ export class Operations {
   steer(input){
     const {game}=this
     if(this.riding || game.curtain || this.gliding) return {...input,forward:0,right:0,jump:false,run:false,crouch:false,fire:false,aim:false}
-    if(!this.seat) return input
+    if(!this.seat) return this.burden?{...input,run:false,jump:false,pace:(input.pace??1)*this.burden}:input
     if((input.forward||input.right||input.jump) && !this.seat.fixed) this.seat=null
     return {...input,forward:0,right:0,jump:false,run:false,crouch:false}
   }
@@ -538,12 +555,14 @@ export class Operations {
     this.fired=null
     this.held=0
     this.stealth=false
-    this.game.held=null
+    this.carry(null,0)
+    this.hens=null
     this.seat=null
     this.todo=null
     this.decor.clear()
     if(!beat || !game.step.live) return
     const {event}=game.step
+    this.scope=this.plan.scoped?event+':':''
     this.title=game.step.title
     this.hint=''
     if(this.facts.beat!==event){

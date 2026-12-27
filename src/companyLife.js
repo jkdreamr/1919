@@ -21,7 +21,12 @@ export function everybody(ops){
 // places: {key:[x,d,yaw,{seated,face,pose}]}. Only while nobody can see it done.
 export function stage(ops,places,at){
   for(const a of ops.people){
-    if(!a.key || a.unit) continue
+    // Whoever was fighting here has been gone for hours, on his feet or not.
+    if(a.unit){
+      Object.assign(a,{hidden:true,fled:true,retreating:true,post:true,side:0,path:null})
+      continue
+    }
+    if(!a.key) continue
     const spot=places[a.key]
     Object.assign(a,{path:null,guide:false,beside:null,leaving:false,guardPoint:null,command:null,dest:null,waypoint:null,duck:0,aim:0,
       seated:false,eating:false,pose:null,holding:null,afraid:false,glad:false,side:0,target:null,still:null,hidden:!spot})

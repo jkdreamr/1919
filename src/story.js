@@ -204,7 +204,14 @@ export const chapters=[
       live('Learn the rifle on something that isn’t a man','range'),
       live('Find out why Nam-il hasn’t whistled','tracks'),
       live('Get the old man away from the soldiers','lure'),
-      live('Make it look as if nobody came','hide')
+      live('Make it look as if nobody came','hide'),
+      live('Get Nam-il out of the straw','ankle'),
+      live('Watch the far road and count','watch'),
+      live('Keep the old soldier company','packet'),
+      live('Find out who sat down in the snow','light'),
+      live('Send word to one house','rest'),
+      live('Help Ok-bun print the notices','press'),
+      live('See what Man-su is bringing','hens')
     ]
   },
   {
@@ -298,7 +305,16 @@ export const deeds={
   teacherFreed:'The schoolmaster got out and went north',
   studentFreed:'The student got out',
   boatmanFreed:'The boatman got out',
-  porterFreed:'The porter got out'
+  porterFreed:'The porter got out',
+  printerLeft:'The printer was left at the wall with half a message',
+  // Chapter IV
+  praised:'Deok-jae was told he shoots well',
+  elderHome:'The old man at the end of the lane got home',
+  threeBowls:'The soldiers counted three bowls and left',
+  namilWrote:'Nam-il learned to write “Mother”',
+  metOkbun:'He went out to the light and found Ok-bun',
+  toldOkbun:'He told Ok-bun he had seen her father',
+  threeHens:'All three New Year hens were caught'
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)
