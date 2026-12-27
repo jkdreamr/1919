@@ -12,10 +12,9 @@ export const finalChapter={
   sight:27,
   shout:26,
   shotRange:60,
-  // The nine steps this chapter used to have, and where each one landed.
-  stages:[0,1,1,2,5,5,8,9,12],
-  poses:[[start.x,start.d,0,0],[-1.6,-3,0,0],[-1.6,20,.9,0],[5.6,27,-1.2,0],[-11,47.6,2.6,0],[-4.4,56,.4,0],[1.6,72,0,0],[0,122,0,0],[0,162.6,0,0],[0,161,Math.PI,0],
-    [-13.6,44.6,.9,0],[-11.4,44.6,.6,0],[0,163,0,0]],
+  // Where somebody stands who comes back from a checkpoint older than this plan.
+  poses:{descend:[start.x,start.d,0,0],listen:[-1.6,-3,0,0],dishes:[-1.6,20,.9,0],boots:[5.6,27,-1.2,0],notebook:[-11,47.6,2.6,0],school:[-4.4,56,.4,0],
+    late:[1.6,72,0,0],ford:[0,122,0,0],count:[0,162.6,0,0],back:[0,161,Math.PI,0],roof:[-13.6,44.6,.9,0],run:[-11.4,44.6,.6,0],hearth:[0,163,0,0]},
   voices,
   cast,
   things(ops){
@@ -25,12 +24,15 @@ export const finalChapter={
     ops.put('ownCart','cart',0,133.1,{w:2.6,l:1.3})
     // What the roof brings down over the hatch.
     ops.put('hatchBeam','barricade',-8.6,45.2,{w:2.2,l:.7,h:1.2,state:'broken'})
+    // And inside, first across one side and then across the other.
+    ops.put('crawlWest','barricade',-12.1,49.9,{w:2.7,l:.6,h:.8,state:'broken'})
+    ops.put('crawlEast','barricade',-9.2,49.9,{w:3,l:.6,h:.8,state:'broken'})
     ops.put('hatchFall','barricade',-11,46.2,{w:1.9,l:.8,h:1.5,state:'broken'})
   },
   // Dusk takes most of the light. A lantern lights its owner better than it
   // lights anybody else.
   light(ops,p,a){
-    if(!ops.facts.dusk) return .9
+    if(ops.facts.hour!=='dusk') return .9
     const fires=[[1.2,113],[-10.5,50]]
     let value=.3
     for(const [x,d] of fires) value=Math.max(value,1-Math.max(0,distance({x,d},p)-2.5)/7)
