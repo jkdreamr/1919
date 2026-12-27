@@ -59,6 +59,11 @@ function picket(g){
   posts.slice(0,size(g,3,4,4)).forEach(([x,d,yaw])=>g.spawnAt('enemy',x,d,-1,{calm:true,unit:'picket',yaw,watching:yaw,guardPoint:point(x,d),exit:point(20,190)}))
 }
 
+function scouts(g){
+  g.soldiers([[10,221.4],[11.4,222.2],[9.4,222.8]].slice(0,size(g,2,3,3)),i=>({calm:true,held:true,waits:true,waitFor:true,unit:'scouts',path:[[9.6+i*1.1,221+(i%2)*1.1]],exit:point(-22,206)}))
+}
+const patrolWay=i=>[[4,220+i*.6],[-4.6,218.4+i*.6],[-13,214+i*.6],[-22+i*.5,205],[-25.6+i*.4,195+i],[-27.4,182+i],[-25.6,168+i],[-22,157+i],[-17,150+i]]
+
 // The families, then the wounded, then the boy with Chil-bok by the hand.
 function order(g){
   return ['v2','v4','v0','v3','v5','v1','manSu','sunDal','deokJae','haeSu','namIl','giTae','lookout','chilBok','dol'].filter(tag=>g.tags[tag]?.hp && !g.tags[tag].hidden)
@@ -110,6 +115,8 @@ export const crossingPhases=[
         g.step('climb')
       }else if(count){
         g.talk('twelve')
+        // Their three are at the head of the bridge before anybody can see it.
+        scouts(g)
         g.step(g.tags.namIl?.hp?'letter':'race')
         g.checkpoint()
       }else if(letter){
@@ -161,8 +168,10 @@ export const crossingPhases=[
       }else if(now.step==='race'){
         if(g.lean && !g.queue.length && now.march.at>24 && g.once('roof')) g.talk('roof')
         // Three men from the bridge, sent to see what the shelling hit.
-        if(g.once('scouts')) g.soldiers([[-13,214],[-11.6,215],[-13.6,216]].slice(0,size(g,2,3,3)),i=>({calm:true,unit:'scouts',speed:1.5,
-          path:[[-22+i*.5,205],[-25.6+i*.4,195+i],[-27.4,182+i],[-25.6,168+i],[-22,157+i],[-17,150+i]],exit:point(-22,206)}))
+        if(g.once('scouts')){
+          if(!g.unit('scouts').length) scouts(g)
+          for(const [i,a] of g.unit('scouts').entries()) Object.assign(a,{held:false,waits:false,waitFor:false,speed:1.5,path:patrolWay(i)})
+        }
         const near=g.unit('scouts').filter(a=>a.calm && a.d>p.d).sort((a,b)=>a.d-b.d)[0]
         if(near && distance(near,p)<32 && !g.log.heard && g.once('hush')){
           g.voice=near
@@ -470,9 +479,11 @@ export const crossingPhases=[
           g.step('drop')
         }
       }
-      // Whoever is hit on the last few steps is pulled up and pushed on.
-      if(['last','drop'].includes(now.step)) for(const a of [lee,mentor]) if(a?.hp && a.downed && clock-(a.downedAt??0)>3){
-        g.revive(a,60)
+      // Whoever is hit on the last few steps is pulled up and pushed on, and so
+      // is whoever has stopped on the bridge.
+      if(['last','drop'].includes(now.step)) for(const a of [lee,mentor,...standing(g)]) if(a?.hp && a.x<38.2){
+        if(a.downed?clock-(a.downedAt??0)<3:now.step==='last' || a.path?.length || g.since<3) continue
+        if(a.downed) g.revive(a,60)
         g.sendOff(a.tag,over.filter(([x,d])=>x>a.x+1 || d>a.d+3 && d>230),{speed:3})
       }
       if(now.step==='drop'){
