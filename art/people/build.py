@@ -156,7 +156,7 @@ WARDROBE = {
                                                   rise=.29, long=.36, stiffness=.3)),
     'chima': ('woman', [], lambda w, b: skirt(w)),
     'jeogori': ('man', ['baji'], lambda w, b: jacket(w, b)),
-    'belted': ('man', ['baji'], lambda w, b: jacket(w, b, belt=(.12, .007, .03), length=.66)),
+    'belted': ('man', ['baji'], lambda w, b: jacket(w, b, belt=(.12, .007, .03), length=.66, waist=.82)),
     'durumagi': ('man', ['baji'], lambda w, b: jacket(w, b, 2.8, width=.57, length=1.1, hole=.25, reach=.76, cuff=.175, flare=.6, room=.03)),
     'short': ('woman', ['chima'], lambda w, b: jacket(w, b, width=.5, length=.315, hole=.2, reach=.71, cuff=.125, drop=.035, neck=.08, front=.17, flare=.12)),
     'tunic': ('man', ['breeches'], lambda w, b: jacket(w, b, belt=(.12, .008, .045), width=.52, length=.7, hole=.235, reach=.705, cuff=.125, waist=.95,

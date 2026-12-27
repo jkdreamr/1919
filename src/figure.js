@@ -5,7 +5,7 @@ import * as THREE from 'three'
 
 async function load(){
   if(typeof document==='undefined') return null
-  const response=await fetch('/figures.bin?v=1')
+  const response=await fetch('/figures.bin?v=2')
   if(!response.ok) throw Error('Missing figures')
   const buffer=await response.arrayBuffer()
   const length=new DataView(buffer).getUint32(0,true)
@@ -57,7 +57,7 @@ let folds
 const foldsReady={value:false}
 export function foldTexture(){
   if(!folds && figures){
-    folds=new THREE.TextureLoader().load('/figures.webp?v=1',()=>{foldsReady.value=true})
+    folds=new THREE.TextureLoader().load('/figures.webp?v=2',()=>{foldsReady.value=true})
     folds.flipY=false
     folds.anisotropy=4
   }
@@ -224,7 +224,7 @@ function clothMaterial(source,uniforms,wound,whole){
         if(face && atlasReady){
           vec4 painted=texture2D(portraits,piece.xy,-.5);
           vec3 albedo=painted.rgb/vec3(.604,.37,.25);
-          diffuseColor.rgb=mix(locks*(.55+.5*albedo.g),dyed*albedo*vec3(1.1,1.02,.95),painted.a);
+          diffuseColor.rgb=mix(locks*(.55+.5*albedo.g),dyed/.9*albedo*vec3(1.1,1.02,.95),painted.a);
         }else if(eye){
           float ring=length(piece.xy-.5)/.066,soft=clamp(fwidth(ring),.05,1.);
           diffuseColor.rgb=mix(vec3(.4,.35,.31),vec3(.02,.012,.008),1.-smoothstep(1.-soft,1.+soft,ring));
@@ -260,9 +260,12 @@ function clothMaterial(source,uniforms,wound,whole){
       // Folds, armpits and the space between the legs see little sky. The
       // sun is shadowed by the real map, so it only loses the fine creases.
       if(bare) openSky=max(openSky,.86);
+      ${whole?'if(floor(piece.w+.5)==7.) openSky=1.; // as open as the near head':''}
       reflectedLight.indirectDiffuse*=.16+.84*openSky*openSky;
       reflectedLight.indirectSpecular*=openSky;
       reflectedLight.directDiffuse*=.62+.38*openSky;
+      // Cotton has no sheen. A low sun would put sparks along every pleat.
+      if(!bare && !hide) reflectedLight.directSpecular*=mix(.18,1.,damp)*openSky;
     `).replace('#include <opaque_fragment>',`
       if(!bare && !hide){
         // Loose fibres catch light along the edge of a sleeve.
@@ -313,8 +316,8 @@ export class Figure{
     body.add(this.mesh)
   }
   // The same clothes on many bodies: rows holds the joints of each.
-  many(rows){
-    const [source,wound,whole]=this.cut,uniforms={...this.uniforms,rows:{value:rows}}
+  many(rows,all){
+    const [source,wound,whole=all]=this.cut,uniforms={...this.uniforms,rows:{value:rows}}
     return [clothMaterial(source,uniforms,wound,whole),shadowMaterial(uniforms)]
   }
   level(value){

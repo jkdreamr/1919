@@ -53,6 +53,10 @@ def jacket(body, width=.56, length=.6, hole=.24, reach=.75, cuff=.165, flare=0.,
         line = cut*(open_ if sign > 0 else 1-(1-open_)**2)
         rows = down/length
         y = line[:, None]*(1-rows)+down[None]
+        if sign > 0:
+            # The breast carries the point of the neck lower than the shoulders
+            # carry the sides. Cut that much off, or the hem hangs in a tip.
+            y = y-.27*front*np.clip(1-np.abs(xs)/.15, 0, 1)[:, None]**.8*rows**3
         wide = 1+flare*smooth(y, hole, 1.1*length)*(y-hole)/max(.01, length-hole)
         nip = 1-(1-waist)*np.exp(-((y-.4)/.1)**2)
         x = xs[:, None]*wide*nip
@@ -199,10 +203,10 @@ def falls(garment, row, after=1.2, least=.955):
     lines = []
     for s in garment.sheets:
         if s.name in ('front', 'back'):
-            ids, down = garment.point[s.ids()], -s.flat[0, :, 1]
-            at = int(np.abs(down-row).argmin())
+            ids, down = garment.point[s.ids()], -s.flat[:, :, 1]
+            at = int(np.abs(down[0]-row).argmin())
             for j in range(at+1, ids.shape[1]):
-                lines.append(np.stack([ids[:, at], ids[:, j], np.full(len(ids), (down[j]-down[at])*1e6).astype(int)], 1))
+                lines.append(np.stack([ids[:, at], ids[:, j], ((down[:, j]-down[:, at])*1e6).astype(int)], 1))
     top, low, drop = np.concatenate(lines).T
     drop = drop*1e-6*least
 
