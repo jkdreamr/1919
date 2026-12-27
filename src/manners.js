@@ -42,7 +42,8 @@ export function manners(game,a,dt){
   }
   const facing=m.seen?off(p,a):9,still=busy(a)
   // The rifle is always in his hands. It is the sights that frighten people.
-  const aimed=p.aim>.6 && game.kind && !game.held && !game.quiet && facing<Math.atan2(.32,range)+.02 && Math.abs(p.pitch)<.5
+  const comrade=['ally','mentor','lee','friend'].includes(a.role)
+  const aimed=p.aim>.6 && !comrade && game.kind && !game.held && !game.quiet && facing<Math.atan2(.32,range)+.02 && Math.abs(p.pitch)<.5
   m.gun=clamp(m.gun+(aimed?dt:-dt),0,3)
   if(m.gun>.4 || m.scared && m.gun>0){
     if(!m.scared && mayTalk(game,a)) bark(game,a,'gun')

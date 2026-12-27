@@ -13,8 +13,8 @@ export function muster(g,places,props){
   return tags.flatMap((tag,i)=>places[i] && !g.log.lost?.includes(tag)?[g.person(tag,'ally',...places[i],1,{...look(i),...props})]:[])
 }
 // In a chapter of operations. They are at their post when it begins.
-export function posted(ops,places){
-  places.forEach(([x,d,yaw=Math.PI],i)=>ops.cast(tags[i],'ally',x,d,{...look(i),side:1,watch:false,still:{x,d,yaw}}))
+export function posted(ops,places,props){
+  places.forEach(([x,d,yaw=Math.PI],i)=>ops.cast(tags[i],'ally',x,d,{...look(i),side:1,watch:false,still:{x,d,yaw},...props}))
 }
 export const standing=g=>tags.map(tag=>g.tags[tag]).filter(a=>a?.hp>0 && !a.hidden)
 // Who fell since he last asked. Each is counted once.

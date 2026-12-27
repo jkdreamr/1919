@@ -1344,6 +1344,11 @@ if(import.meta.env.DEV) window.__1919={
   get game(){return game},get mode(){return mode},get view(){return view},sound,options,
   skip:()=>false
 }
+// The ` key writes over everybody's head what is going on inside it.
+if(import.meta.env.DEV) import('./overlay.js').then(({overlay})=>{
+  const toggle=overlay(()=>window.__1919)
+  addEventListener('keydown',e=>{if(e.code==='Backquote' && !e.repeat) toggle()})
+})
 async function launch(){
   const response=await fetch('/hands.bin?v=2')
   if(!response.ok) throw Error('Missing hand models')

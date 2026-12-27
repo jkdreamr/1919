@@ -1,9 +1,10 @@
 import {bearing,clamp,distance,point} from './field.js'
-import {inView} from './arrivals.js'
+import {arrive,inView} from './arrivals.js'
 import {look,settle} from './sentries.js'
 import {lure} from './dark.js'
 import {play} from './cues.js'
 import {doli} from './lesson.js'
+import {hold,posted,tags} from './riflemen.js'
 import {bearers,burden,flock,hollowBeats,ridge,villageThings,villagers,voices} from './springHollow.js'
 
 // The evening after the raid. The stolen orders are a list of everybody who
@@ -74,6 +75,8 @@ function camp(ops){
   if(went.manSu==='home') ops.cast('mansu','man',5.3,-1.6,{side:0,name:'Man-su'})
   if(went.deokJae==='home') ops.cast('deokjae','ally',-.7,1.15,{side:0,name:'Deok-jae'})
   ops.cast('okbun','woman',3.3,5.4,{side:0,name:'Ok-bun',seed:58})
+  // These three went over the river first, to hold the shrine.
+  posted(ops,tags.map(tag=>seats[tag]),{hidden:true})
   villagers(ops)
 }
 const round=(ops,names)=>{for(const name of names) if(ops.who(name)) ops.who(name).still=null}
@@ -636,6 +639,7 @@ const bait={
   enter(ops){
     const {facts}=ops
     facts.alarm=0
+    facts.woken=null
     facts.stay=false
     ops.talk([...facts.woke?[U('앞사람들은 건넜는데요. 문이 무거워서 저희가 늦었어요.','The others got over. We were too slow with the door.')]:[],
       D('다리에 넷. 다리 하나에 넷은 너무 많지.','Four on the bridge. That’s too many for one bridge.'),
@@ -716,6 +720,8 @@ const bait={
       }
     }
     cross(ops,dt)
+    downriver(ops)
+    relief(ops,dt)
     marker(ops)
     settle(ops,9)
     if(p.x<112 || distance(p,shrine)>9 || ops.tension) return false
@@ -725,6 +731,50 @@ const bait={
 const asking=[D('누가 저 위에서 좀 놀아 주면 되는데.','If somebody would just keep them company up there…'),
   J('등불 줘요.','Give me the lantern.')]
 const ticking=ops=>!['held','left'].includes(ops.facts.clock)
+// Shots bring everyone. From this side that is whoever is searching upriver,
+// and from the other the three at the shrine. They come down to the far end of
+// the bridge and shoot, and what hits them there isn't undone.
+const down=[[89.4,2],[90.2,-12],[90.6,-22]]
+function downriver(ops){
+  const {facts,game}=ops
+  if(facts.woken==null && ops.tension && ops.clock-(ops.p.shotAt??-9)<1) facts.woken=ops.clock
+  if(facts.woken==null || facts.sent || ops.clock-facts.woken<4) return
+  facts.sent=1
+  const n={story:3,resistance:5,veteran:7}[game.difficulty]??5
+  const from=arrive(game,Array.from({length:n},(_,i)=>point(88+(i%2)*1.6,18+(i>>1)*1.8)),{min:40})
+  ops.section('downriver',from.map(({x,d})=>[x,d,Math.PI])).forEach((a,i)=>{
+    ops.send(a,down.map(([x,d])=>[x+(i%2)*1.7,d+(i>>1)*1.6]),3.6,{errand:'wary',lantern:i===1})
+    a.cooldown=1.5+i*.3
+    a.rally=point(90.6,-22)
+    // Every second one has heard the rifles on the other bank.
+    if(i%2) a.tip=point(103.8,2)
+  })
+  ops.talk([D('위쪽에서 더 온다! 건너편에서 우리 애들이 붙었어!','More of them, from upriver! Our lads have come down on the far side!')],true)
+}
+const landing=[[103.2,-29.6],[103.4,-34.6],[106,-32.4]],upriver=[[103.6,3.4],[104.6,-6.8],[103.2,9.6]]
+function relief(ops,dt){
+  const {facts,p}=ops
+  const men=tags.map(tag=>ops.who(tag)).filter(a=>a?.hp && !a.downed)
+  const loud=ops.enemies.some(a=>!a.calm && (distance(a,p)<50 || distance(a,point(98,-32))<34))
+  facts.lull=loud?0:(facts.lull??9)+dt
+  if(loud){
+    // They keep level with him, on their own side of the water.
+    const posts=p.d>-12?upriver:landing
+    if(men.some(a=>a.hidden)){
+      const from=arrive(ops.game,landing.map(([x,d])=>point(x+9,d)),{min:26,max:60})
+      for(const a of men) if(a.hidden) Object.assign(a,from[tags.indexOf(a.key)],{hidden:false})
+    }
+    for(const a of men){
+      const [x,d]=posts[tags.indexOf(a.key)]
+      if(a.guardPoint?.x===x) continue
+      hold(a,x,d,-1.2)
+      a.seated=false
+    }
+  }else if(facts.lull>5) for(const a of men) if(a.guardPoint){
+    const [x,d]=seats[a.key]
+    Object.assign(a,{guardPoint:null,still:{x,d,face:point(104,-32)}})
+  }
+}
 // Ten to four was a while ago.
 function strike(ops,dt){
   const {facts,game}=ops,groom=ops.who('groom')
@@ -785,6 +835,7 @@ function cross(ops,dt){
 // ---- Eight: names --------------------------------------------------------------------
 const seats={mentor:[128,-31.2],lee:[125.4,-33.6],gran:[129.7,-34.6],boymother:[131.4,-33.2],dol:[130.4,-32.4],namil:[126,-31.4],mansu:[133,-36.4],deokjae:[131.8,-38.4],okbun:[126.6,-36.4],
   potter:[127.2,-37.6],farmer:[124.6,-36.8],groom:[130.4,-37.4],bride:[129,-36.6],birth:[132,-35.4],
+  rifle0:[121.6,-31.4],rifle1:[121,-37.6],rifle2:[123,-28.4],
   f0:[134.4,-32.2],f1:[135.2,-33],f2:[134,-38.4],f3:[135.4,-37.2],f4:[134.8,-35],f5:[136,-34.2],f6:[136.2,-36]}
 const sitting=['gran','boymother','namil','birth','farmer','f1','f3','f5']
 const late=['gran','boymother','dol','lee','potter','farmer','groom','bride','birth','f2']
@@ -837,7 +888,10 @@ const dawn={
       if(!near) return false
       facts.counted=1
       const n=heads(ops),lamps=5+(facts.woke?facts.ridge?.sent??0:0)
-      ops.talk([S('…'+korean(n-1)+', '+korean(n)+'. 다 왔다.','…'+capital(english(n-1))+', '+english(n)+'. That’s everyone.'),
+      const fell=tags.some(tag=>ops.who(tag) && !ops.who(tag).hp)
+      ops.talk([...fell?[S('…'+korean(n-1)+', '+korean(n)+'.','…'+capital(english(n-1))+', '+english(n)+'.'),
+        O('다리로 뛰어간 사람이 안 왔어요.','They ran down to the bridge. They didn’t all come back.'),S('…봤다. 이름부터 적자.','…I saw. We’ll write that down first.')]:
+        [S('…'+korean(n-1)+', '+korean(n)+'. 다 왔다.','…'+capital(english(n-1))+', '+english(n)+'. That’s everyone.')],
         ...facts.woke?[W(korean(n+1)+'이요.',capital(english(n+1))+'.'),S('…'+korean(n+1)+'.','…'+capital(english(n+1))+'.')]:[],
         S('등불이 얼마나 되더냐.','How many lanterns did they have?'),D('많던데요.','A lot.'),
         B(ones[lamps]+'이요. 속으로 셌어요.',capital(english(lamps))+'. I counted in my head.'),
