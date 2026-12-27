@@ -188,6 +188,13 @@ Object.assign(scenes,{
       cameras:[[x-1.9,d-.4,1.35,x-1.9,d+2,.6],[x+1.9,d-.4,1.35,x+1.9,d+2,.6],[x-1.9,d+1.9,1.4,x-1.9,d+4.2,.55],[x+1.9,d+1.9,1.4,x+1.9,d+4.2,.55],[x-4.6,d+1.4,1.3,x-1.2,d+2.3,.6]],
       times:[2.2,2.75]}
   }},
+  // What people do with their hands when a rifle points at them.
+  scared:{width:960,height:540,async setup({game}){
+    const {add}=await company(game)
+    const people=[['woman','palms'],['man','palms'],['child','palms'],['woman','yield']].map(([role,pose],i)=>add(role,(i-1.5)*1.15,2.8,Math.PI,{side:0,pose,afraid:true}))
+    const {x,d}=at
+    return {tick(){},people,cameras:[[x-.1,d-.3,1.5,x-.1,d+2.8,.9],[x+3.4,d+1.4,1.4,x,d+2.9,.9]],times:[1.6]}
+  }},
   // The clerk among people he could be mistaken for, and Ok-bun with her press.
   names:{width:960,height:540,async setup({game}){
     const {add,walk}=await company(game)
