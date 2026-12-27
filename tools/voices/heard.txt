@@ -1,0 +1,49 @@
+Bong-gu|내 도시락!|My lunch!
+Bun-i|신발 한 짝이 없어요.|I’ve only got one shoe.
+Child|뒤에요!|Behind us!
+Child|왼쪽!|Left!
+Geum-sun|저는 맨 나중에 갈게요… 네.|I can wait till last… all right.
+Grandmother|… 종이는 가져간다.|…I’m keeping the paper.
+Grandmother|간장 한 방울이면 찬밥도 밥이다. 먹어라.|One drop of this and cold rice is a meal. Eat.
+Jun-seo|강분이. 넷.|Kang Bun-i. Four.
+Jun-seo|김복례. 아홉.|Kim Bok-rye. Nine.
+Jun-seo|남일.|Nam-il.
+Jun-seo|돌이.|Dol.
+Jun-seo|박민재.|Park Min-jae.
+Jun-seo|샘골 할머니.|The grandmother from Spring Hollow.
+Jun-seo|서승재. 다섯.|Seo Seung-jae. Five.
+Jun-seo|서승재.|Seo Seung-jae.
+Jun-seo|순아 어머니. 열둘.|Sun-a’s mother. Twelve.
+Jun-seo|순아.|Sun-a.
+Jun-seo|오등은 이에 아 조선의 독립국임과 조선인의 자주민임을 선언하노라.|We hereby declare that Korea is an independent state and that Koreans are a free people.
+Jun-seo|윤갑수. 여섯.|Yun Gap-su. Six.
+Jun-seo|이동욱.|Lee Dong-wook.
+Jun-seo|이봉구. 둘.|Lee Bong-gu. Two.
+Jun-seo|이봉구.|Lee Bong-gu.
+Jun-seo|이순임. 일곱.|Lee Sun-im. Seven.
+Jun-seo|일체의 행동은 가장 질서를 존중하라.|Let everything we do be done in order and in peace.
+Jun-seo|임성관.|Im Seong-gwan.
+Jun-seo|임옥분. 하나.|Im Ok-bun. One.
+Jun-seo|임옥분.|Im Ok-bun.
+Jun-seo|장도식. 열하나.|Jang Do-sik. Eleven.
+Jun-seo|장연이. 열.|Jang Yeon-i. Ten.
+Jun-seo|장연이.|Jang Yeon-i.
+Jun-seo|조말순. 여덟.|Jo Mal-sun. Eight.
+Jun-seo|차로써 세계만방에 고하여, 인류평등의 대의를 극명하며,|We tell it to all the nations of the world, to make plain that all people are equal,
+Jun-seo|차로써 자손만대에 고하여, 민족자존의 정권을 영유케 하노라.|and we tell it to our children’s children, so that it will always be theirs.
+Jun-seo|최금순. 셋.|Choi Geum-sun. Three.
+Min-jae|소금 없으면 저녁 못 하신댔어.|She can’t make supper without it.
+Old man|셋이 먹는데 사발이 다섯이네.|Three of us eating, and five bowls out.
+Old man|셋이오, 셋.|Three.
+Old man|죽 먹고 가. 탄 데가 맛있어.|Stay for porridge. The burnt part’s the best.
+Old man|죽 올려놨는데. 탔겠네.|I left porridge on. It’ll be burnt.
+Schoolmaster|…조선 사람이오?|…You are Korean?
+Seong-ho|…그래. 열셋. 다 됐다.|…There. Thirteen. That’s everybody.
+Seong-ho|…넷.|…Four.
+Seong-ho|…열둘. 하나가 빈다.|…Twelve. We’re one short.
+Seong-ho|길에 나타났네. 나는 집 뒤에 있겠네.|They’re on the road. I’ll be behind the house.
+Seong-ho|둘.|Two.
+Seong-ho|셋.|Three.
+Seong-ho|하나, 둘, 셋, 넷.|One, two, three, four.
+Seong-ho|하나.|One.
+Student|… 너는?|…And you?
