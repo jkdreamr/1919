@@ -388,6 +388,7 @@ select:hover{border-color:var(--gold)}
 #roads .left:before{content:'‹  '}
 #roads .right:after{content:'  ›'}
 #roads span:not(.left,.right):before{content:'◇  '}
+#roads span[hidden]{display:none}
 #guides div{position:absolute;width:13px;height:13px;border:solid #ffe296;border-width:0 3px 3px 0;transform:translate(-50%,-100%) rotate(45deg);filter:drop-shadow(0 2px 2px #281901)}
 #action{
   position:relative;isolation:isolate;
