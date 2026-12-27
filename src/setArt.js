@@ -57,7 +57,7 @@ export class SetArt {
     mesh.receiveShadow=true
     this.scene.add(mesh)
     this.write(item,item.level?.(this.game)??0)
-    document.fonts?.load(serif(40),'朴敏在').then(()=>this.write(item,item.shown)).catch(()=>{})
+    document.fonts?.load(serif(40),item.page.text??'朴敏在').then(()=>this.write(item,item.shown)).catch(()=>{})
     return mesh
   }
   write(item,level){

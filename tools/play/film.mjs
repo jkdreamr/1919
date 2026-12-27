@@ -5,6 +5,7 @@
 //     [--settle=4] [--size=960x540] [--quality=0..3] [--seed=1] [--hurry] [--url=…] [--save=file.json] [--limit=2700] [--clean]
 //
 // --clean leaves out everything written on the screen.
+// --bodies takes no pictures. It only looks for people whose pose isn't a number, who would be missing a part.
 // --minds writes over everybody's head what he wants, why, and what is in his way.
 // 'raid' is The Stolen Orders from Front Lines and 'road' the opening of a new game, with --way=wall|yard|carry and --side=west|east.
 // 'f0' to 'f4' are the five Front Lines battles. Their scenes are called crossing0, crossing1 and so on.
@@ -50,7 +51,7 @@ const save=option('save')?JSON.parse(readFileSync(option('save'),'utf8')):
   {index,stage:+option('stage',0),v:2,...!option('stage') && {fresh:true},raid:{manSu:'home',deokJae:'home',namIl:'fighting',orders:'delivered',losses:0},...index===5 && {mountain:true}}
 const s=await open({url:option('url','http://localhost:5173/'),width,height,seed:+option('seed',1),
   storage:isNaN(index)?{}:{save,checkpoint:save},settings:{quality:Math.min(2,quality),ultra:quality===3,scale:1,difficulty:'resistance'}})
-const shots=[]
+const shots=[],broken=new Set()
 try{
   for(const button of {raid:['fronts','raid','launchRaid'],road:['new']}[index]??(/^f\d$/.test(index)?['fronts','deploy'+index[1]]:['continue'])) await s.click(button)
   await s.ready()
@@ -162,12 +163,22 @@ try{
     const name=String(Math.round(time)).padStart(4,'0')+'-'+info.event+'.png'
     // A few frames, so that everything that eases or accumulates has settled.
     await s.page.evaluate(n=>{window.play.draw=true;for(let i=0;i<n;i++) window.play.step();window.play.draw=false},settle)
-    await s.shot(folder+'/'+name)
+    for(const who of await s.page.evaluate(()=>[...window.__1919.view.actors].filter(([,{obj}])=>{
+      let odd=false
+      obj.traverse(part=>{odd||=!part.matrixWorld.elements.every(Number.isFinite)})
+      return odd
+    }).map(([a])=>[a.key??a.name??a.role,a.pose,a.act,a.activity].filter(Boolean).join(' ')))) broken.add(info.event+': '+who)
     shots.push(name)
+    if(option('bodies')){
+      next=time-from+every
+      continue
+    }
+    await s.shot(folder+'/'+name)
     console.log('     ',name,info.x.toFixed(1),info.d.toFixed(1),'hp',Math.round(info.hp),'·',info.title??'','·',info.line?.split('|')[2]??'')
     if(at && !at.length) break
     next=at?at.shift():time-from+every
   }
+  if(broken.size) console.log('not a number —',[...broken].join(' · '))
   console.log(part,'played',(time/60).toFixed(1)+' min,',deaths,'deaths,',shots.length,'pictures')
 }catch(e){console.log('failed',String(e).slice(0,600))}
 if(s.errors.length) console.log(s.errors.slice(0,6))

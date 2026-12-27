@@ -399,7 +399,7 @@ const home={
     }
     if(!facts.counted){
       ops.aim(tally,'Chalk marks','Look at what she wrote','')
-      if(!quiet(ops) || !ops.offer('tally',tally,'Count the marks',{height:1,front:.2})) return false
+      if(!quiet(ops) || !ops.offer('tally',tally,'Count the marks',{reach:1.9,height:.5,front:.2})) return false
       facts.counted=1
       ops.talk([J('…서른하나.','…Thirty-one.'),J('밥그릇 하나 씻는 게 뭐 그렇게…','It’s only a bowl. Why couldn’t I just…')])
       ops.save()
@@ -416,7 +416,7 @@ const home={
     }
     if(!facts.rubbed){
       ops.aim(tally,'Chalk marks','Thirty to go','')
-      if(!ops.offer('rub',tally,'Rub one out',{height:1,front:.2,time:.7,hands:'lay'})) return false
+      if(!ops.offer('rub',tally,'Rub one out',{reach:1.9,height:.5,front:.2,time:.7,kneel:.3,hands:'lay'})) return false
       facts.rubbed=1
       game.emit('cloth',tally)
       ops.save()

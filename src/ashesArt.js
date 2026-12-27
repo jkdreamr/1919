@@ -197,30 +197,31 @@ export const home=[
     at:game=>facts(game).cover?{x:table.x+.02,d:table.d+.06,y:.42,yaw:.7}:{x:table.x+.2,d:table.d+.02,y:.52}},
   {id:'bowl',look:'glaze',parts:bowl(0x9c9683,false,0x9a8d77),at:game=>facts(game).washed||facts(game).lifted?null:{x:table.x+.2,d:table.d+.02,y:.425}},
   {id:'washed',look:'glaze',parts:bowl(0xb3ad99,true),at:game=>facts(game).washed?{x:basin.x-.36,d:basin.d+.02,y:.02}:null},
-  {id:'tally',far:12,shadow:false,level:game=>facts(game).rubbed?1:0,at:()=>({...tally,d:3.425,y:1.22}),page:{px:512,w:.74,l:.5,upright:true,clear:true,draw(c,w,h,level){
+  // Under the window, as high as she could reach sitting down.
+  {id:'tally',far:12,shadow:false,level:game=>facts(game).rubbed?1:0,at:()=>({...tally,d:3.425,y:.44}),page:{px:1024,w:1.5,l:.4,upright:true,clear:true,draw(c,w,h,level){
     chalk(c,w,h,(c,w,h,rng)=>{
-      write(c,'오빠',w*.04,h*.05,h*.2,{rng,weight:.1})
-      c.lineWidth=5
+      write(c,'오빠',w*.012,h*.2,h*.46,{rng,weight:.1})
+      c.lineWidth=8
       for(let i=0;i<31-level;i++){
-        const group=Math.floor(i/5),k=i%5,x=w*(.05+(group%4)*.24)+k*13,y=h*(.34+Math.floor(group/4)*.33)
+        const group=Math.floor(i/5),k=i%5,x=w*(.295+group*.106)+k*19,y=h*(.18+.06*Math.sin(group*2.3))
         c.beginPath()
         if(k<4){
-          c.moveTo(x+rng()*3,y+rng()*4)
-          c.lineTo(x+rng()*4-2,y+h*.22+rng()*4)
+          c.moveTo(x+rng()*5,y+rng()*8)
+          c.lineTo(x+rng()*8-3,y+h*.56+rng()*8)
         }else{
-          c.moveTo(x-58,y+h*.18)
-          c.lineTo(x-4,y+h*.05)
+          c.moveTo(x-92,y+h*.47)
+          c.lineTo(x-6,y+h*.12)
         }
         c.stroke()
       }
     },{seed:31,wear:.12})
     // A sleeve leaves a grey patch, not a clean wall.
     if(level){
-      const x=w*.785,y=h*.79,smear=c.createRadialGradient(x,y,2,x,y,44)
+      const x=w*.935,y=h*.46,smear=c.createRadialGradient(x,y,4,x,y,80)
       smear.addColorStop(0,'rgba(236,230,214,.34)')
       smear.addColorStop(1,'rgba(236,230,214,0)')
       c.fillStyle=smear
-      c.fillRect(x-50,y-50,100,100)
+      c.fillRect(x-90,y-90,180,180)
     }
   }}},
   // She marked what he left by her hand, like any other homework.

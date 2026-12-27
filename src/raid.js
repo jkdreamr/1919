@@ -199,7 +199,7 @@ export class Raid extends Battle {
         [point(-1,15.2),point(.9,15.2),point(7.6,17.2),point(-1.9,21),point(4,14.6)]
       const from=arrive(this,posts.map((_,i)=>point(i%2?25+i:-24-i,24+i%3)),{min:22})
       posts.forEach((pos,i)=>this.enemy(from[i],'south',{key:'south'+i,guardPoint:pos,face:pos}))
-      this.follow(intercepted?4:6)
+      this.follow((intercepted?4:6)+(this.difficulty==='story'?0:2))
       this.tell(intercepted?'few':'many')
       if(this.rescue.state==='home' && this.rescue.hand){
         const {fence}=this.things
@@ -792,7 +792,7 @@ export class Raid extends Battle {
     for(const [i,at] of men.entries()) this.join('ally',at.x,at.d,1,{unit:'column',key:'column'+i,leg:-1})
     this.join('mentor',last.x,last.d,1,{name:'Seong-ho',key:'seongho',story:true,vital:true,leg:-1,yaw:0})
     this.mentor=this.find('seongho')
-    const behind=arrive(this,Array.from({length:5},(_,i)=>point((i%3-1)*2.6,bounds[0]+32+3*Math.floor(i/3))),{min:70})
+    const behind=arrive(this,Array.from({length:this.difficulty==='story'?5:8},(_,i)=>point((i%3-1)*2.6,bounds[0]+32+3*Math.floor(i/3))),{min:70})
     for(const [i,at] of behind.entries()) this.enemy(at,'tail',{key:'tail'+i,face:point(0,60)})
     this.tell('heard')
   }
