@@ -3633,8 +3633,11 @@ function combatFall({root,body,torso,head,limbs,prop,rounds,style,impact,gait,fi
       limb.toeOut=toe-outward
       stridePose(limb,hip.y,0,0)
       leg.quaternion.premultiply(rotation.setFromAxisAngle(up,outward))
-      leg.morphTargetInfluences[0]=sin(shin.rotation.x)
-      leg.morphTargetInfluences[1]=1-cos(shin.rotation.x)
+      // Sewn trousers follow the joints by themselves.
+      if(leg.morphTargetInfluences){
+        leg.morphTargetInfluences[0]=sin(shin.rotation.x)
+        leg.morphTargetInfluences[1]=1-cos(shin.rotation.x)
+      }
       hemSwing.setComponent(side<0?0:1,sin(torso.rotation.x-leg.rotation.x))
 
       // Release the support hand first and settle the elbows before the
