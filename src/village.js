@@ -661,6 +661,11 @@ const beats={
       ops.aim(null,'','Teach Mi-ja to write her name','')
       if(!ops.lesson && game.queue.length>1) return false
       ops.lesson=1
+      // She asks while he has his hands full, and he says yes the way one does.
+      if(!game.queue.length) ops.once('promise',[
+        E('오빠, 내일 꼭 깨워 줘. 나도 갈래.','Wake me tomorrow, please. I want to go too.'),
+        J('알았어, 한 선생님.','Yes, Teacher Han.')
+      ])
       if(!ops.write('미자  ·  Mi-ja',strokes,'Write Mi-ja’s name with Eun-ji')) return false
       return true
     },
@@ -1138,15 +1143,13 @@ const beats={
           E('설거지는 오빠.','Jun-seo’s doing the dishes.'),
           J('나라 찾으면 한댔지.','I said when we get the country back.'),
           E('그럼 적어 놔야지. 하나!','Then I’m writing it down. That’s one!'),
-          E('깨우는 거 안 잊었지?','You didn’t forget about waking me?'),
-          J('안 잊었어.','I didn’t forget.'),
-          E('해 뜨기 전이야. 뜬 다음 말고.','Before the sun’s up. Not after.')
+          E('해 뜨기 전에 깨워. 뜬 다음 말고.','Wake me before the sun’s up. Not after.')
         ],true)
         ops.save()
       }
       ops.aim(null,'','Say good night','')
       // One chalk mark by the door for every wash he owes.
-      if(!facts.tally && !ops.counted && game.queue.length<5){
+      if(!facts.tally && !ops.counted && game.queue.length<3){
         ops.counted=true
         send(ops,'sister',[[1.5,2.3],[1.05,3]],1.8,{seated:false})
       }
@@ -1260,9 +1263,6 @@ export const village={
     letter:({facts})=>[
       Mi('겨우 두 글자야? 이걸 평생 무서워했네.','Only two letters? I’ve been afraid of that my whole life.'),
       facts.given?E('여기. 읽어 봤어.','Here. I read it.'):E('그거 빨래 아니지.','That wasn’t laundry.'),
-      E('오빠, 내일 꼭 깨워 줘. 나도 갈래.','Wake me tomorrow, please. I want to go too.'),
-      J('알았어, 한 선생님.','Yes, Teacher Han.'),
-      E('분필은 반으로 쪼개면 두 개잖아. 하나는 오빠 거.','Break it in half and there are two. One’s yours.'),
       E('안 깨우면 분필 반쪽 안 줘.','If you don’t wake me, you don’t get your half of the chalk.')
     ],
     mend:()=>[

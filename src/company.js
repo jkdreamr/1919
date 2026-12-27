@@ -98,7 +98,8 @@ export class Company {
     if(game.index===1){
       const person=this.fallen.find(a=>this.within(a,1.85))
       if(person) return {kind:'lift',person,hold:true,label:'Pull '+(person.role==='woman'?'her':'him')+' to '+(person.role==='woman'?'her':'his')+' feet'}
-      if(game.panic===undefined && this.within(t.friend,5)) return {kind:'sleeve',person:t.friend,label:'Hold Min-jae’s sleeve'}
+      // Nobody holds on to anybody before the road fills up.
+      if(game.panic===undefined && game.past?.('street') && this.within(t.friend,5)) return {kind:'sleeve',person:t.friend,label:'Hold Min-jae’s sleeve'}
       return null
     }
     // On the way to the shop, and on the way anywhere else with her.
