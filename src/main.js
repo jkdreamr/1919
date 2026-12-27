@@ -241,7 +241,7 @@ function page(name){
       series.lost+=game.runTime-checkpointTime
       series.retries++
     }
-    return deploy(front,{stage,elapsed:checkpointTime,splits,series,opening:!!game.campaign,world:game.saved,part:game.part,carry:game.carry})
+    return deploy(front,{stage,elapsed:checkpointTime,splits,series,opening:!!game.campaign,world:game.saved,part:game.part,carry:game.carry,tries:(game.tries??0)+1})
   }
   if(name==='continue' && checkpoint?.opening) return deploy(raid,{...checkpoint,opening:true})
   if(name==='continue'&&checkpoint) return start(checkpoint.index,checkpoint)
@@ -443,7 +443,7 @@ function prepareScene(){
   }
   screen('loading','<small role="status">'+place+'</small><h2>'+title+'</h2>'+(brief?'<p>'+brief+'</p>':''),'arrival')
 }
-function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,iron=false,world,part,carry}={}){
+function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,iron=false,world,part,carry,tries}={}){
   pausedFrom=null
   sound.pause(false)
   sound.stopLine()
@@ -454,7 +454,7 @@ function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,ir
   const field=replay?view.restartBreakthrough():view.load(front.index,front.barricades)
   if(front===raid) game=new Raid(field,event,stage,elapsed,splits,world,part)
   else if(front===breakthrough) game=new Breakthrough(field,event,retry,iron)
-  else game=new Front(field,front,event,stage,elapsed,splits)
+  else game=new Front(field,front,event,stage,elapsed,splits,tries)
   game.series=series
   game.difficulty=options.difficulty
   if(front===raid){

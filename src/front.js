@@ -1,7 +1,7 @@
 import {Battle} from './battle.js'
 import {arrive} from './arrivals.js'
 import {canSee,reachedPoint,routePastPlayer} from './attention.js'
-import {bearing,distance,point} from './field.js'
+import {bearing,clamp,distance,point} from './field.js'
 import {spaceActors} from './spacing.js'
 
 // Each objective has its own rally point and a separate encounter line.
@@ -75,13 +75,14 @@ export function seriesTime(series){
 }
 
 export class Front extends Battle {
-  constructor(field,front,emit,stage=0,elapsed=0,splits=[]){
+  constructor(field,front,emit,stage=0,elapsed=0,splits=[],tries=0){
     super(field,front.index,emit)
     this.front=this.chapter=front
     for(const step of front.steps) for(const at of [step,step.flank,step.shelter]) if(at) field.stand(at)
     this.stage=stage
     this.runTime=elapsed
     this.splits=splits.slice(0,stage)
+    this.tries=tries
     this.tags={}
     this.locals=[]
     this.queue=[]
@@ -91,7 +92,8 @@ export class Front extends Battle {
     const [x,d]=last?[last.x,last.d]:front.start
     Object.assign(this.p,field.nearest(x,d),{cooldown:0})
     this.p.yaw=bearing(this.p,this.objective)
-    for(const offset of [-3,-1.5,1.5,3]){
+    // Whoever keeps falling at the same crossing gets one more man for it, then two.
+    for(const offset of [-3,-1.5,1.5,3,-4.5,4.5].slice(0,4+clamp(tries-1,0,2))){
       const pos=field.nearest(this.p.x+offset,this.p.d)
       const ally=this.add('ally',pos.x,pos.d,1)
       ally.yaw=this.p.yaw
@@ -360,6 +362,7 @@ export class Front extends Battle {
       return
     }
     this.stage++
+    this.tries=0
     this.startStage()
   }
 }
@@ -447,6 +450,7 @@ export class Breakthrough extends Front {
       return
     }
     this.stage++
+    this.tries=0
     this.startStage()
     this.healthRestored=Math.min(100-this.p.hp,recovery)
     this.p.hp+=this.healthRestored

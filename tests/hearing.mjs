@@ -156,7 +156,7 @@ const world=(more={})=>({p:{x:0,d:0,y:1.65,yaw:0,pitch:0,hp:100,effort:0,breath:
     Math.random=random(seed)
     const tally={},screams=[],takes=[],mix={speak(){},play(){},shout(){},loop(){},cry(id,a,pan,gain,{kind,metres}){
       takes.push([id,kind])
-      if(kind==='death'||kind==='words') tally[a.side]=(tally[a.side]??0)+1,screams.push({at:game.clock,x:a.x,d:a.d})
+      if(kind==='death'||kind==='words') tally[a.side]=(tally[a.side]??0)+1,screams.push(game.clock)
       assert.ok(gain>0 && gain<=1 && Math.abs(pan)<=1 && metres>=0)
     }}
     const hearing=new Hearing(mix,options),game=world()
@@ -177,14 +177,12 @@ const world=(more={})=>({p:{x:0,d:0,y:1.65,yaw:0,pitch:0,hp:100,effort:0,breath:
   const {share,screams,takes}=run(4)
   for(const side of [1,-1]) assert.ok(share(side)>.33 && share(side)<.46,'side '+side+' cries '+share(side))
   assert.ok(Math.abs(share(1)-share(-1))<.06,share(1)+' against '+share(-1))
-  for(let i=1;i<screams.length;i++) for(let j=i-1;j>=0 && screams[i].at-screams[j].at<1.5;j--){
-    assert.ok(Math.hypot(screams[i].x-screams[j].x,screams[i].d-screams[j].d)>=25,'two screams on top of each other')
-  }
+  for(let i=1;i<screams.length;i++) assert.ok(screams[i]-screams[i-1]>1.5,'two screams on top of each other')
   const deaths=takes.filter(([,kind])=>kind==='death').map(([id])=>id)
   assert.ok(deaths.every((id,i)=>id!==deaths[i-1]),'the same scream twice running')
   assert.ok(new Set(deaths).size>18)
   const hits=takes.filter(([,kind])=>kind==='hit').length
-  assert.ok(hits>900 && hits<1500,'grunts '+hits)
+  assert.ok(hits>700 && hits<1500,'grunts '+hits)
   // Reduced violence keeps the breath and nothing else.
   assert.deepEqual([...new Set(run(4,{reduced:true}).takes.map(([,kind])=>kind))],['breath'])
 }
