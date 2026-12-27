@@ -59,7 +59,7 @@ export const partingPhases=[
       else if(step==='fallen') g.mark(lee,'')
       else if(step==='bind') g.mark(lee,'Stop the blood')
       else if(step==='lift') g.mark(lee,'Get him to the hut')
-      else if(step==='cairn') g.mark(cairn,g.now.stone?'':'Put a stone on for him')
+      else if(step==='cairn') g.queue.length || g.now.stone?g.mark(lee,''):g.mark(cairn,'Put a stone on for him')
       else if(step==='rest') g.mark(lee,'')
       else g.markPath('Get him to the hut','',14)
     },
@@ -122,7 +122,6 @@ export const partingPhases=[
         }
       }else if(now.step==='walk'){
         const m=now.march
-        if(now.rests===0) g.chat([[9,'uphill']])
         if(now.rests===1) g.chat([[m.end-19,'sign']])
         if(now.rests===2) g.chat([[m.end-13,'sign']])
         if(now.rests===0 && distance(p,cairn)<4.4 || now.rests===1 && p.d>280.4 && p.d<286){
@@ -141,7 +140,6 @@ export const partingPhases=[
           g.next()
         }
       }else if(now.step==='cairn' && now.stone && !g.queue.length && g.since>1.4){
-        if(g.once('broth')) return g.talk('broth')
         now.said=true
         g.step('rest')
       }
@@ -222,7 +220,9 @@ export const partingPhases=[
     },
     describe(g){
       const book=g.now.step==='book'
-      g.mark(book?g.tags.mentor:g.tags.lee,book?'Write his name':'')
+      // Look up when somebody comes.
+      const here=book || distance(g.tags.mentor,g.p)<8
+      g.mark(here?g.tags.mentor:g.tags.lee,book?'Write his name':'')
     },
     action(g){
       if(g.now.step==='book' && !g.queue.length && g.beside(g.tags.mentor,3.4)) return {title:'Take the book',book:true}
@@ -245,7 +245,7 @@ export const partingPhases=[
         if(mentor.dest || g.since<2.5) return
         if(g.once('shallI')) return g.talk('shallI')
         if(!g.queue.length) g.step('book')
-      }else if(now.step==='written' && !g.queue.length && g.since>3.4) g.fade(()=>g.next())
+      }else if(now.step==='written' && !g.queue.length && g.since>3.4) g.fade(()=>g.next(),'The next morning')
     }
   },
   {
@@ -280,7 +280,7 @@ export const partingPhases=[
         const next=who.filter(tag=>!served.includes(tag) && !g.tags[tag].dest && !g.tags[tag].hidden).map(tag=>g.tags[tag]).sort((a,b)=>distance(a,g.p)-distance(b,g.p))[0]
         g.mark(next??hearth,'Hand round the bowls',served.length?'':'Ten bowls')
       }else if(step==='tenth') g.mark(extra,'Put the last bowl down')
-      else if(step==='coat') g.mark(g.tags.dol,'Do Dol’s jacket up again')
+      else if(step==='coat') g.mark(g.tags.dol,'Do up Dol’s jacket again')
       else g.mark(hearth,'')
     },
     action(g){
@@ -349,7 +349,7 @@ export const partingPhases=[
     },
     describe(g){
       if(g.now.step==='count') g.mark(g.tags.mentor,'')
-      else g.markPath('Go on with them','',20)
+      else g.markPath(g.now.did.includes('smoke')?'Go to Willow Hollow':'Go on north with them','',20)
     },
     update(g){
       const {now,p,tags}=g
@@ -357,7 +357,7 @@ export const partingPhases=[
         if(g.since<1.6) return
         if(g.once('heads')) return g.talk('heads')
         if(g.queue.length) return
-        const who={mentor:[2.6,-1.1],lookout:[7,.4],dol:[1.4,1.1],grandmother:[-.8,1.4],chilBok:[-2.4,-.9],giTae:[-3.6,.8],sunDal:[-5,-.5],haeSu:[-5.6,.6]}
+        const who={mentor:[3,-1.1],lookout:[5.4,.5],dol:[2.4,1.2],grandmother:[-.8,1.4],chilBok:[-2.4,-.9],giTae:[-3.6,.8],sunDal:[-5,-.5],haeSu:[-5.6,.6]}
         for(const [i,tag] of ['manSu','deokJae','namIl','v0','v1','v2','v3','v4','v5'].entries()) if(tags[tag] && !tags[tag].hidden) who[tag]=[-6-i*1.1,i%2?.8:-.8]
         for(const tag of Object.keys(who)) if(!tags[tag]?.hp || tags[tag].hidden) delete who[tag]
         march(g,[[p.x,p.d],[0,300.4],[1.6,309],[0,318],[0,327]],who)

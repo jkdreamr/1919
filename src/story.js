@@ -186,10 +186,10 @@ export const chapters=[
   },
   {
     name:'The Mountains Remember',part:'Chapter VIII',date:'October 1920  ·  Manchuria',
-    stakes:'Spring Hollow gave the company four padded coats and a jar of soy sauce. Somebody wrote that down, and Japanese soldiers are coming with the list.',
+    stakes:'The Japanese army is burning every village that fed the independence fighters. Spring Hollow, which gave the company coats and food, is next on the list. Get its people over the mountains before the soldiers come.',
     context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. Japanese troops then burned villages they accused of feeding them. Spring Hollow, its people and this withdrawal are fictional composites.',
     scenes,
-    start:[0,1,0,0],intro:['Dong-wook|올해 첫비 맞던 날 생각나?|Remember the first rain this year?','Jun-seo|네 신발이 떠내려갔지.|Your shoes floated away.'],
+    start:[0,1,0,0],intro:['Seong-ho|왜놈들이 우리한테 밥 준 마을마다 불을 놓고 있다.|The soldiers are burning every village that fed us.','Seong-ho|다음은 샘골이다. 놈들보다 먼저 가야 해.|Spring Hollow is next. We have to get there first.'],
     steps:[
       go('Reach the forward company',-.6,6,['Seong-ho|다들 왔나? 동욱아!|Is everyone here? Dong-wook!'],'dispatch'),
       fight('Keep the pass open',21,[6,7,8],['Dong-wook|저쪽에서 손 흔든다! 우리 사람들이야.|They’re waving at us! They’re ours.']),
