@@ -21,7 +21,12 @@ export function everybody(ops){
 // places: {key:[x,d,yaw,{seated,face,pose}]}. Only while nobody can see it done.
 export function stage(ops,places,at){
   for(const a of ops.people){
-    if(!a.key || a.unit) continue
+    // Whoever was fighting here has been gone for hours, on his feet or not.
+    if(a.unit){
+      Object.assign(a,{hidden:true,fled:true,retreating:true,post:true,side:0,path:null})
+      continue
+    }
+    if(!a.key) continue
     const spot=places[a.key]
     Object.assign(a,{path:null,guide:false,beside:null,leaving:false,guardPoint:null,command:null,dest:null,waypoint:null,duck:0,aim:0,
       seated:false,eating:false,pose:null,holding:null,afraid:false,glad:false,side:0,target:null,still:null,hidden:!spot})
@@ -68,7 +73,7 @@ export const names={
   mother:[['S',92,60,70,78,64,110,78,144,96,152,116,142,126,110,118,76,92,60],['D',136,106,176,106],['S',178,40,178,214],
     ['S',262,50,262,140],['D',262,50,342,50,342,140,262,140],['S',384,34,384,222],['D',384,122,420,122],
     ['S',462,56,462,150],['D',462,150,540,150],['S',586,34,586,222]],
-  bobae:[['S',120,40,120,130,226,130,226,40],['D',120,86,226,86],['S',173,138,173,190],['D',70,192,276,192],
-    ['S',372,50,372,160,462,160,462,50],['D',372,106,462,106],['S',512,44,512,214],['D',512,126,560,126],['S',562,34,562,230]]
+  buni:[['S',120,34,120,108,216,108,216,34],['D',120,72,216,72],['D',74,142,264,142],['S',169,144,169,186],['S',112,190,112,246,230,246],
+    ['S',428,72,398,92,390,134,400,176,428,192,456,176,468,134,458,92,428,72],['S',540,34,540,236]]
 }
 export const moveToward=(value,to,step)=>value+clamp(to-value,-step,step)

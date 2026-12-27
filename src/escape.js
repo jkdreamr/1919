@@ -354,6 +354,7 @@ const slope={
     for(const id of freed(ops)){
       const a=ops.who(id)
       if(a.hp && (id!==ops.facts.weak || ops.facts.lifted)) deeds.add(inmates[id].deed)
+      else if(a.hp && id==='cell1') deeds.add('printerLeft')
     }
   }
 }

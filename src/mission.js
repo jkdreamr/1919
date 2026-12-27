@@ -465,10 +465,10 @@ export class Mission extends Chapter {
   }
   get choosing(){
     // Wait until Seong-ho has mentioned the courier.
-    return this.complete && this.objective?.event==='rest' && !this.destination && this.queue.length<=2
+    return !this.ops && this.complete && this.objective?.event==='rest' && !this.destination && this.queue.length<=2
   }
   sendCourier(destination){
-    if(!this.choosing || !Object.hasOwn(courier,destination)) return
+    if(!(this.choosing || this.ops?.courier) || !Object.hasOwn(courier,destination)) return
     this.destination=destination
     // An early decision lets the current speaker finish before the request.
     this.queue.splice(1)
@@ -763,7 +763,7 @@ export class Mission extends Chapter {
     if(step.event==='arrest' && this.friendCalled) return step.lines.slice(1)
     if(step.event==='warning' && this.warned) return []
     if(step.event==='dispatch' && this.destination) return [...courier[this.destination].reply,...step.lines]
-    if(step.event==='rest' && this.destination) return [...step.lines,...courier[this.destination].request]
+    if(step.event==='rest' && this.destination && !this.ops) return [...step.lines,...courier[this.destination].request]
     // Fast players reach the next speaker before the previous exchange ends.
     // Use shorter, self-contained takes so speech stays near its source.
     if(this.index===0 && step.event==='walk'){

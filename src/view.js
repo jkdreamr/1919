@@ -2027,6 +2027,8 @@ export class View {
     // from the memory. This same map hosts daytime combat and Front Lines.
     const facts=game.ops?.facts??game.sky
     const evening=facts?.hour==='dusk' || this.index===6 && (game.objective?.event==='remember'||!!game.sit)
+    // Hours pass behind a black screen.
+    if(game.curtain) this.art.dated=false
     this.art.animate(t,p,dt,game.clock,evening,facts?.night??Number(facts?.hour==='night'),facts?.dawn??Number(facts?.hour==='dawn'))
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
