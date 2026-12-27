@@ -6,13 +6,20 @@
 //   node tools/voices/fill.mjs --prune   delete them
 //   node tools/voices/fill.mjs --refresh also redo takes whose casting changed
 //   node tools/voices/fill.mjs --check   fail if anything is missing (for CI)
+//   node tools/voices/fill.mjs --fast    don't listen back to the takes
 //
 // --only=text limits a run to a speaker, file or part of a line. --src=dir reads another checkout.
-// Everything runs on this machine. See setup.sh for the model.
+// Everything runs on this machine. See setup.sh for the model. A run that is
+// cut short carries on where it stopped.
+//
+// cast.json says who sounds like what. How a line is said follows from its
+// punctuation. Where that is wrong, say so behind the line in the script:
+//   'Min-jae|가지 마.|Don’t go.', // voice: whisper
+// The words are the keys of "deliveries" in cast.json.
 import {createHash} from 'node:crypto'
 import {spawn,spawnSync} from 'node:child_process'
 import {createRequire} from 'node:module'
-import {existsSync,mkdtempSync,readdirSync,readFileSync,rmSync,statSync,writeFileSync} from 'node:fs'
+import {existsSync,mkdtempSync,readdirSync,readFileSync,renameSync,rmSync,statSync,writeFileSync} from 'node:fs'
 import {homedir,tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
@@ -37,19 +44,56 @@ const vite=createRequire(join(root,'node_modules/vite/package.json'))
 const {parseAst}=await import(pathToFileURL(vite.resolve('rollup/parseAst')))
 
 // Parse the modules instead of searching for quotes, so an apostrophe or an
-// escape in the English never cuts a line short.
-function strings(source,found){
-  const visit=node=>{
-    if(!node || typeof node!=='object') return
-    if(Array.isArray(node)) return node.forEach(visit)
-    if(node.type==='Literal' && typeof node.value==='string') found(node.value,node.start)
-    else if(node.type==='TemplateLiteral'){
-      if(!node.expressions.length) found(node.quasis[0].value.cooked,node.start)
-      else found(node.quasis.map(q=>q.value.cooked).join('${}'),node.start,true)
+// escape in the English never cuts a line short. Scripts also build lines with
+// small helpers, const D=(ko,en)=>'Dong-wook|'+ko+'|'+en, so follow those too.
+//
+// Every string an expression can turn into. undefined where only the running
+// game knows.
+function values(node,scope,helpers,depth=0){
+  if(!node || depth>8) return [undefined]
+  const again=child=>values(child,scope,helpers,depth+1)
+  const join=(a,b)=>a.flatMap(x=>b.map(y=>x===undefined||y===undefined?undefined:x+y))
+  switch(node.type){
+    case 'Literal': return [typeof node.value==='string'||typeof node.value==='number'?String(node.value):undefined]
+    case 'Identifier': return scope[node.name]??[undefined]
+    case 'ConditionalExpression': return [...again(node.consequent),...again(node.alternate)]
+    case 'BinaryExpression': return node.operator==='+'?join(again(node.left),again(node.right)):[undefined]
+    case 'TemplateLiteral': return node.quasis.reduce((all,q,i)=>
+      join(join(all,[q.value.cooked]),node.expressions[i]?again(node.expressions[i]):['']),[''])
+    case 'CallExpression':{
+      const helper=node.callee.type==='Identifier' && helpers.get(node.callee.name)
+      if(!helper) return [undefined]
+      const inner=Object.fromEntries(helper.params.map((p,i)=>[p.name,again(node.arguments[i])]))
+      return values(helper.body,inner,helpers,depth+1)
     }
-    for(const key in node) if(key!=='type') visit(node[key])
   }
-  visit(parseAst(source))
+  return [undefined]
+}
+
+function strings(source,found){
+  const helpers=new Map(),parsed=parseAst(source)
+  const each=(node,visit)=>{
+    if(!node || typeof node!=='object') return
+    if(Array.isArray(node)) return node.forEach(child=>each(child,visit))
+    if(node.type && visit(node)===false) return
+    for(const key in node) if(key!=='type') each(node[key],visit)
+  }
+  each(parsed,node=>{
+    const make=node.type==='VariableDeclarator'?node.init:node.type==='FunctionDeclaration'?node:null
+    if(!make || !/Function/.test(make.type) || !make.params.every(p=>p.type==='Identifier')) return
+    const body=make.body.type==='BlockStatement'?make.body.body.length===1 && make.body.body[0].argument:make.body
+    if(body && ['BinaryExpression','TemplateLiteral','ConditionalExpression'].includes(body.type)) helpers.set(node.id.name,{params:make.params,body})
+  })
+  const bodies=new Set([...helpers.values()].map(h=>h.body))
+  each(parsed,node=>{
+    if(bodies.has(node)) return false
+    if(!['Literal','TemplateLiteral','BinaryExpression','CallExpression'].includes(node.type)) return
+    const all=values(node,{},helpers).filter(text=>text?.includes('|'))
+    for(const text of all) found(text,node)
+    if(all.length) return false
+    // A template with a hole still deserves a complaint.
+    if(node.type==='TemplateLiteral' && node.expressions.length) found(node.quasis.map(q=>q.value.cooked).join('${}'),node,true)
+  })
 }
 
 const hangul=/[가-힣]/,japanese=/[\u3040-\u30ff\u3400-\u9fff]/
@@ -58,16 +102,17 @@ export function script(folder=src){
   for(const file of readdirSync(folder).filter(f=>f.endsWith('.js')).sort()){
     const text=readFileSync(join(folder,file),'utf8')
     if(!text.includes('|')) continue
-    strings(text,(value,at,built)=>{
+    strings(text,(value,{start,end},built)=>{
       const parts=value.split('|')
       if(parts.length!==3) return
       const [speaker,original,english]=parts
       if(!/^[A-Z][^{}<>]{0,40}$/.test(speaker) || !hangul.test(original) && !japanese.test(original)) return
-      const line={speaker,original,english,file,row:text.slice(0,at).split('\n').length}
+      const line={speaker,original,english,file,row:text.slice(0,start).split('\n').length}
       if(built) return dynamic.push(line)
-      const known=lines.get(original)
-      if(!known) lines.set(original,line)
-      else if(known.speaker!==speaker) (known.shared??=new Set()).add(speaker)
+      line.hint=/^[^\n]*\/\/.*\bvoice: *(\w+)/.exec(text.slice(end))?.[1]
+      const key=speaker+'|'+original
+      if(!lines.has(key)) lines.set(key,line)
+      else lines.get(key).hint??=line.hint
     })
   }
   return {lines:[...lines.values()],dynamic}
@@ -76,12 +121,28 @@ export function script(folder=src){
 const hash=text=>createHash('sha256').update(text).digest('hex')
 const number=text=>parseInt(hash(text).slice(0,8),16)
 
+const slug=speaker=>speaker.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
+
+// The map is looked up by the words alone. When two people say the same thing,
+// one of them keeps that entry and the other gets 'Speaker|words' (takes.js).
+function keys(lines){
+  const by=new Map()
+  for(const line of lines) by.set(line.original,[...by.get(line.original)??[],line])
+  for(const [original,said] of by){
+    const holder=said.find(l=>map[original]?.[0]===idOf(l))??said[0]
+    for(const line of said) line.key=line===holder?original:line.speaker+'|'+original
+  }
+}
+const idOf=line=>slug(line.speaker)+'-'+hash(line.original).slice(0,8)
+
 // Who is this? Trust what is written down first, then what the person is
 // called by trade, then how they address others. A bare name says nothing.
 function roleOf(speaker,spoken){
   if(cast.is[speaker]) return {role:cast.is[speaker],why:'cast.json'}
-  const words=' '+speaker.toLowerCase().replace(/[^a-z]+/g,' ')+' '
-  for(const [word,role] of Object.entries(cast.words)) if(words.includes(' '+word+' ')) return {role,why:'called '+word}
+  for(const [word,role] of Object.entries(cast.words)){
+    const found=new RegExp('\\b('+word+')\\b','i').exec(speaker)
+    if(found) return {role,why:'called '+found[0]}
+  }
   const said=spoken.map(l=>l.original).join(' ')
   for(const [term,role] of Object.entries(cast.address)) if(new RegExp(term).test(said)) return {role,why:'says '+term}
   return {role:cast.unknown,why:'UNKNOWN, add to "is" in cast.json'}
@@ -110,28 +171,52 @@ function enrol(lines){
   return added
 }
 
-function delivery({original,speaker}){
-  const own=cast.lines[original]
-  if(own?.delivery) return own.delivery
-  if(/[!！]/.test(original)) return cast.speakers[speaker]?.calm?'firm':'shout'
+const person=name=>{
+  const known=cast.speakers[name]
+  return known?.as?cast.speakers[known.as]:known??cast.voices[cast.extras[name].voice]
+}
+
+// An exclamation mark is a shout in a fight and only high spirits at home.
+function delivery({original,speaker,file,hint}){
+  const own=hint??cast.lines[original]?.delivery
+  if(own){
+    if(!cast.deliveries[own]) throw Error('No delivery called '+own+' for '+original)
+    return own
+  }
+  if(/[!！]/.test(original)) return person(speaker).calm?'firm':new RegExp(cast.loud).test(file)?'shout':'lively'
   if(/…$/.test(original.trim())) return 'quiet'
   return 'spoken'
 }
 
 export function direct(line){
-  const extra=cast.extras[line.speaker]
-  const voice=cast.speakers[line.speaker]??cast.voices[extra.voice]
   const own=cast.lines[line.original]??{}
   const manner=delivery(line)
   return {
-    id:(line.file.replace(/\.js$/,''))+'-'+hash(line.original).slice(0,8),
+    id:idOf(line),
     text:own.say??line.original,lang:hangul.test(line.original)?'ko':'ja',
-    ...voice,...own.voice,delivery:manner,...cast.deliveries[manner],seed:number(line.original+(own.take??''))
+    ...person(line.speaker),...own.voice,delivery:manner,...cast.deliveries[manner],seed:number(line.original+(own.take??''))
   }
 }
 const signature=({id,...job})=>hash(JSON.stringify(job)).slice(0,10)
-const stringify=()=>'{\n'+Object.entries(map).map(([text,[id,seconds]])=>
+// Known entries keep their place and new ones follow the script, whichever
+// worker finishes first.
+const places=new Map(Object.keys(map).map((key,i)=>[key,i]))
+const stringify=()=>'{\n'+Object.entries(map).sort(([a],[b])=>places.get(a)-places.get(b)).map(([text,[id,seconds]])=>
   '  '+JSON.stringify(text)+': ['+JSON.stringify(id)+', '+seconds.toFixed(2)+']').join(',\n')+'\n}\n'
+// Swap whole files in, so a run cut short never leaves half a map behind.
+function put(path,text){
+  writeFileSync(path+'.new',text)
+  renameSync(path+'.new',path)
+}
+function save(){
+  put(mapPath,stringify())
+  put(madePath,JSON.stringify(Object.fromEntries(Object.entries(made).sort(([a],[b])=>a<b?-1:1)),null,1)+'\n')
+}
+// One person a line, so a casting change is easy to read in a diff.
+const castText=()=>'{\n'+Object.entries(cast).map(([name,value])=>'  '+JSON.stringify(name)+': '+
+  (value?.constructor===Object && Object.keys(value).length?'{\n'+Object.entries(value).map(([key,entry])=>
+    '    '+JSON.stringify(key)+': '+JSON.stringify(entry,null,1).replace(/\n\s*/g,' ').replace(/([{[]) /g,'$1').replace(/ ([}\]])/g,'$1')).join(',\n')+'\n  }'
+    :JSON.stringify(value))).join(',\n')+'\n}\n'
 const mb=bytes=>(bytes/1e6).toFixed(1)+' MB'
 const weigh=()=>readdirSync(voices).reduce((sum,f)=>sum+statSync(join(voices,f)).size,0)
 
@@ -142,23 +227,24 @@ async function record(jobs){
   // Two single-threaded workers. More would starve whatever else is running.
   const count=Math.min(2,jobs.length,+(option('jobs')??2))
   const folder=mkdtempSync(join(tmpdir(),'voices-'))
+  // One voice after another keeps the worker's cache warm and its log readable.
+  jobs.sort((a,b)=>a.lang===b.lang?a.line.speaker<b.line.speaker?-1:a.line.speaker>b.line.speaker?1:0:a.lang<b.lang?-1:1)
   const failed=[]
   let done=0
   await Promise.all(Array.from({length:count},(_,n)=>new Promise((resolve,reject)=>{
     const list=join(folder,n+'.json')
     writeFileSync(list,JSON.stringify(jobs.filter((_,i)=>i%count===n)))
-    const child=spawn(python,['-I',join(here,'speak.py'),home,list,voices],{stdio:['ignore','pipe','inherit']})
+    const child=spawn('nice',['-n','10',python,'-I',join(here,'speak.py'),home,list,voices,...flag('fast')?['deaf']:[]],{stdio:['ignore','pipe','inherit']})
     createInterface({input:child.stdout}).on('line',text=>{
       if(!text.startsWith('{')) return console.log(text)
       const take=JSON.parse(text),job=jobs.find(j=>j.id===take.id)
       done++
       console.log(String(done).padStart(4)+'/'+jobs.length,take.id,take.seconds.toFixed(2)+' s',job.delivery,job.line.speaker,job.line.original,
-        take.heard===undefined?'':Math.round(take.match*100)+'%',take.warn??'')
+        take.match===undefined?'':Math.round(take.match*100)+'%',take.warn??'')
       if(take.warn) failed.push({...take,text:job.line.original})
-      map[job.line.original]=[take.id,take.seconds]
+      map[job.line.key]=[take.id,take.seconds]
       made[take.id]=job.sign
-      // Keep what is finished if the run is cut short.
-      writeFileSync(mapPath,stringify())
+      save()
     })
     child.on('close',code=>code?reject(Error('speak.py stopped with '+code)):resolve())
   }))).finally(()=>rmSync(folder,{recursive:true}))
@@ -167,7 +253,9 @@ async function record(jobs){
 
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   const {lines,dynamic}=script()
-  const spoken=new Set(lines.map(l=>l.original))
+  keys(lines)
+  const spoken=new Set(lines.map(l=>l.key))
+  for(const {key} of lines) if(!places.has(key)) places.set(key,places.size)
   const added=enrol(lines)
   const only=option('only')
   const wanted=line=>!only || [line.speaker,line.file,line.original].some(t=>t.includes(only))
@@ -177,7 +265,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     const job=direct(line)
     job.sign=signature(job)
     job.line=line
-    const take=map[line.original]
+    const take=map[line.key]
     const missing=!take || !existsSync(join(voices,take[0]+'.mp3'))
     // Hand-made recordings have no signature and are never touched.
     const changed=!missing && made[take[0]] && made[take[0]]!==job.sign
@@ -190,7 +278,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
 
   for(const a of added) console.log('new speaker',a.speaker,'→',a.role,a.voice,'('+a.why+')',a.example)
   for(const l of dynamic) console.log('cannot voice, built at run time:',l.file+':'+l.row,l.original)
-  for(const l of lines) if(l.shared) console.log('same words, one take:',l.speaker,'also',[...l.shared].join(', '),l.original)
+  for(const l of lines) if(l.key!==l.original) console.log('same words, own take:',l.key)
   const changed=lines.filter(l=>l.changed).length
   if(changed) console.log(changed+' takes were cast differently. --refresh redoes them')
 
@@ -204,8 +292,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
         rmSync(join(voices,id+'.mp3'),{force:true})
       }
       for(const file of orphans) rmSync(join(voices,file))
-      writeFileSync(mapPath,stringify())
-      writeFileSync(madePath,JSON.stringify(made,null,1)+'\n')
+      save()
     }
   }
   if(flag('dry')||flag('check')||flag('stale')||flag('prune')){
@@ -213,10 +300,13 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     console.log(lines.length+' lines, '+jobs.length+' to record, '+stale.length+' stale. public/voices is '+mb(weigh()))
     process.exit(flag('check') && jobs.length?1:0)
   }
-  const before=weigh()
+  const before=weigh(),began=Date.now()
+  // Write the casting down first, so a second run agrees with this one.
+  if(added.length) put(castPath,castText())
   const failed=jobs.length?await record(jobs):[]
-  writeFileSync(madePath,JSON.stringify(Object.fromEntries(Object.entries(made).sort(([a],[b])=>a<b?-1:1)),null,1)+'\n')
-  writeFileSync(castPath,JSON.stringify(cast,null,2)+'\n')
-  for(const f of failed) console.log('LISTEN',f.id,f.warn,f.text,f.heard?'heard: '+f.heard:'')
+  for(const f of failed) console.log('LISTEN',f.id,f.warn,f.text)
+  const taken=(Date.now()-began)/1000
+  const size=jobs.reduce((sum,j)=>sum+statSync(join(voices,j.id+'.mp3')).size,0)
   console.log(jobs.length+' recorded, '+failed.length+' to check, '+stale.length+' stale. public/voices was '+mb(before)+', now '+mb(weigh()))
+  if(jobs.length) console.log((taken/jobs.length).toFixed(2)+' s a line, '+(size/jobs.length/1e4).toFixed(2)+' MB per 100 lines')
 }
