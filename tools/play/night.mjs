@@ -85,7 +85,7 @@ export const act=(mode='careful',will={})=>`(g,b)=>{
     a.id==='coat' && will.hen==='no' || a.id==='button' && will.hen!=='button' || a.id==='henout' && will.hen!=='out' || a.id==='tug')
   // Somebody patient knocks once and listens. Somebody in a hurry doesn't.
   const patient=a && a.id.startsWith('knock') && g.queue.length && will.patient
-  if(a && !a.why && !patient && (!goal || away(goal)<2.6) && g.clock-(b.pressed??-1)>.4 && a.id!=='wait' && !no){
+  if(a && !a.why && !patient && (!goal || away(goal)<(a.id==='line'?3.1:2.6)) && g.clock-(b.pressed??-1)>.4 && a.id!=='wait' && !no){
     // A pin that catches: lift, and let go once it is free.
     if(a.time) plan.interact=!ops.spent && !(a.until && will.gentle && g.helpTime>a.until+.12)
     else{b.pressed=g.clock;plan.tap='KeyE'}
