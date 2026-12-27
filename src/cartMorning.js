@@ -52,7 +52,9 @@ const breakfast=[
       boy.still=null
       const a=cart.beside(-1.25,2.4),b=cart.beside(1.6,.8)
       ops.send(man,[[-.6,8],[a.x,a.d]],2.2)
-      ops.send(boy,[[1.2,8.4],[b.x,b.d]],2.6)
+      // Round the tail of it: nobody walks through a cart.
+      const tail=cart.beside(1.7,-2.2)
+      ops.send(boy,[[1.2,8.4],[tail.x,tail.d],[b.x,b.d]],2.6)
     }
     for(const a of [man,boy]) if(!a.path && !a.still) put(ops,a.key,a.x,a.d,{face:'player'})
     return ops.tell('go',[M('누렁아, 가자. 덕재야, 너는 바퀴 보고.','Come on, old girl. Deok-jae, you watch the wheel.'),K('봤어요. 잘 있어요.','I’m watching it. It’s still there.')])

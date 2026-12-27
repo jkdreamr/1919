@@ -29,6 +29,8 @@ export const manchuria={
     'Bok-rye':'bokrye',Miller:'miller','Old farmer':'cow',
     Sergeant:ops=>ops.enemies.find(a=>a.role==='officer'),Soldier:ops=>ops.enemies.find(a=>a.role==='enemy')},
   sight:24,
+  // Until he is close they have eyes for the old man and nobody else.
+  light:ops=>ops.game.step?.event==='tracks'?.55:1,
   shout:20,
   shotRange:60,
   reserves:9,

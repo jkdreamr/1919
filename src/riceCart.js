@@ -195,6 +195,14 @@ function friend(ops,her,dt){
   lee.side=0
   lee.brave=true
   ops.aim(null,'','Cover Dong-wook','')
+  // Knocked off his feet he lies there for a breath, and then he is up again.
+  if(lee.downed){
+    facts.fell=(facts.fell??0)+dt
+    if(facts.fell<1.8) return
+    ops.game.revive(lee,45)
+    Object.assign(lee,{mending:0,path:null})
+    facts.fell=0
+  }
   facts.turn=(facts.turn??0)-dt
   if(facts.fetching===1){
     if(facts.turn<0) facts.turn=.6,ops.send(lee,[[her.x,her.d]],4.4)
