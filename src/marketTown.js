@@ -365,14 +365,12 @@ function yard(field,art,kit){
 
 // Grass on the slope. The earth under it is laid by noodleArt.js.
 function ground(art){
-  const rng=random(77),{positions}=art.grass
+  const rng=random(77)
   for(let i=0;i<9000;i++){
     const x=(rng()-.5)*74,d=62+rng()*54
     // Three people have sat this patch flat, and want to see the town.
     if(Math.abs(x-path(d))<1.1+.5*rng() || Math.hypot(x-9.1,d-98)<2.6) continue
-    const from=positions.length,y=rise(x,d)
-    art.blade(x,d,(.16+.4*rng()**2)*(Math.hypot(x-9.1,d-94)<9?.5:1))
-    for(let k=from+1;k<positions.length;k+=3) positions[k]+=y
+    art.blade(x,d,(.16+.4*rng()**2)*(Math.hypot(x-9.1,d-94)<9?.5:1),false,rise(x,d))
   }
 }
 // The way up, worn by people who keep their graves in order.
