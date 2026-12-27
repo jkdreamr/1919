@@ -4433,8 +4433,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         // Teeth and the lining fall into the shade of the lips, and the lower
         // row, which only shows its edge, most of all.
         bool teeth=portraitUV.x>1.18;
-        float inside=(teeth?mix(.34,1.2,smoothstep(.057,.062,headPoint.y)):.78)*(.34+.66*smoothstep(.04,.36,expression.y));
-        diffuseColor.rgb*=inside*smoothstep(.045,.088,headPoint.z)*(teeth?vec3(1.,.9,.74):vec3(1.2,.74,.7));
+        // What light gets in has been from gum to gum first, so the shade is red.
+        float inside=(teeth?mix(.3,1.,smoothstep(.054,.059,headPoint.y)):.62)*(.42+.58*smoothstep(.03,.3,expression.y))*smoothstep(.045,.088,headPoint.z);
+        diffuseColor.rgb*=teeth?inside*mix(vec3(1.25,.52,.42),vec3(1.62,1.5,1.3),smoothstep(.2,.6,inside)):inside*vec3(1.75,.82,.78);
       }else if(portraitUV.x>.93 && portraitUV.x<.95){
         // Taper the lash roots along the existing strip. Fade the strands
         // before their spacing falls below a pixel.
