@@ -1,7 +1,7 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {bench,desk,drawers,fencePost,signs} from './places.js'
 import {arrive,inView} from './arrivals.js'
-import {bring,closest,gone,line,look,near,put,send,speaking} from './scenes.js'
+import {bring,closest,gone,line,look,near,put,send,speaking,stand} from './scenes.js'
 
 // The day before market day. One road north through the village, one thing to
 // do with somebody at every stop, and home again after dark. Nobody dies of a
@@ -146,8 +146,8 @@ const beats={
     resume(ops){
       const {sister,father,surveyor}=ops.game.tags
       ops.game.follow=false
-      if(distance(sister,stakes[4])>6) put(ops,'sister',11.6,20.4,-2)
-      if(distance(father,stakes[2])>7) put(ops,'father',6.2,16.6,-1)
+      if(distance(sister,stakes[4])>6) stand(ops,'sister',11.6,20.4,-2)
+      if(distance(father,stakes[2])>7) stand(ops,'father',6.2,16.6,-1)
       if(!surveyor.path?.length && surveyor.d>24){
         send(ops,'surveyor',[[2.3,20.9]],2.3)
         send(ops,'taesik',[[1.9,19.4]],2.3)

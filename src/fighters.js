@@ -9,13 +9,13 @@ import {campBeat} from './acting.js'
 import {inspect} from './dark.js'
 import {routePast} from './attention.js'
 import {bark,fallBack,gather,section,takeTurn,withhold} from './squads.js'
-import {bandage} from './wounded.js'
+import {bandage,cornered,giveUp,haul} from './wounded.js'
 
 const training={
   story:{spread:1.08,bead:.9,steady:.84,lead:.34,cycle:.85,reaction:1,voice:6,flank:.35},
-  resistance:{spread:.78,bead:.7,steady:.83,lead:.7,cycle:.63,reaction:.72,voice:10,flank:.65},
-  veteran:{spread:.74,bead:1.05,steady:1.05,lead:.95,cycle:1.4,reaction:1.1,voice:13,flank:.9},
-  ally:{spread:.76,bead:1.5,steady:.8,lead:.85,cycle:.63,reaction:.9,voice:11,flank:.72}
+  resistance:{spread:.78,bead:.66,steady:.86,lead:.7,cycle:.63,reaction:.72,voice:10,flank:.65},
+  veteran:{spread:.72,bead:1,steady:1.07,lead:.95,cycle:1.25,reaction:1.1,voice:13,flank:.9},
+  ally:{spread:.77,bead:1.4,steady:.8,lead:.88,cycle:.62,reaction:.9,voice:11,flank:.72}
 }
 
 // A shared movement model with private memory, preferences and timing per actor.
@@ -465,7 +465,7 @@ function holdCover(game,a,dt,threat){
       m.up=false
       m.downAt=clock
       const rest=(.55+.65*(1-m.bold))*m.tempo*m.skill.cycle+(m.pressure>.3?1.15*m.pressure*m.nerve:0)
-      m.downUntil=clock+rest*(a.vital?1.9:1)
+      m.downUntil=clock+rest*(a.vital?1.9:a.side>0?1:a.target===game.p?1.2:1.8)
       if(cover.low && fired && clock>=m.pinUntil) shuffle(game,a,threat)
       if(pinned && m.roll()<.4) bark(game,a,'cover')
     }
@@ -828,6 +828,8 @@ export function maneuver(game,a,dt){
   m.suppress=null
   const hostile=a.side<0
   const unit=hostile?section(game,a):null
+  if(a.yielded || a.retreating && hostile && !a.hauls && cornered(game,a)) return giveUp(game,a,dt)
+  if(a.hauls && haul(game,a,dt,fallBack)) return false
   if(a.retreating && hostile && !(a.target===p && distance(a,p)<6.5)){
     if(clock>=m.decideAt) observe(game,a)
     fallBack(game,a,dt)

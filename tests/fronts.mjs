@@ -11,6 +11,7 @@ import {chapters} from '../src/story.js'
 import {alarmBell,build} from '../src/world.js'
 import {Field,distance,bearing,random,rifleHeight} from '../src/field.js'
 import {hands} from '../src/cast.js'
+import {onlookers} from '../tools/play/onlookers.mjs'
 
 // The rules every fight is built from: cover, sight lines, vaults, jumps,
 // what a round hits, and the two standalone modes.
@@ -22,6 +23,7 @@ for(const front of fronts){
   let game=new Front(field,front,()=>{})
   // The bot walks upright from flag to flag. On the easiest setting that gets through.
   game.difficulty='story'
+  const eyes=onlookers()
   let retries=0,signals=0
   for(let frame=0;frame<9000 && !game.done;frame++){
     if(!game.p.hp){
@@ -47,11 +49,13 @@ for(const front of fronts){
     }
     const signaling=game.near,stage=game.stage
     game.update(1/30,input)
+    eyes.look(game,frame/30)
     if(signaling && !game.near && (game.signaled||game.stage!==stage)) signals++
   }
   assert.ok(game.done,JSON.stringify([front.name,game.stage,game.p.x,game.p.d,
     game.contact.x,game.contact.d,game.alive.length,retries]))
   assert.ok(signals>=front.steps.length)
+  assert.deepEqual(eyes.standing,[],front.name+': somebody without a rifle stands about in the fighting')
   assert.equal(game.splits.length,front.steps.length)
   console.log(front.name,{signals,retries})
 }

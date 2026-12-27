@@ -1,11 +1,13 @@
 // Plays the winter and spring of Chapter IV with the shared Visit, no renderer.
 //   node tools/play/valley.mjs [seed] [first|hurry|careless] [v]
 //   env: DIFF, SKILL, RELOAD=1, FROM=save.json, CHOICES='{"praise":true}', LIMIT
+import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {Mission} from '../../src/mission.js'
 import {build} from '../../src/world.js'
 import {random} from '../../src/field.js'
+import {deeds as known} from '../../src/story.js'
 import {Visit} from './visit.mjs'
 
 // What somebody can decide in the valley, and what a kind, careful player does.
@@ -42,7 +44,7 @@ export const act=(choices={})=>`(game,bot,plan)=>{
   }
   bot.sloppy=event==='hide' && !c.tidy
   if(bot.scene!==event) bot.scene=event,bot.leg=0,bot.acted?.clear()
-  if(event==='range' && ops.title==='Answer him' && !c.praise) return want(ops.who('mansu'),'breeze')
+  if(event==='range' && ops.title==='Answer him') return c.praise?want(ops.who('deokjae'),'truth'):want(ops.who('mansu'),'breeze')
   if(event==='lure' && c.quiet && !facts.alarm){
     const him=ops.who('elder')
     plan.crouch=true
@@ -127,6 +129,11 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     plan.crouch=c.gentle && away(hen)<5
     return true
   }
+  if(ops.title==='What will she write with?' && c.chalk){
+    const her=ops.who('buni')
+    if(a?.id==='break') return use()
+    return Object.assign(plan,{go:away(her)>1.6?her:null,near:1.2,face:her}),true
+  }
   if(a?.id==='break' && !c.chalk){
     plan.go=null
     return true
@@ -184,7 +191,7 @@ function retraced(track){
   return {walked:Math.round(walked),retraced:walked?+(back/walked).toFixed(3):0}
 }
 
-export function playValley({seed=1,mode='first',difficulty='resistance',skill=.5,reload=false,limit=2400,watch,from,deeds=[],...choices}={}){
+export function playValley({seed=1,mode='first',difficulty='resistance',skill=.5,reload=false,limit=2400,watch,from,deeds=[],hurry=mode==='hurry',...choices}={}){
   Math.random=random(seed*977)
   const field=build(4)
   const run={clock:0,deaths:0,shots:0,per:{},saves:[],conjured:[]}
@@ -196,7 +203,7 @@ export function playValley({seed=1,mode='first',difficulty='resistance',skill=.5
     return g
   }
   const hands=(0,eval)(act({...mode==='careless'?careless:{},...choices}))
-  const bot=new Visit(make(),{seed,skill,hurry:mode==='hurry',listen:mode==='first',choose:hands})
+  const bot=new Visit(make(),{seed,skill,hurry,listen:mode==='first',choose:hands})
   const track=[]
   bot.watch=g=>{
     run.clock+=bot.dt
@@ -219,6 +226,45 @@ export function playValley({seed=1,mode='first',difficulty='resistance',skill=.5
     bot.brain.seen.clear()
   }
   Object.assign(run,retraced(track),{conjured:bot.conjured})
+  return run
+}
+
+// Play it through and hold it to its word: whatever he chose is written down,
+// somebody says so later, and nobody comes out of nowhere.
+export function check(options){
+  const label=JSON.stringify(options),heard=new Set(),ghosts=[]
+  const run=playValley({hurry:true,limit:1500,...options,watch(g){
+    const line=g.queue[0]
+    if(!line || heard.has(line)) return
+    heard.add(line)
+    if(g.speaker?.hp<=0) ghosts.push(line)
+  }})
+  const {game}=run,{deeds:done}=game,{facts}=game.ops
+  const said=text=>[...heard].some(line=>line.includes(text)),same=(id,want)=>assert.equal(done.has(id),want,id+' '+label)
+  assert.ok(game.done,label+' stopped at '+game.step?.event+' '+game.objective?.title)
+  assert.deepEqual(run.conjured.map(c=>c.what+' '+c.who+' '+c.range+' m, stage '+c.stage),[],label)
+  assert.deepEqual(ghosts,[],label)
+  for(const id of done) assert.ok(known[id],id+' is not in the list')
+  const c={...careful,...options.mode==='careless'?careless:{},...options},carried=options.deeds??[]
+  same('praised',c.praise)
+  assert.equal(said('I’m a good shot, remember?'),c.praise,label)
+  same('namilWrote',c.letter)
+  same('metOkbun',c.go)
+  same('chalkShared',c.chalk)
+  same('grannyAte',c.sly)
+  same('threeBowls',!facts.caught)
+  assert.equal(!!facts.leeHurt,!c.fetch,label)
+  same('riceKept',facts.rice>=50)
+  assert.equal(said('But there’s rice.'),done.has('riceKept'),label)
+  // Behind these doors is whoever got out of the prison, and nobody else.
+  assert.equal(!!game.ops.who('printer'),carried.includes('printerFreed'),label)
+  assert.equal(said('You learn that in third year'),carried.includes('teacherFreed'),label)
+  if(c.go && !carried.includes('printerFreed')) same('toldOkbun',c.tell)
+  // Two fights at most, and the first is his to avoid. Jars don't count.
+  const fought=Object.keys(run.fired??{}).filter(event=>event!=='range')
+  assert.ok(fought.every(event=>['lure','hide','flight'].includes(event)),label+' fired in '+fought)
+  // Everybody who has to be on the road tomorrow is alive.
+  for(const key of ['mansu','deokjae','namil','lee','mentor']) assert.ok(game.ops.who(key).hp>0,key+' '+label)
   return run
 }
 

@@ -26,7 +26,7 @@ export class Brain {
     const {p,field,clock}=game
     let best,cost=Infinity
     for(const a of game.people){
-      if(a.side!==-1 || !a.hp || a.hidden) continue
+      if(a.side!==-1 || !a.hp || a.hidden || a.downed || a.yielded) continue
       const range=distance(p,a),height=1.3-chestDrop(a)
       if(range>(this.plan.range??40) || !field.visible(p,a,p.y,height)){this.seen.delete(a);continue}
       const off=Math.abs(wrap(bearing(p,a)-p.yaw))

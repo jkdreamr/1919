@@ -7,7 +7,8 @@ const listen=options=>{
   const heard=new Set(),scene={}
   const run=playWillow({...options,watch(g){
     const line=g.queue[0],event=g.objective?.event
-    if(!line || heard.has(line)) return
+    // Thirteen people answer “Here!”. Once in every scene is enough.
+    if(!line || scene[event]?.includes(line)) return
     heard.add(line)
     ;(scene[event]??=[]).push(line)
   }})
@@ -23,10 +24,11 @@ const listen=options=>{
   // Somebody who listens, takes the notebook and goes to the mill.
   const {deeds,said,scene,run}=listen({seed:1,part:'final',raid:'home',deeds:['letterHeld'],reload:true})
   assert.ok(['notebookTaken','millSafe','sunaBuried','ropeHeld'].every(id=>deeds.has(id)),[...deeds].join())
-  assert.ok(said('How do you know our names?') && !said('He carried me out'))
+  assert.ok(said('How did you know we were here?') && !said('He carried me out'))
   // Thirteen people crossed the river. He never counts himself.
   assert.ok(scene.count.some(line=>line.includes('…Twelve. We’re one short.')))
-  assert.ok(scene.roof.some(line=>line.includes('…There. Thirteen.')) && scene.roof.at(-1).includes('Twenty.'))
+  assert.ok(scene.roof.some(line=>line.includes('…There. Thirteen.')))
+  assert.ok(scene.roof.filter(line=>line.startsWith('Seong-ho|')).at(-1).endsWith('|Twenty.'),'the last thing he says')
   assert.ok(said('What comes after twenty?') && said('My name’s Mi-na'))
   assert.equal(run.game.tags.mentor.hp,0)
 }

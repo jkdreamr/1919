@@ -6,12 +6,14 @@ import {chapters} from '../src/story.js'
 import {order} from '../src/campaign.js'
 import {plans} from '../src/campaignFights.js'
 import {playPart} from '../tools/play/campaign.mjs'
+import {onlookers} from '../tools/play/onlookers.mjs'
 
 const asked=process.argv.slice(2).map(part=>isNaN(part)?part:+part)
 const raid={manSu:'home',deokJae:'home',namIl:'fighting',orders:'intercepted',losses:0}
 for(const part of asked.length?asked:order){
   if(typeof part==='number') assert.ok(plans[part] || part===5,'part '+part+' has no plan')
-  const run=playPart(part,{carry:{raid,known:[]},seed:3,limit:3000})
+  const eyes=onlookers()
+  const run=playPart(part,{carry:{raid,known:[]},seed:3,limit:3000,look:eyes.look})
   const name=typeof part==='number'?chapters[part].name:part
   // What was said is subtitled in two languages, and neither is the other.
   for(const [,line] of run.lines){
@@ -21,6 +23,7 @@ for(const part of asked.length?asked:order){
   }
   assert.ok(run.done,name+' stopped: '+JSON.stringify(run.stuck))
   assert.deepEqual(run.conjured,[],name+': somebody appeared or vanished in plain sight')
+  assert.deepEqual(eyes.standing,[],name+': somebody without a rifle stands about in the fighting')
   // Pacing a cell is not being sent back and forth.
   assert.ok(run.share<.2 || run.share*run.walked<80,name+' walks back over '+Math.round(run.share*100)+'% of its way')
   console.log(name+' '+(run.time/60).toFixed(1)+' min, '+run.deaths+' deaths, '+run.lines.length+' lines')

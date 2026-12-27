@@ -24,7 +24,7 @@ const order=new Map(phases.map((phase,i)=>[phase.id,i]))
 
 const actorKeys=['tag','role','side','x','d','hp','yaw','down','wound','hidden','story','vital','downed','guardPoint','rally','exit',
   'unit','retreating','fled','activity','seed','escortSide','bandaged','seated','dest','speed','watch','support','supportWeight',
-  'name','calm','beat','training','heel','watching','bowl','shot','lantern','path','waitFor','leaves','looted','borne','bears','lying','look','perch','held']
+  'name','calm','beat','training','heel','watching','bowl','shot','lantern','path','waitFor','leaves','looted','borne','bears','lying','look','perch','held','waits']
 
 // Everything on the way that can be built, felled or broken. Collision, sight,
 // bullets, routes and the art all read the same state.
@@ -41,6 +41,8 @@ const skies={rainy:{night:0,dawn:0},dusk:{night:.42,dawn:0},night:{night:1,dawn:
 export const fighters=['lee','mentor','lookout','haeSu','giTae','chilBok','sunDal']
 export const guests=['manSu','deokJae','namIl']
 
+// How often this save has been loaded without getting any further.
+let tries={}
 export class Mountains extends Chapter {
   constructor(field,emit,save,invited,destination,difficulty='resistance'){
     super(field,5,emit,save,invited,destination)
@@ -97,8 +99,13 @@ export class Mountains extends Chapter {
 
   // ---- talk
   // The dead and the absent take their lines with them.
+  // What was said and done at the noodle stall changes how some of it goes.
+  told(key){
+    for(const [deed,ending] of [['noOnion','Onion'],['takings','Sold']]) if(this.deeds.has(deed) && this.lines[key+ending]) return key+ending
+    return key
+  }
   talk(...keys){
-    for(const key of keys) for(const line of this.lines[key]){
+    for(const key of keys) for(const line of this.lines[this.told(key)]){
       const name=line.split('|')[0],a=this.actorFor(name)
       if(name==='Jun-seo' || a?.hp && !a.hidden) this.say([line])
     }
@@ -162,7 +169,14 @@ export class Mountains extends Chapter {
     if(this.quiet || this.now.empty) this.kind=''
     else if(!this.kind) this.kind='long'
   }
+  // Bleeding, or with somebody aiming at him from close by, is no place to
+  // come back to. It waits until he has got out of it.
+  get cornered(){
+    return !this.quiet && (this.p.hp<45 || this.hostile.some(a=>!a.calm && distance(a,this.p)<15 && this.field.visible(a,this.p,1.5,1)))
+  }
   checkpoint(){
+    this.owed=this.cornered
+    if(this.owed) return
     const {x,d,yaw,pitch}=this.p
     // `stage` keeps its old range, so older menus still accept the save.
     this.emit('save',structuredClone({
@@ -187,11 +201,13 @@ export class Mountains extends Chapter {
       if(!a.hp) a.down=1
       a.cooldown=2.6+Math.random()*1.4
     }
+    this.relent(save)
     this.lean=this.tags[lean]
     if(this.lean) this.p.support=1
     restoreThings(this.field,things)
     restorePlayer(this,player)
     this.kind=player.kind||''
+    this.p.hp=Math.max(this.p.hp,75)
     this.armed()
     // Give a retry time to get behind something before the first shot.
     if(this.fighting) this.coverFire(5)
@@ -207,6 +223,15 @@ export class Mountains extends Chapter {
     this.begin(id)
   }
   // Start anywhere, as if the way there had been walked.
+  // The third try at the same spot, and every one after it, meets fewer men.
+  // They are taken from the back, before anybody has looked.
+  relent(save){
+    const key=save.phase+save.clock
+    tries=tries.key===key?{key,n:tries.n+1}:{key,n:1}
+    const [x,d]=save.pose,here=point(x,d)
+    const spare=this.hostile.filter(a=>!a.tag && !a.calm).sort((a,b)=>distance(b,here)-distance(a,here))
+    for(const a of spare.slice(0,Math.min(tries.n-2,Math.ceil(spare.length*.6)))) this.remove(a)
+  }
   begin(id){
     const phase=phases[order.get(id)]
     const [x,d,yaw=0]=phase.start
@@ -215,7 +240,7 @@ export class Mountains extends Chapter {
     this.now={}
     Object.assign(this.p,this.field.nearest(x,d),{yaw,pitch:0,hp:100})
     if(order.get(id)>0) Object.assign(this.log,{shoe:'caught',jobs:['logs','pine'],dressed:'giTae',friends:!!this.raid})
-    if(id==='hamlet' || id==='supper') this.log.jobs=[]
+    if(['hamlet','supper','search','dig'].includes(id)) this.log.jobs=[]
     phase.arrange?.(this)
     this.enter(id)
   }
@@ -383,6 +408,7 @@ export class Mountains extends Chapter {
     if(!this.hold) this.action=this.interaction()
   }
   think(){
+    if(this.owed && !this.cornered) this.checkpoint()
     this.friends()
     this.describe()
     dress(this)

@@ -13,6 +13,8 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
   const visit=(target,near=1.25)=>Object.assign(plan,{go:target,face:target,near})
   const grip=id=>{
     if(a?.id!==id) return false
+    // Far enough forward to have somewhere to step back to.
+    if(a.pull && !ops.active && away(a.at)>2) return visit(a.at,1.7)
     return Object.assign(plan,{go:null,face:a.at,interact:!ops.spent,back:!!a.pull && !ops.spent})
   }
   // A chore at a time, the nearest first.

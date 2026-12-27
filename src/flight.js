@@ -12,9 +12,9 @@ const right=Math.PI/2
 const gaps=[7.4,16.5,25.5,34.5]
 // One of them belongs to somebody Jun-seo stopped a stone for.
 const doors=[
-  {who:5,x:-5.62,d:12,opens:()=>true},
-  {who:17,x:-5.2,d:21,opens:()=>false},
-  {who:18,x:5.4,d:21,opens:game=>game.deeds.has('shopSpared')}
+  {who:5,x:-6.12,d:12,opens:()=>true},
+  {who:17,x:-5.55,d:21,opens:()=>false},
+  {who:18,x:5.72,d:21,opens:game=>game.deeds.has('shopSpared')}
 ]
 // The first number is the one who was hit, the second goes back for him.
 const pairs=[[33,29,-1,25.5],[23,22,1,25.5],[10,11,1,16.5]]
@@ -159,7 +159,7 @@ function beatOn(ops,a,f,dt){
   const {game}=ops,{door}=f
   if(f.stage==='shock'){
     f.stage='to'
-    ops.send(a,[[door.x-sign(door.x)*.42,door.d]],f.pace)
+    ops.send(a,[[door.x-sign(door.x)*.78,door.d]],f.pace)
   }
   if(f.stage==='to'){
     if(a.path?.length) return
@@ -170,16 +170,32 @@ function beatOn(ops,a,f,dt){
   if(f.stage==='beat'){
     const age=ops.clock-f.since
     a.pose='pound'
+    // Up on the step, close enough to reach.
+    a.staged=true
+    a.lift=Math.min(.42,(a.lift||0)+dt*1.7)
+    a.x+=clamp(door.x-sign(door.x)*.42-a.x,-dt*1.4,dt*1.4)
     a.duckUntil=0
     a.yaw+=clamp(Math.atan2(sin(sign(door.x)*right-a.yaw),cos(sign(door.x)*right-a.yaw)),-dt*7,dt*7)
     if(age>f.knocks*.42) f.knocks++,game.emit('wood',a)
     if(age<2.6+roll(f.i,9)) return
     a.pose=null
-    if(!door.opens(game)) return run(ops,a,f)
+    if(!door.opens(game)){
+      f.stage='down'
+      return
+    }
     f.stage='in'
     f.since=ops.clock
     ops.facts.ajar=[...ops.facts.ajar??[],f.i]
     game.emit('door',a)
+  }
+  if(f.stage==='down'){
+    // Nobody came. Off the step again and on.
+    const off=door.x-sign(door.x)*.8
+    a.lift=Math.max(0,a.lift-dt*2)
+    a.x+=clamp(off-a.x,-dt*1.8,dt*1.8)
+    if(a.lift || abs(off-a.x)>.05) return
+    a.staged=false
+    run(ops,a,f)
   }
   if(f.stage==='in'){
     // Up on the step and through. The wall is not in the way any more.
@@ -187,7 +203,6 @@ function beatOn(ops,a,f,dt){
     if(age<.35) return
     a.staged=true
     a.walk=1
-    a.lift=Math.min(.42,(a.lift||0)+dt*1.5)
     a.x+=sign(door.x)*dt*1.5
     if(age<1.75) return
     Object.assign(a,{hidden:true,lift:0,walk:0,staged:false})

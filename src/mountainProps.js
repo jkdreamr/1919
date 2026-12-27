@@ -13,7 +13,7 @@ const names=log=>['최성호','이동욱','윤남일','오만수','김덕재','�
 
 export function dress(g){
   const {now,log,tags,phase,p}=g,{step}=now
-  const store=g.dressing??=new Map(),list=[]
+  const store=g.furnished??=new Map(),list=[]
   // Anything that keeps its name keeps its mesh.
   const put=(id,kind,x,d,more={})=>{
     const prop=store.get(id)??{kind}
