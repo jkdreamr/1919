@@ -1054,6 +1054,9 @@ export class Raid extends Battle {
       this.closing=true
       return this.tell(...this.rescue.state==='home'?['first','behind']:['fault','again','left'])
     }
+    // The crossroads is put in order for next year while the screen is black.
+    this.curtain??={from:this.clock}
+    if(this.clock-this.curtain.from<.9) return
     this.advanceStage(true)
     this.done=true
     this.emit('combat',false)

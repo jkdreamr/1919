@@ -134,6 +134,8 @@ export class Operations {
       const known=record.key && game.tags[record.key]
       if(known){
         const {role,...rest}=record
+        // What the record leaves out was over by then, like the seat he had in the first scene.
+        for(const name of extras) if(known[name] && record[name]===undefined) known[name]=null
         Object.assign(known,{dest:null,guardPoint:null,path:null,wound:0,hidden:false,seated:false,down:0},rest)
         if(!known.hp) known.down=1
         known.cooldown=2.5+Math.random()*1.5
@@ -301,7 +303,18 @@ export class Operations {
     const {game}=this
     if(game.queue.length && !game.curtain) return false
     game.curtain??={from:game.clock,title}
-    return game.clock-game.curtain.from>.85
+    if(game.clock-game.curtain.from<=.85) return false
+    this.mend(/\d{4}/.test(title))
+    return true
+  }
+  // Nobody is left lying where the last scene ended, and by the next season
+  // a hole has closed.
+  mend(season){
+    for(const a of this.people) if(a.hp>0 && a.side>=0){
+      if(a.downed) this.game.revive(a,60)
+      Object.assign(a,{down:0,mending:0,hp:Math.max(a.hp,season?100:60)})
+      if(season) Object.assign(a,{wound:0,bandaged:false,limping:0})
+    }
   }
   tell(id,lines,urgent){
     if(this.once(id)) this.talk(lines,urgent)
@@ -444,6 +457,9 @@ export class Operations {
       if(going.tries>3 && !last) a.path.shift(),a.headway=null
       // Somebody is standing on the very spot. Beside it will do.
       if(last && gap<1.6 && going.tries>1) a.path=null,a.headway=null
+      // Ten seconds of getting nowhere: where he is will have to do, and
+      // whatever comes next comes to him.
+      if(last && going.tries>6 && a.side>=0) a.path=null,a.headway=null
     }
     if(!a.side) routePastPlayer(this.game,a,goal)
     // Whoever leads never holds up somebody in a hurry.

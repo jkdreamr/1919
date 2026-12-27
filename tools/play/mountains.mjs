@@ -84,7 +84,7 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
   const wanted=a && !(a.job && !me.jobs.includes(a.job) || a.dress && a.dress!==me.dress || a.how && a.how!==me.spare ||
     a.bill!=null && (!me.bills || now.step==='greet') || a.lifted && me.bills && now.bills.some(Boolean) || a.swap && !me.sign || a.scuff && !me.scuff ||
     a.letter && !me.letter || a.pull)
-  if(id==='narrows' && !now.sprung && now.step!=='pull'){
+  if(id==='narrows' && !now.sprung && now.step!=='pull' && !(now.step==='hold' && hot.length)){
     const pegs=at(-8,127.4)
     if(wild || me.shootFirst && now.step==='advance'){
       Object.assign(plan,{fight:'halt',go:pegs,range:46})
@@ -133,6 +133,8 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
       else if(g.log.lure?now.lured && g.since>22:g.since>8 || wild) Object.assign(plan,{go:at(12.4,219.2),near:1.4,crouch:gap(p,at(12.4,219.2))<4,fight:'halt',range:30})
       else Object.assign(plan,{go:at(8.4,217.4),crouch:true,run:false})
     }else plan.fight='halt'
+    // A man on a rock is shot at from where you are, not walked up to.
+    if(now.step==='shield' && now.shooter && !plan.crouch) Object.assign(plan,{go:gap(p,at(24.2,222.4))>1.4?at(24.2,222.4):null,near:.8,face:goal})
   }
   return false
 }`
@@ -166,9 +168,11 @@ export function playMountains({seed=1,mode='first',difficulty='resistance',skill
   if(from) g.begin(from)
   let {stage}=g
   const over=()=>g.done || until?.(g)
+  // A save can lag a scene that opens under fire.
+  const saved=()=>JSON.parse(run.saves.at(-1)).phase===g.phase.id
   while(!over() && run.clock<limit && run.deaths<25){
-    run.pilot.play({},(g,b)=>hands(g,b) || until?.(g) || reload && g.stage!==stage,20)
-    if(g.p.hp>0 && (over() || !reload || g.stage===stage)) continue
+    run.pilot.play({},(g,b)=>hands(g,b) || until?.(g) || reload && g.stage!==stage && saved(),20)
+    if(g.p.hp>0 && (over() || !reload || g.stage===stage || !saved())) continue
     if(g.p.hp<=0){
       run.deaths++
       run.lost=Math.max(run.lost,run.clock-kept)

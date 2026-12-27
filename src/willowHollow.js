@@ -129,6 +129,8 @@ const listen={
       R('쌀가마 깔고 앉으랬지.','I told you to sit on the rice.'),
       J('쌀이요?','Rice?'),
       R('두 섬. 댁들 거요. 그 휘파람이 맡기고 갔잖아.','Two sacks. Yours. That whistler of yours left it with me.'),
+      J('다른 집은요?','Where’s everybody else?'),
+      R('그저께 다 건넜지. 난 이걸 업고 못 건너서.','Over the river, two days ago. I couldn’t carry this.'),
       J('저놈들이 그거 찾으러 온 건데요.','That’s what they came here for.'),
       R('그러니까 안 줬지.','Well, they didn’t get it.')])) return false
     if(ops.once('grandma',[
@@ -180,9 +182,9 @@ const dishes={
       rest(ops,'bokrye',8.7,29.6,{face:her})
       rest(ops,'makdong',9.8,29.2,{face:her})
       ops.talk([J('할머니, 지금 가셔야 돼요.','Grandmother, we have to go now.'),
-        Y('뉘 집 자식이야.','Whose boy are you?'),
-        J('한대현이요. 대문 고치는.','Han Dae-hyun’s. He mends gates.'),
-        Y('그럼 그릇은 씻을 줄 알겠네.','Then you can wash a bowl.'),
+        Y('또 왔네. 또 굶은 얼굴이야.','You again. And you haven’t eaten again.'),
+        J('할머니도요.','Neither have you.'),
+        Y('…그럼 그릇이나 하나 씻어.','…Then you can wash a bowl.'),
         J('…지금요?','…Now?'),
         Y('도둑이 들어도 부엌 더럽단 소린 못 듣는다.','I won’t have thieves saying I keep a dirty kitchen.')])
     }
@@ -226,7 +228,7 @@ const dishes={
         facts.tied=p.x<1.5?-1:1
         if(facts.tied>0){
           game.emit('wood',places.grannyDoor)
-          ops.talk([J('두 번 감고… 한 번은 내 쪽으로.','Twice round… and once back toward me.'),Y('누가 가르쳤어?','Who showed you that?'),J('대문 고치는 사람이요.','A man who mends gates.')])
+          ops.talk([J('두 번 감고… 한 번은 내 쪽으로.','Twice round… and once back toward me.'),Y('네가 봄에 묶은 대문. 여태 안 열린다.','That gate you tied in spring. It hasn’t opened since.'),J('…푸는 법은 저도 몰라요.','…I don’t know how to undo it either.')])
         }
       }else if(p.x<8) ops.chat('wind',Y('문 묶어라. 바람 들면 장판 운다.','Tie the door. The draught gets under the mats.'))
       return false
@@ -493,10 +495,12 @@ const school={
   resume(ops){
     lightSchool(ops)
     if(ops.facts.beam) ops.set('schoolBeam','whole')
+    // Nobody wakes up again in smoke that kills in seconds.
+    ops.facts.time.smoke=Math.min(ops.facts.time.smoke??0,12)
   },
   update(ops,dt){
     const {facts,p,game}=ops
-    const room=inside(p)
+    const room=inside(p),low=room && p.y>1.2?'C to keep low':''
     if(!facts.fire){
       facts.fire=1
       lightSchool(ops)
@@ -507,7 +511,7 @@ const school={
     if(room){
       const thick=clamp((facts.time.smoke??0)/60,0,1)
       ops.elapsed('smoke',dt)
-      if(p.y>1.2) p.hp=Math.max(0,p.hp-dt*(5+9*thick))
+      if(p.y>1.2) p.hp=Math.max(0,p.hp-dt*(4+7*thick))
       if(p.y>1.2 && ops.once('low')) ops.notice('The air is at the bottom. C to keep low')
       if(p.hp<=0) game.emit('hurt',null)
     }
@@ -520,7 +524,7 @@ const school={
         facts.open=1
         ops.set('schoolDoor','open',p)
         game.emit('door',door)
-        ops.talk([A(...deed(ops,'teacherFreed')?['그 목소리, 아는 목소리요.','I know that voice.']:['…조선 사람이오?','…You are Korean?']),J('엎드려서 나와요!','Get down and come out!')])
+        ops.talk([A(...deed(ops,'teacherFreed')?['그 목소리, 아는 목소리요.','I know that voice.']:['…조선 사람이오?','…You are Korean?']),J('엎드려서 나와요!','Get down and come out!'),P('발 냄새 선생님이다!','It’s the teacher with the feet!')])
       }
       return false
     }
@@ -540,7 +544,7 @@ const school={
       return false
     }
     if(!facts.shutter){
-      ops.aim(sill,'The window','Break the window open','')
+      ops.aim(sill,'The window','Break the window open',low)
       if(ops.offer('shutter',sill,'Kick the boards out',{time:1.2,reach:2.1,hands:'aid'})){
         facts.shutter=1
         ops.set('schoolShutter','broken',p)
@@ -556,7 +560,7 @@ const school={
     const left=pupils.filter(name=>!facts.saved.includes(name))
     lifting(ops,dt)
     if(left.length){
-      ops.aim(sill,'The window','Decide who goes first',left.length+' still inside')
+      ops.aim(facts.lift?sill:ops.who(left[0]),facts.lift?'The window':'','Decide who goes first',[left.length+' still inside',low].filter(Boolean).join('  ·  '))
       // The ones who wait longest have to be carried the whole way.
       if(wait>26 && !facts.faint && left.length){
         facts.faint=left.at(-1)
@@ -566,7 +570,7 @@ const school={
       }
       if(!facts.lift) for(const name of left){
         const a=ops.who(name)
-        if(ops.offer('lift-'+name,a,'Lift '+label[name]+' out',{time:name===facts.faint?1.7:.75,reach:1.9,front:.55,height:.8,hands:'assist'})){
+        if(ops.offer('lift-'+name,a,'Lift '+label[name]+' out',{time:name===facts.faint?1.7:.75,reach:2.6,front:.35,height:.8,hands:'assist'})){
           facts.lift={name,t:0}
           a.still=null
           ops.chat('out-'+name,[line(name,...{bonggu:['내 도시락!','My lunch!'],geumsun:['저는 맨 나중에 갈게요… 네.','I can wait till last… all right.'],buni:['신발 한 짝이 없어요.','I’ve only got one shoe.']}[name])])
@@ -578,7 +582,7 @@ const school={
     if(facts.lift) return false
     const teacher=ops.who('teacher')
     if(!facts.register){
-      ops.aim(teacher,'The schoolmaster','Get him to leave the book','')
+      ops.aim(teacher,'The schoolmaster','Get him to leave the book',low)
       if(distance(p,teacher)<4) ops.once('sums',[A('두면 저들이 읽고, 태우면 아무도 못 읽소.','If I leave it, they read it. If I burn it, nobody can.'),
         J('들고 나가면요?','What if you carry it out?'),A('…산수는 하는구려.','…You can do sums, I see.')])
       if(ops.said('sums') && idle(ops) || ops.offer('pull',teacher,'Pull him to the window',{time:.6,height:.9,hands:'company'})){
@@ -602,10 +606,11 @@ const school={
     }
     if(!facts.rollcall){
       facts.rollcall=1
+      crossroads(ops)
       facts.climbing=undefined
       game.emit('blast',point(13,82))
       gather(ops)
-      ops.talk([A('이봉구.','Lee Bong-gu.'),P('네!','Here!'),A('최금순.','Choi Geum-sun.'),Q('네.','Here.'),A('강분이.','Kang Bun-i.'),U('네… 신발 한 짝이 없어요.','Here… I’ve lost a shoe.'),
+      ops.talk([A('이봉구.','Lee Bong-gu.'),P('네!','Here!'),A('최금순.','Choi Geum-sun.'),Q('네.','Here.'),A('강분이.','Kang Bun-i.'),U('네… 신발 한 짝이 없어요.','Here… I’ve lost a shoe.'),...deed(ops,'chalkShared')?[U('분필은 있어요.','I’ve still got the chalk.')]:[],
         A('저 아이는 지난주에 왔소. 연필을 줬는데 이름을 안 쓰더이다.','That one came last week. I gave her a pencil. She would not write her name.'),
         ...deed(ops,'teacherFreed')?[A('그 봉투는, 열어 보았소?','That packet. Did you ever open it?'),J('…네. 두 장이었어요.','…Yes. It was two pages.')]:[],
         O('종이 붙이고 다녔는데. 하루 늦었어.','I put my notices up in every village. I was a day late here.')])
@@ -646,6 +651,8 @@ function lifting(ops,dt){
   facts.lift=null
   const n=facts.saved.push(lift.name)
   rest(ops,lift.name,9.6+n*.9,69.8-(n%2)*.8,{face:'player'})
+  // Whoever is left moves up to the window.
+  pupils.filter(name=>!facts.saved.includes(name)).forEach((name,i)=>rest(ops,name,11.7+i*.9,75+i*.3,{face:sill,seated:name===facts.faint}))
   if(lift.name!=='teacher') ops.talk([S(...[['하나.','One.'],['둘.','Two.'],['셋.','Three.']][n-1])])
   ops.save()
 }
@@ -672,6 +679,17 @@ function gather(ops){
 
 // Heard over a wall, and then it is quiet. He is late, as he was before.
 const {mother,grave}=places
+// An officer and three men, on the far side of the wall the whole time. They
+// take their places while the school is still between them and the player.
+function crossroads(ops){
+  if(ops.who('officer')) return
+  const men=ops.section('column',[[8.2,109.4],[9.6,108],[8.6,111.4]],{calm:true,staged:true})
+  for(const [i,a] of men.entries()){
+    Object.assign(a,{key:'column'+i,yaw:-1.7,still:{x:a.x,d:a.d,face:mother}})
+    ops.game.tags[a.key]=a
+  }
+  ops.cast('officer','general',7,107.6,{side:-1,calm:true,staged:true,yaw:-1.6,still:{x:7,d:107.6,face:mother}})
+}
 const late={
   enter(ops){
     const {game}=ops
@@ -680,11 +698,7 @@ const late={
     game.kind='short'
     // The others have gone on to the next village on their paper.
     for(const a of ops.every('patrol')) if(a.hp) Object.assign(a,{retreating:true,calm:false,staged:false,path:a.path??[point(66,104)]})
-    // An officer and three men, on the far side of the wall the whole time.
-    const men=ops.section('column',[[8.2,109.4],[9.6,108],[8.6,111.4]],{calm:true,staged:true})
-    men.forEach((a,i)=>Object.assign(a,{key:'column'+i,yaw:-1.7,still:{x:a.x,d:a.d,face:mother}}))
-    for(const a of men) game.tags[a.key]=a
-    ops.cast('officer','general',7,107.6,{side:-1,calm:true,staged:true,yaw:-1.6,still:{x:7,d:107.6,face:mother}})
+    crossroads(ops)
   },
   resume(ops){
     ops.stealth=true

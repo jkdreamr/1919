@@ -238,6 +238,8 @@ export const streets={
       if(facts.lift>1) return !speaking(ops,'Jun-seo','Min-jae',called[id])
       man.seated=distance(man,trapped)<.8 && !man.path?.length
       look(ops,'friend',cart,dt)
+      // His shoulder is under the shaft.
+      friend.duckUntil=ops.clock+.3
       if(near(ops,man,7)) ops.once('pinned',[
         K('준서야! 바퀴에 깔렸어!','Jun-seo! The wheel’s on his leg!'),
         K('내가 셋 세면 들게. 넌 셋에 당겨.','I’ll lift on three. You pull on three.')

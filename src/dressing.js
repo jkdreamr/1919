@@ -1,6 +1,8 @@
 import {desk,press,signs} from './places.js'
 import {bedroom,jar,pages,parcel,pressLamp,shoes,slate,stack,stakeRow,stakes,toolbox,tree,basin,board} from './village.js'
 import {ledger,typeCase} from './marketDay.js'
+import {flagTable} from './marketStreets.js'
+import {ajar} from './flight.js'
 
 // Where the small things lie, worked out from what has happened. Chapters
 // never place a prop themselves: they change a fact and it turns up here.
@@ -76,6 +78,14 @@ function* market(ops){
     yield ['ledger'+(facts.ledger?1:0),{kind:'ledger',burnt:!!facts.ledger,x:ledger.x,d:ledger.d,y:.84,yaw:.5}]
     yield ['shopLamp',{kind:'lamp',...pressLamp,scale:3.4}]
   }
+  // Nobody has seen one for nine years. It lies on the table until it is right.
+  if(game.at('flag')){
+    const marks=[0,1,2,3].map(at=>facts.flag?.find(mark=>mark.at===at)?.sign??'-').join('')
+    yield ['flag'+marks,{kind:'taegukgi',marks,w:1.32,x:flagTable.x,d:flagTable.d,y:.795,yaw:PI}]
+  }
+  // What people ran out of.
+  for(const [i,lost] of (facts.litter??[]).entries()) yield ['lost'+i,{...lost,y:.015,...lost.kind==='gat' && {roll:i%2?PI-.2:.12,y:i%2?.13:.015}}]
+  for(const {x,d} of ajar(ops)) yield ['door'+d,{kind:'doorway',x:x-Math.sign(x)*.1,d,y:.42,yaw:x>0?-PI/2:PI/2}]
   if(facts.end>2) yield ['spilled',{kind:'salt',spilled:true,x:facts.salt?.x??friend.x,d:facts.salt?.d??friend.d,yaw:.4}]
   // It has been up there since yesterday.
   if(deeds.has('kite')) yield ['kiteUp',{kind:'kite',x:27,d:36,y:13,yaw:PI,pitch:-.6,flying:true}]

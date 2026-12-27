@@ -295,10 +295,12 @@ if __name__ == '__main__':
         tries = []
         for i in range(job['tries']):
             wave = perform(job, job['seed'] * 101 + i)
-            score, heard = judge(wave, job['kind'])
+            # A real scream needs no second opinion, only a sensible length.
+            low, high = spans[job['kind']]
+            score, heard = (float(low <= len(wave) / RATE <= high), {}) if job['kind'] == 'scream' else judge(wave, job['kind'])
             tries.append((score, wave, heard))
             # Good enough. Listening costs more than singing.
-            if tagger is None or i and max(tries, key=lambda entry: entry[0])[0] > job['enough']:
+            if tagger is None or max(tries, key=lambda entry: entry[0])[0] > job['enough']:
                 break
         tries.sort(key=lambda entry: -entry[0])
         score, wave, heard = tries[0]

@@ -8,7 +8,7 @@ import {teacher} from './whistle.js'
 // a morning, eats what they say they don't want, mends a gate, and in the
 // afternoon soldiers come with a list and read it out house by house.
 const C=says('Soldier'),Z=says('Sergeant'),A=says('Schoolmaster')
-const B=says('Mak-dong'),G=says('Old Mrs Yun'),Q=says('Geum-sun'),U=says('Bun-i'),P=says('Bong-gu'),R=says('Bok-rye'),W=says('Mak-dong’s mother'),Y=says('Miller'),V=says('Old farmer')
+const B=says('Gap-su'),G=says('Old Mrs Yun'),Q=says('Geum-sun'),U=says('Bun-i'),P=says('Bong-gu'),R=says('Bok-rye'),W=says('Gap-su’s mother'),Y=says('Miller'),V=says('Old farmer')
 const board=point(-64,112.4),chair=point(-64,110.4)
 const taught=ops=>ops.game.deeds.has('elderHome') && teacher(ops)
 
@@ -102,7 +102,7 @@ const table=[
   ops=>{
     const boy=ops.who('makdong')
     if(ops.once('lead')) boy.still=null,ops.send(boy,[[-67.9,105.2]],2.6)
-    ops.aim(seat,'Mak-dong’s house','Eat with Mak-dong’s family','')
+    ops.aim(seat,'Gap-su’s house','Eat with Gap-su’s family','')
     if(!boy.path && !boy.still) put(ops,'makdong',-67.9,104.6,{seated:true,face:mat})
     if(ops.offer('sit',seat,'Sit down',{reach:1.8,front:0,height:.5}) || near(ops,seat,.7)){
       ops.seat={...seat,eye:1,fixed:true,eyes:{...mat,y:.3}}
@@ -132,7 +132,7 @@ const table=[
       if(free){
         facts.spoons=(facts.spoons??0)+1
         ops.game.emit('ceramic',mat)
-        if(facts.spoons===1) ops.chat('saw',[B('할머니, 저…','Granny, he…'),D('막동아, 저기 새 있다.','Mak-dong, look, a bird.')])
+        if(facts.spoons===1) ops.chat('saw',[B('할머니, 저…','Granny, he…'),D('갑수야, 저기 새 있다.','Gap-su, look, a bird.')])
       }else{
         facts.slaps=(facts.slaps??0)+1
         facts.spoons=Math.max(0,(facts.spoons??0)-1)
