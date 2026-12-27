@@ -1,6 +1,7 @@
 import {attention,onDuty} from './attention.js'
 import {arrive} from './arrivals.js'
-import {underFire} from './contacts.js'
+import {takeFright} from './bystanders.js'
+import {rouse,underFire} from './contacts.js'
 import {maneuver,recruit,yieldLane} from './fighters.js'
 import {fireRifle} from './npcFire.js'
 import {strike} from './objects.js'
@@ -525,7 +526,7 @@ export class Battle {
     if(!length) return
     const dy=end.y+field.rise(p,end)-p.y
     for(const a of this.alive){
-      if(!a.mind || a===hit || a.hidden) continue
+      if(!a.mind && !a.held || a===hit || a.hidden) continue
       const t=((a.x-p.x)*dx+(a.d-p.d)*dd)/length
       if(t<=0 || t>=1) continue
       const x=p.x+dx*t,d=p.d+dd*t
@@ -537,6 +538,8 @@ export class Battle {
       if(miss>=1.6) continue
       const pass=point(x,d)
       if(!field.visible(pass,a,height-field.rise(p,pass),chest)) continue
+      if(a.held) rouse(this,a,p)
+      if(!a.mind) continue
       a.mind.pressure=Math.min(1,a.mind.pressure+.77*(1-miss/2.6))
       underFire(this,a,p)
       a.mind.stepAt=this.clock
@@ -553,6 +556,12 @@ export class Battle {
     if(thing) strike(this,thing,end,impact,shooter)
   }
   damage(a,amount,at=a,shooter) {
+    // Straw doesn't bleed.
+    if(a.dummy){
+      a.holes=(a.holes||0)+1
+      this.emit('cloth',a)
+      return
+    }
     if(a===this.p && this.difficulty==='story') amount*=.58
     // Someone the story still needs goes down wounded and stays alive.
     if(a.vital && a.downed) return
@@ -563,6 +572,7 @@ export class Battle {
       return
     }
     a.stun=.26
+    rouse(this,a,shooter)
     if(a.mind){
       a.mind.pressure=1
       a.mind.stepAt=this.clock
@@ -866,6 +876,7 @@ export class Battle {
         a.rising=a.down>0
       }else if(a.side) this.ai(a,dt)
       else if(a.post) continue
+      else if(!this.ops && takeFright(this,a,dt)) continue
       else if(a.dest && distance(a,a.dest)>=.18){
         a.station=null
         this.walk(a,a.dest,a.speed||1.8,dt)

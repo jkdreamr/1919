@@ -20,6 +20,9 @@ export const endings={
 function hands(g,b,o){
   const {plan}=b,{ops,p,field}=g,{facts}=ops,a=g.action,event=g.objective?.event,now=g.clock
   const me=b.memo??={tapped:-9,acted:{},rest:0}
+  if(me.stage!==g.stage) me.stage=g.stage,me.acted={}
+  // A checkpoint turns the clock back.
+  if(me.tapped>now) me.tapped=-9,me.rest=0
   const at=(x,d)=>({x,d}),gap=(u,v=p)=>u?Math.hypot(u.x-v.x,u.d-v.d):Infinity
   const who=name=>ops.who(name)
   const foes=ops.enemies,hot=foes.filter(e=>!e.calm),danger=hot.some(e=>gap(e)<50)
