@@ -259,6 +259,7 @@ export const hollowPhases=[
       else if(step==='share') g.mark(g.tags[closest(g,hungry(g))]??g.p,'Share out the cold millet',fed.length?'':'Walk round the circle')
       else if(step==='boy') g.mark(g.tags.dol,'Do up Dol’s jacket. He’s shivering')
       else if(step==='sign') g.mark(scratch,'','He has scratched a shop sign in the dirt')
+      else if(step==='sit' && !g.now.did.includes('none')) g.mark(g.tags.lee,'Give Dong-wook the last piece','It was going to be yours')
       else g.mark(g.tags.lee,step==='sit'?'Sit with Dong-wook a while':'')
     },
     action(g){
@@ -267,11 +268,15 @@ export const hollowPhases=[
         const feed=closest(g,hungry(g).filter(tag=>g.beside(g.tags[tag],2.3)))
         if(feed) return {title:'Hand over a piece of millet',feed}
       }
-      if(step==='sign' && g.queue.length<2 && !g.log.sign && g.at(scratch,3)) return {title:'Rub it out and put your name first',swap:true}
+      if(step==='sign' && g.queue.length<2 && !g.log.sign && g.at(scratch,3)) return {title:'Rub it out and put your name first',time:2.4,hands:'write',swap:true}
+      if(step==='sit' && !g.now.did.includes('none') && g.beside(g.tags.lee,2.4)) return {title:'Give him the last piece',own:true}
       if(step==='boy' && !g.queue.length && g.beside(g.tags.dol,2.4)) return {title:'Do up the buttons',time:2.6,hands:'grab',buttons:true}
     },
-    use(g,{feed,swap,buttons}){
-      if(feed){
+    use(g,{feed,own,swap,buttons}){
+      if(own){
+        g.once('none')
+        g.talk('none')
+      }else if(feed){
         g.now.fed.push(feed)
         g.talk(mouths[feed])
         if(!hungry(g).length) g.step('sit')
@@ -338,13 +343,12 @@ export const hollowPhases=[
           g.checkpoint()
         })
       }else if(now.step==='sit'){
-        if(g.queue.length || g.since<1) return
-        if(g.once('none')) return g.talk('none')
+        if(g.queue.length || !now.did.includes('none')) return
         if(g.once('shop')) g.talk('shop')
         g.step('sign')
       }else if(now.step==='sign'){
         // Left alone, it stands the way he wrote it.
-        if(!log.sign && g.since>12){
+        if(!log.sign && !g.hold && g.since>12){
           log.sign='lee'
           g.talk('first')
         }

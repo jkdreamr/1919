@@ -56,7 +56,15 @@ for(const options of only?[runs[only]]:runs){
   if(options.mode==='first') assert.ok(deeds.has('heldFire'),'a careful man gets through the pass without a shot')
   console.log(options.mode,options.seed,(run.clock/60).toFixed(1)+' min',run.deaths,'deaths',g.shots,'shots')
 }
-if(!only) assert.equal(answers.size,2,'one of the two answers was never heard')
+// Whoever is quick has found her before the officer comes up the lane. One who
+// waits for him hears what became of the handbills left on the walls.
+for(const bills of [true,false]) playMountains({seed:1,mode:'first',bills,from:'hamlet',until:g=>g.phase.id==='dig',watch(g){
+  for(const answer of ['Cats, sir','Headaches, sir']) if(g.queue[0]?.includes(answer)){
+    assert.equal(answer==='Cats, sir',bills)
+    answers.add(answer)
+  }
+}})
+assert.equal(answers.size,2,'one of the two answers was never heard')
 // A new recording is a little longer or shorter than the last one. What the
 // searchers look at, and when, mustn't change with it.
 const lengths=Object.values(recordings).map(take=>[take,take[1]]),watched=[]

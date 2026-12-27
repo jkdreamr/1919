@@ -2,7 +2,8 @@ import * as T from 'three'
 
 // One print per chapter, shared by the lighting pass, the first-person hands
 // and Low quality, which draws straight to the canvas. Row 7 is the final
-// chapter after nightfall, 8 any other night outdoors and 9 the dawn after it.
+// chapter after nightfall, 8 any other night outdoors, 9 the dawn after it and
+// 10 the night in Spring Hollow.
 //   exposure, contrast, saturation, foliage: how far greens turn to olive
 //   shadow, light: tints below and above middle grey. floor: lifted blacks
 //   key: the average brightness the eye drifts toward, in stops
@@ -24,7 +25,9 @@ export const grades=[
   {exposure:1.2,contrast:1.04,saturation:.86,foliage:.5,shadow:[.92,.99,1.1],light:[1.03,1.,.93],floor:[.0018,.0021,.0035],key:-3.5},
   // Night in the hills by moonlight, and the hour before sunrise.
   {exposure:1.75,contrast:1.03,saturation:.72,foliage:.62,shadow:[.86,.985,1.2],light:[1.04,1.,.93],floor:[.0014,.0021,.0042],key:-4.1},
-  {exposure:1.25,contrast:1.05,saturation:.76,foliage:.6,shadow:[.92,.99,1.11],light:[1.03,1.,.95],floor:[.0018,.0023,.0036],key:-3.1}
+  {exposure:1.25,contrast:1.05,saturation:.76,foliage:.6,shadow:[.92,.99,1.11],light:[1.03,1.,.95],floor:[.0018,.0023,.0036],key:-3.1},
+  // Spring Hollow: old snow and a high moon, and an hour of looking at faces.
+  {exposure:2.3,contrast:1.05,saturation:.72,foliage:.62,shadow:[.9,.99,1.15],light:[1.04,1.,.93],floor:[.0014,.0021,.0038],key:-3.9}
 ]
 
 // How much of the day is left, 0 to 1. Leaves and paper that glow with the

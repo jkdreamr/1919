@@ -375,7 +375,7 @@ const outfits={
   porter:{coat:0x97866a,trim:0x5c4b3b,tunic:false,wrap:true,puttees:0x6e6049},
   halmoni:{coat:0xd8cfba,bottom:0x716a66,trim:0x5a4a4a,hair:0xb8b3ab,height:.872,build:.94,face:18,grey:true},
   // Up before anybody else, with her hair not yet done.
-  unpinned:{loose:true},
+  unpinned:{loose:true,hair:0x0e0b0d,coat:0xf4eee0,bottom:0xd9d3c4,trim:0xe6dfce},
   boy:{skirt:false,coat:0xd2c7ab,bottom:0x8f8268,height:.66,hair:0x1c1a1c},
   // The same boy in a grown man’s jacket.
   jacket:{skirt:false,coat:0x605f5e,bottom:0x8f8268,height:.66,build:1.22,hair:0x1c1a1c},

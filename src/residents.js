@@ -325,7 +325,7 @@ function perform(a,game,dt){
     return
   }
   // The day waits while he has words with somebody.
-  if(a.lastSeen!==undefined && !game.exchange && manners(game,a,dt)){
+  if(a.lastSeen!==undefined && !game.exchange && (manners(game,a,dt) || waits(game,a,dt))){
     a.lastSeen=game.clock
     a.held=(a.held||0)+dt
     return
@@ -414,6 +414,28 @@ function perform(a,game,dt){
   a.working=atWork&&!alarm&&!yielding&&!catchingUp&&!a.walk
   a.alarmed=alarm
   a.visiting=a.working&&!returning
+}
+
+// Nobody strolls between two people who are talking. He stops short, looks,
+// and goes on when they are done.
+function waits(game,a,dt){
+  const {p}=game
+  if(!game.queue?.length || game.fighting || !a.walk && !a.waited || distance(a,p)>6.5) return a.waited=false
+  const between=(at,b)=>{
+    const x=b.x-p.x,d=b.d-p.d,t=clamp(((at.x-p.x)*x+(at.d-p.d)*d)/(x*x+d*d||1),0,1)
+    return Math.hypot(at.x-p.x-t*x,at.d-p.d-t*d)
+  }
+  a.waited=Object.values(game.tags).some(b=>{
+    if(!b?.hp || b.hidden || b===a || distance(b,p)>5) return false
+    const now=between(a,b)
+    return now>.75 && now<1.7
+  })
+  if(!a.waited) return false
+  a.walk=0
+  a.working=false
+  const turn=bearing(a,p)-a.yaw
+  a.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(dt*4,1)
+  return true
 }
 
 function together(game,a,b){
