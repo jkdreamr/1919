@@ -23,7 +23,7 @@ const order=new Map(phases.map((phase,i)=>[phase.id,i]))
 
 const actorKeys=['tag','role','side','x','d','hp','yaw','down','wound','hidden','story','vital','downed','guardPoint','rally','exit',
   'unit','retreating','fled','activity','seed','escortSide','bandaged','seated','dest','speed','watch','support','supportWeight',
-  'name','calm','beat','lantern','path','waitFor','leaves','looted','borne','bears','lying','look','perch','held']
+  'name','calm','beat','watching','bowl','shot','lantern','path','waitFor','leaves','looted','borne','bears','lying','look','perch','held']
 
 // Everything on the way that can be built, felled or broken. Collision, sight,
 // bullets, routes and the art all read the same state.
@@ -80,19 +80,12 @@ export class Mountains extends Chapter {
   get fighting(){
     return !this.quiet && this.people.some(a=>a.side<0 && a.hp && !a.calm && !a.retreating && !a.fled && !a.held && distance(a,this.p)<62)
   }
-  // Nobody in this company decides for themselves that the day is lost.
-  get choosing(){return !!this.choices}
-  get choices(){return this.queue.length || this.veil?null:this.phase.choices?.(this)}
-  get choiceText(){return this.choices?.map((text,i)=>'['+(i+1)+']  '+text).join('        ')}
-  pick(i){
-    if(!this.choices?.[i]) return
-    this.phase.pick(this,i)
-    this.think()
-  }
+  // Things worth walking to, when there is more than one of them.
+  get waypoints(){return this.phase.ways?.(this)??null}
   actorFor(name){
     const t=this.tags
     return {'Dong-wook':t.lee,'Seong-ho':t.mentor,'Baek':t.lookout,'Hae-su':t.haeSu,'Gi-tae':t.giTae,'Chil-bok':t.chilBok,
-      'Sun-dal':t.sunDal,'Man-su':t.manSu,'Deok-jae':t.deokJae,'Nam-il':t.namIl,Grandmother:t.grandmother,'Dol-i':t.doli,
+      'Sun-dal':t.sunDal,'Man-su':t.manSu,'Deok-jae':t.deokJae,'Nam-il':t.namIl,Grandmother:t.grandmother,Dol:t.dol,'Tae-sik':t.taesik,Officer:t.officer,
       Villager:t.v0,Soldier:this.voice}[name]
   }
 
@@ -168,7 +161,7 @@ export class Mountains extends Chapter {
     // `stage` keeps its old range, so older menus still accept the save.
     this.emit('save',structuredClone({
       index:5,mountain:true,version:2,phase:this.phase.id,stage:Math.min(9,this.stage),pose:[x,d,yaw,pitch],
-      invited:[...this.invited],destination:this.destination,raid:this.raid,valley:this.valley,
+      invited:this.remembered,destination:this.destination,raid:this.raid,valley:this.valley,
       player:savePlayer(this),log:this.log,now:this.now,clock:this.clock,supplies:this.supplies,
       shots:this.shots,hits:this.hits,resupply:this.resupply,supportReady:this.supportReady,
       things:saveThings(this.field),lean:this.lean?.tag,
@@ -212,7 +205,7 @@ export class Mountains extends Chapter {
     const phase=phases[order.get(id)]
     const [x,d,yaw=0]=phase.start
     Object.assign(this.p,this.field.nearest(x,d),{yaw,pitch:0,hp:100})
-    if(order.get(id)>0) Object.assign(this.log,{shoe:'caught',sign:1,side:-1,jobs:['logs','pine'],dressed:'giTae',friends:!!this.raid})
+    if(order.get(id)>0) Object.assign(this.log,{shoe:'caught',jobs:['logs','pine'],dressed:'giTae',friends:!!this.raid})
     if(id==='hamlet' || id==='supper') this.log.jobs=[]
     phase.arrange?.(this)
     this.enter(id)
@@ -258,7 +251,7 @@ export class Mountains extends Chapter {
     const lead=along(this.now.march?.path??[[this.p.x,this.p.d-9],[this.p.x,this.p.d]],0)
     if(raid.manSu==='home') this.person('manSu','man',lead.x-1,lead.d-3,0,{seed:31})
     if(raid.deokJae==='home') this.person('deokJae','man',lead.x+1,lead.d-3.6,0,{seed:19})
-    if(raid.namIl==='fighting') this.person('namIl','ally',lead.x,lead.d-3.4,1,{seed:26,vital:true})
+    if(['fighting','hurt'].includes(raid.namIl)) this.person('namIl','ally',lead.x,lead.d-3.4,1,{seed:26,vital:true})
     const m=this.now.march
     if(m) for(const [i,tag] of guests.entries()) if(this.tags[tag]) m.who[tag]=[-11-1.7*i,i%2?.5:-.5]
   }
@@ -376,7 +369,7 @@ export class Mountains extends Chapter {
   }
   at(pos,r=2.4){return Math.hypot((pos.x??pos[0])-this.p.x,(pos.d??pos[1])-this.p.d)<r}
   interaction(){
-    if(this.veil || this.locked || this.choosing) return
+    if(this.veil || this.locked) return
     const own=this.phase.action?.(this)
     if(own || this.quiet || this.phase.calm) return own
     const {p}=this
@@ -391,7 +384,6 @@ export class Mountains extends Chapter {
   }
   fallen(){return this.people.find(a=>a.role==='enemy' && !a.hp && !a.looted && distance(a,this.p)<2)}
   interact(){
-    if(this.choosing) return
     this.action=this.interaction()
     if(this.action && !this.action.time) this.execute(this.action)
   }

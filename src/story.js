@@ -234,8 +234,8 @@ export const chapters=[
   },
   {
     name:'The Mountains Remember',part:'Chapter VI',date:'October 1920  ·  Manchuria',
-    stakes:'Pine Hollow gave the company rice last winter. Somebody wrote that down, and the column is coming with the list.',
-    context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. Japanese troops then burned villages they accused of feeding them. Pine Hollow, its people and this withdrawal are fictional composites.',
+    stakes:'Spring Hollow gave the company four padded coats and a jar of soy sauce. Somebody wrote that down, and the column is coming with the list.',
+    context:'Korean independence forces won battles at Bongodong in June and Cheongsanri in October 1920. Japanese troops then burned villages they accused of feeding them. Spring Hollow, its people and this withdrawal are fictional composites.',
     scenes,
     start:[0,1,0,0],intro:['Dong-wook|올해 첫비 맞던 날 생각나?|Remember the first rain this year?','Jun-seo|네 신발이 떠내려갔지.|Your shoes floated away.'],
     steps:[
@@ -324,7 +324,14 @@ export const deeds={
   teacherFreed:'The schoolmaster got out and went north',
   studentFreed:'The student got out',
   boatmanFreed:'The boatman got out',
-  porterFreed:'The porter got out'
+  porterFreed:'The porter got out',
+  billsDown:'Ok-bun’s handbills came down before the column could ask who printed them',
+  heldFire:'Nobody fired at the narrows',
+  haeSuHome:'Jeong Hae-su walked out of the valley',
+  chilBokHome:'Park Chil-bok crossed the bridge',
+  legBound:'The last bandage went on Gi-tae’s leg',
+  armBound:'The last bandage went on Sun-dal’s arm',
+  letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket'
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)
