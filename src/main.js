@@ -384,6 +384,8 @@ function event(name,a,b){
     return
   }
   if(name==='combat') return sound.combat(a)
+  // a is the speaker, b the kind listed at the top of squads.js.
+  if(name==='bark') return
   if(name==='memory') return sound.scene(7)
   if(name==='street'){
     if(!game || mode!=='play') return
