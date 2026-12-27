@@ -171,7 +171,20 @@ export class Front extends Battle {
     if(this.flank) this.flank.yaw=bearing(this.flank,this.p)
     this.contact.yaw=this.front.prop==='aid'?this.p.yaw+Math.PI:bearing(this.contact,this.p)
     this.begin({d:line,waves},this.front.relay || this.front===breakthrough)
+    this.fillRanks()
     spaceActors(this)
+  }
+  // Whoever fell stays behind on the road. Others from the company come up at
+  // each crossing, from the rear, until there are four beside him again.
+  fillRanks(){
+    if(!this.stage || this.front.relay || this.front===breakthrough) return
+    const {p,advance}=this
+    const beside=this.people.filter(a=>a.side===1 && a.hp && !a.down && !a.hidden && !a.shelter)
+    const places=[-1.5,1.5,-3,3].slice(0,Math.max(0,4-beside.length)).map(x=>point(x,p.d-16*advance))
+    for(const pos of arrive(this,places,{min:12})){
+      const ally=this.add('ally',pos.x,pos.d,1)
+      ally.yaw=bearing(ally,p)
+    }
   }
   signal(whistle=false){
     if(this.flank){
