@@ -245,6 +245,7 @@ export const scenes={
   road:['Baek|길로 온다! 다 왔소!|They’re on the road! They’re here!'],
   tallyA:['Seong-ho|하나, 둘, 셋…|One, two, three…'],
   tallyB:['Seong-ho|일곱, 여덟…|Seven, eight…'],
+  leftBit:['Dol|아저씨, 조금 왼쪽이요!|A bit to the left, mister!','Chil-bok|왼쪽이 어느 쪽이냐?|Which way’s left?','Dol|…저 있는 쪽이요!|…The side I’m on!'],
   frozen:['Dol|못 가겠어요! 발이 안 움직여요!|I can’t! My feet won’t move!',
     'Chil-bok|돌이야, 그냥 걸어. 난 아까부터 안 보고 걸었다.|Just walk, Dol. I’ve been doing it without looking all day.'],
   run:['Dong-wook|쏘는 건 네가 낫지. 뛰는 건 내가 낫고.|You’re the better shot. I’m the better runner.',
