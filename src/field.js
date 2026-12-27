@@ -37,7 +37,7 @@ export class Field {
   open(x,d,r=.34) {
     const nearby=r>1?this.blocks:this.sectors.get(Math.floor(d/16)*128+Math.floor(x/16))
     return Math.abs(x)<=this.width-r && d>=this.start+r && d<this.end-r &&
-      !nearby?.some(b=>!b.destroyed && x>b.left-r && x<b.right+r && d>b.start-r && d<b.end+r)
+      !nearby?.some(b=>!b.destroyed && !b.floor && x>b.left-r && x<b.right+r && d>b.start-r && d<b.end+r)
   }
   ground(p){
     return this.elevation?this.elevation(p.x,p.d):0
@@ -45,7 +45,9 @@ export class Field {
   rise(a,b){
     return this.elevation?this.ground(b)-this.ground(a):0
   }
-  move(p,dx,dd) {
+  // With a corner allowance, a mover who clips the end of a wall slips
+  // around it instead of stopping dead against a few centimetres of stone.
+  move(p,dx,dd,corner=0) {
     let stride=1
     if(this.elevation){
       const slope=(this.elevation(p.x+dx,p.d+dd)-this.ground(p))/(Math.hypot(dx,dd)||1)
@@ -53,9 +55,30 @@ export class Field {
       dx*=stride
       dd*=stride
     }
-    if(this.open(p.x+dx,p.d)) p.x+=dx
-    if(this.open(p.x,p.d+dd)) p.d+=dd
+    const alongX=this.open(p.x+dx,p.d)
+    if(alongX) p.x+=dx
+    const alongD=this.open(p.x,p.d+dd)
+    if(alongD) p.d+=dd
+    if(corner && !(alongX && alongD)){
+      if(!alongD && Math.abs(dd)>=Math.abs(dx)) this.slip(p,'x','d',dd,dx,corner)
+      else if(!alongX && Math.abs(dx)>Math.abs(dd)) this.slip(p,'d','x',dx,dd,corner)
+    }
     return stride
+  }
+  slip(p,across,ahead,stride,drift,corner){
+    const prefer=Math.sign(drift)||1
+    const free=(offset,advance)=>{
+      const pos={x:p.x,d:p.d}
+      pos[across]+=offset
+      pos[ahead]+=advance
+      return this.open(pos.x,pos.d)
+    }
+    for(let gap=.06;gap<=corner;gap+=.06) for(const side of [prefer,-prefer]){
+      if(!free(side*gap,stride) || !free(side*gap,0)) continue
+      const step=side*Math.min(gap,Math.abs(stride)*.8)
+      if(free(step,0)) p[across]+=step
+      return
+    }
   }
   vaultLanding(p,angle,approach=0){
     const dx=Math.sin(angle),dd=Math.cos(angle)
@@ -72,7 +95,7 @@ export class Field {
       const nearby=this.sectors.get(Math.floor(d/16)*128+Math.floor(x/16))
       if(!nearby) return null
       for(const block of nearby){
-        if(block.destroyed) continue
+        if(block.destroyed || block.floor) continue
         if(x<=block.left-.38||x>=block.right+.38||d<=block.start-.38||d>=block.end+.38) continue
         if(!block.vaultable) return null
         crossed=true
@@ -121,8 +144,10 @@ export class Field {
       const u=(b.start-pad-d)*id,v=(b.end+pad-d)*id
       const base=this.elevation&&!pad ? b.base??=this.elevation((b.left+b.right)/2,(b.start+b.end)/2) : 0
       const local=y-base
-      const enter=Math.max(0,Math.min(a,c),Math.min(u,v),Math.min(-local*iy,(b.h-local)*iy))
-      if(enter<max && enter<=Math.min(Math.max(a,c),Math.max(u,v),Math.max(-local*iy,(b.h-local)*iy))){
+      // A hanging lamp has a floor. Feet and low shots pass beneath it.
+      const low=((b.floor||0)-local)*iy,high=(b.h-local)*iy
+      const enter=Math.max(0,Math.min(a,c),Math.min(u,v),Math.min(low,high))
+      if(enter<max && enter<=Math.min(Math.max(a,c),Math.max(u,v),Math.max(low,high))){
         // Padded paths are movement queries and keep the full footprint.
         const hit=!pad && b.intersect ? b.intersect(x,d,local,vx,vd,vy,max) : enter
         if(hit>=max) continue

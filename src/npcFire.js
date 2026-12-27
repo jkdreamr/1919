@@ -150,7 +150,7 @@ export function fireRifle(game,a,calibration){
   game.warnBystanders(a,end)
   if(shot.impact){
     shot.impact.flight=shot.stop/720
-    game.emit('impact',end,shot.impact)
+    game.sceneryHit(end,shot.impact,a)
   }
   for(const {actor,t,miss,h} of shot.passes){
     if(t>=shot.stop) continue

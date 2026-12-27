@@ -381,9 +381,9 @@ export class Raid extends Battle {
       this.tell(this.intercepted?'Orders secured · Three extra seconds to stop the signal':'Orders secured · The patrol is on your trail')
     }
   }
-  sceneryHit(end,impact){
-    super.sceneryHit(end,impact)
-    if(!this.bonus || impact.surface!=='metal' || end.y<1.6 || end.y>2.22 || distance(end,alarmBell)>.36) return
+  sceneryHit(end,impact,shooter=this.p){
+    super.sceneryHit(end,impact,shooter)
+    if(shooter.side<0 || !this.bonus || impact.surface!=='metal' || end.y<1.6 || end.y>2.22 || distance(end,alarmBell)>.36) return
     this.ring()
   }
   ring(){

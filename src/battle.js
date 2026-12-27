@@ -1,6 +1,7 @@
 import {attention,onDuty} from './attention.js'
 import {maneuver,recruit,yieldLane} from './fighters.js'
 import {fireRifle} from './npcFire.js'
+import {strike} from './objects.js'
 import {animalHit,fellAnimal,startleAnimals} from './animalHits.js'
 import {bearing,chestDrop,clamp,distance,duckDrop,point,rifleHeight,seatedDrop} from './field.js'
 
@@ -509,8 +510,12 @@ export class Battle {
       a.mind.stepAt=this.clock
     }
   }
-  sceneryHit(end,impact){
+  // Rounds from either side land here, so an enemy volley chews through the
+  // same fence, lamp or cart wheel as the player's rifle.
+  sceneryHit(end,impact,shooter=this.p){
     this.emit('impact',end,impact)
+    const thing=impact.block?.thing
+    if(thing) strike(this,thing,end,impact,shooter)
   }
   damage(a,amount,at=a,shooter) {
     if(a===this.p && this.difficulty==='story') amount*=.58
@@ -645,9 +650,11 @@ export class Battle {
     p.slide=Math.max(0,p.slide-dt)
     const low=!!(input.crouch||p.slide||helping)
     const shooting=props[this.kind] && (input.fire || this.buffered>0)
-    const running=!!input.run&&!input.aim&&!shooting&&!low&&moving>0
+    // Running is something the legs do. Leaning on a wall with the keys held
+    // is an intention, and nobody should see, hear or aim at a sprint.
+    const running=!!input.run&&!input.aim&&!shooting&&!low&&moving>0&&!this.stalled
     const smooth=1-Math.exp(-dt*14)
-    p.sprint+=(Number(running)-p.sprint)*smooth
+    p.sprint+=(Number(running)-p.sprint)*(running?1-Math.exp(-dt*9):smooth)
     // Accelerate into a slide instead of dropping the head on the first tick.
     const crouchRate=p.slide?Math.min(21,3+200*(.55-p.slide-dt*.5)):11
     p.crouch+=(Number(low)-p.crouch)*(1-Math.exp(-dt*crouchRate))
@@ -682,15 +689,17 @@ export class Battle {
     const yaw=p.slide?this.slideAngle:this.lastDirection
     const stride=dt*(p.slide?1.75+8*p.slide:p.speed)
     const {x,d}=p
-    const slopeScale=stride?this.field.move(p,Math.sin(yaw)*stride,Math.cos(yaw)*stride):1
+    const slopeScale=stride?this.field.move(p,Math.sin(yaw)*stride,Math.cos(yaw)*stride,moving?.3:0):1
+    this.strideFrom={x,d,t:this.clock-dt,scale:slopeScale}
     this.atCover=low && !p.slide && !p.jump && !!props[this.kind] && this.facingCover()
     p.cover+=(Number(this.atCover)-p.cover)*smooth
     p.y=1.57-.56*p.crouch+p.jump+p.cover*p.crouch*(.51*p.aim-.26)
     const travel=Math.hypot(p.x-x,p.d-d)
-    if((airborne || p.slide) && travel<stride*slopeScale-.0001){
+    this.stalled=!airborne && moving>0 && travel<stride*slopeScale*.3
+    if(travel<stride*slopeScale-.0001){
       // Lose the component that hit the obstacle, including on a glancing
       // slide. Don't store up speed to launch out of a wall on the next tick.
-      this.lastDirection=Math.atan2(p.x-x,p.d-d)
+      if(travel>0) this.lastDirection=Math.atan2(p.x-x,p.d-d)
       // The next move applies the slope again to this base velocity.
       p.speed=travel/(dt*slopeScale)
       p.slide=0

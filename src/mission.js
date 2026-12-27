@@ -805,7 +805,7 @@ export class Mission extends Chapter {
     const shadow=this.shadowRecovery*clamp((range-3)/4,0,1)
     return chance*(1-.68*shadow*this.corridorShade)
   }
-  sceneryHit(end,impact){
+  sceneryHit(end,impact,shooter=this.p){
     if(impact.lamp && !this.brokenLamps.has(impact.lamp)){
       this.brokenLamps.add(impact.lamp)
       impact.surface='glass'
@@ -819,8 +819,9 @@ export class Mission extends Chapter {
         }
       }
     }
-    super.sceneryHit(end,impact)
-    if(!this.bonus?.bell || !this.pending || impact.surface!=='metal' ||
+    super.sceneryHit(end,impact,shooter)
+    // Only a friendly shot is a signal. A stray enemy round still sounds.
+    if(shooter.side<0 || !this.bonus?.bell || !this.pending || impact.surface!=='metal' ||
       end.y<1.6 || end.y>2.22 || distance(end,alarmBell)>.36) return
     const second=this.clock-this.bellShotAt<=3
     this.bellAt=this.bellShotAt=this.clock

@@ -1,4 +1,5 @@
 import {checkGaze} from './attention.js'
+import {distance} from './field.js'
 
 // Live actors share the same ground plane. Resolve contacts after both
 // authored paths and free movement, keeping the scenery collision checks.
@@ -61,6 +62,19 @@ function finishStride(a,clock){
   a.lastStride=a.walk
 }
 
+// A shoulder can cancel the player's stride as completely as a wall can.
+// Report the ground actually covered, not the ground the keys asked for.
+function settle(game){
+  const {p,clock,strideFrom:from}=game
+  if(!from || !p.speed || p.jump || p.slide || game.vault) return
+  const dt=clock-from.t
+  if(dt<=1e-6) return
+  const speed=distance(p,from)/(dt*from.scale)
+  if(speed>p.speed-.05) return
+  p.speed=speed
+  if(speed<.9) game.stalled=true
+}
+
 export function spaceActors(game){
   const actors=[game.p]
   for(const a of [...game.people,...game.locals]){
@@ -79,6 +93,7 @@ export function spaceActors(game){
     }
     if(!touching) break
   }
+  settle(game)
   for(const a of actors){
     if(a.gaze) checkGaze(game,a)
     if(!a.side && !a.march && !a.seated) finishStride(a,game.clock)

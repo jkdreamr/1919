@@ -548,8 +548,8 @@ export class Mountains extends Chapter {
       this.field.grid.clear()
     }
   }
-  sceneryHit(end,impact){
-    super.sceneryHit(end,impact)
+  sceneryHit(end,impact,shooter=this.p){
+    super.sceneryHit(end,impact,shooter)
     if(this.stage===6 && impact.block===this.barrier && ++this.lineHeld>=3) this.breach()
   }
   breach(){
