@@ -2494,7 +2494,8 @@ function gaitPose(limbs,style,cycle,stride,run,travel,shift,seated=0,fall=0,bend
       limb.offsetX=limb.offsetZ=limb.offsetTurn=0
       limb.dx=limb.pitch=0
       limb.dz=limb.stagger||0
-      limb.dy=.075+leg.position.y
+      // A hip that has been let go bends its knee. The sole stays down.
+      limb.dy=.075+.014*bend
       limb.toeOut=side*(.105+(limb.open||0))
       stridePose(limb,rest,seated,fall,side*(style.skirt?.012:.028)-shift/.84)
     }

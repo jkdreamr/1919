@@ -262,6 +262,17 @@ Object.assign(scenes,{
         if(t>1.6) shot.hp=0,shot.down=Math.min(1,shot.down+dt*1.25)
       }}
   }},
+  // What the shooting does to people without a rifle.
+  fright:{width:1280,height:720,async setup({game}){
+    const {add,walk}=await company(game)
+    const {x,d}=at
+    const scare=(a,arrived)=>Object.assign(a,{afraid:true,duck:arrived?1:.4,fright:{spot:{x:a.x,d:a.d},arrived,eyes:[],at:0,look:1e9,last:0}})
+    const runs=[['man',417,-2.4],['woman',311,-1.1],['child',5015,.2]].map(([role,seed,s])=>scare(add(role,s,3.4,Math.PI*.9,{side:0,seed}),false))
+    for(const [role,seed,s,far] of [['man',5231,-2.2,2],['woman',5342,-.8,2.2],['child',5051,-.6,1.4],['man',5453,.7,2.1],['woman',5564,2,2],['child',5067,3,2.1]])
+      scare(add(role,s,far-1.2,role==='child'?0:Math.PI,{side:0,seed}),true)
+    return {people:runs,cameras:[[x,d-3,1.6,x,d+1,.6],[x-1,d-1.4,1.2,x-1,d+.8,.5],[x+1.4,d-1.2,1.2,x+1.4,d+.8,.5]],times:[1.2,3.4],
+      tick(dt){runs.forEach((a,i)=>walk(a,-.4,-[3.6,3.2,3.4][i]*.35,dt))}}
+  }},
   // The same people drawn close and from afar, side by side, and in a crowd
   // at the distances where the lighter body takes over.
   distance:{width:1280,height:720,async setup({game,view}){

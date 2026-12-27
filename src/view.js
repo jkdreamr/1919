@@ -34,7 +34,7 @@ import {OxCamp} from './bivouacArt.js'
 import {NoodleArt} from './noodleArt.js'
 import {sets} from './sets.js'
 import {grave} from './ashesPlaces.js'
-import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,woundedFirst} from './staging.js'
+import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,shelter,woundedFirst} from './staging.js'
 
 const blankSlate=new Lesson()
 // Places on the open map that bring their own furniture.
@@ -542,8 +542,8 @@ export class View {
     // Batch ground marks and airborne droplets separately so a volley costs
     // two draw calls even when every particle slot is occupied.
     const stainMaterial={map:this.tex.stain,transparent:true,depthWrite:false}
-    const ground=new T.MeshPhongMaterial({...stainMaterial,specular:0x693537,shininess:21,opacity:.96})
-    this.pools=new T.InstancedMesh(new T.PlaneGeometry(2.84,2.12),ground,80)
+    const ground=new T.MeshPhongMaterial({...stainMaterial,specular:0x241516,shininess:34,opacity:.9})
+    this.pools=new T.InstancedMesh(new T.PlaneGeometry(.94,.7),ground,80)
     this.markColor=new T.Color()
     this.pools.setColorAt(0,this.markColor)
     const spray=new T.PlaneGeometry()
@@ -584,11 +584,13 @@ export class View {
     for(const area of this.field.districts.values()) delete area.animals
     return this.field
   }
-  stain(a,scale=1,yaw,fallen){
+  // What a shot throws is there at once. What runs out of somebody lying down
+  // takes twenty seconds to spread, and the ground drinks it.
+  stain(a,scale=1,yaw,fallen,pool=false){
     if(this.options.reduced) return
     if(this.marks.length===this.pools.instanceMatrix.count) this.marks.shift()
     const angle=yaw==null?this.fxRandom()*Math.PI*2:Math.PI/2-yaw
-    this.marks.push({x:a.x,d:a.d,angle,width:yaw==null?1:.45,age:0,scale,fallen})
+    this.marks.push({x:a.x,d:a.d,angle,width:yaw==null?1:.45,age:0,scale,fallen,pool})
   }
   scarWood(at,direction){
     // The collision box encloses the whole crate. Find the actual plank,
@@ -764,7 +766,7 @@ export class View {
     }
     const puff=this.puff
     const rng=this.fxRandom
-    if(name==='fall') this.stain(a,a.impact?1.18:1,undefined,a.impact?a:null)
+    if(name==='fall') this.stain(a,a.impact?1.18:1,undefined,a.impact?a:null,true)
     if(name==='hurt') this.shake=.11
     // Scripted allies can also receive an impact at their jacket without
     // a scenery material. Keep the cloth response at the contact height.
@@ -941,14 +943,15 @@ export class View {
       }
       mark.age+=dt
       if(this.options.reduced || distance(p,mark)>45) continue
-      const spread=1-Math.exp(-mark.age*1.2)
-      const scale=mark.scale*(.24+.76*spread)
+      const spread=1-Math.exp(-mark.age*(mark.pool?.15:3))
+      const scale=mark.scale*(mark.pool?.16+.84*spread:.7+.3*spread)
+      const dry=1-Math.exp(-mark.age*.06)
       pose.position.set(mark.x,this.field.ground(mark)+.036,-mark.d)
       pose.rotation.set(-Math.PI/2,0,mark.angle)
       pose.scale.set(scale,scale*mark.width,1)
       pose.updateMatrix()
       this.pools.setMatrixAt(count,pose.matrix)
-      this.pools.setColorAt(count++,this.markColor.setRGB(.076+.15*(1-spread),.002,.002))
+      this.pools.setColorAt(count++,this.markColor.setRGB(.062-.038*dry,.0022,.002))
     }
     this.pools.count=count
     if(count){
@@ -998,7 +1001,9 @@ export class View {
     const entry={obj,shade,flag,distant,dress:a.activity,x:a.x,d:a.d,yaw:a.yaw,pace:obj.userData.strideProfile.phase,walk:a.walk||0,gait}
     this.actors.set(a,entry)
     if((!a.hp||a.wound)&&!a.marked){
-      this.stain(a)
+      this.stain(a,1,undefined,null,!a.hp)
+      // Nobody saw it happen, so it has long since spread.
+      if(this.marks.length) this.marks.at(-1).age=60
       a.marked=true
     }
     return entry
@@ -1229,7 +1234,9 @@ export class View {
       this.removeActor(a,entry)
     }
     advanceHaul(this,game,dt)
-    for(const a of woundedFirst([...game.people,...game.locals])){
+    const present=[...game.people,...game.locals]
+    shelter(present)
+    for(const a of woundedFirst(present)){
       if(a.dummy) continue
       const x=a.x-p.x,d=a.d-p.d
       const range=Math.hypot(x,d)
