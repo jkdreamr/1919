@@ -282,7 +282,8 @@ export function doorstep(art,x,d,side,along,variant,deck,paint){
   }
 }
 
-export function countryside(field,art,index){
+// `skip(i,j)` keeps districts empty that a map lays out for itself.
+export function countryside(field,art,index,skip){
   const ruined=index===3||index===6
   const region=index===3?0:index
   const beam=ruined?0x352b29:0x643e2e
@@ -822,8 +823,10 @@ export function countryside(field,art,index){
     for(let i=-radius;i<=radius;i++){
       const x=i*spacing,d=j*spacing+32,key=districtKey(i,j)
       const rng=random(936415+key*7919+region*1033)
-      const [kind,name]=plan(region,i,j,rng)
+      const own=skip?.(i,j)
+      const [kind,name]=own?['story',i||j?'':'Settlement']:plan(region,i,j,rng)
       field.districts.set(key,{x,d,i,j,kind,name,key})
+      if(own) continue
       const road=ruined?0x726457:region>=4?0xaa946e:0xcaa271
       if(i!==0||Math.abs(j)>1) art?.shape('road',x,-.053,d,5.6,.088,64,road)
       if(kind!=='story') art?.shape('road',x,-.052,d,64,.09,5.6,road)

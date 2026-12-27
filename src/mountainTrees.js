@@ -245,17 +245,17 @@ export function woods(art,plan,map){
   }
   const trees=[...plan.trees],rng=random(4021)
   const keep=[.3,.62,1,1][quality]
-  for(let d=-146;d<258;d+=4.6) for(let x=-164;x<=164;x+=4.6){
+  for(let d=-146;d<bounds.end+104;d+=4.6) for(let x=-164;x<=164;x+=4.6){
     const u=x+(rng()-.5)*4,v=d+(rng()-.5)*4,chance=rng(),kind=rng(),size=rng(),yaw=rng()*6.28
     const inside=Math.abs(u)<47.5&&v>bounds.start&&v<bounds.end
     if(inside||chance>keep*.86||Math.abs(u-streamX(v))-streamHalfWidth(v)<2) continue
-    // Leave the skyline of the pass and the bluffs open.
-    if(v>bounds.end&&Math.abs(u)<7&&v<190) continue
+    // Leave the view out over the next valley open.
+    if(v>bounds.end&&Math.abs(u)<9+(v-bounds.end)*.5) continue
     const y=landscapeHeight(u,v)
     const steep=Math.hypot(landscapeHeight(u+1,v)-y,landscapeHeight(u,v+1)-y)
     if(steep>1.15) continue
     const species=kind<.07?'birch':kind<.3-y*.003?'oak':'pine'
-    trees.push({x:u,d:v,y:y-.1,species,scale:.8+.5*size,yaw,variant:Math.floor(size*977),far:Math.abs(u)>66||v>172||v<-60})
+    trees.push({x:u,d:v,y:y-.1,species,scale:.8+.5*size,yaw,variant:Math.floor(size*977),far:Math.abs(u)>66||v>bounds.end+18||v<-60})
   }
   const shade=({variant,species})=>{
     const t=variant*.618%1
@@ -347,7 +347,7 @@ export function undergrowth(art,plan,map){
   for(let i=0;i<uv.count;i++) uv.setXY(i,i%2,Math.floor(i/2)%2)
   const material=leafMaterial(art,map,{ground:true})
   const {field}=plan,chunks=new Map()
-  const target=[12000,34000,64000,76000][quality]
+  const target=[20000,56000,104000,124000][quality]
   for(let i=0;i<target;i++){
     const x=(rng()-.5)*2*(bounds.width+4),d=bounds.start-6+rng()*(bounds.end-bounds.start+14)
     const pick=rng(),size=rng(),yaw=rng()*6.28,hue=rng()
