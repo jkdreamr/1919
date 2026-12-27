@@ -114,6 +114,18 @@ const small={
     }
     return parts
   },
+  // The crust of a winter road has gone in, and there is black water under it.
+  // It lies along the road, and the plates of ice stand up round the edge of it.
+  hole:()=>[[0,.008,0,1.9,.016,0,0x4d5860,0,0,0,11],[0,.008,1,1.6,.014,0,0x4d5860,0,0,0,9],[.05,.008,-1,1.5,.014,0,0x4d5860,0,0,0,9],
+    [.06,.017,0,1.55,.012,0,0x151d23,0,0,0,11],[0,.017,.95,1.2,.012,0,0x151d23,0,0,0,9],[.08,.017,-.95,1.1,.012,0,0x151d23,0,0,0,9],
+    [-.86,.17,.3,.07,.46,.8,0xc6dbe4,.1,0,.55],[.9,.15,-.5,.07,.42,.7,0xbfd5df,-.15,0,-.6],[.86,.13,.7,.07,.36,.55,0xd0e1e8,.25,0,-.5],[-.8,.13,-.85,.07,.36,.6,0xc2d8e1,-.3,0,.6],
+    [.1,.16,1.72,.8,.42,.07,0xcadde5,.1,.55],[-.1,.14,-1.62,.7,.36,.07,0xc3d8e1,-.12,-.5]],
+  lid:()=>[[0,.012,0,.72,.024,0,0x6a4a31,0,0,0,18],[0,.03,0,.6,.02,0,0x7d5a3c,0,0,0,18],[0,.065,0,.2,.05,.05,0x55382a]],
+  // Firewood stacked end on, with the night's snow along the top of it.
+  logs:()=>[0,1,2,3].flatMap(row=>Array.from({length:11-row%2},(_,i)=>{
+    const r=.088+.014*Math.sin(i*2.7+row*1.9)
+    return [.05*Math.sin(i*5.1+row),.09+row*.158,(i-(10-row%2)/2)*.19,r*2,.46+.06*Math.sin(i*3.3+row),0,i*7%3?0x6b5540:0x7d6549,0,0,Math.PI/2,8]
+  })).concat([[-.02,.67,-.42,.4,.06,1.1,0xd5dfe8,.03,.03],[.03,.665,.5,.36,.05,.86,0xcbd7e2,-.04,-.03]]),
   runner:()=>[-2.1,-.7,.7,2.1].flatMap((d,i)=>print(i%2?.12:-.12,d,.09,.25,i%2?.1:-.1)),
   hobble:()=>[-1.5,-.5,.5,1.5].flatMap((d,i)=>[...print(.1,d,.09,.25,.12),[-.16,.006,d+.3,.07,.012,.62,mark,.05*i]]),
   boots:()=>[-.95,-.32,.34,.97].flatMap((x,k)=>[-1.6,-.5,.6,1.7].flatMap((d,i)=>print(x+(i%2?.12:-.12),d+.23*k,.115,.3,i%2?.09:-.09,true))),
@@ -208,7 +220,7 @@ export class PropArt {
         if(!kept && !this.shared.has(it.look)) this.shared.set(it.look,small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
         const mesh=kept?propMesh({kind:it.look,...it.spec})??new T.Group():new T.Mesh(this.shared.get(it.look),this.wood)
         mesh.rotation.order='YXZ'
-        if(!kept) mesh.castShadow=!['runner','hobble','boots','fall','paper','mat'].includes(it.look)
+        if(!kept) mesh.castShadow=!['runner','hobble','boots','fall','paper','mat','hole'].includes(it.look)
         mesh.receiveShadow=true
         this.scene.add(mesh)
         item={mesh,look:it.look}
