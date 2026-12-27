@@ -8,13 +8,22 @@ import {plans} from '../src/campaignFights.js'
 import {playPart} from '../tools/play/campaign.mjs'
 import {onlookers} from '../tools/play/onlookers.mjs'
 import {posed} from '../tools/play/posed.mjs'
+import {takeOf} from '../src/takes.js'
 
 const asked=process.argv.slice(2).map(part=>isNaN(part)?part:+part)
 const raid={manSu:'home',deokJae:'home',namIl:'fighting',orders:'intercepted',losses:0}
 for(const part of asked.length?asked:order){
   if(typeof part==='number') assert.ok(plans[part] || part===5,'part '+part+' has no plan')
   const eyes=onlookers(),drawn=posed()
-  const run=playPart(part,{carry:{raid,known:[]},seed:3,limit:3000,look(g,t){eyes.look(g,t);drawn(g)}})
+  let line
+  const unseen=[]
+  // Nobody starts to talk while the screen is black.
+  const dark=g=>{
+    if(g.withheld || g.queue[0]===line) return
+    line=g.queue[0]
+    if(line && g.ops?.black) unseen.push(line)
+  }
+  const run=playPart(part,{carry:{raid,known:[]},seed:3,limit:3000,look(g,t){eyes.look(g,t);drawn(g);dark(g)}})
   const name=typeof part==='number'?chapters[part].name:part
   // What was said is subtitled in two languages, and neither is the other.
   for(const [,line] of run.lines){
@@ -32,5 +41,10 @@ for(const part of asked.length?asked:order){
   assert.deepEqual(eyes.standing,[],name+': somebody without a rifle stands about in the fighting')
   // Pacing a cell is not being sent back and forth.
   assert.ok(run.share<.2 || run.share*run.walked<80,name+' walks back over '+Math.round(run.share*100)+'% of its way')
-  console.log(name+' '+(run.time/60).toFixed(1)+' min, '+run.deaths+' deaths, '+run.lines.length+' lines')
+  // Room to look, walk and think between the lines. The road is one shout for help.
+  assert.deepEqual(unseen,[],name+': somebody speaks while the screen is black')
+  const talk=run.lines.reduce((n,[,said])=>n+(takeOf(said)?.[1]??0),0)/run.time,pace=run.lines.length/run.time*60
+  assert.ok(part==='road' || talk<.56,name+': somebody is talking '+Math.round(talk*100)+'% of the time')
+  assert.ok(part==='road' || pace<21,name+': '+pace.toFixed(1)+' lines a minute')
+  console.log(name+' '+(run.time/60).toFixed(1)+' min, '+run.deaths+' deaths, '+run.lines.length+' lines, talking '+Math.round(talk*100)+'%')
 }

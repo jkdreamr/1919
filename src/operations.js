@@ -41,7 +41,10 @@ const dusk=1.05,breath=1.2
 const extras=['key','unit','calm','post','round','leg','path','pace','hidden','retreating','exit','fled','lantern',
   'emerge','watch','activity','seed','crouched','errand','house','captive','lost','still','watchPoint','loose','clumsy','quietly','escort',
   'guide','still','beside','leaving','pose','holding','eating','onCart','strain','afraid','glad','dummy','staged','chasing','elder','lift','small','name','partnerKey','far','carried','hostage','told','cellD','fixed','freed','guided','keeps','noted','wary','quietly','waitFrom']
-const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value))
+// A person who comes up inside a record is only named in it. Written out
+// whole, two who look at each other would never come to an end.
+const plain=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value,(name,v)=>
+  v?.role && v.hp!=null && Number.isFinite(v.x)?name==='face' && v.key!=null?v.key:{x:v.x,d:v.d}:v))
 // Down behind something, or up again.
 const stoop=({duck=0},low,dt)=>{
   const now=duck+(Number(low)-duck)*(1-Math.exp(-dt*6))
