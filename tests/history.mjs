@@ -1,3 +1,4 @@
+import {titles} from '../src/campaign.js'
 import assert from 'node:assert/strict'
 import {readFileSync, existsSync} from 'node:fs'
 import {historyEntries} from '../src/history.js'
@@ -30,4 +31,5 @@ assert.deepEqual(historyEntries.filter(e => e.image).map(e => e.title), [fixed[1
 const chapter = historyEntries.find(e => e.title.startsWith('Chapter VIII'))
 assert.match(chapter.body, /fictional composite/)
 assert.match(chapter.body, /ford/)
+for(const {name,scene} of titles) assert.ok(existsSync(new URL('../public/scenes/'+scene+'.webp',import.meta.url)),name+' has no picture on its card')
 console.log('history ok:', historyEntries.length, 'entries')

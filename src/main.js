@@ -129,11 +129,10 @@ function home(){
     '<aside><strong>Adults 21+</strong> &nbsp; Graphic violence, torture themes, massacres and the death of a child.<br>Fictional characters and missions inspired by historical events.'+
     (persistent?'':'<br>Storage unavailable. Progress lasts for this visit.')+'</aside>','home')
 }
-const chapterScenes={0:'village',1:'march',2:'prison',3:'ashes',4:'camp',raid:'rear',5:'dispatch',6:'end'}
 function chapterMenu(){
-  const entries=titles.map(({level,part,name})=>{
+  const entries=titles.map(({level,part,name,scene})=>{
     const current=checkpoint && (checkpoint.opening?level==='raid' && checkpoint.part==='rest':checkpoint.index===level||level==='raid' && [7,11].includes(checkpoint.index))
-    return btn('<img src="/scenes/'+chapterScenes[level]+'.webp" alt="">'+
+    return btn('<img src="/scenes/'+scene+'.webp" alt="">'+
       '<small>'+part+'</small><span>'+name+'</span>'+(current?'<em>Saved</em>':''),'level'+level)
   })
   screen('chapters','<h2>Chapter Selection</h2><p>Starting a chapter replaces your checkpoint.</p>'+
@@ -667,7 +666,8 @@ function subtitle(line){
   if(changed) sound.speak(takeOf(line)?.[0],...speakerMix(active,line))
   for(const id of ahead(game)) sound.cacheLine(id)
   $('dialogue').hidden=!visible
-  $('speaker').textContent=speaker
+  // The recordings know her by her trade, everybody else by her name.
+  $('speaker').textContent=speaker==='Shopkeeper'?'Mi-ja':speaker
   $('spoken').hidden=options.subtitles!==2
   $('spoken').textContent=original||''
   $('caption').textContent=en||''
