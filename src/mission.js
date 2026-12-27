@@ -960,7 +960,7 @@ export class Mission extends Chapter {
         if(restore && this.warned) this.evacuateSettlement(true)
         break
       case 'relief':
-        if(restore && this.savedFighter) this.revive(true)
+        if(restore && this.savedFighter) this.raiseFighter(true)
         break
       case 'loss':
         // Keep the blast and the next interaction where he actually fought.
@@ -1022,7 +1022,7 @@ export class Mission extends Chapter {
     if(!this.menuBackdrop) patrol(this,dt)
     spaceActors(this)
   }
-  revive(restore=false){
+  raiseFighter(restore=false){
     this.savedFighter=true
     const fighter=this.tags.casualty
     Object.assign(fighter,{hp:70,side:1,watch:false,bandaged:true,wound:0})
@@ -1092,7 +1092,7 @@ export class Mission extends Chapter {
     }else if(this.bonus.aid){
       this.helpTime+=dt
       if(this.helpTime<1) return
-      this.revive()
+      this.raiseFighter()
       this.raceResult='The wounded fighter is back on his feet'
     }else this.raceResult='Valley crossed · No more waves here'
     this.completeBonus()
