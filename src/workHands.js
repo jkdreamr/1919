@@ -106,6 +106,36 @@ const works={
       line.rotation.x=.05
     }
   },
+  // A short hoe, and ground that has been trodden for thirty years.
+  hoe(root,material,left,right){
+    const tool=new Batch()
+    tool.line(wood,[0,.3,.12],[0,-.44,-.3],.016,.018,9)
+    tool.line(dark,[0,-.44,-.3],[0,-.47,-.36],.02,.014,8)
+    tool.box(0x55534f,0,-.53,-.375,.13,.17,.016)
+    const shaft=tool.mesh(root,material,'Hoe')
+    root.userData.pose=({action=0})=>{
+      const beat=action*3%1,up=action>0&&action<1?smooth(beat,0,.5)*(1-smooth(beat,.55,.72)):0
+      shaft.position.set(.05,-.12+.24*up,-.38+.05*up)
+      shaft.rotation.set(-.25+.75*up,0,.1)
+      right.position.set(.05+.02,-.06+.24*up,-.35+.16*up)
+      left.position.set(.03,-.3+.2*up,-.47-.02*up)
+      right.rotation.set(-.5+.7*up,-.3,-.9)
+      left.rotation.set(-.5+.7*up,.3,.9)
+      left.userData.flex?.(.95)
+      right.userData.flex?.(.95)
+    }
+  },
+  // The end of a door, one fist at each edge.
+  bear(root,material,left,right){
+    root.userData.pose=({action=0,walk=0,pace=0,crouch=0})=>{
+      const sway=.012*walk*sin(pace),lift=action>0&&action<1?.09*sin(PI*action):0
+      for(const [s,hand] of [[-1,left],[1,right]]){
+        hand.position.set(s*.335,-.33+lift+s*sway+.03*crouch,-.5+.008*walk*cos(2*pace))
+        hand.rotation.set(-.12,-s*.12,s*.22)
+        hand.userData.flex?.(.93)
+      }
+    }
+  },
   // Somebody small on his back. Her sleeves come round over his collar.
   carry(root,material,left,right){
     const arms=new Batch()

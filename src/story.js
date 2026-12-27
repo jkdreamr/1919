@@ -272,7 +272,7 @@ export const chapters=[
   },
   // The night after the raid, on the same ground. It has no card of its own.
   {
-    name:'The Stolen Orders',part:'Chapter V',date:'Spring 1920  ·  Manchuria',map:4,
+    name:'The Stolen Orders',part:'Chapter V',date:'Spring 1920  ·  Manchuria',map:4,ground:'hollow',
     stakes:'',
     context:'Villages in Manchuria fed, clothed and hid the independence armies. This company and these villages are fictional.',
     start:[1.5,.4,-.75,-.06],
@@ -282,6 +282,9 @@ export const chapters=[
       live('Tie the bandage','bind'),
       live('Dish out what there is','supper'),
       live('Make the camp look lived in','coats'),
+      live('Wake Spring Hollow','hollow'),
+      live('Find his mother','doors'),
+      live('Take down the rope','carry'),
       live('Get out of the light','grove'),
       live('Take them across the fields','lanterns'),
       live('Draw them off the bridge','bait'),
@@ -375,6 +378,10 @@ export const deeds={
   legBound:'The last bandage went on Gi-tae’s leg',
   armBound:'The last bandage went on Sun-dal’s arm',
   letterHeld:'Nam-il’s letter to his mother stayed dry in Jun-seo’s pocket',
+  springHollow:'Spring Hollow was empty before the column reached it',
+  chilSeong:'Heo Chil-seong left his lamp and his field, and had two hens written down, not three',
+  egg:'Dol’s hen laid an egg on the night of the lanterns',
+  clock:'The newly-weds’ clock came over the river with them'
 }
 
 export const stepOf=(index,event)=>chapters[index].steps.find(step=>step.event===event)

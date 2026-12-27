@@ -9,6 +9,7 @@ import {mountainArt} from './mountainArt.js'
 import {multitude} from './multitude.js'
 import {prisonDoors,prisonYard,yardLamps} from './prisonYard.js'
 import {familyYard,declarations} from './keepsakes.js'
+import {springHollow} from './hollowPlace.js'
 import {settlement} from './settlement.js'
 import {homecoming} from './homecoming.js'
 import {places} from './places.js'
@@ -770,7 +771,10 @@ export function build(index, art, barricades=false) {
     prisonDoors(field)
     return field
   }
-  countryside(field,art,index)
+  const village=index===4 && barricades==='hollow'
+  // Spring Hollow lies where the map would have put another farm.
+  countryside(field,art,index,village?(i,j)=>!i && j===-2:undefined)
+  if(village) springHollow(field,art)
   // The road continues past both ends of the story lane to the adjoining districts.
   if(!forest){
     for(const s of [-1,1]){
