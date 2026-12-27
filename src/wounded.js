@@ -1,4 +1,6 @@
 import {distance,point,rifleHeight} from './field.js'
+import {inView} from './arrivals.js'
+import {trail} from './rescue.js'
 import {bark,hadEnough} from './squads.js'
 import {unnamed} from './squadNames.js'
 
@@ -18,18 +20,20 @@ const dressTime=1.5
 const needed=a=>a.vital || a.side>0 && !!a.story && !a.mortal && a.vital!==false
 
 // He would be dead now. Does he fall where he can still be helped?
-export function falls(game,a){
+export function falls(game,a,head){
   if(needed(a)) return true
   // The story has decided about this one.
-  if(a.side<=0 || a.spent || a.vital===false) return false
-  if(!a.name && !a.mortal && Math.random()<.5) return false
-  a.blood=(a.name?52:34)*(bleeding[game.difficulty]??1)
+  if(!a.side || a.spent || a.vital===false) return false
+  if((a.side<0 || !a.name && !a.mortal) && (head || Math.random()<.55)) return false
+  a.blood=(a.name?52:25)*(bleeding[game.difficulty]??1)
   return true
 }
 
 export function goDown(game,a){
-  Object.assign(a,{downed:true,downedAt:game.clock,target:null,waypoint:null,alone:0,hurtAt:game.clock+2.5})
-  bark(game,a,'hit')
+  Object.assign(a,{downed:true,downedAt:game.clock,target:null,waypoint:null,alone:0})
+  // Whatever counts on the soldiers can stop counting on this one.
+  if(a.side<0) Object.assign(a,{retreating:true,held:false})
+  letGo(a)
   callFor(game,a)
   closeUp(game,a)
 }
@@ -82,19 +86,91 @@ export function losingHeart(game,cover){
   }
 }
 
+// The soldiers don't leave their wounded either, if they can help it. One man
+// goes back, gets him by the collar, and both of them are out of this.
+export function fetch(game,unit,left){
+  const {clock}=game
+  if(clock<(unit.fetchAt??0)) return
+  unit.fetchAt=clock+1.2
+  const {members}=unit
+  if(members.some(a=>a.hauls)) return
+  for(const hurt of members){
+    if(!hurt.downed || !hurt.hp || hurt.hidden || hurt.draggedBy) continue
+    const mate=left.filter(a=>a.mind.rank!=='officer' && !a.yielded && a.mind.pressure<.6 && !a.mind.order && distance(a,hurt)<(a.guardPoint?9:17))
+      .sort((a,b)=>distance(a,hurt)-distance(b,hurt))[0]
+    if(!mate) continue
+    Object.assign(mate,{hauls:hurt,haulUntil:clock+9,waypoint:null})
+    return
+  }
+}
+// The man on his way there, and then walking backwards with the weight of him.
+export function haul(game,a,dt,leave){
+  const {hauls:hurt,mind:m}=a
+  const {clock}=game
+  if(!hurt.hp || !hurt.downed || hurt.hidden || hurt.draggedBy && hurt.draggedBy!==a) return letGo(a)
+  if(!a.dragging){
+    if(clock>a.haulUntil || m.pressure>.8) return letGo(a)
+    m.goal='fetch'
+    a.duck=(a.duck||0)*Math.exp(-dt*12)
+    if(distance(a,hurt)>1.05){
+      game.walk(a,hurt,3.9,dt)
+      return true
+    }
+    Object.assign(a,{dragging:hurt,retreating:true,relieved:true,target:null,waypoint:null})
+    Object.assign(hurt,{draggedBy:a,down:0})
+    game.emit('grasp',hurt)
+  }
+  const {x,d}=a
+  leave(game,a,dt)
+  a.walk=dt?Math.hypot(a.x-x,a.d-d)/dt:0
+  trail(game.field,a,hurt)
+  if(a.fled) Object.assign(hurt,{fled:true,hidden:true})
+  return true
+}
+function letGo(a){
+  if(a.dragging) Object.assign(a.dragging,{draggedBy:null,down:1})
+  a.hauls=a.dragging=null
+  a.waypoint=null
+  return false
+}
+
+// Running, and somebody has caught up with him. About half of them have had
+// enough by then: rifle down, hands up, and nobody shoots him for it.
+const stubborn={story:.3,resistance:.45,veteran:.65}
+export function cornered(game,a){
+  const {p,field}=game
+  const near=b=>distance(a,b)<8 && field.visible(a,b,1.4,1.2)
+  if(a.mind.stands || !near(p) && !game.people.some(b=>b.side>0 && able(b) && near(b))) return false
+  if(a.mind.roll()<(stubborn[game.difficulty]??.45)){
+    a.mind.stands=true
+    return false
+  }
+  Object.assign(a,{yielded:true,pose:'yield',target:null,waypoint:null,duck:0})
+  a.mind.goal='yield'
+  return true
+}
+export function giveUp(game,a,dt){
+  a.target=null
+  // He gets up and goes once nobody is there to see it.
+  if(distance(a,game.p)>25 && !inView(game,a)) a.fled=a.hidden=true
+  return false
+}
+
 // On the ground. He holds the wound himself for as long as he can.
 export function lie(game,a,dt){
-  a.down=Math.min(1,a.down+dt*1.8)
   const {clock}=game
-  const tended=clock-(a.tendedAt??-9)<.25
-  if(!tended && clock>=(a.hurtAt??0)){
-    a.hurtAt=clock+6+4*Math.random()
-    bark(game,a,'hit')
+  if(a.draggedBy){
+    if(a.draggedBy.hp && !a.draggedBy.downed) return
+    a.draggedBy=null
+    a.down=1
   }
+  a.down=Math.min(1,a.down+dt*1.8)
+  const tended=clock-(a.tendedAt??-9)<.25
   if(a.blood!=null){
     if(!tended) a.blood=Math.max(0,a.blood-dt)
     if(a.blood) return
     Object.assign(a,{hp:0,downed:false})
+    if(a.side<0) return
     game.emit('grief',a)
     callFor(game,a)
     return
@@ -167,14 +243,14 @@ function within(game){
 export function dress(game,dt,input){
   const a=game.patient=within(game)
   if(!input.interact) game.handsOff=true
-  if(!a || !input.interact || input.fire || !game.handsOff && !game.dressing){
-    game.dressing=0
+  if(!a || !input.interact || input.fire || !game.handsOff && !game.binding){
+    game.binding=0
     return
   }
   a.tendedAt=game.clock
-  game.dressing=Math.min(1,game.dressing+dt/dressTime)
-  if(game.dressing<1) return
-  game.dressing=0
+  game.binding=Math.min(1,game.binding+dt/dressTime)
+  if(game.binding<1) return
+  game.binding=0
   game.handsOff=false
   game.helped=(game.helped||0)+1
   bandage(a)

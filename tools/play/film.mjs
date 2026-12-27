@@ -40,12 +40,14 @@ const shots=[]
 try{
   await s.click('continue')
   await s.ready()
-  // The crowd along the march moves as it is drawn, so walk it on in the dark.
+  // The crowd along the march moves as it is drawn, so walk it on in the dark, and
+  // let smoke and dust grow old.
   await s.page.evaluate(()=>{
     window.__1919.skip=()=>{
       if(window.play.draw) return false
       const {game,view}=window.__1919
       view.field.procession?.crowd.step(game)
+      for(const e of view.effects) e.age+=1/30
       return true
     }
   })

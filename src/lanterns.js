@@ -43,7 +43,15 @@ export function tread(game,a,dt){
     a.yaw+=Math.sin(game.clock*1.1+a.seed)*dt*.55
     return
   }
-  const [x,d,wait]=a.path[0]
+  const next=a.path[0]
+  // Nobody can stand inside a rock, and nobody waits beside one for ever.
+  if(!next.checked){
+    const spot=game.field.nearest(next[0],next[1])
+    next[0]=spot.x
+    next[1]=spot.d
+    next.checked=true
+  }
+  const [x,d,wait]=next
   if(Math.hypot(x-a.x,d-a.d)<.7){
     if(a.waitFor && a.path.length===1) return
     const done=a.path.shift()

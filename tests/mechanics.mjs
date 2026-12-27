@@ -139,7 +139,7 @@ for(const rate of [24,60,120]){
   assert.ok(cover.field.visible(soldier,player,1.4,player.y-.14))
   player.yaw=bearing(player,soldier)
   cover.fire()
-  assert.equal(soldier.hp,0)
+  assert.ok(!soldier.hp || soldier.downed)
   cover.refill()
   for(let i=0;i<rate/2;i++) cover.tick(1/rate,{...idle,crouch:true,aim:true})
   assert.ok(player.y<.9)
@@ -207,7 +207,7 @@ for(const side of [-1,1]){
   soldier.x=0
   battle.p.cooldown=0
   battle.trigger()
-  assert.equal(soldier.hp,0)
+  assert.ok(!soldier.hp || soldier.downed)
 }
 
 // Fire through the normal weapon path so the closest obstruction, including
@@ -236,7 +236,7 @@ for(const hz of [24,60,120]){
   game.trigger()
   assert.equal(game.hitsNeeded,2)
   assert.equal(game.shots,1)
-  assert.equal(enemy.hp,0)
+  assert.ok(!enemy.hp || enemy.downed)
   assert.equal(enemy.impact.yaw,0)
   const survivors=game.alive
   Object.assign(p,{x:3,d:10,sprint:1,speed:5.9,hp:50})

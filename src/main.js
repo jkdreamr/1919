@@ -16,6 +16,7 @@ import {prepareHands} from './handMesh.js'
 import {chapters,promise,stageOf,stepOf} from './story.js'
 import {historyEntries} from './history.js'
 import {distance,bearing,clamp} from './field.js'
+import {nameOf} from './squadNames.js'
 import {Sound} from './audio.js'
 import {Hearing} from './hearing.js'
 import {ahead,takeOf} from './takes.js'
@@ -61,6 +62,8 @@ try{
 let game,mode='home',time=0,elapsed=0,pausedFrom,hit=0
 let nextPage=null,press=false,aim=false
 let advancing
+// Once somebody has turned a few lines himself, the reminder goes away.
+let turned=read('turned')||0
 const keys=new Set()
 function settings(){
   if(game) game.difficulty=options.difficulty
@@ -109,7 +112,7 @@ function home(){
   sound.combat(false)
   sound.stopLine()
   game=null
-  const saved=checkpoint?.opening?{part:checkpoint.part==='rest'?'Chapter V':'Spring 1920',name:raid.name}:checkpoint && chapters[checkpoint.index]
+  const saved=checkpoint?.opening?{part:checkpoint.part==='rest'?'Chapter VI':'Spring 1920',name:raid.name}:checkpoint && chapters[checkpoint.index]
   const resume=saved?btn('Continue<small>'+saved.part+' · '+saved.name+'</small>','continue'):''
   const petals=Array.from({length:13},(_,i)=>
     '<i style="--x:'+(42+i*23%63)+'vw;--duration:'+(13+i%7)+'s;--delay:-'+(i*3.7)+'s"></i>'
@@ -127,7 +130,7 @@ function home(){
 const chapterScenes={0:'village',1:'march',2:'prison',3:'ashes',4:'camp',raid:'rear',5:'dispatch',6:'end'}
 function chapterMenu(){
   const entries=titles.map(({level,part,name})=>{
-    const current=checkpoint && (checkpoint.opening?level==='raid' && checkpoint.part==='rest':checkpoint.index===level||level==='raid' && checkpoint.index===7)
+    const current=checkpoint && (checkpoint.opening?level==='raid' && checkpoint.part==='rest':checkpoint.index===level||level==='raid' && [7,11].includes(checkpoint.index))
     return btn('<img src="/scenes/'+chapterScenes[level]+'.webp" alt="">'+
       '<small>'+part+'</small><span>'+name+'</span>'+(current?'<em>Saved</em>':''),'level'+level)
   })
@@ -442,9 +445,9 @@ function prepareScene(){
     place='Manchuria · Spring 1920'
     title=game.part==='road'?'':raid.name
     if(!game.stage) brief='Two of your men went out for the rice cart. They haven’t come back.'
-  }else if(game.index===7){
+  }else if(game.index===7 || game.index===11){
     place='Manchuria · Spring 1920'
-    title=game.stage?game.objective.title:'That evening'
+    title=game.stage?game.objective.title:game.index===11?'That evening':'Later that night'
   }else if(!game.front){
     place=game.chapter.date
     // The interlude has already introduced the next chapter.
@@ -558,16 +561,18 @@ function finishRaid(){
     store('raidOutcome',game.outcome)
     // Straight on into the same evening, without a card in between.
     const carry={...game.carry,raid:game.outcome}
-    return start(7,opening(7,carry),carry.known,carry.destination)
+    const next=after('raid')
+    return start(next,opening(next,carry),carry.known,carry.destination)
   }
-  const {manSu,deokJae,namIl,orders,savedBy}=game.outcome
+  const {manSu,deokJae,namIl,namIlFell,fallen=[],orders,savedBy}=game.outcome
   const both=manSu==='home' && deokJae==='home'
   const way={squad:'You drew their fire',gate:'You opened the gate',player:'You carried him in'}[savedBy]
   const pair=both?(way||'You held the road')+'. Man-su and Deok-jae came home.':
     deokJae==='home'?'Deok-jae came home. Man-su didn’t.':manSu==='home'?'Man-su came home. Deok-jae didn’t.':'Man-su and Deok-jae never came home.'
-  const scout=namIl==='lost'?'Nam-il was taken north.':namIl==='hurt'?'Nam-il limped in on Dong-wook’s arm.':'Nam-il walked in on his own feet.'
+  const scout=namIl==='lost'?namIlFell?'Nam-il died on the road.':'Nam-il was taken north.':namIl==='hurt'?'Nam-il limped in on Dong-wook’s arm.':'Nam-il walked in on his own feet.'
   const paper=orders==='intercepted'?'The orders never reached the post.':'The post read the orders before you did.'
-  screen('victory','<h2>The Stolen Orders</h2><p>'+pair+' '+scout+' '+paper+'</p>'+
+  const men=fallen.length?(fallen.length===1?'One rifleman':fallen.length+' riflemen')+' did not come home.':''
+  screen('victory','<h2>The Stolen Orders</h2><p>'+pair+' '+scout+' '+paper+' '+men+'</p>'+
     '<h3>'+(west?'Nam-il':'The orders')+' first · '+formatTime(game.runTime)+
     (improved?' · New best':' · Best '+formatTime(best))+'</h3>'+
     '<p>'+game.hits+' hits in '+game.shots+' shots · '+game.losses+' lost</p>'+
@@ -687,11 +692,11 @@ function interlude(part,carry){
   sound.stopLine()
   const c=titleOf(part)
   sound.combat(false)
-  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[],9:[]}
+  const references={0:[],1:[1,2,11],2:[3],3:[4,12],4:[5,13],raid:[6],5:[6,7,10],6:[8,15],8:[],9:[],10:[]}
   const reading=references[part].map(id=>btn(historyEntries[id].title,'doc'+id)).join('')
   // The page he has just written, beside the one about to begin.
   const done=order.indexOf(part)-1
-  const names=[...order[done]===7?namesOf('raid',carry):[],...namesOf(order[done],carry)]
+  const names=[...order[done]===7?[...namesOf('raid',carry),...namesOf(11,carry)]:[],...namesOf(order[done],carry)]
   screen('interlude',(names.length?'<canvas class="book" role="img" aria-label="Names in Jun-seo’s book"></canvas><div>':'<div>')+'<h3>'+c.part+' · '+c.date+'</h3><h2>'+c.name+'</h2><p>'+c.context+'</p>'+
     btn('Continue','next')+'<div class="reading">'+reading+'</div></div>','chapter')
   const canvas=menu.querySelector('.book')
@@ -751,10 +756,18 @@ function showWays(){
 function hudLabel(node,value){
   if(node.textContent!==value) node.textContent=value
 }
+// Whoever in the squad the player is looking at, close enough to know him.
+function facedFriend(){
+  const {p}=game
+  return game.people.find(a=>a.side>0 && a.hp && !a.hidden && !a.down && distance(a,p)<9 && Math.abs(Math.sin(bearing(p,a)-p.yaw))*distance(a,p)<.4 && Math.cos(bearing(p,a)-p.yaw)>0)
+}
 function showBearers(){
   const guides=$('guides')
   const patrol=game.rearPatrol
-  const targets=game.marching?game.bearers:game.runner && game.front!==raid?[game.runner]:patrol||[game.ordered].filter(Boolean)
+  // Friends who are bleeding can be found through a wall. They are calling out.
+  const hurt=game.ops||game.marching?[]:game.people.filter(a=>a.downed && a.side>0 && a.hp && !a.hidden && distance(a,game.p)<34)
+  const looked=hurt.length||game.marching||game.p.aim>.2?null:facedFriend()
+  const targets=game.marching?game.bearers:[...game.runner && game.front!==raid?[game.runner]:patrol||[game.ordered].filter(Boolean),...hurt,...looked?[looked]:[]]
   guides.hidden=!targets?.length
   if(guides.hidden) return ''
   let guided=0
@@ -762,8 +775,11 @@ function showBearers(){
   for(const [i,bearer] of targets.entries()){
     const marker=guides.children[i]||guides.appendChild(document.createElement('div'))
     if(bearer.shelter) guided++
-    if(!game.marching && (!bearer.hp || !game.field.visible(game.p,bearer,game.p.y,1.4))) continue
-    const pos=markerPosition.set(bearer.x,game.field.ground(bearer)+2.02,-bearer.d).project(view.camera)
+    const lying=hurt.includes(bearer)
+    if(!game.marching && !lying && (!bearer.hp || !game.field.visible(game.p,bearer,game.p.y,1.4))) continue
+    const pos=markerPosition.set(bearer.x,game.field.ground(bearer)+(lying?.85:2.02),-bearer.d).project(view.camera)
+    marker.className=lying?'hurt':bearer===looked?'who':''
+    marker.dataset.name=lying||bearer===looked?nameOf(game,bearer).en:''
     marker.hidden=!!bearer.shelter || pos.z>1 || pos.z<0 || Math.abs(pos.x)>.95
     if(marker.hidden) continue
     marker.style.left=(50+pos.x*50)+'%'
@@ -1089,7 +1105,7 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
   }
   const contact=game.company?.offer
   if(!action && contact) action=(contact.hold?'Hold E':'E')+'  ·  '+contact.label
-  $('advance').hidden=!!game.front || game.fighting || !!game.lesson || !!game.choosing ||
+  $('advance').hidden=turned>3 || !!game.front || game.fighting || !!game.lesson || !!game.choosing ||
     !(game.queue.length || game.complete && game.wait>0)
   const recipient=game.recipient
   if(recipient) action='E  ·  Give the '+recipient.name+' a copy'
@@ -1098,6 +1114,7 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
   if(game.closeToBonus && game.bonus.bell) action='Hold E  ·  Ring the warning bell'
   if(game.front && game.near && game.front!==raid) action=game.front===breakthrough?'':'Hold E  ·  '+game.front.action
   if(game.front===raid && game.prompt) action=game.prompt
+  if(!action && game.patient) action='Hold E  ·  Bandage '+nameOf(game,game.patient).en
   if(game.canWhistle) action='Hold E  ·  Whistle and draw two guards'
   if(game.flank && game.near) action=game.rallyPoint===game.flank?'Hold E  ·  Signal crossfire':'Hold E  ·  Call reinforcements'
   if(game.holdFireUntil>game.clock && !game.signalTime) action='Hold fire  ·  Someone in your sights'
@@ -1118,7 +1135,7 @@ aid:'Help the printer',answer:'Knock back',escort:'Lead her to Min-jae',papers:'
       actionNode.replaceChildren(badge,' '+instruction)
     }else actionNode.textContent=action
   }
-  const progress=game.signalTime||game.helpTime||game.company?.progress||(game.hold?game.hold/game.holdDuration:0)
+  const progress=game.signalTime||game.helpTime||game.binding||game.company?.progress||(game.hold?game.hold/game.holdDuration:0)
   $('progress').hidden=!progress
   if(progress) $('progress').style.transform='translateX(-50%) scaleX('+progress+')'
   const armed=['long','short'].includes(game.kind)
@@ -1197,7 +1214,12 @@ function tick(dt){
     else if(game.front===raid) finishRaid()
     else if(game.front) finishFront()
     else if(game.index===8) memorial(0)
-    else interlude(after(game.index),carried(game))
+    else{
+      const next=after(game.index),carry=carried(game)
+      // Parts of one evening run into each other. Only a new chapter has a card.
+      if(titleOf(next)) interlude(next,carry)
+      else start(next,opening(next,carry),carry.known,carry.destination)
+    }
   }
 }
 document.addEventListener('keydown',e=>{
@@ -1224,6 +1246,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='KeyE' && !game.front) game.interact()
   if(e.code==='KeyF' && !game.front && (game.queue.length || game.complete && game.wait>0)){
     advancing={step:game.objective,time:0}
+    if(game.queue.length && turned<4) store('turned',++turned)
     game.skip()
   }
   if(e.code==='KeyQ'||e.code==='Digit1'&&game.kind==='short'||e.code==='Digit2'&&game.kind==='long') game.switch()

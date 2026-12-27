@@ -2,6 +2,7 @@ import {bearing,clamp,distance,point} from './field.js'
 import {inView} from './arrivals.js'
 import {findCover,hidingPlaces} from './cover.js'
 import {douse,takeLantern} from './dark.js'
+import {fetch} from './wounded.js'
 
 // What people shout, and what a section does together. Nobody here reads
 // anything a soldier on the ground could not have seen, heard or been told.
@@ -11,10 +12,10 @@ import {douse,takeLantern} from './dark.js'
 // warning points at the side the danger will come from.
 //   either side  contact cover reload down lost clear
 //   enemy        heard flankLeft flankRight push fallback light fooled where
-//   ally         ack cannot aid hit (he is the one on the ground)
+//   ally         ack cannot aid
 const again={contact:7,heard:7,cover:6,reload:5,down:4,lost:9,clear:12,flankLeft:4,flankRight:4,
-  push:7,light:9,fooled:3,where:8,fallback:12,ack:.5,cannot:1.2,aid:5,hit:2.5}
-const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','aid','hit'])
+  push:7,light:9,fooled:3,where:8,fallback:12,ack:.5,cannot:1.2,aid:5}
+const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','aid'])
 
 export function bark(game,a,kind){
   if(!a?.hp || a.hidden || distance(a,game.p)>48) return false
@@ -108,8 +109,9 @@ function enlist(game,a){
     seenAt:-Infinity,checkedAt:-Infinity,suppressUntil:0,spot:null,broken:false})
   unit.members.push(a)
   unit.size=unit.members.length
-  // Someone who already ran before a reload is still running.
-  if(a.retreating) unit.broken=true
+  // Someone who already ran before a reload is still running. One who left
+  // with a wounded man, or gave up, says nothing about the others.
+  if(a.retreating && !a.relieved && !a.yielded) unit.broken=true
   return unit
 }
 
@@ -221,19 +223,20 @@ function attack(game,unit,left){
   }
 }
 
-// A third of them left, or half of them when the others all went down in a
+// Two in five of them left, or half of them when the others all went down in a
 // few seconds. Men on either side will only stand so much of that.
 export function hadEnough(unit,left,clock){
   unit.falls=(unit.falls??[]).filter(t=>clock-t<14)
   for(let i=left;i<(unit.left??left);i++) unit.falls.push(clock)
   unit.left=left
-  return unit.size>=3 && left>0 && left<=unit.size*(unit.falls.length>=unit.size*.4?.5:1/3)
+  return unit.size>=3 && left>0 && left<=unit.size*(unit.falls.length>=unit.size*.4?.5:.4)
 }
 
 function think(game,unit){
   const {clock}=game
   unit.thinkAt=clock+.3
   const left=unit.members.filter(standing)
+  if(left.length) fetch(game,unit,left)
   if(!left.length || unit.broken) return
   if(hadEnough(unit,left.length,clock) && !game.steadfast &&
       (left.length===1 || !left.some(officer))) return breakOff(game,unit,left)
@@ -361,14 +364,14 @@ export function fallBack(game,a,dt){
   }
   if(m.wayOut){
     a.duck=(a.duck||0)*Math.exp(-dt*12)
-    game.walk(a,m.wayOut,4.2,dt)
+    game.walk(a,m.wayOut,a.dragging?1.5:4.2,dt)
   }else{
     a.duck=(a.duck||0)+(1-(a.duck||0))*(1-Math.exp(-dt*6))
     a.yaw=bearing(a,p)
   }
   if(clock<(m.lookAt??0)) return
   m.lookAt=clock+.35
-  m.unseen=distance(a,p)<25 || inView(game,a)?0:(m.unseen||0)+1
+  m.unseen=distance(a,p)<25 || inView(game,a) || a.dragging && inView(game,a.dragging)?0:(m.unseen||0)+1
   if(m.unseen<3) return
   a.fled=a.hidden=true
   a.target=null

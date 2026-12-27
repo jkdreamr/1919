@@ -962,7 +962,7 @@ const surfaces = new Set(['step', 'wood', 'stone', 'ash', 'grass', 'water', 'scr
 
 const own = new Set(['click', 'breath', 'inhale', 'exhale', 'hurt', 'nearMiss', 'crack'])
 // Anything a player might want to turn towards.
-const landmarks = new Set(['runnerWhistle', 'namil', 'namilShort', 'namilCall', 'plunge', 'tockLow', 'tockHigh', 'drip', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
+const landmarks = new Set(['runnerWhistle', 'namil', 'namilShort', 'namilCall', 'plunge', 'tockLow', 'tockHigh', 'drip', 'oxbell', 'low', 'hum', 'humFar', 'crunch', 'snort', 'slap', 'gallop', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
   'splinter', 'collapse', 'rubble', 'call', 'step', 'wood', 'stone', 'ash', 'grass', 'water', 'scrape', 'knock', 'door', 'pottery', 'signal'])
 
 function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, where) {
@@ -1376,6 +1376,38 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       voice.tone(196 * pitch, 0.13, 0.3, 0.002, 151)
       voice.tone(402 * pitch, 0.07, 0.1, 0.002, 371)
       break
+    // An iron finger behind paper. The click says when, the rattle how long.
+    case 'dit':
+    case 'dah': {
+      const long=name==='dah'?.36:.09
+      voice.noise(2900,2.4,.03,.34,.001)
+      voice.tone(1320*pitch,.05,.16,.001,1240)
+      voice.tone(214,long,.085,.004,209)
+      voice.tone(643,long,.034,.004,640)
+      voice.noise(2100,2.2,.03,.17,.001,long)
+      break
+    }
+    case 'chop':
+      voice.noise(1700*pitch,1.1,.045,.3,.001)
+      voice.tone(236*pitch,.09,.24,.001,171)
+      voice.noise(5200,1.8,.05,.05,.002,.02)
+      break
+    case 'hiss':
+      voice.noise(4300*pitch,.7,1.25,.2,.02)
+      voice.noise(2100,.8,.7,.16,.03,.05)
+      voice.noise(620,.9,.4,.14,.02)
+      break
+    case 'pour':
+      voice.noise(830*pitch,1,.62,.17,.07)
+      voice.noise(1700*pitch,1.7,.5,.09,.09,.06)
+      for(let i=0;i<4;i++) voice.tone(range(380,620),.06,.045,.01,range(640,860),.08+i*.11)
+      break
+    case 'coin':
+      for(const [delay,loud] of [[0,1],[.13,.5],[.21,.3],[.26,.2]]){
+        voice.tone(4150*pitch,.22*loud,.05*loud,.001,4140,delay)
+        voice.tone(6630*pitch,.15*loud,.026*loud,.001,6620,delay)
+      }
+      break
     case 'brush':
       voice.noise(2350 * pitch, 1.4, 0.34, 0.1, 0.05)
       voice.noise(4600 * pitch, 2.2, 0.26, 0.05, 0.08, 0.03)
@@ -1446,6 +1478,46 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       voice.tone(1900,.36,.16,.002,380,.09)
       voice.echo(.5)
       break
+    case 'oxbell':
+      // A small brass bell on a large animal. It never rings the same twice.
+      for(const [at,k] of [[0,1],[range(.13,.2),range(.96,1.05)]]){
+        const f=640*k*pitch
+        voice.tone(f,.55,.2,.002,f*.995,at)
+        voice.tone(f*2.71,.3,.09,.001,f*2.7,at)
+        voice.noise(2600,2,.03,.13,.001,at)
+      }
+      voice.echo(.34)
+      break
+    case 'crunch':
+      // Roasted beans, and teeth made for grass.
+      for(let i=0;i<5;i++) voice.noise(range(700,1500),1.4,.05,range(.16,.3),.002,i*range(.17,.21))
+      take(voice,'leaves',.2,.7,.04)
+      break
+    case 'snort':
+      voice.noise(340*pitch,.8,.42,.42,.03)
+      voice.noise(900*pitch,1.1,.3,.16,.05,.03)
+      break
+    case 'slap':
+      voice.noise(1900,.8,.035,.6,.001)
+      voice.noise(620,.9,.07,.34,.001)
+      voice.echo(.16)
+      break
+    case 'gallop':
+      for(const at of [0,.11,.24]) voice.noise(range(120,170),.9,.09,.5,.002,at),voice.noise(800,1,.03,.1,.001,at)
+      break
+    case 'hum':
+    case 'humFar': {
+      // Man-su's tune. Eight notes, and the sixth is wrong. She likes it wrong.
+      const far=name==='humFar',base=far?196:174
+      for(const [i,[step,at,long]] of [[0,0,.34],[4,.36,.34],[7,.72,.62],[4,1.4,.3],[7,1.72,.3],[8.4,2.04,.66],[4,2.76,.34],[0,3.12,.8]].entries()){
+        if(!far && at>1.6) break
+        const f=base*2**(step/12)
+        voice.tone(f,long,far?.16:.13,.05,f*(i===5?.985:1),at,mix.bank.flute)
+        voice.tone(f*2,long*.8,far?.05:.03,.06,f*2,at)
+      }
+      if(far) voice.echo(.8)
+      break
+    }
     case 'tockLow':
       // A stone on a thick lid.
       voice.noise(720,2.2,.05,.34,.001)

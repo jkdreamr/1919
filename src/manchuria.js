@@ -7,7 +7,7 @@ import {dawn} from './cartMorning.js'
 import {hide,layFarm,lure,tracks} from './whistle.js'
 import {cart,roster,supper,range,jars,farJars} from './winter.js'
 
-// Chapter IV: a winter and a spring with the people of the cold open, while
+// Chapter V: a winter and a spring with the people of the cold open, while
 // they are alive and funny. The scenes are in the files named after them.
 export const manchuria={
   version:'iv1',

@@ -47,7 +47,7 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     if(talking) return {special:true}
     if(pick.letter==='true') return grip('page2'),{special:true}
   }
-  if(event==='letter' && pick.letter==='soft' && facts.page1 && !talking) return visit(who('shop')),a?.id==='give' && tap(),{special:true}
+  if(event==='letter' && pick.letter==='soft' && facts.letter===2 && !talking) return visit(who('shop')),a?.id==='give' && tap(),{special:true}
   if(event==='checkpoint' && facts.check===1){
     if(pick.pouch && !facts.given){
       visit(who('sister'),1.1)
@@ -66,12 +66,18 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     if(a?.id==='type선' && !talking) tap()
     return {special:true}
   }
+  if(event==='press' && facts.print>9 && !pick.extra){
+    if(a?.id==='hang') grip('hang')
+    else plan.near=.7
+    return {special:true}
+  }
   if(event==='press' && facts.print>9 && pick.extra && !g.deeds.has('eunjiSheet')){
     Object.assign(plan,{go:{x:-22.8,d:78.4},near:.4,face:${JSON.stringify(bench)}})
     if(!talking && (ops.active || p.x>-23.4)) grip('extra')
     return {special:true}
   }
-  if(event==='hush' && !pick.hide) return Object.assign(plan,{go:null}),{special:!ops.said('cats')}
+  // He stays where he is, with the lamp burning.
+  if(event==='hush' && !pick.hide && !facts.gone) return Object.assign(plan,{go:null}),{special:true}
   if(event==='home'){
     plan.crouch=pick.low && (g.suspicion>.05 || g.people.some(a=>a.calm && away(a)<17))
     plan.run=!pick.low

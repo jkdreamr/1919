@@ -114,6 +114,11 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
       if(me.scuff && !g.log.scuffed && g.age<9) plan.go=at(-27.4,84)
       // Nobody looks round while an officer is asking questions.
       if(!now.heardOut || now.did.includes('clerkGoes')) quietly()
+      else if(!wild){
+        Object.assign(plan,{crouch:true,run:false})
+        // Let them get to him first.
+        if(clock-now.heardOut<7 && g.unit('patrol').some(o=>o.calm && gap(o,p)<14 && o.d>97)) plan.go=null
+      }
     }
   }
   if(id==='dig' && now.step==='work'){

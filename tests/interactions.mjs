@@ -64,7 +64,7 @@ for(const side of [0,1]){
   mate.headOffset.y=.85
   game.trigger()
   assert.equal(game.shots,1)
-  assert.equal(enemy.hp,0)
+  assert.ok(!enemy.hp || enemy.downed)
 }
 
 // A narrow miss must clear the player. Timber can stop the same round
