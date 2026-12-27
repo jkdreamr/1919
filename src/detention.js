@@ -353,7 +353,7 @@ const type=point(-2.62,4.35)
 function typesetting(ops){
   const {facts,game}=ops,done=facts.strokes??0
   if(done>1 || !facts.served.includes('cell1') || game.queue.length>1) return
-  if(!ops.offer('stroke'+done,type,done?'Lean the second stroke on it':'Lay the first stroke for him',{time:1.1,height:.4,reach:1.9,front:.2,hands:'lay',cost:-.6})) return
+  if(!ops.offer('stroke'+done,type,done?'Lean the second stroke on it':'Lay the first stroke for him',{time:1.1,height:.4,reach:1.9,front:.2,hands:'lay',cost:-.6,kneel:.04})) return
   facts.strokes=done+1
   game.emit('chalk',type)
   ops.talk(done?[
@@ -718,7 +718,7 @@ const bowls={
     ops.dry=scrubbing?0:(ops.dry??0)+dt
     if(scrubbing && Math.floor(ops.held/.62)!==Math.floor((ops.held-dt)/.62)) game.emit('slosh',tub)
     if(facts.topic<suds.length || game.queue.length && !ops.facts.cue?.smoke){
-      if(ops.offer('wash',tub,scrubbing?'Keep washing':'Wash a bowl',{time:7,height:.4,hands:'wash'})){
+      if(ops.offer('wash',tub,scrubbing?'Keep washing':'Wash a bowl',{time:7,height:.4,hands:'wash',kneel:.42})){
         game.emit('ceramic',tub)
         facts.washed++
         ops.spent=false

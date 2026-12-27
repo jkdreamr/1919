@@ -44,7 +44,68 @@ const flat=(w,h,color,where)=>{
   return mesh
 }
 
+// 태극기. marks says which sign stands in each corner, pole side first, and a
+// dash where nothing has been painted yet. Whole and broken lines from outside in.
+const lines={0:[1,1,1],1:[0,0,0],2:[0,1,0],3:[1,0,1]}
+const flagMap=(marks,dirt)=>page(384,256,(ctx,w,h)=>{
+  ctx.fillStyle='#ece4d0'
+  ctx.fillRect(0,0,w,h)
+  for(let i=0;i<260;i++){
+    ctx.fillStyle=i%2?'#cbbf9f22':'#ffffff2c'
+    ctx.fillRect(i*97%w,i*53%h,i%3?1:26,i%3?22:1)
+  }
+  const r=h/4,tilt=Math.atan2(2,3),x=w/2,y=h/2
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.rotate(tilt)
+  ctx.fillStyle='#2b4a78'
+  ctx.beginPath();ctx.arc(0,0,r,0,2*PI);ctx.fill()
+  ctx.fillStyle='#a8342b'
+  ctx.beginPath();ctx.arc(0,0,r,PI,2*PI);ctx.arc(r/2,0,r/2,0,PI,true);ctx.arc(-r/2,0,r/2,0,PI);ctx.fill()
+  ctx.beginPath();ctx.arc(-r/2,0,r/2,0,2*PI);ctx.fill()
+  ctx.fillStyle='#2b4a78'
+  ctx.beginPath();ctx.arc(r/2,0,r/2,0,2*PI);ctx.fill()
+  ctx.restore()
+  ctx.fillStyle=ink
+  for(const [i,mark] of [...marks].entries()) if(lines[mark]){
+    const sx=i%2?1:-1,sy=i>1?1:-1
+    ctx.save()
+    ctx.translate(x+sx*r*1.62*1.5*.83,y+sy*r*1.62*.83)
+    ctx.rotate(sx*sy*-1*(PI/2-tilt))
+    for(const [j,whole] of lines[mark].entries()){
+      const v=(j-1)*r*.27-r*.085,l=r*.98
+      if(whole) ctx.fillRect(-l/2,v,l,r*.17)
+      else for(const k of [-1,1]) ctx.fillRect(k<0?-l/2:l*.045,v,l*.455,r*.17)
+    }
+    ctx.restore()
+  }
+  if(dirt) for(let i=0;i<9;i++){
+    ctx.fillStyle='#5b452d30'
+    ctx.beginPath();ctx.ellipse(i*131%w,i*89%h,34+i*5,15+i*3,i,0,2*PI);ctx.fill()
+  }
+})
+
 Object.assign(builders,{
+  taegukgi(s,{marks='0231',crumpled=0,w=.79}){
+    const lift=crumpled?(u,v)=>.012+.045*Math.max(0,sin(u*7+crumpled*2)*cos(v*5+crumpled))+.02*sin(v*11+u*6)**2:(u,v)=>.004+.004*sin(u*9)*sin(v*5)
+    const cloth=leaf(flagMap(marks,!!crumpled),w,w*2/3,lift,20)
+    if(crumpled) s.rod([-w/2,.02,-.5],[-w/2+.04,.02,.66],.012,0x916542,.002,5)
+    return {extra:[cloth]}
+  },
+  // 패랭이. A bamboo hat, wherever it stopped rolling.
+  gat(s){
+    s.turned([[.19,.004],[.185,.012],[.1,.022],[.088,.03],[.082,.09],[.055,.118],[0,.124]],(x,y)=>sin(y*420)>.2?0xb99a63:0x9c7d4a,26)
+    return {}
+  },
+  // A door somebody has pulled open from inside. The room behind it is dark.
+  doorway(s){
+    s.box(1.02,1.66,.02,0x120d0a,0,.83,0)
+    for(const k of [-1,1]) s.box(.07,1.74,.09,dark,k*.545,.85,.03)
+    s.box(1.16,.08,.1,dark,0,1.72,.03)
+    s.box(.045,1.62,.5,pale,.6,.83,.28,0,-.32)
+    for(const y of [.45,.85,1.25]) s.box(.056,.03,.46,dark,.605,y,.28,0,-.32)
+    return {}
+  },
   stake(s,{number=0}){
     s.box(.062,.86,.062,(x,y,z)=>y>.4?0xd9c08d:sin(x*90+y*7)>.5?0xa67f51:0xb78f5e,0,.33,0)
     s.rod([0,-.1,0],[0,-.28,0],.03,pale,.004,4)
@@ -156,9 +217,9 @@ Object.assign(builders,{
     return {}
   },
   // 짚신, side by side with the toes out.
-  sandals(s,{small}){
+  sandals(s,{small,single}){
     const k=small?.72:1
-    for(const x of [-.062,.062]){
+    for(const x of single?[0]:[-.062,.062]){
       s.ball(.042*k,.012*k,.12*k,(a,b,c)=>sin(c*420)>0?straw:0xa98a52,at(x*k,.012*k,0))
       s.rope([[x*k-.038*k,.02*k,.02*k],[x*k,.052*k,.07*k],[x*k+.038*k,.02*k,.02*k]],.0055*k,0xb08c55)
       s.rope([[x*k-.036*k,.02*k,-.06*k],[x*k,.05*k,-.1*k],[x*k+.036*k,.02*k,-.06*k]],.0055*k,0xb08c55)

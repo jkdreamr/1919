@@ -460,7 +460,10 @@ const burial={
     // The chalk touches the board and stays there.
     ops.aim(board,'','Write their names','')
     if(ops.offer('names',board,'Write their names',{time:4.5,height:.5,reach:2.4,front:.2,hands:'write',kneel:.5})) return true
-    if(ops.active && ops.holding==='names' && ops.held>=.9 && ops.held-dt<.9) game.emit('chalk',board)
+    if(ops.active && ops.holding==='names' && ops.held>=.9 && ops.held-dt<.9){
+      facts.touched=1
+      game.emit('chalk',board)
+    }
     return ops.elapsed('names',dt)>26
   },
   leave(ops){

@@ -322,7 +322,8 @@ export const chapters=[
       live('Put your feet where Nam-il puts his','cross'),
       live('Get closer to the far bank','lamp'),
       live('Get Dol-i out of the water','fallen'),
-      live('Get Dol-i to the bank','bank'),
+      live('Find a way Nam-il doesn’t know','sounding'),
+      live('See to Dol-i’s feet','bank'),
       live('Go with the cart','parting')
     ]
   }
@@ -364,6 +365,8 @@ export const deeds={
   answered:'He said “here” when the police called his name over the ruins',
   doorGiven:'The old man’s door went under the ice, and Dol-i didn’t',
   dolHauled:'Dol-i came out of the river on the end of Father’s knot, and the old man kept his door',
+  lastStone:'Sun-deok’s prettiest stone is in his pocket',
+  stonesOwed:'He owes Sun-deok eight pretty stones',
   socksGiven:'Nam-il put his new socks on a boy with wet feet',
   billsDown:'Ok-bun’s handbills came down before the column could ask who printed them',
   heldFire:'Nobody fired at the narrows',
