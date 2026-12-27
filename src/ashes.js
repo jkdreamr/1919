@@ -1,7 +1,7 @@
 import {distance,point} from './field.js'
 import {canSee} from './attention.js'
 import {raise} from './sentries.js'
-import {play} from './cues.js'
+import {cueOf,play} from './cues.js'
 import {setPage} from './book.js'
 import {basin,bed,board,notices,counter,desk,doorway,grave,knot,lesson,pouch,signs,step,table,tally} from './ashesPlaces.js'
 
@@ -111,6 +111,14 @@ const shop={
         Mi('…갚으러 온대?','…Is he coming in to pay?'),J('…두 되 산댔어요.','…He said he’d buy two.'),
         Mi('나도 적자. 판 사람 이름도 있어야지.','I’ll sign as well. A sale needs the seller’s name, too.')]:
       [Mi('이거 봐라. 나 이제 외상 장부 쓴다.','Look at this. I can write down who owes me now.')]
+    const spoon=()=>{
+      if(!quiet(ops)) return false
+      ops.aim(counter.bowl,'Soup','Ask about home','She talks while you eat')
+      if(ops.elapsed('hungry'+cueOf(ops,'shop'),dt)>14) return
+      if(!ops.offer('spoon',counter.bowl,'Eat a spoonful',{height:1.05,front:.2,time:.55,hands:'ladle'})) return false
+      ops.spent=true
+      game.emit('ceramic',counter.bowl)
+    }
     return play(ops,'shop',dt,[
       [Mi('거기 서. 한 바퀴 돌아 봐.','Stop there. Turn around for me.'),J('…왜요?','…Why?'),
         Mi('그림자 있나 보게.','I’m looking for your shadow. Ghosts don’t have one.'),
@@ -124,10 +132,13 @@ const shop={
         game.emit('ceramic',counter.bowl)
         ops.aim(null,'','Ask Mi-ja about home','')
       },
+      // She only talks while he eats. Every spoonful gets him one more answer.
+      spoon,
       [J('아버지는요?','Where’s my father?'),
-        Mi('끌려가셨어. 걸어서 가시더라. 당신 발로.','They took him. He was walking. On his own feet.'),
-        J('어머니는요. 은지는요.','And Mother? And Eun-ji?'),Mi('…국 식는다.','…Your soup’s getting cold.')],
-      1.6,
+        Mi('끌려가셨어. 걸어서 가시더라. 당신 발로.','They took him. He was walking. On his own feet.')],
+      spoon,
+      [J('어머니는요. 은지는요.','And Mother? And Eun-ji?'),Mi('…국 식는다.','…Your soup’s getting cold.')],
+      spoon,
       [J('…싱겁네요.','…It needs salt.'),
         Mi('소금은 임자 있어. 민재 어머니가 장날부터 찾아. 한 되만 달라고.','The salt’s spoken for. Min-jae’s mother has been asking for a measure since market day.'),
         Mi('오다가 만났니?','Did you see her on your way in?'),J('…뒷길로 왔어요.','…I came the back way.')],
@@ -159,6 +170,11 @@ const shop={
         if(time-dt<.2 || Math.floor(time/.8)!==Math.floor((time-dt)/.8)) game.emit('brush',counter.ledger)
         return facts.mine>2
       },
+      ()=>{
+        if(!quiet(ops)) return false
+        ops.aim(counter.ledger,'Ledger','See how she signs','')
+        if(!ops.offer('signed',counter.ledger,'Read it',{height:1.05,front:.2})) return ops.elapsed('signed',dt)>14
+      },
       [J('‘미자’. …안 잊으셨네요.','“Mi-ja.” …You haven’t forgotten.'),
         Mi('분필값 대신 받았다. 한 번 쓰니까 손이 안 잊더라.','It’s what I took for the chalk. I wrote it once, and now my hand won’t forget.'),
         Mi('그럼 이것도 읽어 봐. 순사 책 맨 위에 있던 글자야. 모양만 베꼈어.','Read me this one, then. It was at the top of the policeman’s book. I only copied the shape.')],
@@ -177,7 +193,25 @@ const shop={
         Mi('그러고는 우리 가게 뒤에서 토하더라.','Then he was sick behind my shop.'),
         Mi('저녁마다 다시 온다. 해 지기 전에 떠나.','They come back every evening. Be gone before dark.'),
         J('어디로요.','Gone where?'),
-        Mi('강 건네주는 놈이 있어. 휘파람을 불어. 짧게 두 번, 길게 한 번.','There’s a fellow up north who takes people over the river. He whistles. Two short, one long.'),
+        Mi('강 건네주는 놈이 있어. 휘파람을 불어. 짧게 두 번, 길게 한 번.','There’s a fellow up north who takes people over the river. He whistles. Two short, one long.')],
+      // The signal that gets him over the river. She makes him prove he has it.
+      ()=>{
+        if(!quiet(ops) && !ops.active) return false
+        ops.aim(mi,'Two short, one long','Learn the whistle','')
+        if(!facts.pips){
+          if(ops.offer('pips',mi,'Whistle twice, short',{height:1.3,front:.2,reach:3})){
+            facts.pips=1
+            game.emit('namilShort',p)
+          }
+        }else if(ops.offer('long',mi,'Once more, and hold it',{height:1.3,front:.2,reach:3,time:.8,hands:'none'})){
+          facts.pips=2
+          game.emit('namilCall',p)
+          return
+        }
+        return ops.elapsed('tune',dt)>18
+      },
+      facts.pips===2?1.1:.1,
+      [...facts.pips===2?[Mi('됐다. 밖에서는 불지 마.','That’ll do. Not outside, though.')]:[],
         ...had(ops,...letters)?[J('…그 편지요?','…The one who wrote you that letter?'),Mi('그냥 아는 애.','Just a boy I know.')]:[],
         Mi('가거든 이거나 갖다줘.','If you go, take him these.')],
       ()=>{
