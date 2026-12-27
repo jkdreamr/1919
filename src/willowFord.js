@@ -3,6 +3,7 @@ import {bearing,clamp,distance,point} from './field.js'
 import {crawlSpace,places,river} from './settlement.js'
 import {look,raise,settle} from './sentries.js'
 import {Lesson} from './lesson.js'
+import {hold as takePost,tags as riflemen} from './riflemen.js'
 import {falls,goDown} from './wounded.js'
 import {carry,deed,has,idle,light,names,only,rest,say,settleAs,unload,walk,went,whereabouts,within} from './willowCast.js'
 
@@ -11,6 +12,8 @@ import {carry,deed,has,idle,light,names,only,rest,say,settleAs,unload,walk,went,
 const {J,S,N,K,M,O,R,B,W,Y,A,P,Q,U,C,H,V,G,X}=say
 const {ford:shallows,north,bank}=places
 const hill=point(0,175)
+// Where whoever held the near bank comes ashore.
+const landed={namil:4.4,deokjae:2.6,mansu:5.8,scout:7,okbun:-6,rifle0:-8.6,rifle1:9.4,rifle2:-10}
 
 // --- Getting them over -------------------------------------------------------
 // Where each family lies while it waits: right behind the bank.
@@ -38,6 +41,10 @@ function post(ops){
     if(mates[name]) Object.assign(a,{mortal:true,vital:null})
     ops.stay(a,x,d,Math.PI)
   }
+  for(const name of riflemen){
+    const a=ops.who(name)
+    if(a?.hp && !a.guardPoint) takePost(a,a.x,a.d)
+  }
 }
 const ford={
   enter(ops){
@@ -53,7 +60,7 @@ const ford={
       const [x,d]=wait[i]
       ops.send(a,[[1.2*Math.sign(x),131],[x*.35,135.8],[x,d]],id==='yuns'?1.9:2.5)
     })
-    walk(ops,'okbun',[[1,131],[-2.6,141.6]],3.2)
+    walk(ops,'okbun',[[1,131],[-1.8,136],[-3.9,141.4]],3.2)
     for(const name of ['mentor','deokjae']) if(ops.who(name)) ops.release(ops.who(name))
   },
   resume(ops){
@@ -93,6 +100,13 @@ const ford={
       a.brave=!!ops.tension
       if(ops.tension && !a.path) a.duckUntil=game.clock+.4
     }
+    // Ok-bun has the near end of the rope. She holds it down there, not up here.
+    const holder=ops.who('okbun')
+    if(holder?.hp && !facts.broken && !holder.path && holder.d>140 && holder.d<144){
+      holder.still??={x:-3.9,d:141.4,yaw:Math.PI-.3}
+      holder.pose='cling'
+      if(ops.tension) holder.duckUntil=game.clock+.4
+    }
     const waiting=order.filter(id=>over[id]==='waiting'),going=order.find(id=>over[id]==='going')
     const done=order.filter(id=>over[id]==='over').length
     if(!going && waiting.length){
@@ -128,9 +142,9 @@ const ford={
     if(!facts.broken){
       facts.broken=1
       for(const unit of ['road','fields','mill','last']) ops.breakOff(unit,point(unit==='fields'?46:unit==='mill'?-46:0,unit==='road'||unit==='last'?58:104))
-      for(const name of ['namil','deokjae','mansu','scout','okbun']) if(ops.who(name)?.hp && !ops.who(name).downed && ops.who(name).d<150){
+      for(const [name,x] of Object.entries(landed)) if(ops.who(name)?.hp && !ops.who(name).downed && ops.who(name).d<150){
         ops.release(ops.who(name))
-        walk(ops,name,[[0,141],[0,159],[{namil:4.4,deokjae:2.6,mansu:5.8,scout:7,okbun:-6}[name],167]],3,{errand:true})
+        walk(ops,name,[[0,141],[0,159],[x,167]],3,{errand:true,pose:null})
       }
       ops.save()
     }
@@ -195,6 +209,7 @@ function down(ops,going,dt){
 }
 // Who didn't get off the bank. The book has to know.
 function toll(ops){
+  if(riflemen.some(name=>ops.who(name) && !ops.who(name).hp)) ops.game.deeds.add('riflemenFell')
   for(const [key,{deed}] of Object.entries(mates)){
     const a=ops.who(key)
     if(deed && a && !a.hp && !a.hidden) ops.game.deeds.add(deed)
@@ -205,6 +220,7 @@ function mourning(ops){
   const {facts}=ops,lines=[]
   if(deed(ops,'deokJaeFell') && !facts.askedBrother && (facts.askedBrother=1)) lines.push(R('덕재는.','Where’s Deok-jae?'),J('…','…'),R('…신발도 안 신은 애가.','…And him with no shoes on.'))
   if(deed(ops,'manSuFell') && !facts.askedHusband && (facts.askedHusband=1)) lines.push(R('그 양반, 수레 옆에 있지?','He’s with his cart, isn’t he?'),J('…네.','…Yes.'))
+  if(deed(ops,'riflemenFell') && !facts.askedBank && (facts.askedBank=1)) lines.push(O('강둑 지키던 애들, 다 안 건너왔어요.','The boys on the bank. They didn’t all come over.'),S('…안다. 적어 뒀다.','…I know. They’re written down.'))
   return lines
 }
 function crew(ops){
@@ -391,7 +407,7 @@ function column(ops,unit,n,from,way,officer){
   const wanted=Array.from({length:count},(_,i)=>point(from[0]+(i%3-1)*1.5,from[1]-Math.floor(i/3)*1.8))
   const men=ops.section(unit,arrive(ops.game,wanted,{min:38}).map(({x,d})=>[x,d,0]),{officer:officer?0:undefined})
   for(const [i,a] of men.entries()){
-    ops.send(a,way.map(([x,d])=>[x+(i%3-1)*1.7,d-Math.floor(i/3)*1.5]),3.5,{errand:true})
+    ops.send(a,way.map(([x,d])=>[x+(i%3-1)*1.7,d-Math.floor(i/3)*1.5]),3.5,{errand:'wary'})
     a.cooldown=2.4+i*.3
     // Keep them near the ford. This is about the river, not about the hills.
     a.rally=point(way.at(-1)[0],way.at(-1)[1])
@@ -405,20 +421,20 @@ function waves(ops,dt){
   const sent=facts.columns??={}
   const due=(id,ready)=>!sent[id] && ready && (sent[id]=1)
   if(due('road',turns>0 && since>8 || since>30)){
-    column(ops,'road',6,[0,84],[[0,99],[.4,112]])
+    column(ops,'road',8,[0,84],[[0,99],[.4,112]])
     ops.talk([S('길 쪽이다!','On the road!')],true)
   }
   const left=unit=>ops.standing(unit).length
   if(due('fields',turns>1 && (ops.elapsed('t2',dt)>4))){
-    column(ops,'fields',5,[36,104],[[24,110],[15,119]])
+    column(ops,'fields',7,[36,104],[[24,110],[15,119]])
     ops.talk([has(ops,'namil')?N('동쪽 밭! 돌아온다!','East field! They’re coming round!'):S('동쪽 밭이다!','The east field!')],true)
   }
   if(due('mill',turns>2 && (ops.elapsed('t3',dt)>2))){
-    column(ops,'mill',5,[-34,104],[[-22,112],[-14.5,118]])
+    column(ops,'mill',7,[-34,104],[[-22,112],[-14.5,118]])
     ops.talk([has(ops,'mansu')?M('방앗간 쪽! 내 수레 또 맞네!','By the mill! There goes my cart again!'):S('방앗간 쪽!','By the mill!')],true)
   }
   if(due('last',turns>3 && ops.elapsed('t4',dt)>3)){
-    column(ops,'last',6,[1,82],[[-1,97],[0,110]],true)
+    column(ops,'last',9,[1,82],[[-1,97],[0,110]],true)
     ops.talk([S('돌아보지 마라! 건너!','Don’t look round! Cross!')],true)
   }
   // A section that has lost most of its men doesn't come on again.
@@ -442,12 +458,14 @@ const roll=ops=>['bonggu','geumsun','buni','teacher','makdong','makmother','gran
 // once somebody has stopped shooting at them.
 const water=point(1,150)
 const camp={
-  teacher:{at:[2.4,168.5],seated:true,face:'player'},geumsun:{at:[1.95,167.7],pose:'tend',face:'teacher'},bonggu:{at:[3.5,168.8],holding:'roster',face:'teacher'},
+  teacher:{at:[2.4,168.5],seated:true,face:'player'},geumsun:{at:[1.95,167.7],pose:'tend',face:'teacher'},bonggu:{at:[3.5,168.8],holding:'slate',face:'teacher'},
   buni:{at:[1.2,169.4],pose:'shiver',face:places.camp},
   makmother:{at:[-5.4,167.1],pose:'pat',face:'makdong'},makdong:{at:[-4.8,166.5],holding:'jacket',face:water},granny:{at:[-6.3,168.2],seated:true,face:'makdong'},
   bokrye:{at:[4.7,165.2],pose:'wring',face:water},miller:{at:[5.9,166.6],seated:true,face:'bokrye'},millgirl:{at:[-1.2,170.1],pose:'warm',face:places.camp},
   okbun:{at:[-2.9,169.6],pose:'warm',face:places.camp},bereaved:{at:[.5,165.9],pose:'shiver',face:water},
-  namil:{at:[6.8,162.2],holding:'rope',face:water},deokjae:{at:[8.1,165],seated:true,face:'mansu'},mansu:{at:[8.9,164.1],seated:true,face:'deokjae'},scout:{at:[-7.9,164.6],face:water}
+  namil:{at:[6.8,162.2],holding:'rope',face:water},deokjae:{at:[8.1,165],seated:true,face:'mansu'},mansu:{at:[8.9,164.1],seated:true,face:'deokjae'},scout:{at:[-7.9,164.6],face:water},
+  // Somebody goes on watching the river.
+  rifle0:{at:[-9.6,162.4],face:water},rifle1:{at:[10.6,161.8],face:water},rifle2:{at:[-11.4,164],face:water}
 }
 const numbers=[['하나','One'],['둘','Two'],['셋','Three'],['넷','Four'],['다섯','Five'],['여섯','Six'],['일곱','Seven'],['여덟','Eight'],['아홉','Nine'],['열','Ten'],
   ['열하나','Eleven'],['열둘','Twelve'],['열셋','Thirteen'],['열넷','Fourteen'],['열다섯','Fifteen'],['열여섯','Sixteen'],['열일곱','Seventeen'],['열여덟','Eighteen'],['열아홉','Nineteen']]
@@ -472,7 +490,7 @@ const count={
     gone(ops)
     for(const id of Object.keys(parties)) for(const a of members(ops,id)) a.brave=false
     for(const a of ops.people) if(a.side<0 && a.hp) Object.assign(a,{hidden:true,fled:true,side:0,post:true,path:null})
-    for(const name of [...roll(ops),'namil','deokjae','mansu','scout']) ashore(ops,name)
+    for(const name of [...roll(ops),'namil','deokjae','mansu','scout',...riflemen]) ashore(ops,name)
     ops.prop('bundle','sack',camp.granny.at[0],camp.granny.at[1],{y:.02})
     light(ops,'camp')
     const him=ops.who('mentor')
@@ -603,7 +621,7 @@ const back={
     })
     // He got as far as the hatch before the roof came down on it.
     Object.assign(ops.who('mentor'),{hidden:false,path:null,staged:true,x:mouth.x,d:46.6,yaw:Math.PI,still:null,duck:.9})
-    Object.assign(ops.who('child'),{hidden:false,still:{x:hiding.x,d:hiding.d,yaw:2.4,seated:true},x:hiding.x,d:hiding.d})
+    hide(ops)
     ops.talk([...only(ops,'namil',N('야! 너까지 가면 줄은 누가 잡아!','Hey! And who’s going to hold the rope?'),J('형이요.','You are.'))])
     Object.assign(ops.facts,{taps:0,heard:0,hush:0})
   },
@@ -611,6 +629,7 @@ const back={
     ops.stealth=true
     ops.game.held=null
     hold(ops)
+    hide(ops)
   },
   update(ops,dt){
     const {facts,p,game}=ops,gap=distance(p,store)
@@ -666,6 +685,12 @@ function hold(ops){
 }
 // Where she has got to, away from the heat.
 const hiding=point(-12.6,52.7)
+// Her mother told her to stay there. She doesn't run from a shot in the street,
+// and least of all into the beam that shuts her in.
+function hide(ops){
+  const {x,d}=hiding
+  Object.assign(ops.who('child'),{hidden:false,brave:true,path:null,dest:null,waypoint:null,still:{x,d,yaw:2.4,seated:true},x,d})
+}
 const roof={
   enter(ops){
     ops.set('hatchBeam','whole')
@@ -677,6 +702,7 @@ const roof={
     ops.set('hatchBeam','whole')
     ops.set(ops.facts.has?'crawlEast':'crawlWest','whole')
     hold(ops)
+    if(!ops.facts.has) hide(ops)
     ops.game.unseenBy=()=>crawlSpace(ops.p)
   },
   update(ops,dt){
@@ -724,6 +750,7 @@ const roof={
       if(ops.game.queue.length>1) return false
       if(ops.offer('take',girl,'Hold out your hand',{time:1,reach:2.6,front:-.1,height:.6,hands:'assist'})){
         facts.has=1
+        girl.brave=false
         ops.talk([J('엄마한텐 내가 말할게. 데리고 간다고.','I’ll tell her myself. That I took you.')])
         carry(ops,'child')
         game.kind='short'
@@ -794,7 +821,7 @@ const inward=[
   [[-11,59,18],[-14,62,5]],
   [[-4.6,55.4],[-4.4,58.4,18],[-3.4,62,6]]
 ]
-const friends=['namil','deokjae','mansu','scout']
+const friends=['namil','deokjae','mansu','scout',...riflemen]
 const school=point(17.6,70.4),corner=point(17.7,84.6)
 const after=[C('아저씨. 스물 다음은 뭐예요?','Mister. What comes after twenty?'),J('…스물하나.','…Twenty-one.')]
 const run={
@@ -828,7 +855,7 @@ const run={
     // The others come back over to the near side, as far as the bank.
     if((p.d>100 || loud) && !facts.called){
       facts.called=1
-      for(const [name,x] of [['namil',4.6],['deokjae',8],['mansu',-4.6],['scout',-8]]) if(ops.who(name)?.hp){
+      for(const [name,x] of [['namil',4.6],['deokjae',8],['mansu',-4.6],['scout',-8],['rifle0',-12.4],['rifle1',12.4],['rifle2',.8]]) if(ops.who(name)?.hp){
         const a=ops.who(name)
         a.still=null
         ops.send(a,[[0,159],[0,142],[x,134.4]],4.4,{errand:true})
@@ -863,7 +890,7 @@ const run={
       facts.seen=1
       const chase=arrive(game,[point(-1.6,98),point(.4,97),point(2.2,98.6),point(-3.4,99.4),point(4,97.6)],{min:24}).slice(0,game.difficulty==='story'?3:5)
       const men=ops.section('chase',chase.map(({x,d})=>[x,d,0]))
-      for(const [i,a] of men.entries()) ops.send(a,[[-3+i*1.6,110],[-2.6+i*1.3,122]],4,{errand:true}),a.cooldown=1.6+i*.5
+      for(const [i,a] of men.entries()) ops.send(a,[[-3+i*1.6,110],[-2.6+i*1.3,122]],4,{errand:'wary'}),a.cooldown=1.6+i*.5
       for(const a of ops.enemies) if(a.calm && a.d>80) raise(ops,a,'call',p)
       game.emit('signal',men[0])
       ops.talk([X('川だ！川へ行ったぞ！','The river! They’re at the river!')],true)
@@ -916,7 +943,7 @@ const seat=point(-1.15,190.2),hers=point(-2.45,189.1)
 // Nobody does the same thing at a fire.
 const doing={
   bonggu:{pose:'warm'},geumsun:{holding:'bowl',seated:true},buni:{pose:'warm'},makdong:{pose:'sleep'},bokrye:{pose:'stir'},
-  millgirl:{holding:'bowl',seated:true},miller:{pose:'warm'},namil:{holding:'rope',seated:true},okbun:{holding:'packet',seated:true}
+  millgirl:{holding:'bowl',seated:true},miller:{pose:'warm'},namil:{holding:'rope',seated:true},okbun:{holding:'jacket',seated:true}
 }
 const hearth={
   enter(ops){

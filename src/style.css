@@ -389,6 +389,8 @@ select:hover{border-color:var(--gold)}
   color:#ffe3a5;background:rgb(28 19 12 / .78);padding:.36em .65em;
   border-bottom:1px solid #d9ae65;font-size:clamp(13px,1.7vh,18px)
 }
+#roads .left{transform:translate(0,-50%)}
+#roads .right{transform:translate(-100%,-50%)}
 #roads .left:before{content:'‹  '}
 #roads .right:after{content:'  ›'}
 #roads span:not(.left,.right):before{content:'◇  '}

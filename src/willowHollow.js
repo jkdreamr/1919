@@ -245,7 +245,8 @@ const dishes={
 
 // Under the grain store. The one thing that will give them away is a child.
 const entry=places.crawl
-const seats={bokrye:[-9.2,52.4],makdong:[-10.4,52.6],makmother:[-9.1,50.2],granny:[-10.6,51.2]}
+// Where each of them sits under the floor, and which way they look.
+const seats={bokrye:[-9.2,52.4,2.6],makdong:[-10.4,52.6,2.95],makmother:[-9.1,50.2,-2.5],granny:[-10.6,51.2,3.5]}
 const boots={
   enter(ops){
     const {facts}=ops,quick=facts.loud
@@ -283,7 +284,7 @@ const boots={
         if(facts.back) unload(ops,...seats.granny)
         for(const [name,at] of Object.entries(seats)){
           ops.leave(name)
-          Object.assign(ops.who(name),{still:{x:at[0],d:at[1],yaw:2.2,seated:true},path:null,speed:3.4})
+          Object.assign(ops.who(name),{still:{x:at[0],d:at[1],yaw:at[2],seated:true},path:null,speed:3.4})
         }
         ops.talk([B('누가 있어요.','There’s somebody in here.'),J('…괜찮아. 우리도 숨으러 왔어.','…It’s all right. We’re hiding too.')])
         ops.save()
@@ -703,8 +704,8 @@ function parkFamilies(ops){
 // Behind the school. What each of them brought out is what they had in their
 // hands, and they still have it when they get to the river.
 const yard={
-  teacher:{at:[9.2,70.2],holding:'roster',face:'player'},geumsun:{at:[10.1,69.3],pose:'shiver',face:'teacher'},
-  bonggu:{at:[8.1,69.5],face:'teacher'},buni:{at:[8.5,68.3],pose:'shiver',face:'teacher'},okbun:{at:[11.2,70.1],holding:'packet',face:point(9.4,69.4)},
+  teacher:{at:[9.2,70.2],holding:'slate',face:'player'},geumsun:{at:[10.1,69.3],pose:'shiver',face:'teacher'},
+  bonggu:{at:[8.1,69.5],face:'teacher'},buni:{at:[8.5,68.3],pose:'shiver',face:'teacher'},okbun:{at:[11.2,70.1],holding:'basket',face:point(9.4,69.4)},
   bokrye:{at:[4.2,70.2],pose:'carry',face:point(8.4,69.2)},makmother:{at:[6,69.7],pose:'pat',face:'makdong'},makdong:{at:[5.4,69],holding:'bowl',face:point(9,70)},
   granny:{at:[6.9,68],seated:true,face:'makmother'},child:{at:[3.5,69.1],face:'player'}
 }

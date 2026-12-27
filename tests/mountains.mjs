@@ -6,6 +6,7 @@ import {distance,random} from '../src/field.js'
 import {MountainStage} from '../src/mountainStage.js'
 import {bounds,deck,groundHeight,mountainHeight,streamX,waterHeight} from '../src/relief.js'
 import {Mountains,phases} from '../src/withdrawal.js'
+import {nameOf} from '../src/squadNames.js'
 import {build} from '../src/world.js'
 
 Math.random=random(1920)
@@ -64,7 +65,7 @@ const make=(save,known=[])=>{
 const brush=new Proxy({},{get:(o,key)=>o[key]??(()=>({width:9,data:[],addColorStop(){}})),set:(o,key,value)=>(o[key]=value,true)})
 globalThis.document={createElement:()=>({getContext:()=>brush})}
 field.scenery.pine=new Group()
-const stage=new MountainStage({scene:new Scene(),field,tex:{},art:{glow:()=>new Sprite()},actors:new Map(),puff(){}})
+const stage=new MountainStage({scene:new Scene(),field,tex:{},art:{glow:()=>new Sprite(),overcast:{}},actors:new Map(),puff(){}})
 const people=g=>g.people.filter(a=>a.hp>0 && !a.hidden).map(a=>a.tag||a.unit||a.role).sort().join()
 for(const {id} of phases){
   const game=make({index:5,stage:0,fresh:true,mountain:true})
@@ -73,6 +74,7 @@ for(const {id} of phases){
   const save=JSON.parse(game.kept.at(-1)),again=make(save)
   assert.equal(again.phase.id,id)
   assert.equal(people(again),people(game),id)
+  assert.ok(again.people.every(a=>a.side<=0 || nameOf(again,a).en),id+': somebody without a name')
   assert.deepEqual(Object.values(again.things).map(t=>t.state),Object.values(game.things).map(t=>t.state),id)
   for(let i=0;i<60;i++) again.update(1/30,still)
   for(const thing of [null,...Object.values(again.things)]){

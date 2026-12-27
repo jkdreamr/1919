@@ -429,6 +429,8 @@ export class MountainStage{
     // Behind a black screen the light may change at once.
     if(game.dark>.97) this.art.dated=false
     climate.rain=climate.rain==null || game.dark>.97?game.rain:climate.rain+clamp(game.rain-climate.rain,-dt*.04,dt*.04)
+    // No stars through rain.
+    this.art.overcast.value=smoothstep(climate.rain,.02,.3)
     const drift=now.shoe
     this.shoe.visible=!!drift
     if(drift){

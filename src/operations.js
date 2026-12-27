@@ -1,5 +1,6 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {canSee,routePastPlayer} from './attention.js'
+import {meets} from './contacts.js'
 import {faced,followSpot} from './company.js'
 import {change,place,restoreThings,saveThings} from './objects.js'
 import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
@@ -7,6 +8,7 @@ import {sentry} from './sentries.js'
 import {inView} from './arrivals.js'
 import {takeFright} from './bystanders.js'
 import {Household} from './households.js'
+import {manners} from './manners.js'
 import {Lesson} from './lesson.js'
 import {OxCart} from './oxcart.js'
 
@@ -413,6 +415,11 @@ export class Operations {
   }
   // Soldiers on an errand keep going until somebody gives them a reason to stop.
   march(a,dt){
+    // A wary one gets off the road when it starts, and comes on by himself.
+    if(a.errand==='wary' && meets(this.game,a)){
+      Object.assign(a,{path:null,errand:null})
+      return false
+    }
     if(a.errand && a.target?.hp && distance(a,a.target)<(a.errand==='bold'?9:24)) return false
     return this.stride(a,dt)
   }
@@ -684,7 +691,7 @@ export class Operations {
     this.makeWay(input,dt)
     for(const a of this.people){
       if(a.side || !a.hp || a.hidden || a.post) continue
-      if(takeFright(game,a,dt)) continue
+      if(takeFright(game,a,dt) || manners(game,a,dt)) continue
       if(a.beside && this.cart) this.keepUp(a,dt)
       else if(a.path?.length) this.stride(a,dt)
       // Whoever leaves the scene is only gone once nobody can see him.

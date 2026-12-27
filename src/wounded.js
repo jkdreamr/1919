@@ -100,6 +100,7 @@ export function fetch(game,unit,left){
       .sort((a,b)=>distance(a,hurt)-distance(b,hurt))[0]
     if(!mate) continue
     Object.assign(mate,{hauls:hurt,haulUntil:clock+9,waypoint:null})
+    bark(game,mate,'aid')
     return
   }
 }

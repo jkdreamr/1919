@@ -3,6 +3,8 @@ import {SetArt,column,serif} from './setArt.js'
 import {builders,holds,page,paper,propMesh} from './props.js'
 import {clamp,point,random} from './field.js'
 import {climate} from './nature.js'
+import {groundMaterial} from './ground.js'
+import {spacing} from './districts.js'
 import {pitches,rise,town} from './marketTown.js'
 import {seatOf,stations} from './noodleKitchen.js'
 import {noodleStrokes} from './noodleStrokes.js'
@@ -262,8 +264,8 @@ export class NoodleArt extends SetArt {
   constructor(scene,tex,field,art){
     super(scene,tex,sets)
     Object.assign(this,{field,art,rows:new Map()})
-    this.floor=scene.children.find(m=>m.isMesh && m.geometry.parameters?.width===1200)
-    this.green(tex)
+    this.floor=art.floor
+    this.earth(art,tex)
     this.slope()
     const {pot}=stations
     // The water, what floats in it, and the foam that keeps the time.
@@ -298,33 +300,24 @@ export class NoodleArt extends SetArt {
     this.crown=new T.Object3D()
     this.bowls=new Map()
   }
-  // What lies on the ground in June fell off a cart or a hedge, and is not red.
-  green(tex){
-    const m=this.floor?.material,image=tex?.scatter?.image
-    if(!m) return
-    if(!image?.width) return tex?.scatter?.source && (this.waiting=()=>this.green(tex))
-    this.waiting=null
-    const canvas=document.createElement('canvas'),n=canvas.width=canvas.height=512
-    const c=canvas.getContext('2d',{willReadFrequently:true})
-    c.drawImage(image,0,0,n,n)
-    const pixels=c.getImageData(0,0,n,n),{data}=pixels
-    for(let i=0;i<data.length;i+=4){
-      const red=data[i]-data[i+2],l=.4*data[i]+.5*data[i+1]+.1*data[i+2]
-      data[i]=l*.86
-      data[i+1]=l*.92
-      data[i+2]=l*.6
-      // The brightest leaves are the ones that give the month away.
-      if(red>60) data[i+3]*=.35
+  // The map it stands on lies under snow. This town has dry loam and turf, and
+  // a second kind of ground with neither rain nor winter in it.
+  earth(art,tex){
+    const {floor}=this
+    if(!floor || !tex.ground_turf?.userData.relief) return
+    floor.material.dispose()
+    floor.material=groundMaterial({index:2,quality:art.quality,textures:tex,spacing,wetness:art.wetness,ripple:art.ripple,
+      evening:art.evening,screenReflections:art.screenReflections,cover:art.year.cover})
+    // Green right up to the wall, and hardly a blade where the town walks.
+    const {onBeforeCompile:compile,customProgramCacheKey:key}=floor.material
+    floor.material.onBeforeCompile=(shader,renderer)=>{
+      compile.call(floor.material,shader,renderer)
+      shader.fragmentShader=shader.fragmentShader.replace('float raw0=',`
+        float country=max(1.-smoothstep(-19.,-14.,metres.y),smoothstep(57.,64.,metres.y));
+        turf=clamp(turf*(.5+.6*country)+.34*country*verge,0.,1.2);
+        float raw0=`)
     }
-    c.putImageData(pixels,0,0)
-    this.litter=new T.CanvasTexture(canvas)
-    Object.assign(this.litter,{colorSpace:T.SRGBColorSpace,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,anisotropy:4})
-    const compile=m.onBeforeCompile
-    m.onBeforeCompile=(shader,renderer)=>{
-      compile.call(m,shader,renderer)
-      if(shader.uniforms.scatter) shader.uniforms.scatter={value:this.litter}
-    }
-    m.needsUpdate=true
+    floor.material.customProgramCacheKey=()=>key()+'town'
   }
   // A second sheet of the same earth, laid up the hill.
   slope(){
@@ -438,7 +431,6 @@ export class NoodleArt extends SetArt {
   update(game,p,dt=1/60){
     super.update(game)
     this.weather()
-    this.waiting?.()
     holds.stallTray.list=-(game.ops?.tilt??0)*.6
     this.blow(game,p)
     const {ops}=game,f=facts(game),k=f.k,open=!!f.set,t=game.clock

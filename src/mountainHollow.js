@@ -121,7 +121,7 @@ export const hollowPhases=[
     }
   },
   {
-    id:'hamlet',start:[1.6,17.4,-.1],calm:true,light:'rainy',rain:.1,walking:true,
+    id:'hamlet',start:[1.6,17.4,-.1],calm:true,slung:true,light:'rainy',rain:.1,walking:true,
     arrange(g){g.company(1,14)},
     enter(g){
       villagers(g)
@@ -316,7 +316,7 @@ export const hollowPhases=[
           for(const [tag] of packing) if(tags[tag]) g.remove(tags[tag])
           Object.assign(g.p,g.field.nearest(-26.8,85.4),{yaw:-1.9,pitch:0})
           log.nook=Math.floor(Math.random()*nooks.length)
-          g.put(tags.grandmother,nooks[log.nook].x,nooks[log.nook].d,{seated:true})
+          g.put(tags.grandmother,nooks[log.nook].x,nooks[log.nook].d,{seated:true,brave:true})
           g.put(tags.dol,-19.4,92.4)
           g.talk('dark')
           g.step('share')
@@ -357,10 +357,12 @@ export const hollowPhases=[
   },
   {
     id:'search',start:[-24,86.4,.7],light:'night',waiting:true,sight:1,
+    slung:g=>g.now.step==='talk' && !g.hostile.some(a=>!a.calm),
     arrange(g){
       g.company(-26,86)
       Object.assign(g.log,{pot:'sunDal',jacket:'boy',nook:1})
-      elders(g,nooks[1].x,nooks[1].d,{seated:true})
+      // Her legs won't carry her, whoever is shooting. She gets down and stays.
+      elders(g,nooks[1].x,nooks[1].d,{seated:true,brave:true})
       g.put(g.tags.dol,-27,86)
     },
     enter(g){
@@ -502,7 +504,7 @@ export const hollowPhases=[
         if(!g.log.warned) g.chat([[9,'fashion']])
         if(now.did.includes('clerkGoes') && now.march.at>1.5 && !g.queue.length) this.after(g)
         if(p.d>127.2){
-          g.lower({dest:point(-4.6,134.4),speed:1.3})
+          g.lower({dest:point(-4.6,134.4),speed:1.3,brave:false})
           g.next()
         }
       }
