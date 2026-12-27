@@ -35,7 +35,6 @@ export function storyRoutines(game){
       if(returning && reachedPoint(game,a,a.dest,.25)) a.dest=null
       if(!a.hp || a.hidden || a.side || a.dest || a.seated || a.guided || game.sit || ready && !ready()) return
       if(game.complete && game.objective?.event==='rest') return
-      if(a===t.daughter && game.escorting) return
       if(center!==a.routineCenter){
         center=a.routineCenter
         deadline=0
@@ -130,11 +129,6 @@ export function storyRoutines(game){
     route(t.rice,1.05,[[-3.65,55,right,2.6],[-3.25,54.1,Math.PI,1.5],[-2.87,55.9,right,1.8]])
   }
   if(game.index===1){
-    for(const id of game.invited){
-      const a=t[id],side=Math.sign(a.x)
-      route(a,.94,[[a.x,6.8,0,.8],[side*1.63,7.9,0,1.4],[side*1.18,6.37,0,.6]],
-        ()=>game.panic===undefined)
-    }
     route(t.friend,.88,[[-.86,12,Math.PI,1.8],[-.36,12.66,0,1.3],[-1,11.65,Math.PI,1.5]])
     route(t.printer,.75,[[-1.3,29,Math.PI,1.4],[-.58,29.62,left,1.2],[-1.72,29.36,0,2.1]])
     route(t.daughter,.83,[[2,38,left,2.2],[1.65,37.18,Math.PI,1.2],[2.2,38.79,0,1.9]])

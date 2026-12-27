@@ -775,7 +775,7 @@ function showBearers(){
 }
 const storyLabels=[
   {meal:'Breakfast',walk:'Eun-ji',fields:'Fields',patrol:'Chalk stall',papers:'Min-jae',gate:'Village gate'},
-  ['Min-jae','Front of the march','Printer','Daughter in blue','Min-jae'],
+  {chant:'Min-jae',crackdown:'Front of the march',aid:'Printer'},
   ['','','','','','','Pistol','','Packet','','',''],
   [],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
@@ -784,7 +784,6 @@ const storyLabels=[
 ]
 function storyHint(step){
   const {index,near,company,tags,p}=game
-  if(game.escortBehind) return 'Wait for them or walk back to the marker'
   if(index===1){
     if(step.event==='chant'){
       if(company.grip) return 'Min-jae is leading you · Release W to follow automatically'
@@ -796,8 +795,6 @@ function storyHint(step){
       if(!company.grip) return 'Walk to the front of the march and press E'
     }
     if(step.event==='aid') return 'Face the printer on the ground · Hold E beside him'
-    if(step.event==='escort') return 'Find the blue jacket · Face her and press E'
-    if(step.event==='arrest') return 'Stay beside her · Ask Min-jae to help her father'
   }
   if(index===0){
     if(step.event==='walk') return 'Follow Eun-ji outside and face her to start the race'
@@ -829,25 +826,22 @@ function hud(dt){
     $('black').textContent=''
     $('black').style.opacity=0
   }
-  const companion=game.refuge?game.tags.elder:game.tags.daughter
   const patrol=game.rearPatrol?.filter(a=>a.hp)
   const lookout=patrol?.find(a=>game.field.visible(p,a,p.y,1.3))||patrol?.[0]
   const post=game.roadHold!=null && game.round===2?game.chapter.steps[3]:null
   const tactical=lookout||game.runner||game.bonus||game.firingPosition||post
   const objective=step.event==='chant'?game.tags.friend:step
-  const target=game.front?game.escapePoint||game.marker:game.escortBehind?companion:step.live && game.ops && !game.ops.goal?null:step.waves?tactical||game.target:objective
+  const target=game.front?game.escapePoint||game.marker:step.live && game.ops && !game.ops.goal?null:step.waves?tactical||game.target:objective
   const waiting=!game.canInteract
   const guidedStep=!game.front && !game.mountain && !step.waves && !waiting
   let label=game.front===raid?game.guideLabel:''
   if(guidedStep){
     const labels=storyLabels[game.index]
     label=game.refuge?'Lanterns':labels?.[game.stage]??labels?.[step.event]
-    if(game.escortBehind) label=game.refuge?'Injured man':'Daughter'
   }
   let task=waiting?'':step.title
   if(step.event==='chant' && game.company?.grip) task='Follow Min-jae through the crowd'
   if(game.race) task='Race Eun-ji to the fence'
-  if(game.escortBehind && !waiting) task=game.refuge?'Go back for the injured man':'Stay close to the printer’s daughter'
   const warning=game.suspicion>0 || game.pursuit>0
   $('danger').hidden=!warning
   if(warning){
