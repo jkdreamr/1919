@@ -1251,7 +1251,7 @@ function sculptedHead(style) {
   // Real hair, card by card. A hat or cap hides what lies under its rim.
   const shaved=!skirt && (guard&&!style.whiskers&&!style.grey || young&&phase%3<2)
   const cut=skirt||shaved?'':capped?'crop':hat||style.grey||headband||role==='official'?'combed':role==='friend'?'tousled':
-    young?(phase%2<1?'fringe':'crop'):['crop','combed','tousled','crop','fringe'][Math.floor(phase*7)%5]
+    young?(phase%2<1?'fringe':'crop'):['crop','combed','tousled','crop','combed'][Math.floor(phase*7)%5]
   const locksOf=cut&&hairstyle(cut,likeness,skull),distant=[]
   const rim=capped?(style.wrap?186:208):hat?196:1e3
   const cards=positions.length/3
@@ -4396,8 +4396,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         vec3 lit=reflectedLight.directDiffuse+reflectedLight.indirectDiffuse;
         float light=dot(lit,vec3(.33))/max(.004,dot(diffuseColor.rgb,vec3(.33)));
         outgoingLight*=.72+.28*open;
-        outgoingLight+=open*light*(pow(saturate(1.-a*a),70.)*(.014+.02*dampness)*vec3(.9,.95,1.)
-                      +pow(saturate(1.-b*b),16.)*.3*diffuseColor.rgb)*hairDensity;
+        outgoingLight+=open*light*(pow(saturate(1.-a*a),70.)*(.026+.02*dampness)*vec3(.9,.95,1.)
+                      +pow(saturate(1.-b*b),16.)*.6*diffuseColor.rgb)*hairDensity;
       }else if(portraitUV.x>3.5 && portraitUV.x<5.5){
         // Across a combed lock the highlight stretches perpendicular to
         // the strand. The island's U coordinate runs across the hairs.
@@ -4408,7 +4408,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         float tangentDot=dot(along,halfDir)+.12*(hairDensity-1.);
         float sheen=pow(saturate(1.-tangentDot*tangentDot),14.)*saturate(dot(normal,halfDir));
         outgoingLight*=.48+.34*hairDensity;
-        outgoingLight+=hairDensity*(sheen*(.019+.018*dampness)+rim*.018)*vec3(.89,.87,.81);
+        outgoingLight+=hairDensity*(sheen*(.034+.018*dampness)+rim*.012)*vec3(.89,.87,.81);
       }else if(portraitUV.x>1.5 && portraitUV.x<2.5){
         vec2 p=cornea+normal.xy*.24-viewDir.xy*.26+sight*2.;
         float pixel=clamp(fwidth(p.x),.012,.75);
@@ -4757,7 +4757,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         float tangentDot=dot(along,halfDir)+.12*(hairDensity-1.);
         float sheen=pow(saturate(1.-tangentDot*tangentDot),14.)*saturate(dot(normal,halfDir));
         outgoingLight*=.48+.34*hairDensity;
-        outgoingLight+=hairDensity*(sheen*(.019+.018*dampness)+rim*.018)*vec3(.89,.87,.81);
+        outgoingLight+=hairDensity*(sheen*(.034+.018*dampness)+rim*.012)*vec3(.89,.87,.81);
       }else if(portraitUV.x>1.5 && portraitUV.x<2.5){
         vec2 p=cornea+normal.xy*.24-viewDir.xy*.26+sight*2.;
         float pixel=clamp(fwidth(p.x),.012,.75);

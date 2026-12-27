@@ -21,8 +21,9 @@ const wardrobes=[
   {role:'man',seed:1073,look:'gat'},{role:'man',seed:1181,look:'coat'},
   {role:'woman',seed:1290},{role:'man',seed:1399}
 ]
-// Whose way of standing and moving each of them shares.
-const manner=[0,1,2,3,1,0,3,7,0,2,7,3]
+// Whose way of standing and moving each of them shares: five ways, or three
+// where acting them all out would hold up the start of the scene.
+const manyWays=[0,1,2,3,1,0,3,7,0,2,7,3],fewWays=[0,1,0,3,1,0,3,1,0,0,1,3]
 
 const approach=(value,goal,step)=>value+Math.max(-step,Math.min(step,goal-value))
 
@@ -248,20 +249,21 @@ export function multitude(field,art,trunks){
   for(const a of crowd.people) lots[a.kind]++
   // The nearest wearer of each outfit gets the full character rig.
   const stand={index:1,speed:0,length:0,run:0,forward:1,across:0,dx:0,dz:0,turn:0,spin:0,bank:0,sit:0}
+  const shared={parts:new Map()}
   const rigs=quality?wardrobes.map(({role,seed,look=''})=>{
-    const obj=actor(role,seed,look,tex.linen,tex.stain,{value:0},null)
+    const obj=actor(role,seed,look,tex.linen,tex.stain,{value:0},shared)
     actorLight(obj,{quality},1)
     obj.visible=false
     group.add(obj)
     return {obj,gait:{...stand}}
   }):[]
   // How far each size of body reaches, and how many frames it holds a pose.
-  const reach=[[0,0,9],[0,6.5,16],[3.5,9,20],[9,18,34]][quality],hold=quality<2?[1,2,3,4]:quality<3?[1,1,3,4]:[1,1,2,3]
+  const reach=[[0,0,9],[0,6.5,16],[3,7.5,18],[9,18,34]][quality],hold=quality<2?[1,2,3,4]:quality<3?[1,1,3,4]:[1,1,2,3]
   // Everybody keeps a row, so that people far off can hold a pose for a frame or two.
   const joints=jointTexture(capacity)
   crowd.people.forEach((a,i)=>a.row=i)
   let frame=0
-  const manners={}
+  const manners={},manner=quality<2?fewWays:manyWays
   const kinds=figures?wardrobes.map(({role,seed,look=''},i)=>{
     const obj=rigs[i]?.obj??distantActor(role,seed,look,tex.linen,tex.stain,{value:0}),{figure}=obj.userData
     if(manner[i]===i) manners[i]=new Acted(obj,field,i*3.1)
