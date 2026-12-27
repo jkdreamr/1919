@@ -12,7 +12,7 @@ class Shape extends Builder{
 }
 const straw=[0xc9a95d,0xb8954a,0xd8bd77,0xa27f3f],pole=0x7b5a3a,sacking=0xa88f62
 const looks=[
-  {coat:0x59636b,hat:0x4a3a2c,tilt:.06,arm:.94,hang:.72},
+  {coat:0x5f625f,hat:0x4a3a2c,tilt:.06,arm:.94,hang:.72},
   {coat:0x7a6146,hat:0x3b322b,tilt:.34,arm:1.04,hang:.62},
   {coat:0x9a917d,hat:0x584532,tilt:-.1,arm:.88,hang:.8}
 ]

@@ -41,6 +41,18 @@ export const acts={
     s.left=[.05,.52+.02*sob,.4]
     s.grip=[.2,.55]
   }},
+  // Down behind a field wall. Not one of them looks over it for long.
+  hide:{kneel:1,still:1,sling:1,play(s,t,{held}){
+    const peek=sometimes(t,8,1.7,2),jar=(held?.kind??held)==='jar'
+    s.bow=.6-.2*peek
+    s.lean=.04
+    s.nod=.16-.42*peek
+    s.look=.3*sometimes(t,6.5,2,1)-.3*sometimes(t,9.5,2,4)
+    s.right=jar?[-.2,.27,.42]:[-.2,.055,.47]
+    s.left=jar?[.2,.25,.43]:[.17,.06+.24*peek,.45]
+    s.grip=jar?[.3,.3]:[.15,.2]
+    if(jar) s.props=[{kind:'jar',at:[0,0,.52]}]
+  }},
   // Come here, now. The whole arm goes over and pulls in to the chest.
   wave:{play(s,t){
     const swing=turn(t,1.5),over=swing<.42?smooth(swing,0,.42):1-smooth(swing,.42,1)
@@ -177,7 +189,7 @@ export const acts={
   // Holding something out in front, to look at it or to give it away.
   hold:{play(s,t,{hip,held,moving=0,pace=0}){
     const kind=held?.kind??held,sway=.012*moving*sin(2*pace)
-    const wide={roster:.15,letter:.075,handbill:.085,packet:.07,bowl:.075,jacket:.17,slate:.12,sack:.19,basket:.15,basin:.18}[kind]
+    const wide={roster:.15,letter:.075,handbill:.085,packet:.07,bowl:.075,jacket:.17,slate:.12,sack:.19,basket:.15,basin:.18,jar:.18}[kind]
     s.nod=.16*(1-.6*moving)
     if(wide){
       const y=hip+(kind==='jacket'||wide>.16?.12:.2)+sway,z=kind==='jacket'||wide>.16?.33:.3
@@ -190,6 +202,25 @@ export const acts={
       s.grip=[.85,null]
       s.props=[{...(held.kind?held:{kind}),hand:'right',lean:.35,roll:kind==='chalk'?.9:0}]
     }
+  }},
+  // A clerk at his work: looks up at a face, down at the page, and writes.
+  note:{play(s,t,{hip,moving=0,pace=0}){
+    const up=max(sometimes(t,9,3.2,1),moving),sway=.01*moving*sin(2*pace)
+    s.nod=.4-.36*up
+    s.look=.12*sometimes(t,17,3,2)
+    s.left=[.05,hip+.27+sway,.27]
+    s.right=[-.045+.012*sin(t*1.4)-.05*up,hip+.325+.006*sin(t*19)*(1-up)-.05*up+sway,.285+.01*sin(t*13)*(1-up)]
+    s.grip=[.8,.5]
+    s.props=[{kind:'notebook',at:[.045,hip+.265+sway,.325],turn:PI,tilt:.5},{kind:'pencil',hand:'right',lean:-.5,roll:-.3}]
+  }},
+  // Reading a list to a village through a roll of paper.
+  announce:{play(s,t,{hip,moving=0}){
+    const rest=sometimes(t,11,2.4,3)
+    s.nod=.02+.2*rest
+    s.right=[-.1-.03*rest,hip+.565-.24*rest,.3]
+    s.left=[.12,hip+.22,.27]
+    s.grip=[.8,.6]
+    s.props=[{kind:'megaphone',hand:'right',lean:1.42-.5*rest},{kind:'notebook',at:[.115,hip+.225,.325],turn:PI,tilt:.55}]
   }},
   peel:{kneel:1,still:1,sling:1,play(s,t){
     const cut=turn(t,1.15),pull=smooth(cut,0,.6)*(1-smooth(cut,.7,1))
