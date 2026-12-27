@@ -627,6 +627,45 @@ const meterShader=`
   }
 `
 
+// Low has no picture in linear light to measure, only the finished one on the
+// canvas. Average that, then ask which grey the grade would have printed so.
+const glanceShader=`
+  ${gradeShader}
+  ${eyeAdaptation}
+  uniform sampler2D image,previous;
+  uniform float eyeReady;
+  uniform int chapter;
+  void main(){
+    const vec3 luma=vec3(.2126,.7152,.0722);
+    float total=0.,weight=0.;
+    for(int y=0;y<22;y++) for(int x=0;x<30;x++){
+      vec2 uv=(vec2(x,y)+.5)/vec2(30.,22.);
+      vec2 off=(uv-vec2(.5,.45))*vec2(1.,1.15);
+      float w=exp(-dot(off,off)*4.5);
+      vec3 shown=pow(textureLod(image,uv,0.).rgb,vec3(2.2));
+      total+=w*log2(.0004+dot(shown,luma));
+      weight+=w;
+    }
+    float shown=exp2(total/weight),low=-10.,high=2.;
+    float opening=eyeReady>.5?exp2(adaptation(textureLod(previous,vec2(.5),0.).r,chapter)):1.;
+    for(int i=0;i<12;i++){
+      float middle=(low+high)*.5;
+      if(dot(chapterGrade(vec3(exp2(middle)),chapter,opening),luma)+.0004<shown) low=middle;
+      else high=middle;
+    }
+    gl_FragColor=vec4(log2(.004+exp2(low)),0.,0.,1.);
+  }
+`
+const easeShader=`
+  uniform sampler2D image,previous;
+  uniform vec2 rates;
+  void main(){
+    float before=textureLod(previous,vec2(.5),0.).r,now=textureLod(image,vec2(.5),0.).r;
+    float rate=now>before?rates.x:rates.y;
+    gl_FragColor=vec4(rate>=1.?now:mix(before,now,rate),0.,0.,1.);
+  }
+`
+
 const LAMPS=6
 // How many people are followed from one picture to the next, and how far off.
 const MOVERS=6,MOVED=11
@@ -657,7 +696,8 @@ export function lighting(renderer,camera){
   // Keep every filter on the same pixel grid as the world. Only the last,
   // inexpensive copy runs at canvas resolution.
   const resolved=new T.WebGLRenderTarget(1,1,{depthBuffer:false,colorSpace:T.SRGBColorSpace})
-  const all=[target,raw,...soft,air,frame,...past,...wide,...meters,resolved]
+  const glimpse=new T.WebGLRenderTarget(1,1,{...float,...nearest})
+  const all=[target,raw,...soft,air,frame,...past,...wide,...meters,glimpse,resolved]
   const v=value=>({value})
   const uniforms={
     ...light,
@@ -679,7 +719,7 @@ export function lighting(renderer,camera){
   const passes={
     gather:pass(gather,{SLICES:level.SLICES,STEPS:level.STEPS,CONTACT:level.CONTACT,BOUNCE:level.BOUNCE,RADIUS:'1.5',REACH:'2.6',BOUNCED:'.85',OFFSET:'vec2(0.)'}),
     settle:pass(settle),shafts:pass(shafts,{MARCH:level.MARCH,LAMPS}),compose:pass(compose),hold:pass(hold,{MOVERS,MOVED:MOVED.toFixed(1)}),
-    blur:pass(blurShader),meter:pass(meterShader),print:pass(print,{GRAIN:'1.'})
+    blur:pass(blurShader),meter:pass(meterShader),glance:pass(glanceShader),ease:pass(easeShader),print:pass(print,{GRAIN:'1.'})
   }
   const present=new FullScreenQuad(new T.MeshBasicMaterial({map:resolved.texture,depthTest:false,depthWrite:false,toneMapped:false}))
   const draw=(name,to)=>{
@@ -688,7 +728,7 @@ export function lighting(renderer,camera){
   }
   let upscale=false,warmed=false,adaptive=false,deep=null
   let last=-1,lastClock=0,guarded=null,count=0,turn=0,settled=0,measured=0
-  let bulbs=[]
+  let bulbs=[],canvasCopy=null,glanced=-1
   const before=new T.Matrix4(),eyeWas=new T.Vector3(),spare=new T.Vector3(),ahead=new T.Vector3()
   const clean=new T.Matrix4(),cleanInverse=new T.Matrix4()
   // The world matrices of the last picture are kept with each person.
@@ -759,6 +799,9 @@ export function lighting(renderer,camera){
       warmed=false
       last=-1
       guarded=deep=null
+      canvasCopy?.dispose()
+      canvasCopy=null
+      light.eyeReady.value=0
       for(const t of all) t.dispose()
       for(const quad of [...Object.values(passes),present]) quad.material.dispose()
     },
@@ -801,6 +844,37 @@ export function lighting(renderer,camera){
         material.needsUpdate=true
         warmed=false
       }
+    },
+    // Low draws straight to the canvas and looks at it four times a second to
+    // open or close the lens. True asks for the picture again: it was the
+    // first of a scene and nobody had metered it.
+    glance(index,clock){
+      const {width,height}=renderer.domElement
+      if(canvasCopy?.image.width!==width || canvasCopy.image.height!==height){
+        canvasCopy?.dispose()
+        canvasCopy=new T.FramebufferTexture(width,height)
+      }
+      const fresh=!light.eyeReady.value || last!==index || Math.abs(clock-lastClock)>2
+      if(fresh || clock-glanced>.25 || clock<glanced){
+        glanced=clock
+        renderer.copyFramebufferToTexture(canvasCopy)
+        uniforms.image.value=canvasCopy
+        uniforms.previous.value=meters[measured].texture
+        uniforms.chapter.value=Math.floor(renderer.toneMappingExposure)
+        draw('glance',glimpse)
+      }
+      const step=Math.min(.1,Math.max(0,clock-lastClock))
+      last=index
+      lastClock=clock
+      uniforms.rates.value.set(fresh?1:1-Math.exp(-step*3.2),fresh?1:1-Math.exp(-step*.9))
+      uniforms.image.value=glimpse.texture
+      uniforms.previous.value=meters[measured].texture
+      measured=1-measured
+      draw('ease',meters[measured])
+      light.eyeMeter.value=meters[measured].texture
+      light.eyeReady.value=1
+      renderer.setRenderTarget(null)
+      return fresh
     },
     // focus: metres to what the eye has settled on, or 0. seated: how far a
     // conversation has drawn it in, 0 to 1.

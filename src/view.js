@@ -2236,8 +2236,12 @@ export class View {
       people:Array.from(this.actors.values(),state=>state.obj)
     })
     else{
-      this.renderer.clear()
-      this.renderer.render(this.scene,c)
+      const draw=()=>{
+        this.renderer.clear()
+        this.renderer.render(this.scene,c)
+      }
+      draw()
+      if(this.lighting.capable && this.lighting.glance(this.index,this.scene.userData.air?.clock??0)) draw()
     }
     for(const node of uncull) node.frustumCulled=true
     if(this.warmBattle) this.scars.count=0
