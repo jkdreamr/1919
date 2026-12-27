@@ -12,8 +12,8 @@ import {bearing,clamp,distance,point} from './field.js'
 const turnTo=(from,to)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
 
 export class Ox {
-  constructor(ops,key,at,{reach=1.3,girth=.5,lures=[],pace=1.55}={}){
-    Object.assign(this,{ops,key,reach,girth,lures,pace})
+  constructor(ops,key,at,{reach=1.3,girth=.5,lures=[],pace=1.55,heeds=5}={}){
+    Object.assign(this,{ops,key,reach,girth,lures,pace,heeds})
     this.state=ops.facts[key]??={x:at.x,d:at.d,yaw:at.yaw,keen:.5,chewing:0,nod:0,look:0,speed:0,rolled:0,rung:0,eaten:[],...at}
     this.trail=[]
   }
@@ -43,7 +43,7 @@ export class Ox {
     const {state}=this
     state.keen=Math.max(state.keen,.62)
     state.at=null
-    state.called=5
+    state.called=this.heeds
     this.trail=[point(this.ops.p.x,this.ops.p.d)]
   }
   // Does she stand between these two?

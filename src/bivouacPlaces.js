@@ -17,16 +17,17 @@ export function height(x,d){
 export const fireAt=point(0,3.7)
 export const lookout=point(2.1,10.6)
 export const gap=point(.2,14.6)
-export const supper=point(3,10.8)
+export const supper=point(2.3,12.5)
 
 export const wagon={x:-12.4,d:115.6,yaw:Math.PI/2}
 export const wheel=point(-14.2,116.5)
 export const post=point(-10.3,113.6)
 export const heap=point(-7.4,114.9)
+export const cows=[{x:-16.3,d:115,yaw:3},{x:-18.2,d:116.2,yaw:2.5}]
 export const climb=point(-17.4,110.2)
 // The way she is led: along behind the first tents, past the captain's door,
 // round by the kitchen and out at the edge of the slope.
-export const lane=[[-9.4,111.4],[-4.6,109.6],[1.4,109.5],[6.6,108],[8.3,103.6],[7.7,99.4],[3.4,96.6],[-1.2,94.6],[-2.2,90.4]]
+export const lane=[[-9.4,111.4],[-4.6,109.6],[1.4,109.5],[6.6,108],[8.3,103.6],[7.7,99.7],[3.6,98.2],[-.8,96],[-2.2,90.4]]
 export const clear=point(-2.2,90)
 
 // kind, x, d, ridge along d unless turned
@@ -65,7 +66,6 @@ export function lightAt(p){
 // The way down. She runs it, and he only gets to argue.
 const corners=[[-2.2,90.6],[-5.6,87.6],[-12.6,87.4],[-15.2,93],[-12.8,97.8],[-7.6,98.9],[-2.4,99.6],[1.2,98],[2.4,92.6],[7.8,90.6],[11.6,88],[6.6,86.6],[-1,84.6],[-7.4,79.4],[-3.8,71.8],[5.2,66.4],[8.6,58.4],[2.2,51.6],
   [-6.6,45.8],[-8.8,37.4],[-1.4,31.4],[4.4,25.8],[1.6,19.2],[.2,14.6],[.2,9.8]]
-export const halt=47.6
 export const run=(()=>{
   const list=[]
   for(let i=0;i<corners.length-1;i++){
@@ -92,3 +92,11 @@ export function onRun(s,o=0){
   const a=run[i-1],b=run[i],t=(s-a.s)/Math.max(.001,b.s-a.s),yaw=Math.atan2(b.x-a.x,b.d-a.d)
   return {x:a.x+(b.x-a.x)*t+o*Math.cos(yaw),d:a.d+(b.d-a.d)*t-o*Math.sin(yaw),yaw}
 }
+// s: metres along it. o: how far off to the right. He leans, she considers it.
+export const hurdles=[
+  {s:9,o:-.5,r:.9,kind:'crate'},{s:20.5,o:0,r:9,kind:'line'},{s:29,o:.9,r:1,kind:'pots'},{s:35.5,o:-1,r:.9,kind:'crate'},
+  {s:46.5,o:0,r:9,kind:'line'},{s:53,o:1.2,r:1.1,kind:'rope'},{s:59.5,o:-1,r:1,kind:'crate'},{s:67.6,o:0,r:9,kind:'pole'},
+  {s:78,o:.9,r:1.1,kind:'stack'},{s:86.5,o:-1,r:1.1,kind:'stack'},{s:94,o:0,r:9,kind:'branch'},{s:102,o:.9,r:1.1,kind:'rocks'},{s:109.5,o:-.9,r:1.1,kind:'stack'},
+  {s:129,o:0,r:9,kind:'branch'},{s:136,o:-.9,r:1.1,kind:'rocks'},{s:143,o:1,r:1.1,kind:'rocks'},{s:150.5,o:0,r:9,kind:'branch'}
+]
+export const stopAt=121

@@ -12,6 +12,8 @@ const pages={
     ['덕재',raid.deokJae==='home'?here:gone],
     ['남일',raid.namIl==='lost'?gone:here]
   ],
+  // Nobody goes into a book by accident, not even her.
+  11:({known})=>known.has('oxHome')?[['누렁이',here]]:[],
   7:({known})=>[
     known.has('grandmotherSafe')?['간난이',here]:['샘골 할머니',gone],
     ['돌이',known.has('dolSafe')?here:gone],

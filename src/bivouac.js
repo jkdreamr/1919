@@ -1,6 +1,6 @@
 import {Field,random} from './field.js'
 import {hearth,supplyCases} from './camp.js'
-import {barrier,fireAt,height,heap,kitchen,lamps,lures,run,streamX,tents,wagon} from './bivouacPlaces.js'
+import {barrier,cows,fireAt,height,heap,hurdles,kitchen,lamps,lures,onRun,run,stopAt,streamX,tents,wagon} from './bivouacPlaces.js'
 
 // A hillside at night: the gully with one small fire at the bottom, the road
 // up, and fifty men asleep at the top of it beside a stream.
@@ -99,8 +99,8 @@ export function bivouac(art){
     field.block(x,d,1.6,1.1,n*.9,n===1,'wood')
     if(kit) supplyCases(kit,x,d,n)
   }
-  crate(-8.6,98.4+3,1)
-  crate(-1.6,98.2-3.6,1)
+  crate(-6.2,101.6,1)
+  crate(-4.9,94.4,1)
   crate(14.2,98.8,2)
   crate(17.4,105,1)
   crate(-15.3,101.4,1)
@@ -134,9 +134,22 @@ export function bivouac(art){
       }
     }
   }
-  // Their washing, and the pole across the road.
-  if(art) for(const [x,d,w] of [[-12.6,90.4,4.2],[4.8,90.9,5]]){
-    for(const s of [-1,1]) pole(x+s*w/2,.95,d,.07,1.95,.07,beam)
+  // Everything she is going to knock over. See the run in bivouacPlaces.js.
+  for(const h of hurdles){
+    const at=onRun(h.s,h.o)
+    if(['crate','pots','stack','rocks'].includes(h.kind)) field.block(at.x,at.d,.9,.9,.6,true,h.kind==='rocks'?'stone':'wood')
+    if(h.kind!=='line' && h.kind!=='branch') continue
+    for(const s of h.kind==='line'?[-1,1]:[1]){
+      const q=onRun(h.s,s*2.5)
+      field.block(q.x,q.d,.2,.2,1.9,false,'wood')
+      if(h.kind==='line') pole(q.x,1.05,q.d,.07,2.25,.07,beam)
+    }
+  }
+  // Two more of them on the picket rope, who came by the same road as she did.
+  for(const at of cows) field.block(at.x,at.d,1,2.2,1.4,false,'wood')
+  if(art){
+    const at=onRun(stopAt+1.5)
+    for(let i=0;i<420;i++){const a=rng()*7,r=1.5*Math.sqrt(rng());blade(at.x+r*Math.cos(a),at.d+r*Math.sin(a),.3+.4*rng())}
   }
   field.props??=[]
   // Paper lanterns. The flame only tells the two spare lights where to go.

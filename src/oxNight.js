@@ -1,7 +1,7 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {ahead,by,play} from './cues.js'
 import {Ox} from './ox.js'
-import {barrier,canvas,clear,climb,desk,door,fireAt,gap,halt,heap,kitchen,lane,length,lightAt,lookout,lures,medic,onRun,post,streamX,supper,wagon,wheel} from './bivouacPlaces.js'
+import {barrier,canvas,clear,climb,desk,door,fireAt,gap,heap,hurdles,kitchen,lane,length,lightAt,lookout,lures,medic,onRun,post,stopAt,streamX,supper,wagon,wheel} from './bivouacPlaces.js'
 
 // The evening of the raid. Everybody who was fetched out of the road has been
 // fetched, and it still doesn't come out right when Seong-ho counts, because
@@ -98,8 +98,8 @@ function caught(ops,a){
     if(!ops.black) return true
     ops.sunk=0
     back(ops)
-    const [,L]=[0,three(ops).includes('mansu')?M:D]
-    ops.talk([[L('숨 쉬어. 저 사람 갔다.','Breathe. He’s gone.')],[D('아까보다 가까웠어. 냄새도 났어.','Closer than last time. I could smell him.')],[L('급할 거 없어. 소는 안 급해.','No hurry. She isn’t in one.')]][Math.min(2,facts.late-1)],true)
+    const L=three(ops).includes('mansu')?M:D
+    ops.talk(ops.behind?[D('소 뒤로! 소 뒤로 숨어!','Behind her! Get behind her!')]:[[L('숨 쉬어. 저 사람 갔다.','Breathe. He’s gone.')],[D('아까보다 가까웠어. 냄새도 났어.','Closer than last time. I could smell him.')],[L('급할 거 없어. 소는 안 급해.','No hurry. She isn’t in one.')]][Math.min(2,facts.late-1)],true)
     ops.unveil()
     ops.save()
     return true
@@ -114,6 +114,7 @@ function caught(ops,a){
     return false
   }
   facts.late=(facts.late??0)+1
+  ops.behind=a.key==='sleepy'
   ops.sunk=1
   game.curtain={from:ops.clock}
   ops.talk([C('誰だ！','Who’s there!')],true)
@@ -126,6 +127,8 @@ function back(ops){
   Object.assign(p,{x,d,yaw,speed:0,crouch:0})
   for(const [i,id] of three(ops).entries()) put(ops,id,...Object.values(ops.field.nearest(x-(1+i)*Math.sin(yaw)+.6*i,d-(1.2+i)*Math.cos(yaw))),yaw)
   if(facts.loose && facts.oxAt) ox.place(...facts.oxAt)
+  // He has gone back to sleep, and it was a dream.
+  if(facts.loose && !facts.pat && ops.who('sleepy')) put(ops,'sleepy',-.7,111.75,2.4,{pose:'sleep',asleep:true})
   for(const id of guards) if(ops.who(id)) ops.who(id).notice=0
 }
 const mark=(ops,x,d,yaw)=>{
@@ -253,7 +256,7 @@ const school={
   },
   resume(ops){
     const lee=ops.who('lee')
-    ops.man=new Ox(ops,'pupil',{x:lee.x,d:lee.d,yaw:lee.yaw},{reach:.35,girth:.3,lures:sty,pace:1.9})
+    ops.man=new Ox(ops,'pupil',{x:lee.x,d:lee.d,yaw:lee.yaw},{reach:.35,girth:.3,lures:sty,pace:1.9,heeds:2.4})
   },
   update(ops,dt){
     const {facts,p,game}=ops,lee=ops.who('lee'),[id,L]=coach(ops),him=ops.who(id),man=ops.man,{state}=man
@@ -276,16 +279,39 @@ const school={
     Object.assign(lee,{still:null,path:null,yaw:state.yaw,walk:state.speed/2,busy:true})
     lee.x+=(state.x-lee.x)*Math.min(1,dt*12)
     lee.d+=(state.d-lee.d)*Math.min(1,dt*12)
-    const did=man.offers({name:'him',hum:'Hum the tune'})
+    const did=man.offers({name:'him',hum:'Hum the tune'}),over=point(gap.x,gap.d+4)
     if(did==='bean') facts.fed=(facts.fed??0)+1
     if(did==='hum') facts.hummed=1
     if(state.at==='supper') facts.robbed=1
-    const through=man.d>gap.d+1.3 || lee.d>gap.d+1.3
-    ops.aim(point(gap.x,gap.d+2),'Gap in the rocks','Lead Dong-wook through the gap',!facts.fed?'Close enough and he’ll take a bean':state.at?'Another bean, or the tune':!facts.hummed && distance(p,man.state)>3?'Hum, and he’ll come from further off':'')
     if(facts.fed===1) ops.chat('raw',[D('…덜 볶았네.','…These are underdone.'),L('걔는 불평 안 해.','She never complains.')])
-    if(man.lure && state.keen<.75 && !state.at) ops.chat('grass',[L('옆에 먹을 게 있네. 지나가기 전에 미리 줘.','There’s something to eat coming up. Feed him before it, not at it.')])
     if(facts.robbed && ops.once('robbed',[O('그거 내 저녁이야!','That’s my supper!'),D('…음머.','…Moo.')])) return false
-    if(!facts.hummed && facts.fed>1 && distance(p,man.state)>2.4) ops.chat('tune',[L('멀면 노래를 불러. 음을 좀 틀려야 와.','If she’s far off, sing. A bit flat, or she won’t come.')])
+    const {lesson}=facts
+    if(!lesson){
+      ops.aim(man.muzzle,'Dong-wook','Give Dong-wook a bean','')
+      if(facts.fed) facts.lesson=1
+      return false
+    }
+    if(lesson===1){
+      // Two steps with him behind, and then without.
+      ops.aim(gap,'Gap in the rocks','Walk to the gap',distance(man.state,p)<3?'He comes while he’s thinking about beans':'')
+      if(ops.elapsed('walked',dt)>2.6) man.hold()
+      if(state.held) ops.chat('alone',[L('거기 둬. 저 앞까지 혼자 가 봐.','Now leave him. Go on ahead by yourself.')])
+      if(state.held && by(ops,gap,1.7)){
+        facts.lesson=2
+        man.hold(false)
+        state.keen=0
+      }
+      return false
+    }
+    if(lesson===2){
+      ops.aim(man.muzzle,'Dong-wook','Get him to come from there','Too far for a bean. Hum')
+      ops.chat('tune',[L('멀면 노래를 불러. 음을 하나 틀려야 와.','Too far for beans? Sing. You have to get one note wrong or she won’t come.')])
+      if(facts.hummed) facts.lesson=3
+      return false
+    }
+    const through=man.d>gap.d+.4
+    ops.aim(over,'Gap in the rocks','Lead Dong-wook through the gap',state.at?'He’s eating. Another bean, or the tune':man.lure && state.keen<.75?'There’s food beside him. A bean before he notices':'')
+    if(facts.robbed) ops.chat('grass',[L('다음엔 지나가기 전에 먼저 줘.','Next time feed him before he gets to it.')])
     if(!through || !quiet(ops)) return false
     man.hold()
     return play(ops,'sound',dt,[
@@ -467,7 +493,7 @@ const lines={
       ops.save()
     }
     if(!has(ops,'farmBoyTied') && !facts.loose){
-      ops.chat('wrists',[D('쟤 왜 손을 뒤로 하고 앉았어?','Why’s he sitting with his hands behind him?'),J('…자다가 뺏긴 거보다, 묶인 게 낫대요.','…It’d go better for him if somebody had tied them.')])
+      ops.chat('wrists',[D('쟤 왜 손을 뒤로 하고 앉았어?','Why’s he sitting with his hands behind him?'),F('…縛られてたほうが、ましなんだ。','…Better if I’d been tied up.'),J('자다가 뺏긴 거면 큰일 난대요.','If he only slept through it, he’s in for it.')])
       if(ops.said('wrists') && ops.offer('tie',boy,'Tie his hands the way Father does',{time:3.4,reach:2.1,front:.2,height:.8,hands:'fence',kneel:.45})){
         facts.tied=1
         boy.pose='bound'
@@ -547,39 +573,45 @@ const lead={
     // Which side of her is the dark one just now?
     const eyes=ops.watcher
     if(eyes) ops.lee=Math.sign(Math.sin(bearing(ox.state,p)-ox.yaw))||1
-    const k=lane.findIndex(([x,d],i)=>i>(facts.at??0) && Math.hypot(ox.x-x,ox.d-d)<2.2)
+    const k=lane.findIndex(([x,d],i)=>i>(facts.at??0) && (Math.hypot(ox.x-x,ox.d-d)<2.2 || i===(facts.at??0)+1 && Math.hypot(p.x-x,p.d-d)<1.3 && distance(ox.state,p)<4.5))
     if(k>0){
       facts.at=k
       mark(ops,...(([x,d])=>[x,d])(lane[k]),bearing(point(...lane[k]),point(...lane[Math.min(k+1,lane.length-1)])))
     }
     const next=point(...lane[Math.min((facts.at??0)+1,lane.length-1)])
-    const hungry=state.at?'She’s eating. Another bean, or the tune':ox.lure && state.keen<.75?'There’s grass coming. Feed her before it':''
+    const says=state.at?'She’s eating. Another bean, or the tune':ox.lure && state.keen<.75?'She’s noticed something to eat. A bean before she gets there':''
+    if(says) ops.tip=[says,ops.clock]
+    const hungry=ops.clock-(ops.tip?.[1]??-9)<2.2?ops.tip[0]:''
     ops.aim(next,'Way out','Lead Nureongi out through the tents',eyes?'Keep her between you and the lamp':hungry)
 
     // ---- He only got up for a minute ----
     const sleepy=ops.who('sleepy')
     if(!facts.pat && ox.x>-5.4){
       facts.pat=1
-      facts.time.pat=0
-      sleepy.asleep=false
-      sleepy.pose=null
-      ops.send(sleepy,[[-.7,111.7],[ox.x+.4,ox.d+1.05]],1.2)
-      mark(ops,p.x,p.d,p.yaw)
+      facts.cue={...facts.cue,pat:0}
+      mark(ops,-8.2,111,1.9)
+      facts.oxAt=[-6,110.4,1.8]
+      Object.assign(sleepy,{asleep:false,pose:null,after:1.3})
+      game.emit('cloth',sleepy)
+      ops.talk([P('…便所、便所…','…Latrine, latrine…')],true)
     }
     if(facts.pat===1){
-      const there=!sleepy.path?.length && distance(sleepy,ox.state)<2.6
+      const side=Math.sign(Math.sin(bearing(ox.state,sleepy)-ox.yaw))||1
       state.held=1
       ops.watcher=sleepy
-      ops.aim(ox.along(-.2,-1.2*Math.sign(Math.cos(bearing(ox.state,sleepy)-ox.yaw-Math.PI/2))),'Her far side','Get behind her','Beans keep her still')
+      ops.lee=-side
+      ops.aim(ox.along(-.2,-1.25*side),'Her far side','Get her between him and you',facts.beans>0?'A bean keeps her still':'')
+      sleepy.after=Math.max(0,(sleepy.after??0)-dt)
+      const want=ox.along(.1,side*1.05),there=!sleepy.path?.length && distance(sleepy,want)<.9
+      if(!sleepy.after && !there && !sleepy.path?.length) ops.send(sleepy,[[want.x,want.d]],1.15)
       // While she has something to think about she stands. After that she walks off, and there they are.
-      state.keen=Math.max(0,state.keen-dt*(there?.085:.03))
-      if(!sleepy.path?.length && !there) ops.send(sleepy,[[ox.along(.1,Math.sign(Math.cos(bearing(ox.state,sleepy)-ox.yaw-Math.PI/2))*1.05)].map(q=>[q.x,q.d])[0]],1)
-      const shown=distance(sleepy,p)<4.6 && !ox.hides(sleepy,p) && Math.cos(bearing(sleepy,p)-sleepy.yaw)>.1
-      sleepy.notice=clamp((sleepy.notice??0)+(state.keen<=0?dt*2:shown?dt*(there?.62:.4):-dt*.5),0,1)
+      state.keen=Math.max(0,state.keen-dt*(there?.085:.02))
+      const near=distance(sleepy,p),shown=near<3.6 && !ox.hides(sleepy,p) && Math.cos(bearing(sleepy,p)-sleepy.yaw)>.1
+      sleepy.notice=clamp((sleepy.notice??0)+(state.keen<=0?dt*2:shown?dt*(there?.55:.38):-dt*.6),0,1)
       if(sleepy.notice>=1){
         facts.pat=0
-        Object.assign(sleepy,{path:null,...ops.field.nearest(-.7,111.9),notice:0,asleep:true})
-        return caught(ops,sleepy) && false
+        caught(ops,sleepy)
+        return false
       }
       if(there){
         sleepy.yaw+=clamp(Math.atan2(Math.sin(bearing(sleepy,ox.state)-sleepy.yaw),Math.cos(bearing(sleepy,ox.state)-sleepy.yaw)),-dt*3,dt*3)
@@ -608,7 +640,8 @@ const lead={
 
     // ---- A hand, a brush and somebody else's voice ----
     const boss=ops.who('captain')
-    if(by(ops,door,6.4) && !facts.brush) facts.brush=1
+    if(by(ops,door,8.5) && !facts.brush) facts.brush=1
+    if(facts.brush===1 && ox.d<98.5 && quiet(ops)) facts.brush=2
     if(facts.brush===1){
       const read=outcome(ops).orders!=='intercepted'
       if(play(ops,'brush',dt,read?[
@@ -626,6 +659,9 @@ const lead={
         [D('방금 그거, 맞는 소리지?','Was that somebody being hit?'),J('…기억이 안 난대요.','…He says he can’t remember.')]
       ])) facts.brush=2
     }
+    // The one time that he wants her to stop.
+    ops.wantsHay=second(ops)==='case' && !facts.case && facts.stuck!==2 && ox.d<107.6 && ox.d>101
+    if(ops.wantsHay && facts.brush===2) ops.chat('door',[D('서류통이 저 안에 있어. 대장도 저 안에 있고. 문은 하나고.','The case is in there. So’s the captain. And there’s one door.'),mansu?M('…그 문 앞에 건초가 있네.','…With hay in front of it.'):J('…문 앞에 건초가 있어요.','…There’s hay in front of it.')])
     // She has found the captain's hay, and the captain's hay is by the captain's door.
     if(state.at==='hay' && !facts.stuck && (state.ate??0)>.6){
       facts.stuck=1
@@ -654,7 +690,7 @@ const lead={
     }
     // Only if there was nothing else to put right, and only if he has beans to leave.
     if(second(ops)==='medicine' && !facts.box){
-      if(by(ops,medic,5.2)) ops.chat('box',[D('저 약통. 덕재한테 필요한 거잖아.','That tin. That’s what our wounded need.'),J('베고 자는데요.','He’s using it as a pillow.')])
+      if(by(ops,medic,5.2) && facts.brush!==1) ops.chat('box',[D('저 약통. 덕재한테 필요한 거잖아.','That tin. That’s what our wounded need.'),J('베고 자는데요.','He’s using it as a pillow.')])
       if((facts.beans??0)>0 && ops.said('box') && ops.offer('swap',medic,'Swap his pillow for the bag of beans',{time:3.2,reach:2.1,front:.1,height:.8,hands:'lay',kneel:.2})){
         facts.box=1
         facts.beans=0
@@ -665,7 +701,7 @@ const lead={
     }
     if(by(ops,kitchen,5.4) && facts.at>5) ops.chat('tin',[D('깡통 하나 챙겼어.','I got us a tin.'),J('뭔데요?','What is it?'),D('몰라. 읽어 봐.','No idea. You read it.'),J('…소고기요.','…Beef.')])
     if(ops.said('tin') && quiet(ops) && ops.elapsed('tin',dt)>1.5) ops.chat('tin2',[D('…쟤 앞에서는 까지 말자.','…We don’t open it in front of her.')])
-    return Math.hypot(ox.x-clear.x,ox.d-clear.d)<3.2 && quiet(ops)
+    return ox.d<clear.d+3.6 && Math.abs(ox.x-clear.x)<3 && quiet(ops)
   },
   leave(ops){
     ops.watcher=null
@@ -735,16 +771,7 @@ function rouse(ops){
 }
 
 // ---- Seven: down ----------------------------------------------------------------------------
-// s: metres along it. o: how far off to the right. He leans, she considers it.
-const hurdles=[
-  {s:9,o:-.5,r:.9,kind:'crate'},{s:20.5,o:0,r:9,kind:'line'},{s:29,o:.9,r:1,kind:'pots'},{s:35.5,o:-1,r:.9,kind:'crate'},
-  {s:46.5,o:0,r:9,kind:'line'},{s:53,o:1.2,r:1.1,kind:'rope'},{s:59.5,o:-1,r:1,kind:'crate'},{s:67.6,o:0,r:9,kind:'pole'},
-  {s:78,o:.9,r:1.1,kind:'stack'},{s:86.5,o:-1,r:1.1,kind:'stack'},{s:94,o:0,r:9,kind:'branch'},{s:102,o:.9,r:1.1,kind:'rocks'},{s:109.5,o:-.9,r:1.1,kind:'stack'},
-  {s:129,o:0,r:9,kind:'branch'},{s:136,o:-.9,r:1.1,kind:'rocks'},{s:143,o:1,r:1.1,kind:'rocks'},{s:150.5,o:0,r:9,kind:'branch'}
-]
-export {hurdles}
 const low=kind=>['line','pole','branch'].includes(kind)
-const stopAt=121
 const ride={
   enter(ops){
     Object.assign(ops.facts,{ride:{s:0,o:0,v:1.5,grip:3,hit:[]},rung:0})
@@ -1053,6 +1080,7 @@ export const oxNight={
   },
   always(ops,dt){
     const {facts}=ops,ox=ops.ox,event=ops.game.step?.event
+    for(const a of ops.people) if(a.staged && a.hp && !a.hidden && a.still && !a.path?.length) ops.rest(a,dt)
     ops.rideLift=ops.mounted?.86-.5*(ops.ducked?1:0):0
     if(ox && !ops.astride && !ops.black){
       ox.update(dt)
@@ -1078,12 +1106,12 @@ export const oxNight={
     const soldier=(id,x,d,yaw,props={})=>person(id,'enemy',x,d,{side:-1,staged:true,calm:true,fixed:true,yaw,name:'Soldier',...props})
     soldier('bank',-15.9,86.4,0,{seed:3,lantern:true})
     soldier('bucket',-11.6,106.8,-2,{seed:21})
-    soldier('young',-15.6,98.4,1.2,{seed:9,name:'Young soldier',still:{x:-15.6,d:98.4,yaw:1,seated:true},pose:'write'})
+    soldier('young',-15.6,98.4,1.2,{seed:9,name:'Young soldier',still:{x:-15.6,d:98.4,yaw:1,seated:true},seated:true,pose:'write'})
     soldier('old',-13.7,100.1,-2.4,{seed:14,name:'Older soldier',still:{x:-13.7,d:100.1,yaw:-2.2,seated:true}})
-    soldier('farm',-8.9,113.4,-2.1,{seed:17,name:'Farm boy',asleep:true,pose:'sleep'})
-    soldier('sleepy',-.7,111.75,2.4,{seed:26,name:'Sleepy soldier',asleep:true,pose:'sleep'})
+    soldier('farm',-6.7,113.6,-2,{seed:17,name:'Farm boy',asleep:!facts.up,pose:facts.up?null:'sleep'})
+    soldier('sleepy',-.7,111.75,2.4,{seed:26,name:'Sleepy soldier',asleep:!facts.pat,pose:facts.pat?null:'sleep'})
     soldier('lane',7.2,112,3.1,{seed:5,lantern:true})
-    soldier('cook',-7.6,95.4,1.4,{seed:8,asleep:true,pose:'sleep'})
+    soldier('cook',-7.6,95.4,1.4,{seed:8,asleep:!facts.awake,pose:facts.awake?null:'sleep'})
     soldier('captain',13.9,103.2,-1.6,{seed:4,name:'Captain'})
     soldier('clerk',12.9,102.4,2.6,{seed:47,side:0,name:'Clerk',pose:'write',still:{x:12.9,d:102.4,yaw:2.6,seated:true}})
     soldier('medic',medic.x,medic.d,.6,{seed:33,asleep:true,pose:'sleep'})

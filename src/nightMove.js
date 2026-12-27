@@ -82,7 +82,8 @@ const reading=[
 const list={
   enter(ops){
     // Last light goes while he reads, and it is full dark by the fires.
-    ops.facts.night=.62
+    // The evening they went for the ox is over by the time he gets to it.
+    ops.facts.night=ops.game.deeds.has('oxHome')?.88:.62
     ops.facts.read=0
   },
   resume(ops){
@@ -125,7 +126,7 @@ const list={
       J('같은 반이었어요. 우리 반에서 제일 예뻤어요.','A boy from my class. He had the nicest hand of any of us.'),
       S('글씨가 무슨 죄냐.','It isn’t the handwriting’s fault.')])) return false
     if(!facts.quiet) return void (ops.elapsed('hush',1/60)>1.8 && (facts.quiet=1)),false
-    const hurry=outcome(ops).orders!=='intercepted'
+    const hurry=outcome(ops).orders!=='intercepted' || outcome(ops).known
     if(ops.once('tonight',[S('마을이 몇이냐.','How many villages?'),J('일곱이요.','Seven.'),
       S('오늘 밤에 다 깨워야겠구나.','Then we wake all seven tonight.'),
       O('백 장이면 돼요? 손으로 밀면 금방이에요.','Will a hundred do? I can pull them by hand before you’ve eaten.'),
@@ -295,7 +296,7 @@ const coats={
         ops.talk(talkOf[at.id](ops))
         ops.save()
       }
-      const hurry=outcome(ops).orders!=='intercepted'
+      const hurry=outcome(ops).orders!=='intercepted' || outcome(ops).known
       if(hurry && ops.elapsed('column',dt)>75 && left.length<4) return leaveNow(ops)
       return false
     }
