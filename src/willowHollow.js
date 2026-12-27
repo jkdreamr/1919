@@ -228,7 +228,7 @@ const dishes={
         facts.tied=p.x<1.5?-1:1
         if(facts.tied>0){
           game.emit('wood',places.grannyDoor)
-          ops.talk([J('두 번 감고… 한 번은 내 쪽으로.','Twice around… then once toward me.'),Y('네가 봄에 묶은 대문. 여태 안 열린다.','That gate you tied in spring. It hasn’t opened since.'),J('…푸는 법은 저도 몰라요.','…I don’t know how to undo it either.')])
+          ops.talk([J('두 번 감고… 한 번은 내 쪽으로.','Twice around… then once toward me.'),Y('네가 봄에 묶은 대문. 여태 안 열린다.','That gate you tied in spring. It hasn’t opened since.'),J('…제가 와서 풀게요.','…I’ll come back and undo it.')])
         }
       }else if(p.x<8) ops.chat('wind',Y('문 묶어라. 바람 들면 장판 운다.','Tie the door. The wind gets in under the floor mats.'))
       return false

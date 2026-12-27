@@ -108,7 +108,11 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     plan.run=!pick.low
     return {hold:true}
   }
-  if(event==='mend' && a?.id?.startsWith('hit')) return pick.beat && tap(.3),{special:true}
+  if(event==='mend' && facts.mend && goal){
+    visit(goal,1.5)
+    if(a?.id?.startsWith('hit') && pick.beat) tap(.3)
+    return {special:true}
+  }
   if(event==='supper' && !facts.ate){
     Object.assign(plan,{go:null,face:who(pick.rice==='own'?'father':pick.rice)})
     if(!talking && a?.id==='rice'+pick.rice[0].toUpperCase()+pick.rice.slice(1)) tap()
