@@ -222,6 +222,8 @@ export function marketTown(art){
     june(art,()=>art?.tree(x,d,s,pine,false,rise(x,d)))
   }
   if(!art) return field
+  // In June the sun stands a good deal higher than on the map’s own day.
+  art.sunDirection.y=40*Math.tan(.57)
   // Barley either side of the road in, and up the slope behind the wall.
   for(let i=0;i<5200;i++){
     const s=i%2?1:-1,x=s*(3.6+rng()*16),d=-17-rng()*24
@@ -229,6 +231,12 @@ export function marketTown(art){
     art.blade(x,d,.42+.4*rng(),true)
   }
   june(art,()=>ground(art))
+  // Weeds are sown before there are houses. None of them grow through a floor.
+  const {positions}=art.grass
+  for(let k=0;k<positions.length;k+=15){
+    const x=positions[k],d=-positions[k+2]
+    if(x>4.9 && x<14.8 && d>31.3 && d<46.4) for(let v=1;v<15;v+=3) positions[k+v]-=4
+  }
   return field
 }
 
@@ -359,9 +367,10 @@ function ground(art){
   const rng=random(77),{positions}=art.grass
   for(let i=0;i<9000;i++){
     const x=(rng()-.5)*74,d=62+rng()*54
-    if(Math.abs(x-path(d))<1.1+.5*rng()) continue
+    // Three people have sat this patch flat, and want to see the town.
+    if(Math.abs(x-path(d))<1.1+.5*rng() || Math.hypot(x-9.1,d-98)<2.6) continue
     const from=positions.length,y=rise(x,d)
-    art.blade(x,d,.16+.4*rng()**2)
+    art.blade(x,d,(.16+.4*rng()**2)*(Math.hypot(x-9.1,d-94)<9?.5:1))
     for(let k=from+1;k<positions.length;k+=3) positions[k]+=y
   }
 }

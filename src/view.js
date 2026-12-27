@@ -883,7 +883,7 @@ export class View {
     this.smokeTime-=dt
     if(this.smokeTime<=0){
       this.smokeTime=this.options.quality===0?.58:.29
-      for(const s of this.art.steam) puff(s,0xffefd5,.31,1.56,.35,.16,{ambient:true,opacity:.48})
+      for(const s of this.art.steam) puff(s,0xffefd5,s.size??.31,s.life??1.56,.35,.16,{ambient:true,opacity:s.opacity??.48})
       if(p) for(const chimney of this.art.chimneys){
         if(distance(p,chimney)<43) puff(chimney,0xb3ada2,1.6,4.2,.65,.79,{ambient:true,opacity:.54})
       }

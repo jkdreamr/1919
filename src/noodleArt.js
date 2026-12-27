@@ -2,6 +2,7 @@ import * as T from 'three'
 import {SetArt,column,serif} from './setArt.js'
 import {builders,holds,page,paper,propMesh} from './props.js'
 import {clamp,point,random} from './field.js'
+import {climate} from './nature.js'
 import {pitches,rise,town} from './marketTown.js'
 import {seatOf,stations} from './noodleKitchen.js'
 import {noodleStrokes} from './noodleStrokes.js'
@@ -87,6 +88,13 @@ Object.assign(builders,{
     s.ball(.032,.02,.032,0x9c7a44,at(.045,.21,.02))
     return {}
   },
+  stallSack(s){
+    // It has slumped, as flour does, on the side where nothing is hidden.
+    const cloth=(x,y,z)=>.5+.5*sin(x*61+y*17)*sin(z*53-y*23)>.62?0xc6b894:0xd8ccb0
+    s.turned([[0,0],[.15,0],[.205,.045],[.222,.15],[.205,.27],[.15,.36],[.075,.405],[.05,.42],[.085,.455],[.072,.48],[.03,.468],[0,.46]],cloth,26,at(0,0,0,.05,0,-.06))
+    s.rope([[.052,.42,0],[0,.424,.054],[-.052,.42,0],[0,.417,-.054],[.054,.421,.004],[.1,.39,.03]],.006,0x7d6844)
+    return {}
+  },
   stallJar(s){
     s.turned([[0,0],[.15,0],[.21,.16],[.22,.3],[.17,.44],[.18,.46],[.155,.46],[.19,.3],[0,.28]],(x,y)=>.7+.1*sin(y*90)>.7?0x6b432e:0x5b3626,30)
     s.turned([[0,.4],[.166,.4]],0x6f8b90,26)
@@ -98,7 +106,7 @@ Object.assign(builders,{
 export const coins=(n=14)=>new T.Group().add(propMesh({kind:'coins',count:n}))
 export const noodleBowl=(turn='21100')=>new T.Group().add(propMesh({kind:'stallBowl',turn}))
 holds.stallBowl={...holds.bowl}
-holds.stallTray={left:'grip',right:'grip',eye:[0,-.33,-.56],tilt:.1,leftAt:[-.44,.02,.12],rightAt:[.44,.02,.12],roll:.3}
+holds.stallTray={left:'grip',right:'grip',eye:[0,-.285,-.66],tilt:.16,leftAt:[-.44,.02,.12],rightAt:[.44,.02,.12],roll:.3}
 
 // ---- The cart -----------------------------------------------------------------
 const wheel=x=>[[x,.34,0,.68,.055,0,dark,0,0,PI/2,18],[x,.34,0,.58,.06,0,oak,0,0,PI/2,18],[x*1.03,.34,0,.13,.09,0,iron,0,0,PI/2,10]]
@@ -111,7 +119,7 @@ const cartParts=()=>[...boards(.84,1.16,.86,5),...wheel(-.66),...wheel(.66),
 const leaves=()=>[...boards(.845,.5,.7,4,-.86),...boards(.845,.34,.5,3,.8,.12),
   [-1.05,.42,.26,.05,.84,.05,dark],[-1.05,.42,-.26,.05,.84,.05,dark],[.92,.42,.3,.05,.84,.05,dark],
   // Two poles and a rail, and nothing yet to hang on them.
-  [-.56,1.36,.42,.045,1.1,.045,dark],[.56,1.36,.42,.045,1.1,.045,dark],[0,1.9,.42,1.3,.05,.05,oak]]
+  [-.62,1.57,.42,.045,1.52,.045,dark],[.62,1.57,.42,.045,1.52,.045,dark],[0,2.31,.42,1.42,.05,.05,oak]]
 // Somewhere to sit with your legs under you: a door on two trestles.
 const bench=()=>[...boards(.375,3.1,.78,5),...[-1.35,0,1.35].flatMap(x=>[[x,.18,-.3,.07,.36,.07,dark],[x,.18,.3,.07,.36,.07,dark]]),[0,.3,-.33,2.9,.09,.04,dark],[0,.3,.33,2.9,.09,.04,dark]]
 const loose=()=>[-3,-2,-1,0,1,2].flatMap(i=>[[0,.95,(i+.5)*.23,.035,1.86+.05*(i%2),.215,i%2?0x7f6a50:0x6f5b45]]).concat([[.03,.5,0,.04,.09,1.36,0x5d4a37],[.03,1.45,0,.04,.09,1.36,0x5d4a37]])
@@ -205,7 +213,7 @@ const sets=[
   {id:'kettle',far:40,prop:'stallKettle',at:game=>facts(game).set?stallAt(game,stations.broth[0],stations.broth[1],.86):stallAt(game,-.3,1,.86)},
   {id:'jar',far:40,prop:'stallJar',at:game=>facts(game).set?stallAt(game,stations.water[0],stations.water[1]):stallAt(game,.3,1.12,.62)},
   // A sack that weighs a little more than flour does.
-  {id:'sack',far:40,parts:[[0,.2,0,.42,.4,.34,0xd8ccb0,.1],[0,.42,0,.2,.1,.17,0xc9bb99,.1],[0,.395,0,.23,.03,.2,0x6e5b3c,.1]],at:game=>{
+  {id:'sack',far:40,prop:'stallSack',at:game=>{
     const a=facts(game).set?stallAt(game,-1.3,.05):stallAt(game,-.28,.62,.86)
     return a && {...a,yaw:a.yaw+.2}
   }},
@@ -247,7 +255,7 @@ function signAt(game,forward,face=1){
   if(!f.set || f.taken) return null
   // Lying in front of him to be written on, then up on the rail.
   if(!f.hung) return f.writing?{...stallAt(game,0,.78+forward*-.3,.915+forward),pitch:-PI/2+.16,y:.925+(forward>0?.022:0)}:null
-  const a=stallAt(game,0,1.22+forward,1.62)
+  const a=stallAt(game,0,1.22+forward,2.03)
   return {...a,yaw:face>0?0:PI}
 }
 export class NoodleArt extends SetArt {
@@ -266,7 +274,7 @@ export class NoodleArt extends SetArt {
     const flour=new T.MeshLambertMaterial({color:0xeee3c9})
     this.dough=new T.Mesh(new T.CapsuleGeometry(.05,1,8,18).rotateZ(PI/2),flour)
     this.dough.castShadow=true
-    this.dust=new T.Mesh(disc,new T.MeshLambertMaterial({color:0xf3ead6,transparent:true,opacity:.5,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
+    this.dust=new T.Mesh(disc,new T.MeshLambertMaterial({color:0xf3ead6,map:floury(),transparent:true,opacity:.8,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
     this.stream=new T.Mesh(new T.CylinderGeometry(.012,.018,1,8),new T.MeshPhongMaterial({color:0xc99f5e,transparent:true,opacity:.8}))
     this.gourd=new T.Mesh(new T.SphereGeometry(.085,18,10,0,PI*2,PI/2,PI/2),new T.MeshLambertMaterial({color:0xb8924f,side:T.DoubleSide}))
     this.knife=new T.Mesh(new T.BoxGeometry(.008,.075,.2),new T.MeshPhongMaterial({color:0x8d9094,specular:0xffffff,shininess:70}))
@@ -282,7 +290,7 @@ export class NoodleArt extends SetArt {
     const c=pitches.gate
     this.fire={x:c.x+pot[0],d:c.d+pot[1],y:.2,size:.34,lit:false}
     art.fires.push(this.fire)
-    this.vapour={x:c.x+pot[0],d:c.d+pot[1],y:-20}
+    this.vapour={x:c.x+pot[0],d:c.d+pot[1],y:-20,size:.17,life:1.15,opacity:.26}
     art.steam.push(this.vapour)
     this.crown=new T.Object3D()
     this.bowls=new Map()
@@ -389,8 +397,16 @@ export class NoodleArt extends SetArt {
       m.geometry.computeVertexNormals()
     }
   }
+  // One dry June day. The map it stands on belongs to a wet October.
+  weather(){
+    const {art,scene}=this,early=art.dawn.value,noon=art.evening.value?0:1-early
+    climate.rain=0
+    scene.fog.density=.021*(1+.35*early-.46*noon)
+    art.sun.intensity*=1+.34*noon
+  }
   update(game,p,dt=1/60){
     super.update(game)
+    this.weather()
     holds.stallTray.list=-(game.ops?.tilt??0)*.6
     this.blow(game,p)
     const {ops}=game,f=facts(game),k=f.k,open=!!f.set,t=game.clock
@@ -424,7 +440,7 @@ export class NoodleArt extends SetArt {
     const pull=k?.roll?1:clamp(kitchen?.stretching??0,0,1)
     show(this.dust,open && f.lit)
     const kneads=open && f.lit && k && (k.cut<3 || k.roll)
-    if(c) this.dust.position.set(...spot('board',-.026)),this.dust.scale.set(.27,1,.2)
+    if(c) this.dust.position.set(...spot('board',-.026)),this.dust.scale.set(.235,1,.3)
     if(show(this.dough,kneads)){
       const long=.09+.17*pull-(k.roll?k.cuts*.055:0),fat=1.25-.62*pull
       this.dough.position.set(...spot('board',.0))
@@ -490,6 +506,17 @@ export class NoodleArt extends SetArt {
     }
     for(const [key,mesh] of this.bowls) if(!kept.has(key)){this.scene.remove(mesh);this.bowls.delete(key)}
   }
+}
+// Flour, thrown by hand: thick in the middle and nothing at the edge.
+function floury(){
+  return page(128,128,(c,w,h,rng)=>{
+    c.clearRect(0,0,w,h)
+    for(let i=0;i<2600;i++){
+      const r=w*.48*(1-(1-rng())**1.7),a=rng()*7,s=.6+rng()*2.2
+      c.fillStyle='rgba(255,250,238,'+(.5*(1-r/(w*.5))).toFixed(2)+')'
+      c.fillRect(w/2+r*cos(a),h/2+r*sin(a),s,s)
+    }
+  })
 }
 // Suds, seen from above.
 function froth(){
