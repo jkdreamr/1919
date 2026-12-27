@@ -431,7 +431,6 @@ export const hill={
     }
     // Straw for tomorrow’s shoes. His hands are the last thing anybody looks at today.
     const straw=point(8.62,97.95)
-    ops.prop('straw','armful',straw.x,straw.d,{y:.03,yaw:.7})
     ops.offer('twist',straw,'Twist the straw',{time:3.4,reach:2.6,front:-1,height:.3,hands:'twist'})
     const clerk=ops.who('taesik')
     if(!facts.taken && (facts.cue?.last??0)>=4 && !facts.fetch) facts.fetch=1,goes(ops,'taesik',[[3.2,37.2],[1,32.4],[2.4,32.7]],2.4)

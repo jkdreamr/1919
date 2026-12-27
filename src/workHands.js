@@ -107,9 +107,28 @@ const works={
     rag.mesh(right,material,'Cloth',-.05,-.035,-.085)
     root.userData.pose=({time=0,action=0})=>{
       const down=smooth(action,0,.14)*(1-smooth(action,.9,1)),sweep=sin(time*4.6)
-      right.position.set(.12+.15*sweep*down,-.45+.23*down,-.42-.04*down-.03*cos(time*4.6)*down)
+      right.position.set(.11+.15*sweep*down,-.45+.26*down,-.42-.13*down-.03*cos(time*4.6)*down)
       right.rotation.set(-.55*down,.25-.2*sweep*down,-.2)
       right.userData.flex?.(.3)
+    }
+  },
+  // A dead branch, held out over a fire and let go.
+  feed(root,material,left,right){
+    left.visible=false
+    const wood=new Batch()
+    const limb=[[0,.01,.17],[.006,0,.02],[-.008,.012,-.16],[.012,.004,-.34],[-.004,.03,-.5]]
+    for(let i=1;i<limb.length;i++) wood.line(i%2?0x4c3a2b:0x574432,limb[i-1],limb[i],.0135-.0022*i,.0115-.0022*i,7)
+    for(const [i,to] of [[2,[-.09,.07,-.27]],[3,[.1,.05,-.45]],[3,[-.05,-.04,-.44]]]) wood.line(0x453527,limb[i],to,.006,.003,6)
+    const branch=wood.mesh(root,material,'Branch')
+    root.userData.pose=({action=0,time=0})=>{
+      const up=smooth(action,0,.24),out=smooth(action,.26,.6),free=smooth(action,.66,.8),back=smooth(action,.78,1)
+      const x=.2-.1*out,y=-.47+.27*up-.02*out-.24*back,z=-.36-.17*out+.08*back
+      right.position.set(x,y+.0015*sin(time*2.1),z)
+      right.rotation.set(-.25+.2*out,.3*out,-.25)
+      right.userData.flex?.(1-.8*free)
+      branch.position.set(x-.012,y+.012-.5*free*free,z-.05-.1*free)
+      branch.rotation.set(.3-.42*out-.5*free,.35*out+.1,.1)
+      branch.visible=free<.96
     }
   },
   // Straw rope, rolled between two palms. It grows out of the bottom.
