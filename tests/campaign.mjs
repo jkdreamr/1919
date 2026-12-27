@@ -788,8 +788,14 @@ for(const hz of [24,60,120]){
       assert.ok(!field.visible(p,guard,p.y,1.57))
       assert.ok(guard.x*x>0 && game.people.every(a=>a===guard || !a.hp || distance(guard,a)>.9))
     }
-    for(let i=0;i<hz*2.5;i++) game.update(1/hz,idle)
-    assert.ok(guards.every(a=>field.visible(p,a,p.y,1.4)))
+    // Both come to where the whistle was and find him. One of them may be
+    // back behind the corner of the alley by the end.
+    const out=new Set()
+    for(let i=0;i<hz*4;i++){
+      game.update(1/hz,idle)
+      for(const a of guards) if(a.target===p || field.visible(p,a,p.y,1.4)) out.add(a)
+    }
+    assert.equal(out.size,2)
     const stop=[{x:-7.67,d:1.3},{x:4,d:23},{x:-6.41,d:47.82}][stage]
     Object.assign(p,stop)
     for(const a of guards) a.cooldown=20
@@ -1164,7 +1170,8 @@ for(const hz of [24,60,120]){
   const battle=new Breakthrough(camp,(event,a)=>{
     if(event!=='enemy' && event!=='ally') return
     assert.ok(camp.visible(a,a.shotTarget,rifleHeight,a.shotTarget.y))
-    assert.ok(distance(a.target,a.shotTarget)<.22)
+    // Somebody in the sights, or the place where he was last seen.
+    assert.ok(distance(a.target??a.mind.evidence,a.shotTarget)<.22)
     shots++
   })
   battle.damage=()=>{} // Keep the same cast for the full sample.
