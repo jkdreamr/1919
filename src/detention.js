@@ -1,4 +1,5 @@
 import {point} from './field.js'
+import {setPage} from './book.js'
 import {dots,read,same,timing} from './rhythm.js'
 import {ahead,by,play,tail} from './cues.js'
 import {Head} from './gestures.js'
