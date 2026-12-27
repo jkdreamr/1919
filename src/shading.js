@@ -28,6 +28,12 @@ export const light={
   airShape:{value:new T.Vector4()},
   airTint:{value:new T.Vector3()},airGlow:{value:new T.Vector3()},
   airSun:{value:new T.Vector3(0,1,0)},airClock:{value:0},airBase:{value:0},
+  // The four nearest lamps or fires, for smoke and breath: position and reach,
+  // then colour. airBeam is the sun's own strength and airFill what is left
+  // where there is no sky.
+  lampAt:{value:Array.from({length:4},()=>new T.Vector4())},
+  lampGlow:{value:Array.from({length:4},()=>new T.Vector3())},
+  airBeam:{value:new T.Vector3()},airFill:{value:new T.Vector3()},
   // The light meter behind the print, for whatever is drawn after it.
   eyeMeter:{value:null},eyeReady:{value:0}
 }
@@ -98,7 +104,9 @@ export const sunShadow=`
   }
 `
 
+// How far off a surface to read it: past the cells its own wall has darkened.
 export const skySample=`
+  const float skyReach=.8;
   uniform highp sampler3D skyMap;
   uniform vec4 skyFine,skyCoarse;
   uniform float skyReady;
@@ -168,6 +176,28 @@ export const skySample=`
   }
 `
 
+// Light on a puff of smoke, breath or dust, worked out once per corner. Sky,
+// sun and lamps all reach it, so a plume goes from grey to gold as it drifts
+// past a lantern and stays dark under a roof.
+export const smokeLight=`
+  ${skySample}
+  uniform vec4 lampAt[4];
+  uniform vec3 lampGlow[4],airBeam,airFill,airSun;
+  vec3 smokeLight(vec3 p,vec3 eye){
+    vec4 seen,low;
+    skyAround(p,seen,low);
+    vec3 sum=airFill+(skyIrradiance(seen,low,vec3(0.,1.,0.))+skyIrradiance(seen,low,vec3(0.,-1.,0.)))*.159;
+    float front=max(0.,dot(normalize(p-eye),airSun));
+    sum+=airBeam*(skyReady>0.?low.b:1.)*(.1+.42*front*front*front*front);
+    for(int i=0;i<4;i++){
+      vec3 to=lampAt[i].xyz-p;
+      float gap=dot(to,to);
+      sum+=lampGlow[i]*.2/(gap+.4)*max(0.,1.-gap*lampAt[i].w);
+    }
+    return sum;
+  }
+`
+
 // Height fog. The integral of an exponential layer along the ray, coloured by
 // the sky away from the sun and by the sun toward it. Blue scatters out of a
 // long path first, so distant sunlit ground warms while the shade cools.
@@ -226,11 +256,24 @@ function patch(){
     // Set by lights_fragment_begin for whatever comes after it.
     vec4 skySeen,skyLow;
     float sunSeen;
+    // Daylight that lands on the far side of a paper screen and comes through.
+    vec3 throughPaper(vec3 at,vec3 n){
+      vec3 back=-normalize(mat3(worldFromView)*n);
+      vec4 seen,low;
+      skyAround((worldFromView*vec4(at,1.)).xyz+back*skyReach,seen,low);
+      vec3 behind=skyIrradiance(seen,low,back);
+      #if NUM_DIR_LIGHTS>0
+        vec3 toSun=directionalLights[0].direction;
+        float facing=-dot(n,toSun);
+        if(facing>0.) behind+=directionalLights[0].color*facing*(sunShape.w<.5?low.b:sunVisibility(at-n*.2,-n,toSun));
+      #endif
+      return behind*.115;
+    }
   `
   swap('lights_fragment_begin','IncidentLight directLight;',`IncidentLight directLight;
     vec3 worldAt=(worldFromView*vec4(geometryPosition,1.)).xyz;
     vec3 worldFacing=normalize(mat3(worldFromView)*geometryNormal);
-    skyAround(worldAt+worldFacing*.34,skySeen,skyLow);
+    skyAround(worldAt+worldFacing*skyReach,skySeen,skyLow);
   `)
   // The first directional light is always the sun.
   swap('lights_fragment_begin','getDirectionalLightInfo( directionalLight, directLight );',`getDirectionalLightInfo( directionalLight, directLight );
