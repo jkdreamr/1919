@@ -259,22 +259,13 @@ export class Mission extends Chapter {
     this.shareAt=this.clock
     this.emit('ceramic',point(-1.3,1.5))
   }
-  get canPush(){
-    // Leave time for families to cross, and keep the last chance to reach
-    // an optional objective until its normal deadline.
-    return this.pending>0 && this.p.hp>0 && !this.vault && !this.helpTime && !this.rearPatrol &&
-      this.objective.event!=='sacrifice' && (!this.bonus || this.pending>1) &&
-      this.alive.length<=2
+  reinforcing(dt){
+    // Leave time for families to cross, and don't end an errand somebody is
+    // in the middle of.
+    if(this.vault || this.helpTime || this.rearPatrol || this.bonus && this.pending===1 && this.holding.length) return false
+    return super.reinforcing(dt) && (this.objective.event!=='sacrifice' || !this.holding.length)
   }
-  push(){
-    if(!this.canPush) return
-    // New arrivals move under covering fire before lining up their first shot.
-    const supported=this.coverFire(5)
-    this.spawn(supported?3:0)
-    this.focus=1
-    this.pushUntil=this.clock+1.6
-    this.emit('ready')
-  }
+  get breathing(){return this.objective.event==='sacrifice'?4.5:.6}
   get travelRestriction(){
     if(this.panic!==undefined) return 'Follow the escape route on foot.'
     if(this.fighting) return 'Travel resumes after the battle.'
@@ -671,7 +662,7 @@ export class Mission extends Chapter {
       const guards=this.alive
       const approach=Array.from({length:this.wave[0]},(_,i)=>{
         const lane=(i%2?1:-1)*(.65+Math.random()*.64)
-        // Pressing G may bring the relief pair in while both lanes are occupied.
+        // The relief pair can come in while both lanes are still occupied.
         const depths=rear?[17,15,13]:[33,35,31]
         return depths.map(d=>point(lane,d)).find(rank=>guards.every(a=>distance(a,rank)>=.95))
       })
@@ -927,7 +918,6 @@ export class Mission extends Chapter {
     if(step.waves){
       this.runner=null
       this.coverUntil=0
-      this.pushUntil=0
       this.emit('combat',false)
     }
     // The arrest happens on the officer's order, after Min-jae calls out.
@@ -1268,7 +1258,7 @@ export class Mission extends Chapter {
     this.resultUntil=this.clock+3
   }
   updateCrossings(){
-    if(this.courtyard && this.respite) this.evacuate(this.courtyard)
+    if(this.courtyard && this.pending && !this.alive.length) this.evacuate(this.courtyard)
     for(const pair of this.families){
       for(const person of pair){
         if(person.d<54) person.crossed=true

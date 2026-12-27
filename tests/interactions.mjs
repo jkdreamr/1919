@@ -402,11 +402,7 @@ for(const hz of [24,60,120]){
     assert.ok(target && scout.bandaged && !rescue.treating)
     assert.equal(rescue.evacuee,scout)
     assert.ok(!rescue.squad.includes(scout))
-    rescue.respite=1
-    assert.equal(rescue.canPush,false)
-    rescue.push()
     assert.equal(rescue.pending,2)
-    rescue.respite=0
     rescue.hits+=2
     rescue.p.x=scout.x+fraction*(target.x-scout.x)
     rescue.p.d=scout.d+fraction*(target.d-scout.d)
@@ -414,8 +410,6 @@ for(const hz of [24,60,120]){
     assert.ok(rescue.extracted && distance(scout,target)<1)
     assert.ok(rescue.squad.includes(scout))
     assert.equal(rescue.pending,1)
-    rescue.respite=1
-    assert.ok(rescue.canPush)
   }
   const road=build(6)
   const defense=new Mission(road,6,()=>{},{stage:6,pose:[-2.4,54,0,0]})
