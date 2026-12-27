@@ -230,7 +230,8 @@ export class Mountains extends Chapter {
     tries=tries.key===key?{key,n:tries.n+1}:{key,n:1}
     const [x,d]=save.pose,here=point(x,d)
     const spare=this.hostile.filter(a=>!a.tag && !a.calm).sort((a,b)=>distance(b,here)-distance(a,here))
-    for(const a of spare.slice(0,Math.min(tries.n-2,Math.ceil(spare.length*.6)))) this.remove(a)
+    const fewer=Math.min(Math.max(0,tries.n-2),Math.ceil(spare.length*.6))
+    for(const a of spare.slice(0,fewer)) this.remove(a)
   }
   begin(id){
     const phase=phases[order.get(id)]

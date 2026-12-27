@@ -25,7 +25,7 @@ const terraces=[[4,166],[-2,180],[-4,194],[-1,205]]
 function release(g,unit,n,round=false){
   const men=g.people.filter(a=>a.held && a.unit===unit && a.side<0 && a.hp).sort((a,b)=>b.d-a.d).slice(0,n)
   for(const [i,a] of men.entries()) Object.assign(a,{held:false,waits:false,waitFor:false,calm:false,speed:3.3,cooldown:2.5,pause:g.clock+i*.8,
-    rally:round?point(1+i,213):point(unit==='tail'?14:18,216),path:round?terraces.map(([x,d])=>[x+i*.9,d-i]):[...road.filter(([,d])=>d>a.d+2),[13.4,198]]})
+    rally:round?point(5+i,217):point(unit==='tail'?14:18,216),path:round?terraces.map(([x,d])=>[x+i*.9,d-i]):[...road.filter(([,d])=>d>a.d+2),[13.4,198]]})
   return men.length
 }
 // Three timbers wedged across the deck. Rounds and hands both count.
@@ -197,7 +197,7 @@ export const crossingPhases=[
       now.ease=false
       now.waiting=true
       // “More behind.” These are the ones behind.
-      const men=size(g,2,4,5)
+      const men=size(g,3,7,9)
       g.soldiers(Array.from({length:men},(_,i)=>[20.4+(i%2)*1.2,124-Math.floor(i/2)*1.7]),i=>({calm:true,held:true,waits:true,unit:'rear',training:i?undefined:'officer',exit:point(20,104)}))
       if(g.log.lure && tags.namIl?.hp){
         g.put(tags.namIl,...distance(tags.namIl,g.p)>20?[tags.namIl.x,tags.namIl.d]:[7.6,211.4])
@@ -301,7 +301,7 @@ export const crossingPhases=[
         }
         if(!now.sent?.includes(tag)){
           const last=now.sentAt??-Infinity
-          const wait=tag==='chilBok'?5:tag==='dol'?.2:3
+          const wait=tag==='dol'?.2:3
           if(clock-last<wait) break
           ;(now.sent??=[]).push(tag)
           now.sentAt=clock
@@ -361,8 +361,16 @@ export const crossingPhases=[
           release(g,'road',size(g,2,3,4))
           now.roadAt=clock+5
         }
-        if(now.sent?.length>2 && g.once('second') && release(g,'tail',size(g,2,4,4),true)) now.secondAt=clock+5
-        if(now.sent?.length>5 && g.once('third')) release(g,'rear',9)
+        // The second party comes from two sides at once.
+        if(now.sent?.length>2 && g.once('second') && release(g,'tail',size(g,2,4,4),true)){
+          now.secondAt=clock+5
+          release(g,'rear',size(g,1,3,4))
+        }
+        // The blind man and the boy go last, but they start early. They wait
+        // behind the last rock before the road.
+        if(now.sent?.length>4 && g.once('lastRock')) for(const [a,x] of [[dol,13.4],[chilBok,12.2]]) if(a?.hp) g.sendOff(a.tag,[[4,222],[x,222.4]],{speed:2})
+        if(now.sent?.includes('chilBok') && !now.frozen && !g.queue.length && chilBok?.hp && g.once('leftBit')) g.talk('leftBit')
+        if(now.sent?.length>6 && g.once('third')) release(g,'rear',9)
         if(clock>now.roadAt && !g.queue.length){
           now.roadAt=null
           g.shout('road')
