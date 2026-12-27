@@ -403,10 +403,12 @@ const bucket={
     const waiting=facts.asked && !facts.told && by(ops,ops.who('cell1'),3.2)
     if(waiting) ops.aim(ops.who('cell1'),'Printer','Tell him about his daughter, or go on','')
     else if(served.includes('cell1') && !(facts.strokes>1) && by(ops,ops.who('cell1'),3.6)) ops.aim(type,'Rice grains','Finish the printer’s line, or go on','')
+    else if(served.length && game.queue.length>1 && by(ops,ops.who(served.at(-1)),3.6)) ops.aim(ops.who(served.at(-1)),'',
+      left.includes('cell3')?'Take the rice down to the last cell':'Finish the round','')
     else if(next) ops.aim(point(Math.sign(next.x)*2.6,next.d),left[0]==='cell3'?'Last cell':'Next cell',
       left.includes('cell3')?'Take the rice down to the last cell':'Finish the round',(left.length===1?'One bowl':left.length+' bowls')+' left in the bucket')
     else ops.aim(null,'','','')
-    if(left[0]==='cell4' && facts.white===1) ops.aim(point(Math.sign(next.x)*2.6,next.d),'Next cell','Slip the boy Min-jae’s white rice',ops.eyed?'The guard is watching your hands':'He has looked away')
+    if(left[0]==='cell4' && facts.white===1 && game.queue.length<2) ops.aim(point(Math.sign(next.x)*2.6,next.d),'Next cell','Slip the boy Min-jae’s white rice',ops.eyed?'The guard is watching your hands':'He has looked away')
     return !left.length && play(ops,'back',dt,[.8,[G('一〇四八番。来い。','One-oh-four-eight. This way.')]])
   }
 }
