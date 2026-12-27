@@ -60,7 +60,7 @@ export function closeUp(game,a){
 export function losingHeart(game,cover){
   if(game.clock<(game.heartAt??0)) return
   game.heartAt=game.clock+.7
-  const squads=game.lines??=new Map()
+  const squads=game.nerve??=new Map()
   for(const a of game.people){
     if(!unnamed(a) || a.hidden) continue
     const name=a.unit??'squad'

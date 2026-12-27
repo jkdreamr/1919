@@ -4,10 +4,13 @@ import {bearing,distance,point} from './field.js'
 // player can't see them and walks in from there.
 const eye=1.62
 
-// Would the player see somebody standing here if they looked?
+// Would the player see somebody standing here if they looked? Somebody who is
+// crouching or riding may straighten up at any moment.
 export function inView(game,spot,height=1.7){
   const {p,field}=game
-  return distance(p,spot)<95 && (field.visible(p,spot,p.y||eye,height) || field.visible(p,spot,p.y||eye,.9))
+  if(distance(p,spot)>=95) return false
+  const sees=y=>field.visible(p,spot,y,height) || field.visible(p,spot,y,.9)
+  return sees(Math.max(p.y||0,eye)) || p.y<eye-.2 && sees(p.y)
 }
 
 const free=(game,spot,taken)=>game.field.open(spot.x,spot.d,.42) &&
