@@ -1073,10 +1073,41 @@ export class View {
       light.intensity=15*mine*beat
     }else if(!light.intensity){
       const lamp=this.hollow?.nearest(p)??this.camp?.nearest(p)
-      if(!lamp || lamp.range>30) return
-      light.position.set(lamp.x,this.field.ground(lamp)+lamp.y,-lamp.d)
-      light.intensity=11*lamp.power*beat
+      if(lamp?.range<=30){
+        light.position.set(lamp.x,this.field.ground(lamp)+lamp.y,-lamp.d)
+        light.intensity=11*lamp.power*beat
+      }
     }
+    if(this.field.hollow) this.moonBack(game,dt)
+  }
+  // What the snow gives back of the moon, for the face he is talking to or the
+  // thing under his hands. It borrows whichever lamp has nothing to do.
+  moonBack(game,dt){
+    const {p}=game,{lights}=this.props,close=a=>a && !a.hidden && a.hp>0 && distance(a,p)<5 && this.field.visible(p,a,p.y,a.seated||a.duck?.7:1.4)
+    for(const light of lights) if(light.userData.bounce){
+      light.color.setHex(0xffa85c)
+      light.distance=8.5
+      light.userData.bounce=false
+    }
+    const work=game.action?.at,ahead=a=>Math.cos(bearing(p,a)-p.yaw)
+    const face=close(game.speaker)?game.speaker:game.people.filter(a=>close(a) && distance(a,p)<3.2 && ahead(a)>.6).sort((a,b)=>distance(a,p)-distance(b,p))[0]
+    const at=face??(work && distance(work,p)<4?work:null),dark=this.art.night.value*(1-this.art.dawn.value)
+    const was=this.bounce??={x:p.x,d:p.d,y:1.7,power:0},rate=dt?1-Math.exp(-dt*3.4):1
+    if(at){
+      // Between the two of them and a little to one side.
+      const gap=distance(at,p),turn=bearing(p,at),near=Math.min(.85,gap*.55)
+      const to={x:at.x-near*Math.sin(turn)+.5*Math.cos(turn),d:at.d-near*Math.cos(turn)-.5*Math.sin(turn),y:face?face.seated||face.duck>.4?1.35:1.8:1.35}
+      const pull=was.power<.05?1:rate
+      for(const key of ['x','d','y']) was[key]+=(to[key]-was[key])*pull
+    }
+    was.power+=(Number(!!at)*dark-was.power)*rate
+    const light=lights.find(l=>!l.intensity)
+    if(!light || was.power<.02) return
+    light.position.set(was.x,this.field.ground(was)+was.y,-was.d)
+    light.color.setHex(0xc9d6ff)
+    light.distance=6
+    light.intensity=.62*was.power
+    light.userData.bounce=true
   }
   // Nothing grows on a floor, or where people walk from the door to the lane.
   swept(game,now){

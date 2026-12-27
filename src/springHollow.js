@@ -27,7 +27,7 @@ export const flock=[['f0',0,'man',845],['f1',0,'woman',632],['f2',1,'man',204],[
 
 export function villagers(ops){
   ops.cast('gran','woman',7.4,-122,{side:0,name:'Grandmother',seed:191,hidden:true,speed:2.45,elder:true})
-  ops.cast('boymother','woman',-8.1,-92.6,{side:0,seed:77,activity:'unpinned',hidden:true,speed:2.8})
+  ops.cast('boymother','woman',-9.3,-93.2,{side:0,seed:77,activity:'unpinned',hidden:true,speed:2.8})
   ops.cast('dol','child',7.6,-89.2,{side:0,name:'Dol',hidden:true,speed:3})
   ops.cast('potter','man',8.4,-107.4,{side:0,name:'The potter',seed:851,hidden:true,speed:2.6,elder:true})
   ops.cast('groom','man',8.4,-98.4,{side:0,name:'The groom',seed:1181,hidden:true,speed:2.9})
@@ -208,7 +208,7 @@ const wake={
     still(ops,'groom',8.4,-98.6,{face:point(6,-97)})
     still(ops,'bride',8.7,-96.4,{face:point(6,-97)})
     still(ops,'dol',7.7,-89.6,{face:point(6,-90)})
-    still(ops,'boymother',-8.1,-92.6,{face:hollow.spring})
+    still(ops,'boymother',-9.3,-93.2,{face:hollow.spring})
     still(ops,'farmer',7,-80.5,{face:point(2,-80.6),seated:true})
     still(ops,'birth',-8.1,-79.3,{face:point(0,-79),seated:true})
     for(const id of ['gran','potter','groom','bride','dol','boymother','farmer','birth']) Object.assign(ops.who(id),point(ops.who(id).still.x,ops.who(id).still.d))
@@ -410,8 +410,9 @@ function weds(ops,dt){
       (ops)=>void ops.game.emit('cloth',groom),.8])) return
     facts.wedOut=1
     ops.set('wedDoor','open')
-    still(ops,'groom',3.9,-98.4)
-    still(ops,'bride',4,-97)
+    // Side by side in the doorway he is waiting at, with the ash off the coals.
+    still(ops,'groom',7.2,-98.2)
+    still(ops,'bride',7.4,-97.3)
     ops.save()
     return
   }
@@ -551,7 +552,7 @@ function ghost(ops,dt){
   if(!lee.path?.length && !lee.still) still(ops,'lee',-3.6,-90.9,{face:mother})
   const filling=facts.filling??0
   ops.aim(mother,'The spring',filling?'Fill the bowl for her':'Go and see what is at the spring','')
-  mother.still={x:-8.1,d:-92.6,face:hollow.spring,low:true}
+  mother.still={x:-9.3,d:-93.2,face:hollow.spring,low:true}
   mother.holding=filling===1?null:{kind:'bowl',empty:true}
   if(!near(ops,mother,4.6)) return void(game.held=null)
   // It drips. Four hands get there sooner than two.
