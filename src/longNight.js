@@ -672,10 +672,8 @@ const goodbyes=[
   ops=>{
     if(ops.facts.refused) return ops.tell('noLetter',[N('…시장 국밥집이 우리 어머니 가게야. 별일 없나 보고만 와.','…The soup stall at the market is my mother’s. Just see that she’s all right.')])
     return ops.tell('dropped',[N('가는 길이면 이것도 전해 줘. 시장 국밥집, 우리 어머니한테.','If you’re going that way, take this too. It’s for my mother, at the soup stall.'),
-      N('안경 잃어버렸다고 하실 거야. 읽어 드려.','She’ll say she’s lost her glasses. Read it to her.')])
+      N('소리 내서 읽어 드리라고 해. …글을 모르셔.','Ask him to read it out loud to her. …She can’t read.')])
   },
-  hush('knows',1.8),
-  ops=>ops.facts.refused || ops.tell('glasses',[N('…글을 모르셔.','…She can’t read.')]),
   hush('out2',2),
   (ops,dt)=>{
     const man=ops.who('courier')

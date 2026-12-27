@@ -1706,7 +1706,7 @@ export class View {
     const meal=game.complete && (event==='rest')
     let kind=game.kind
     const wanted=game.held && (game.held.kind??game.held)
-    if(wanted) kind=holdOf(wanted)?game.kind:wanted
+    if(wanted) kind=wanted==='nothing'?null:holdOf(wanted)?game.kind:wanted
     else if(game.signalTime && !game.canWhistle) kind=game.front.prop
     else if(game.helpTime) kind=game.action?.hands==='none'?game.kind:game.action?.hands??(game.bonus?.bell?'answer':'aid')
     else if(game.clock-(game.ops?.knuckle??-9)<1.2) kind='answer'

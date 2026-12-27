@@ -233,13 +233,14 @@ const cells={
         ops.save()
       }
       // The schoolmaster has been looking across at that cell the whole time.
-      if(facts.tried) play(ops,'his',dt,[
+      // Nobody points a pistol at him.
+      if(facts.tried) ops.game.held=play(ops,'his',dt,[
         [J('민재야. 열쇠 가져왔어. 민재야…','Min-jae. I’ve got the keys. Min-jae…')], // voice: quiet
         2.4,
         ['Schoolmaster|…아까 숨이 멎었소.|…He stopped breathing a while ago.'],
         3.4,
         ['Schoolmaster|산 사람부터 데리고 가시오.|Take the ones who are still alive.']
-      ])
+      ])?null:'nothing'
     }
     for(const [id,x,label,time] of [['yard',-4,'Open the guardroom door',.5],['hatch',5,'Draw the bolt on the wash-house door',1.4],['wash',1.2,'Open the wash-house',.4]]){
       if(ops.passable(id)) continue

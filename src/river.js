@@ -225,7 +225,7 @@ const reeds={
       [has(ops,'boatmanFreed')?J('감옥에 있던 사공 아저씨랑, 국밥집 미자 아주머니요.','The boatman from the prison, and Mi-ja from the soup stall.'):J('국밥집 미자 아주머니요.','Mi-ja, from the soup stall.'),
         J('강을 건너게 해 주세요. 독립군에 들어가려고요.','Please take me over the river. I want to join the independence army.')],
       ...has(ops,'boatmanFreed')?[[N('그 사공이 살아 있어? …다행이네.','The boatman’s alive? …That’s good.')]]:[],
-      [N('집에서는 알아?','Does your family know?'),J('…이제 아무도 없어요.','…There’s nobody left.')],
+      [N('집에서는 알아?','Does your family know?'),J('…집에는 이제 아무도 없어요.','…There’s nobody at home any more.')],
       1.8,
       [N('…이 셋도 오늘 밤 건너. 같이 가자.','…These three are crossing tonight as well. We’ll go together.')],
       [has(ops,'lesson')?U('떡 오빠다.','It’s the rice-cake boy.'):U('선생님 오빠다.','That’s Teacher’s brother.'),J('…그래. 은지 오빠야.','…Yes. I’m Eun-ji’s brother.')],
