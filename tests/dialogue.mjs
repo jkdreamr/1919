@@ -8,7 +8,7 @@ import {campBeat,campActing,speechPose} from '../src/acting.js'
 import {actor} from '../src/cast.js'
 import {View} from '../src/view.js'
 import {Object3D,PerspectiveCamera,Vector3} from 'three'
-import recordings from '../src/voiceMap.json' with {type:'json'}
+import {takeOf} from '../src/takes.js'
 
 // Simulate a busy renderer. The audio clock runs during the first draw
 // while the mission and its subtitle timeout are frozen on the first frame.
@@ -36,10 +36,11 @@ Object.assign(sound, {
 
 for (const [index, chapter] of chapters.entries()) {
   const mission = new Mission(build(index), index, () => {})
-  assert.equal(mission.queue[0], chapter.intro[0])
+  // A chapter without an opener starts talking with its first step.
+  if(chapter.intro.length) assert.equal(mission.queue[0], chapter.intro[0])
   for (const line of chapter.intro) {
     assert.equal(mission.queue[0], line)
-    const [id] = recordings[line.split('|')[1]]
+    const [id] = takeOf(line)
     assert.ok(statSync('public/voices/' + id + '.mp3').size > 0)
     const loading = sound.speak(id)
     ctx.currentTime += 12
