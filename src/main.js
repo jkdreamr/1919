@@ -14,11 +14,13 @@ import {chapters,promise,raidMemory} from './story.js'
 import {historyEntries} from './history.js'
 import {distance,bearing,clamp} from './field.js'
 import {Sound} from './audio.js'
+import {Hearing} from './hearing.js'
+import {ahead,takeOf} from './takes.js'
+import {lines as raidLines} from './raidLines.js'
 import {paintMap,paintValley,destinations} from './map.js'
 import {streamX} from './relief.js'
 import {districtAt,riverX} from './districts.js'
 import {rainfall} from './nature.js'
-import recordings from './voiceMap.json' with {type:'json'}
 
 const $=id=>document.getElementById(id)
 const canvas=$('film'), menu=$('menu')
@@ -33,7 +35,7 @@ function store(key,data){
 }
 const savedOptions=read('settings')
 const options={...defaults,difficulty:'resistance',fov:65,guide:true,toggleAim:false,ultra:false,...savedOptions}
-const sound=new Sound()
+const sound=new Sound(),hearing=new Hearing(sound)
 let checkpoint=read('save')
 if(checkpoint?.opening){
   if(!raid.steps[checkpoint.stage] || !Array.isArray(checkpoint.splits) ||
@@ -385,7 +387,7 @@ function event(name,a,b){
   }
   if(name==='combat') return sound.combat(a)
   // a is the speaker, b the kind listed at the top of squads.js.
-  if(name==='bark') return
+  if(name==='bark') return hearing.event(game,name,a,b)
   if(name==='memory') return sound.scene(7)
   if(name==='street'){
     if(!game || mode!=='play') return
@@ -417,19 +419,7 @@ function event(name,a,b){
   if(name==='hurt'&&!options.reduced) injury()
   view.effect(name,a,b)
   if(name==='blood'||name==='nightfall') return
-  const p=game?.p
-  const pan=p&&a&&a!==p?Math.sin(bearing(p,a)-p.yaw):0
-  // A hit lands on Jun-seo. Keep the direction of the incoming shot,
-  // but do not attenuate his own injury by the distance to the shooter.
-  const metres=p&&a&&name!=='hurt'?distance(p,a):0
-  const gain=clamp(12/(metres+3),.24,1)
-  // The arrest impact lands on the first syllable of the officer's order.
-  const arrest=name==='hurt' && !a && game?.objective?.event==='arrest'
-  const effect=name==='impact' && b?.surface?'impact-'+b.surface:name
-  const openBolt=game?.kind==='long' && game.ammo.long===0
-  const flight=name==='nearMiss' && b?distance(a,b)/720:b?.flight??a?.flight??0
-  sound.play(effect,pan,arrest?.22:gain,openBolt,metres,flight)
-  if(name==='fall'&&!b?.animal&&Math.random()<.18) sound.play('call',pan,.24*gain,false,metres,flight)
+  hearing.event(game,name,a,b)
 }
 function formatTime(t){
   return Math.floor(t/60)+'∶'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10)%10
@@ -483,7 +473,7 @@ function deploy(front,{stage=0,elapsed=0,splits=[],series,retry,opening=false,ir
   game.series=series
   game.difficulty=options.difficulty
   if(front===raid){
-    for(const [id] of Object.values(recordings)) if(String(id).startsWith('raid-')) sound.cacheLine(id)
+    sound.warm(Object.values(raidLines).map(line=>takeOf(line)?.[0]))
   }
   if(opening){
     game.opening=true
@@ -609,7 +599,7 @@ function start(index,save,invited,destination,afterRaid=false){
   sound.stopLine()
   sound.combat(false)
   if(!save?.stage){
-    for(const line of chapters[index].intro) sound.cacheLine(recordings[line.split('|')[1]]?.[0])
+    for(const line of chapters[index].intro.slice(0,4)) sound.cacheLine(takeOf(line)?.[0])
   }
   // In-progress saves made on the old pass retain their original geography.
   const mountain=index===5 && (!save || save.mountain)
@@ -668,9 +658,8 @@ function subtitle(line){
   game.playerTalking=speaker==='Jun-seo'
   game.speaker=active
   game.chanting=speaker==='Crowd'
-  if(changed) sound.speak(recordings[original]?.[0],...speakerMix(active))
-  const next=game.queue[1]||game.objective?.lines?.[0]
-  sound.cacheLine(recordings[next?.split('|')[1]]?.[0])
+  if(changed) sound.speak(takeOf(line)?.[0],...speakerMix(active))
+  for(const id of ahead(game)) sound.cacheLine(id)
   $('dialogue').hidden=!visible
   $('speaker').textContent=game.index===3 && speaker==='Eun-ji'?'Eun-ji (memory)':speaker
   $('spoken').hidden=options.subtitles!==2
@@ -719,7 +708,7 @@ function memory(){
   screen('memory')
   sound.scene(7)
   const answer=promise[checkpoint.destination]||promise.home
-  sound.cacheLine(recordings[answer.split('|')[1]][0])
+  sound.cacheLine(takeOf(answer)?.[0])
   game=new Mission(view.load(0),0,()=>{})
   Object.assign(game.p,{y:1.04,pitch:-.045,yaw:-.15})
   for(const a of [game.tags.mother,game.tags.sister]) a.yaw=bearing(a,game.p)
@@ -1188,6 +1177,7 @@ function tick(dt){
     if(game.front) game.runTime+=dt*step/elapsedGame
     game.update(step,input)
   }
+  hearing.follow(game,elapsedGame)
   if(game.opening && game.stage!==stage) saveOpening()
   hud(dt)
   if(game.p.hp<=0){
