@@ -89,7 +89,9 @@ export const partingPhases=[
       const {now,p,tags}=g,{lee,mentor}=tags
       if(now.step==='shoe'){
         if(!g.queue.length && !mentor.path && g.once('mentorGoes')) g.sendOff('mentor',[...down.slice(1,6),...behindHut],{speed:2,leaves:true,pause:g.clock+1})
-        if(!lee.dest && !g.queue.length){
+        // Somebody may already be sitting on his stone. Any stone will do.
+        if(lee.dest && !lee.path && !now.did.includes('knotHolds') && (distance(lee,lee.dest)<1.4 || g.since>13 && distance(lee,bench)<7)) lee.dest=null
+        if(!lee.dest && !lee.path && !g.queue.length && !now.did.includes('knotHolds')){
           lee.seated=true
           if(g.since>5 && distance(p,lee)<4.5 && g.once('knotHolds')){
             g.talk('knotHolds')
@@ -99,7 +101,7 @@ export const partingPhases=[
         if(now.standAt<g.clock && !g.queue.length){
           // He gets four steps.
           if(g.once('stand')) Object.assign(lee,{seated:false,dest:g.field.nearest(lee.x-1.6,lee.d+3.2),speed:1.1})
-          else if(!lee.dest || distance(lee,lee.dest)<.7){
+          else if(!lee.dest || distance(lee,lee.dest)<.7 || g.clock-now.standAt>5){
             Object.assign(lee,{dest:null,down:.02,lying:true,falling:true})
             g.emit('fall',lee,{})
             g.step('fallen')
@@ -259,7 +261,7 @@ export const partingPhases=[
       const {step,served,who}=g.now
       if(step==='water') g.mark(jar,'It was his turn')
       else if(step==='fire') g.mark(hearth,'It was his turn')
-      else if(step==='boil') g.mark(hearth,'')
+      else if(step==='boil') g.mark(hearth,'',g.deeds.has('takings')?'Let it come up three times':'')
       else if(step==='serve'){
         const next=who.filter(tag=>!served.includes(tag) && !g.tags[tag].dest && !g.tags[tag].hidden).map(tag=>g.tags[tag]).sort((a,b)=>distance(a,g.p)-distance(b,g.p))[0]
         g.mark(next??hearth,'',served.length?'':'Ten bowls')

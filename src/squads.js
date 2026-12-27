@@ -19,7 +19,7 @@ const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','aid','
 export function bark(game,a,kind){
   if(!a?.hp || a.hidden || distance(a,game.p)>48) return false
   const {clock}=game
-  const calls=game.calls??={}
+  const calls=game.barks??={}
   const side=a.side<0?'-':'+'
   const line=side+kind
   if(clock<(calls[line]??-1) || clock<(a.barkUntil??-1) && !urgent.has(kind)) return false

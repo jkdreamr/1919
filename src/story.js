@@ -214,7 +214,7 @@ export const chapters=[
       live('Help Ok-bun print the notices','press'),
       live('See what Man-su is bringing','hens'),
       live('Teach the first lesson','school'),
-      live('Eat with Mak-dong’s family','dinner'),
+      live('Eat with Gap-su’s family','dinner'),
       live('Hang the village gate the way Father does','knot'),
       live('Get to the houses before the list does','register'),
       live('Walk with the cart','lane'),
@@ -369,7 +369,7 @@ export const deeds={
   threeHens:'All three New Year hens were caught',
   chalkShared:'Bun-i has a quarter of Eun-ji’s chalk',
   grannyAte:'Old Mrs Yun’s bowl filled up by itself',
-  yunsOut:'Mak-dong’s family was out before the soldiers came',
+  yunsOut:'Gap-su’s family was out before the soldiers came',
   nameKept:'He went back down the road for a child and what she had dropped',
   riceKept:'At least half of Willow Hollow’s rice got over the rise',
   willowAll:'All four houses were empty when the list was read',
@@ -422,6 +422,10 @@ const renamed={
   2:{listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
   3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'}
 }
+const halfway={
+  4:['roster','range','lure','light','hens','register','lane','flight'],
+  7:['grove']
+}
 export function stageOf(save,index=save?.index){
   const steps=chapters[index]?.steps
   if(!steps || !save) return 0
@@ -431,6 +435,9 @@ export function stageOf(save,index=save?.index){
   const find=name=>steps.findIndex(step=>step.event===name)
   const later=renamed[index]?.[event]
   const named=event?Math.max(find(event),later?find(later):-1):-1
-  if(named>=0) return named
-  return steps[save.stage]?save.stage:-1
+  let stage=named>=0?named:steps[save.stage]?save.stage:-1
+  // Halfway through something, with nothing left that says how it stood: that
+  // evening is told again from where it began.
+  if(!save.field) while(stage>0 && halfway[index]?.includes(steps[stage].event)) stage--
+  return stage
 }
