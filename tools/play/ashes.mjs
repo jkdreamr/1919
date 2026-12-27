@@ -6,6 +6,7 @@ import {build} from '../../src/world.js'
 import {chapters} from '../../src/story.js'
 import {random} from '../../src/field.js'
 import {Pilot} from './headless.mjs'
+import {actRiver,usualRiver} from './river.mjs'
 
 // salt, lesson, socks, notice: do it or walk past. wrong: get the door and the knot
 // wrong first. reply: say "here" to the wrong voice. listen: hear people out.
@@ -100,9 +101,9 @@ export const act=choices=>`(g,b)=>{
 export function playAshes({seed=1,index=3,save,deeds=[],invited=[],until,reload=false,limit=1500,skill=.55,watch,...choices}={}){
   Math.random=random(seed*977)
   const chapter=chapters[index]
-  const field=()=>build(chapter.map??index,null,chapter.variant??true)
+  const field=()=>build(chapter.map??index,null,chapter.ground??true)
   const run={clock:0,deaths:0,per:{},saves:[],conjured:[],track:[]}
-  const hands=(0,eval)(act(choices))
+  const hands=(0,eval)((index===9?actRiver:act)(choices))
   const make=save=>{
     const g=run.game=new Mission(field(),index,(event,data)=>{if(event==='save') run.saves.push(JSON.stringify(data))},save,invited)
     if(run.pilot) run.conjured.push(...run.pilot.conjured)
@@ -137,8 +138,8 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const [,,seed=1,mode='listen',...rest]=process.argv
   const pairs=Object.fromEntries(rest.filter(a=>a.includes('=')).map(a=>a.split('=')))
   const {index=3,until,step,reload,...flags}=pairs
-  const deeds=Object.keys(flags).filter(k=>flags[k]==='1' && !(k in usual) && k!=='dash')
-  const choices=Object.fromEntries(Object.entries(flags).filter(([k])=>k in usual || k==='dash').map(([k,v])=>[k,+v]))
+  const deeds=Object.keys(flags).filter(k=>flags[k]==='1' && (!(k in usual) || +index===9) && !(k in usualRiver) && k!=='dash')
+  const choices=Object.fromEntries(Object.entries(flags).filter(([k])=>k in usual || k in usualRiver || k==='dash').map(([k,v])=>[k,+v]))
   const script=[],verbose=rest.includes('v')
   let line,task,hint
   const run=playAshes({seed:+seed,index:+index,until,reload:!!reload,deeds,...choices,listen:mode==='listen',

@@ -864,6 +864,16 @@ function foot(voice, surface, player) {
     take(voice, 'step', weight * 0.6, rate * 0.86, 0, 1700)
     voice.noise(range(2600, 3600), 0.7, 0.13, weight * 0.3, 0.012, 0.02)
     if (Math.random() < 0.3) take(voice, 'leaves', weight * 0.5, rate * 0.9, 0.05)
+  } else if (surface === 'snow') {
+    // It squeaks as it packs, a moment after the boot has gone in.
+    voice.noise(range(700, 1000), 1.1, 0.19, weight * 0.75, 0.03)
+    voice.noise(range(2500, 3300), 2.6, 0.12, weight * 0.42, 0.03, 0.055)
+    take(voice, 'step', weight * 0.3, rate * 0.8, 0, 900)
+  } else if (surface === 'ice') {
+    // Straw soles on a lid: a dull tap with a hollow under it.
+    voice.noise(range(300, 420), 1.6, 0.09, weight * 0.8, 0.003)
+    voice.tone(range(108, 132) * rate, 0.24, weight * 0.4, 0.004, 78)
+    voice.noise(range(3400, 4600), 1, 0.05, weight * 0.2, 0.004, 0.012)
   } else if (!take(voice, reel[surface] ? surface : 'step', stone && player ? weight * 0.57 : weight, rate, 0, cutoff)) {
     // Feedback remains immediate on a cold start or failed download.
     voice.noise(195, 0.83, 0.24, 0.52, 0.005)
@@ -948,7 +958,7 @@ const surfaces = new Set(['step', 'wood', 'stone', 'ash', 'grass', 'water', 'scr
 
 const own = new Set(['click', 'breath', 'inhale', 'exhale', 'hurt', 'nearMiss', 'crack'])
 // Anything a player might want to turn towards.
-const landmarks = new Set(['runnerWhistle', 'namil', 'namilShort', 'namilCall', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
+const landmarks = new Set(['runnerWhistle', 'namil', 'namilShort', 'namilCall', 'plunge', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
   'splinter', 'collapse', 'rubble', 'call', 'step', 'wood', 'stone', 'ash', 'grass', 'water', 'scrape', 'knock', 'door', 'pottery', 'signal'])
 
 function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, where) {
@@ -1176,6 +1186,8 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
     case 'water':
     case 'ash':
     case 'grass':
+    case 'snow':
+    case 'ice':
       foot(voice, name, !where?.walker && pan === 0 && gain === 1 ? listener : null)
       break
     case 'wheel':
@@ -1394,6 +1406,41 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
         voice.noise(from,9,seconds*.8,.03,.02,at)
       }
       voice.echo(0.2)
+      break
+    case 'reply':
+    case 'replyLong':
+      // His own try at it, breathy and a little flat.
+      voice.tone(1490*pitch,name==='reply'?.12:.62,.13,.02,(name==='reply'?1560:1290)*pitch,0,'sine',7)
+      voice.noise(1500,7,name==='reply'?.11:.5,.05,.02)
+      voice.echo(.16)
+      break
+    case 'iceLow':
+      // Thick ice moans when it takes a weight, and the moan runs away under it.
+      voice.tone(range(84,102),1.9,.3,.09,range(50,60),0,'sine',5)
+      voice.tone(range(150,176),1.1,.09,.06,96,.05,'sine',7)
+      voice.noise(170,1.4,.8,.1,.05)
+      voice.echo(.42)
+      break
+    case 'iceHigh': {
+      // Thin ice chirps: the high part of the sound arrives first.
+      const f=range(1700,2300)
+      voice.tone(f,.3,.17,.002,f*.24)
+      voice.tone(f*.62,.22,.07,.002,f*.2,.03)
+      voice.noise(3900,1.2,.05,.07,.001)
+      voice.echo(.24)
+      break
+    }
+    case 'iceCrack':
+      for(const at of [0,.05,.13,.17,.31]) voice.noise(range(1800,4300),.9,range(.03,.09),range(.22,.5),.001,at)
+      voice.tone(230,.5,.28,.003,70)
+      voice.tone(1900,.36,.16,.002,380,.09)
+      voice.echo(.5)
+      break
+    case 'plunge':
+      voice.noise(420,.6,.9,.55,.012)
+      voice.noise(1500,.8,.42,.24,.03,.05)
+      voice.tone(120,.5,.4,.004,52)
+      for(let i=0;i<7;i++) voice.noise(range(900,3400),1.1,range(.04,.12),range(.08,.2),.003,range(.2,1.1))
       break
     case 'whistle':
       // Sustain the falling note past the initial volley.
