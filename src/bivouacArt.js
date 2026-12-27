@@ -209,6 +209,13 @@ export class OxCamp extends SetArt {
       post.position.set(x+px,floor+py/2,-d+pz)
       this.scene.add(post)
     }
+    // The line from the ridge to the corner post, for whoever leans on it.
+    from.set(rubs.x,floor+1.3,-rubs.d)
+    to.set(x-l,floor+h,-d).sub(from)
+    const long=to.length(),line=new T.Mesh(new T.CylinderGeometry(.012,.012,long,5),new T.MeshLambertMaterial({color:0xa38f68}))
+    line.position.copy(from).addScaledVector(to,.5)
+    line.quaternion.setFromUnitVectors(up,to.normalize())
+    this.scene.add(line)
   }
   walk({root,head,legs,tail},{x,d,yaw,rolled=0,speed=0,nod=.1,look=0,ears=0,itch=0},t){
     const back=.2,at=point(x-back*Math.sin(yaw),d-back*Math.cos(yaw)),k=clamp(speed/1.4,0,1.7),stride=rolled*(speed>2.6?1.5:2.2)
