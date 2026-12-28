@@ -417,7 +417,7 @@ kbd{
   font:700 .68em/1 Arial,sans-serif;
   color:#181714;background:var(--paper);border-radius:2px;text-shadow:none;
 }
-#action.low{top:8vh}
+#action.low,#action.low~#progress{top:8vh}
 #action.choice{
   margin-top:-5vh;white-space:pre-wrap;
   background:rgb(var(--shade) / .9);
@@ -569,7 +569,7 @@ main.map{padding:3vh 3vw;justify-content:center;background:#0e0f0eeb}
 }
 @media(max-height:560px){
   #hud{padding-top:51vh}
-  #action.low{top:4vh}
+  #action.low,#action.low~#progress{top:4vh}
 }
 @media(max-width:740px){
   #objective{padding:.5em .8em;font-size:14px;background:none}
