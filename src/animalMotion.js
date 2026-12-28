@@ -267,14 +267,14 @@ function roam(a,flock,people,game,t,dt){
 // Birds that a scene moves itself. Only the feet and the feathers are ours.
 const shells=new WeakMap()
 function herd(game,t,dt,quality,rigs){
-  for(const b of [...game.ops?.hens?.birds??[],...game.ops?.dogs??[]]){
+  for(const b of [...game.ops?.hens?.birds??[],...game.ops?.penned??[],...game.ops?.dogs??[]]){
     if(b.caught || b.gone) continue
     let a=shells.get(b)
     if(!a) shells.set(b,a={x:b.x,d:b.d,heading:b.heading,dog:b.up!=null,pattern:[0,1,2][b.i%3],size:.92+.05*b.i,phase:b.i*1.9,
       stride:0,stepLength:1,pace:0,turn:0,look:0,alert:0,feed:0,speed:0})
     const dx=b.x-a.x,dd=b.d-a.d,rotation=Math.atan2(Math.sin(b.heading-a.heading),Math.cos(b.heading-a.heading))
     const range=distance(b,game.p),ease=1-Math.exp(-dt*9)
-    Object.assign(a,{x:b.x,d:b.d,heading:b.heading,speed:b.speed??0,y:game.field.ground(b)})
+    Object.assign(a,{x:b.x,d:b.d,heading:b.heading,speed:b.speed??0,y:game.field.ground(b)+(b.lift??0)})
     a.pace+=(Math.min(1,(b.speed??0)/.38)-a.pace)*ease
     a.alert+=(Number(b.fright>0 || b.up>.3)-a.alert)*ease
     a.feed+=(Number(!!b.feeding)-a.feed)*ease

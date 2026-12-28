@@ -5216,7 +5216,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     coatRoll(bundle,navy)
     rolledCoat=bundle.mesh(torso,material,'Rolled coat')
   }
-  if(['mother','sister','mentor','lee'].includes(role)){
+  const serve=()=>{
     bowl=riceBowl(false,role==='mother').mesh(torso,material,'Rice')
     if(role==='mother') sharedPortion=fillRice(new Batch()).mesh(bowl,material,'Shared rice')
     const utensil=new Batch()
@@ -5224,6 +5224,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     utensil.oval(brass,-.103,0,-.096,.025,.007,.023)
     spoon=utensil.mesh(torso,material,'Spoon')
   }
+  if(['mother','sister','mentor','lee'].includes(role)) serve()
   if(armed) root.userData.tip=tip
   if(activity==='injured') root.userData.receivingHand=limbs[0].lower
   root.userData.flagHand=limbs[1].lower
@@ -5413,6 +5414,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const bite=serving?0:meal*(1-handTalk)*(.5+.5*sin(time*2.13+phase))**2
     const offer=serving?.5+.5*sin(time*2.1):0
     const spoonX=.09+.05*(1-bite),spoonY=.244+.345*bite+.08*offer,spoonZ=.41-.15*bite+.1*offer
+    // Anybody may be handed his supper.
+    if(eating && !bowl) serve()
     if(bowl){
       if(sharedPortion) sharedPortion.visible=!serving
       spoon.visible=bowl.visible=meal>.08

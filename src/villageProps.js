@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {restingRifle} from './cast.js'
 import {builders,leaf,page,paper} from './props.js'
 import {write} from './hangul.js'
 
@@ -371,6 +372,19 @@ Object.assign(builders,{
     // The end of it, tucked in under the last turn, and a corner that isn't.
     s.rope([[.03,.095,-.02],[.075,.07,.03],[.1,.02,.075]],.011,edge)
     return {}
+  },
+  // Three rifles nobody is holding, leaning on each other.
+  piled(){
+    const root=new T.Group()
+    for(let i=0;i<3;i++){
+      const a=i*2*PI/3,leg=new T.Group(),rifle=restingRifle()
+      rifle.rotation.x=-.19
+      leg.add(rifle)
+      leg.position.set(.23*sin(a),0,.23*cos(a))
+      leg.rotation.y=a
+      root.add(leg)
+    }
+    return {extra:[root]}
   },
   // A padded quilt with somebody under it.
   quilt(s,{small,color=0x6f7f8c}){

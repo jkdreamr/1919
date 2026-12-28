@@ -312,9 +312,10 @@ export const builders={
     return {extra:[leaf(map,.224,.162,()=>.0142,1)],grip:[-.121,.008,.02]}
   },
   // Noodles in a market bowl. `empty` is the same bowl waiting to be washed.
-  bowl(s,{empty,rice}){
+  bowl(s,{empty,rice,count=1}){
     const glaze=(x,y)=>y>.0615?0x5a6470:y>.052&&y<.0555?0x3f5a76:0xe6dfcb
-    s.turned([[0,.004],[.034,.004],[.036,0],[.041,0],[.042,.009],[.062,.022],[.079,.043],[.086,.064],[.0845,.0655],[.081,.063],[.073,.043],[.052,.024],[0,.018]],glaze,40)
+    // Rinsed ones go one inside the other.
+    for(let k=0;k<count;k++) s.turned([[0,.004],[.034,.004],[.036,0],[.041,0],[.042,.009],[.062,.022],[.079,.043],[.086,.064],[.0845,.0655],[.081,.063],[.073,.043],[.052,.024],[0,.018]],glaze,40,at(.004*sin(k*3),.024*k,.004*sin(k*2),.03*sin(k*5)))
     if(empty) return {grip:[.08,.045,0]}
     if(rice){
       s.ball(.076,.03,.076,0xf4ead3,at(0,.052,0),(x,y,z)=>.86+.16*Math.abs(sin(x*620)*cos(z*540+y*300)))

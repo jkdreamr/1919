@@ -3,7 +3,8 @@ import {SetArt} from './setArt.js'
 import {hideMaterial,ox as figure} from './oxBody.js'
 import {clamp,distance,point} from './field.js'
 import {climate} from './nature.js'
-import {restingRifle} from './cast.js'
+import {propMesh} from './props.js'
+import './villageProps.js'
 import {arms,barrier,bed,boots,cows,height,hooves,hurdles,medic,naps,onRun,rubs,streamX,straws,tents} from './bivouacPlaces.js'
 
 // Nureongi, two of her colleagues, the captain's lamp-lit tent and everything
@@ -196,13 +197,11 @@ export class OxCamp extends SetArt {
   }
   // Nobody holds a rifle at a fire. Three and three, leaning on each other.
   stacks(){
-    for(const [k,at] of arms.entries()) for(let i=0;i<3;i++){
-      const a=k+i*2*Math.PI/3,root=new T.Group(),rifle=restingRifle()
-      rifle.rotation.x=-.19
-      root.add(rifle)
-      root.position.set(at.x+.23*Math.sin(a),height(at.x,at.d),-at.d+.23*Math.cos(a))
-      root.rotation.y=a
-      this.scene.add(root)
+    for(const [k,at] of arms.entries()){
+      const piled=propMesh('piled')
+      piled.position.set(at.x,height(at.x,at.d),-at.d)
+      piled.rotation.y=k
+      this.scene.add(piled)
     }
   }
   // Straw, as a low mound with loose stalks lying every way on top of it.

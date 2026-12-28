@@ -472,21 +472,48 @@ export const acts={
     s.grip=[.55,.3]
   }},
   // Holding something out in front, to look at it or to give it away.
-  hold:{play(s,t,{hip,held,moving=0,pace=0}){
+  hold:{sling:1,play(s,t,{hip,held,moving=0,pace=0,phase=0}){
     const kind=held?.kind??held,sway=.012*moving*sin(2*pace)
     const wide={roster:.15,letter:.075,handbill:.085,packet:.07,bowl:.075,jacket:.17,slate:.12,sack:.19,basket:.15,basin:.18,jar:.18,armful:.17,stallSieve:.16}[kind]
     s.nod=.16*(1-.6*moving)
     if(wide){
-      const y=hip+(kind==='jacket'||wide>.16?.12:.2)+sway,z=kind==='jacket'||wide>.16?.33:.3
+      // Sitting down with it, he eats.
+      const sip=held?.rice && hip<.6?sometimes(t+phase*3,6.7,2.2,.55):0
+      const y=hip+(kind==='jacket'||wide>.16?.12:.2)+sway+.17*sip,z=(kind==='jacket'||wide>.16?.33:.3)-.13*sip
+      s.nod+=.1*sip
       s.right=[-wide-.02,y,z]
       s.left=[wide+.02,y,z]
       s.grip=[.55,.55]
-      s.props=[{...(held.kind?held:{kind}),at:[0,y-(kind==='bowl'?.03:.01),z+.07],...['roster','letter','packet','handbill','slate'].includes(kind) && {turn:PI,tilt:.55},...kind==='armful' && {turn:PI/2,tilt:.12}}]
+      s.props=[{...(held.kind?held:{kind}),at:[0,y-(kind==='bowl'?.03:.01),z+.07],...sip && {tilt:-.55*sip},...['roster','letter','packet','handbill','slate'].includes(kind) && {turn:PI,tilt:.55},...kind==='armful' && {turn:PI/2,tilt:.12}}]
     }else{
       s.right=[-.13,hip+.22+sway,.31]
       s.grip=[.85,null]
       s.props=[{...(held.kind?held:{kind}),hand:'right',lean:.35,roll:kind==='chalk'?.9:0}]
     }
+  }},
+  // A live hen against his chest, one arm under her and a hand over her wings.
+  hen:{sling:1,play(s,t,{moving=0,pace=0}){
+    const sway=.008*moving*sin(2*pace),fuss=sometimes(t,4.3,.9,.2)
+    s.bow=-.04
+    s.nod=.14*sometimes(t+2,5.9,2.1,.5)+.1*fuss
+    s.look=-.12*fuss
+    s.right=[-.115,1.15+sway+.012*fuss*sin(t*21),.33]
+    s.left=[.085,1.035+sway,.3]
+    s.grip=[.3,.36]
+    s.palms=-.5
+  }},
+  // Rinsing bowls and throwing them to somebody. age runs from before the
+  // throw, while he is still bent over the tub, to after it.
+  fling:{still:1,sling:1,play(s,t,{age=-1}){
+    const down=age<0?1-smooth(age,-.5,-.14):smooth(age,.4,.8)
+    const out=smooth(age,-.02,.15)*(1-smooth(age,.22,.5)),back=smooth(age,-.2,-.04)*(1-out)*(1-down),scrub=t*9
+    s.bow=.1+.62*down-.1*out
+    s.crouch=.2*down+.05*back
+    s.nod=.24*down-.1*out
+    s.right=mix([-.09,1.08-.16*back+.42*out,.36-.08*back+.2*out],[-.05+.03*cos(scrub),.5+.02*sin(scrub),.55],down)
+    s.left=mix([.09,1.08-.16*back+.42*out,.36-.08*back+.2*out],[.11,.5,.55],down)
+    s.grip=[.5+.1*down-.4*out,.5-.4*out]
+    if(age<.07 || down>.5) s.props=[{kind:'bowl',empty:true,at:mix([0,1.06-.16*back+.42*out,.45-.08*back+.2*out],[.03,.47,.62],down),tilt:.7*down-.5*out}]
   }},
   // A board held out at chest height until somebody takes it off him.
   // One end of something long, on the right shoulder.
