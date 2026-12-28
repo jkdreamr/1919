@@ -152,6 +152,8 @@ export class Brain {
     }
     if(plan.jump) out.jump=game.clock%.4<.1
     if(plan.back) out.forward=-1
+    // Straight at what he is facing, over it if need be.
+    if(plan.ahead) out.forward=1,out.run=plan.run!==false
     if(plan.strafe) out.right=plan.strafe
     if(enemy){
       const height=1.27-chestDrop(enemy)

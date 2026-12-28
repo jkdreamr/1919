@@ -1570,6 +1570,10 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       voice.noise(620,.9,.07,.34,.001)
       voice.echo(.16)
       break
+    // At a walk or a trot the feet come down in pairs, iron on packed earth.
+    case 'hoof':
+      for(const at of [0,range(.12,.16)]) voice.noise(range(140,190),.9,.07,.42,.002,at),voice.noise(range(1100,1500),1.6,.022,.2,.001,at)
+      break
     case 'gallop':
       for(const at of [0,.11,.24]) voice.noise(range(120,170),.9,.09,.5,.002,at),voice.noise(800,1,.03,.1,.001,at)
       break
