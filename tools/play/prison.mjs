@@ -32,31 +32,57 @@ export function sneak(game,bot,plan){
     if(lanterns.length && !lanterns.every(a=>a.d<p.d-3.2)) Object.assign(plan,{go:point(-4.4,21.7),near:.3,face:point(-2.5,20)})
     return true
   }
+  const watchmen=ops.enemies.filter(a=>a.unit==='watch' && !a.keeps && a.calm)
+  // Two knocks: the nearest open cell, right at the back of it.
+  if(event==='cells' && ops.facts.check===2 && p.d<36){
+    const doors=[...ops.field.things.values()].filter(t=>/^cell[EW]\d$/.test(t.id) && t.state==='open')
+    const near=doors.sort((a,b)=>distance(a,p)-distance(b,p))[0]
+    return Object.assign(plan,{go:point(Math.sign(near.x)*4.5,near.d+1.5),near:.4,face:point(0,near.d)}),true
+  }
   if(event==='cells'){
+    const {facts}=ops
+    // Somebody is on his way out through the guardroom. The wash-house is dark.
+    if(p.d>35 && watchmen.some(a=>a.d>14 && a.d<46.5)){
+      if(!ops.passable('wash') && game.action?.id==='openwash') return act()
+      return Object.assign(plan,{go:ops.passable('wash')?point(5.9,41.4):point(.5,42),face:point(1.2,42),near:.4}),true
+    }
     if(act()) return true
     const keeper=ops.who('keeper')
-    if(!ops.facts.keys && keeper?.calm && keeper.hp){
+    if(!facts.keys && keeper?.calm && keeper.hp){
       if(p.d<37 && !(Math.cos(keeper.yaw)>-.2 || keeper.leg===1)){plan.go=point(0,37);return true}
       if(Math.cos(bearing(keeper,p)-keeper.yaw)>.1 && distance(keeper,p)>3.5){plan.go=point(-.4,38.4);return true}
       Object.assign(plan,{go:point(keeper.x-Math.sin(keeper.yaw),keeper.d-Math.cos(keeper.yaw)),near:.3})
       if(distance(keeper,p)<1.8) Object.assign(plan,{face:keeper,go:null})
       return true
     }
-    if(ops.facts.keys && ops.goal?.d>40){
+    if(facts.keys && ops.goal?.d>40){
       plan.go=p.d<41 && p.x<1?point(0,42):ops.passable('hatch')?point(5,47):point(4.9,44.2)
       plan.face=point(5,45.1)
     }
     return true
   }
+  // The yard: the coal, then the dark side of it to the drain, one stop at a time.
+  if(ops.facts.coal===undefined && p.d<52) return Object.assign(plan,{go:point(5.2,48.7),near:.5,face:point(5.5,49.6),interact:false,...game.action?.id==='coal' && {tap:'KeyE'}}),true
   if(act()) return true
-  if(ops.enemies.some(a=>a.notice>.3)){plan.go=null;return true}
-  if(p.x>16.5 || p.d>72) return true
-  const way=[point(5,52.4),point(9,60.4),point(12,63),point(15.1,63)]
+  if(ops.enemies.some(a=>a.notice>.25)){plan.go=null;return true}
+  if(p.x>16.5 || p.d>72){
+    plan.go=point(18,63)
+    return true
+  }
+  const drain=ops.thing('sluice').state==='open'
+  if(drain && ops.facts.crawl || drain && ops.file.length){
+    // Behind the woodpile, with an eye on the lantern.
+    const man=watchmen.filter(a=>distance(a,p)<18).sort((a,b)=>distance(a,p)-distance(b,p))[0]
+    Object.assign(plan,{go:point(13.8,62),near:.8,face:man??point(8,60)})
+    if(ops.goal?.d===63 && /lantern/.test(ops.hint) && game.action?.id?.startsWith('coal') && !(bot.lastTap>bot.time-2)) plan.tap='KeyE',bot.lastTap=bot.time
+    return true
+  }
+  const way=[point(5,52.4),point(7.6,56.8),point(8,61),point(11,63.2),point(15.1,63)]
   bot.leg??=0
-  if(distance(p,way[bot.leg])<1) bot.leg=Math.min(3,bot.leg+1)
-  plan.go=ops.thing('sluice').state==='open'?point(17.6,63):p.d<47.5 && p.x<9?point(5,48):way[bot.leg]
+  if(distance(p,way[bot.leg])<1) bot.leg=Math.min(4,bot.leg+1)
+  plan.go=drain?point(17.8,63):p.d<47.5 && p.x<9?point(5,48):way[bot.leg]
   plan.face=point(16,63)
-  if(ops.enemies.some(a=>a.calm && distance(a,p)<9 && Math.cos(bearing(a,p)-a.yaw)>.3)) plan.go=null
+  if(ops.enemies.some(a=>a.calm && distance(a,plan.go)<8 && Math.cos(bearing(a,p)-a.yaw)>.2 && distance(a,p)<11)) plan.go=null
   return true
 }
 

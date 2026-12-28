@@ -4,7 +4,7 @@ import {arrive,inView} from './arrivals.js'
 import {lure} from './dark.js'
 import {setback} from './setback.js'
 import {unaware} from './sentries.js'
-import {hinder,hindered,hunt,runAhead} from './chase.js'
+import {hinder,hindered,hunt,runAhead,toss} from './chase.js'
 import {tail} from './cues.js'
 import {Hens} from './hens.js'
 import {bring,closest,gone,line,look,near,put,sees,send,speaking} from './scenes.js'
@@ -172,18 +172,6 @@ function runners(ops,dt){
   }
 }
 // A pebble lands where he is looking, and whoever hears it goes to see.
-function pebble(ops){
-  const {p,game,facts,field}=ops
-  if(!facts.pebbles || p.crouch<.6 || ops.clock<(ops.threw??0) || !ops.every('curfew').some(a=>distance(a,p)<22 && Math.cos(bearing(p,a)-p.yaw)>.3)) return
-  const at=r=>point(p.x+r*Math.sin(p.yaw),p.d+r*Math.cos(p.yaw))
-  if(!ops.offer('pebble'+facts.pebbles,{hp:1,...at(.8)},'Throw a pebble  ·  '+facts.pebbles+' left',{height:1,cost:9})) return
-  facts.pebbles--
-  ops.threw=ops.clock+2
-  const spot=[15,12.5,10,8,6,4].map(at).find(b=>field.open(b.x,b.d,.3) && field.visible(p,b,p.y,.6))??at(3)
-  game.emit('stone',spot)
-  lure(game,'thrown',spot,{heard:15})
-}
-
 const beats={
   // Six stakes across the field, and a man with his eye to an instrument. How
   // many is Jun-seo good for before he looks round? After that everybody runs.
@@ -871,7 +859,7 @@ const beats={
       ops.follow(dt)
       gone(ops,'taesik','guard')
       watchdogs(ops,dt)
-      pebble(ops)
+      toss(ops,'pebbles','Throw a pebble',ops.every('curfew'))
       const hint=p.crouch>.6?'':'Stay out of the lanterns   ·   Hold C to keep low'
       if(!facts.minjaeHome){
         ops.aim(minjaes,'Min-jae’s house','Get the handbills home in the dark',hint)

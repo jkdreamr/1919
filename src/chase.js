@@ -1,4 +1,5 @@
 import {bearing,clamp,distance,point} from './field.js'
+import {lure} from './dark.js'
 
 // Unarmed men on foot after a boy. Each runs at what he sees, then to where he
 // last saw it, then looks about him, and after that he has to guess. Nobody is
@@ -78,4 +79,18 @@ export function runAhead(ops,a,path,{pace=5.2,gap=3.2}={}){
   if(!a.path?.length || a.onLeg!==leg) a.onLeg=leg,ops.send(a,path.slice(leg),speed,{guided:true})
   a.pace=speed
   return false
+}
+
+// Something small out of his pocket, thrown over their heads: facts[what] is how
+// many are left. Offered to somebody who keeps low and has a man in front of him.
+export function toss(ops,what,label,men){
+  const {p,game,facts,field}=ops
+  if(!facts[what] || p.crouch<.6 || ops.clock<(ops.threw??0) || !men.some(a=>a.hp>0 && distance(a,p)<22 && Math.cos(bearing(p,a)-p.yaw)>.3)) return
+  const at=r=>point(p.x+r*Math.sin(p.yaw),p.d+r*Math.cos(p.yaw))
+  if(!ops.offer(what+facts[what],{hp:1,...at(.8)},label+'  ·  '+facts[what]+' left',{height:1,cost:9})) return
+  facts[what]--
+  ops.threw=ops.clock+2
+  const spot=[15,12.5,10,8,6,4].map(at).find(b=>field.open(b.x,b.d,.3) && field.visible(p,b,p.y,.6))??at(3)
+  game.emit('stone',spot)
+  lure(game,'thrown',spot,{heard:15})
 }

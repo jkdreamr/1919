@@ -4,10 +4,15 @@ import {keyHook,packetHook,doors} from './prisonYard.js'
 import {look} from './sentries.js'
 import {arrive} from './arrivals.js'
 import {play} from './cues.js'
+import {toss} from './chase.js'
+import {tapping,warn} from './detention.js'
+import {bear,bornBy,letGo,loadOf,take} from './shoulder.js'
 
 // The night of the fire. Most of the guards are upstairs with buckets. Two
 // walk the block, one minds the keys and one stands at the gate. Nobody has to
 // be shot, and nobody else has to be let out. Both are up to the player.
+// Whoever got the nail has done something with it (facts.nailTo). Whoever was
+// beaten, or went hungry, has to be held up the whole way.
 const G=(ko,en)=>'Guard|'+ko+'|'+en
 const J=(ko,en)=>'Jun-seo|'+ko+'|'+en
 
@@ -26,6 +31,8 @@ const rounds={
   search2:[{x:.6,d:35,wait:2.4},{x:.7,d:29.5,wait:2.6,yaw:-1.2},{x:.6,d:18.5,wait:2.6,yaw:1.57},{x:.55,d:8,wait:2,yaw:1.57}],
   yard1:[{x:-3.2,d:47.5,wait:3.2,yaw:Math.PI},{x:-11.6,d:50.2,wait:2.2,yaw:0},{x:-11.2,d:65.6,wait:3,yaw:1.57},{x:-2.6,d:64.2,wait:2.4,yaw:Math.PI}],
   yard2:[{x:12.4,d:48.2,wait:2.8,yaw:0},{x:12.2,d:56.6,wait:2.6,yaw:-1.57},{x:12.2,d:66.8,wait:3.4,yaw:Math.PI},{x:3.4,d:65.8,wait:2.2,yaw:-1.57}],
+  // Between the wash-house and the drain, so that corner is never quite empty.
+  yard3:[{x:10.4,d:52.6,wait:3,yaw:.2},{x:13.2,d:60.4,wait:2.6,yaw:.9},{x:11.6,d:67.6,wait:3.6,yaw:Math.PI},{x:6.4,d:61.6,wait:3,yaw:-1.3}],
   keys:[{x:-3,d:43.2,wait:6.5,yaw:-2.3},{x:-5.7,d:41.2,wait:3,yaw:-1.57},{x:-2.2,d:40.4,wait:4,yaw:0}]
 }
 const outside=a=>a.d>72.7 || a.x>16.5
@@ -85,11 +92,22 @@ function buckets(ops,dt){
 function free(ops,id,word){
   const a=ops.who(id),{door,speed,line}=inmates[id]
   ops.set(door,'open',ops.p)
-  Object.assign(a,{cellD:null,guided:true,speed,seated:false,dest:null,freed:true})
+  const down=lame(ops,id)
+  Object.assign(a,{cellD:null,guided:true,speed:down?1.15:speed,seated:false,dest:null,freed:true,limping:down?1:0})
   ops.join(id)
-  ops.once('free'+id,[word??line])
+  ops.once('free'+id,[word??(down?hurtLine[id]:line)])
   ops.save()
 }
+// The oldest, the youngest, and whoever was beaten on account of something he
+// did. One decent meal puts one of them back on his feet.
+const lame=(ops,id)=>ops.facts.fed!==id && (id==='cell0' || id==='cell4' || id==='cell1' && !!ops.facts.struck?.cell1)
+const strong=(ops,id)=>['cell2','cell5','cell6'].includes(id) && !ops.facts.struck?.[id]
+const hurtLine={
+  cell0:'Prisoner|봄이오? …난 다리가 굳었네. 두고 가게.|Is it spring? …My legs have gone stiff. Leave me here.',
+  cell1:'Printer|다리까지 이러네. 부축 좀 해 주게.|Now they’ve done my legs, too. Hold me up, will you?',
+  cell4:'Student|발이 안 움직여요. 신발도 없고…|My feet won’t move. I haven’t got shoes…'
+}
+const called={cell0:'the old man',cell1:'the printer',cell2:'the schoolmaster',cell4:'the student',cell5:'the boatman',cell6:'the porter'}
 const freed=ops=>Object.keys(inmates).filter(id=>ops.who(id).freed)
 const locked=ops=>Object.keys(inmates).filter(id=>!ops.who(id).freed)
 
@@ -98,7 +116,7 @@ function patrol(ops,name,x,d,round,props={}){
 }
 // The watch of the yard. Whoever fell inside stays fallen.
 function manYard(ops){
-  for(const [name,round,x,d] of [['watch1','yard1',-3,48],['watch2','yard2',12,50]]){
+  for(const [name,round,x,d] of [['watch1','yard1',-3,48],['watch2','yard2',12,50],['watch3','yard3',10.4,53]]){
     const a=ops.who(name)
     if(a){
       if(a.hp>0 && !a.fled) Object.assign(a,{round:rounds[round],leg:0,waitFrom:null,waypoint:null})
@@ -125,6 +143,73 @@ function takedown(ops){
     ops.game.emit('fall',a)
     ops.game.emit('breath')
     return true
+  }
+}
+
+// Somebody has to hold up whoever can't walk. It can be the player, who then
+// has no way of keeping low, or anybody strong who has been let out.
+function shoulders(ops,dt){
+  const {p,facts}=ops,mine=loadOf(ops,'me')
+  bear(ops,dt)
+  if(mine){
+    const at=point(p.x+.7*Math.sin(p.yaw),p.d+.7*Math.cos(p.yaw))
+    if(ops.offer('down'+mine,{hp:1,...at},'Let him down',{height:1,front:-1,cost:12})) letGo(ops,mine),ops.join(mine)
+  }
+  const near=freed(ops).filter(id=>lame(ops,id) && !bornBy(ops,id) && facts.crawl?.id!==id && !outside(ops.who(id)))
+    .map(id=>ops.who(id)).filter(a=>a.hp>0 && !a.path?.length).sort((a,b)=>distance(a,p)-distance(b,p))[0]
+  if(!near || mine) return near
+  if(ops.offer('hold'+near.key,near,'Give him your shoulder',{time:.7,reach:1.8,cost:-.3})) take(ops,near.key)
+  for(const id of freed(ops)) if(strong(ops,id) && !loadOf(ops,id)){
+    const a=ops.who(id)
+    if(!(a.hp>0) || a.path?.length || distance(a,near)>7) continue
+    if(ops.offer('ask'+id,a,'Have '+called[id]+' help '+called[near.key],{reach:2.2,cost:.4})){
+      take(ops,near.key,id)
+      a.speed=1.9
+    }
+  }
+  return near
+}
+
+// The porter has been standing behind an open door since the bell, and the man
+// with the lantern has just stopped with his back to it.
+function ambush(ops,dt){
+  const {facts,game,p}=ops,man=ops.who('watch2'),porter=ops.who('cell6')
+  if(facts.nailTo!=='cell6' || porter.freed) return
+  if(!facts.ambush){
+    if(!(man?.hp>0 && man.calm) || man.leg!==1 || man.waitFrom==null) return
+    facts.ambush=1
+    ops.set('cellE6','open',porter)
+    Object.assign(porter,{cellD:null,guided:true,seated:false})
+    ops.send(porter,[[man.x+.75,man.d+.1]],2.6)
+  }else if(facts.ambush===1){
+    if(!(man.hp>0 && man.calm)) return void(facts.ambush=3)
+    if(distance(porter,man)>1.05 && ops.elapsed('ambush',dt)<2.4) return
+    Object.assign(man,{hp:0,calm:false,quietly:true,notice:0,noted:true})
+    game.emit('fall',man)
+    game.emit('breath',man)
+    porter.path=null
+    porter.staged=true
+    facts.ambush=2
+  }else if(facts.ambush===2){
+    // Out of the light with him, before the other one looks round.
+    porter.yaw=bearing(porter,man)
+    porter.dragging=man
+    const to=porter.x<2.9?point(3.15,30):point(3.15,31.75),gap=distance(porter,to)
+    const step=1.4*dt/Math.max(gap,.01)
+    if(gap>.2 && ops.elapsed('drags',dt)<6){
+      porter.x+=(to.x-porter.x)*step
+      porter.d+=(to.d-porter.d)*step
+      porter.walk=.5
+      const body=Math.max(0,distance(man,porter)-1)
+      man.x+=body*Math.sin(bearing(man,porter))
+      man.d+=body*Math.cos(bearing(man,porter))
+      return
+    }
+    Object.assign(porter,{dragging:null,staged:false,still:{low:true,yaw:-Math.PI/2}})
+    facts.ambush=3
+  }else if(distance(p,porter)<5.5 && !ops.tension){
+    porter.still=null
+    free(ops,'cell6','Porter|문이 열렸네. 자네가 준 못 덕일세.|My door is open. The nail you brought me did it.')
   }
 }
 
@@ -177,6 +262,7 @@ const sweep={
     ])) ops.save()
     if(a.calm && a.leg>=2) ops.chat('warn','Printer|빈방으로 숨게. 등불을 피하고.|Hide in an empty cell. Keep out of the light.') // voice: whisper
     takedown(ops)
+    ambush(ops,dt)
     answerAlarm(ops,dt)
     // Both men have walked past, or there is nobody left to walk.
     const clear=p.d>31.5 && guards.every(g=>g.calm && g.d<p.d-3)
@@ -186,6 +272,58 @@ const sweep={
       ops.tension?'Shoot out a lamp and move · More guards will come':
         light(ops,p)>.4?'You are in the light · Hold C to stay low, or use an open cell':'In the dark · Let the lanterns pass')
     return p.d>31 && (clear||beaten) || p.d>34.2 && over
+  }
+}
+
+// Somebody always comes back for a last look. Two knocks on the wall are all the
+// warning there is, as they were every night.
+// Room for six in an empty cell, and for two between the bars and a plank bed.
+const corners=ops=>[...openCells].flatMap(id=>[[3.3,1.6],[4.3,1.6],[3.3,-1.6],[4.3,-1.6],[5.1,.8],[5.1,-.8]].map(at=>({id,at})))
+  .concat(Object.values(inmates).map(({door})=>door.slice(4)).filter(id=>ops.passable('cell'+id)).flatMap(id=>[[3.15,1.75],[3.15,-1.75]].map(at=>({id,at}))))
+  .map(({id,at:[x,d]})=>{
+    const side=id[0]==='W'?-1:1,cell=Number(id[1])*5
+    return {x:side*x,d:cell+d,door:[side*2.1,cell]}
+  })
+function lastLook(ops,dt){
+  const {facts,p}=ops,loud=tapping(ops,dt)
+  if(facts.check===3) return loud
+  const man=facts.checker && ops.who(facts.checker)
+  if(!facts.check){
+    const next=watch(ops).find(a=>a.calm && a.d>46)
+    if(!next || !facts.tried || ops.game.held || p.d>31 || ops.tension || ops.elapsed('block',dt)<7) return loud
+    Object.assign(facts,{check:1,checker:next.key,hid:[]})
+    Object.assign(next,{leg:0,waitFrom:null,waypoint:null,curious:null,pace:2.1,round:[{x:-4,d:46.4,wait:.1},{x:-3.2,d:43.4,wait:.1},{x:-2,d:40,wait:.1},{x:0,d:38.4,wait:1.4,yaw:Math.PI},
+      {x:.1,d:32.6,wait:.8,yaw:Math.PI},{x:-.3,d:20,wait:1.2,yaw:Math.PI},{x:-.3,d:11.5,wait:2,yaw:Math.PI},{x:.2,d:33,wait:.1},{x:0,d:38.6,wait:.1},{x:-2,d:40,wait:.1},{x:-4,d:46.6,wait:.4}]})
+  }else if(!(man?.hp>0 && man.calm) || man.leg>=8){
+    for(const id of facts.hid) ops.who(id).still=null,ops.join(id)
+    facts.check=3
+    if(man?.hp>0 && man.calm) ops.save()
+  }else if(facts.check===1 && man.d<41.5 && man.leg>=2){
+    facts.check=2
+    warn(ops,point(Math.sign(p.x||1)*2.6,p.d))
+    ops.chat('checks',G('誰かいるのか。','Is somebody in there?'))
+    // Everybody makes for the nearest open door and gets down.
+    const free=corners(ops)
+    for(const a of ops.file){
+      const at=free.sort((m,n)=>distance(m,a)-distance(n,a)).shift()
+      facts.hid.push(a.key)
+      ops.leave(a.key)
+      ops.send(a,[at.door,[at.x,at.d]],Math.max(a.speed??2.6,2.6))
+      a.still={low:true}
+    }
+  }
+  return loud
+}
+
+// The watch comes in and goes out by the yard door, and pulls it to behind it.
+function yardDoor(ops){
+  const door=point(-4,45.1),at=ops.enemies.some(a=>a.calm && distance(a,door)<1.7)
+  const {state}=ops.thing('yard')
+  if(at && state==='closed') ops.set('yard','open'),ops.facts.pulled=1,ops.game.emit('door',door)
+  else if(!at && state==='open' && ops.facts.pulled && ![ops.p,...ops.people].some(a=>a.hp>0 && !a.hidden && distance(a,door)<1.6)){
+    ops.set('yard','closed')
+    ops.facts.pulled=0
+    ops.game.emit('door',door)
   }
 }
 
@@ -200,19 +338,22 @@ const cells={
     }
     gatekeeper(ops)
     keeper(ops)
+    patrol(ops,'watch3',10.4,53,'yard3')
   },
   resume(ops){
     ops.stealth=true
     // Ten nights with a nail. He has been standing behind an open door since the bell.
-    if(ops.game.deeds.has('nail') && !ops.who('cell6').freed) free(ops,'cell6','Porter|문이 열렸네. 자네가 준 못 덕일세.|My door is open. The nail you brought me did it.')
+    if(ops.facts.nailTo==='cell6' && !ops.who('cell6').freed) ops.who('cell6').still=null,free(ops,'cell6','Porter|문이 열렸네. 자네가 준 못 덕일세.|My door is open. The nail you brought me did it.')
   },
   alarm(ops){ops.talk([G('鍵を守れ！','Guard the keys!')],true)},
   update(ops,dt){
     const {facts,p}=ops,his=ops.thing('cellW3')
     takedown(ops)
     answerAlarm(ops,dt)
+    yardDoor(ops)
+    const loud=lastLook(ops,dt),weak=shoulders(ops,dt)
     // Once they are back in the open air they walk the yard and nothing else.
-    for(const a of watch(ops)) if(a.calm && a.d>46 && a.round.length>4){
+    for(const a of watch(ops)) if(a.calm && a.d>46 && a.round.length>4 && !(facts.checker===a.key && facts.check<3)){
       Object.assign(a,{round:rounds[a.key==='watch1'?'yard1':'yard2'],leg:0,pace:null,waitFrom:null})
     }
     if(a_near(ops,'keeper',9)) ops.chat('grumble',G('水だ、水を運べ！ …俺はここから動けん。','Water, bring water! …And I’m stuck in here.'))
@@ -268,8 +409,10 @@ const cells={
       const next=waiting.length && (p.d<38 || !freed(ops).some(id=>id!=='cell6'))?nearest(ops,waiting):null
       ops.aim(next??out,next?'Locked cell':'Yard',
         waiting.length?'Open the other cells, or leave with who you have':'Lead them out to the yard',
-        freed(ops).length?'They follow you and stay as low as you do':'Hold E at a cell door')
+        weak && distance(weak,p)<5?'He can’t walk by himself':freed(ops).length?'They follow you and stay as low as you do':'Hold E at a cell door')
     }
+    if(facts.check===2 && p.d<36) ops.aim(null,'','Hide until he has gone','Hold C in an open cell')
+    if(loud) ops.hint='●●'
     return p.d>46
   }
 }
@@ -278,6 +421,60 @@ const a_near=(ops,id,range)=>{const a=ops.who(id); return a?.hp>0 && a.calm && d
 function nearest(ops,ids){
   const {p}=ops,behind=a=>a.d>p.d+1?1:0
   return ids.map(id=>ops.thing(inmates[id].door)).map(d=>point(d.x,d.d)).sort((a,b)=>behind(a)-behind(b) || distance(a,p)-distance(b,p))[0]
+}
+
+// Out through the wall on their bellies, one after another, while the player
+// keeps the lanterns off them. Whoever can't walk goes in front of his helper.
+const hole=point(15.1,63),beyond=point(17.6,63)
+const lit=ops=>ops.enemies.find(a=>a.calm && a.lantern && distance(a,hole)<9 && Math.cos(bearing(a,hole)-a.yaw)>.1 && ops.field.visible(a,hole,1.5,.8))
+function drain(ops,dt){
+  const {facts,p,game}=ops
+  if(!ops.passable('sluice')) return
+  const c=facts.crawl
+  if(c){
+    const a=ops.who(c.id)
+    if(!(a?.hp>0)) return void(facts.crawl=null)
+    if(!c.in){
+      if(distance(a,hole)<.7) c.in=1
+      else if(!a.path?.length || distance(a,hole)<1.4) a.path=null,ops.game.walk(a,hole,2,dt)
+      return
+    }
+    Object.assign(a,{duck:1,yaw:Math.PI/2,path:null})
+    if(c.t<.12 && lit(ops)) return
+    c.t+=dt/(lame(ops,c.id)?3.6:2.3)
+    const slip=Math.min(1,dt*6)
+    a.x+=(hole.x+(beyond.x-hole.x)*Math.min(1,c.t)-a.x)*slip
+    a.d+=(hole.d-a.d)*slip
+    a.walk=.35
+    if(Math.floor(c.t*3)!==Math.floor((c.t-dt/2.5)*3)) game.emit('grass',a)
+    if(c.t<1) return
+    a.duck=0
+    facts.crawl=null
+    // His helper is right behind him, and takes him up again on the other side.
+    const load=facts.after?.[c.id]
+    if(load) take(ops,load,c.id),delete facts.after[c.id]
+    if(!Object.values(facts.after??{}).includes(c.id)) leaves(ops,c.id)
+    ops.save()
+    return
+  }
+  if(!outside(p) && distance(p,hole)>6.5) return
+  const next=ops.file.filter(a=>distance(a,hole)<9 && !outside(a)).sort((a,b)=>distance(a,hole)-distance(b,hole))[0]
+  if(!next) return
+  const load=loadOf(ops,next.key)
+  if(load){
+    letGo(ops,load)
+    ;(facts.after??={})[next.key]=load
+    facts.crawl={id:load,t:0}
+  }else{
+    ops.leave(next.key)
+    facts.crawl={id:next.key,t:0}
+  }
+}
+// From the wall to the first trees, along the outside.
+const place=id=>4+Object.keys(inmates).indexOf(id)*.9
+function leaves(ops,id){
+  const a=ops.who(id)
+  ops.send(a,a.x>14?[[18.2,66],[18.2,76],[place(id),84.6]]:[[0,74.4],[place(id),84.6]],a.speed)
 }
 
 const yard={
@@ -297,21 +494,38 @@ const yard={
     takedown(ops)
     answerAlarm(ops,dt)
     buckets(ops,dt)
+    drain(ops,dt)
+    const loud=tapping(ops,dt),weak=shoulders(ops,dt),mine=loadOf(ops,'me')
+    if(facts.coal===undefined && ops.offer('coal',point(5.5,49.6),'Pick up some coal',{height:.2,reach:1.9})) facts.coal=4,game.emit('stone',p)
+    toss(ops,'coal','Throw a lump of coal',ops.enemies.filter(a=>a.calm))
     const gate=ops.thing('gate'),sluice=ops.thing('sluice')
     const gateman=ops.who('gateman')
     const porter=ops.who('cell6'),teacher=ops.who('cell2')
-    const strong=porter.freed && porter.hp && distance(porter,p)<7
-    if(gate.state==='barred' && ops.offer('gate',point(0,71.7),strong?'Lift the bar with the porter':'Lift the gate bar',{time:strong?1.1:2.6,reach:1.9})){
+    const lifter=porter.freed && porter.hp && distance(porter,p)<7
+    if(gate.state==='barred' && ops.offer('gate',point(0,71.7),lifter?'Lift the bar with the porter':'Lift the gate bar',{time:lifter?1.1:2.6,reach:1.9})){
       ops.set('gate','open',p)
       game.emit('door',point(0,72))
       // One man alone drops it. Everybody in the yard turns round.
-      if(!strong) for(const a of ops.enemies) if(a.calm && distance(a,p)<22) look(ops,a,point(0,71),8)
+      if(!lifter) for(const a of ops.enemies) if(a.calm && distance(a,p)<22) look(ops,a,point(0,71),8)
       ops.save()
     }
-    if(sluice.state==='barred' && ops.offer('sluice',point(15.8,63),'Pull the drain grating out',{time:1.8,reach:1.9})){
-      ops.set('sluice','open',p)
-      game.emit('wood',point(16,63))
-      ops.save()
+    // The boatman has had a nail and two mornings at it. Without them it comes
+    // out a finger at a time, and loudly.
+    const eased=facts.nailTo==='cell5'
+    if(sluice.state==='barred'){
+      if(ops.offer('sluice',point(15.8,63),eased?'Lift the loose grating out':'Pull the drain grating out',{time:eased?.7:lifter?2.6:4.2,reach:1.9})){
+        ops.set('sluice','open',p)
+        game.emit('wood',point(16,63))
+        ops.save()
+      }else if(!eased && ops.active && ops.holding==='sluice' && Math.floor(ops.held/1.3)!==Math.floor((ops.held-dt)/1.3)){
+        game.emit('scrape',point(16,63))
+        for(const a of ops.enemies) if(a.calm && distance(a,p)<13) look(ops,a,point(14.4,63),5)
+      }
+    }
+    // On his shoulder one moment, through the wall the next.
+    if(mine && ops.passable('sluice') && distance(p,hole)<2.4 && !facts.crawl && ops.offer('push',beyond,'Push him through',{time:1.1,reach:3.4,height:.5,cost:-1})){
+      letGo(ops,mine)
+      facts.crawl={id:mine,t:.12,in:1}
     }
     // He reads their orders every morning. Tonight he gives one.
     if(!facts.called && teacher.freed && teacher.hp && gateman?.calm && gateman.hp && distance(teacher,p)<6 && p.d>46.5 &&
@@ -326,9 +540,9 @@ const yard={
     const left=together.filter(a=>a.hp && !outside(a))
     if(outside(p) && left.length) ops.elapsed('behind',dt)
     // Once the player is through, they no longer need to be led.
-    if(outside(p)) for(const [i,a] of left.entries()) if(!a.path){
-      const by=distance(a,gate)<distance(a,sluice) && ops.passable('gate') || !ops.passable('sluice')?[[0,70.4],[0,74],[6-i,84]]:[[14.6,63],[17.8,63],[18.4,77],[6-i,84]]
-      ops.send(a,by,a.speed)
+    if(outside(p)) for(const a of left) if(!a.path?.length && !bornBy(ops,a.key) && facts.crawl?.id!==a.key){
+      if(distance(a,gate)<distance(a,sluice) && ops.passable('gate') || !ops.passable('sluice')) ops.leave(a.key),ops.send(a,[[0,70.4],[0,74],[place(a.key),84.6]],a.speed)
+      else if(distance(a,hole)>7) ops.send(a,[[13.4,63]],a.speed)
     }
     const calmGate=!gateman?.hp || !gateman.calm || distance(gateman,gate)>12
     const goal=open.length?(open.includes(gate)?point(0,73.6):point(17.4,63)):facts.called||calmGate?point(0,71):point(15.2,63)
@@ -339,8 +553,10 @@ const yard={
       left.length?'Cover the others until they are out':'Get to the trees',left.length?'They are coming through the wall':'')
     else ops.aim(goal,goal.x>10?'Drain grating':'Main gate',together.length?'Get everyone out of the prison':'Get out of the prison',
       ops.tension?'They have seen you · Get to a way out':
-        light(ops,p)>.45?'You are in the light · Shoot the lamp or stay low':'Gate ahead, watched · Old drain in the east wall, slow and dark')
-    return outside(p) && (!left.length || ops.elapsed('behind')>26)
+        facts.crawl?lit(ops)?'A lantern is on the wall · Draw him away':'One at a time · Keep watch':
+          weak && distance(weak,p)>4?'Somebody who can’t walk is still behind you':light(ops,p)>.45?'You are in the light · Shoot the lamp or stay low':'Gate ahead, watched · Old drain in the east wall, slow and dark')
+    if(loud) ops.hint='●●'
+    return outside(p) && (!left.length || ops.elapsed('behind')>45)
   }
 }
 
@@ -348,11 +564,11 @@ const yard={
 const weak={cell0:'Prisoner',cell1:'Printer',cell4:'Student'}
 const slope={
   enter(ops){
-    const id=Object.keys(weak).find(id=>ops.who(id).freed && ops.who(id).hp && outside(ops.who(id)))
+    const id=Object.keys(weak).find(id=>lame(ops,id) && !bornBy(ops,id) && ops.who(id).freed && ops.who(id).hp && outside(ops.who(id)))
     for(const id of freed(ops)){
       const a=ops.who(id)
       ops.leave(id)
-      if(a.hp && outside(a)) ops.send(a,[[4+Object.keys(inmates).indexOf(id)*.9,85.6]],a.speed)
+      if(a.hp && outside(a) && !bornBy(ops,id)) ops.send(a,[[place(id),85.6]],a.speed)
     }
     if(!id) return
     ops.facts.weak=id
@@ -368,6 +584,7 @@ const slope={
   alarm(){},
   update(ops,dt){
     const {facts,p}=ops,a=ops.who(facts.weak)
+    bear(ops,dt)
     answerAlarm(ops,dt)
     if(a && !facts.lifted){
       if(ops.offer('lift',a,'Get him up',{time:1.5,reach:1.9,height:.5})){
@@ -393,6 +610,8 @@ const slope={
     const {deeds}=ops.game
     for(const id of freed(ops)){
       const a=ops.who(id)
+      letGo(ops,id)
+      if(!outside(a)) continue
       if(a.hp && (id!==ops.facts.weak || ops.facts.lifted)) deeds.add(inmates[id].deed)
       else if(a.hp && id==='cell1') deeds.add('printerLeft')
     }
@@ -400,7 +619,7 @@ const slope={
 }
 
 export const escape={
-  version:2,
+  version:3,
   sight:24,
   shout:17,
   shotRange:60,

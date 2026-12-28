@@ -71,12 +71,12 @@ function knocking(ops,label){
   return read(times)
 }
 // Two quick knocks, from whoever is next to him: a guard.
-function warn(ops,at){
+export function warn(ops,at){
   ops.warnedAt=ops.clock
   ops.second={at,left:.25}
   ops.game.emit('tap',at)
 }
-function tapping(ops,dt){
+export function tapping(ops,dt){
   const {second}=ops
   if(second && (second.left-=dt)<=0) ops.game.emit('tap',second.at),ops.second=null
   return ops.clock-(ops.warnedAt??-9)<1.9
