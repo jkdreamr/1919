@@ -352,7 +352,11 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     else if(changed) line.changed=true
   }
   const keep=new Set(Object.values(map).map(([id])=>id+'.mp3'))
-  const stale=Object.entries(map).filter(([text])=>!spoken.has(text))
+  // Words that still stand somewhere in the source may be put together with a
+  // speaker at run time. Their takes stay, whether or not a line was found.
+  const src=fileURLToPath(new URL('../../src/',import.meta.url))
+  const source=readdirSync(src).filter(f=>f.endsWith('.js')).map(f=>readFileSync(join(src,f),'utf8')).join('\n').replaceAll("\\'","'")
+  const stale=Object.entries(map).filter(([text])=>!spoken.has(text) && !source.includes(text.split('|')[text.includes('|')?1:0]))
   const orphans=readdirSync(voices).filter(f=>!keep.has(f) && !cast.keep.some(p=>f.startsWith(p)))
 
   for(const a of added) console.log('new speaker',a.speaker,'→',a.role,a.voice,'('+a.why+')',a.example)
