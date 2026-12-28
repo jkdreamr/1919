@@ -21,13 +21,13 @@ export function hinder(ops,a,seconds){
 export const hindered=(ops,a)=>a.hunt?.until>ops.clock
 
 // guess() names the next place to look. Says 'sees', 'lost', 'out' or 'grab'.
-export function hunt(ops,a,dt,{pace=5,guess}={}){
+export function hunt(ops,a,dt,{pace=5,guess,far}={}){
   const {p,clock,game}=ops
   const h=a.hunt??={x:p.x,d:p.d,seenAt:clock,next:0}
   a.guided=true
   a.loud=true
   if(h.until>clock){a.path=null;return 'out'}
-  const range=distance(a,p),sees=spots(ops,a)
+  const range=distance(a,p),sees=spots(ops,a,far)
   // Sure that they went the other way, unless he trips over them.
   if(h.away>clock && a.path?.length && !(sees && range<9)) return 'out'
   h.away=0

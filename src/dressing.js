@@ -1,5 +1,5 @@
 import {bench,press,signs} from './places.js'
-import {basin,baskets,beds,board,jar,letters,parcel,pressLamp,shoes,stack,stakeRow,stakes,toolbox,transit,tree,washing} from './village.js'
+import {basin,baskets as stacked,beds,board,jar,letters,parcel,pressLamp,shoes,stack,stakeRow,stakes,toolbox,transit,tree,washing} from './village.js'
 import {ledger,typeCase} from './marketDay.js'
 import {flagTable} from './marketStreets.js'
 import {ajar} from './flight.js'
@@ -40,7 +40,7 @@ function* home(ops){
     else yield ['kiteUp',{kind:'kite',x:27,d:36,y:9,yaw:PI,pitch:-.6,flying:true}]
     yield ['notice',{kind:'notice',x:board.x+.62,d:board.d,yaw:-PI/2}]
     const over=facts.tipped
-    for(const i of [0,1,2]) yield ['basket'+i+!!over,{kind:'basket',...over?{x:over.x+[-.3,.5,.1][i],d:over.d+[-.5,0,.6][i],y:.18,pitch:1.4,yaw:i*2}:{x:baskets.x,d:baskets.d,y:.3*i,yaw:i}}]
+    for(const i of [0,1,2]) yield ['basket'+i+!!over,{kind:'basket',...over?{x:over.x+[-.3,.5,.1][i],d:over.d+[-.5,0,.6][i],y:.18,pitch:1.4,yaw:i*2}:{x:stacked.x,d:stacked.d,y:.3*i,yaw:i}}]
     if(over) for(let i=0;i<7;i++) yield ['radish'+i,{kind:'radish',x:over.x+.9*sin(i*2.3),d:over.d+.8*cos(i*1.7),y:.05,yaw:i*1.9}]
     yield ['washing'+(facts.sheet==='down'),{kind:'sheet',down:facts.sheet==='down',w:washing.w,x:washing.x,d:washing.d,yaw:PI/2}]
   }

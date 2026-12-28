@@ -2,6 +2,8 @@ import {bearing,clamp,distance,point} from './field.js'
 import {bench,drawers,fencePost} from './places.js'
 import {arrive,inView} from './arrivals.js'
 import {lure} from './dark.js'
+import {setback} from './setback.js'
+import {unaware} from './sentries.js'
 import {hinder,hindered,hunt,runAhead} from './chase.js'
 import {tail} from './cues.js'
 import {Hens} from './hens.js'
@@ -128,13 +130,55 @@ function watchdogs(ops,dt){
     }
   }
 }
+// Men with lanterns who have seen somebody run. They want him, but they stop
+// for paper. With the last bundle gone there is nothing to take home.
+function lose(ops,what){
+  const {facts,p,game}=ops
+  facts.dropped++
+  game.emit('paper',p)
+  if(--facts.bundles) return ops.notice(what+'   ·   '+facts.bundles+' left')
+  setback(ops,'Back to Mr Im for more paper',()=>{
+    const safe=facts.minjaeHome>2
+    Object.assign(p,safe?{x:-20.6,d:47.6}:{x:-21.6,d:73.4},{yaw:Math.PI,speed:0})
+    Object.assign(facts,{bundles:3,pebbles:4,trips:(facts.trips??0)+1})
+    for(const b of ops.every('curfew')) unaware(b,{x:b.round.at(-1).x,d:b.round.at(-1).d,leg:0,staged:false,hunt:null})
+    // Later at night there are fewer of them about.
+    if(facts.trips>1) for(const b of ops.every('curfew').slice(0,Math.min(2,facts.trips-1))) Object.assign(b,{hidden:true,hp:0,down:1,calm:false})
+    if(!safe) put(ops,'friend',-20.6,74.2,Math.PI)
+    ops.save()
+  })
+}
+function runners(ops,dt){
+  const {game,p,clock}=ops,after=ops.every('curfew').filter(a=>a.staged)
+  game.pursuit=after.length?clamp(4.2-Math.min(...after.map(a=>distance(a,p)))/5,1,4):0
+  if(!after.length) return
+  const close=after.filter(a=>!hindered(ops,a) && distance(a,p)<9)
+  if(close.length && ops.offer('drop',{hp:1,...point(p.x+.5*Math.sin(p.yaw),p.d+.5*Math.cos(p.yaw))},'Drop a bundle',{height:1,cost:-2})){
+    for(const a of after) hinder(ops,a,5),a.hunt.seenAt=-9
+    lose(ops,'He stops to pick it up')
+  }
+  for(const a of after){
+    const how=hunt(ops,a,dt,{pace:5.2+clamp((distance(a,p)-5)*.15,0,1.1),far:15})
+    if(how==='grab' && clock>(ops.freeAt??0)){
+      ops.freeAt=clock+2.8
+      ops.wrapped=clock+.8
+      hinder(ops,a,4)
+      game.emit('grasp',p)
+      lose(ops,'He tore a bundle out of your jacket')
+    }
+    if(clock-a.hunt.seenAt<(hindered(ops,a)?99:4.5)) continue
+    const leg=a.round.indexOf(a.round.reduce((m,n)=>distance(a,n)<distance(a,m)?n:m))
+    unaware(a,{leg,staged:false,hunt:null})
+  }
+}
 // A pebble lands where he is looking, and whoever hears it goes to see.
 function pebble(ops){
   const {p,game,facts,field}=ops
-  if(!facts.pebbles || p.crouch<.6 || !ops.every('curfew').some(a=>distance(a,p)<24)) return
+  if(!facts.pebbles || p.crouch<.6 || ops.clock<(ops.threw??0) || !ops.every('curfew').some(a=>distance(a,p)<22 && Math.cos(bearing(p,a)-p.yaw)>.3)) return
   const at=r=>point(p.x+r*Math.sin(p.yaw),p.d+r*Math.cos(p.yaw))
   if(!ops.offer('pebble'+facts.pebbles,{hp:1,...at(.8)},'Throw a pebble  ·  '+facts.pebbles+' left',{height:1,cost:9})) return
   facts.pebbles--
+  ops.threw=ops.clock+2
   const spot=[15,12.5,10,8,6,4].map(at).find(b=>field.open(b.x,b.d,.3) && field.visible(p,b,p.y,.6))??at(3)
   game.emit('stone',spot)
   lure(game,'thrown',spot,{heard:15})
@@ -324,19 +368,20 @@ const beats={
     resume(ops){
       const {facts,game}=ops,{surveyor,rodman,taesik}=game.tags
       put(ops,'father',-2.45,16.6,-right)
-      if(distance(ops.who('sister'),home)>5) put(ops,'sister',-1.4,17.9,-right)
+      if(ops.clock<.6){
+        put(ops,'sister',-1.4,17.9,-right)
+        for(const [i,a] of [surveyor,rodman,taesik].entries()) put(ops,a.key,[-1.4,.4,1.6][i],44+i,Math.PI)
+      }else if(distance(ops.who('sister'),home)>3) send(ops,'sister',[[-2.2,21],[-1.4,17.9]],5)
       game.held=ops.who('sister').holding=facts.hid?null:'armful'
       facts.time.hunt=0
       delete facts.said.birds
       Object.assign(facts,{coming:0,kick:0,sweat:0,told:0,leg:-1})
-      // They come up the lane, from wherever they lost him.
-      for(const [i,a] of [surveyor,rodman,taesik].entries()) if(distance(a,home)<18 || distance(a,home)>46)
-        put(ops,a.key,[-1.4,.4,1.6][i],44+i,Math.PI)
     },
     update(ops,dt){
       const {facts,game,p}=ops,{surveyor,taesik,rodman,father}=game.tags
       const time=ops.elapsed('hunt',dt),busy=facts.knot<3
-      if(!facts.coming && time>Math.max(1.2,13-distance(surveyor,home)/2.5)){
+      // They come up the lane, from wherever they lost him.
+      if(!facts.coming && time>Math.max(1.2,11-distance(surveyor,home)/2.5)){
         facts.coming=1
         send(ops,'surveyor',[[-.8,30],[-.35,19.9]],2.5)
         send(ops,'taesik',[[1.4,30],[.9,19]],2.5)
@@ -480,10 +525,8 @@ const beats={
       if(facts.letter===2){
         // He searches whoever is in the street. Behind the cloth nobody is.
         if(ops.once('patrol')){
-          put(ops,'post',.9,57,Math.PI)
-          put(ops,'taesik',0,58.2,Math.PI)
           send(ops,'post',[[.7,44],[.4,37],[.6,22],[1,8],[.9,-20]],1.75)
-          send(ops,'taesik',[[-.2,45],[-.5,38],[-.4,23],[0,8],[0,-21]],1.75)
+          send(ops,'taesik',[[.2,Math.max(49,taesik.d)],[-.2,45],[-.5,38],[-.4,23],[0,8],[0,-21]],1.75)
           ops.talk([Mi('쉿, 순사다.','Shh! A policeman.'),K('이쪽으로!','Over here!')],true)
           facts.legs={}
           send(ops,'friend',[[-1.4,38.7],[-6.1,39.4],[-6.2,41.4]],4.2)
@@ -785,7 +828,7 @@ const beats={
     hour:'night',
     enter(ops){
       const {facts}=ops
-      Object.assign(facts,{dropped:0,alarm:0,minjaeHome:0,pebbles:4,dogs:kennels.map(([x,d],i)=>({x,d,i,heading:-right,up:0,wait:0,friend:0}))})
+      Object.assign(facts,{dropped:0,bundles:3,alarm:0,minjaeHome:0,pebbles:4,dogs:kennels.map(([x,d],i)=>({x,d,i,heading:-right,up:0,wait:0,friend:0}))})
       const men=ops.section('curfew',watch.map(round=>[...round[0]]),{calm:true,lantern:true,pace:1.45})
       for(const [i,a] of men.entries()) a.round=watch[i].map(([x,d,yaw])=>({x,d,yaw,wait:2.4}))
       ops.talk([
@@ -796,6 +839,7 @@ const beats={
       const {facts}=ops
       facts.alarm=0
       ops.dogs=facts.dogs
+      for(const a of ops.every('curfew')) if(a.staged) unaware(a,{x:a.round.at(-1).x,d:a.round.at(-1).d,leg:0,staged:false})
       put(ops,'father',-2.62,16,-right)
       family(ops,{indoors:true})
       for(const name of ['taesik','guard']) if(!inView(ops.game,ops.who(name))) ops.who(name).hidden=true
@@ -808,27 +852,22 @@ const beats={
       }else for(const name of ['friend','minmother']) ops.who(name).hidden=true
     },
     alarm(ops,a){
-      const {facts,game,p,clock}=ops
-      // He finds paper on the ground, and that is what he stops for. The
-      // others come to where he shouted.
-      facts.alarm=0
-      facts.dropped++
-      Object.assign(a,{calm:true,notice:0,wary:true,path:null,curious:{x:p.x,d:p.d,until:clock+8}})
+      // He runs, and so does whoever is close enough to hear him shout.
+      ops.facts.alarm=0
       for(const b of ops.every('curfew')){
-        b.dazed=clock+(a===b?6:2.5)
-        if(a!==b && distance(a,b)<30) Object.assign(b,{calm:true,wary:true,notice:0,wakeAt:null,path:null,curious:{x:p.x,d:p.d,until:clock+11}})
+        if(b!==a && !(distance(a,b)<22)) {b.wakeAt=null;continue}
+        Object.assign(b,{calm:true,notice:0,wakeAt:null,curious:null,staged:true,
+          hunt:{x:ops.p.x,d:ops.p.d,seenAt:ops.clock,until:ops.clock+(a===b?.7:1.4)}})
       }
-      game.emit('whistle',a)
-      ops.notice('You dropped a bundle')
-      ops.talk([F('誰だ！ 止まれ！','Who’s there? Stop!'),
-        facts.minjaeHome?J('… 한 묶음 흘렸다.','…I dropped a bundle.'):K('놔둬! 뛰어!','Leave it! Run!')],true)
-      ops.save()
+      ops.game.emit('whistle',a)
+      if(!ops.once('who',[F('誰だ！ 止まれ！','Who’s there? Stop!'),...ops.facts.minjaeHome?[]:[K('뛰어!','Run!')]])) ops.chat('who2',F('そこだ！','There!'))
     },
     update(ops,dt){
       const {facts,game,p}=ops,{friend,minmother}=game.tags
       ops.stealth=true
-      // While one of them is picking up paper he sees nobody, Min-jae included.
-      for(const a of ops.every('curfew')) if(a.dazed>ops.clock || facts.minjaeHome===1) Object.assign(a,{notice:0,wakeAt:null})
+      if(setback(ops)) return false
+      runners(ops,dt)
+      if(facts.minjaeHome===1) for(const a of ops.every('curfew')) Object.assign(a,{notice:0,wakeAt:null})
       ops.follow(dt)
       gone(ops,'taesik','guard')
       watchdogs(ops,dt)
@@ -887,7 +926,8 @@ const beats={
     },
     leave(ops){
       ops.stealth=false
-      ops.dogs=null
+      ops.dogs=ops.wrapped=null
+      ops.game.pursuit=0
       if(!ops.facts.dropped) ops.game.deeds.add('allSheets')
       // Their rounds end at the last house.
       for(const [i,a] of ops.every('curfew').entries()) ops.send(a,[[-24-i*2,46],[-26-i*2,96]],1.5,{side:0,calm:false,guided:true,curious:null,notice:0})

@@ -85,8 +85,34 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     return {special:true}
   }
   if(event==='home'){
-    plan.crouch=pick.low && (g.suspicion>.05 || g.people.some(a=>a.calm && away(a)<17))
+    plan.crouch=pick.low
     plan.run=!pick.low
+    if(g.pursuit>0){
+      Object.assign(plan,{run:true,crouch:false})
+      if(a?.id==='drop' && pick.low && facts.bundles>1) tap(.2)
+      return {hold:true}
+    }
+    if(!pick.low) return {hold:true}
+    if(a?.id?.startsWith('pebble')) a=null
+    if(a?.id?.startsWith('dog')) return grip(a.id),{special:true}
+    // Let a lantern go by. Out of its light first, and then wait.
+    const men=g.people.filter(m=>m.calm && m.lantern && m.hp>0 && !m.hidden && away(m)<17)
+    const lit=q=>men.reduce((sum,m)=>{
+      const x=q.x-m.x,d=q.d-m.d,r=Math.hypot(x,d)
+      return sum+(r>13?0:r<4?3:Math.cos(Math.atan2(x,d)-m.yaw)>.2 && g.field.visible(m,{x:q.x,d:q.d},1.5,.9)?2*(1-r/14):r<7?.3:0)
+    },0)
+    const here=lit(p)
+    if(here>.25 || b.waiting>g.clock){
+      if(here>.25) b.waiting=g.clock+1.2
+      let best=null,cost=here+.15
+      for(let i=0;i<16;i++) for(const r of [1.5,3,5]){
+        const q={x:p.x+r*Math.sin(i*Math.PI/8),d:p.d+r*Math.cos(i*Math.PI/8)}
+        if(!g.field.open(q.x,q.d,.4) || !g.field.visible(p,q,.3,.3,.3)) continue
+        const value=lit(q)+r*.02
+        if(value<cost) cost=value,best=q
+      }
+      Object.assign(plan,{go:here>.25?best:null,near:.4,face:men[0]??goal})
+    }
     return {hold:true}
   }
   if(event==='mend' && !facts.mend){
