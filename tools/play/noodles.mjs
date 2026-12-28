@@ -13,7 +13,7 @@ import {Pilot} from './headless.mjs'
 // pitch: where the cart goes. kids: feed them. onion: leave it in Tae-sik's bowl.
 // deaf: ignore the coin. form: leave, stroke or ten. clumsy: get things wrong
 // first. listen: let people finish. quick: heave the cart before the joke.
-export const usualDay={pitch:'gate',kids:1,onion:1,deaf:1,form:'stroke',clumsy:0,listen:1,quick:0,bump:0,slow:0,dodge:0,sneeze:0}
+export const usualDay={pitch:'gate',kids:1,onion:1,deaf:1,form:'stroke',clumsy:0,listen:1,quick:0,bump:0,slow:0,dodge:0,sneeze:0,limp:0}
 // What a hand does, given what is on the counter, in the pot and in the prompt.
 export const actNoodles=choices=>`(g,b)=>{
   const will=${JSON.stringify({...usualDay,...choices})},stations=${JSON.stringify(stations)},pitches=${JSON.stringify(pitches)}
@@ -258,12 +258,13 @@ export const actNoodles=choices=>`(g,b)=>{
   if(event==='chase'){
     // Along the way he is shown, over and under and pulling things down. slow:
     // he stops to look round now and then. dodge: straight past the policeman.
+    // limp: how often he lets himself be taken.
     const run=ops.run
     if(facts.below){plan.go=null;plan.face=null;plan.interact=!will.sneeze && a?.id==='hush' && !ops.spent;return false}
     if(!run || ops.sunk) return plan.go=null,false
     if(ops.grabbed){
       const him=ops.who(ops.grabbed.id)
-      Object.assign(plan,{go:null,face:{x:him.x,d:him.d,y:1.3},interact:a?.id==='tear' && !ops.spent,back:ops.active})
+      Object.assign(plan,{go:null,face:{x:him.x,d:him.d,y:1.3},interact:a?.id==='tear' && !ops.spent && !(will.limp>(facts.lost??0)),back:ops.active})
       return false
     }
     const line=course.ways[will.dodge?'street':'lane']
