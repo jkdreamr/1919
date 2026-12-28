@@ -243,31 +243,37 @@ function ambush(ops,dt){
   }
 }
 
-// Shots carry to the men in the yard. They come at a run, through the doors.
+// Shots carry to the men in the yard. They come at a run, through the doors:
+// first whoever was nearest, then the ones who have put their buckets down.
+// Quiet costs time. Noise costs this.
+const level=(ops,story,resistance,veteran)=>({story,resistance,veteran}[ops.game.difficulty]??resistance)
+const coming=['','','Two more guards coming on foot','Three more guards coming','Four more guards coming','Five more guards coming']
 function answerAlarm(ops,dt){
-  const {facts}=ops,sent=facts.relief||0
-  // Two at first. If it goes on, some of the men with the buckets put them down.
-  if(!facts.alarm || sent>1 || ops.elapsed('alarm',dt)<[9,30][sent]) return
-  // Nobody sends for more while three are after him already.
-  if(ops.enemies.filter(a=>!a.calm).length>2) return
+  const {facts,p}=ops,sent=facts.relief||0
+  const waves=level(ops,[[9,2],[34,2]],[[6,3],[24,4],[48,4]],[[5,4],[20,4],[40,5]])
+  // Whoever lost them once has the whole wait again.
+  if(!facts.alarm) facts.time.alarm=Math.min(facts.time.alarm??0,sent?waves[sent-1][0]:0)
+  if(!facts.alarm || sent>=waves.length || ops.elapsed('alarm',dt)<waves[sent][0]) return
+  // Nobody sends for more while this many are after him already.
+  if(ops.enemies.filter(a=>!a.calm).length>level(ops,1,3,4)) return
   facts.relief=sent+1
   // In from the road while he is in the yard. Out after him once he isn't.
-  const yard=ops.p.d>44 && ops.p.d<70,past=ops.p.d>=70
+  const yard=p.d>44 && p.d<70,past=p.d>=70
   // Nobody can come round through a door that is still shut.
-  if(ops.p.d<=44) ops.set('yard','open'),ops.facts.pulled=0,ops.game.emit('door',point(-4,45.1))
-  const spots=arrive(ops.game,(yard?[[-1,79],[1.2,80.5],[0,82]]:[[-3.2,48],[-4.6,49.2],[-3.8,50.6]]).slice(0,sent+2).map(at=>point(...at)),{min:9}).map(at=>[at.x,at.d])
-  const men=ops.section('relief',spots,{lantern:true})
-  if(ops.p.d>44) ops.set('gate','open',men[0])
-  const {p}=ops
+  if(p.d<=44) ops.set('yard','open'),facts.pulled=0,ops.game.emit('door',point(-4,45.1))
+  const spots=arrive(ops.game,(yard?[[-1,79],[1.2,80.5],[0,82],[-1.4,83.4],[1.4,84]]:[[-3.2,48],[-4.6,49.2],[-3.8,50.6],[-5.4,50.4],[-2.6,51.6]]).slice(0,waves[sent][1]).map(at=>point(...at)),{min:9}).map(at=>[at.x,at.d])
+  const men=ops.section('relief'+sent,spots,{lantern:true})
+  if(p.d>44) ops.set('gate','open',men[0])
   for(const [i,a] of men.entries()){
     const side=i%2?1:-1
-    ops.send(a,past?[[side,64],[side,69],[side*1.4,75]]:yard?[[side,74],[side*1.4,69]]:[[-4,46.5],[-3,43],[-1.9,40],[0,38.6],[side*.6,34]],3.6,{errand:'bold'})
+    // Every other man stops as soon as he can see something to shoot at.
+    ops.send(a,past?[[side,64],[side,69],[side*1.4,75]]:yard?[[side,74],[side*1.4,69]]:[[-4,46.5],[-3,43],[-1.9,40],[0,38.6],[side*.6,34]],3.6,{errand:i%2?true:'bold'})
     a.rally=point(p.x,p.d)
     a.round=past?null:rounds[(yard?'yard':'search')+(i%2+1)]
   }
   ops.game.emit('signal',men[0])
   ops.talk([G('こっちだ！ 囚人が逃げるぞ！','Over here! Prisoners are getting out!')],true)
-  ops.notice(sent?'Three more guards coming':'Two more guards coming on foot')
+  ops.notice(coming[men.length])
 }
 
 const sweep={
@@ -579,9 +585,9 @@ const yard={
     const together=freed(ops).map(id=>ops.who(id))
     // The one on his shoulder leaves when he does.
     const left=together.filter(a=>a.hp && a.key!==mine && !outside(a))
-    if(outside(p) && left.length) ops.elapsed('behind',dt)
+    if(facts.through && left.length) ops.elapsed('behind',dt)
     // Once the player is through, they no longer need to be led.
-    if(outside(p)) for(const a of left) if(!a.path?.length && !bornBy(ops,a.key) && facts.crawl?.id!==a.key){
+    if(facts.through) for(const a of left) if(!a.path?.length && !bornBy(ops,a.key) && facts.crawl?.id!==a.key){
       if(distance(a,gate)<distance(a,sluice) && ops.passable('gate') || !ops.passable('sluice')) ops.leave(a.key),ops.send(a,[[0,70.4],[0,74],[place(a.key),84.6]],a.speed)
       else if(distance(a,hole)>7) ops.send(a,[[13.4,63]],a.speed)
     }
@@ -590,7 +596,7 @@ const yard={
     // He turns round for them, and there is the roof burning. Standing in the
     // gateway itself is still outside.
     facts.through=outside(p) || !!facts.through && (p.d>69 || p.x>14)
-    if(facts.through) ops.aim(!left.length?point(6,85):ops.passable('gate')?point(0,72):point(16,63),left.length?'The others':'Trees',
+    if(facts.through) ops.aim(!left.length?point(6,85):ops.passable('gate')?point(0,73.6):point(17.4,63),left.length?'The others':'Trees',
       left.length?'Cover the others until they are out':'Get to the trees',left.length?'They are coming through the wall':'')
     else ops.aim(goal,goal.x>10?'Drain grating':'Main gate',together.length?'Get everyone out of the prison':'Get out of the prison',
       ops.tension?'They have seen you · Get to a way out':
@@ -687,7 +693,14 @@ export const escape={
     for(const id of ['clerk','taesik','inspector','corporal']) if(ops.who(id)) ops.who(id).hidden=true
   },
   always(ops,dt){
+    const {facts,game}=ops
     for(const a of ops.people) if(a.role==='enemy' && !a.hp && a.key==='guard') a.noted=true
+    // Nobody calls the guard off because the last man who saw him is dead. A
+    // shot fired at somebody rings on through the whole building.
+    if(ops.tension && game.shots>(facts.fired??0)) facts.ringing=level(ops,15,35,50)
+    facts.fired=game.shots
+    if(facts.ringing>0) facts.ringing-=dt,facts.alarm=1
+    else if(!ops.tension) facts.alarm=0
     // A man walking into a hunt joins it. Men who have lost him start looking
     // again with a lantern, and that is the way out of an alarm without a shot.
     const hunting=ops.enemies.filter(a=>!a.calm)
@@ -695,7 +708,6 @@ export const escape={
     for(const a of ops.enemies) if(a.calm && !a.staged && hunting.some(b=>b.target && distance(a,b)<9 && ops.field.visible(a,b,1.5,1.5))) a.wakeAt??=ops.clock+.7
     settle(ops,12)
     stray(ops)
-    if(!ops.tension) ops.facts.alarm=0
     ops.follow(dt)
   },
   lines:{

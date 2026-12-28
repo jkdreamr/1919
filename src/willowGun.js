@@ -105,11 +105,7 @@ export function roadGun(ops,dt,column){
     keep(facts,gun)
     if(facts.went) ops.talk([S('…저 애가 너 대신 갔다.','…He went instead of you.')],true) // voice: low
     ops.talk([gun.broken || gun.state!=='up'?S('멎었다! 또 온다. 길을 막아라!','It’s stopped! More of them. Hold the road!'):S('멎었다! 그 총 돌려라! 길로 또 온다!','It’s stopped! Turn that gun round! More of them on the road!')],!facts.went) // voice: shout
-    // Two of them come up to the garden walls and hold the road with him.
-    for(const [name,x,d] of [['mentor',-6.6,117],['rifle0',6.4,119.9],['rifle1',-8.4,117]]){
-      const a=ops.who(name)
-      if(able(a??{hp:0})) Object.assign(a,{still:null,path:null,guardPoint:point(x,d)})
-    }
+    comeUp(ops)
     ops.save()
     return true
   }
@@ -126,6 +122,7 @@ export function roadGun(ops,dt,column){
   const sent=facts.columns??={}
   // Up the lane, then along the backs of the walls on both sides of it, then
   // whoever the officer has left.
+  comeUp(ops)
   const spent=unit=>sent[unit] && ops.standing(unit).length<3
   // Never all of them at once on somebody who has stayed at the bank.
   const room=['last','more'].reduce((n,unit)=>n+ops.standing(unit).length,0)<7
@@ -139,9 +136,12 @@ export function roadGun(ops,dt,column){
     ops.talk([S('담 뒤로도 온다! 옆을 봐라!','Behind the walls too! Watch the sides!')],true) // voice: shout
   }
   if(!sent.end && t>18 && (spent('more') || room && t>36)){
-    ops.save()
+    // Never a checkpoint with men already at his throat, and never the last of
+    // them on top of everybody who came before.
+    const left=ops.standing('more').length
+    if(left<3) ops.save()
     sent.end=1
-    column(ops,'end',fewer(ops,8),[.4,54],[[.2,76],[-.4,97]],true)
+    column(ops,'end',Math.max(4,fewer(ops,8)-left),[.4,54],[[.2,76],[-.4,97]],true)
   }
   const usable=ready && !game.manning && (gun.rounds>0 || gun.strips>0) && distance(gun,p)<30 && t<16
   ops.aim(usable?gun:null,'Machine gun',usable?'Turn the gun on the road':'Hold the road','')
@@ -154,6 +154,19 @@ export function roadGun(ops,dt,column){
   }
   ops.save()
   return false
+}
+
+// Three of them come up to the garden walls and hold the road with him. When he
+// is on the gun itself, two of those watch the walls on either side of it.
+const garden={mentor:[-6.6,117],rifle0:[6.4,119.9],rifle1:[-8.4,117]},beside={rifle0:[5.4,97.4],rifle1:[-5.6,97.6]}
+function comeUp(ops){
+  const forward=ops.p.d<104?1:0,{facts}=ops
+  if(facts.flanks===forward) return
+  facts.flanks=forward
+  for(const name of Object.keys(garden)){
+    const a=ops.who(name)
+    if(able(a??{hp:0})) Object.assign(a,{still:null,path:null,guardPoint:point(...forward && beside[name]||garden[name])})
+  }
 }
 
 // With nobody in front of it, it goes on hammering the gap in the bank and
