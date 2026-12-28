@@ -384,6 +384,10 @@ const outfits={
   // The same boy in a grown man’s jacket.
   jacket:{skirt:false,coat:0x605f5e,bottom:0x8f8268,height:.66,build:1.22,hair:0x1c1a1c},
   lent:{coat:0xd9d0b9,tunic:false,trim:0x6b6156},
+  // Dong-wook as somebody's brother-in-law. He can still pick up a rifle.
+  farmhand:{coat:0xe2dccb,bottom:0xcfc6b0,trim:0x8d8371,tunic:false,cap:undefined,uncapped:true,plain:true,puttees:0xd3cab4},
+  // His cap has gone wherever the rest of the roof went.
+  bareheaded:{cap:undefined,uncapped:true},
   interpreter:{coat:0x333b44,bottom:0x2a3037,trim:0x20262c,hat:true,skirt:false,height:.985,face:10,frames:'round'}
 }
 function wardrobe(role, seed, activity) {
@@ -675,7 +679,7 @@ function tiedLinen(h){
 // hair have separate UV islands but share a single indexed draw.
 function headShape(style) {
   const { role, skin, hair, skirt, young, guard, hat, trim, coat, phase } = style
-  const capped = guard || ['lee','mentor','ally'].includes(role)
+  const capped = !style.uncapped && (guard || ['lee','mentor','ally'].includes(role))
   const headband = !hat && !skirt && (role === 'man' || role === 'child')
   const complexion = new THREE.Color(skin).lerp(new THREE.Color(0xd59f86),.36)
   const flushed = new THREE.Color(0xbb695c)
@@ -1196,7 +1200,7 @@ function headShape(style) {
 
 function sculptedHead(style) {
   const { role, skin, hair, skirt, young, guard, hat, trim, coat, phase } = style
-  const capped = guard || ['lee','mentor','ally'].includes(role)
+  const capped = !style.uncapped && (guard || ['lee','mentor','ally'].includes(role))
   // Half of the men still tie their hair up. The rest had it cut by decree.
   const headband = !hat && !skirt && role === 'man' && !style.grey && phase%1.3<.5
   const topknot = headband || style.topknot
@@ -2150,7 +2154,7 @@ function skirtShape(style,material){
   return geometry
 }
 
-function legShape({ bottom, guard, armed, skirt, puttees },material) {
+function legShape({ bottom, guard, armed, skirt, puttees },material,outfit) {
   const thigh=new Batch()
   const b=new Batch()
   if(skirt) b.loft(bottom,[0,0,0],[[-.774,.043,.047],[-.568,.05,.055]],10)
@@ -2188,6 +2192,8 @@ function legShape({ bottom, guard, armed, skirt, puttees },material) {
       [-.545,.069,.077,0,-.009],[-.523,.072,.079,0,.002],
       [-.516,.076,.082,0,.005],[-.503,.075,.082,0,.005]
     ],12)
+    // The breeches go on under the wraps, or a knee bent double shows daylight.
+    if(outfit) b.loft(bottom,[0,0,0],[[-.56,.056,.062],[-.51,.066,.073,0,.004],[-.455,.067,.076,0,.008],[-.405,.06,.069,0,.008],[-.37,.04,.046,0,.004],[-.355,.012,.014]],14)
   }
   for(let i=1;i<b.positions.length;i+=3) b.positions[i]+=.41
   const foot=new Batch()
@@ -4279,7 +4285,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   skin.roughness=.63
   // UV islands tag the forehead and cheeks
   // (< -1), lashes (.94), waterline (1.05), mouth (1.32), cornea (2) and hair (4).
-  const brim={value:style.hat ? 1 : style.wrap ? 0 : style.guard||['mentor','lee','ally'].includes(role) ? .56 : 0}
+  const brim={value:style.hat ? 1 : style.wrap || style.uncapped ? 0 : style.guard||['mentor','lee','ally'].includes(role) ? .56 : 0}
   const expression=new THREE.Vector4()
   const articulation=new THREE.Vector4() // lid offset, lip spread, jaw travel, facial asymmetry
   const reaction=new THREE.Vector4() // medial brow, lateral brow, lid lift (mm), cheek tension
@@ -5093,6 +5099,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     }
   }
   root.userData.head=head
+  root.userData.expression=expression
   if(head.userData.hats) root.userData.bareheaded=off=>{
     if(brim.value===Number(!off)) return
     brim.value=Number(!off)
@@ -5118,7 +5125,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     dispose()
   }
   head.scale.set((young ? .955 : .868)/build**.72,young ? .87 : .754,young ? .914 : .793)
-  const legs=pattern(cache,['legs',bottom,guard,armed,skirt,style.puttees].join(),()=>legShape(style,material))
+  const legs=pattern(cache,['legs',bottom,guard,armed,skirt,style.puttees,!!outfit].join(),()=>legShape(style,material,outfit))
   const limbs = [-1, 1].map(side => {
     const {upper,lower,arm,poseSleeve}=dressArm(torso,variant(),style,side,cache,outfit)
     const leg=skirt||outfit?new THREE.Group():attach(body,lowerGarment,'Leg',legs.leg)
@@ -5556,6 +5563,16 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     if(folding) riseLegs(limbs,folding,body,pelvis,depth,transfer+shift,build)
     // The hips ride along the ground ahead of the trailing boots.
     if(busy && stage.trail) body.position.z=blend(body.position.z,-.57*height,busy)
+    if(busy && stage.brace){
+      // The weight has to be over his boots, so the hips go out behind them.
+      const [back,wide,split]=stage.brace
+      body.position.z-=busy*back*height
+      for(const limb of limbs){
+        limb.dx+=busy*limb.side*wide
+        limb.dz+=busy*(back+limb.side*split)
+        stridePose(limb,hipHeight,0,0,undefined,limb.side*(.08+.3*busy))
+      }
+    }
     const counterSwing=stride*sin(cycle-.24+.44*sprint)*(1-.72*paired)
     const lean=(.061+.013*bias)*stride+.17*sprint+.097*pain*live+.067*guard+.22*collapse
       +.17*check+.06*effort+.055*pivot
@@ -5754,7 +5771,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const watch=vigilance*(1-signal)
     const smile=Math.max(0,mood,.85*joy*(1-sorrow))*(.92+.12*breath+.18*listen)
     const ache=Math.max(grief,.8*sorrow)*(.83+.17*breath)
-    const strain=Math.max(pain,flinch,.35*guard+.51*wince)
+    const effortful=busy && busy*stage.strain
+    const strain=Math.max(pain,flinch,.35*guard+.51*wince,effortful)
     // On hearing a reply, let the lower lids gather after the brow
     // flash. Alarm holds the eyes open, grief keeps the inner brow high.
     const response=responseAge-responseDelay
@@ -5767,7 +5785,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const cheek=1.3*smile+.56*ache+.38*strain+.48*speechStress+gather*(.26+.31*smile)
     const natural=eyelids(time)
     const eyesClosing=farewell ? blend(.16,1,resigned) : role==='lee' && down<1 ? fall*.4 : fall
-    const squint=Math.max(pain*.32+flinch*.48,.29*wince+.4*supportedWalk,grief*(.37+.13*breath),.16*smile+.13*watch,.17*cheekWeld+.42*absorb)
+    const squint=Math.max(pain*.32+flinch*.48,.4*effortful,.29*wince+.4*supportedWalk,grief*(.37+.13*breath),.16*smile+.13*watch,.17*cheekWeld+.42*absorb)
     const restingLid=squint+.2*anger+.1*sorrow-(style.skirt||style.young?.13:.05)-.21*Math.max(fear,.7*dread)-.05*ask-.07*signal-.065*notice+.096*speechStress+gather*(.135+.1*smile)-.07*smile
     const blink=blend(restingLid,1,Math.max(eyesClosing,natural))
     const lidLift=(gazeY*46+1.36*cheek+.51*gather)*(1-blink)

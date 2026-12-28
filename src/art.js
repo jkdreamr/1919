@@ -1610,7 +1610,7 @@ export class Art {
     this.scene.add(obj)
     return obj
   }
-  lamp(x,y,d,color){
+  lamp(x,y,d,color,size=1){
     // Six lights serve every lamp. See lightLamps().
     const light=(this.lamps?.length??0)<6?new T.PointLight(color,7,7):null
     light?.position.set(x,y,-d)
@@ -1618,7 +1618,7 @@ export class Art {
     const halo=this.glow(x,y,d,.74,color,.42)
     const pool=this.glow(x,y-.17,d,2.25,color,.14)
     const bulb=new T.Mesh(new T.SphereGeometry(.079,16,10),new T.MeshBasicMaterial({color:0xffedb2}))
-    bulb.scale.y=1.29
+    bulb.scale.set(size,1.29*size,size)
     bulb.position.set(x,y,-d)
     this.scene.add(bulb)
     this.lamps??=[]
