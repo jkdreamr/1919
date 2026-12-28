@@ -2107,7 +2107,7 @@ export class View {
     let knot
     const work=game.ops?.active && game.action?.at
     if(kind==='fence' || ['wipe','through'].includes(kind) && work){
-      const at=kind==='wipe'?wiped(work,p.yaw,t):kind==='through'?work:{...(work || fencePost),y:.8}
+      const at=kind==='wipe'?wiped(work,p,t):kind==='through'?work:{...(work || fencePost),y:.8}
       knot=new T.Vector3(at.x+(kind==='fence'?.08:0),at.y,-at.d).project(this.camera)
       knot.z=0
       knot.unproject(this.viewCamera)

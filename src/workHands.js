@@ -408,10 +408,10 @@ const works={
     }
   }
 }
-// Where on the board the cloth is, seen from whoever is wiping it.
-export const wiped=(at,yaw,t)=>{
-  const across=.27*sin(t*4.6),away=.06*cos(t*9.2)-.05
-  return {x:at.x+across*cos(yaw)+away*sin(yaw),d:at.d-across*sin(yaw)+away*cos(yaw),y:(at.y??.86)-.01}
+// Where on the board the cloth is: as near to the place as his arm goes.
+export const wiped=(at,{x,d,yaw},t)=>{
+  const near=Math.min(1,.95/Math.max(.1,Math.hypot(at.x-x,at.d-d))),across=.25*sin(t*4.6),away=.06*cos(t*9.2)
+  return {x:x+(at.x-x)*near+across*cos(yaw)+away*sin(yaw),d:d+(at.d-d)*near-across*sin(yaw)+away*cos(yaw),y:(at.y??.86)-.01}
 }
 export const isWork=kind=>Object.hasOwn(works,kind)
 export function workHands(kind){
