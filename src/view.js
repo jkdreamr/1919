@@ -8,6 +8,7 @@ import {lighting} from './lighting.js'
 import {actorLight,grounding} from './grounding.js'
 import {districtKey} from './districts.js'
 import {canSee} from './attention.js'
+import {calm,feelingOf,feelings,heard} from './feeling.js'
 import {chest} from './company.js'
 import {campBeat,campActing} from './acting.js'
 import {build,alarmBell,sidearm} from './world.js'
@@ -257,13 +258,20 @@ export function reflectionMap(art){
 function turnBody(state,a,dt){
   const gait=state.gait
   // Whoever drags a man walks backwards and keeps his face to him.
-  const delta=(a.dragging?bearing(a,a.dragging):a.yaw)-state.yaw
+  const delta=(a.dragging?bearing(a,a.dragging):a.yaw+(state.askance??0))-state.yaw
   const error=Math.atan2(Math.sin(delta),Math.cos(delta))
   const armed=a.side || a.aim
   const receiving=a.activity==='merchant' && a.gaze?.role==='player'
   const timing=a.aim||a.fire?1:a.role==='mentor'?.81:a.role==='lee'?1.14:1
-  const speedLimit=(receiving?8:armed?7:5.4)*timing
-  const desired=clamp(error*(receiving?12:armed?7.5:7)*timing,-speedLimit,speedLimit)
+  // Nobody in a street spins on his heel. The eyes go first, then the head, and
+  // the feet only follow if it takes any longer.
+  const easy=!armed && !receiving && !(a.walk>.25) && !a.alarmed && !a.afraid
+  if(!easy || Math.abs(error)<.3) state.turnAt=0
+  else if(!state.turnAt) state.turnAt=.16+.22*Math.abs(Math.sin((a.seed||1)*3.7+Math.floor(state.pace)))
+  if(state.turnAt>0) state.turnAt-=dt,state.turnAt||=-1
+  const wait=easy && state.turnAt>0?0:1
+  const speedLimit=(receiving?8:armed?7:easy?3.5:5.4)*timing
+  const desired=clamp(error*(receiving?12:armed?7.5:easy?4.6:7)*timing,-speedLimit,speedLimit)*wait
   const rate=(armed?32:26)*timing
   const response=1-Math.exp(-rate*dt)
   const previous=gait.spin
@@ -274,6 +282,18 @@ function turnBody(state,a,dt){
   state.yaw+=turn
   gait.turn=turn
   gait.bank+=(clamp(gait.spin*.023,-.13,.13)-gait.bank)*(1-Math.exp(-dt*9))
+}
+
+// Two people who talk don't stand like a mirror. Each has a shoulder a little
+// forward, his own one, and turns his head for the rest of the way.
+function askance(game,a,state,dt){
+  const other=a.partner??(a===game.speaker||a.gaze===game.p||a.listeningUntil>game.clock?game.p:null)
+  const facing=other && Math.abs(Math.atan2(Math.sin(a.yaw-bearing(a,other)),Math.cos(a.yaw-bearing(a,other))))<.3
+  const free=facing && a.hp && !a.side && !a.down && !a.seated && !(a.walk>.05) && !a.pose && !a.holding && !a.aim && !a.alarmed && !a.afraid &&
+    !a.wave && !a.flag && !involved(a) && a.role!=='enemy' && distance(a,other)>.9 && game.company?.touch?.person!==a
+  const seed=(a.seed||1)*1.37,want=free?(Math.sin(seed*5.1)>0?1:-1)*(.3+.22*Math.abs(Math.sin(seed*3.3)))+.07*Math.sin(game.clock*.21+seed):0
+  state.askance??=want
+  state.askance+=clamp(want-state.askance,-dt*1.3,dt*1.3)
 }
 
 // Use the visible displacement for the planted feet, including the final
@@ -326,6 +346,8 @@ function advanceStride(state,a,dt){
 // People the player has to know again at twenty metres, whatever role a
 // chapter gives them.
 const castAs={taesik:{role:'clerk'},okbun:{activity:'printer'},gran:{activity:'gran'}}
+// What fighting, and running from it, does to a face that has nothing to say.
+const strained={...calm,anger:.4,fear:.35,force:.3},scared={...calm,fear:.9}
 const recognise=({tags})=>{for(const name in castAs) if(tags?.[name]) tags[name].tag??=name}
 const backLoad=kind=>[{kind,back:kind==='press'?[0,.21,-.2]:[0,.16,-.24]},{kind:'harness',back:[0,0,0]}]
 
@@ -1408,6 +1430,7 @@ export class View {
         gait.sinking=((gait.sinking??0)-pull*push)*ease
         if(Math.abs(gait.sit-seated)<.002) gait.sit=seated,gait.sinking=0
       }
+      askance(game,a,state,dt)
       advanceStride(state,a,dt)
       // `lift` puts somebody in a hole in the ground, or helps him out of it.
       const ground=this.field.ground(state)+(a.lift||0)
@@ -1468,6 +1491,12 @@ export class View {
       const warmth=acting?.smile??(smiling&&!game.fighting?.8:0)
       state.smile=T.MathUtils.lerp(state.smile??warmth,warmth,ease)
       const mood=state.smile*(1-a.fear)-a.grief-.65*a.fear
+      // The face follows what is being said, a listener's a little later.
+      const said=game.queue?.[0],near=speaker && speaker!==a && !a.pursuing && distance(a,speaker)<8 && (listening || focus===speaker || a.side===1)
+      const felt=!a.hp?calm:a.says?feelingOf(a.says):talking && a===game.speaker?feelingOf(said):near?heard(feelingOf(said)):
+        a.side && game.fighting?strained:a.alarmed||a.afraid?scared:calm
+      const tone=state.tone??={...felt},moved=1-Math.exp(-dt*(talking?5:1.7))
+      for(const key of feelings) tone[key]+=(felt[key]-tone[key])*moved
       const sinceSignal=game.clock-a.signalAt
       const rally=a.flag && a.signalAt!=null
       const call=waiting && (a.attention==='signal'||game.signalTime>0)
@@ -1558,7 +1587,8 @@ export class View {
         knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,
         accept,offeredHand:offer,touching:contact||arrest,unarmed:!!a.unarmed,
         farewell,
-        serving:a===game.tags.mother && !game.ops?.facts.ate,flinch:clamp((a.stun||0)/.26,0,1)})
+        serving:a===game.tags.mother && !game.ops?.facts.ate,flinch:clamp((a.stun||0)/.26,0,1),
+        tone})
       if(hauled){
         // Jun-seo's own left hand closes on the wrist that is really there.
         const palm=obj.userData.palm(-1,-.26,new T.Vector3())

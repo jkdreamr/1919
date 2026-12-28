@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {strokes,paintSlate} from './lesson.js'
 import {statement} from './statement.js'
 import {random} from './field.js'
+import {calm} from './feeling.js'
 import {drawnBack,hairstyle,heads,sculpt,scalp,shorn,strayHairs,SKIN,EYE,LASH,WATER} from './heads.js'
 import {addHand,crowdHand} from './handMesh.js'
 import {Coat,beats,gripStrength,tugStrength} from './coat.js'
@@ -436,13 +437,13 @@ function dressed(role, seed) {
     pick([0x77444a, 0x334e60, 0x425855])
   ]
   const height = young ? (role === 'sister' ? .75 : .58 + .18 * random()) :
-    ({ mother: .937, mentor: 1.036, father: 1, friend: 1.006, lee: .986 }[role] ?? .94 + random() * .075)
+    ({ mother: .937, mentor: 1.036, father: 1, friend: 1.006, lee: .986 }[role] ?? (kit?.94:skirt?.868:.928) + random() * (kit?.075:skirt?.1:.115))
   const style = {
     role, young, skirt, guard, armed, coat, bottom, trim, height, kit,
     skin: pick([0xb87959, 0xd69b78, 0xe4af89, 0xc38967, 0xedbc99]),
     hair: role === 'mentor' ? 0x454041 : pick([0x221d21, 0x30262a, 0x1a191e]),
     hat: role === 'father' || (role === 'man' && random() < .29),
-    build: .87 + .18 * random(), phase: random() * tau,
+    build: kit||armed||young||identity!=null ? .87 + .18 * random() : .835 + .27 * random(), phase: random() * tau,
     jaw: (skirt?.86:.93) + random()*.13, eyeGap: .035 + random()*.006,
     nose: .9+random()*.2, brow: .95+random()*.09, lips:.023+random()*.005
   }
@@ -2349,7 +2350,7 @@ function plant(limb,travel,x,z,airborne,stride){
 // Re-express both contacts before deciding which foot can step to reset
 // the firing stance. The walk clock alone stops mid-step at a halt.
 function groundContacts(footing,build){
-  const {travel,dt,duck,fresh,armed}=footing
+  const {travel,dt,duck,fresh,armed,spread}=footing
   const {dx=0,dz=0,turn=0,spin=0}=travel
   // At a pivot the boots travel farther around the hips than the root.
   // Keep the swing going through isolated collision/spacing ticks with
@@ -2361,6 +2362,7 @@ function groundContacts(footing,build){
   footing.across=moving?dx/distance:travel.across??0
   footing.forward=moving?dz/distance:travel.forward??1
   footing.pause=moving?0:(fresh?1:footing.pause+dt)
+  footing.rest=smooth(footing.pause,.05,.6)
   footing.moving=footing.pause<.025
   // Open the foot on the inside of the turn first. The body will
   // catch up with the new bearing during the other foot's recovery.
@@ -2368,9 +2370,12 @@ function groundContacts(footing,build){
   let free=true, candidate, worst=1
   for(const boot of footing.feet){
     const {side}=boot
-    const width=side*((armed?.165:.107)+.045*duck)*build
-    const depth=armed ? (side>0 ? .12 : -.12+.125*duck) : side*.032
-    const yaw=armed ? (side>0 ? .03+.19*duck : -.425-.13*duck) : side*.105
+    // Ready to shoot he stands across the line of fire. Otherwise like anybody:
+    // one leg under him, the other set out in front of it to rest.
+    const {ready}=footing,loose=boot.loose*(1-ready)
+    const width=side*(blend(.107*spread+.026*loose,.165,ready)+.045*duck)*build
+    const depth=blend(side*.026*footing.lead+.082*loose,side>0 ? .12 : -.12+.125*duck,ready)
+    const yaw=blend(side*(.07+.06*spread+.17*loose),side>0 ? .03+.19*duck : -.425-.13*duck,ready)
     if(fresh){
       boot.x=width
       boot.z=depth
@@ -2467,7 +2472,7 @@ function clearance(airborne,run){
 
 // Roll about the end of the sole touching the ground. The ankle travels
 // around that point in both Y and Z, including during heel strike.
-function ankleTarget(limb,boot,build,shift){
+function ankleTarget(limb,boot,build,shift,rest=0){
   const {leg}=limb
   const {pitch,toeOut}=boot
   const rocker=pitch>0?.172:-.08
@@ -2476,8 +2481,9 @@ function ankleTarget(limb,boot,build,shift){
   limb.dx=(boot.x-leg.position.x*build-shift)/build+pivot*sin(toeOut)
   limb.dz=boot.z-leg.position.z+pivot*cos(toeOut)
   limb.dy=.075*pitchCos+rocker*pitchSin+boot.lift+(boot.ground??0)
-  // A small reserve prevents the knee snapping straight at full reach.
-  return limb.dy-leg.position.y+Math.sqrt(Math.max(.01,.762**2-limb.dx**2-limb.dz**2))
+  // A small reserve prevents the knee snapping straight at full reach. Whoever
+  // stands still needs none: he hangs in his joints.
+  return limb.dy-leg.position.y+Math.sqrt(Math.max(.01,(.762+.0027*rest)**2-limb.dx**2-limb.dz**2))
 }
 
 // Use the actual footprints for the pelvis limit, including a brief
@@ -2490,14 +2496,14 @@ function contactLimit(limb,build,shift,footing){
   const limit=(footing.moving?8:4)*footing.dt
   const previous=boot.pitch
   boot.pitch=clamp(footing.moving?boot.roll:0,previous-limit,previous+limit)
-  return ankleTarget(limb,boot,build,shift)
+  return ankleTarget(limb,boot,build,shift,footing.rest)
 }
 
 function fitContact(limb,height,build,shift,footing){
   const {boot}=limb
   const previous=boot.pitch
   const limit=8*footing.dt
-  const excess=height-ankleTarget(limb,boot,build,shift)
+  const excess=height-ankleTarget(limb,boot,build,shift,footing.rest)
   if(excess>0 && boot.pitch<.83 && boot.pitch>-.44){
     const forward=limb.dx*sin(boot.toeOut)+limb.dz*cos(boot.toeOut)
     if(boot.pitch<0 && forward>.025){
@@ -2505,7 +2511,7 @@ function fitContact(limb,height,build,shift,footing){
     }else{
       boot.pitch=Math.min(.83,previous+limit,boot.pitch+excess/.16)
     }
-    ankleTarget(limb,boot,build,shift)
+    ankleTarget(limb,boot,build,shift,footing.rest)
   }
   const {gradeX,gradeZ}=footing
   const follow=1-smooth(boot.lift,.01,.16)
@@ -2680,7 +2686,9 @@ function gaitPose(limbs,style,cycle,stride,run,travel,shift,seated=0,fall=0,bend
     return rest
   }
   const gait=cycle/tau-.25
-  const walkHeight=.811-.019*cos(2*(cycle-PI/2-.18))
+  // The hips rise over the standing leg until it is nearly straight. How far
+  // they sink at the next heel is up to the length of the step.
+  const walkHeight=.829-.004*cos(2*(cycle-PI/2-.18))
   const runHeight=.777-.041*cos(2*(cycle-PI/2-.93))
   const desired=blend(.837,blend(walkHeight,runHeight,run),stride)-bend*.12-crouch
   if(footing){
@@ -2703,17 +2711,18 @@ function gaitPose(limbs,style,cycle,stride,run,travel,shift,seated=0,fall=0,bend
     }
     // A redirected dash can strand a trailing foot beyond the reach
     // of either leg. Recover that foot instead of plunging the torso.
-    ceiling=Math.max(desired-.069,ceiling-.005)
+    ceiling=Math.max(desired-.069,ceiling-.005*run)
   }
-  const ease=Math.max(0,.019-Math.abs(desired-ceiling))
-  const limited=Math.min(desired,ceiling)-ease*ease/(4*.019)
+  const soft=footing?blend(blend(.007,.003,footing.rest),.019,run):.019
+  const ease=Math.max(0,soft-Math.abs(desired-ceiling))
+  const limited=Math.min(desired,ceiling)-ease*ease/(4*soft)
   let height=blend(desired,limited,Math.max(stance,smooth(stride,0,.32)))
   if(footing){
     // A boot passing through maximum reach should flex at the ankle
     // before it can tug the hips down. Filter only the reach correction
     // so running bounce and the response to cover retain their timing.
     const sink=desired-limited
-    const follow=footing.fresh?1:1-Math.exp(-footing.dt*19)
+    const follow=footing.fresh?1:1-Math.exp(-footing.dt*blend(34,19,run))
     footing.sink=blend(footing.sink??0,sink,follow)
     height=desired-footing.sink
   }
@@ -3936,6 +3945,29 @@ const readHead=tile=>{
 }
 
 // far: everything on the body is drawn at once (src/afar.js).
+// What hands do when nobody needs them, in the space of the chest: where the
+// wrist goes, how far the elbow stands off, how the fingers close, and how far
+// the forearm rolls the palm towards the body. Everybody has two or three of
+// these to himself and forgets them again after a while.
+const pastimes={
+  clasped:(side,t)=>[side*.028,.088+side*.012+.004*sin(t),.212+side*.012,.7,.3,.5],
+  behind:side=>[side*.012,.045+side*.02,-.205,.9,.34,0],
+  // Each hand up the other sleeve, which is what the sleeves are for in March.
+  sleeves:(side,t)=>[-side*.012,.17+.004*sin(t),.216,.9,.8,1.5],
+  folded:(side,t)=>[-side*.075,.265+side*.02+.004*sin(t),.205+side*.03,1,side>0?.35:.75,1.6],
+  hips:side=>[side*.182,-.005,.02,1.9,.45,1.1],
+  // One arm hangs, and the other hand holds on to it above the wrist.
+  wrist:(side,t)=>side>0?[-.03,.05+.003*sin(t),.225,.6,.8,1.1]:[-.09,-.01,.19,.5,.3,.5],
+  elbow:(side,t)=>side>0?[-.1,.19+.003*sin(t),.215,.8,.7,1.5]:null
+}
+// And now and then a hand goes somewhere by itself.
+const fidgets=[
+  (s,u)=>[s*.09,.56+.02*sin(u*30),-.06,1.5,.35,0], // the back of the neck
+  (s,u)=>[s*.045,.55+.012*sin(u*22),.19,.8,.62,.6], // the nose, on a knuckle
+  (s,u)=>[s*(.11-.1*u),.655,.17,1,.2,.8], // sweat, or the hair out of the eyes
+  (s,u)=>[-s*.08,.3-.02*sin(u*26),.215,.8,.4,1.5], // the other arm itches
+  (s,u)=>[s*.05,.33-.14*u,.18,.6,.75,1.2] // the front of the jacket pulled straight
+]
 export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={value:0}, cache, far=false) {
   const style = wardrobe(role, seed, activity)
   if(activity==='elder') aged(style)
@@ -5057,7 +5089,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   })
   let bowl, spoon, overcoat, sharedPortion, rolledCoat, settling=0, resigned=0, shallow=0
   const recovery=role==='mentor'?4.78:role==='lee'?6.39:5.45
-  const footing={armed,recovery,feet:limbs.map(limb=>limb.boot)}
+  // How far apart somebody plants his feet, and which one he likes to put first.
+  const footing={armed,recovery,feet:limbs.map(limb=>limb.boot),ready:Number(armed),
+    spread:(skirt?.82:style.grey||style.incline>.1?.95:1)*(1+.24*sin(phase*8.3)),lead:sin(phase*3.1)>0?1:-1}
   // Everything stiff that is worn, for the one mesh of somebody far away.
   const stiff=()=>[
     {geometry:torso.geometry,bone:2,read:readPart},
@@ -5131,8 +5165,15 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   let easy=0,contrapposto=0,repose=0
   // What the hands do when nobody needs them. Women and the old keep them
   // together in front, older men behind the back, the young let them hang.
-  const habit=armed||activity||style.hat&&role!=='father'||['friend','sister','clerk','prisoner'].includes(role)?'':
-    skirt?(phase%2<1.35?'clasped':''):role==='father'||style.grey?'behind':['','clasped','','behind',''][Math.floor(phase*9)%5]
+  const habits=armed||activity&&!['elder','daughter','printer','gran','gat','coat','interpreter','halmoni','talk'].includes(activity)?[]:
+    role==='sister'?['behind']:young?['behind','wrist']:role==='friend'||role==='clerk'?['folded','hips','wrist']:role==='prisoner'?['wrist','sleeves','clasped']:
+    skirt?['clasped','sleeves','elbow',phase%2<.7?'hips':'clasped']:
+    role==='father'||style.grey||style.robe?['behind','sleeves','behind','clasped']:['folded','sleeves','hips','behind','wrist','clasped','folded'].slice(Math.floor(phase*9)%5).slice(0,3)
+  // His own way of going about: how far the arms swing, how the back is
+  // carried, where the chin is. Nobody in a street shares it with the next man.
+  const own=k=>sin(phase*(4.7+k*2.9)+k*2.3)
+  const manner={swing:clamp((skirt?.72:young?1.15:.95)+.34*own(0),.4,1.4),back:(skirt?.012:.03)+.045*own(1),chin:.05*own(2),toe:.09*own(3),sway:1+.45*own(4),uneven:.16*own(5)}
+  let habit='',taken='',habitUntil=0,fidget=0,fidgetAt=0,talkRest=0
   const responseDelay=.06*cos(phase)
   const blinkCycle=4.08+.49*cos(phase)
   // Jitter one closure within each slot, leaving a gap at both ends.
@@ -5152,7 +5193,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     acting,lookYaw=0,lookPitch=0,eyeTarget,listening=false,speaking=false,pace,gait,eating=false,serving=false,flinch=0,copy=false,
     holdingPaper=true,copyDepth=.51,
     carryingFlag=false,knock=0,accept=0,offeredHand,touching=null,farewell,call=0,waiting=false,resting=false,alert=false,alive=true,
-    escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide,between=false,propped=0,act=null,unarmed=false
+    escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide,between=false,propped=0,act=null,unarmed=false,
+    tone=calm
   } = {}) => {
     // His rifle is leaning against something, and he has both hands to himself.
     const armed=style.armed && !unarmed
@@ -5339,16 +5381,33 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     // react first and the chin dips a fraction of a second later.
     const notice=smooth(responseAge,0,.16)-smooth(responseAge,.18,.55)
     const nod=.087*(smooth(responseAge,.13,.32)-smooth(responseAge,.32,.67))*(1-grief)
-    const emphasis=handTalk*(.47*sin(time*4.1+phase)+jaw*.52)
+    const {sorrow,anger,joy,ask,force}=tone,dread=tone.fear
+    const emphasis=handTalk*(.47*sin(time*4.1+phase)+jaw*.52)*(1-.7*sorrow)*(1+.7*force)
+    // The hands join in for a phrase and then forget about it. A shout needs them.
+    talkRest=smooth(sin(time*.83+phase*3.1)+.6*sin(time*.37+phase)+1.1*force-.9*sorrow,-.25,.45)
     const settleWeight=Math.tanh(1.8*sin(time*(.68+.1*bias)+phase+.53*sin(.91*time+phase)))
-    const restWeight=role==='mentor'?.037*settleWeight-.014*concern:.006*settleWeight+.034*contrapposto
+    const restWeight=role==='mentor'?.037*settleWeight-.014*concern:.006*settleWeight+.05*contrapposto
     const shift=restWeight*live*(1-stride)*(1-.65*aim)*(1-meal)*(1-sit)
     const free=live*(1-stride)*(1-meal)*(1-handTalk)*(1-work)*(1-fear)*(1-grief)*(1-aim)*(1-paired)
     easeRest+=(Number(resting)-easeRest)*follow
     vigilance+=(Number(alert||waiting)-vigilance)*follow
     // Long spells of standing idle, broken by looser ones.
-    const idleHands=habit && !busy ? smooth(free*(1-wave)*(1-duck)*(1-call)*(1-pain)*(1-vigilance),.55,.95)*smooth(sin(time*.083+phase*5),-.62,-.38) : 0
-    repose+=(idleHands-repose)*(reset?1:1-Math.exp(-elapsed*2.6))
+    const atEase=busy?0:smooth(free*(1-wave)*(1-duck)*(1-call)*(1-pain)*(1-vigilance),.55,.95)
+    if(habits.length && (time>=habitUntil || habitUntil-time>40)){
+      const roll=Math.abs(sin(Math.floor(time*3)*12.9+phase*78.2))*43.7%1
+      habit=roll<.3?'':habits[Math.floor((roll-.3)/.7*habits.length)]
+      habitUntil=time+(habit?13:6)+17*(roll*7.3%1)
+    }
+    // Let go of one before taking up the next.
+    if(repose<.03) taken=habit
+    const idleHands=taken && taken===habit?atEase:0
+    repose+=(idleHands-repose)*(reset?1:1-Math.exp(-elapsed*(idleHands?2.6:4)))
+    if(reset) taken=habit,repose=habit?atEase:0
+    // Something itches, about twice a minute.
+    if(time>fidgetAt+2.2 || fidgetAt-time>60){
+      fidget=Math.floor(Math.abs(sin(Math.floor(time)*7.1+phase*31))*fidgets.length*.999)
+      fidgetAt=time+11+24*Math.abs(sin(time*3.3+phase))
+    }
     const gesture = wave * live
     const ready=vigilance*free
     const weight=sin(time*(.87+.13*cos(phase))+phase+.62*sin(.51*time+phase))
@@ -5395,10 +5454,10 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const balance=clamp(((leftBoot.lift??0)-(rightBoot.lift??0))*22,-1,1)
     motion.support+=(balance*pivot-motion.support)*(1-Math.exp(-elapsed*15))
     const crouch=(impact && impact.height<.9?.23:.157)*collapse+.035*pain*live+(armed?.49:.37)*duck+.056*lowHit
-      +stance*(.023+.035*brace+.014*absorb)+.013*brace*stride
+      +stance*(.021*footing.ready+.035*brace+.014*absorb)+.013*brace*stride
       +.029*pivot+.04*Math.abs(check)+.04*Math.abs(lateral)
       +.047*wince+.05*carry+.076*supportedWalk*(1-propped)+(busy?busy*stage.crouch:0)
-    const transfer=(.034+.005*bias-.019*sprint)*stride*sin(cycle-1.53)*(1-pivot)
+    const transfer=(.034*manner.sway-.019*sprint)*stride*sin(cycle-1.53)*(1-pivot)
       +.036*motion.support*standing-.023*lateral-.023*soreSide*guard+.017*partnerSide*carry
     const stepping=gait && alive && !fall && sit<.001
     // Visibility changes and checkpoint replays can reuse the rig.
@@ -5408,6 +5467,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     footing.duck=duck
     footing.soreSide=soreSide
     footing.limp=guard
+    if(armed){
+      // The feet go back to standing easy long after the last shot.
+      const set=Math.max(brace,duck,smooth(vigilance,.3,1)*.5)
+      footing.ready=reset?set:blend(footing.ready,set,1-Math.exp(-elapsed*(set>footing.ready?9:.4)))
+    }
     if(stepping) stanceGrade(footing,root,field)
     // Nobody stands on both legs. For a while one hip carries the weight, the
     // other drops with its knee loose and its foot ahead, then they change over.
@@ -5417,9 +5481,10 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     contrapposto=easy*onLeg
     for(const limb of limbs){
       const loose=Math.max(0,-limb.side*contrapposto)
-      limb.drop=.006*easy-.028*loose
+      limb.boot.loose=blend(limb.boot.loose??0,loose,reset?1:1-Math.exp(-elapsed*2.2))
+      limb.drop=.005*easy-.021*loose
       limb.stagger=easy*(limb.side*bias>0?.026:-.018)+.03*loose
-      limb.open=.17*loose
+      limb.open=.17*loose+manner.toe
     }
     const hipHeight=gaitPose(limbs,style,cycle,stride,sprint,gait,shift+transfer,sit,fall,bendAtWaist,crouch,stance,
       stepping?footing:null)
@@ -5441,7 +5506,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const roll=.031*counterSwing-.27*transfer-.24*lateral
       +soreSide*(.054*guard+.092*wince)-partnerSide*(.071*carry+.091*supportedWalk*Number(!between))
     torso.rotation.set(
-      slump*live+lean+.019*loading*stride+(.011+effort*.026)*breath+grief*.23+tremor+bendAtWaist+.075*emphasis-.34*flinch*(1-1.7*lowHit),
+      (slump+manner.back*(1-raise)*(1-sprint)+.09*sorrow-.03*joy+.045*force*(1-raise))*live+lean+.019*loading*stride+(.011+effort*.026)*breath+grief*.23+tremor+bendAtWaist+.075*emphasis-.34*flinch*(1-1.7*lowHit),
       twist+emphasis*.11+.13*recoil*sin(phase)+.19*work*workSide, roll+.012*breath+shift+.09*fall*sin(phase)+.17*flinch+.067*pain*live
     )
     if(farewell){
@@ -5514,7 +5579,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       -.79*twist+sin(time * .93 + phase) * (.115-.091*contact) * live * (1 - raise) + .48 * fall + turn + .91*swivel,
       -.66*roll+.024 * breath + .053 * gesture + tremor + .05*mood + .045*listen
     )
-    head.rotation.x+=.24*easeRest*free-.085*ready-.12*labored
+    head.rotation.x+=.24*easeRest*free-.085*ready-.12*labored+(manner.chin-.6*manner.back)*(1-raise)*live
+    // Bad news is told to the ground, and only the end of it to somebody's face.
+    const away=sorrow*live*smooth(sin(time*.71+phase*2)+.35*sin(time*1.9+phase),-.35,.35)*(1-raise)
+    head.rotation.x+=.09*sorrow+.2*away-.04*anger-.05*ask-.05*joy*jaw
+    head.rotation.y+=.16*away*(bias>0?1:-1)
+    head.rotation.z+=.06*ask*(bias>0?1:-1)
     head.rotation.z+=.055*contrapposto+.02*bias*easy
     head.rotation.z+=.065*concern-.064*strap*(1-startle)
     if(style.incline){
@@ -5573,14 +5643,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const glanceX=(focus+.019*aside)*glance
     const glanceY=focus*.43*level
     let across=.145*blend(lookYaw-turn,yawError,contact)+glanceX+.044*swivel
-    const lower=.024*meal*(1-contact)+.019*grief+.012*work+.006*listen*Math.max(0,-level)
+    const lower=.03*away+.024*meal*(1-contact)+.019*grief+.012*work+.006*listen*Math.max(0,-level)
     // The shorter actors look up to an adult even at the neck's pitch
     // limit. Leave the small fixations and glances around that target.
     const upward=young?.014:skirt?.009:.004
     let vertical=.142*blend(tilt-lookPitch,pitchError,attend)+glanceY-lower+upward*attend
     // The heading from the feet misses at arm's length, especially when
     // seated or leaning over a wound. Solve from between the posed eyes.
-    const lock=eyeTarget && !armed && !copy ? (1-bite)*(1-work)*(1-grief)*(1-duck)*(1-busy) : 0
+    const lock=eyeTarget && !armed && !copy ? (1-bite)*(1-work)*(1-grief)*(1-duck)*(1-busy)*(1-away) : 0
     if(lock || Math.abs(neckYaw)+Math.abs(neckPitch)>.0001){
       let yaw=0,pitch=0
       if(lock){
@@ -5619,8 +5689,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     // to search the road before recognizing a runner.
     if(tears) tears.visible=grief>.42||fear>.8&&role==='friend'
     const watch=vigilance*(1-signal)
-    const smile=Math.max(0,mood)*(.92+.12*breath+.18*listen)
-    const ache=grief*(.83+.17*breath)
+    const smile=Math.max(0,mood,.85*joy*(1-sorrow))*(.92+.12*breath+.18*listen)
+    const ache=Math.max(grief,.8*sorrow)*(.83+.17*breath)
     const strain=Math.max(pain,flinch,.35*guard+.51*wince)
     // On hearing a reply, let the lower lids gather after the brow
     // flash. Alarm holds the eyes open, grief keeps the inner brow high.
@@ -5628,19 +5698,19 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const settle=listen*live*(smooth(response,.14,.32)-.8*smooth(response,.36,.74))
     const gather=settle*(1-fear)*(1-strain)
     const lift=1.8*speechStress+2.5*notice+.8*listen+2.8*signal+1.7*startle
-    const inner=Math.min(9,lift+8.4*ache+7.4*fear-4*strain-3.6*watch+3.6*smile-3.8*cheekWeld
+    const inner=Math.min(9,lift+8.4*ache+7.4*Math.max(fear,.7*dread)-7.5*anger-1.6*force+2.4*ask-4*strain-3.6*watch+3.6*smile-3.8*cheekWeld
       +settle*(2*ache+1.4*fear-.84))
-    const outer=lift-3.2*ache+1.5*fear-1.4*strain-.9*watch+.36*smile-settle*(.7+1.5*ache)-.64*cheekWeld
+    const outer=lift-3.2*ache+1.5*fear+2.6*ask-1.3*anger-1.4*strain-.9*watch+.36*smile-settle*(.7+1.5*ache)-.64*cheekWeld
     const cheek=1.3*smile+.56*ache+.38*strain+.48*speechStress+gather*(.26+.31*smile)
     const natural=eyelids(time)
     const eyesClosing=farewell ? blend(.16,1,resigned) : role==='lee' && down<1 ? fall*.4 : fall
     const squint=Math.max(pain*.32+flinch*.48,.29*wince+.4*supportedWalk,grief*(.37+.13*breath),.16*smile+.13*watch,.17*cheekWeld+.42*absorb)
-    const restingLid=squint-(style.skirt||style.young?.13:.05)-.21*fear-.07*signal-.065*notice+.096*speechStress+gather*(.135+.1*smile)-.07*smile
+    const restingLid=squint+.2*anger+.1*sorrow-(style.skirt||style.young?.13:.05)-.21*Math.max(fear,.7*dread)-.05*ask-.07*signal-.065*notice+.096*speechStress+gather*(.135+.1*smile)-.07*smile
     const blink=blend(restingLid,1,Math.max(eyesClosing,natural))
     const lidLift=(gazeY*46+1.36*cheek+.51*gather)*(1-blink)
     reaction.set(inner+3.4*concern,outer-1.9*concern,lidLift,cheek)
     // Breath changes cheek tension without moving the closed lip line.
-    const feeling=mood-.16*grief-.29*pain-.22*concern
+    const feeling=Math.max(mood,.75*joy*(1-sorrow))-.16*grief-.29*pain-.22*concern-.42*sorrow-.45*anger-.35*dread*(1-fear)
     // Keep the sighting eye open, narrowing the other as the rifle seats.
     const sideDelay=(bias*(.12*natural+.04*gather-.024*notice)+.19*cheekWeld)*(1-blink)
     articulation.set(sideDelay,spread,jawTravel,role==='lee'?blend(bias,1,Math.max(0,mood)):bias)
@@ -5762,6 +5832,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       hoe.position.applyQuaternion(rotation)
       hoe.quaternion.premultiply(rotation)
     }
+    let idleGrip=.3
     for (const limb of limbs) {
       const { upper, lower, leg, shin, foot, side, pouch }=limb
       if(pouch) pouch.visible=meal<.2
@@ -5778,7 +5849,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       const drive=sin(cycle-.23+.56*sprint)*pump*side
       const trail=sin(cycle-.54+.56*sprint)*pump*side
       const elbow=(.29+.048*side*bias)*live+.88*sprint+.1*stride+.12*drive+.11*effort
-      const armPitch=(.34+.28*sprint+.03*side*bias)*drive+.084*live+.09*sprint-.17*side*swivel
+      const armPitch=(.34+.28*sprint+.03*side*bias)*blend(manner.swing*(1+side*manner.uneven),1,sprint)*drive+.084*live+.09*sprint-.17*side*swivel
       upper.rotation.set(armPitch-swing+.126*fall,side*.084*sprint,side*((skirt?.225:.15)+.23*waveSide+.45*fall))
       lower.rotation.set(armPitch+.14*(trail-drive)-elbow-1.06*swing-.041*breath+.176*fall,
         -side*(.045+.18*sprint), side*(.071+.21*waveSide+.553*fall))
@@ -5840,25 +5911,39 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         target.set(source.x,source.y-.022,.174)
         reach(upper,lower,target,side,smooth(pain,0,.55)*live,direction,bend,rotation)
       }else if(handTalk>.01 && !wave && fear<.2 && grief<.2 && (!armed||side<0)){
-        const accent=side===(phase<PI||armed?-1:1)?1:.52
-        const open=.5+.5*sin(time*2.73+phase)
-        target.set(side*(.1+.25*open),.19+.16*accent+.11*emphasis,.28+.14*(1-open))
-        reach(upper,lower,target,side,handTalk*accent,direction,bend,rotation)
+        // One hand does the talking. The other one joins it when it matters.
+        const leading=side===(phase<PI||armed?-1:1),accent=leading?1:.8*smooth(force+.5*sin(time*.61+phase*2),.45,.9)
+        const open=.5+.5*sin(time*2.73+phase),way=Math.floor(time*.31+phase*2)%4
+        if(way===1 && !armed) target.set(-side*.02,.3+.03*emphasis,.17+.04*open) // to his own chest
+        else if(way===2) target.set(side*(.16-.05*open),.2+.13*Math.abs(emphasis),.4+.08*emphasis) // laid down before you
+        else target.set(side*(.1+.25*open),.19+.16*accent+.11*emphasis+.08*force,.28+.14*(1-open))
+        reach(upper,lower,target,side,handTalk*accent*talkRest,direction,bend,rotation)
+        if(way===1) lower.rotateY(-side*1.4*handTalk*accent*talkRest)
       }else if(side>0 && (activity==='talk'||activity==='inspect')){
         upper.rotation.x-=(.38+.33*workCycle)*work
         lower.rotation.x-=(.83+.41*workCycle)*work
         lower.rotation.z-=.3*workCycle*work
       }
       upper.position.y=.442+side*(.006*bias-.009*contrapposto)
-      if(habit && repose>.01){
-        // Hands that have nothing to do find each other.
-        if(habit==='clasped') target.set(side*.028+.012*contrapposto,.088+side*.012+.004*breath,.212+side*.012)
-        else target.set(side*.012,.045+side*.02,-.205)
-        reach(upper,lower,target,side,repose,direction,bend,rotation,habit==='behind'?.9:.7)
+      let held=0
+      if(taken && repose>.01){
+        const [x,y,z,flare,fingers,roll]=pastimes[taken](side,motion.breathing)??[]
+        if(flare){
+          target.set(x+.012*contrapposto,y,z)
+          reach(upper,lower,target,side,repose,direction,bend,rotation,flare)
+          lower.rotateY(-side*roll*repose)
+          held=repose
+          idleGrip=fingers
+        }
       }
-      if(!armed && !skirt && side<0 && !injured && !copy && !wave && !pouch && !activity){
-        target.set(.066,.21+.17*easeRest,.172)
-        reach(upper,lower,target,side,adjust*(1-signal),direction,bend,rotation)
+      const itch=habits.length && side===(sin(fidgetAt*9)>0?1:-1)?smooth(time,fidgetAt,fidgetAt+.55)*(1-smooth(time,fidgetAt+1.35,fidgetAt+2))*atEase:0
+      if(itch>.001){
+        const [x,y,z,flare,fingers,roll]=fidgets[fidget](side,clamp((time-fidgetAt-.4)/1.1,0,1))
+        target.set(x,y,z)
+        reach(upper,lower,target,side,itch,direction,bend,rotation,flare)
+        lower.rotateY(-side*roll*itch)
+        held=Math.max(held,itch)
+        idleGrip=fingers
       }
       if(duck && !armed && !copy && !load && !hoe && !(carryingFlag && side>0)){
         // Shield the temple with one arm, keeping the other free to balance.
@@ -5986,7 +6071,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       // forearm axis so the wrist stays at the solved reach target.
       const stress=handTalk*live*(.14*speechEnergy+.09*attack)
       // Fingers that hold nothing curl by themselves.
-      let grip=.13+.17*free*(1+.4*side*bias)+.15*sprint+stress+.18*adjust
+      let grip=blend(.13+.17*free*(1+.4*side*bias)+.15*sprint+stress+.3*anger*(1-handTalk*talkRest),idleGrip,held)
       if(hoe?.visible){
         // Roll the palm around the solved forearm to follow the shaft.
         rotation.copy(lower.quaternion).invert()
