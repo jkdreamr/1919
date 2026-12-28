@@ -123,11 +123,11 @@ const shop={
       if(!quiet(ops)) return false
       ops.aim(counter.bowl,'Soup','Eat what Mi-ja gives you','')
       if(ops.elapsed('hungry'+cueOf(ops,'shop'),dt)>14) return
-      if(!ops.offer('spoon',counter.bowl,'Eat a spoonful',{height:1.05,front:.2,time:.8,hands:'meal'})) return false
+      if(!ops.offer('spoon',counter.bowl,'Eat a spoonful',{height:1.05,front:.2,time:1.1,hands:'eat'})) return false
       ops.spent=true
       game.emit('ceramic',counter.bowl)
     }
-    ops.hands=facts.soup===1?'meal':null
+    ops.hands=facts.soup===1?'eat':null
     return play(ops,'shop',dt,[
       [Mi('준서야… 살아 있었구나.','Jun-seo… You’re alive.'),
         J('집에 먼저 가 볼게요.','I have to go home first.'),

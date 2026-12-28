@@ -145,7 +145,7 @@ const night={
   },
   resume(ops){shut(ops,'cellW0','barred')},
   leave(ops){
-    ops.unprop('nail')
+    ops.unprop('nail','hole')
     ops.game.held=null
   },
   update(ops,dt){
@@ -162,7 +162,8 @@ const night={
     }
     // It stands a little further out of the wall every time, until it is his.
     const out=ops.active && ops.holding==='pry'
-    if(left>0) ops.prop('nail','spike',nailed.x,-2.92+.09*facts.turned/turns,{y:1.24,roll:.7*facts.turned,hidden:out})
+    ops.prop('hole','rust',nailed.x-.12,-2.322,{y:1.49})
+    if(left>0) ops.prop('nail','spike',nailed.x-.12,-2.33+.07*facts.turned/turns,{y:1.49,roll:.7*facts.turned,hidden:out})
     else ops.unprop('nail')
     game.held=left>0 || p.crouch>.5?null:{kind:'nail'}
     // He is told about the others while he works, or while he lies there.

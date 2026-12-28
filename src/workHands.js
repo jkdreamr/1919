@@ -52,6 +52,29 @@ const works={
       right.userData.flex?.(.85)
     }
   },
+  // Soup from a bowl in his palm. The spoon goes down, comes up and is empty.
+  eat(root,material,left,right){
+    const bowl=riceBowl(false,true)
+    bowl.oval(0x8a5f33,0,-.012,0,.058,.003,.058,18)
+    for(const [x,z] of [[.02,.01],[-.024,.022],[-.006,-.03]]) bowl.oval(0x66783f,x,-.0095,z,.013,.002,.008,8)
+    bowl.mesh(left,material,'Bowl',.075,.045,-.035)
+    const spoon=new Batch()
+    spoon.line(0xb08d45,[0,.03,.075],[0,-.016,-.075],.0042,.0036,6)
+    spoon.oval(0xc09c50,0,-.021,-.098,.016,.0045,.024,12)
+    spoon.mesh(right,material,'Spoon',-.036,-.004,-.05)
+    const sip=new Batch()
+    sip.oval(0x8a5f33,0,-.0185,-.098,.0125,.0035,.019,10)
+    const drop=sip.mesh(right,material,'Soup',-.036,-.004,-.05)
+    root.userData.pose=({action=0,time=0})=>{
+      const dip=smooth(action,.02,.3)*(1-smooth(action,.42,.62)),up=smooth(action,.48,.78)*(1-smooth(action,.9,1)),still=.002*sin(time*1.6)
+      left.position.set(-.13+.02*dip,-.175+still+.02*up,-.4)
+      left.rotation.set(.12,-.12,.05)
+      left.userData.flex?.(.55)
+      right.position.set(.14-.125*dip-.09*up,-.17-.012*dip+.1*up+still,-.4+.13*up)
+      right.rotation.set(.12-.62*dip+.15*up,.5+.25*dip,-.25+.1*dip)
+      drop.visible=action>.32 && action<.8
+    }
+  },
   // Pinching rice grains into a stroke.
   lay(root,material,left,right){
     left.visible=false
@@ -186,7 +209,7 @@ const works={
     nail.mesh(right,material,'Nail',-.034,-.008,-.075)
     root.userData.pose=({action=0,time=0})=>{
       const reach=smooth(action,0,.12)*(1-smooth(action,.94,1)),turn=sin(action*PI*7)*reach
-      right.position.set(.05+.16*(1-reach)+.0015*sin(time*41)*reach,-.13-.32*(1-reach),-.36-.08*reach+.035*action)
+      right.position.set(.075+.16*(1-reach)+.0015*sin(time*41)*reach,.035-.48*(1-reach),-.36-.08*reach+.035*action)
       right.rotation.set(-.16,.22,-.3+.62*turn)
       right.userData.flex?.(.6+.3*reach)
     }
@@ -526,7 +549,7 @@ export function workHands(kind){
   const {root,material}=rig(kind,true)
   // Wrist by wrist, for work that isn't done with two fists.
   const [l,r]={
-    lay:['pinch','pinch'],write:['open','pinch'],grind:['open','pinch'],wipe:['open','open'],through:['open','open'],twist:['open','open'],
+    lay:['pinch','pinch'],eat:['open','pinch'],write:['open','pinch'],grind:['open','pinch'],wipe:['open','open'],through:['open','open'],twist:['open','open'],
     tie:['pinch','pinch'],bound:['grip','grip'],push:['open','open'],key:['grip','grip']
   }[kind]??['grip','grip']
   const left=handShape(root,material,-1,l),right=handShape(root,material,1,r)
