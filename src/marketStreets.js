@@ -219,9 +219,10 @@ export const streets={
       Object.assign(ops.facts,{wash:0,hits:0,miss:0})
     },
     resume(ops){
-      const {facts}=ops
-      put(ops,'washer1',wash.x-1,wash.d+.75,2.6,{seated:true,pose:'wash'})
-      put(ops,'washer2',wash.x+1.05,wash.d+.7,-2.6,{seated:true,pose:'wash'})
+      const {facts,game}=ops
+      put(ops,'washer1',wash.x-1,wash.d+.75,2.6,{seated:true,pose:'launder'})
+      put(ops,'washer2',wash.x+1.05,wash.d+.7,-2.6,{seated:true,pose:'rinse'})
+      if(facts.wash<4) game.held=null
       for(const name of ['friend','daughter']) if(!near(ops,ops.who(name),9)) bring(ops,name,name==='friend'?-1.2:1.2)
       if(facts.wash>0 && facts.wash<4) facts.wash=0
       for(const name of ['search0','search1']) if(facts.wash<4) put(ops,name,-60,name==='search0'?73:74.2,right,{hidden:true})
@@ -245,13 +246,13 @@ export const streets={
           const a=ops.who(name)
           a.dest=point(x,wash.seat.d+.05)
           a.speed=3.2
-          if(distance(a,a.dest)<.45) a.dest=null,a.seated=true,look(ops,name,wash,dt)
+          if(distance(a,a.dest)<.45) a.dest=null,a.seated=true,a.pose='rinse',look(ops,name,wash,dt)
         }
         if(speaking(ops,'Washerwoman') || !ops.offer('sit',wash,'Pick up a paddle',{reach:2.4,height:.5})) return false
         facts.wash=2
         facts.time.wash=facts.time.beat=0
         ops.seat={x:wash.seat.x,d:wash.seat.d,eye:.86,eyes:point(wash.x,wash.d)}
-        game.held='paddle'
+        game.held={kind:'beater'}
         // The ones who lost him on the road.
         const from=arrive(game,[point(2.4,76),point(3.4,77)],{min:12})
         for(const [i,a] of [search0,search1].entries()){
@@ -267,12 +268,13 @@ export const streets={
       if(facts.wash===2 || facts.wash===3){
         for(const name of ['daughter','friend']){
           const a=ops.who(name)
-          if(distance(a,wash.seat)<1.6 && !a.dest) a.seated=true
+          if(distance(a,wash.seat)<1.6 && !a.dest) a.seated=true,a.pose='rinse'
         }
         // Her paddle falls every 1.3 seconds. His belongs in the gap.
         const period=1.3,before=facts.time.beat,now=ops.elapsed('beat',dt)
         if(Math.floor(now/period)!==Math.floor(before/period)){
-          game.emit('wood',washer1)
+          game.emit('beat',washer1)
+          washer1.beatAt=game.clock
           if(now>period*3 && !facts.struck && !speaking(ops,'Soldier')) facts.miss+=soldier?1:.34
           facts.struck=0
         }
@@ -280,8 +282,8 @@ export const streets={
         ops.aim(null,'','Keep the beat',(facts.miss>=3?'They are looking at you':facts.hits<2?'E between her strokes':soldier?'Don’t look up':''))
         if(ops.offer('strike',wash,'Strike',{reach:3,front:-1,height:.4})){
           ops.knuckle=null
-          game.emit('tap',wash)
-          facts.swing=ops.clock
+          game.emit('beat',wash)
+          game.held.swung=ops.clock
           if(phase>.24 && phase<.8 && !facts.struck) facts.hits++,facts.struck=1
           else{
             facts.miss+=soldier?.8:.2
@@ -321,7 +323,7 @@ export const streets={
           if(facts.wash===4){
             ops.seat=null
             game.held=null
-            for(const name of ['friend','daughter']) ops.who(name).seated=false
+            for(const name of ['friend','daughter']) Object.assign(ops.who(name),{seated:false,pose:null})
             ops.save()
           }
         }
@@ -332,7 +334,7 @@ export const streets={
       ops.aim(point(-15.4,73),'Print shop','Get to the print shop before they do','')
       return p.x<-14 || !game.queue.length && distance(p,wash)>4
     },
-    leave(ops){ops.game.held=null;for(const name of ['friend','daughter']) ops.who(name).seated=false},
+    leave(ops){ops.game.held=null;for(const name of ['friend','daughter']) Object.assign(ops.who(name),{seated:false,pose:null})},
     skip(ops){ops.facts.wash=4}
   },
 

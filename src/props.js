@@ -543,6 +543,30 @@ export const builders={
     s.ball(.045,.13,.011,grainy(pale),at(0,-.66,0))
     return {tool:true}
   },
+  // 빨랫방망이, as wide as a hand and worn round at the edges.
+  beater(s){
+    s.rod([0,-.07,0],[0,.1,0],.0145,grainy(pale),.017)
+    s.ball(.037,.19,.0165,grainy(pale),at(0,.255,0)).box(.056,.27,.027,grainy(pale),0,.25,0)
+    return {tool:true}
+  },
+  // A flat stone from the river with somebody's wet clothes folded on it.
+  washstone(s,{color=0xd9d2c0}){
+    const rough=(x,y,z)=>.84+.16*sin(x*31+4*sin(z*23))*sin(z*37+y*19)
+    s.ball(.3,.115,.215,0x77756f,at(0,.045,0),rough).ball(.23,.07,.16,0x8b8982,at(.02,.105,.01),rough)
+    s.ball(.17,.034,.115,color,at(0,.178,0,0,.2),(x,y,z)=>.72+.24*Math.abs(sin(x*41+3*sin(z*27))))
+    s.ball(.125,.03,.075,color,at(-.035,.2,.02,.05,-.5),(x,y,z)=>.66+.26*Math.abs(sin(x*47+2*sin(z*33))))
+    s.ball(.05,.016,.13,color,at(.14,.13,.09,.75,.7),(x,y,z)=>.68+.24*Math.abs(sin(z*39)))
+    return {}
+  },
+  // Staves, two hoops, and water with a sleeve floating in it.
+  tub(s,{color=0xcfc7b4}){
+    const stave=(x,y,z)=>tint.set(wood).multiplyScalar(.74+.3*Math.abs(sin(Math.atan2(x,z)*9)))
+    s.turned([[0,.015],[.225,.015],[.232,0],[.25,0],[.285,.25],[.268,.25],[.24,.03],[0,.03]],(x,y,z)=>stave(x,y,z).getHex(),40)
+    for(const [r,y] of [[.258,.055],[.279,.19]]) s.add(new T.TorusGeometry(r,.0075,6,44),0x54463a,at(0,y,0,PI/2))
+    s.turned([[0,.2],[.264,.2]],(x,y,z)=>sin(x*52+4*sin(z*31))>.6?0xaab6b5:0x71807f,40)
+    s.ball(.15,.022,.07,color,at(-.03,.2,.05,0,.6),(x,y,z)=>.7+.24*Math.abs(sin(x*39+z*21)))
+    return {}
+  },
   brush(s){
     s.rod([0,-.035,0],[0,.16,0],.0045,0x9c6b3e,.0045,8).rod([0,-.052,0],[0,-.035,0],.0052,0x3a2d28,.0052,8)
     s.rod([0,-.084,0],[0,-.052,0],.0006,0x1a1718,.0056,8)
@@ -625,7 +649,7 @@ function knot(s,where,r,ground=-1){
   s.rope(all.map(([x,y,z])=>[x,max(ground,y),z]),.0098*scale)
 }
 
-const finish={cauldron:[.6,.35],kettle:[.55,.4],hammer:[.6,.3],bowl:[.28,0],basin:[.7,0],shards:[.42,0]}
+const finish={cauldron:[.6,.35],kettle:[.55,.4],hammer:[.6,.3],bowl:[.28,0],basin:[.7,0],tub:[.55,0],washstone:[.5,0],shards:[.42,0]}
 // Asked each time, because a chapter can bring builders of its own.
 export const propKinds={includes:kind=>Object.hasOwn(builders,kind)}
 const shared=new Map()
