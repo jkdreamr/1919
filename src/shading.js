@@ -266,7 +266,8 @@ function patch(){
     // Set by lights_fragment_begin for whatever comes after it.
     vec4 skySeen,skyLow;
     float sunSeen;
-    // Daylight that lands on the far side of a paper screen and comes through.
+    const float lampThrough=.5;
+    // Light that lands on the far side of a paper screen and comes through.
     vec3 throughPaper(vec3 at,vec3 n){
       vec3 back=-normalize(mat3(worldFromView)*n);
       vec4 seen,low;
@@ -277,7 +278,16 @@ function patch(){
         float facing=-dot(n,toSun);
         if(facing>0.) behind+=directionalLights[0].color*facing*(sunShape.w<.5?low.b:sunVisibility(at-n*.2,-n,toSun));
       #endif
-      return behind*.115;
+      behind*=.115;
+      // So does a lamp, and strongest where it is held against the paper.
+      #if NUM_POINT_LIGHTS>0
+        for(int i=0;i<NUM_POINT_LIGHTS;i++){
+          vec3 to=pointLights[i].position-at;
+          float gap=length(to),far=-dot(n,to)/gap;
+          if(far>0.) behind+=pointLights[i].color*getDistanceAttenuation(gap,pointLights[i].distance,pointLights[i].decay)*(.35+.65*far)*lampThrough;
+        }
+      #endif
+      return behind;
     }
   `
   // A flame behind paper or glass is a hand's breadth wide, not a point. Up
