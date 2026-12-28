@@ -15,7 +15,7 @@ const elder=(ops,scholar,farmer)=>teacher(ops)?says('Schoolmaster')(...scholar):
 
 const rock=point(-47.3,-48),lee=point(-48.6,-51.2)
 export const yard={gate:point(-86.5,-28.3),fire:point(-86.6,-18.4),mat:point(-88.9,-21.6),straw:point(-89.7,-16),step:point(-90.4,-23)}
-const walls=[['dyke0',-57.5,-39.2,5,.55],['dyke1',-59.6,-24.8,.55,4.6],['dyke2',-71.5,-40,4.6,.55],['dyke3',-74.6,-26.4,.55,4.2]]
+const walls=[['dyke0',-57.5,-39.2,5,.55],['dyke1',-59.6,-24.8,.55,4.6],['dyke2',-71.5,-40,4.6,.55],['dyke3',-74.6,-26.4,.55,4.2],['dyke4',-78.4,-34.6,.55,4.4],['dyke5',-81.6,-10.2,4.2,.55],['dyke6',-90.4,-8.6,3.6,.55]]
 export function layFarm(ops){
   for(const [id,x,d,w,l] of walls) ops.put(id,'wall',x,d,{w,l,h:1.05})
   const wall=(id,x,d,w,l)=>ops.put(id,'wall',x,d,{w,l,h:1.95,look:'yard',vaultable:false})

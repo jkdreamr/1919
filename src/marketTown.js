@@ -195,12 +195,17 @@ export function marketTown(art){
   field.block(4.75,15.6,.5,1.5,.8)
   timber(4.75,.4,15.6,.5,.78,1.5,0x7d5a3c)
   for(let i=0;i<4;i++) box(4.75,.82+i*.045,15.2+.24*(i%3),.42,.045,.5,i%2?0xe9dfc4:0xd9ccaa)
-  kit.wall(5,17.2,13,17.2,1.8)
+  kit.wall(5,16.7,13,16.7,1.8)
   kit.house({x:9.4,d:23.2,w:8.6,l:6.4,yaw:-Math.PI/2})
   kit.fence(5,28,13,28,1.5)
 
   post(field,art,kit,wall)
   yard(field,art,kit)
+  // Behind the houses: somebody’s field wall, and a low one across the side lane.
+  kit.wall(.5,55.6,.5,63.2,.92)
+  kit.wall(9.4,16.9,9.4,19,.88)
+  // A hired cart that has not been fetched, full of straw. See noodleRun.js.
+  for(let i=0;i<26;i++) art?.shape('stalk',-10.2+(rng()-.5)*1.25,1.12+rng()*.5,-3.2+(rng()-.5)*2.4,.5+rng()*.5,.3+rng()*.3,.6+rng()*.6,i%2?0xbba768:0xa8945a,rng()*6,(rng()-.5)*.3,(rng()-.5)*.3)
 
   // ---- The wire -------------------------------------------------------------------
   // Comes down out of the north and ends at the post. Nothing else in town is

@@ -171,6 +171,7 @@ export const chapters=[
       live('Watch the road for soldiers','packet'),
       live('See who is out there with a light','light'),
       live('Light the fire again','parting'),
+      live('Hold the soldiers off','stand'),
       live('Help Ok-bun print the notices','press'),
       live('See what Man-su is bringing','hens'),
       live('Hear what Seong-ho wants to do','school'),
@@ -307,6 +308,7 @@ export const chapters=[
       live('Carry ten bowls into the police post','tray'),
       live('Take the last bowl to the telegraph man','pencil'),
       live('Take the day to Ok-bun','out'),
+      live('Lead the police away from Ok-bun','chase'),
       live('Count the money','hill')
     ]
   }
@@ -348,6 +350,7 @@ export const deeds={
   namilWrote:'Nam-il learned to write “Mother”',
   metOkbun:'He went out to the light and found Ok-bun',
   toldOkbun:'He told Ok-bun he had seen her father',
+  farmKept:'The old man’s house still has its roof',
   threeHens:'All three New Year hens were caught',
   chalkShared:'Bun-i has a quarter of Eun-ji’s chalk',
   grannyAte:'Old Mrs Yun’s bowl filled up by itself',
@@ -422,7 +425,7 @@ const renamed={
   7:{supper:'coats'}
 }
 const halfway={
-  4:['roster','supper','lure','hide','ankle','packet','light','parting','hens','register','lane','flight'],
+  4:['roster','supper','lure','hide','ankle','packet','light','parting','stand','hens','register','lane','flight'],
   7:['grove'],
   11:['tracks','ditch','lines','lead','wake','ride','home']
 }

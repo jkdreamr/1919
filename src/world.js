@@ -994,6 +994,8 @@ export function build(index, art, barricades=false) {
     fire(-86.6,-18.4,.55)
     field.block(-86.6,-18.4,1.1,1.1,.34)
     if(art) hearth(art,-86.6,-18.4)
+    // The thatch, if the soldiers get to it.
+    if(art) for(const [x,d,y,size] of [[-92.8,-17.4,3.1,1.5],[-94.6,-20.4,4.1,1.9],[-92.4,-23,3,1.1]]) art.fires.push({x,d,y,size,stage:'farm',lit:false})
   }
   if(street && art) declarations(art,sheets)
   // Drawn only once the view passes it the mission each frame.

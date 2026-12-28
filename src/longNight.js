@@ -313,7 +313,8 @@ function whispers(ops,dt,input){
   const off=Math.abs(Math.atan2(Math.sin(bearing(p,man)-p.yaw),Math.cos(bearing(p,man)-p.yaw)))
   if(looking){
     ops.aim(null,'','Get your head down','C to keep low')
-    w.alarm=clamp(w.alarm+(low || w.t<back+.7?-dt*.5:dt*.8*hard),0,1)
+    // The first time there is a line to read before there is a key to press.
+    w.alarm=clamp(w.alarm+(low || w.t<back+(w.turns?.7:1.7)?-dt*.5:dt*.8*hard),0,1)
     w.seen=0
   }else{
     ops.aim(null,'','Tell Seong-ho when the soldier turns his back','Look over the woodpile at the soldier')
@@ -332,8 +333,9 @@ function whispers(ops,dt,input){
     ops.talk(facts.cat>1?[S('야옹.','Miaow.')]:[C('誰だ？','Who’s there?'),S('야옹.','Miaow.'),C('…猫か。','…A cat.')])
     return false
   }
-  if(w.seen<.45 || game.queue.length || looking) return false
+  if(game.queue.length || looking) return false
   if(w.part===told.length) return true
+  if(w.seen<.45) return false
   ops.talk(told[w.part++])
   w.seen=0
   return false
@@ -368,26 +370,11 @@ const envelopes=[
     return !ops.game.queue.length && (distance(man,ops.p)>30 || man.hidden)
   },
   lines('right',J('셋. 이제 다 갔어요.','Three. That’s all of them.'),S('그날부터 나는 늘 세네. 하나도 두고 가지 않으려고.','Since that day I always count, so that nobody is left behind.')),
-  // Now that nobody is left to see it, there can be a light. Under the mat the
-  // embers are still alive.
+  // Now that nobody is left to see it, there can be a light.
   ops=>{
-    const {facts,game}=ops
-    if(facts.lamp) return true
-    ops.aim(yard.fire,'Fire','Light the lantern','')
-    if(!ops.offer('ember',yard.fire,facts.doused?'Light it at the embers under the mat':'Light it at the fire',{time:1.1,reach:2.5,height:.35,kneel:.35})) return false
-    game.emit('breath',yard.fire)
-    game.held='lantern'
-    return true
-  },
-  ops=>{
-    const {facts,game}=ops,at=point(beside.x-.12,beside.d-.62)
-    if(facts.lamp) return true
-    game.held='lantern'
-    ops.aim(at,'Seong-ho','Take Seong-ho the lantern','')
-    if(!ops.offer('lantern',at,'Put it down between you',{reach:2.2,height:.4})) return false
-    game.held=null
-    facts.lamp=1
-    game.emit('wood',at)
+    if(ops.facts.lamp) return true
+    ops.facts.lamp=1
+    ops.game.emit('breath',point(beside.x-.12,beside.d-.62))
     return true
   },
   ops=>settled(ops,'Sit down with Seong-ho'),
@@ -690,6 +677,6 @@ export const parting={
   resume(ops){ops.game.kind=''},
   update(ops,dt){
     hearth(ops,3)
-    return steps(ops,'parting',goodbyes,dt) && ops.cut('New Year, 1920')
+    return steps(ops,'parting',goodbyes,dt)
   }
 }
