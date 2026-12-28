@@ -6,7 +6,7 @@ import {Field,bearing,distance,random} from '../src/field.js'
 import {place} from '../src/objects.js'
 import {atFeet,blastDamage,explode,foresee,launch,ringing,threatening,throwFrom} from '../src/grenades.js'
 import {emplace,relieve,restoreGuns,saveGuns} from '../src/machineGun.js'
-import {restorePlayer,savePlayer} from '../src/roster.js'
+import {restorePlayer,saveActor,savePlayer} from '../src/roster.js'
 
 const still={forward:0,right:0,run:false,crouch:false,aim:false,fire:false,grenade:false}
 function world({walls=[],difficulty='resistance'}={}){
@@ -395,4 +395,9 @@ const gunWorld=(walls=[],more={})=>{
     assert.ok(distance(p,left)>.8,`yaw ${yaw}, side ${side}, after ${stay} s he can't walk away`)
   }
 }
+// Saved while he lay flat for one: after a retry he is on his feet. A wounded
+// man stays where he fell.
+assert.equal(saveActor({role:'ally',x:0,d:0,hp:80,down:.9,dodge:{}}).down,undefined)
+assert.equal(saveActor({role:'ally',x:0,d:0,hp:80,down:.4,rising:true}).down,undefined)
+assert.equal(saveActor({role:'ally',x:0,d:0,hp:20,down:1,downed:true}).down,1)
 console.log('Grenades fall where they are thrown, cover counts, a machine gun can be timed and taken, and nobody is stabbed without warning')
