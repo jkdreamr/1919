@@ -70,7 +70,7 @@ export function advanceAct(state,a,dt){
 export function seatOf(state){
   const act=state.act
   if(!act?.name) return 0
-  if(act.name==='drag') return T.MathUtils.smoothstep(act.low,.3,.85)
+  if(['drag','offer'].includes(act.name)) return act.weight&&T.MathUtils.smoothstep(act.low,.3,.85)
   return act.weight && acts[act.name].kneel?1:0
 }
 export const lieOf=state=>state.act?.name && acts[state.act.name].lie?T.MathUtils.smoothstep(state.act.weight,0,1):0

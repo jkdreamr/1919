@@ -871,6 +871,13 @@ const muzzleAcross=(p,a,vx,vd)=>[.5,1.2].some(s=>{
   const x=a.x+s*Math.sin(a.yaw)-p.x,d=a.d+s*Math.cos(a.yaw)-p.d,ahead=x*vx+d*vd
   return ahead>0 && Math.abs(x*vd-d*vx)<.2*ahead
 })
+// Brushing past a friend who is firing: he takes the barrel down for a moment.
+export function lowers(game,a){
+  const {p,clock}=game,m=a.mind
+  if(a.side<0 || distance(a,p)>2.6) return false
+  if(clock>(m.loweredAt??-9)+5 && muzzleAcross(p,a,Math.sin(p.yaw),Math.cos(p.yaw))) m.loweredAt=clock
+  return clock<(m.loweredAt??-9)+1.4
+}
 // How far somebody stands from the straight way between two places.
 const offTrack=(b,from,to)=>{
   const x=to.x-from.x,d=to.d-from.d,k=clamp(((b.x-from.x)*x+(b.d-from.d)*d)/(x*x+d*d||1),0,1)

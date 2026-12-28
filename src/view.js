@@ -46,6 +46,7 @@ import {willowSets} from './willowArt.js'
 import {grave} from './ashesPlaces.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,shelter,woundedFirst,wrestled} from './staging.js'
 import {wiped} from './workHands.js'
+import {tyingTime} from './wounded.js'
 
 // Places on the open map that bring their own furniture.
 const elsewhere=['river','bivouac','town']
@@ -1630,7 +1631,7 @@ export class View {
       if(hauled) haulWrist(this,game,this.haul.target)
       const contact=hauled?{side:-1,weight:T.MathUtils.smoothstep(this.haul.weight,.1,.9),target:this.haul.target}:
         touch?.person===a ? this.touchPoint(game,state,a,touch,ground) : null
-      const bandage=a.bandaged?1:a===treating?applied:0
+      const bandage=a.bandaged?1:a===treating?applied:Math.min(1,(a.tying||0)/tyingTime)
       // Ease a visible fall, but show an already fallen body immediately
       // when entering the scene or turning back toward it.
       const falling=!a.hp && state.down!=null && t-state.watched<.3

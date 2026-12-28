@@ -238,13 +238,14 @@ export class Road{
     const {game}=this,{p}=game
     const done=this.gave && this.t-this.gave>1.1
     if(this.beat!=='breath' || !this.told || done || game.hauling || a.stun>0 || a.mind.pressure>.5){
-      if(a.pose==='offer') a.pose=a.holding=null
+      if(a.pose==='offer') Object.assign(a,{pose:null,holding:null,ducking:0})
       return false
     }
     a.target=a.guardPoint=null
     const near=distance(a,p)
-    if(near>1.35 && near<2.3 && game.faces(a,.75,2.4)){
-      a.pose='offer'
+    if(near>1.6 && near<2.4 && game.faces(a,.75,2.4)){
+      // On one knee to somebody who is crouching.
+      Object.assign(a,{pose:'offer',ducking:Math.round(p.crouch)})
       a.holding=this.gave?null:'grenades'
       this.held??=this.t
       const turn=bearing(a,p)-a.yaw
@@ -252,7 +253,7 @@ export class Road{
       a.duck=(a.duck||0)*Math.exp(-dt*8)
       return true
     }
-    a.pose=a.holding=null
+    Object.assign(a,{pose:null,holding:null,ducking:0})
     return game.stepBefore(a,dt,p.speed>1?3.2:1.8)
   }
   bringGun(){
@@ -446,6 +447,8 @@ export class Road{
       if(this.t>standsFor) this.fall()
       return true
     }
+    // He is the one who asks about her when it is over.
+    if(this.beat==='hold' && actor===this.game.lee && actor.hp<=amount) return true
     return ['fell','rise'].includes(this.beat) && (actor===p || actor.side===1)
   }
 
@@ -499,6 +502,8 @@ export class Road{
     if(dt===undefined){
       // The last thing he heard is the first thing he hears.
       Object.assign(this,{beat:'rise',t:0,yaw:p.yaw})
+      // He has had a moment to tie himself up while he shouted.
+      Object.assign(game.lee,{hp:100,...game.lee.wound && {bandaged:true,impact:null}})
       game.talk.length=0
       game.tell('up')
       game.locked=true

@@ -807,16 +807,27 @@ export const acts={
     s.grip=arm>0?[.8,.1]:[.1,.8]
   }},
   // Two grenades on the flat of his hand, held out to whoever is to have them.
-  offer:{sling:1,play(s,t,{held}){
-    const y=1.13+.012*sin(t*1.9)
-    s.bow=.13
+  offer:{sling:1,play(s,t,{held,low=0}){
+    const y=1-.32*low+.012*sin(t*1.9)
+    s.bow=.13+.1*low
+    s.kneel=low
     s.nod=.05
     s.twist=.16
-    s.right=[-.13,y,.5]
-    s.left=[.16,.98,.2]
+    s.right=[-.13,y,.48]
+    s.left=[.16,.98-.36*low,.2]
     s.grip=[.08,.45]
     s.palms=-1.1
-    if(held) s.props=[-1,1].map(i=>({kind:'grenade',at:[-.112+.03*i,y+.045,.55+.012*i],turn:.5+.3*i}))
+    if(held) s.props=[-1,1].map(i=>({kind:'grenade',at:[-.112+.03*i,y+.045,.53+.012*i],turn:.5+.3*i}))
+  }},
+  // On his feet, winding a strip of cotton round his own ribs.
+  bind:{sling:1,still:1,play(s,t){
+    const wind=turn(t,.8)*2*PI
+    s.bow=.12
+    s.nod=.42
+    s.look=-.12
+    s.right=[.02-.13*cos(wind),1.13+.04*sin(wind),.24+.04*sin(wind)]
+    s.left=[.17,1.1+.01*sin(t*3.1),.2]
+    s.grip=[.7,.62]
   }},
   // The rifle in his left hand, and everything else goes into the right arm.
   lob:{sling:1,play(s,t,{age=0}){
