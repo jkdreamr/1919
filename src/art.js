@@ -26,7 +26,7 @@ export const looks=[
   ['#101219','#343439',0x362f31,0x756858,0x9fc5ed,0x839fb5,.54,.045],
   ['#393944','#b7a397',0x968980,0x574e48,0xffb06c,0xacafbf,1.05,.039],
   ['#527f90','#f9e3b0',0xc3b9a3,0x938661,0xffdfa2,0xc6dff7,3.2,.021],
-  ['#3b5065','#c7cfcb',0x94a6a8,0x847e72,0xffe1c1,0xdbe3ef,3.3,.023],
+  ['#3b5065','#c7cfcb',0x94a6a8,0x847e72,0xffe1c1,0xdbe3ef,3.3,.02],
   ['#333846','#9b9892',0x838483,0x5b564f,0xd0c5bc,0xc5cce2,.95,.025]
 ]
 const tone=new T.Color()
