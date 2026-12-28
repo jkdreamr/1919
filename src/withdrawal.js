@@ -222,6 +222,8 @@ export class Mountains extends Chapter {
     // Give a retry time to get behind something before the first shot.
     if(this.fighting){
       this.coverFire(8)
+      // Nobody has to start again with an empty rifle.
+      this.reserve.long=Math.max(this.reserve.long,18-this.ammo.long)
       Object.assign(this,{aimedAtPlayer:this.clock,warnings:30,warnUntil:this.clock+4})
     }
     this.phase.restore?.(this)
@@ -710,7 +712,7 @@ export class Mountains extends Chapter {
     const {lee}=this.tags
     if(this.atEase || this.waiting || !lee || lee.down || lee===this.lean || !this.fighting) return
     if(this.ammo.long+this.reserve.long>9 || this.clock<(this.log.clipAt??0) || distance(lee,this.p)>9) return
-    this.log.clipAt=this.clock+50
+    this.log.clipAt=this.clock+30
     this.reserve.long+=10
     this.emit('ready')
     this.talk('clip')
