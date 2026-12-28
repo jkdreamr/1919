@@ -1,7 +1,7 @@
 import {bowl,column,shoes} from './setArt.js'
 import {write} from './hangul.js'
 import {random} from './field.js'
-import {basin,board,counter,desk,doorway,grave,knot,notices,pouch,signs,step,table,tally} from './ashesPlaces.js'
+import {basin,board,counter,desk,doorway,grave,knot,left,notices,pouch,signs,step,table,tally} from './ashesPlaces.js'
 
 // What the fire left, and what people have put back. See SetArt. Everything
 // stands where Jun-seo saw or used it the day before market day.
@@ -91,7 +91,14 @@ export const home=[
   {id:'big',look:'glaze',parts:dish(1.9),at:()=>({x:doorway.x-.12,d:doorway.d+.86})},
   // Mi-ja's counter.
   {id:'soup',look:'glaze',parts:[...dish(1.05),[0,.078,0,.128,.004,.128,0xa37b45,0,0,0,14],[.02,.081,.01,.03,.004,.05,0x5d6b3a,.6]],
-    at:game=>facts(game).soup?null:{...counter.bowl,x:3.02,y:.83}},
+    at:game=>facts(game).soup===1?null:{...counter.bowl,x:3.02,y:.83}},
+  // A kerosene tin nobody took home again, and Father's hat with a boot through it.
+  {id:'oilcan',look:'matte',parts:[[0,.12,0,.36,.235,.24,0x5a5750],[.182,.12,0,.012,.215,.22,0x77736a],[-.182,.12,0,.012,.215,.22,0x4b4842],
+    [.196,.19,.06,.03,.045,.045,0x2b2825,0,0,0,10],[-.03,.2385,.01,.15,.004,.1,0x6b3a2c],[-.03,.12,.1215,.15,.1,.004,0x6b3a2c],[.06,.2385,-.05,.12,.004,.09,0x3f342b,.5],
+    [.36,.004,.04,.62,.004,.4,0x17140f,.3,0,0,18]],
+    at:()=>({...left.can,yaw:.6})},
+  {id:'fatherHat',look:'matte',parts:[[0,.014,0,.56,.016,.56,0xa88848,0,0,.05,22],[.01,.036,.01,.44,.03,.44,0xb8995a,0,0,.05,22],[.02,.07,.02,.31,.045,.31,0xb39352,0,.03,.07,20],[.035,.105,.03,.17,.04,.17,0xa88848,0,.06,.1,16],[.05,.075,-.12,.2,.05,.13,0x2a2119,.4,.1,.2]],
+    at:game=>facts(game).hat?null:{...left.hat,yaw:.4}},
   {id:'ledger',far:14,level:game=>facts(game).signed??0,at:game=>before(game,'schoolyard')?{x:3.02,d:36.45,y:.842,yaw:1.5}:null,
     page:{px:384,w:.34,l:.42,draw(c,w,h,level){
       sheet(c,w,h)
