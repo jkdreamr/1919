@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {SetArt,serif} from './setArt.js'
 import {bearing,clamp,distance,point,random} from './field.js'
-import {covered,edge,hole,reedbed,shore,thin} from './riverPlaces.js'
+import {covered,edge,hole,reedbed,shore,thin,wreck} from './riverPlaces.js'
 import {write} from './hangul.js'
 
 // What makes it a river: ice you can read, a rope, a door and a lantern that
@@ -74,6 +74,7 @@ const water=(c,w,h)=>{
 const sets=[
   {id:'door',look:'wood',far:44,parts:planks,at:door},
   {id:'hole',far:46,shadow:false,at:game=>facts(game).hole?{...hole,y:.022,yaw:.4}:null,page:{w:2.7,l:2.4,px:384,clear:true,draw:water}},
+  {id:'wreck',far:46,shadow:false,at:game=>facts(game).water?{...wreck,y:.022,yaw:1.9}:null,page:{w:2.9,l:2.5,px:384,clear:true,draw:water}},
   {id:'crack',far:9,shadow:false,level:game=>Math.ceil((game.ops?.strain??0)*4),at:game=>game.ops?.strain>.12?game.ops.cracked:null,
     page:{w:3,l:3,px:384,clear:true,draw:crack}},
   // The house he is going to have again: four lines and a door.
@@ -262,7 +263,9 @@ export class RiverArt extends SetArt {
     const {ops}=game,f=facts(game),who=id=>ops?.who(id),links=[]
     const him=who('namil'),dol=who('dol'),old=who('oldman')
     const waist=a=>[a.x,(a.lift<-.5?.12:a.pose==='sleep'?.16:.86),a.d]
-    const ends=event=>!ops||f.home||during(game,'parting')
+    // Untied when they step ashore: the player has it, for whoever needs it next.
+    const ends=()=>!ops||f.home||during(game,'parting')||f.water!=null
+    if(f.water===2 && during(game,'lost')) links.push([[p.x+.4*Math.sin(p.yaw),p.crouch>.6?.2:.85,p.d+.4*Math.cos(p.yaw)],waist(who('mate'))])
     if(ops && him && !ends()){
       const mine=[p.x+.22*Math.sin(p.yaw),p.crouch>.6?.12:.62,p.d+.22*Math.cos(p.yaw)]
       if(!f.rope) links.push([[edge.x-.9,.02,edge.d-1.4],[edge.x+.7,.02,edge.d-1]])
@@ -313,7 +316,7 @@ export class RiverArt extends SetArt {
     this.pool.visible=this.beam.visible=!!pool && !!lamp
     if(!this.pool.visible) return
     this.pool.position.set(pool.x,.05,-pool.d)
-    this.pool.scale.set(5.6,1,5.4)
+    this.pool.scale.set(5.6*(pool.size??1),1,5.4*(pool.size??1))
     this.pool.material.opacity=.62*pool.on
     from.set(lamp.x,1.25,-lamp.d)
     to.set(pool.x,.05,-pool.d).sub(from)

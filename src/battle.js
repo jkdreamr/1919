@@ -12,7 +12,7 @@ import {bark,hindrance,refuse} from './squads.js'
 import {animalHit,fellAnimal,startleAnimals} from './animalHits.js'
 import {considerLob,dodge,grenadesTick,handleGrenade,lobbing,stayPut} from './grenades.js'
 import {gunNear,gunsTick,manGun,serve,sitAtGun} from './machineGun.js'
-import {blowTick,considerRush,rushing,strikeOut} from './melee.js'
+import {blowTick,considerRush,rushing,shovesTick,strikeOut} from './melee.js'
 import {bearing,chestDrop,clamp,distance,duckDrop,point,rifleHeight,seatedDrop} from './field.js'
 
 const props = {
@@ -945,6 +945,7 @@ export class Battle {
     if(this.pending && this.reinforcing(dt)) this.spawn()
     handleGrenade(this,input)
     blowTick(this)
+    shovesTick(this,dt)
     stayPut(this,p)
     grenadesTick(this,dt)
     gunsTick(this,dt,input)

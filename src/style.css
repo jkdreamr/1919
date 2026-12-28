@@ -417,6 +417,7 @@ kbd{
   font:700 .68em/1 Arial,sans-serif;
   color:#181714;background:var(--paper);border-radius:2px;text-shadow:none;
 }
+#action.low{top:8vh}
 #action.choice{
   margin-top:-5vh;white-space:pre-wrap;
   background:rgb(var(--shade) / .9);
