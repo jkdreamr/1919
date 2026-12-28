@@ -1,5 +1,6 @@
 import {bearing,distance,point} from './field.js'
 import {arrive} from './arrivals.js'
+import {emplace} from './machineGun.js'
 import {meets} from './contacts.js'
 import {elders} from './mountainHollow.js'
 import {ropes} from './mountainPlaces.js'
@@ -20,24 +21,51 @@ const hilltop=[[-25.4,166],[-26,168],[-26.6,170]]
 // The gun goes on one knoll. A rifle pit, if there is time for one, guards the
 // other, because that is the side they will come round.
 const knolls={
-  west:{gun:point(-10.6,127.3),beside:[[-9.6,128.4],[-11.6,128.2]],pit:point(-17.4,127.3),spots:[[-16.9,127.4],[-18.3,127.4],[-15.8,130.6],[-9.4,128.2]],label:'West knoll',
+  west:{gun:point(-13.6,127.3),beside:[[-12.6,128.4],[-14.6,128.2]],pit:point(-17.4,127.3),spots:[[-16.9,127.4],[-18.3,127.4],[-15.8,130.6],[-9.4,128.2]],label:'West knoll',
     round:[[-25,96],[-23.6,94],[-26,92.6],[-24.4,91],[-26.6,90],[-25,88.6]],way:i=>[[-24.6,108],[-22.6,119-i],[-19.4,124.4-i]],exit:point(-24,84)},
-  east:{gun:point(10.6,128),beside:[[9.6,129.2],[11.6,129.2]],pit:point(17.4,127),spots:[[16.9,127.2],[18.2,127.2],[14.6,130.2],[9.4,128.6]],label:'East knoll',
+  east:{gun:point(11.6,129.6),beside:[[10.6,130.8],[12.6,130.8]],pit:point(17.4,127),spots:[[16.9,127.2],[18.2,127.2],[14.6,130.2],[9.4,128.6]],label:'East knoll',
     round:[[21,99],[22.4,97],[20,95.6],[21.6,94],[23,93],[21.4,91.6]],way:i=>[[21,106],[21.4,117-i],[19.2,123-i]],exit:point(21,88)}
 }
+// Where they set up their own gun: the corner of the last house, a few steps
+// from where it was carried in. The east knoll can't see it.
+const nest=point(6.6,93.2)
 // Whatever stops a round at the mouth of the draw.
 const behind=[[-4.8,97.6],[4.6,101.6],[9,97.4],[-8.2,101.2],[2.4,96.8],[-2.6,96.4],[6.6,99.4]]
+const inTheDraw=i=>[[3,100],[(i%4-1.5)*2.4,108-(i%3)],[(i%4-1.5)*2.8,115],[(i%4-1.5)*2.6,124]]
 const across=side=>side==='west'?'east':'west'
 const gunSide=g=>g.log.gun??'west'
 const gunAt=g=>knolls[gunSide(g)].gun
 const flank=g=>knolls[across(gunSide(g))]
+// One old Maxim, with Seong-ho behind it and Sun-dal feeding. It says nothing
+// before the first shot, and anybody may take it over after that.
+const ours=g=>g.guns?.find(gun=>gun.id==='ours')
+const laidOn=point(.4,104)
+// Where the man who fires it sits.
+const seatOf=g=>{
+  const at=gunAt(g),yaw=bearing(at,laidOn)
+  return point(at.x-.95*Math.sin(yaw),at.d-.95*Math.cos(yaw))
+}
+function setUp(g,ready=false){
+  const {tags}=g,at=gunAt(g)
+  const gun=ours(g)??emplace(g,{id:'ours',side:1,kind:'maxim',...at,yaw:bearing(at,laidOn),arc:.8,strips:size(g,14,9,7),ready:true,
+    crew:[tags.mentor,tags.sunDal].filter(a=>a && able(a))})
+  Object.assign(gun,{jammed:!ready,handover:ready})
+}
+// Nobody carries fifty pounds of iron up that slope under a cannon.
+function leaveGuns(g){
+  for(const gun of g.guns??[]){
+    Object.assign(gun,{out:true,locked:true})
+    for(const a of gun.crew) if(a.gun===gun) Object.assign(a,{gun:null,serving:null})
+  }
+  g.manning=null
+}
 const flankName=g=>across(gunSide(g))==='west'?'left':'right'
 
 const works={
-  pine:{at:()=>point(-6.2,112.8),need:52,title:'Saw the pine nearly through',label:'Pine',use:'It will fall on the first men in',done:'The pine is ready to fall'},
-  logs:{at:()=>point(3.4,123.4),need:52,title:'Stack the logs',label:'Logs',use:'They will stop a rush up the lane',done:'The logs are ready to roll'},
-  pit:{at:g=>flank(g).pit,need:48,title:'Dig the rifle pit',label:'Rifle pit',use:'It guards the side the gun can’t reach',done:'The rifle pit is deep enough'},
-  bank:{at:()=>point(0,130.2),need:48,title:'Bank up earth across the gap',label:'Earth bank',use:'Cover for whoever crosses between the knolls',done:'There’s cover across the gap'}
+  pine:{at:()=>point(-6.2,112.8),need:42,title:'Saw the pine nearly through',label:'Pine',use:'It will fall on the first men in',done:'The pine is ready to fall'},
+  logs:{at:()=>point(3.4,123.4),need:42,title:'Stack the logs',label:'Logs',use:'They will stop a rush up the lane',done:'The logs are ready to roll'},
+  pit:{at:g=>flank(g).pit,need:39,title:'Dig the rifle pit',label:'Rifle pit',use:'It guards the side the gun can’t reach',done:'The rifle pit is deep enough'},
+  bank:{at:()=>point(0,130.2),need:39,title:'Bank up earth across the gap',label:'Earth bank',use:'Cover for whoever crosses between the knolls',done:'There’s cover across the gap'}
 }
 const pairs=[['haeSu','chilBok'],['giTae','lookout']]
 const both={haeSu:'Hae-su and Chil-bok',giTae:'Gi-tae and Baek'}
@@ -47,6 +75,17 @@ const ropeOf=id=>ropes.find(rope=>rope.id===id)
 // Where he lies: by the first rope, or by the gun if nobody cut the pine.
 const placeOf=g=>g.log.jobs.includes('pine') || gunSide(g)==='west'?ropeOf('pine').pegs:ropeOf('logs').pegs
 const standsIn=(a,x0,x1,d0,d1)=>a.x>x0 && a.x<x1 && a.d>d0 && a.d<d1
+
+// He gets down when he is shot at. He doesn't stay there all morning: a few
+// breaths, and on to the next bit of cover.
+function onward(g,men,way,there){
+  for(const [i,a] of men.entries()){
+    a.stoppedAt??=g.clock
+    if(a.path){
+      if(there(a) || g.clock>a.stoppedAt && meets(g,a)) Object.assign(a,{path:null,stoppedAt:g.clock})
+    }else if(!there(a) && g.clock>a.stoppedAt+5+(i%5)*.9) Object.assign(a,{path:way(i%4).filter(([,d])=>d>a.d+2),stoppedAt:g.clock+2.4})
+  }
+}
 
 export const narrowsPhases=[
   {
@@ -75,6 +114,10 @@ export const narrowsPhases=[
       g.talk('reunion','gun')
       g.step('gun')
     },
+    gunRests(g){
+      const {x,d}=g.log.gun?gunAt(g):point(-2.4,131.2)
+      return [x,d,{yaw:g.log.gun?bearing(gunAt(g),laidOn):2.6}]
+    },
     // What is left to do, and whether somebody is at it.
     open:g=>Object.keys(works).filter(job=>!g.log.jobs.includes(job)),
     manned:(g,job)=>g.now.crews.some(crew=>crew.job===job),
@@ -96,7 +139,7 @@ export const narrowsPhases=[
       if(step==='work'){
         const left=now.lightAt-g.clock,free=now.crews.some(crew=>!crew.job)
         const next=this.open(g).map(job=>works[job].at(g)).sort((a,b)=>distance(a,p)-distance(b,p))[0],meant=this.meant(g)
-        return g.mark(next??placeOf(g),left>45?'Get the pass ready. A minute until light':left>20?'Get the pass ready. Half a minute until light':'Finish what you can. It’s getting light',
+        return g.mark(next??placeOf(g),left>40?'Get the pass ready. A minute until light':left>20?'Get the pass ready. Half a minute until light':'Finish what you can. It’s getting light',
           meant?works[meant.job].use:free?'Look at a job and send two men':'Lend a hand with one of them')
       }
       g.mark(placeOf(g),'Get down and lie still','They’re coming up the lane')
@@ -130,7 +173,7 @@ export const narrowsPhases=[
         Object.assign(now,{pair:'lee',empty:true,pace:.74})
         g.step('carry')
       }else if(side){
-        Object.assign(now,{pair:null,empty:false,pace:null,lightAt:g.clock+size(g,80,66,60)})
+        Object.assign(now,{pair:null,empty:false,pace:null,lightAt:g.clock+size(g,66,54,48)})
         log.gun=side
         for(const [i,tag] of ['mentor','sunDal'].entries()) g.post(tag,...knolls[side].beside[i],{guardPoint:null})
         g.talk('laid')
@@ -192,12 +235,14 @@ export const narrowsPhases=[
       Object.assign(tags.lee,{dest:null,guardPoint:null,escortSide:1})
       muster(g,flank(g).spots)
       for(const [tag,[x,d]] of Object.entries(lying(g))) g.post(tag,x,d)
+      setUp(g)
+      g.p.grenades=2
       Object.assign(now,{waiting:true,ropes:ropes.map(rope=>rope.id).filter(id=>log.jobs.includes(id))})
       // Two men in front, a section, the officer with a second, and three with
       // a machine gun on their shoulders.
       const file=(unit,n,d)=>Array.from({length:n},(_,i)=>({unit,i,x:-1+(i%2)*1.4,d:d-Math.floor(i/2)*1.6}))
-      const men=[...file('point',2,80),...file('first',size(g,5,6,7),78),...file('second',size(g,4,5,5),72),...file('gunners',3,67)]
-      const halts={point:i=>[.4+i*1.4,115.6],first:i=>[1.6+(i%2)*1.7,98.4-Math.floor(i/2)*1.8],second:i=>[4.4+(i%2)*1.7,93.4-Math.floor(i/2)*1.6],gunners:i=>[7+(i%2)*1.5,88-Math.floor(i/2)*1.5]}
+      const men=[...file('point',2,80),...file('first',size(g,5,6,7),78),...file('second',size(g,4,5,5),72),...file('gunners',size(g,2,3,4),67)]
+      const halts={point:i=>[.4+i*1.4,115.6],first:i=>[1.6+(i%2)*1.7,98.4-Math.floor(i/2)*1.8],second:i=>[4.4+(i%2)*1.7,93.4-Math.floor(i/2)*1.6],gunners:i=>[7.4+(i%2)*1.4,86.4-Math.floor(i/2)*1.5]}
       for(const [n,a] of g.soldiers(men.map(({x,d})=>[x,d]),n=>({calm:true,unit:men[n].unit,exit:point(0,60),rally:point(0,118),speed:men[n].unit==='point'?2.7:1.75})).entries()){
         const {unit,i}=men[n]
         a.path=[...upTheLane,...unit==='point'?[[3,100],[1.2+i,108]]:[],halts[unit](i)]
@@ -208,7 +253,10 @@ export const narrowsPhases=[
       Object.assign(g.person('taesik','man',officer.x+1.2,officer.d+.6,0,{seed:58,activity:'interpreter'}),{path:[...upTheLane,[-1.2,99.2]],speed:1.75,leaves:false,pause:0})
       g.step('wait')
     },
-    restore(g){if(!g.log.gun) g.begin('dig')},
+    restore(g){
+      if(!g.log.gun) g.begin('dig')
+      else if(!ours(g)) setUp(g,!!g.now.sprung)
+    },
     // Lying still under their feet. The man who climbs up to look watches where
     // he puts them.
     overlooks:(g,a)=>g.now.step==='wait' && a.unit==='point' && g.p.crouch>.6 && g.p.speed<.5,
@@ -247,7 +295,7 @@ export const narrowsPhases=[
     use(g,{pull,clear}){
       const {now}=g
       if(clear){
-        now.jammed=false
+        now.jammed=ours(g).jammed=false
         return g.checkpoint()
       }
       const after=pull==='pine'?1.7:1.2
@@ -270,6 +318,7 @@ export const narrowsPhases=[
       if(held) g.deeds.add('heldFire')
       g.shout(held?'fire':own?'soon':'trapped')
       g.volleyUntil=clock+(held?3:.4)
+      setUp(g,true)
       for(const a of g.people) if(a.side>0) a.cooldown=.15+.7*Math.random()
       // The section in the draw is caught standing. The one behind it is trained
       // for this, and is behind the rocks before the echo has died away.
@@ -329,7 +378,6 @@ export const narrowsPhases=[
         g.talk('forward')
         for(const [i,a] of g.unit('first').entries()) Object.assign(a,{path:[[1.4,103],[1.2,109.6],[.4,116],[0,124.5]].map(([x,d])=>[x+(i%2)*1.3-.6,d]),speed:1.45,pause:clock+1+Math.floor(i/2)*1.1+(i%2)*.4})
         for(const [i,a] of g.unit('second').entries()) Object.assign(a,{path:[[1.6+(i%2)*1.6,103.4-Math.floor(i/2)*1.8]],speed:1.45,pause:clock+4+i*.4})
-        for(const [i,a] of g.unit('gunners').entries()) Object.assign(a,{path:[[7+(i%2),93.4-i]],pause:clock+6})
         if(tags.taesik) tags.taesik.path=[[4.6,97.6]]
       }
     },
@@ -339,23 +387,41 @@ export const narrowsPhases=[
       const {officer,haeSu}=tags
       // Three seconds of it go as planned. After that everybody is afraid.
       now.drill=t<3?1:size(g,1.8,2.3,2.6)
+      now.scatter=size(g,1.6,1.3,1.1)
       if(t>7*pace && !g.queue.length && officer?.hp && !officer.retreating && g.once('spread')) g.talk('spread')
       // Without him it takes them longer to agree on anything.
       const late=officer?.hp?0:9
-      if(t>9*pace+late && g.once('gunners')) for(const [i,a] of g.unit('gunners').entries())
-        Object.assign(a,{path:[[-6.6+(i-1)*1.3,92.8-(i===1?0:.9)]],speed:4,guardPoint:null})
-      if(t>17*pace+late && g.unit('gunners').some(a=>!a.path?.length) && g.once('mg')) g.shout('mg')
-      if(t>14*pace+late && g.once('third')) this.third(g)
+      if(t>15*pace+late && g.unit('gunners').length && g.once('gunners')){
+        // Two carry it between them, and the third brings what it eats.
+        const crew=g.unit('gunners')
+        for(const a of crew) Object.assign(a,{path:null,rally:null})
+        emplace(g,{id:'theirs',...nest,yaw:-.2,arc:.8,crew}).spoke=true
+      }
+      if(g.guns.some(gun=>gun.id==='theirs' && gun.state==='up' && !gun.out) && g.once('mg')) g.shout('mg')
+      if(t>14*pace+late && g.once('third')) this.third(g,size(g,4,6,7))
+      // A company has more sections than two. Another starts up the lane whenever
+      // the draw goes quiet.
+      if(t>26*pace && !now.rushAt && clock>(now.moreAt??0) && (now.sections??0)<3 && g.hostile.length<size(g,3,5,7)){
+        now.sections=(now.sections??0)+1
+        now.moreAt=clock+13*pace
+        this.third(g,size(g,3,5,6))
+      }
       if(t>20*pace+late && g.once('flank')) this.flank(g)
-      if(now.flankAt<clock && g.once('called')) g.shout(across(gunSide(g))==='west'?'aroundWest':'aroundEast')
-      for(const a of this.round(g)) if(a.path && (meets(g,a) || distance(a,flank(g).pit)<7)) a.path=null
+      if(now.flankAt<clock && g.once('called')){
+        g.shout(across(gunSide(g))==='west'?'aroundWest':'aroundEast')
+        if(g.p.grenades) g.noticeFor('G throws a grenade',7)
+      }
+      const {pit,way}=flank(g)
+      onward(g,this.round(g),way,a=>distance(a,pit)<12)
       this.pit(g,dt)
       if(t>33*pace && g.once('jam')){
         Object.assign(now,{jammed:true,jamAt:clock})
+        ours(g).jammed=true
+        g.manning=null
         if(!g.queue.length) g.talk('jam')
       }
       // Seong-ho gets it going himself in the end.
-      if(now.jammed && clock-now.jamAt>40) now.jammed=false
+      if(now.jammed && clock-now.jamAt>40) now.jammed=ours(g).jammed=false
       if(t>46*pace && haeSu?.hp && !haeSu.downed && g.once('runs')){
         const to=gunAt(g)
         g.sendOff('haeSu',[[to.x>0?-1.4:1.4,131],[to.x*.8,130]],{speed:3.8})
@@ -367,12 +433,12 @@ export const narrowsPhases=[
       if(now.rushAt && clock>now.rushAt+8 && (g.unit('rush').filter(a=>!a.retreating).length<3 || clock>now.rushAt+48)) this.lull(g)
     },
     // The rest of the company has heard it and comes up from rock to rock.
-    third(g){
-      g.soldiers(Array.from({length:size(g,4,6,7)},(_,i)=>[2+(i%3)*1.5,80-Math.floor(i/3)*1.6]),i=>({unit:'third',speed:3.6,rally:point(0,118),exit:point(0,60),path:[...upTheLane,behind[(i+2)%behind.length]]}))
+    third(g,n){
+      g.soldiers(Array.from({length:n},(_,i)=>[2+(i%3)*1.5,80-Math.floor(i/3)*1.6]),i=>({unit:'third',speed:3.6,rally:point(0,118),exit:point(0,60),grenades:i===1?1:0,path:[...upTheLane,behind[(i+2)%behind.length]]}))
     },
     flank(g){
       const {round,way,pit,exit}=flank(g)
-      g.soldiers(round.slice(0,size(g,4,5,6)),i=>({unit:'round',path:way(i),speed:3.1,rally:pit,exit}))
+      g.soldiers(round.slice(0,size(g,4,5,6)),i=>({unit:'round',path:way(i),speed:3.1,rally:pit,exit,grenades:i%2}))
       g.now.flankAt=g.clock+5
       g.checkpoint()
     },
@@ -404,7 +470,11 @@ export const narrowsPhases=[
       if(!now.runsAt || !haeSu) return
       if(!now.did.includes('hit')){
         const out=clock-now.runsAt
-        if(out>9) return void g.once('hit')
+        if(out>9){
+          // The belts are where they were wanted.
+          ours(g).strips+=6
+          return void g.once('hit')
+        }
         if(Math.abs(haeSu.x)>2.6) return
         const shooter=g.hostile.filter(a=>!a.calm && g.field.visible(a,haeSu,1.5,1.1)).sort((a,b)=>distance(a,haeSu)-distance(b,haeSu))[0]
         if(!shooter) return
@@ -421,6 +491,7 @@ export const narrowsPhases=[
       }else if(haeSu.hp && haeSu.blood===null && !haeSu.downed && g.once('safe')){
         Object.assign(haeSu,{vital:true,wound:1})
         g.post('haeSu',-4.4,134,{speed:3})
+        ours(g).strips+=6
         g.shout('haeSuSafe')
         g.checkpoint()
       }
@@ -443,7 +514,7 @@ export const narrowsPhases=[
     lull(g){
       g.emit('whistle',point(4,86))
       g.breakOff(g.hostile,[0,60])
-      g.now.jammed=false
+      g.now.jammed=ours(g).jammed=false
       g.shout('lull')
       g.step('lull')
       g.checkpoint()
@@ -461,26 +532,30 @@ export const narrowsPhases=[
     },
     enter(g){
       const {tags,now}=g
-      Object.assign(now,{falls:0,shellAt:g.clock+1.5})
+      Object.assign(now,{falls:0,shellAt:g.clock+9})
       for(const [i,tag] of upper(g).entries()){
         if(tags[tag].downed) g.revive(tags[tag],60)
         // Gi-tae is the last to get up from where he lay.
         g.sendOff(tag,tag==='giTae'?[[-6.4,136.6],[-8.6,140]]:[...slope.slice(1,3).map(([x,d])=>[x+(i%3)*.8,d]),perches[i%perches.length]],{speed:3.4,pause:g.clock+(tag==='giTae'?6:i*.7)})
       }
+      // Seong-ho has a company to move. The gun is Jun-seo's.
+      setUp(g,true)
+      for(const a of ours(g).crew) if(a.gun) Object.assign(a,{gun:null,serving:null})
+      Object.assign(ours(g),{crew:[],men:[],strips:Math.max(ours(g).strips,6)})
       for(const [i,tag] of lower(g).entries()){
         if(tags[tag].downed) g.revive(tags[tag],60)
         g.post(tag,...[[-5,134],[-2.6,134],[-8.4,129.4],[-6,130.4]][i],{speed:3.6})
       }
       Object.assign(tags.lee,{dest:null,guardPoint:null})
-      g.soldiers(Array.from({length:size(g,4,6,8)},(_,i)=>[2+(i%3)*1.6,84-Math.floor(i/3)*1.6]),i=>({unit:'chase',speed:3,rally:point(0,112),exit:point(0,62),
-        path:[...upTheLane,[3,100],[(i%4-1.5)*3,106-Math.floor(i/4)*3]]}))
+      g.soldiers(Array.from({length:size(g,6,10,12)},(_,i)=>[2+(i%3)*1.6,84-Math.floor(i/3)*1.6]),i=>({unit:'chase',grenades:i%4===1?1:0,speed:3+(i%3)*.3,rally:point(0,112),exit:point(0,62),
+        path:[...upTheLane,...inTheDraw(i)]}))
       g.talk('turns')
       g.step('cover')
     },
     describe(g){
       const {step,gi}=g.now
       const hint=g.shells.some(s=>!s.burst && distance(s,g.p)<7)?'Shell. Move':''
-      if(step==='cover') return g.mark(point(-3.4,134),'Keep their heads down while Baek’s half climbs',hint)
+      if(step==='cover') return g.manning?g.mark(point(1,112),'Keep their heads down while Baek’s half climbs',hint):g.mark(seatOf(g),'Take the machine gun. Cover Baek’s half',hint)
       if(gi==='down') return g.mark(g.tags.giTae,'Get Gi-tae up the hill',hint)
       g.mark(point(-16.6,149.4),g.lean?'Up to the rocks with him':'Run for the rocks',hint)
     },
@@ -519,7 +594,7 @@ export const narrowsPhases=[
       else g.shell(point(p.x+(turn?4:-3),p.d+(turn?-9:9)),1)
       now.shellAt=clock+(turn===2?size(g,5,3.8,3):2.2)
       if(n===1) g.shout('bracket')
-      for(const [who,from,step] of [['chilBok',3,'cover'],['giTae',4,'run'],['mentor',7,'run']]){
+      for(const [who,from,step] of [['chilBok',2,'cover'],['giTae',4,'run'],['mentor',7,'run']]){
         const a=tags[who]
         if(n<from || now.step!==step || !a?.hp || !g.once('who'+who)) continue
         g.shell(point(a.x+2,a.d-1),.3)
@@ -530,8 +605,10 @@ export const narrowsPhases=[
     update(g){
       const {now,p,tags,clock}=g,{giTae,lookout}=tags
       this.guns(g)
-      if(now.step==='cover' && g.since>15 && !g.queue.length){
+      onward(g,g.unit('chase').filter(a=>!a.retreating),inTheDraw,a=>a.d>(now.step==='cover'?112:122))
+      if(now.step==='cover' && g.since>21 && !g.queue.length){
         g.shout('runUp')
+        leaveGuns(g)
         for(const [i,tag] of lower(g).entries()) g.sendOff(tag,[...slope.slice(1,3).map(([x,d])=>[x+(i%3)*.8,d]),rocks[tag]],{speed:3.4,pause:clock+1+i*.8})
         g.step('run')
         g.checkpoint()

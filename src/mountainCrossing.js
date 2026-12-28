@@ -234,7 +234,7 @@ export const crossingPhases=[
     },
     // They have seen what he is doing, and come over the planks at a run.
     storm(g){
-      g.soldiers(Array.from({length:size(g,3,5,7)},(_,i)=>[16.6+(i%2)*1.4,205-Math.floor(i/2)*1.6]),i=>({unit:'storm',speed:4.3+(i%3)*.2,pause:g.clock+i*.5,rally:point(39,227),exit:point(20,190),
+      g.soldiers(Array.from({length:size(g,3,5,7)},(_,i)=>[16.6+(i%2)*1.4,205-Math.floor(i/2)*1.6]),i=>({unit:'storm',grenades:i<2?1:0,speed:4.3+(i%3)*.2,pause:g.clock+i*.5,rally:point(39,227),exit:point(20,190),
         path:[[20,219],[22.4,226],[30,225.4+(i%3)*.6],[36.6,225.4+(i%3)*.6]]}))
     },
     use(g,{timber,wedge}){

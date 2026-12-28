@@ -164,7 +164,9 @@ export class Brain {
       out.aim=true
       const off=Math.hypot(wrap(yaw-p.yaw),pitch-p.pitch)
       const known=game.clock-this.seen.get(enemy)
-      if(p.aim>.8 && known>.55-.3*this.skill && off<Math.max(.012,.2/range)) out.fire=!this.pressed
+      // Behind a machine gun the finger stays down and the eye walks the rounds in.
+      if(game.manning) out.fire=known>.55-.3*this.skill && off<Math.max(.018,.5/range)
+      else if(p.aim>.8 && known>.55-.3*this.skill && off<Math.max(.012,.2/range)) out.fire=!this.pressed
       if(game.reload && plan.fight==='halt') out.crouch=true
     }else if(plan.shoot){
       // Something that holds still. The hand still has to settle first.

@@ -135,7 +135,7 @@ export const scenes={
   rushRope:['Dong-wook|다 몰려온다! 밧줄!|They’re all coming! The rope!'],
   lull:['Dong-wook|…빠지는데?|…They’re pulling back?','Baek|대포 쏠 자리를 내주는 거요.|They’re making room for the cannon.'],
   turns:['Seong-ho|됐다! 반씩 빠져라! 준서, 자네 쪽이 먼저 막아!|That’s enough! Back by halves! Jun-seo, your half holds first!'],
-  runUp:['Baek|이제 뛰시오! 우리가 쏘겠소!|Now run! We’ll cover you!'],
+  runUp:['Baek|이제 뛰시오! 우리가 쏘겠소!|Now run! We’ll cover you!','Seong-ho|기관총은 두고 가!|Leave the gun!'],
   bracket:['Baek|하나는 넘고, 하나는 짧고… 셋째는 여기요! 움직이시오!|One over, one short… the third lands here! Move!'],
   leg:['Gi-tae|다리가… 저 두고 가요!|My leg… Go on without me!'],
   trapped:['Dong-wook|들켰다! 쏴!|They’ve seen us! Fire!'],

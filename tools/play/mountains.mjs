@@ -95,7 +95,7 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
   }
   if(id==='dig'){
     if(wanted){press();return false}
-    if(now.step==='carry') plan.go={west:at(-10.6,127.3),east:at(10.6,128)}[me.gun]
+    if(now.step==='carry') plan.go={west:at(-13.6,127.3),east:at(11.6,129.6)}[me.gun]
     if(now.step!=='work') return false
     const spots={pine:at(-6.2,112.8),logs:at(3.4,123.4),pit:me.gun==='west'?at(17.4,127):at(-17.4,127.3),bank:at(0,130.2)}
     const left=me.jobs.filter(job=>!g.log.jobs.includes(job)),manned=job=>now.crews.some(c=>c.job===job)
@@ -119,6 +119,19 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
     if(lead<107.4+me.pull) return false
     if(!a?.pull) Object.assign(plan,{fight:'halt',range:46})
     else if(clock-(b.pressed??-9)>1.2){b.pressed=clock;plan.tap='KeyE'}
+    return false
+  }
+  // Behind the gun he stays there until he is told to run.
+  if(id==='turns' && now.step==='cover'){
+    const rest=p.hp<(b.resting?85:42)
+    b.resting=rest
+    if(g.manning && !rest){Object.assign(plan,{go:null,fight:true,range:60});return false}
+    if(rest && !g.manning){fight();return false}
+    if(g.manning || g.gunNear){
+      if(clock-(b.pressed??-9)>.6){b.pressed=clock;plan.tap='KeyE'}
+      return false
+    }
+    Object.assign(plan,{go:goal,near:.6,run:true,fight:false})
     return false
   }
   if(hot.length && !g.quiet){fight();return false}

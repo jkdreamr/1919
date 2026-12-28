@@ -16,6 +16,7 @@ import {crossingPhases} from './mountainCrossing.js'
 import {partingPhases} from './mountainParting.js'
 import {tags as riflemen} from './riflemen.js'
 import {called} from './squadNames.js'
+import {restoreGuns,saveGuns} from './machineGun.js'
 
 // One day and a night on the way north, told as named phases on ground nobody
 // walks twice. A phase keeps its own small record (`now`). What later phases
@@ -26,7 +27,7 @@ const order=new Map(phases.map((phase,i)=>[phase.id,i]))
 
 const actorKeys=['tag','role','side','x','d','hp','yaw','down','wound','hidden','story','vital','downed','guardPoint','rally','exit',
   'unit','retreating','fled','activity','seed','escortSide','bandaged','seated','dest','speed','watch','support','supportWeight',
-  'name','calm','beat','training','heel','watching','bowl','shot','lantern','path','waitFor','leaves','looted','blood','who','spent','borne','bears','lying','look','perch','held','waits']
+  'name','calm','beat','training','heel','watching','bowl','shot','lantern','path','waitFor','leaves','looted','blood','who','spent','borne','bears','lying','look','perch','held','waits','grenades']
 
 // Everything on the way that can be built, felled or broken. Collision, sight,
 // bullets, routes and the art all read the same state.
@@ -179,7 +180,7 @@ export class Mountains extends Chapter {
   checkpoint(){
     this.owed=this.cornered
     if(this.owed) return
-    const {x,d,yaw,pitch}=this.p
+    const {x,d,yaw,pitch}=this.p,people=this.people.filter(a=>!a.fled)
     // `stage` keeps its old range, so older menus still accept the save.
     this.emit('save',structuredClone({
       index:5,mountain:true,version:2,phase:this.phase.id,stage:Math.min(9,this.stage),pose:[x,d,yaw,pitch],
@@ -187,7 +188,8 @@ export class Mountains extends Chapter {
       player:savePlayer(this),log:this.log,now:this.now,clock:this.clock,supplies:this.supplies,
       shots:this.shots,hits:this.hits,resupply:this.resupply,supportReady:this.supportReady,
       things:saveThings(this.field),lean:this.lean?.tag,
-      roster:this.people.filter(a=>!a.fled).map(a=>Object.fromEntries(actorKeys.filter(k=>a[k]!=null && a[k]!==false).map(k=>[k,a[k]])))
+      guns:saveGuns({guns:this.guns,people}),
+      roster:people.map(a=>Object.fromEntries(actorKeys.filter(k=>a[k]!=null && a[k]!==false).map(k=>[k,a[k]])))
     }))
   }
   restore(save){
@@ -204,6 +206,7 @@ export class Mountains extends Chapter {
       if(!a.hp) a.down=1
       a.cooldown=(a.side<0?4.4:2.6)+Math.random()*1.4
     }
+    restoreGuns(this,rest.guns)
     this.relent(save)
     this.lean=this.tags[lean]
     if(this.lean) this.p.support=1
