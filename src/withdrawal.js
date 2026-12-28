@@ -204,6 +204,8 @@ export class Mountains extends Chapter {
       if(a.tag) this.tags[a.tag]=a
       if(called[a.tag]) a.name=called[a.tag]
       if(!a.hp) a.down=1
+      // The grenade he threw himself down for has gone off by now.
+      else if(a.down && !a.downed && !a.lying) a.rising=true
       a.cooldown=(a.side<0?4.4:2.6)+Math.random()*1.4
     }
     restoreGuns(this,rest.guns)
