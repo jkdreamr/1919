@@ -649,7 +649,7 @@ export class Battle {
       a.mind.pressure=1
       a.mind.stepAt=this.clock
     }
-    a.wound=1
+    a.wound=fallen || !a.hp?1:Math.max(a.bandaged?0:a.wound||0,.4)
     if(fallen){
       goDown(this,a)
       this.emit('cry',a,{kind:'down',flight:at.flight})

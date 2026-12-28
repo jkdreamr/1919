@@ -447,6 +447,8 @@ export class Road{
       if(this.t>standsFor) this.fall()
       return true
     }
+    // He is the one who asks about her when it is over.
+    if(this.beat==='hold' && actor===this.game.lee && actor.hp<=amount) return true
     return ['fell','rise'].includes(this.beat) && (actor===p || actor.side===1)
   }
 
@@ -500,6 +502,8 @@ export class Road{
     if(dt===undefined){
       // The last thing he heard is the first thing he hears.
       Object.assign(this,{beat:'rise',t:0,yaw:p.yaw})
+      // He has had a moment to tie himself up while he shouted.
+      Object.assign(game.lee,{hp:100,...game.lee.wound && {bandaged:true,impact:null}})
       game.talk.length=0
       game.tell('up')
       game.locked=true

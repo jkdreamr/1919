@@ -336,6 +336,20 @@ export class Raid extends Battle {
     }
     return this.stepBefore(a,dt,p.speed>1?3.4:2.5)
   }
+  // Hit and still on his feet: as soon as it is quiet he ties it up, before he
+  // walks on or while he talks.
+  tiesUp(a,dt){
+    const mine=this.queue.length && this.caller===a
+    if(a.side!==1 || !a.wound || a.bandaged && !a.impact || a.stun>0 || a.walk || this.hauling && a===this.lee || a===this.scout && this.leaning ||
+      this.clock-(this.hostileShotAt??-99)<3 || this.alive.some(b=>!b.held && !b.retreating && b.target && distance(a,b)<45) ||
+      mine && !this.faces(a,.62,5.5) || !mine && distance(a,this.p)>16){
+      if(a.pose==='bind') a.pose=null
+      return false
+    }
+    Object.assign(a,{pose:'bind',impact:null,target:null,duck:(a.duck||0)*Math.exp(-dt*8),tying:(a.tying||0)+dt})
+    if(a.tying>tyingTime) Object.assign(a,{pose:null,tying:0,bandaged:true})
+    return true
+  }
   // A spot in front of the player's eyes, on the side he is coming from.
   stepBefore(a,dt,range){
     const {p}=this,gap=distance(a,p)
@@ -669,6 +683,7 @@ export class Raid extends Battle {
     if(a===this.lee && this.fetchScout(a,dt)) return
     // Talking can wait until he has got him round the corner.
     if(a===this.lee && this.leaning && this.sheltering) return this.support(dt)
+    if(this.tiesUp(a,dt)) return
     // At the end of the day everybody who has something to say comes over.
     if((a===this.lee || this.stage===3 && a.name) && this.comeRound(a,dt)) return
     if(a===this.scout && this.lag(a,dt)) return
