@@ -70,6 +70,7 @@ let advancing
 let turned=read('turned')||0
 // The same goes for the map. The name of a place shows as he walks into it.
 let mapped=read('mapped')||0,place,placeAt=0
+let slowed=read('slowed')||0,slowing=false
 const keys=new Set()
 function settings(){
   if(game) game.difficulty=options.difficulty
@@ -1229,7 +1230,10 @@ function hud(dt){
     $('focus').classList.toggle('slow',!!game.slow)
     $('focus').style.setProperty('--energy',game.focus)
     const label=game.quickUntil>game.clock?'Quick reload · Focus boost':
-      game.slow?'Focus':game.focus<.32?'Catching breath':'Aim + Shift  ·  Slow time'
+      game.slow?'Focus':game.focus<.32?'Catching breath':slowed<3?'Aim + Shift  ·  Slow time':''
+    // Three times, and he knows it is there. The bar says the rest.
+    if(game.slow && !slowing && slowed<3) store('slowed',++slowed)
+    slowing=!!game.slow
     if($('focus').firstChild.textContent!==label) $('focus').firstChild.textContent=label
   }
   showIncoming()
