@@ -27,8 +27,8 @@ for(const options of runs){
   assert.equal(has('taesikHurt'),options.dead===false,label)
   assert.equal(has('namesKept'),options.brothers!=='SS',label)
   assert.ok(freed.filter(has).length>=2,label)
-  // The nail goes to one man only, and only one of them opens his own door with it.
-  assert.equal(has('nail'),options.to!=='cell5',label)
+  // The nail goes to one man. The porter loses it again if the player gives him away.
+  assert.equal(has('nail'),options.to!=='cell5' && !options.wrong,label)
   assert.equal(new Set(game.people.map(a=>a.key).filter(Boolean)).size,game.people.filter(a=>a.key).length,label)
   if(options.seed===3) assert.equal(game.shots,0,label)
 }

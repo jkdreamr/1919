@@ -27,8 +27,8 @@ const angle=a=>Math.atan2(Math.sin(a),Math.cos(a))
 const turnTo=(a,yaw,dt,rate=4)=>{a.yaw+=clamp(angle(yaw-a.yaw),-dt*rate,dt*rate)}
 // The block door opens for whoever is on his way through it and nobody else.
 function doorway(ops){
-  const through=['guard','clerk','taesik'].map(id=>ops.who(id)).some(a=>a?.hp && !a.hidden && a.path?.length && a.d>32.6 && a.d<40)
-  const led=ops.game.step.event==='interpret' && (ops.p.d<37.4 && !(ops.who('guard').d<30))
+  const through=['guard','corporal','clerk','taesik'].map(id=>ops.who(id)).some(a=>a?.hp && !a.hidden && a.path?.length && a.d>32.6 && a.d<40)
+  const led=ops.game.step.event==='interpret' && (ops.p.d<37.4 && !(ops.who('corporal')?.d<30))
   shut(ops,'corridor',through||led?'open':'barred')
 }
 function post(ops,x,d,yaw,props={}){
@@ -428,6 +428,9 @@ const bucket={
     else ops.aim(null,'','Go with the guard','')
     if(loud) ops.hint='●●  He is turning round'
     if(left.length || (facts.white===1 || carrying) && ops.elapsed('idle',dt)<26) return false
+    // The man at the door puts his paper down. It is his turn to walk.
+    facts.fetched=1
+    Object.assign(corporal,{seated:false,holding:null})
     return play(ops,'back',dt,[.8,[G('一〇四八番。来い。取り調べだ。','One-oh-four-eight. Come. You’re going to be questioned.')]])
   }
 }
@@ -514,7 +517,11 @@ const interpret={
     Object.assign(facts,{slips:0,written:0})
     const a=ops.who('taesik'),guard=ops.who('guard')
     if(!a.path?.length && a.d<36) Object.assign(a,{x:desk.x+1.7,d:desk.d+.3})
-    guard.leg=0
+    if(!ops.who('corporal')) ops.cast('corporal','enemy',seatAt.x,seatAt.d,{yaw:Math.PI,seed:33})
+    Object.assign(ops.who('corporal'),{staged:true,calm:true,notice:0,seated:false,back:false,holding:null,leg:0,path:null,still:null})
+    // The other one goes on walking up and down.
+    guard.staged=true
+    ops.send(guard,[[.35,2.6]],1.4)
     ops.cast('inspector','official',-4,48.2,{side:0,yaw:Math.PI,fixed:true})
   },
   resume(ops){
@@ -531,7 +538,7 @@ const interpret={
     if(facts.cuffed) deeds.add('taesikHurt')
   },
   update(ops,dt){
-    const {facts,game,p}=ops,guard=ops.who('guard'),clerk=ops.who('taesik'),boss=ops.who('inspector')
+    const {facts,game,p}=ops,guard=ops.who('corporal'),clerk=ops.who('taesik'),boss=ops.who('inspector')
     if(!clerk.path?.length) clerk.still??={x:desk.x+1.35,d:desk.d+.35,face:desk}
     if(!facts.arrived){
       ops.aim(ahead(ops,guard,[[.2,33],[.1,37.8],[-.3,40],[-2.6,39.9],[-3,38.3]],dt,{pace:2.7})?seat:guard,'','Go with the guard to be questioned','')
@@ -857,7 +864,7 @@ const alarm={
 }
 
 export const detention={
-  voices:{Clerk:'clerk','Tae-sik':'taesik',Inspector:'inspector'},
+  voices:{Clerk:'clerk','Tae-sik':'taesik',Inspector:'inspector',Guard:ops=>ops.who(ops.facts.fetched && ['bucket','interpret'].includes(ops.game.step?.event)?'corporal':'guard')},
   things(ops){ops.thing('cellW0').state='open'},
   cast(ops){
     // He lives in the building too, in a way.
