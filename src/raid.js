@@ -592,7 +592,7 @@ export class Raid extends Battle {
   get scatter(){return this.stage?1.05:1.5}
   // On the road most of them are firing at smoke. Later there are fewer men on
   // either side, and they know what they are doing.
-  get drill(){return this.stage?1:2}
+  get drill(){return this.stage?1:3}
   // Whether they come on or give up is decided by what happens to the two men,
   // and not by counting heads.
   get steadfast(){return !this.stage}

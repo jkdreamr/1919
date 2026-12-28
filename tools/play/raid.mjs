@@ -53,7 +53,7 @@ const forks={
 function road(g,play,way){
   const beat=(...names)=>g=>!names.includes(g.road.beat)
   if(g.rescue.unresolved) ways[way]?.(play)
-  play({go:point(-3.3,7),near:.6,run:true,fight:'halt',crouch:true},beat('rescue','breath'),40)
+  play({go:point(-3.3,7),near:.6,run:true,fight:'halt',crouch:true},beat('rescue','spite','breath'),60)
   play({fight:'halt',crouch:true},beat('counter'),60)
   if(g.road.beat==='tents'){
     // First whoever has come round, then the rifle, then the gun.

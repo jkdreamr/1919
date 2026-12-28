@@ -107,14 +107,15 @@ export function serve(game,a,dt){
   if(gap<.9) a.yaw=i===1?gun.aim+1.1:gun.aim
   a.serving=gap<.9?(i===1?'loader':'gunner'):null
   // Rounds round his ears put his head down, and the gun is quiet as long.
-  const low=gap<.9?(m.pressure>.72?1:.62):0
+  const low=gap<.9?(m.pressure>.72 || gun.state==='setting'?1:.62):0
   a.duck=(a.duck||0)+(low-(a.duck||0))*(1-Math.exp(-dt*8))
   m.goal=a.serving??'to the gun'
   return true
 }
 function carry(game,gun,a,i,dt){
   const {spot}=gun
-  a.duck=(a.duck||0)*Math.exp(-dt*8)
+  // Bent double for the last few metres, in full view of the other side.
+  a.duck=(a.duck||0)+((distance(gun,spot)<8?.55:0)-(a.duck||0))*(1-Math.exp(-dt*8))
   if(!i){
     // Somebody else had it before. He has to get to where it was dropped.
     if(gun.bearer!==a){
