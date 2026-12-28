@@ -159,10 +159,17 @@ export function homestead(field,art,{burnt=false,seed=77}={}){
     const x=(x1+x2)/2,d=(d1+d2)/2
     // Thick enough that no route can slip between two grid points.
     field.block(x,d,along?.3:length,along?length:.3,h,false,'wood')
-    for(let i=0;i<length/.19;i++){
-      const s=-length/2+i*.19
-      art?.shape('stalk',x+(along?0:s),h/2+(i%3)*.03,d+(along?s:0),.1,h,.07,burnt?0x4c4038:0xa98a58,0,0,(rng()-.5)*.09)
+    const stake=(s,out,tall,thick,color,tip)=>art.shape('pole',x+(along?out:s),tall/2-.04,d+(along?s:out),thick,tall+.08,thick*.8,color,s*7,along?tip:0,along?0:tip)
+    if(art) for(let i=0;i<length/.19;i++){
+      const s=-length/2+i*.19,odd=(i*.618)%1,tip=(rng()-.5)*.09
+      // Split saplings, before and behind the rails by turns. After a fire
+      // some of them are down to a stump.
+      const short=burnt && odd>.72
+      for(const k of short?[0]:[0,.085]) stake(s+k+.03*odd,(i%2?1:-1)*.05,h*(short?.3+odd*.35:.84+.2*((odd*7+k*9)%1)),.052+.02*odd,burnt?(i%3?0x352c27:0x4c4038):(i%3?0xa98a58:0x8f7449),tip+k*.4)
     }
+    // The rails are nailed to posts that stand in the ground.
+    const posts=Math.max(1,Math.round(length/2.1))
+    if(art) for(let i=0;i<=posts;i++) stake((i/posts-.5)*(length-.1),0,h+.12,.115,tone.beam,0)
     for(const y of [.35,h-.3]) timber(x,y,d,along?.07:length,.06,along?length:.07,tone.beam)
   }
   function jar(x,d,s=1){

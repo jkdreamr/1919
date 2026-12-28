@@ -794,7 +794,7 @@ export function handProps(state,obj,list,weight,clock=0){
   const props=state.props??=new Map()
   const used=new Set()
   if(list) for(const [i,spec] of list.entries()){
-    const key=i+spec.kind
+    const key=i+spec.kind+(spec.color??'')
     used.add(key)
     if(!props.has(key)){
       const mesh=propMesh(spec)

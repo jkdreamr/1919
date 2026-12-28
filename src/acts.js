@@ -41,6 +41,50 @@ export const acts={
     s.left=[.05,.52+.02*sob,.4]
     s.grip=[.2,.55]
   }},
+  // Bent over a child in her lap, with the cloth against her face.
+  enfold:{kneel:1,still:1,sling:1,sorrow:1,play(s,t,{held}){
+    const rock=sin(t*1.25),sob=max(0,sin(t*5.1))*sometimes(t+1,6.1,2.8)
+    s.bow=.5+.035*rock+.04*sob
+    s.nod=.5+.05*sob
+    s.look=.3
+    s.lean=.05
+    s.right=[-.2,.36+.012*rock,.36]
+    s.left=[.13,.4+.012*rock,.37]
+    s.grip=[.5,.42]
+    s.props=[{...held,at:[.03,.43+.012*rock,.35+.02*rock],turn:-PI/2-.12,tilt:.16}]
+  }},
+  // Kneeling beside somebody who can't be comforted, one hand on her back.
+  console:{kneel:1,still:1,sling:1,sorrow:1,play(s,t){
+    const pat=max(0,sin(t*1.9))*sometimes(t,7.3,3.4,.6)
+    s.bow=.34
+    s.nod=.3
+    s.look=-.1
+    s.right=[-.02,.72+.03*pat,.5]
+    s.left=[.09,.36,.27]
+    s.grip=[.12,.4]
+    s.palms=-.9
+  }},
+  // Both hands over her face, turned from what she can't look at.
+  weep:{kneel:1,still:1,sling:1,sorrow:1,play(s,t){
+    const sob=max(0,sin(t*5.7))*sometimes(t+2,4.9,2.9)
+    s.bow=.58+.05*sob
+    s.nod=.4+.05*sob
+    s.right=[-.07,.66+.02*sob,.4]
+    s.left=[.06,.65+.02*sob,.41]
+    s.grip=[.12,.12]
+    s.palms=-.6
+  }},
+  // On his feet with his head down, one hand over the other.
+  bowed:{still:1,sling:1,sorrow:1,play(s,t,{hip}){
+    const breath=sin(t*1.1)
+    s.bow=.17+.01*breath
+    s.nod=.42+.05*sometimes(t,7.7,2.6,.7)
+    s.look=.08*sin(t*.23)
+    s.right=[-.035,hip+.03,.22]
+    s.left=[.05,hip+.01,.24]
+    s.grip=[.4,.4]
+    s.palms=-1.2
+  }},
   // Down behind a field wall. Not one of them looks over it for long.
   hide:{kneel:1,still:1,sling:1,play(s,t,{held}){
     const peek=sometimes(t,8,1.7,2),jar=(held?.kind??held)==='jar'

@@ -110,21 +110,36 @@ const SKIN_PARS=`
     if(share.w>0.) worn+=bone(joints.w)*share.w;
     return worn;
   }
-  // Cloth that reaches the ground lies down on it and spreads.
+  // Cloth that reaches the ground heaps up a little, lies down in folds and
+  // spreads. x: how much of it is down, y: the folds, z: how steep they are.
+  vec3 heaped(vec3 p,float under){
+    float a=atan(p.x,p.z),b=a*11.+1.7*sin(a*3.+.6);
+    return vec3(smoothstep(0.,.05,under)*(1.-.6*smoothstep(.1,.38,under)),sin(b),cos(b)*(11.+5.1*cos(a*3.+.6)));
+  }
+  float buried(vec3 p){return .008-dot(ground.xyz,p)-ground.w;}
   vec3 settle(vec3 p){
-    float under=.008-dot(ground.xyz,p)-ground.w;
+    float under=buried(p);
     if(under>0.){
-      vec3 out_=p-ground.xyz*dot(ground.xyz,p);
-      p+=ground.xyz*(under+.006*sin(p.x*41.+p.z*37.))+normalize(out_+vec3(1e-4))*under*.45;
+      vec3 heap=heaped(p,under),out_=p-ground.xyz*dot(ground.xyz,p);
+      p+=ground.xyz*(under+heap.x*(.026+.021*heap.y))+normalize(out_+vec3(1e-4))*under*(.34+.07*heap.y);
     }
     return p;
+  }
+  // Which way it faces once it lies there.
+  vec3 upturned(vec3 p,vec3 n){
+    float under=buried(p);
+    if(under<=0.) return n;
+    vec3 heap=heaped(p,under),out_=p-ground.xyz*dot(ground.xyz,p);
+    float r=max(length(out_),.12);
+    vec3 round_=cross(ground.xyz,out_/r);
+    return mix(n,normalize(ground.xyz+out_/r*.35-round_*heap.x*.021*heap.z/r)*length(n),smoothstep(0.,.04,under));
   }
 `
 function skinned(shader,uniforms){
   Object.assign(shader.uniforms,uniforms)
   shader.vertexShader=(uniforms.rows?MANY:ONE)+SKIN_PARS+shader.vertexShader
     .replace('#include <skinbase_vertex>','mat4 worn=clothPose();')
-    .replace('#include <skinnormal_vertex>','objectNormal=mat3(worn)*objectNormal;')
+    .replace('#include <skinnormal_vertex>',`objectNormal=upturned((worn*vec4(position*${UNIT.toFixed(2)},1.)).xyz,mat3(worn)*objectNormal);`)
     .replace('#include <begin_vertex>',`vec3 transformed=position*${UNIT.toFixed(2)};`)
     .replace('#include <skinning_vertex>','transformed=settle((worn*vec4(transformed,1.)).xyz);')
 }

@@ -7,6 +7,7 @@ import {Sunlight} from './sunlight.js'
 import {lighting} from './lighting.js'
 import {actorLight,fray,grounding,skyRim} from './grounding.js'
 import {districtKey} from './districts.js'
+import {acts} from './acts.js'
 import {canSee} from './attention.js'
 import {calm,feelingOf,feelings,heard} from './feeling.js'
 import {chest} from './company.js'
@@ -1539,7 +1540,7 @@ export class View {
           this.field.ground(focus)+(['sister','child'].includes(focus.role)?1.13:1.54)-(eating?seatedDrop(focus):0)
         lookPitch=clamp(Math.atan2(ground+eyeLevel-targetHeight,distance(a,focus)),-.31,.31)
       }
-      const grieving=a.activity==='mourn'||(a===game.tags.bereaved && a.seated) || (game.index===3 && a===game.tags.shop) ||
+      const grieving=a.activity==='mourn'||acts[state.act?.name]?.sorrow||(a===game.tags.bereaved && a.seated) || (game.index===3 && a===game.tags.shop) ||
         (a===game.tags.mentor && game.farewellSide && game.coveredAt!=null)
       const frightened=a.alarmed||(a.activity==='escape' && (!!a.dest||game.fighting&&!a.seated)) ||
         (game.index===0 && game.pursuit>0 && a.role!=='enemy' && !a.ambient && range<21) ||
