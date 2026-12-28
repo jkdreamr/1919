@@ -216,14 +216,44 @@ export class Road{
     if(!this.told && (done && this.t>1.6 || this.t>14)){
       this.told=true
       const boy=rescue.state==='home',man=rescue.carrier.hp>0
-      game.tell(...boy && man?['first','behind']:[man?'boyGone':boy?'manGone':'bothGone','again'],'grenades')
+      game.tell(...boy && man?['first','behind']:[man?'boyGone':boy?'manGone':'bothGone','again'])
     }
-    if(this.told && !game.p.grenades && (game.saying==='grenades' || this.t>19)){
-      game.p.grenades=2
-      game.emit('ready')
+    if(this.told && (this.held || this.t>17) && game.once('grenades')) game.tell('grenades')
+    if(game.saying==='grenades') this.asked??=this.t
+    if(this.t-this.asked>.9) this.give()
+    if(this.gave && game.once('horn')) game.emit('runnerWhistle',point(0,46))
+    if(this.gave && !game.queue.length || this.t>21 || this.gun?.state==='up'){
+      this.give()
+      this.go('counter')
     }
-    if(game.p.grenades && game.once('horn')) game.emit('runnerWhistle',point(0,46))
-    if(game.p.grenades && !game.queue.length || this.t>21 || this.gun?.state==='up') this.go('counter')
+  }
+  give(){
+    if(this.gave) return
+    this.gave=this.t
+    this.game.p.grenades=2
+    this.game.emit('ready')
+  }
+  // They are held out to him on an open hand, from two steps off.
+  offer(a,dt){
+    const {game}=this,{p}=game
+    const done=this.gave && this.t-this.gave>1.1
+    if(this.beat!=='breath' || !this.told || done || game.hauling || a.stun>0 || a.mind.pressure>.5){
+      if(a.pose==='offer') a.pose=a.holding=null
+      return false
+    }
+    a.target=a.guardPoint=null
+    const near=distance(a,p)
+    if(near>1.35 && near<2.3 && game.faces(a,.75,2.4)){
+      a.pose='offer'
+      a.holding=this.gave?null:'grenades'
+      this.held??=this.t
+      const turn=bearing(a,p)-a.yaw
+      a.yaw+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-dt*6,dt*6)
+      a.duck=(a.duck||0)*Math.exp(-dt*8)
+      return true
+    }
+    a.pose=a.holding=null
+    return game.stepBefore(a,dt,p.speed>1?3.2:1.8)
   }
   bringGun(){
     const {game}=this
