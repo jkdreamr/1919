@@ -1,5 +1,6 @@
 // The walk home and the river after it, on keys alone, with every choice made
 // both ways. What people say has to agree with what he did.
+import {advanceAct} from '../src/staging.js'
 import assert from 'node:assert/strict'
 import {playAshes} from '../tools/play/ashes.mjs'
 import {thin,way} from '../src/riverPlaces.js'
@@ -8,6 +9,13 @@ import {thin,way} from '../src/riverPlaces.js'
 for(let i=1;i<way.length;i++) for(let t=0;t<=1;t+=.05){
   const x=way[i-1][0]+(way[i][0]-way[i-1][0])*t,d=way[i-1][1]+(way[i][1]-way[i-1][1])*t
   assert.ok(thin(x,d)<.3,'thin ice on the way over at '+x.toFixed(1)+','+d.toFixed(1))
+}
+
+// Saved while the boy was being carried, and opened again: his hands are empty.
+{
+  const state={walk:0},boy={hp:1,pose:'hold',x:0,d:0}
+  assert.equal(advanceAct(state,boy,1/60),null,'something to hold and nothing in his hands')
+  assert.equal(advanceAct({walk:0},{...boy,holding:{kind:'bowl'}},1/60)?.name,'hold')
 }
 
 const runs=[

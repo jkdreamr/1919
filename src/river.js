@@ -1150,7 +1150,7 @@ function ride(ops,dt){
   const dol=ops.who('dol'),him=ops.who('namil')
   if(!ops.facts.carried || !dol || !him) return
   const k=1-Math.exp(-dt*7),x=him.x-.24*Math.sin(him.yaw),d=him.d-.24*Math.cos(him.yaw)
-  Object.assign(dol,{carriedBy:true,still:null,path:null,pose:'hold',yaw:him.yaw,x:dol.x+(x-dol.x)*k,d:dol.d+(d-dol.d)*k,lift:(dol.lift??0)+(.46-(dol.lift??0))*k})
+  Object.assign(dol,{carriedBy:true,still:null,path:null,pose:null,yaw:him.yaw,x:dol.x+(x-dol.x)*k,d:dol.d+(d-dol.d)*k,lift:(dol.lift??0)+(.46-(dol.lift??0))*k})
 }
 
 export const river={
