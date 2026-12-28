@@ -1581,6 +1581,20 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       }
       voice.echo(.34)
       break
+    case 'buk':
+      // Ox hide over pine, and the stick on it.
+      voice.tone(104*pitch,.34,.62,.002,66)
+      voice.tone(187*pitch,.16,.2,.002,150)
+      voice.noise(420,.9,.05,.5,.001)
+      voice.noise(1900,1.1,.018,.16,.001)
+      voice.echo(.3)
+      break
+    case 'gong':
+      // As big as a plate, and damped by the fingers that hold it.
+      for(const [k,length,level] of [[1,.24,.1],[1.53,.19,.07],[2.31,.13,.05],[3.42,.08,.035]]) voice.tone(872*k*range(.995,1.005),length,level,.001,865*k)
+      voice.noise(4300,1.4,.03,.12,.001)
+      voice.echo(.22)
+      break
     case 'crunch':
       // Roasted beans, and teeth made for grass.
       for(let i=0;i<5;i++) voice.noise(range(700,1500),1.4,.05,range(.16,.3),.002,i*range(.17,.21))

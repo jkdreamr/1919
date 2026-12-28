@@ -32,7 +32,7 @@ const kindOf={
   whistle:'whistle',signal:'whistle',runnerWhistle:'whistle',bell:'bell',
   gallop:'hoof',hoof:'hoof',snort:'hoof',
   bowl:'body',cloth:'body',straw:'impact',ignite:'body',pottery:'thing',
-  sobs:'call',cry:'call',panic:'call',crowd:'call',knock:'thing',door:'thing',ceramic:'thing'
+  sobs:'call',cry:'call',panic:'call',crowd:'call',buk:'call',gong:'call',knock:'thing',door:'thing',ceramic:'thing'
 }
 
 export function level(kind,metres){
@@ -153,6 +153,7 @@ export class Hearing {
         this.passing(a,b)
         return this.play(name,game.manning===a?null:a)
       case 'knocked': return this.play(name,a,{scale:.35+.65*b})
+      case 'buk': case 'gong': return this.play(name,a,{scale:b})
       // Nobody makes a sound about it. It is only that the gun has stopped.
       case 'gunOut': case 'gunEmpty': return
       case 'ringing': return sound.deafen?.(a,this.options.reduced?.3:1)

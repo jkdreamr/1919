@@ -501,9 +501,10 @@ function dressed(role, seed) {
 }
 
 // Forty years on, or simply forty years older: white at the temples, a little
-// shorter, a little bent.
+// shorter, a little bent. A man has the face and the white beard to go with it.
 function aged(style){
-  return Object.assign(style,{grey:true,hair:0x9d968e,height:style.height*.955,incline:(style.incline||0)+.15,cant:style.cant||0})
+  return Object.assign(style,{grey:true,hair:0x9d968e,height:style.height*.955,incline:(style.incline||0)+.15,cant:style.cant||0},
+    !style.skirt && {face:17,beard:true,hair:0xc9c3b8})
 }
 
 // The sixteen original portraits share landmarks in a 232 x 292 mm UV frame.
@@ -1351,6 +1352,36 @@ function sculptedHead(style) {
   }
   const h=new Batch()
   const jawRoots=[]
+  // Single hairs with their roots in the skin, which takes them along when the
+  // jaw moves. grown gives how far a tip is sideways, down and back from its root.
+  function whiskers(many,below,root,grown,tone,broad=1.2,turned=0){
+    const near=[]
+    for(let i=0;i<count;i++) if(tag[i]===SKIN && shape[i*3+2]>(below>45?20:60) && shape[i*3+1]<below && shape[i*3+1]>-20) near.push(i)
+    for(let i=0;i<many;i++){
+      const [x,y]=root(i)
+      let best=0,gap=Infinity
+      for(const j of near){
+        const d=(shape[j*3]-x)**2+(shape[j*3+1]-y)**2
+        if(d<gap){gap=d;best=j}
+      }
+      const [ox,oy,oz]=[shape[best*3],shape[best*3+1],shape[best*3+2]],[aside,down,back]=grown(i,ox),yaw=turned*sin(i*47)
+      jawRoots.push([positions.length/3,8,best])
+      grid(1,3,(t,r)=>{
+        const u=1-r,w=(t-.5)*(.4+broad*r)
+        point(ox+aside*u+w*cos(yaw),oy-down*u,oz-.8-back*u*u+3.5*sin(PI*r)+w*sin(yaw),tone(i),[4+i*.013%1+t*.004,.5+.5*r])
+      })
+    }
+  }
+  if(style.beard){
+    const white=i=>new THREE.Color(0xddd7cb).multiplyScalar(.7+.3*sin(i*13)**2),wild=(i,k)=>sin(i*k)
+    // From the chin down to the collar, along the jaw, and out over the corners of the mouth.
+    whiskers(170,40,i=>[(i/169-.5)*58+3*wild(i,31),2+34*wild(i,17)**2],(i,x)=>[-x*.42+9*wild(i,13),46+44*wild(i,31)**2-26*(x/30)**2,-6+14*wild(i,7)**2],white,2.6,.9)
+    whiskers(96,74,i=>{
+      const s=i%2?1:-1,u=(i>>1)/47
+      return [s*(26+36*u+2*wild(i,31)),16+40*u*u+13*wild(i,17)]
+    },(i,x)=>[Math.sign(x)*-5+3*wild(i,13),20+14*wild(i,31)**2-8*Math.abs(x)/60,8],white,2.2,.9)
+    whiskers(76,78,i=>[(i%2?1:-1)*(2.5+21*((i>>1)/37)),67+5*wild(i,17)**2-.12*(i>>1)],(i,x)=>[Math.sign(x)*(8+7*wild(i,13)**2),13+9*wild(i,31)**2,2],white,1.9,.5)
+  }
   let strawEnd=0
   if(capped) {
     const cant=style.cant||0
@@ -1385,29 +1416,10 @@ function sculptedHead(style) {
         h.line(metal,[side*.091,.146,.086],[side*.098,.148,.002],.0016)
       }
     }
-    if(role==='mentor'){
-      // Taper individual grey whiskers from the chin into the beard
-      // of the portrait and let them follow the moving jaw.
-      const chin=[]
-      for(let i=0;i<count;i++) if(tag[i]===SKIN && shape[i*3+2]>60 && shape[i*3+1]<45) chin.push(i)
-      for(let i=0;i<150;i++){
-        const x=(i/149-.5)*66+2*sin(i*31), y=9+24*sin(i*17)**2
-        let best=0, gap=Infinity
-        for(const j of chin){
-          const d=(shape[j*3]-x)**2+(shape[j*3+1]-y)**2
-          if(d<gap){gap=d;best=j}
-        }
-        const [ox,oy,oz]=[shape[best*3],shape[best*3+1],shape[best*3+2]]
-        const length=17+13*sin(i*31)**2-12*(x/34)**2
-        const sweep=5*sin(i*13)-x*.12
-        jawRoots.push([positions.length/3,8,best])
-        grid(1,3,(t,r)=>{
-          const tint=new THREE.Color(0xa39a8d).multiplyScalar(.62+.6*sin(i*13)**2)
-          point(ox+sweep*(1-r)+(t-.5)*(.4+1.2*r),oy-length*(1-r),
-            oz-.8-3*(1-r)**2+3.5*sin(PI*r),tint,[4+i*.013+t*.004,.5+.5*r])
-        })
-      }
-    }
+    // Taper individual grey whiskers from the chin into the beard
+    // of the portrait.
+    if(role==='mentor') whiskers(150,45,i=>[(i/149-.5)*66+2*sin(i*31),9+24*sin(i*17)**2],
+      (i,x)=>[5*sin(i*13)-x*.12,17+13*sin(i*31)**2-12*(x/34)**2,3],i=>new THREE.Color(0xa39a8d).multiplyScalar(.62+.6*sin(i*13)**2))
   } else if(style.gat) {
     // Split bamboo and horsehair, lacquered. The brim is as thin as paper.
     h.loft(0x141317,[0,.012,-.004],[
@@ -4307,6 +4319,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     shader.uniforms.neckRest={value:neckRest}
     shader.uniforms.locks={value:new THREE.Color(style.hair)}
     shader.uniforms.stubble={value:style.stubble||0}
+    shader.uniforms.hoary={value:Number(!!style.beard)}
     shader.uniforms.closure={value:heads.blink[tile]}
     shader.vertexShader=`
       attribute vec4 lid,jaw,smile,purse;
@@ -4370,7 +4383,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       uniform bool atlasReady;
       uniform bool crying;
       uniform vec2 tile;
-      uniform float whiskers,parted;
+      uniform float whiskers,parted,hoary;
       uniform vec4 expression,reaction;
       float grainAt(vec2 p){
         vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -4559,6 +4572,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           float shadowed=smoothstep(-8.,16.,line)*smoothstep(-34.,-4.,mm.y)*(1.-exp(-dot(lip,lip)*1.6)*.9);
           float dots=.75+.5*grainAt(floor(mm*2.4));
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.36,.4,.46),stubble*1.5*shadowed*dots*bare);
+        }
+        // White brows, and white bristle between the hairs of the beard.
+        if(hoary>0. && headPoint.z>.02){
+          float ridge=exp(-pow((mm.y-162.)/9.,2.))*smoothstep(5.,13.,abs(mm.x))*(1.-smoothstep(54.,64.,abs(mm.x)));
+          float dark=1.-smoothstep(.16,.5,albedo.g);
+          float grown=smoothstep(-6.,14.,62.+.3*abs(mm.x)-mm.y)*smoothstep(-24.,0.,mm.y)*(1.-exp(-dot(lip,lip)*1.8));
+          float fleck=.35+.65*grainAt(floor(mm*vec2(1.9,.8)));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.63,.57),clamp(ridge*dark*1.2+.42*grown*fleck,0.,.86));
         }
         float blush=exp(-dot(malar,malar));
         float vermilion=exp(-dot(lip,lip));
