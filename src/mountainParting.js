@@ -2,7 +2,7 @@ import {inView} from './arrivals.js'
 import {distance,point} from './field.js'
 import {halt,march} from './march.js'
 import {elders} from './mountainHollow.js'
-import {cairn,extra,hearth,jar} from './mountainPlaces.js'
+import {cairn,extra,hearth} from './mountainPlaces.js'
 import {writeName} from './rosterNames.js'
 import {farbank} from './mountainCrossing.js'
 import {newlyLost,standing} from './riflemen.js'
@@ -269,12 +269,11 @@ export const partingPhases=[
       Object.assign(g.p,g.field.nearest(-.4,295.6),{yaw:-2.2,pitch:-.1})
       Object.assign(g.now,{empty:true,who,served:[]})
       g.log.fed=0
-      g.step('water')
+      g.step('fire')
     },
     describe(g){
       const {step,served,who}=g.now
-      if(step==='water') g.mark(jar,'Fill the pot','Breakfast was his turn')
-      else if(step==='fire') g.mark(hearth,'Light the fire')
+      if(step==='fire') g.mark(hearth,'Light the fire under the pot','Breakfast was his turn')
       else if(step==='boil') g.mark(hearth,'Wait for the pot to boil',g.deeds.has('takings')?'Let it boil up three times':'')
       else if(step==='serve'){
         const next=who.filter(tag=>!served.includes(tag) && !g.tags[tag].dest && !g.tags[tag].hidden).map(tag=>g.tags[tag]).sort((a,b)=>distance(a,g.p)-distance(b,g.p))[0]
@@ -285,7 +284,6 @@ export const partingPhases=[
     },
     action(g){
       const {step,served,who}=g.now
-      if(step==='water' && g.at(jar,2.3)) return {title:'Fill the pot',time:2.2,water:true}
       if(step==='fire' && g.at(hearth,2.4)) return {title:'Light the fire',time:2.6,fire:true}
       if(step==='serve'){
         const tag=who.filter(tag=>!served.includes(tag) && !g.tags[tag].hidden && !g.tags[tag].dest && g.beside(g.tags[tag],2.5)).sort((a,b)=>distance(g.tags[a],g.p)-distance(g.tags[b],g.p))[0]
@@ -294,16 +292,21 @@ export const partingPhases=[
       if(step==='tenth' && g.at(extra,2.6)) return {title:'Put the last bowl down',tenth:true}
       if(step==='coat' && g.beside(g.tags.dol,2.6)) return {title:'Do the buttons up again',time:2.6,buttons:true}
     },
-    use(g,{water,fire,serve,tenth,buttons}){
+    use(g,{fire,serve,tenth,buttons}){
       const {now,tags}=g
-      if(water) g.step('fire')
-      else if(fire){
+      if(fire){
         g.log.fire=true
         g.step('boil')
         for(const [i,tag] of now.who.entries()) Object.assign(tags[tag],{hidden:false,path:[[-3.4,306.4],[-3,301.6],[...circle[i]]],speed:1.3,pause:g.clock+2+i*1.5})
       }else if(serve){
-        now.served.push(serve)
-        Object.assign(tags[serve],{bowl:true})
+        // The bowls go on round from hand to hand. Whoever can't get up waits for
+        // his to be brought.
+        const next=now.who.filter(tag=>!now.served.includes(tag) && tag!==serve && tag!==left(g) && !tags[tag].hidden && !tags[tag].dest)
+          .sort((a,b)=>distance(tags[a],tags[serve])-distance(tags[b],tags[serve]))
+        for(const tag of [serve,...serve===left(g)?[]:next.slice(0,3)]){
+          now.served.push(tag)
+          Object.assign(tags[tag],{bowl:true})
+        }
         if(now.served.length===now.who.length) g.step('tenth')
       }else if(tenth){
         g.log.extra=true
@@ -318,7 +321,8 @@ export const partingPhases=[
     update(g){
       const {now,tags,clock}=g
       for(const tag of now.who) if(tags[tag] && !tags[tag].hidden && !tags[tag].path && !tags[tag].dest && now.step!=='crust' && now.step!=='coat') tags[tag].seated=true
-      if(now.step==='boil' && g.since>9 && !tags[now.who[1]].path) g.step('serve')
+      if(now.step==='water') g.step('fire')
+      if(now.step==='boil' && g.since>7 && !tags[now.who[1]].path) g.step('serve')
       else if(now.step==='crust'){
         const {dol}=tags
         dol.seated=false

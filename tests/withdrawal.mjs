@@ -7,10 +7,10 @@ import recordings from '../src/voiceMap.json' with {type:'json'}
 
 const together={manSu:'home',deokJae:'home',namIl:'fighting',orders:'delivered',losses:0}
 const runs=[
-  // Takes his time, fires as little as he can, and quits after every scene.
+  // Takes his time, waits for the white stone, and quits after every scene.
   {seed:1,mode:'first',reload:true},
   // Skips every line. He has been to the noodle stall and knows his friends.
-  {seed:3,mode:'sprint',back:false,scuff:true,jobs:['bank','pine'],dress:'sunDal',spare:'bowls',bills:false,sign:false,
+  {seed:3,mode:'sprint',back:false,scuff:true,gun:'west',jobs:['bank','pine'],dress:'sunDal',spare:'bowls',bills:false,sign:false,
     raid:together,deeds:['takings','noOnion','grandmotherSafe']},
   // Runs, stands up in lantern light and shoots at whatever moves.
   {seed:2,mode:'careless',letter:false,raid:{...together,deokJae:'lost',namIl:'hurt'}},
@@ -53,7 +53,7 @@ for(const options of only?[runs[only]]:runs){
   assert.equal(said('left out the onion'),!!options.deeds,label)
   if(me.scuff) assert.ok(!said('I saw your sign'),label)
   for(const [tag,name] of Object.entries(names)) if(!options.raid || options.raid[tag]==='lost') assert.ok(!heard.some(l=>l.who===name),name+' '+label)
-  if(options.mode==='first') assert.ok(deeds.has('heldFire'),'a careful man gets through the pass without a shot')
+  if(options.mode==='first') assert.ok(deeds.has('heldFire'),'a careful man lies still until the white stone')
   console.log(options.mode,options.seed,(run.clock/60).toFixed(1)+' min',run.deaths,'deaths',g.shots,'shots')
 }
 // Whoever is quick has found her before the officer comes up the lane. One who

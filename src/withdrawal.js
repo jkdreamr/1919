@@ -67,6 +67,9 @@ export class Mountains extends Chapter {
     else this.enter('wade')
   }
   get difficultyScale(){return this.difficulty==='veteran'?1.25:this.difficulty==='story'?.7:1}
+  // How far off the riflemen on each side shoot. Frightened men shoot wide.
+  get drill(){return this.now.drill??1}
+  get scatter(){return this.now.scatter??1}
   get phase(){return phases[this.stage]}
   get lines(){return this.chapter.scenes}
   get objective(){return this.goal}
@@ -616,7 +619,7 @@ export class Mountains extends Chapter {
   }
   damage(a,amount,at,shooter){
     // The first aimed volley of a prepared ambush is not a snap shot.
-    if(shooter?.side>0 && shooter!==this.p && this.clock<this.volleyUntil && !shooter.volleyed){
+    if(shooter?.side>0 && shooter!==this.p && this.clock<this.volleyUntil && !shooter.volleyed && !a.spread){
       shooter.volleyed=true
       amount=110
     }
