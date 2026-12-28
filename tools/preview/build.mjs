@@ -3,6 +3,7 @@
 // The normal build wants the root of a domain and keeps every spoken line in a
 // file of its own. Here paths are relative and the lines lie in packs of two
 // megabytes, in the order of the story.
+import {createHash} from 'node:crypto'
 import {cpSync,mkdirSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -21,11 +22,15 @@ const files=readdirSync(join(root,'src')).filter(f=>f.endsWith('.js'))
 const rank=f=>{const i=early.findIndex(name=>f.startsWith(name));return i<0?early.length:i}
 const story=files.sort((a,b)=>rank(a)-rank(b)||(a<b?-1:1)).map(f=>readFileSync(join(root,'src',f),'utf8')).join('\n')
 const takes=[...new Map(Object.entries(map).map(([text,[id]])=>[id,story.indexOf(text.split('|').at(-1))])).entries()].sort((a,b)=>a[1]-b[1])
-const where={}
+const where={},names=[]
 let pack=[],size=0,n=0
 const flush=()=>{
   if(!pack.length) return
-  writeFileSync(join(stage,'voices','pack-'+String(n++).padStart(2,'0')+'.bin'),Buffer.concat(pack))
+  // Named after what is in it. A browser that kept an old pack under the same
+  // name would cut the wrong lines out of it.
+  const bytes=Buffer.concat(pack),name=createHash('sha256').update(bytes).digest('hex').slice(0,10)
+  writeFileSync(join(stage,'voices',name+'.bin'),bytes)
+  names.push(name);n++
   pack=[];size=0
 }
 for(const [id] of takes){
@@ -39,17 +44,18 @@ flush()
 const folders=assets.filter(f=>f.isDirectory()).map(f=>f.name).join('|'),loose=assets.filter(f=>!f.isDirectory()).map(f=>f.name.replace('.','\\.')).join('|')
 const absolute=new RegExp('(["\'])/((?:'+folders+')/|(?:'+loose+')\\b)','g')
 await build({root,base:'./',publicDir:stage,logLevel:'warn',build:{outDir:out,emptyOutDir:true,chunkSizeWarningLimit:1e5,
-  // The same names every time, so that an update only sends what changed. The
+  // Names that change only with the content, so that an update sends what
+  // changed and no browser mixes an old file with a new one. The
   // hundred slices of the Korean face travel inside the style sheet.
-  assetsInlineLimit:file=>file.endsWith('.woff2'),rollupOptions:{output:{entryFileNames:'assets/game.js',chunkFileNames:'assets/[name].js',assetFileNames:'assets/[name][extname]'}}},plugins:[{
+  assetsInlineLimit:file=>file.endsWith('.woff2'),rollupOptions:{output:{entryFileNames:'assets/game-[hash].js',chunkFileNames:'assets/[name]-[hash].js',assetFileNames:'assets/[name]-[hash][extname]'}}},plugins:[{
   name:'anywhere',enforce:'pre',
   resolveId:id=>id==='packed-voices'?'\0packed-voices':null,
-  load:id=>id==='\0packed-voices'?`const where=${JSON.stringify(where)},packs=new Map()
+  load:id=>id==='\0packed-voices'?`const where=${JSON.stringify(where)},names=${JSON.stringify(names)},packs=new Map()
 export async function take(id){
   const [n,from,length]=where[id]
   let pack=packs.get(n)
   packs.delete(n)
-  pack??=fetch('voices/pack-'+String(n).padStart(2,'0')+'.bin').then(r=>{if(!r.ok) throw Error(r.status);return r.arrayBuffer()})
+  pack??=fetch('voices/'+names[n]+'.bin').then(r=>{if(!r.ok) throw Error(r.status);return r.arrayBuffer()})
   packs.set(n,pack)
   if(packs.size>14) packs.delete(packs.keys().next().value)
   try{return (await pack).slice(from,from+length)}catch(e){packs.delete(n);throw e}
