@@ -1,5 +1,5 @@
 // Plays Ashes with the shared Pilot, no renderer.
-//   node tools/play/ashes.mjs [seed] [listen|rush] [v] [salt=0 lesson=0 socks=0 wrong=1 reply=1 kite=1 …]
+//   node tools/play/ashes.mjs [seed] [listen|rush] [v] [salt=0 lesson=0 socks=0 wrong=1 kite=1 …]
 import {fileURLToPath} from 'node:url'
 import {Mission} from '../../src/mission.js'
 import {build} from '../../src/world.js'
@@ -9,8 +9,8 @@ import {Pilot} from './headless.mjs'
 import {actRiver,usualRiver} from './river.mjs'
 
 // salt, lesson, socks, notice: do it or walk past. wrong: get the door and the knot
-// wrong first. reply: say "here" to the wrong voice. listen: hear people out.
-const usual={salt:1,lesson:1,socks:1,notice:1,wrong:0,reply:0,listen:1}
+// wrong first. dash: run for it. listen: hear people out.
+const usual={salt:1,lesson:1,socks:1,notice:1,wrong:0,listen:1}
 
 // Go where the marker is, do what the prompt says. A string, so the browser
 // can run the same hands: it is rebuilt there with only the game and brain.
@@ -31,9 +31,6 @@ export const act=choices=>`(g,b)=>{
   }
   if(!will.listen && g.queue.length && event!=='called' && Math.floor(g.clock*3)%2) plan.tap='KeyF'
   if(event==='called'){
-    if(a?.id==='here'){
-      if(will.reply && !facts.reply){press();return false}
-    }
     // Keep the house between him and whoever carries a lantern.
     plan.crouch=!ops.tension
     plan.run=!!ops.tension

@@ -14,7 +14,6 @@ import {basin,bed,board,notices,counter,desk,doorway,grave,knot,lesson,pouch,ste
 //   lesson      Eun-ji's class had its lesson
 //   socks       he is carrying Mi-ja's padded socks
 //   noticeTorn  the notice with his face on it is gone
-//   answered    he said "here" to the wrong voice once
 const say=name=>(ko,en)=>name+'|'+ko+'|'+en
 const J=say('Jun-seo'),W=say('Old man'),Mi=say('Shopkeeper')
 const Do=say('Dol-i'),Su=say('Sun-deok'),Ma=say('Mak-dong')
@@ -493,12 +492,13 @@ const east=[{x:4.4,d:7,wait:15,yaw:-.3},{x:6.6,d:4.6,wait:0},{x:6.6,d:-2.6,wait:
 const leave=(ops,id,round)=>Object.assign(ops.who(id),{round,leg:0,waypoint:null,waitFrom:null})
 const called={
   place:'Before sunrise',
-  from:[-1.9,-4.85,Math.PI,-.2],
+  // Along the wall he is hiding behind, to the corner they will come round.
+  from:[-1.9,-4.85,-1.2,-.03],
   hour:'dawn',
   skip(){},
   enter(ops){
     const {facts}=ops,busy=had(ops,'lesson')
-    Object.assign(facts,{alarm:0,reply:0,name:0,away:0})
+    Object.assign(facts,{alarm:0,name:0,away:0})
     const lantern={side:-1,calm:true,watch:false,unit:'search',pace:1.7,leg:0,lantern:true,yaw:Math.PI}
     ops.cast('inspector','official',.7,30,{side:0,yaw:Math.PI,pace:2})
     ops.cast('taesik','man',-.5,29.2,{side:0,yaw:Math.PI,name:'Tae-sik',seed:47,activity:'interpreter',pace:2})
@@ -507,7 +507,8 @@ const called={
     ops.cast('search1','enemy',-2.4,28,{...lantern,round:west})
     // One of them stays with the little girl who is writing on the fence.
     ops.cast('search2','enemy',2.6,28.6,{...lantern,round:busy?[{x:-1.9,d:17,wait:90,yaw:-1.57}]:east})
-    ops.cast('search3','enemy',south.x,south.d,{...lantern,yaw:0,round:[{...south,wait:200,yaw:0}]})
+    // He has the road behind him to mind, and hardly ever his back.
+    ops.cast('search3','enemy',south.x,south.d,{...lantern,round:[[Math.PI,9],[1.75,4],[Math.PI,8],[-1.75,4]].map(([yaw,wait])=>({...south,yaw,wait}))})
     if(busy) stand(ops,'sundeok',-2.75,18.3,point(-3.3,18.3),{seated:false})
   },
   resume(ops){ops.stealth=true},
@@ -519,13 +520,6 @@ const called={
     else ops.aim(null,'','Don’t answer when they call your name',facts.name?'Keep the house between you and the lanterns':'')
     // The inspector has eyes too.
     if(!ops.tension && p.d>2.4 && distance(p,boss)<13 && canSee(game,boss,p) && ops.elapsed('stared',dt)>.7) raise(ops,ops.who('search1'),'seen')
-    // It worked last time.
-    if(facts.name && !facts.reply && !facts.away && !ops.tension && ops.offer('here',point(p.x+Math.sin(p.yaw),p.d+Math.cos(p.yaw)),'Say you are here',{reach:3,front:-1})){
-      facts.reply=1
-      game.deeds.add('answered')
-      ops.talk([J('하이—','Here—')],true)
-      for(const id of ['search1','search2']) raise(ops,ops.who(id),'seen')
-    }
     if(!ops.tension) play(ops,'called',dt,[
       1.2,
       [I('一軒ずつ回れ。名前を呼べ。','House by house. Call the names.'),T('…カン・シュンズイ。','…Kan Shunzui.')],
@@ -577,15 +571,16 @@ const called={
 
 export const ashes={
   version:2,
-  sight:15,
+  sight:27,
   shout:26,
   shotRange:50,
   voices:{'Old man':'oldman',Shopkeeper:'shop','Dol-i':'dol','Sun-deok':'sundeok','Mak-dong':'makdong','Tae-sik':'taesik',
     Inspector:'inspector','Rice seller':'rice','Cloth seller':'cloth',Soldier:ops=>ops.enemies.find(a=>!a.calm)??ops.who('search1')},
-  // A lantern finds a man on his feet. Dusk and a low wall hide the rest.
+  // It is getting light. Whoever they can see, they see, and only a man on his
+  // belly in the ash is a little harder to make out.
   light(ops,p,a){
     if(a?.lantern && distance(a,p)<5.5) return 1
-    return p.crouch>.5?.18:.5
+    return p.crouch>.5?.45:.8
   },
   cast(ops,saved){
     const {game}=ops,seat=(id,x,d,seed,small)=>ops.cast(id,'child',x,d,{seed,small,seated:true,guided:true,still:{x,d,face:lesson,seated:true}})
