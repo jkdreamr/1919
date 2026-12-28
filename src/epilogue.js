@@ -2,6 +2,7 @@ import {bearing,distance,point} from './field.js'
 import {play} from './cues.js'
 import {letterSpot,onBoard,street} from './homecoming.js'
 import {eunji} from './lesson.js'
+import {festivities,guests} from './feast.js'
 
 // August 1945. He walks home along the street of the day before market day,
 // from the far end this time, with what his friends asked him to carry: a shop
@@ -89,6 +90,7 @@ const sits=new Set(['printer','mija','minmother','father'])
 const toSchool=[[.6,29.4],[8.8,29.2],[11.6,18.6],[19.6,18.2],[20.7,24.4]]
 function cast(ops){
   const add=(name,role,x,d,props)=>ops.cast(name,role,x,d,{fixed:true,watch:false,...props})
+  guests(add)
   add('girl','child',1.5,60.2,{seed:47,speed:4.1,still:{x:1.5,d:60.2,face:'player'}})
   add('okbun','woman',-3.95,48.6,{activity:'daughter',seed:52,still:{x:-3.95,d:48.6,face:'player'}})
   if(deed(ops,'printerFreed')) add('printer','man',.6,48.3,{elder:true,seed:93,still:{x:.6,d:48.3,yaw:north,seated:true}})
@@ -703,6 +705,7 @@ export const epilogue={
     }
     const girl=ops.who('girl')
     if(!girl.path) girl.still=distance(girl,point(...girlSeat))<1.5?{x:girlSeat[0],d:girlSeat[1],face:street.slate,seated:!facts.written}:{x:girl.x,d:girl.d,face:'player'}
+    festivities(ops,dt)
     field.flutter?.(clock)
     field.homework?.(deed(ops,'lesson'))
     field.fly?.(deed(ops,'kite')?ops.who('doli'):null,clock)

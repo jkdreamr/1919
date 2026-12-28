@@ -369,6 +369,61 @@ export const acts={
     s.grip=[.8,.6]
     s.props=[{kind:'megaphone',hand:'right',lean:1.42-.5*rest},{kind:'notebook',at:[.115,hip+.225,.325],turn:PI,tilt:.55}]
   }},
+  // 어깨춤. The arms float and the shoulders do the dancing. For everybody who
+  // makes or follows music, age is how long ago the last beat fell.
+  dance:{play(s,t,{hip,age=0,phase=0}){
+    const drop=cos(age/.3*PI)*.5+.5,sway=sin(t*2.62),high=.5+.5*sin(t*1.31),flick=.05*drop
+    s.crouch=.02+.055*drop
+    s.lean=.1*sway
+    s.twist=.2*sin(t*1.31)
+    s.nod=-.04+.05*drop
+    s.look=.25*sway
+    s.right=[-.52+.12*high,hip+.28+.34*high+flick,.16+.12*high]
+    s.left=[.52-.12*(1-high),hip+.28+.34*(1-high)+flick,.16+.12*(1-high)]
+    s.grip=[.2,.2]
+  }},
+  clap:{play(s,t,{hip,age=0}){
+    const open=smooth(age,0,.24)*(1-smooth(age,.34,.6))
+    s.crouch=.012+.02*(1-open)
+    s.lean=.035*sin(t*2.62)
+    s.nod=.02+.03*(1-open)
+    for(const [side,k] of [['right',-1],['left',1]]) s[side]=[k*(.035+.15*open),hip+.36+.02*open,.33]
+    s.grip=[.05,.05]
+  }},
+  // A drum on a strap round the neck, struck on his right.
+  drum:{sling:1,play(s,t,{hip,age=0}){
+    const up=smooth(age,.05,.3)*(1-smooth(age,.46,.6)),y=hip+.13
+    s.bow=.05-.03*up
+    s.lean=.05*sin(t*2.62)
+    s.crouch=.015+.03*(1-up)
+    s.nod=.1*(1-up)
+    s.look=.18*sin(t*.7)
+    s.right=[-.31-.13*up,y+.05+.26*up,.27]
+    s.left=[.24,y+.1,.27]
+    s.grip=[.9,.2]
+    s.props=[{kind:'buk',at:[.06,y,.31]},{kind:'mallet',hand:'right',lean:.1,roll:-1.5+1.1*up}]
+  }},
+  gong:{sling:1,play(s,t,{hip,age=0}){
+    const u=(age%.3)/.3,up=smooth(u,.1,.5)*(1-smooth(u,.7,1))
+    s.lean=.07*sin(t*2.62)
+    s.crouch=.015+.025*(1-up)
+    s.look=.2*sin(t*.9+1)
+    s.left=[.17,hip+.4+.02*sin(t*2.62),.32]
+    s.right=[-.13-.09*up,hip+.3+.05*up,.33]
+    s.grip=[.85,.6]
+    s.props=[{kind:'gong',hand:'left'},{kind:'mallet',small:true,hand:'right',lean:.05,roll:-1.25+.5*up}]
+  }},
+  // Round and round, for as long as it takes. turned is where the pole has got to.
+  turnspit:{still:1,sling:1,play(s,t,{turned=0}){
+    const hot=sometimes(t,9,2.2,.5)
+    s.bow=.2
+    s.nod=.12-.1*hot
+    s.look=.55*hot
+    s.crouch=.03
+    s.right=[-.15*cos(turned),.93+.15*sin(turned),.4]
+    s.left=[.26,1.02,.12]
+    s.grip=[.9,.5]
+  }},
   peel:{kneel:1,still:1,sling:1,play(s,t){
     const cut=turn(t,1.15),pull=smooth(cut,0,.6)*(1-smooth(cut,.7,1))
     s.bow=.24

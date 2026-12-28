@@ -3,6 +3,7 @@ import {doorway} from './ashesPlaces.js'
 import {point,random} from './field.js'
 import {syllable,write} from './hangul.js'
 import {flagCloth} from './cast.js'
+import {pit,spread} from './feast.js'
 
 // The home village in August 1945. The same street as the first morning, with
 // what twenty-six years and one week have changed. Metres, d runs north.
@@ -78,13 +79,26 @@ export function homecoming(field,art){
   timber(-.9,.88,48.3,.52,.12,.44,0x2f3032)
   pole(-.62,1.02,48.3,.06,.5,.06,0x2f3032,0,0,.7)
   field.block(basin.x,basin.d,.7,.7,.4,true,'wood')
+  field.props=[...field.props??[],...spread()]
+  field.block(pit.x,pit.d,1.9,.9,.5,true,'wood')
   if(!art) return field
+  art.fires.push({...pit,size:.62,smoke:.8})
   const {scene}=art
   const flags=[]
   for(const s of [-1,1]){
     pole(s*2.62,3.1,62.9,.05,2.3,.05,0xb99b6b,0,.25)
     const cloth=flagCloth(art.tex.flag,1.12)
     cloth.position.set(s*2.62+.5,3.7,-63.2)
+    scene.add(cloth)
+    flags.push(cloth)
+  }
+  // And one on every house round the first corner that had cloth to spare.
+  for(const [x,d,w] of [[-5.2,55.1,.86],[5.2,60.9,.98],[-5.2,64.6,.92],[5.2,55.4,.8]]){
+    const out=Math.sign(x)
+    pole(x-out*.12,2.35,d,.035,1.5,.035,0xb99b6b,0,0,out*.42)
+    const cloth=flagCloth(art.tex.flag,w)
+    cloth.position.set(x-out*.42,2.72,-d)
+    cloth.rotation.y=out>0?Math.PI:0
     scene.add(cloth)
     flags.push(cloth)
   }
