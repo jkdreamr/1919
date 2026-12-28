@@ -9,7 +9,7 @@ export const say={
   R:line('Bok-rye'),B:line('Gap-su'),W:line('Gap-su’s mother'),Y:line('Old Mrs Yun'),
   A:line('Schoolmaster'),P:line('Bong-gu'),Q:line('Geum-sun'),U:line('Bun-i'),
   C:line('Child'),H:line('Mother'),V:line('Survivor'),G:line('Grandmother'),
-  X:line('Soldier'),Z:line('Sergeant'),I:line('Commander')
+  X:line('Soldier'),Z:line('Sergeant'),I:line('Commander'),rifle:line('Rifleman')
 }
 export const voices={
   'Seong-ho':'mentor','Nam-il':'namil','Deok-jae':'deokjae','Man-su':'mansu','Ok-bun':'okbun','Tae-sik':'taesik',
