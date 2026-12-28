@@ -1235,7 +1235,7 @@ function hud(dt){
   const canDraw=armed && !gun && !p.grenades && game.index>=4 && game.fighting && !game.handsBusy && !game.swap &&
     game.ammo[game.kind]<=1 && game.ammo[backup]>0
   hudText('backup',canDraw?'Q  ·  '+(backup==='short'?'Pistol':'Rifle')+'  ·  '+game.ammo[backup]:'')
-  $('life').hidden=!armed&&!warning&&p.hp>=100
+  $('life').hidden=!armed&&(game.locked||!warning&&p.hp>=100)
   $('life').firstChild.style.width=p.hp+'%'
   $('drops').hidden=options.reduced
   $('injury').style.opacity=(100-p.hp)/130+Math.max(0,.85-game.sinceHit)
