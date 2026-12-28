@@ -1213,7 +1213,7 @@ function hud(dt){
   if(game.choosing) action='Send the courier\n[1]  Find Father        [2]  Tell Min-jae’s mother'
   $('action').classList.toggle('choice',!!game.choosing)
   // Out of the sights, and off the face of the man in front of him.
-  $('action').classList.toggle('low',!!manning || !!game.ops?.struggle || action.startsWith('F  ·  Strike'))
+  $('action').classList.toggle('low',!!manning || !!game.ops?.struggle || !!game.action?.pull || action.startsWith('F  ·  Strike'))
   const actionNode=$('action')
   if(actionNode.dataset.prompt!==action || actionNode.hands!==pad.active){
     actionNode.dataset.prompt=action

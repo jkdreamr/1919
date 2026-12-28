@@ -446,7 +446,7 @@ export const acts={
   // In the water with his arms over the edge of the ice. `low` is how far they
   // have pulled him: the further, the flatter he lies on it.
   afloat:{sling:1,play(s,t,{phase=0,low=0,size=1}){
-    const shake=.01*sin((t+phase)*37),ice=(1.02-.42*low)/size+.05,slip=.05*sometimes(t+phase,3.1,.9,.25)
+    const shake=.01*sin((t+phase)*37),ice=1.02-.42*low+.05/size,slip=.05*sometimes(t+phase,3.1,.9,.25)
     s.bow=.16+1.02*low
     s.nod=-.12-.5*low
     s.look=.12*sin(t*.7+phase)

@@ -580,7 +580,7 @@ const fallen={
   resume(ops){
     ops.trail=null
     ops.strain=0
-    if(ops.facts.hole===1) Object.assign(ops.who('dol'),hole,{lift:-1.02,path:null,afraid:true})
+    if(ops.facts.hole===1) Object.assign(ops.who('dol'),hole,{lift:sunk(ops.who('dol')),path:null,afraid:true})
   },
   update(ops,dt,input){
     const {facts,p,game}=ops,dol=ops.who('dol'),him=ops.who('namil'),old=ops.who('oldman')
@@ -588,7 +588,7 @@ const fallen={
       ops.aim(dol,'Dol-i','Stop him','')
       if(dol.path?.length) return false
       facts.hole=1
-      Object.assign(dol,hole,{lift:-1.02,afraid:true,still:{...hole,face:'player'}})
+      Object.assign(dol,hole,{lift:sunk(dol),afraid:true,still:{...hole,face:'player'}})
       facts.station=facts9(ops)
       game.emit('plunge',hole)
       game.emit('iceCrack',hole)
@@ -680,11 +680,13 @@ const fallen={
 }
 // Whoever has gone in hangs on to the edge nearest `to`, and comes a little
 // further over it with every pull.
+// Up to the chest in it, a boy as well as a grown man, and less with every pull.
+const sunk=(a,low=0)=>(.42*low-1.02)*(a.small?.51:a.role==='child'?.7:1)
 function hangs(a,mid,to,pulls,dt){
   const yaw=bearing(mid,to),low=Math.min(1,(pulls??0)/2),k=a.pose==='afloat'?1-Math.exp(-dt*4):1
   const x=a.x+(mid.x+.62*Math.sin(yaw)-a.x)*k,d=a.d+(mid.d+.62*Math.cos(yaw)-a.d)*k
   a.yaw+=Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw))*k
-  Object.assign(a,{x,d,lift:a.lift+(.42*low-1.02-a.lift)*k,ducking:low,pose:'afloat',path:null,still:{x,d,yaw}})
+  Object.assign(a,{x,d,lift:a.lift+(sunk(a,low)-a.lift)*k,ducking:low,pose:'afloat',path:null,still:{x,d,yaw}})
 }
 const surfaces=(a,dt)=>{if(a.lift<0) a.lift=Math.min(0,a.lift+dt*1.6)}
 function heave(ops){
@@ -903,7 +905,7 @@ const sounding={
 // stone there. The rope that held Dol-i is still round the player's waist.
 const brink=point(-1.2,54.4),posts={namil:[-.5,70],dol:[-2.2,71.6],oldman:[1.6,71.4]}
 const sinkIn=ops=>{
-  Object.assign(ops.who('mate'),{...wreck,lift:-1.02,path:null,walk:0,aim:0,afraid:true,wet:true,still:{...wreck,face:'lamp'}})
+  Object.assign(ops.who('mate'),{...wreck,lift:sunk(ops.who('mate')),path:null,walk:0,aim:0,afraid:true,wet:true,still:{...wreck,face:'lamp'}})
 }
 const kneels=ops=>Object.assign(ops.who('lamp'),{path:null,walk:0,aim:0,pose:'tend',still:{...brink,face:'mate'}})
 const homeward=ops=>{
