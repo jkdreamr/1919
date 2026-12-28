@@ -57,7 +57,7 @@ const gap=point(-3.3,17.2),home=point(-1.7,16.9)
 // Where Min-jae waits in front of Mi-ja's shop, and where Eun-ji asks for chalk.
 const minjae=point(.1,35.9),counter=[1.25,35.7]
 const minjaes=point(-22.5,46),doorstep=point(-20.1,46.4)
-const right=Math.PI/2,sheets=24
+const right=Math.PI/2,sheets=24,bowlful={kind:'bowl',rice:true}
 // Four lanterns between the print shop and home, and the dogs they listen to.
 const watch=[
   [[-23,61,0],[-34.5,58.5,2],[-33.5,52.5,1.5],[-23.5,54.5,-1.4]],
@@ -976,7 +976,7 @@ const beats={
       family(ops,{indoors:coming})
       if(coming) return
       if(facts.sat) sit(ops)
-      game.held=facts.sat && !facts.ate?'rice':null
+      game.held=facts.sat && !facts.ate?bowlful:null
     },
     update(ops,dt){
       const {facts,game,p}=ops,{father,mother,sister}=game.tags
@@ -986,7 +986,7 @@ const beats={
         if(!near(ops,place,2.4) || !father.seated || !ops.offer('sit',place,'Sit down',{reach:2.4,height:.3,front:-.4})) return false
         facts.sat=1
         sit(ops)
-        game.held='rice'
+        game.held=bowlful
         ops.once('ink',[
           S('웬 먹이야? 손에.','Where’s that ink from? On your hands.'),
           J('은지 글씨 봐 주다가요.','I was helping Eun-ji with her letters.'),
