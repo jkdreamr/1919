@@ -123,7 +123,7 @@ export function act(g,play,{way='wall',side='west'}={}){
 export function playRaid({way,side,help,back,seed=1,skill=.55,difficulty='resistance',part='whole',resume,carry,lives=8,until,watch,emit=()=>{}}={}){
   Math.random=random(seed*977)
   const field=build(4,null,true)
-  const run={deaths:0,kills:0,took:0,clock:0,saves:[],conjured:[],reloads:[]}
+  const run={deaths:0,kills:0,took:0,clock:0,saves:[],conjured:[],reloads:[],back:[]}
   let last=100
   const make=old=>{
     const args=old?[old.saved.stage??old.stage,old.checkpointTime,old.splits.slice(0,old.stage),old.saved]:[undefined,undefined,undefined,undefined]
@@ -151,10 +151,12 @@ export function playRaid({way,side,help,back,seed=1,skill=.55,difficulty='resist
     act(g,help?helping(play):play,{way,side})
     if(g.p.hp>0) continue
     run.deaths++
+    run.back.push(g.runTime-g.checkpointTime)
     run.conjured.push(...run.pilot.conjured)
-    const saved=structuredClone(g.saved)
+    const asked=g.saved,saved=structuredClone(asked)
     g=make(g)
-    run.reloads.push({saved,loaded:g.record()})
+    // After two deaths from one moment the raid goes back to the one before.
+    run.reloads.push({saved:g.saved===asked?saved:saved.before,loaded:g.record()})
   }
   run.conjured.push(...run.pilot.conjured)
   return run

@@ -339,6 +339,45 @@ Object.assign(scenes,{
   }}
 })
 
+// Standing about, walking off, and what a face makes of a line.
+const street=[['man',204],['woman',311],['man',417],['woman',632],['man',745],['father',1],['friend',2],['man',6120],['woman',7344]]
+Object.assign(scenes,{
+  idlers:{width:1280,height:720,async setup({game}){
+    const {add}=await company(game)
+    const {x,d}=at
+    street.forEach(([role,seed],i)=>add(role,(i-4)*.92,.4*(i%2),Math.PI+.5*Math.sin(i*7),{side:0,hp:100,fixed:true,seed}))
+    return {cameras:[-1.1,1.1,3].map(k=>[x+k,d-1.75,1.5,x+k,d+.3,1.06]),times:[12,26,41]}
+  }},
+  strollers:{width:1280,height:720,async setup({game}){
+    const {add,walk}=await company(game)
+    const {x,d}=at
+    const all=street.slice(0,6).map(([role,seed],i)=>add(role,-5.2+i*1.35,1.2+(i%2)*.9,Math.PI/2,{side:0,hp:100,seed}))
+    return {people:all,cameras:[[x,d-2.4,1.35,x,d+1.4,.86]],times:[1.5,1.7,1.9,2.1,2.3,2.5,2.7,2.9],
+      tick(dt){all.forEach((a,i)=>walk(a,[1.25,1.05,1.4,.9,1.15,.8][i],0,dt))
+        const c=all.reduce((n,a)=>n+a.x,0)/all.length;this.cameras[0].splice(0,6,c,d-3,1.35,c,d+1.4,.86)}}
+  }},
+  // Sets off, stops, is spoken to from behind and turns round.
+  turnabout:{width:960,height:540,async setup({game}){
+    const {add,walk}=await company(game)
+    const {x,d}=at,a=add('man',-1.6,1,Math.PI/2,{side:0,hp:100,seed:417}),b=add('woman',-1.2,2.1,Math.PI/2,{side:0,hp:100,seed:311})
+    return {people:[a,b],cameras:[[x-.3,d-2.5,1.4,x-.3,d+1.4,.88]],times:[.4,.55,.7,.85,1,1.2,1.4,1.7,2,2.15,2.3,2.45,2.6,2.8,3,3.3],
+      tick(dt,t){for(const [k,p] of [a,b].entries()){const on=t>.4+.1*k && t<1.6+.1*k;walk(p,on?1.25:0,0,dt);if(t>2.1) p.yaw=-Math.PI*.6}}}
+  }},
+  moods:{width:1280,height:720,async setup({game}){
+    const {add}=await company(game)
+    const {x,d}=at,lines=['Seong-ho||Put the kettle on.','Seong-ho||…Man-su is dead.','Officer||Halt! Who printed this?','Dong-wook||Hide! They’re coming!','Dong-wook||We made it. Thank you.','Mother||Did you eat?']
+    const cast=[['man',417],['woman',311],['mentor',5],['lee',6],['enemy',3],['mother',7]]
+    const all=cast.map(([role,seed],i)=>add(role,(i-2.5)*.72,.2,Math.PI,{side:0,hp:100,fixed:true,seed}))
+    return {cameras:[[x-.75,d-1.35,1.5,x-.75,d+.2,1.43],[x+.75,d-1.35,1.5,x+.75,d+.2,1.43]],times:lines.map((_,i)=>2+i*2.5),
+      tick(dt,t){
+        const line=lines[Math.min(lines.length-1,Math.floor(Math.max(0,t-.01)/2.5))]
+        game.queue=[line];game.playerTalking=false;game.speaker=null
+        // Everybody says it, for comparison.
+        for(const a of all) a.says=line
+      }}
+  }}
+})
+
 export async function stage(name,{game,view}){
   const {field,p}=game
   let best=Infinity

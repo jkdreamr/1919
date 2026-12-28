@@ -55,6 +55,9 @@ export class Raid extends Battle {
   // part: 'road' tells only the first stop, before the story goes back a year.
   // 'rest' picks it up again where he fell.
   constructor(field,emit,stage=0,elapsed=0,splits=[],world=splits.at(-1)?.world,part=world?.part){
+    // Dead twice from the same moment: it was a bad one, and he gets the one before.
+    if(world) world.tries=(world.tries??0)+1
+    if(world?.tries>2 && world.before) world=world.before
     super(field,raid.index,(name,a,b)=>{
       if(name==='enemy') this.rescue?.pass(a,b)
       if(name==='object') this.changed(a,b)
@@ -277,7 +280,8 @@ export class Raid extends Battle {
     if(this.alive.filter(a=>!a.held && !a.retreating && a.target===this.p && distance(a,this.p)<28).length>1) return
     this.marking=false
     this.checkpointTime=this.runTime
-    this.saved=this.record()
+    const {before,tries,...last}=this.saved
+    this.saved=Object.assign(this.record(),last.stage===this.stage && last.road?.beat===this.road.beat && {before:last})
     this.checkpoints++
   }
 

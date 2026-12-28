@@ -84,15 +84,23 @@ assert.ok(toll.ours>=8 && toll.theirs/toll.ours>1.5 && toll.theirs/toll.ours<8,'
 // The campaign stops after the road, goes back a year and returns to the
 // same crossroads with the same people.
 {
-  const road=playRaid({way:'yard',part:'road',seed:3})
+  const beats=[]
+  let manned=false
+  const road=playRaid({way:'yard',part:'road',seed:3,watch(g){
+    if(beats.at(-1)!==g.road.beat) beats.push(g.road.beat)
+    manned||=!!g.manning
+  }})
   assert.ok(road.game.done && road.game.stage===1)
+  assert.deepEqual(['rescue','breath','counter','turn','last','fell'].filter(beat=>!beats.includes(beat)),[],'It rises to the last stand')
+  assert.ok(manned,'The gun that pinned them down ends up in his hands')
+  assert.equal(road.game.p.tilt,0,'Nobody goes on lying on his side')
   const world=JSON.parse(JSON.stringify(road.game.record()))
   assert.equal(world.part,'rest')
   assert.equal(world.stage,1)
   const {gate}=road.game.things
   const lost=road.game.people.filter(a=>a.side>0 && !a.hp).length
   const heard=[]
-  let first=true
+  let first=true,from,went=0
   const rest=playRaid({way:'yard',side:'west',seed:3,part:'rest',resume:{stage:1,saved:world,splits:[{seconds:0}],checkpointTime:0,part:'rest'},watch(g){
     if(first){
       first=false
@@ -100,9 +108,24 @@ assert.ok(toll.ours>=8 && toll.theirs/toll.ours>1.5 && toll.theirs/toll.ours<8,'
       assert.equal(g.people.filter(a=>a.side>0 && !a.hp).length,lost)
     }
     if(g.queue[0] && heard.at(-1)!==g.queue[0]) heard.push(g.queue[0])
+    from??=point(g.lee.x,g.lee.d)
+    went=Math.max(went,Math.hypot(g.lee.x-from.x,g.lee.d-from.d))
   }})
   assert.ok(rest.game.done,'The second half stopped at stage '+rest.game.stage)
+  assert.ok(went>15,'Dong-wook comes along, '+went.toFixed(0)+' m')
   assert.match(heard.slice(0,4).join(' '),/Eun-ji/,'They pick up the question the first year was the answer to')
+}
+
+// Dying costs seconds. Dying twice at the same moment gives him an earlier one.
+{
+  const run=playRaid({way:'wall',side:'west',seed:2,skill:.1})
+  assert.ok(run.back.every(s=>s<60),'Back by '+run.back.map(s=>s.toFixed(0)).join(', ')+' s')
+  let game=run.game
+  const {saved}=game
+  if(saved.before){
+    for(let i=0;i<3;i++) game=new Raid(field(),()=>{},saved.stage,game.checkpointTime,game.splits.slice(0,saved.stage),saved,saved.part)
+    assert.equal(game.saved,saved.before)
+  }
 }
 
 // A checkpoint goes through JSON, as it does in the browser, and an old or a

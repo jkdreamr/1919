@@ -391,7 +391,7 @@ export class Road{
     if(this.rows<7 && this.t>(this.rows-1)*4 && game.standing('mass').length<13) this.mass()
     const near=game.unit('mass').some(a=>!a.retreating && distance(a,p)<8)
     this.dry??=spent(gun)?game.clock:undefined
-    if(this.dry && game.once('empty')) game.shout('empty')
+    if(this.dry && game.once('dry')) game.shout('dry')
     if(this.dry && game.clock-this.dry>1.5 || near && this.t>standsFor || this.t>38) this.fall()
   }
 
