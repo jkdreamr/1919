@@ -346,6 +346,8 @@ function advanceStride(state,a,dt){
 // People the player has to know again at twenty metres, whatever role a
 // chapter gives them.
 const castAs={taesik:{role:'clerk'},okbun:{activity:'printer'},gran:{activity:'gran'}}
+// March in Seoul, a stone prison, the river in midwinter, August.
+const chills={0:.4,1:.32,2:.5,3:.45,4:.55,5:.5,6:.75,7:.6,8:0,9:1,10:0,11:.5}
 // What fighting, and running from it, does to a face that has nothing to say.
 const strained={...calm,anger:.4,fear:.35,force:.3},scared={...calm,fear:.9}
 const recognise=({tags})=>{for(const name in castAs) if(tags?.[name]) tags[name].tag??=name}
@@ -917,13 +919,27 @@ export class View {
     }
     if(clock>=this.nextBreath && !this.options.still){
       this.nextBreath=clock+(p.sprint>.5?1.1:3.1)
-      for(const a of [p,...game.people]){
-        if(!a.hp || a.hidden || a.seated || a.down || distance(p,a)>10 || a.aim>.3) continue
-        const x=a.x+.44*Math.sin(a.yaw),d=a.d+.44*Math.cos(a.yaw)
-        const y=this.field.ground(a)+(a===p?p.y-.19:1.5)
-        this.puff({x,d,y},0xe3ebeb,.31,.89,.1,.28,{ambient:true,opacity:a===p?.12:.32})
-      }
+      const x=p.x+.44*Math.sin(p.yaw),d=p.d+.44*Math.cos(p.yaw)
+      if(p.hp && !p.down && !(p.aim>.3)) this.puff({x,d,y:this.field.ground(p)+p.y-.19},0xe3ebeb,.31,.89,.1,.28,{ambient:true,opacity:.2*this.chill(game)})
     }
+  }
+  // How much a breath shows, from the month, the snow and the hour.
+  chill(game){
+    const facts=game.ops?.facts,part=game.index
+    return Math.min(1,Math.max(chills[part]??.4,climate.snow)+(chills[part]?.3*this.art.night.value:0)+(facts?.dawn&&chills[part]?.2:0))
+  }
+  // Breath hangs at the mouth it came from, in the rhythm of that chest, and
+  // comes in scraps while its owner is talking.
+  breathe(a,state,obj,mouth,dt){
+    const {motion,head}=obj.userData,cold=this.cold
+    if(!motion || !head || !(cold>.05) || a.hidden || this.options.still) return
+    const turn=motion.breathing/(Math.PI*2)%1,talking=mouth>.25,out=talking || turn>.27 && turn<.47+.12*cold
+    state.breath=(state.breath??0)-dt
+    if(!out || state.breath>0) return
+    state.breath=talking?.21:.13
+    const e=head.matrixWorld.elements,strong=talking?1.1:.75+.5*motion.effort
+    this.puff({x:e[12]+e[8]*.13-e[4]*.012,d:-e[14]-e[10]*.13+e[6]*.012,y:e[13]+e[9]*.13+.035},0xe6edf0,.13+.07*cold,.75+.75*cold,.13,.09,
+      {ambient:true,opacity:.34*cold*strong,jet:{x:e[8],y:e[9]-.25,z:e[10]},speed:.5+.5*motion.effort+(talking?.2:0)})
   }
   fx(dt,p){
     this.burstLight.intensity*=this.options.still?0:Math.exp(-dt*9)
@@ -1322,6 +1338,7 @@ export class View {
   people(game,t,dt){
     const {p}=game
     recognise(game)
+    this.cold=this.chill(game)
     const beat=campBeat(game)
     this.clasp=null
     this.companion=null
@@ -1588,7 +1605,7 @@ export class View {
         accept,offeredHand:offer,touching:contact||arrest,unarmed:!!a.unarmed,
         farewell,
         serving:a===game.tags.mother && !game.ops?.facts.ate,flinch:clamp((a.stun||0)/.26,0,1),
-        tone})
+        tone,cold:this.cold})
       if(hauled){
         // Jun-seo's own left hand closes on the wrist that is really there.
         const palm=obj.userData.palm(-1,-.26,new T.Vector3())
@@ -1605,6 +1622,7 @@ export class View {
         obj.userData.receivingHand.localToWorld(offer.set(0,-.31,0))
         this.clasp=this.camera.worldToLocal(offer)
       }
+      if(a.hp && range<13) this.breathe(a,state,obj,talking?game.mouth:a.chatter||0,dt)
       if(a.hp && obj.userData.head && (a.side || fighting)){
         // Keep the last visible pose relative to the fighter so the next
         // simulation steps can move the hit volume with him.

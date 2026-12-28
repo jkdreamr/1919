@@ -3958,8 +3958,12 @@ const pastimes={
   hips:side=>[side*.182,-.005,.02,1.9,.45,1.1],
   // One arm hangs, and the other hand holds on to it above the wrist.
   wrist:(side,t)=>side>0?[-.03,.05+.003*sin(t),.225,.6,.8,1.1]:[-.09,-.01,.19,.5,.3,.5],
-  elbow:(side,t)=>side>0?[-.1,.19+.003*sin(t),.215,.8,.7,1.5]:null
+  elbow:(side,t)=>side>0?[-.1,.19+.003*sin(t),.215,.8,.7,1.5]:null,
+  // Winter: breath into both fists, and then some rubbing.
+  blow:(side,t)=>[side*.034,.475+.006*sin(t),.215,.75,.6,.5],
+  rub:(side,t,time)=>[side*.03,.2+side*.016*sin(time*13),.225+side*.03*sin(time*13),.8,.12,1.2]
 }
+const winter=['sleeves','blow','rub','sleeves','folded']
 // And now and then a hand goes somewhere by itself.
 const fidgets=[
   (s,u)=>[s*.09,.56+.02*sin(u*30),-.06,1.5,.35,0], // the back of the neck
@@ -4298,7 +4302,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       float lift=mix(reaction.y,reaction.x,inner)+bias*(.46+reaction.w);
       vec3 brow=vec3(jaw.w,smile.w,purse.w);
       move+=brow*12.*lift*.19;
-      move.x-=side*.0009*brow.y*127.*inner*max(0.,reaction.x-reaction.y);
+      move.x-=side*.0009*brow.y*127.*inner*(max(0.,reaction.x-reaction.y)+1.9*max(0.,reaction.y-reaction.x));
       transformed+=.001*move;
       // The base of the neck stays in the collar while the head turns.
       float root=1.-smoothstep(-.095,.004,position.y+.18*min(0.,position.z+.05));
@@ -4327,7 +4331,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       uniform bool crying;
       uniform vec2 tile;
       uniform float whiskers,parted;
-      uniform vec4 expression;
+      uniform vec4 expression,reaction;
       float grainAt(vec2 p){
         vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
         a+=dot(a,a.yzx+33.33);
@@ -4518,6 +4522,17 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         }
         float blush=exp(-dot(malar,malar));
         float vermilion=exp(-dot(lip,lip));
+        // Skin folds where the muscle under it pulls: two short lines over the
+        // nose when the brows meet, rows across the forehead when they rise.
+        if(headPoint.z>.03){
+          float knit=clamp(.16*(reaction.y-reaction.x)+.07*(reaction.x-reaction.y-4.),0.,1.);
+          float raised=clamp(.1*(reaction.x+reaction.y)-.25,0.,1.);
+          vec2 pleat=vec2(abs(mm.x)-4.6-.07*(mm.y-150.),mm.y-152.)/vec2(1.3,8.);
+          float row=.5+.5*cos((mm.y-.006*mm.x*mm.x+1.4*sin(mm.x*.13))*.74);
+          vec2 forehead=vec2(mm.x/34.,(mm.y-180.)/15.);
+          float folds=.42*knit*exp(-dot(pleat,pleat))+.24*raised*row*row*row*exp(-dot(forehead,forehead));
+          diffuseColor.rgb*=1.-folds*vec3(.8,1.,1.06)*bare;
+        }
         // Comb short hairs out from the philtrum. Taper both the coverage
         // and the stroke contrast before the hairs reach subpixel size.
         if(whiskers>0. && mm.y<89. && mm.y>58. && headPoint.z>.05){
@@ -4692,7 +4707,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       float bias=side*articulation.w;
       float lift=mix(reaction.y,reaction.x,inner)+bias*(.46+reaction.w);
       transformed.y+=.001*(brow*lift+3.5*cheek);
-      transformed.x-=.00055*side*brow*inner*max(0.,reaction.x-reaction.y);
+      transformed.x-=.00055*side*brow*inner*(max(0.,reaction.x-reaction.y)+1.9*max(0.,reaction.y-reaction.x));
       transformed.z+=.0025*cheek;
       transformed.x+=.001*speech*articulation.w*hinge;
       bool lining=uv.x>1.25 && uv.x<1.4;
@@ -5149,7 +5164,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   const rotation = new THREE.Quaternion()
   const sightLine=armed?new THREE.Euler(0,0,0,'YXZ'):null
   const stage={},floor=new THREE.Matrix4(),toChest=new THREE.Matrix4()
-  const motion=bodyMotion(phase)
+  const motion=root.userData.motion=bodyMotion(phase)
   let mount=0
   let helping=0,supported=0,limp=0
   let falling, wounded=false
@@ -5194,7 +5209,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     holdingPaper=true,copyDepth=.51,
     carryingFlag=false,knock=0,accept=0,offeredHand,touching=null,farewell,call=0,waiting=false,resting=false,alert=false,alive=true,
     escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide,between=false,propped=0,act=null,unarmed=false,
-    tone=calm
+    tone=calm,cold=0
   } = {}) => {
     // His rifle is leaning against something, and he has both hands to himself.
     const armed=style.armed && !unarmed
@@ -5395,8 +5410,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const atEase=busy?0:smooth(free*(1-wave)*(1-duck)*(1-call)*(1-pain)*(1-vigilance),.55,.95)
     if(habits.length && (time>=habitUntil || habitUntil-time>40)){
       const roll=Math.abs(sin(Math.floor(time*3)*12.9+phase*78.2))*43.7%1
-      habit=roll<.3?'':habits[Math.floor((roll-.3)/.7*habits.length)]
-      habitUntil=time+(habit?13:6)+17*(roll*7.3%1)
+      const choice=cold>.65 && !activity?winter:habits
+      habit=roll<(cold>.65?.12:.3)?'':choice[Math.floor((roll-.12)/.88*choice.length)]
+      habitUntil=time+(habit==='blow'||habit==='rub'?4:habit?13:6)+(habit==='blow'||habit==='rub'?3:17)*(roll*7.3%1)
     }
     // Let go of one before taking up the next.
     if(repose<.03) taken=habit
@@ -5506,7 +5522,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const roll=.031*counterSwing-.27*transfer-.24*lateral
       +soreSide*(.054*guard+.092*wince)-partnerSide*(.071*carry+.091*supportedWalk*Number(!between))
     torso.rotation.set(
-      (slump+manner.back*(1-raise)*(1-sprint)+.09*sorrow-.03*joy+.045*force*(1-raise))*live+lean+.019*loading*stride+(.011+effort*.026)*breath+grief*.23+tremor+bendAtWaist+.075*emphasis-.34*flinch*(1-1.7*lowHit),
+      (slump+(manner.back+.03*cold)*(1-raise)*(1-sprint)+.09*sorrow-.03*joy+.045*force*(1-raise))*live+lean+.019*loading*stride+(.011+effort*.026)*breath+grief*.23+tremor+bendAtWaist+.075*emphasis-.34*flinch*(1-1.7*lowHit),
       twist+emphasis*.11+.13*recoil*sin(phase)+.19*work*workSide, roll+.012*breath+shift+.09*fall*sin(phase)+.17*flinch+.067*pain*live
     )
     if(farewell){
@@ -5698,9 +5714,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const settle=listen*live*(smooth(response,.14,.32)-.8*smooth(response,.36,.74))
     const gather=settle*(1-fear)*(1-strain)
     const lift=1.8*speechStress+2.5*notice+.8*listen+2.8*signal+1.7*startle
-    const inner=Math.min(9,lift+8.4*ache+7.4*Math.max(fear,.7*dread)-7.5*anger-1.6*force+2.4*ask-4*strain-3.6*watch+3.6*smile-3.8*cheekWeld
+    const inner=Math.min(9,lift+8.4*ache+7.4*Math.max(fear,.7*dread)-13*anger-1.6*force+2.4*ask-4*strain-3.6*watch+3.6*smile-3.8*cheekWeld
       +settle*(2*ache+1.4*fear-.84))
-    const outer=lift-3.2*ache+1.5*fear+2.6*ask-1.3*anger-1.4*strain-.9*watch+.36*smile-settle*(.7+1.5*ache)-.64*cheekWeld
+    const outer=lift-3.2*ache+1.5*fear+2.6*ask+1.2*anger-1.4*strain-.9*watch+.36*smile-settle*(.7+1.5*ache)-.64*cheekWeld
     const cheek=1.3*smile+.56*ache+.38*strain+.48*speechStress+gather*(.26+.31*smile)
     const natural=eyelids(time)
     const eyesClosing=farewell ? blend(.16,1,resigned) : role==='lee' && down<1 ? fall*.4 : fall
@@ -5710,7 +5726,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const lidLift=(gazeY*46+1.36*cheek+.51*gather)*(1-blink)
     reaction.set(inner+3.4*concern,outer-1.9*concern,lidLift,cheek)
     // Breath changes cheek tension without moving the closed lip line.
-    const feeling=Math.max(mood,.75*joy*(1-sorrow))-.16*grief-.29*pain-.22*concern-.42*sorrow-.45*anger-.35*dread*(1-fear)
+    const feeling=Math.max(mood,.75*joy*(1-sorrow))-.16*grief-.29*pain-.22*concern-.42*sorrow-.26*anger-.35*dread*(1-fear)
     // Keep the sighting eye open, narrowing the other as the rifle seats.
     const sideDelay=(bias*(.12*natural+.04*gather-.024*notice)+.19*cheekWeld)*(1-blink)
     articulation.set(sideDelay,spread,jawTravel,role==='lee'?blend(bias,1,Math.max(0,mood)):bias)
@@ -5931,10 +5947,10 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         lower.rotation.x-=(.83+.41*workCycle)*work
         lower.rotation.z-=.3*workCycle*work
       }
-      upper.position.y=.442+side*(.006*bias-.009*contrapposto)
+      upper.position.y=.442+side*(.006*bias-.009*contrapposto)+.013*cold*(1-raise)
       let held=0
       if(taken && repose>.01){
-        const [x,y,z,flare,fingers,roll]=pastimes[taken](side,motion.breathing)??[]
+        const [x,y,z,flare,fingers,roll]=pastimes[taken](side,motion.breathing,time)??[]
         if(flare){
           target.set(x+.012*contrapposto,y,z)
           reach(upper,lower,target,side,repose,direction,bend,rotation,flare)
