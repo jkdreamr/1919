@@ -5,7 +5,7 @@ import {look,settle} from './sentries.js'
 import {arrive} from './arrivals.js'
 import {play} from './cues.js'
 import {toss} from './chase.js'
-import {tapping,warn} from './detention.js'
+import {blaze,tapping,warn} from './detention.js'
 import {bear,bornBy,letGo,loadOf,take} from './shoulder.js'
 
 // The night of the fire. Most of the guards are upstairs with buckets. Two
@@ -694,6 +694,7 @@ export const escape={
   },
   always(ops,dt){
     const {facts,game}=ops
+    blaze(ops,dt)
     for(const a of ops.people) if(a.role==='enemy' && !a.hp && a.key==='guard') a.noted=true
     // Nobody calls the guard off because the last man who saw him is dead. A
     // shot fired at somebody rings on through the whole building.

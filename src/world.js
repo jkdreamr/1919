@@ -723,6 +723,12 @@ export function build(index, art, barricades=false) {
   }
   if(prison){
     field.overheadShot=corridorShot
+    // Where the ceiling comes down on the night of the fire, and what catches
+    // after that. `late` is how far the fire is by then. See blaze().
+    place(field,{id:'rubble',kind:'barricade',x:0,d:-1.75,w:4.8,l:1.5,h:1.1,state:'down',staged:true})
+    art?.fires.push(...[{x:.1,d:-1.9,size:1.5,far:44},{x:-1.45,d:-2.2,size:1.1,dim:true},{x:1.6,d:-2.25,size:1.2,dim:true},{x:.7,d:-1.5,y:1.9,size:.75,dim:true,late:.1},
+      {x:-2.35,d:2.5,size:.95,dim:true,late:.35},{x:2.35,d:2.6,y:1.2,size:.8,dim:true,late:.5},{x:-2.35,d:7.5,size:.8,dim:true,late:.7},{x:2.05,d:27.4,size:.42,dim:true,early:true}]
+      .map(fire=>({stage:'block',grow:0,...fire})))
     art?.shape('cellWall',0,3.38,16.5,13,.38,39,0x645b51)
     field.block(0,-2.96,13,.24)
     art?.shape('cellWall',0,1.65,-2.96,13,3.4,.24,0x988e80)

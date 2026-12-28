@@ -28,7 +28,7 @@ const carry={
 }
 const kindOf={
   enemy:'gun',ally:'gun',gun:'gun',blast:'blast',gunFeed:'thing',gunReady:'thing',gunHot:'thing',knocked:'thing',butt:'body',stab:'body',throw:'body',swing:'body',
-  fall:'body',hit:'gun',resolve:'gun',lift:'body',lower:'body',settled:'body',grasp:'body',
+  fall:'body',cough:'call',coughLast:'call',collapse:'blast',hit:'gun',resolve:'gun',lift:'body',lower:'body',settled:'body',grasp:'body',
   whistle:'whistle',signal:'whistle',runnerWhistle:'whistle',bell:'bell',
   gallop:'hoof',hoof:'hoof',snort:'hoof',
   bowl:'body',cloth:'body',straw:'impact',ignite:'body',pottery:'thing',
@@ -72,7 +72,7 @@ export function underfoot(game,{x,d}){
 // Fires that belong to a place. In the camp everybody is leaving, two more
 // have been lit and nobody sits beside them.
 const camp=[{x:-2,d:3},{x:-2,d:38},{x:-2,d:71}],empty=[camp[0],{x:4.6,d:9.8},{x:-4.5,d:8.1}]
-const hearths=({index,ops})=>index===7?ops?.facts.done?.includes('fire0')?empty:camp:index===4?camp:[]
+const hearths=({index,ops})=>index===7?ops?.facts.done?.includes('fire0')?empty:camp:index===4?camp:index===2&&ops?.facts.blaze?[{x:0,d:-1.7,big:ops.facts.blaze}]:[]
 
 // Which sound a change of state makes. Unlisted things answer for what they
 // are made of, so a new kind is never silent.
@@ -331,7 +331,7 @@ export class Hearing {
     const heard=this.waiting(game)
     for(const at of hearths(game)){
       const {pan,metres}=place(p,at)
-      const loud=level('near',metres*.4)
+      const loud=at.big?(.5+at.big)*level('call',metres):level('near',metres*.4)
       if(loud>.05) sound.loop('fire',at,pan,.55*loud)
     }
     const {facts}=game.ops??{}
