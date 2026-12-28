@@ -803,12 +803,12 @@ const suds=[
       J('열쇠가 어디 있는지 알아. 같이 나가자.','I know where the keys are. We’re getting out together.'),
     M('난 못 걸어. 다리가 안 움직여.','I can’t walk. My legs won’t move.'),
     J('내가 업고 갈게.','I’ll carry you.')]],
-  [2,()=>[M('어머니한텐 장에 간다고 했어.','I told Mother I was going to market.'),
+  [.9,()=>[M('어머니한텐 장에 간다고 했어.','I told Mother I was going to market.'),
     M('소금 한 되 사는 데 열흘 걸리는 놈이 어딨냐.','Who takes ten days to buy a measure of salt?'),
     J('바다까지 갔다고 해.','Tell her you went to the sea for it.'),
     M('…그럼 한 되 갖곤 안 되겠네. 두 되.','…Then one isn’t enough. I’d better bring two.')]],
-  [2.6,()=>[M('준서야. 나 너무 무서워.','Jun-seo. I’m so scared.')]],
-  [3,()=>[M('누가 물으면 내가 시켰다고 해.','If they ask, say I made you march.'),
+  [1.6,()=>[M('준서야. 나 너무 무서워.','Jun-seo. I’m so scared.')]],
+  [1.4,()=>[M('누가 물으면 내가 시켰다고 해.','If they ask, say I made you march.'),
     J('내가 간 거야. 내가.','I wanted to go. Me.')]]
 ]
 const bowls={
@@ -855,7 +855,7 @@ const bowls={
     ops.hush=false
     ops.aim(friend,'Min-jae','Stay with Min-jae','')
     return play(ops,'smoke',dt,[
-      2.2,
+      1.2,
       [M('…무슨 냄새 안 나?','…Do you smell something?'),
         J('연기야. 등잔이 넘어졌나 봐.','Smoke. A lamp must have gone over.')],
       ()=>{

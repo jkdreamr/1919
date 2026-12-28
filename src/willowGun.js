@@ -29,6 +29,7 @@ const crew=ops=>ops.section('gunners',arrive(ops.game,[point(4.2,85),point(4.6,8
 export function bringGun(ops,column){
   const {facts,game}=ops
   facts.gun=1
+  game.field.roadTries=0
   facts.crews=1
   facts.upFor=0
   emplace(game,{id:'road',...nest,yaw:0,arc:firing,side:-1,crew:crew(ops),strips:12})
@@ -47,10 +48,14 @@ export function bringGun(ops,column){
 function keep(facts,gun){
   facts.gunLeft=gun.state==='up'?{broken:gun.broken,strips:gun.strips,rounds:gun.rounds}:null
 }
+// Whoever has been killed here before meets fewer of them each time, down to
+// a little over half. The field outlives the retry, the save doesn't.
+const fewer=(ops,n)=>Math.round(n*Math.max(.55,1-.15*(ops.game.field.roadTries??0)))
 // After a retry it stands where it stood, with whoever was left to serve it.
 export function resumeGun(ops){
   const {facts,game}=ops,left=facts.gunLeft
   if(!facts.gun) return
+  game.field.roadTries=(game.field.roadTries??-1)+1
   if(facts.gun>1) return void (left && emplace(game,{id:'road',...nest,yaw:Math.PI,arc:ours,side:-1,ready:true,out:true,...left}))
   emplace(game,{id:'road',...nest,yaw:0,arc:firing,side:-1,crew:ops.every('gunners').filter(a=>a.hp>0 && !a.retreating),strips:12})
 }
@@ -120,16 +125,17 @@ export function roadGun(ops,dt,column){
   const room=['last','more'].reduce((n,unit)=>n+ops.standing(unit).length,0)<7
   if(t>2.6 && !sent.last){
     sent.last=1
-    column(ops,'last',7,[-.6,56],[[-.8,76],[-.6,97]])
+    column(ops,'last',fewer(ops,7),[-.6,56],[[-.8,76],[-.6,97]])
   }
   if(!sent.more && t>8 && (spent('last') || room && t>18)){
     sent.more=1
-    column(ops,'more',7,[-7,60],[[-6.6,74],[-.8,97]])
+    column(ops,'more',fewer(ops,7),[-7,60],[[-6.6,74],[-.8,97]])
     ops.talk([S('담 뒤로도 온다! 옆을 봐라!','Behind the walls too! Watch the sides!')],true) // voice: shout
   }
   if(!sent.end && t>18 && (spent('more') || room && t>36)){
+    ops.save()
     sent.end=1
-    column(ops,'end',8,[.4,54],[[.2,76],[-.4,97]],true)
+    column(ops,'end',fewer(ops,8),[.4,54],[[.2,76],[-.4,97]],true)
   }
   const usable=ready && !game.manning && (gun.rounds>0 || gun.strips>0) && distance(gun,p)<30 && t<16
   ops.aim(usable?gun:null,'Machine gun',usable?'Turn the gun on the road':'Hold the road','')
