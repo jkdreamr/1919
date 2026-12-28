@@ -40,7 +40,7 @@ export function blowTick(game){
       const caught=!!a.rush
       a.rush=a.lob=null
       const yaw=bearing(p,a)
-      game.field.move(a,.55*Math.sin(yaw),.55*Math.cos(yaw))
+      shove(game,a,.55*Math.sin(yaw),.55*Math.cos(yaw))
       game.damage(a,game.kind==='long'?55:40,{x:a.x,d:a.d,y:1.3,blunt:true},p)
       a.stun=Math.max(a.stun,caught?1.5:1)
       a.cooldown=Math.max(a.cooldown,1.6)
@@ -49,6 +49,23 @@ export function blowTick(game){
     }
   }
   if(age>=swingTime) game.blow=null
+}
+
+// Nobody is somewhere else from one frame to the next, however hard he is hit.
+export function shove(game,a,x,d,time=.24){
+  (game.shoves??=[]).push({a,x,d,time,age:0})
+}
+export function shovesTick(game,dt){
+  const {shoves}=game
+  if(!shoves?.length) return
+  const gone=k=>1-(1-k)*(1-k)
+  for(let i=shoves.length-1;i>=0;i--){
+    const s=shoves[i],before=gone(s.age/s.time)
+    s.age=Math.min(s.time,s.age+dt)
+    const part=gone(s.age/s.time)-before
+    if(!s.a.hidden) game.field.move(s.a,s.x*part,s.d*part)
+    if(s.age>=s.time) shoves.splice(i,1)
+  }
 }
 
 const temper={story:{again:16,from:7,bold:.55,run:4.3,draw:.55},resistance:{again:9,from:9,bold:.35,run:4.75,draw:.44},veteran:{again:6,from:10,bold:.2,run:5.2,draw:.36}}
@@ -120,11 +137,11 @@ export function rushing(game,a,dt){
   if(!rush.done){
     rush.done=true
     const lunge=Math.min(.55,Math.max(0,range-.9))
-    field.move(a,lunge*Math.sin(rush.yaw),lunge*Math.cos(rush.yaw))
-    const met=distance(a,p)<1.55 && Math.abs(wrap(bearing(a,p)-rush.yaw))<.42
+    shove(game,a,lunge*Math.sin(rush.yaw),lunge*Math.cos(rush.yaw),.12)
+    const met=range-lunge<1.55 && Math.abs(wrap(bearing(a,p)-rush.yaw))<.42
     game.emit(met?'stab':'swing',a)
     if(met){
-      field.move(p,.3*Math.sin(rush.yaw),.3*Math.cos(rush.yaw))
+      shove(game,p,.3*Math.sin(rush.yaw),.3*Math.cos(rush.yaw))
       game.damage(p,game.difficulty==='veteran'?50:42,a,a)
       game.shoved={at:clock,yaw:rush.yaw,amount:.5}
     }

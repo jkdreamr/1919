@@ -91,6 +91,19 @@ Math.random=random(19)
   run(game,5)
   assert.ok(game.field.visible(game.p,a) && !ringing(game))
 }
+{ // He is thrown, not put somewhere else.
+  const game=world(),a=game.add('enemy',0,20,-1)
+  Object.assign(a,{x:.4,d:21})
+  explode(game,{x:0,d:20})
+  let at={x:a.x,d:a.d},most=0,whole=0
+  run(game,.6,{},()=>{
+    const step=distance(a,at)
+    most=Math.max(most,step)
+    whole+=step
+    at={x:a.x,d:a.d}
+  })
+  assert.ok(whole>.5 && most<.2,`${whole.toFixed(2)} m, at most ${most.toFixed(2)} in one frame`)
+}
 { // It strikes the scenery through the same rules as a bullet.
   const game=world()
   const fence=place(game.field,{id:'f',kind:'fence',x:0,d:6,w:4,l:.2}),cart=place(game.field,{id:'c',kind:'cart',x:12,d:6,w:2,l:1.4})
@@ -236,7 +249,10 @@ const gunWorld=(walls=[],more={})=>{
   run(game,1,{},pose)
   gun.strips=1
   gun.rounds=8
-  run(game,2,{fire:true},pose)
+  // The gun jolts the picture of somebody who has never fired anything else.
+  let jolt=0
+  run(game,2,{fire:true},()=>{pose();assert.ok(Number.isFinite(game.kick));jolt=Math.max(jolt,Math.abs(game.kick))})
+  assert.ok(jolt>0)
   assert.ok(!target.hp || target.downed,'his own gun now')
   run(game,3,{fire:true})
   assert.ok(gun.rounds<30 && gun.strips===0,'a strip goes in by itself')
@@ -358,5 +374,25 @@ const gunWorld=(walls=[],more={})=>{
   const hits=list=>list.filter(r=>r.hurt).length
   assert.ok(hits(runs.none)>=5,'standing there hurts: '+hits(runs.none))
   assert.ok(hits(runs.step)<=2 && hits(runs.strike)<=1,'step '+hits(runs.step)+' strike '+hits(runs.strike))
+}
+{ // Taken from any side and left at any moment, it always lets him go again.
+  for(const yaw of [0,.8,-2]) for(let side=0;side<8;side++) for(const stay of [.05,.15,.3,.5,1.2]){
+    const game=world(),{p}=game,angle=yaw+side*Math.PI/4
+    const gun=emplace(game,{x:0,d:20,yaw,arc:.7,side:1,ready:true})
+    Object.assign(p,{x:1.05*Math.sin(angle),d:20+1.05*Math.cos(angle),yaw:angle+Math.PI})
+    run(game,.05)
+    assert.ok(game.manGun(),'from side '+side)
+    let at={x:p.x,d:p.d},most=0
+    const watch=()=>{most=Math.max(most,distance(p,at));at={x:p.x,d:p.d}}
+    run(game,stay,{},watch)
+    game.manning=null
+    run(game,.4,{},watch)
+    assert.ok(game.field.open(p.x,p.d),`yaw ${yaw}, side ${side}, after ${stay} s he is stuck in the gun`)
+    assert.ok(most<.2,'no jump either: '+most.toFixed(2))
+    const left={x:p.x,d:p.d}
+    p.yaw=bearing(gun,p)
+    run(game,1,{forward:1})
+    assert.ok(distance(p,left)>.8,`yaw ${yaw}, side ${side}, after ${stay} s he can't walk away`)
+  }
 }
 console.log('Grenades fall where they are thrown, cover counts, a machine gun can be timed and taken, and nobody is stabbed without warning')
