@@ -4,7 +4,7 @@ import {bandage,closeUp,dress,falls,goDown,hitAgain,lie,limp,losingHeart,stagger
 import {findCover} from './cover.js'
 import {takeFright} from './bystanders.js'
 import {rouse,underFire} from './contacts.js'
-import {maneuver,recruit,yieldLane} from './fighters.js'
+import {lowers,maneuver,recruit,yieldLane} from './fighters.js'
 import {manners} from './manners.js'
 import {fireRifle} from './npcFire.js'
 import {strike} from './objects.js'
@@ -702,7 +702,9 @@ export class Battle {
   ai(a,dt) {
     if(a.stun>0 || a.hidden) return
     if(a.side<0 && a.mind?.skill && this.index>=4 && !a.retreating && !a.yielded && (considerLob(this,a) || considerRush(this,a))) return
-    if(!maneuver(this,a,dt) || a.cooldown>0) return
+    const ready=maneuver(this,a,dt)
+    if(lowers(this,a)) return void (a.aim=Math.min(a.aim,.12))
+    if(!ready || a.cooldown>0) return
     // Keep mission light and pursuit modifiers as sight calibration.
     let calibration=1
     if(a.target===this.p){
