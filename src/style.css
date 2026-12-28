@@ -505,6 +505,8 @@ kbd{
   top:4vh;right:var(--gutter);
   max-width:42vw;text-align:right;
 }
+#race{transition:opacity .5s}
+#race.read{opacity:0;transition-duration:1.2s}
 #race.timed{
   padding:.52em .9em .66em;
   background:var(--backing);
@@ -564,6 +566,7 @@ main.map{padding:3vh 3vw;justify-content:center;background:#0e0f0eeb}
 }
 @media(max-height:560px){
   #hud{padding-top:51vh}
+  #action.low{top:4vh}
 }
 @media(max-width:740px){
   #objective{padding:.5em .8em;font-size:14px;background:none}
