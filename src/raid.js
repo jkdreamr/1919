@@ -346,7 +346,7 @@ export class Raid extends Battle {
       if(a.pose==='bind') a.pose=null
       return false
     }
-    Object.assign(a,{pose:'bind',impact:null,target:null,duck:(a.duck||0)*Math.exp(-dt*8),tying:(a.tying||0)+dt})
+    Object.assign(a,{pose:'bind',bandaged:false,impact:null,target:null,duck:(a.duck||0)*Math.exp(-dt*8),tying:(a.tying||0)+dt})
     if(a.tying>tyingTime) Object.assign(a,{pose:null,tying:0,bandaged:true})
     return true
   }
