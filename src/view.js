@@ -5,7 +5,7 @@ import {Art,textureSet} from './art.js'
 import './shading.js'
 import {Sunlight} from './sunlight.js'
 import {lighting} from './lighting.js'
-import {actorLight,grounding,skyRim} from './grounding.js'
+import {actorLight,fray,grounding,skyRim} from './grounding.js'
 import {districtKey} from './districts.js'
 import {canSee} from './attention.js'
 import {calm,feelingOf,feelings,heard} from './feeling.js'
@@ -2290,6 +2290,7 @@ export class View {
     this.widen(p,dt,facts?.hour)
     this.art.animate(t,p,dt,game.clock,evening,facts?.night??Number(facts?.hour==='night'),facts?.dawn??Number(facts?.hour==='dawn'))
     skyRim.value=this.art.night.value*(1-this.art.dawn.value)
+    fray.value+=(Number(!!game.fighting)-fray.value)*(1-Math.exp(-dt*1.6))
     // Cloth dries more slowly than the road. Use game time so a pause or
     // browser stall does not change the appearance on the first frame back.
     const rain=this.art.wetness.value
