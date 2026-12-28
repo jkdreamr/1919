@@ -303,7 +303,7 @@ function whispers(ops,dt,input){
   // He turns round every few seconds, the way a man does who isn't allowed to be here.
   const back=4.6+1.3*(w.turns??0)%2.6
   w.t+=dt
-  if(w.t>back+2.6) w.t=0,w.turns=(w.turns??0)+1
+  if(w.t>back+(w.turns?2.6:3.5)) w.t=0,w.turns=(w.turns??0)+1
   const looking=w.t>back
   const yaw=looking?bearing(man,p):1.2
   man.yaw+=clamp(Math.atan2(Math.sin(yaw-man.yaw),Math.cos(yaw-man.yaw)),-dt*2.6,dt*2.6)

@@ -239,6 +239,13 @@ export function marketTown(art){
     if(Math.abs(x)<3.4) continue
     art.blade(x,d,.42+.4*rng(),true)
   }
+  // Barley again behind the houses, and somebody’s beans up on poles.
+  for(let i=0;i<4200;i++) art.blade(-26+rng()*7.2,29+rng()*36,.46+.42*rng(),true)
+  for(let i=0;i<1500;i++) art.blade(-16+rng()*13,62.5+rng()*5,.4+.35*rng(),true)
+  for(const [x,d] of [[-18,37.5],[-17.4,42],[-18.2,53],[-9.6,62.2]]){
+    for(let i=0;i<3;i++) pole(x+.42*Math.sin(i*2.09),.95,d+.42*Math.cos(i*2.09),.05,2,.05,0x6b4e33,.2*Math.cos(i*2.09),0,-.2*Math.sin(i*2.09))
+    for(let i=0;i<9;i++) art.shape('stalk',x+.34*Math.sin(i*1.7),.35+.16*i,d+.34*Math.cos(i*1.7),.5-.03*i,.34,.5-.03*i,i%2?0x7d8a4c:0x8f9458,i)
+  }
   june(art,()=>ground(art))
   // Weeds are sown before there are houses. None of them grow through a floor.
   const {positions}=art.grass

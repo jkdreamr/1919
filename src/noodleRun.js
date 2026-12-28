@@ -297,7 +297,8 @@ export const chase={
     }
     if(facts.leg===0 && run.s>starts[1].s-1.5) facts.leg=1,ops.save()
     if(facts.leg===1 && run.s>starts[2].s-1) facts.leg=2,ops.save()
-    const goal=place(lines[run.way],run.s+7)
+    // The next corner he has to get to.
+    const goal=lines[run.way].find(q=>q.s>run.s+6)??line.at(-1)
     const next=nextUp(ops)
     ops.aim(run.s>line.at(-1).s-13?wain:goal,'','Lead the police away from Ok-bun',next)
     if(p.x<-6 && p.d<-1 && p.d>-10.4) return yard(ops,dt)
