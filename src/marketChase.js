@@ -643,8 +643,8 @@ export const chase={
           ops.once('low',[K('… 앉아. 저 앞에 있어.','…Get down. They’re in front of us.')]) // voice: whisper
         }
       }
-      ops.aim(inside?house.back:point(42.2,20.4),inside?'Back door':'Way out',inside?'Out through the back':'Get across the yard',
-        inside || hunt.chased || hunt.held || p.crouch>.4?'':'C to stay low behind the jars')
+      ops.aim(inside?house.back:point(42.2,20.4),inside?'Back door':'Way out',inside?'Get out through the back door':'Get across the yard',
+        p.d<jars[0][1]-1.4 || hunt.chased || hunt.held || p.crouch>.4?'':'C to stay low behind the jars')
       return p.d>20.7 && p.x>40.6
     },
     leave(ops){

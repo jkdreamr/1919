@@ -88,7 +88,7 @@ export function homestead(field,art,{burnt=false,seed=77}={}){
     if(sill){
       // Stones only under the walls: whoever stands inside stands on the floor.
       for(const [from,to] of [[-w/2-.13,door-gap/2],[door+gap/2,w/2+.13]]) put('foundation',(from+to)/2,.17,l/2,to-from,.36,.42,tone.stone)
-      put('foundation',0,.17,-l/2,w+.26,.36,.42,tone.stone)
+      for(const [from,to] of back?[[-w/2-.13,back-.85],[back+.85,w/2+.13]]:[[-w/2-.13,w/2+.13]]) put('foundation',(from+to)/2,.17,-l/2,to-from,.36,.42,tone.stone)
       for(const s of [-1,1]) put('foundation',s*w/2,.17,0,.42,.36,l,tone.stone)
     }else put('foundation',0,.17,0,w+.26,.36,l+.26,tone.stone)
     for(const s of [-1,1]){

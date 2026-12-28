@@ -37,7 +37,7 @@ export function backLanes(field,art){
   const wall=(x1,d1,x2,d2,h=1.95)=>kit.wall(x1,d1,x2,d2,h)
 
   // Between the cloth lane and everything east of it.
-  for(const d of [20.5,11.5,2.5,shopDoor.d,-15.5,-24.2]) home(27.6,d,west,d===shopDoor.d && {room:true,gap:1.3})
+  for(const d of [20.5,11.5,2.5,shopDoor.d,-15.5,-24.2]) home(27.6,d,west,d===shopDoor.d && {room:true,sill:true,gap:1.3})
   place(field,{id:'shopDoor',kind:'gate',x:shopDoor.x,d:shopDoor.d,w:.2,l:1.3,look:'door',state:'open'})
   for(const d of [16,-2,-11,-19.9,25]) wall(27.6,d-.85,27.6,d+.85)
   for(const d of [29.5,38.5,47.5,56.5,65.5]) home(27.6,d,d%2?west:east)
@@ -69,7 +69,7 @@ export function backLanes(field,art){
   kit.tree(39.6,-29.6,1.2,false)
 
   // The house in the way, with a door at either end.
-  const room=kit.house({x:house.x,d:house.d,w:8.4,l:7,yaw:PI,room:true,gap:1.5,back:1,tile:false})
+  const room=kit.house({x:house.x,d:house.d,w:8.4,l:7,yaw:PI,room:true,sill:true,gap:1.5,back:1,tile:false})
   place(field,{id:'houseFront',kind:'gate',x:house.front.x,d:house.front.d,w:1.5,l:.2,look:'door',state:'open'})
   place(field,{id:'houseBack',kind:'gate',x:house.back.x,d:house.back.d,w:1.7,l:.2,look:'door',state:'open'})
   room.solid(-2.9,1.1,1.5,1,.34)
@@ -78,6 +78,22 @@ export function backLanes(field,art){
   room.solid(3.5,-1.6,1,2.6,1.1)
   room.put('timber',3.5,.55,-1.6,1,1.1,2.6,0x5b3b27)
   for(const v of [-2.4,-1.5,-.7]) art?.shape('quilt',house.x-3.5,1.18,house.d+1.6+(v+1.5)*.9,.86,.17,.7,dyes[Math.round(-v)+1])
+  // Dinner was on the table and the stove is still warm.
+  room.put('mat',.5,.035,-.2,3.4,2.6,1,0xc9ad7f,-PI/2)
+  for(const [u,v] of [[-3.15,.9],[-2.7,1.3]]) room.put('bowl',u,.35,v,.24,.1,.24,0xd8d2c2),room.put('rice',u,.42,v,.2,.05,.2,0xe9dfc6)
+  room.solid(-3.55,2.6,1,1.4,.7)
+  room.put('plaster',-3.55,.32,2.6,1,.64,1.4,0x6e5a48)
+  for(const v of [2.25,2.95]) room.put('bowl',-3.55,.7,v,.6,.24,.6,0x26221f)
+  room.put('timber',-3.04,.2,2.6,.06,.3,.42,0x15100d)
+  kit.fire(...room.at(-2.98,2.6),.15,{y:.09,smoke:.1})
+  // What a family keeps by the wall, and room behind it for whoever has to
+  // disappear: the big jars, and the rice chest beside the door.
+  for(const [x,d,s] of [[37.95,1.4,1.45],[38.8,1.3,1.55],[39.65,1.45,1.4],[37.7,2.25,1.15]]) kit.jar(x,d,s)
+  room.solid(2.7,2.35,1.5,.85,1.12)
+  room.put('timber',2.7,.62,2.35,1.4,.9,.75,0x6d4830)
+  room.put('timber',2.7,1.1,2.35,1.52,.08,.86,0x55301f)
+  for(const u of [-.6,.6]) for(const v of [-.3,.3]) room.put('timber',2.7+u,.1,2.35+v,.1,.2,.1,0x4a2d1c)
+  for(const [u,v,s] of [[1.5,2.8,.62],[3.7,.6,.7]]) room.put('basket',u,.02,v,s,.34,s,0xa98147)
   wall(30.4,-3,31.7,-3,2.1)
   wall(40.3,-3,45,-3,2.1)
 
