@@ -435,6 +435,9 @@ kbd{
 #bearing{position:absolute;left:50%;top:50%;width:26vmin;height:26vmin;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px #170903ac)}
 #bearing div{position:absolute;inset:0;mask:radial-gradient(transparent 60%,black 65% 68%,transparent 70%);background:conic-gradient(from -32deg,transparent,#ff8657 24deg,#ffd0a2 32deg,#ff8657 40deg,transparent 64deg)}
 #bearing .miss{mask:radial-gradient(transparent 67%,black 68%,transparent 70%);background:conic-gradient(from -24deg,transparent,#ffefc6 24deg,transparent 48deg)}
+/* A ring round the thing itself, shut by the fuse. */
+#grenade{position:absolute;width:34px;height:34px;transform:translate(-50%,-50%);border-radius:50%;filter:drop-shadow(0 1px 2px #170903);
+  background:conic-gradient(#ff7a4a calc(var(--fuse,1)*360deg),#2a130a8c 0);mask:radial-gradient(#000 5px,transparent 6px 12px,#000 13px 16px,transparent 17px)}
 #focus,#mapHint,#ammo,#life{
   position:absolute;bottom:4.6vh;
   text-shadow:0 1px 2px black,0 0 6px black;
@@ -466,6 +469,9 @@ kbd{
 .panel h3,.battles .series button,.legend small,#task,#ammo,#action.choice{
   font-family:'Noto Numerals',var(--serif);
 }
+#grenades{position:absolute;right:var(--gutter);bottom:calc(4.6vh + 18px + clamp(33px,5.34vh,60px));display:flex;gap:7px}
+#grenades i{width:11px;height:15px;border-radius:44% 44% 48% 48%;background:var(--paper);box-shadow:0 1px 2px #000,inset 0 -5px 0 #00000026;position:relative}
+#grenades i:before{content:'';position:absolute;left:3px;top:-4px;width:5px;height:5px;background:var(--paper);border-radius:1px}
 #life{right:var(--gutter);width:var(--meter)}
 #life:before{
   content:'';position:absolute;right:calc(100% + 9px);top:-5px;width:14px;height:14px;

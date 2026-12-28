@@ -896,10 +896,22 @@ function watch(game,a,dt,e){
   return true
 }
 
+const skillOf=(game,a)=>a.side>0?training.ally:training[game.difficulty]??training.resistance
+
+// Eyes and nerves of somebody who has something else in his hands than a rifle.
+export function keepWatch(game,a,dt){
+  const m=mindOf(a)
+  m.skill=skillOf(game,a)
+  if(a.side<0) section(game,a)
+  m.pressure=Math.max(0,m.pressure-dt*.51)
+  if(game.clock>=m.decideAt || a.target && (!a.target.hp || a.target.hidden || a.target.downed)) observe(game,a)
+  return m
+}
+
 export function maneuver(game,a,dt){
   const {p,clock}=game
   const m=mindOf(a)
-  m.skill=a.side>0?training.ally:training[game.difficulty]??training.resistance
+  m.skill=skillOf(game,a)
   m.suppress=null
   const hostile=a.side<0
   const unit=hostile?section(game,a):null

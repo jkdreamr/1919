@@ -35,6 +35,7 @@ import {SetArt} from './setArt.js'
 import {RiverArt} from './riverArt.js'
 import {OxCamp} from './bivouacArt.js'
 import {NoodleArt} from './noodleArt.js'
+import {OrdnanceArt} from './ordnanceArt.js'
 import {sets} from './sets.js'
 import {willowSets} from './willowArt.js'
 import {grave} from './ashesPlaces.js'
@@ -521,6 +522,7 @@ export class View {
     this.standing=[...this.scene.children]
     this.small=propArt(this.scene,this.art,this.field)
     this.scarecrows=new Scarecrows(this.scene)
+    this.ordnance=new OrdnanceArt(this)
     this.camp=this.hollow=null
     this.kneel=0
     this.nature=this.field.districts?countrysideLife(this.scene,index,this.art.wind,this.tex):null
@@ -836,8 +838,11 @@ export class View {
           dx:Math.sin(angle)*speed,dz:-Math.cos(angle)*speed,mist,angle})
       }
     }
+    if(name==='gun') return this.ordnance.fired(a)
+    if(name==='butt') this.shake=.05,puff({x:a.x,d:a.d,y:1.35},0xc3baa8,.4,.3,.3,1.2,{opacity:.4})
+    if(name==='knocked') puff(a,0x8d7a5e,.2+.2*b,.4,.4,.8,{opacity:.5})
     if(name==='blast'){
-      this.shake=.095
+      this.shake=.095*Math.max(.25,1-distance(this.player,a)/45)
       this.burstLight.position.set(a.x,this.field.ground(a)+1.4,-a.d)
       this.burstLight.intensity=this.options.still?0:95
       this.scatter(a,64,5)
@@ -849,6 +854,11 @@ export class View {
         const at={x:a.x+Math.sin(angle)*radius,d:a.d+Math.cos(angle)*radius,y:base.y+rng()*.71}
         if(i%3===0) puff(at,0xfa5c0f,3.1,.32+rng()*.35,1.8,2,{glow:true})
         puff(at,i%3?0x4e443d:0x73655c,2.4+1.6*rng(),2.4+rng()*1.7,.44+2.1*rng(),5)
+      }
+      // The dust that hangs there afterwards is what nobody can see through.
+      for(let i=0;i<(this.options.quality?9:5);i++){
+        const angle=i*2.4,radius=.35+1.3*Math.sqrt(i/9)
+        puff({x:a.x+Math.sin(angle)*radius,d:a.d+Math.cos(angle)*radius,y:base.y+.35+rng()*1.1},i%2?0x857869:0x6d6257,2.3+rng(),4.4+rng()*1.2,.16,1.1,{opacity:.95})
       }
     }
     if(name==='impact' && b) this.impact(a,b.surface||'soil',b.direction,b.block)
@@ -1511,6 +1521,7 @@ export class View {
         this.camera.localToWorld(offer.set(.008,-.17,-clamp(range*.46,.32,.63)))
       }
       const grasp=distant?null:direction(this,game,state,a,dt)
+      bayonet(state,a.hp?a.rush:null,game.clock,fresh?1:1-Math.exp(-dt*13))
       const hauled=this.haul?.person===a && this.haul.weight>0
       if(hauled) haulWrist(this,game,this.haul.target)
       const contact=hauled?{side:-1,weight:T.MathUtils.smoothstep(this.haul.weight,.1,.9),target:this.haul.target}:
@@ -1541,7 +1552,7 @@ export class View {
       obj.userData.bareheaded?.(!!a.bare)
       obj.userData.pose({time:t,walk:state.walk*(grasp?.between?1-.5*grasp.carried:1),pace:state.pace,gait:state.gait,aim:state.aim,fire:a.fire,down:state.down,
         reload:loading?action:0,cycleBolt:loading?0:action,
-        riflePitch:state.riflePitch,rifleYaw,duck:a.duck||0,bandage,
+        riflePitch:state.riflePitch,rifleYaw,duck:a.duck||0,bandage,charge:state.charge,thrust:state.thrust,
         escort:a.support===1?a.supportWeight:grasp?.escort??0,carried:a.support===-1?a.supportWeight:grasp?.carried??0,
         supportSide:a.support||grasp?.supportSide,between:grasp?.between,propped:hauled?this.haul.weight:0,act:grasp?.act,
         casualty:a===game.tags.casualty || a===game.contact && game.front.prop==='aid' ||
@@ -1733,6 +1744,8 @@ export class View {
       if(pose.lastHeld!==kind && !game.swap) pose.redraw=game.clock
     }
     pose.lastHeld=kind
+    if(game.manning) kind='spade'
+    else if(game.arm || game.clock-(p.threwAt??-9)<.36) kind='grenade'
     if(kind) this.drawHands(kind,game,t)
     if(this.companion) this.drawHands('company',game,t)
   }
@@ -1925,6 +1938,7 @@ export class View {
         model.rotation.z+=weight*(.055*pose.lateral+.025*run*Math.sin(p.pace-.48))
       }
     }
+    if((kind==='long'||kind==='short') && game.blow) buttStroke(model,game.clock-game.blow.at,kind,this.options.still)
     if((kind==='long'||kind==='short') && pose.haul!==undefined){
       // One hand for the weapon, hanging at the hip, while the other is full.
       const left=model.userData.left??=model.getObjectByName('Left wrist')
@@ -1958,6 +1972,18 @@ export class View {
       })
     }
     if(kind==='statement') action=game.clock-game.statementAt
+    if(kind==='spade'){
+      // Both fists on the handles that are really there.
+      const mesh=this.ordnance.guns.get(game.manning)
+      this.camera.updateMatrixWorld()
+      if(mesh) grips=mesh.userData.grips.map((at,i)=>{
+        const point=(this.grips??=[new T.Vector3(),new T.Vector3()])[i]
+        this.camera.worldToLocal(mesh.userData.head.localToWorld(point.copy(at)))
+        point.x*=zoom
+        point.y*=zoom
+        return point
+      })
+    }
     const pass=game.signalTime
     let dressing
     if(kind==='aid' && game.treating){
@@ -2003,7 +2029,9 @@ export class View {
       loadOnStroke:game.loadOnStroke && !!pose.reload,
       shotAge:p.shotKind===kind?game.clock-p.shotAt:Infinity,
       shot:game.shots,brace:p.brace,still:this.options.still,
-      pace:p.pace,lean:this.options.still?0:p.lean,slide:pose.slide,landing:pose.landing
+      pace:p.pace,lean:this.options.still?0:p.lean,slide:pose.slide,landing:pose.landing,
+      arm:game.arm && {age:game.clock-game.arm.at,back:!!game.arm.back,let:game.arm.let==null?null:game.clock-game.arm.let},
+      threw:game.clock-(p.threwAt??-9),gun:game.manning
     })
     if(model.userData.flash){
       const flash=model.userData.flash
@@ -2147,7 +2175,15 @@ export class View {
       c.rotation.x=T.MathUtils.lerp(c.rotation.x,pitch,weight)
     }
     c.position.y+=this.field.ground(p)+(game.ops?.rideLift??0)
-    this.viewCamera.fov=65-22*p.aim+motion*4*p.sprint
+    // Pushed by a blast or by somebody's whole weight, away from it.
+    const pushed=game.shoved,late=game.clock-(pushed?.at??-9)
+    if(late>=0 && late<1.4){
+      const way=pushed.yaw-p.yaw,force=motion*pushed.amount*Math.exp(-late*3.6)*Math.min(1,late*22)
+      c.rotation.z-=.2*force*Math.sin(way)*Math.cos(late*5)
+      c.rotation.x+=.14*force*(Math.cos(way)>0?-1:1)*Math.cos(late*7)
+      c.position.y-=.12*force
+    }
+    this.viewCamera.fov=65-22*p.aim+motion*4*p.sprint-3.4*(game.steady??0)*(motion*.75+.25)
     // A rifle shot shoves the head back a finger's breadth. The point of aim
     // stays where the mouse put it.
     const since=game.clock-(p.shotAt??-9),blow=(p.shotKind==='long'?1:.45)*motion
@@ -2218,6 +2254,7 @@ export class View {
     if(game.ops && game.index<2) dress(game.ops)
     this.small.sync(game.clock)
     this.scarecrows.sync(game.people,this.field,game.clock,this.options.still)
+    this.ordnance.update(game)
     this.people(game,t,dt)
     this.nature?.(this.swept(game,t),t,dt,this.options.quality,this.warmBattle,this.actors)
     this.field.procession?.(game,t,dt)
@@ -2280,4 +2317,35 @@ export class View {
     if(!menu) this.held(game,t)
     this.warmBattle=false
   }
+}
+
+// Lowered for the run, drawn back at arm's length, and then all the way in.
+function bayonet(state,rush,clock,ease){
+  const {smoothstep:s}=T.MathUtils
+  state.charge??=0
+  state.charge+=((rush?rush.phase==='set'?.6:1:0)-state.charge)*ease
+  if(state.charge<.004) state.charge=0
+  let thrust=0
+  if(rush?.phase==='thrust'){
+    const age=clock-rush.at,{draw}=rush
+    thrust=-.45*s(age,0,draw*.7)*(1-s(age,draw-.07,draw))+s(age,draw-.06,draw+.04)*(1-s(age,draw+.28,draw+.75))
+  }
+  state.thrust=thrust
+}
+// The rifle turns end for end round the hand at the small of the butt: up
+// with the muzzle, across with the butt, and back to the shoulder.
+const strokeAt=new T.Vector3(),strokePivot=new T.Vector3()
+function buttStroke(model,age,kind,still){
+  const {smoothstep:s}=T.MathUtils
+  const wind=s(age,0,.09)*(1-s(age,.1,.17)),hit=s(age,.08,.16)*(1-s(age,.24,.58)),k=still?.5:1
+  const long=kind==='long'
+  model.rotation.x+=k*((long?1.05:.5)*hit+.28*wind)
+  model.rotation.y+=k*(.5*hit-.35*wind)
+  model.rotation.z+=k*((long?.75:.35)*hit+.2*wind)
+  strokePivot.set(.13,-.16,-.4)
+  strokeAt.copy(strokePivot).applyEuler(model.rotation)
+  model.position.add(strokePivot).sub(strokeAt)
+  model.position.x-=k*(.2*hit-.05*wind)
+  model.position.y+=k*(.09*hit+.02*wind)
+  model.position.z-=k*(.3*hit-.09*wind)
 }

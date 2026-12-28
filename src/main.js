@@ -25,6 +25,8 @@ import {paintMap,paintValley} from './map.js'
 import {streamX} from './relief.js'
 import {districtAt,riverX} from './districts.js'
 import {rainfall} from './nature.js'
+import {atFeet,fuse,threatening} from './grenades.js'
+import {strikeTarget} from './melee.js'
 
 const $=id=>document.getElementById(id)
 const canvas=$('film'), menu=$('menu')
@@ -104,7 +106,7 @@ const nav=items=>'<nav>'+items.join('')+'</nav>'
 const controls=[
   ['Move','W A S D'],['Look','Mouse or arrow keys'],['Interact','E'],['Tie fence, give aid or knock','Hold E'],['Advance line / skip exchange','Tap / hold F'],
   ['Write with chalk','S / D or hold E'],['Pass a copy to a merchant','E'],['Raise the Korean flag','Hold left mouse'],['Sprint','Hold Shift'],['Crouch','Hold C'],['Jump or vault a fence or crate','Space'],['Fire','Left mouse'],
-  ['Slide','C while sprinting'],['Aim','Right mouse'],['Front Lines slow time','Aim + Shift'],['Reload','R'],['Front Lines quick reload','Tap R in the gold band'],
+  ['Slide','C while sprinting'],['Aim','Right mouse'],['Hold breath, or slow time in Front Lines','Aim + Shift'],['Throw a grenade','G, or hold to aim it'],['Strike up close','F'],['Man a machine gun','E'],['Reload','R'],['Front Lines quick reload','Tap R in the gold band'],
   ['Call squad to hold here','H'],['Send squad ahead','V'],['Request covering fire','Z'],
   ['Peek over low cover','Hold C + right mouse'],['Signal a recruited merchant','Face the seller + X'],['Direct squad fire','Aim at a soldier + X'],
   ['Send a rifleman to flank','Aim at a soldier + B'],
@@ -736,6 +738,21 @@ function hudText(id,value){
 const markerPosition=new Vector3()
 // Everything worth walking to, named where it stands. Two or three real
 // choices read better in the world than as a sentence at the top.
+// The one near his feet. A ring that closes with the fuse, and at the edge of
+// the view when it lies behind him.
+function showGrenade(){
+  const mark=$('grenade'),g=threatening(game)
+  mark.hidden=!g
+  if(!g) return
+  const delta=bearing(game.p,g)-game.p.yaw,angle=Math.atan2(Math.sin(delta),Math.cos(delta))
+  const half=Math.atan(Math.tan(view.camera.fov*Math.PI/360)*view.camera.aspect)
+  const pos=markerPosition.set(g.x,g.h+.32,-g.d).project(view.camera)
+  const out=Math.abs(angle)>half*.95 || pos.z>1
+  // Round the middle of the view, below it when the thing is behind him.
+  mark.style.left=(out?50+Math.sin(angle)*30*innerHeight/innerWidth:clamp(50+pos.x*50,4,96))+'%'
+  mark.style.top=(out?50-Math.cos(angle)*30:clamp(50-pos.y*50,18,80))+'%'
+  mark.style.setProperty('--fuse',clamp((g.until-game.clock)/fuse,0,1))
+}
 function showWays(){
   const roads=$('roads'),ways=options.guide && game.waypoints || []
   roads.hidden=!ways.length
@@ -1120,6 +1137,9 @@ function hud(dt){
     if(game.unfoldAt==null) action='E  ·  Open the packet'
     else if(game.clock-game.unfoldAt>=.8) action='E  ·  Rejoin the fight'
   }
+  // In a fight nothing else that E could do is as near as the gun.
+  if(game.manning) action=game.clock-game.manAt<4?'E  ·  Leave the gun':''
+  else if(game.gunNear && !(game.ops && game.action)) action='E  ·  Take the machine gun'
   const contact=game.company?.offer
   if(!action && contact) action=(contact.hold?'Hold E':'E')+'  ·  '+contact.label
   $('advance').hidden=turned>3 || game.withheld || !!game.front || game.fighting || !!game.lesson || !!game.choosing ||
@@ -1132,6 +1152,9 @@ function hud(dt){
   if(game.canWhistle) action='Hold E  ·  Whistle and draw two guards'
   if(game.flank && game.near) action=game.rallyPoint===game.flank?'Hold E  ·  Signal crossfire':'Hold E  ·  Call reinforcements'
   if(game.holdFireUntil>game.clock && !game.signalTime) action='Hold fire  ·  Someone in your sights'
+  if(!action && game.arm?.back) action='G  ·  Let go to throw it back'
+  if(!action && atFeet(game)) action='G  ·  Throw it back'
+  if(!action && (game.strikes??0)<3 && !game.blow && strikeTarget(game,2.1,.6)) action='F  ·  Strike'
   if(!action && game.atCover && !game.reload && !game.swap){
     action=aim?'Release right mouse to duck':'Right mouse  ·  Aim over cover'
     if(!aim && game.exposedAtCover) action='Exposed  ·  Right mouse to peek'
@@ -1148,7 +1171,7 @@ function hud(dt){
   if(actionNode.dataset.prompt!==action){
     actionNode.dataset.prompt=action
     const [key,instruction]=action.split('  ·  ')
-    if(instruction && ['E','Hold E','Space','Right mouse'].includes(key)){
+    if(instruction && ['E','Hold E','F','G','Space','Right mouse'].includes(key)){
       const badge=document.createElement('kbd')
       badge.textContent=key
       actionNode.replaceChildren(badge,' '+instruction)
@@ -1158,7 +1181,7 @@ function hud(dt){
   $('progress').hidden=!progress
   if(progress) $('progress').style.transform='translateX(-50%) scaleX('+progress+')'
   const armed=['long','short'].includes(game.kind)
-  $('reticle').hidden=!armed||!!progress
+  $('reticle').hidden=!armed||!!progress||!!game.arm
   $('timing').hidden=!game.arcade||!armed||!game.reload||game.handsBusy||!!action
   if(game.reload){
     $('timing').style.setProperty('--cursor',game.reload*100+'%')
@@ -1173,12 +1196,17 @@ function hud(dt){
     if($('focus').firstChild.textContent!==label) $('focus').firstChild.textContent=label
   }
   showIncoming()
+  showGrenade()
   $('reticle').classList.toggle('hit',hit>0)
   hit-=dt
   const remaining=game.reserve?.[game.kind]??(game.kind==='long'?6:9)
-  hudText('ammo',armed?(game.reload?'Reloading':game.ammo[game.kind]+' / '+remaining):'')
+  const gun=game.manning
+  hudText('ammo',gun?gun.feeding?'Feeding':gun.overheated?'Too hot':gun.rounds+(Number.isFinite(gun.strips)?' / '+gun.strips*30:''):
+    armed?(game.reload?'Reloading':game.ammo[game.kind]+' / '+remaining):'')
+  const held=armed && !gun?p.grenades:0
+  if($('grenades').childElementCount!==held) $('grenades').replaceChildren(...Array.from({length:held},()=>document.createElement('i')))
   const backup=game.kind==='long'?'short':'long'
-  const canDraw=armed && game.index>=4 && game.fighting && !game.handsBusy && !game.swap &&
+  const canDraw=armed && !gun && !p.grenades && game.index>=4 && game.fighting && !game.handsBusy && !game.swap &&
     game.ammo[game.kind]<=1 && game.ammo[backup]>0
   hudText('backup',canDraw?'Q  ·  '+(backup==='short'?'Pistol':'Rifle')+'  ·  '+game.ammo[backup]:'')
   $('life').hidden=!armed&&!warning&&p.hp>=100
@@ -1233,7 +1261,7 @@ function tick(dt){
   const x=down('ArrowRight')-down('ArrowLeft'),y=down('ArrowDown')-down('ArrowUp')
   look(x*dt*1.65,y*dt*1.1)
   const input={forward:down('KeyW')-down('KeyS'),right:down('KeyD')-down('KeyA'),run:!!(down('ShiftLeft')||down('ShiftRight')),
-    crouch:keys.has('KeyC'),jump:keys.has('Space'),interact:keys.has('KeyE'),fire:press,aim,still:options.still}
+    crouch:keys.has('KeyC'),jump:keys.has('Space'),interact:keys.has('KeyE') && !game.manning,fire:press,aim,grenade:keys.has('KeyG'),still:options.still}
   game.loadingVoice=!!sound.pendingLine && game.queue[0]===game.lastLine
   game.playingLine=sound.line ? game.lastLine : null
   const elapsedGame=game.focusTime(dt,input)
@@ -1289,7 +1317,9 @@ document.addEventListener('keydown',e=>{
     if(e.code==='KeyS'||e.code==='ArrowDown') game.trace('S')
     if(e.code==='KeyD'||e.code==='ArrowRight') game.trace('D')
   }
+  if(e.code==='KeyE' && (game.manning || !(game.ops && game.action)) && game.manGun()) return keys.delete('KeyE')
   if(e.code==='KeyE' && !game.front) game.interact()
+  if(e.code==='KeyF' && game.strikeOut()) return
   if(e.code==='KeyF' && !game.front && (game.queue.length || game.complete && game.wait>0)){
     advancing={step:game.objective,time:0}
     if(game.queue.length && turned<4) store('turned',++turned)
