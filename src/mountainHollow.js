@@ -45,8 +45,8 @@ function besideHer(g){
   now.bundle=sides.find(([x,d])=>field.open(grandmother.x+x,grandmother.d+d,.2))??sides[0]
 }
 const guestSeat={manSu:[-30.6,86.6],deokJae:[-25.2,87.4],namIl:[-31,83.4]}
-// Not everybody has something to say with his mouth full.
-const mouths={haeSu:'forHaeSu',giTae:'forGiTae',chilBok:'forChilBok',sunDal:null,deokJae:null}
+// He hands it round to these three. The others help themselves.
+const mouths={haeSu:'forHaeSu',giTae:'forGiTae',chilBok:'forChilBok'}
 const hungry=g=>Object.keys(mouths).filter(tag=>g.tags[tag] && !g.now.fed.includes(tag))
 const closest=(g,tags)=>tags.sort((a,b)=>distance(g.tags[a],g.p)-distance(g.tags[b],g.p))[0]
 
@@ -150,7 +150,6 @@ export const hollowPhases=[
       else if(step==='bowls') g.mark(bowls,'Wrap her bowls for the road','There are ten')
       else if(step==='pot') g.mark(pot,'Take the pot, so the soldiers can’t use it',g.now.did.includes('tear') && up.some(Boolean)?'Handbills still on the walls: '+up.filter(Boolean).length:'')
       else if(step==='carry') g.markPath('Carry the pot up the lane with Dong-wook','He has the other handle')
-      else if(step==='lash') g.mark(g.tags.sunDal??pack,'Tie the pot to Sun-dal’s frame')
       else g.mark(g.tags.grandmother,'See the families off before dark')
     },
     ways(g){
@@ -161,22 +160,22 @@ export const hollowPhases=[
     action(g){
       const {step,bills:up}=g.now
       const bill=bills.findIndex((at,i)=>up[i] && g.at(at,2.2))
-      if(bill>=0 && step!=='carry' && step!=='lash') return {title:'Tear the handbill down',bill}
-      if(step==='bowls' && g.at(bowls,2.3)) return {title:['Wrap four bowls in straw','And four more','And the last two'][g.now.bundles??0],time:[3.4,3.4,2.2][g.now.bundles??0],hands:'tie',wrapped:true}
+      if(bill>=0 && step!=='carry') return {title:'Tear the handbill down',bill}
+      if(step==='bowls' && g.at(bowls,2.3)) return {title:'Wrap them in straw',time:4.6,hands:'tie',wrapped:true}
       if(step==='pot' && g.at(pot,2.3)) return {title:'Take one handle',lifted:true}
-      if(step==='lash' && g.at(g.tags.sunDal??pack,2.6)) return {title:'Tie it down',time:1.7,hands:'tie',lash:true}
     },
-    use(g,{bill,wrapped,lifted,lash}){
+    use(g,{bill,wrapped,lifted}){
       const {tags,now}=g
       if(bill>=0){
         now.bills[bill]=false
         g.emit('paper')
         if(!now.bills.some(Boolean)) g.deeds.add('billsDown')
-      }else if(wrapped && (now.bundles=(now.bundles??0)+1)<3) g.emit('pottery',bowls)
-      else if(wrapped){
+      }else if(wrapped){
+        g.emit('pottery',bowls)
         g.once('wrapped')
         g.once('tear')
-        g.talk('tear')
+        g.talk('pot','tear')
+        g.post('mentor',-2.2,35.4)
         // The old woman and the boy start up the lane. She is slow.
         g.post('grandmother',3.2,81.8,{speed:1.7})
         g.post('dol',4.6,82.8,{speed:1.8})
@@ -184,8 +183,7 @@ export const hollowPhases=[
         g.post('lee',-5.4,33.8)
         g.step('pot')
         g.checkpoint()
-      }
-      else if(lifted){
+      }else if(lifted){
         Object.assign(now,{pair:'lee',empty:true,pace:.66})
         g.log.pot='carried'
         g.step('carry')
@@ -193,59 +191,51 @@ export const hollowPhases=[
         now.march.who.mentor=[5.4,-1]
         tags.mentor.guardPoint=null
         g.talk('noodles')
-      }else if(lash){
-        Object.assign(now,{pair:null,empty:false,pace:null})
-        g.log.pot='sunDal'
-        now.march.who.lee=[1.6,1.2]
-        g.step('farewell')
-        g.talk('parted')
       }
     },
     update(g){
       const {now,p,tags}=g,{grandmother}=tags
       if(now.step==='greet'){
+        // She doesn't stop packing to hear it, and nor does he.
         if(distance(p,grandmother)<8 && g.once('greet')){
-          g.talk('greet')
+          const {deeds,raid}=g
+          g.talk('greet','list',...raid && !deeds.has('grandmotherSafe')?['sister']:deeds.has('jarCarried')?['jarHome']:[])
+          g.post('grandmother',4.3,30.8,{speed:1.5})
+          g.step('bowls')
         }
-        if(distance(p,grandmother)<4.4 && !g.queue.length){
-          if(g.once('list')) g.talk('list')
-          else{
-            // Across the bowls from whoever wraps them.
-            g.post('grandmother',4.3,30.8,{speed:1.5})
-            g.step('bowls')
-          }
-        }
-      }else if(now.step==='bowls'){
-        const {deeds,raid}=g,packed=now.bundles??0
-        if(g.hold && !g.queue.length){
-          if(g.once('gannan')){
-            if(raid && !deeds.has('grandmotherSafe')) g.talk('sister')
-            else if(deeds.has('jarCarried')) g.talk('jarHome')
-          }else if(packed>1 && g.once('potToo')) g.talk('pot')
-        }
-        // Over to the pot ahead of him, to say the next thing there.
-        if(packed>1 && g.once('across')) g.post('mentor',-2.2,35.4)
-      }else if(now.step==='days'){
-        // Where older saves stood and listened.
+      }else if(now.step==='days' || now.step==='lash'){
+        // Where older saves stood and listened, or tied a pot to a frame.
         g.once('tear')
+        Object.assign(now,{pair:null,empty:false,pace:null})
         g.step('pot')
       }else if(now.step==='carry'){
-        if(tags.sunDal && now.march.at>30 && now.march.who.sunDal){
+        if(tags.sunDal && now.march.at>18 && now.march.who.sunDal){
           delete now.march.who.sunDal
-          g.post('sunDal',pack.x,pack.d,{speed:3.6,guardPoint:null})
+          g.post('sunDal',pack.x,pack.d,{speed:3.8,guardPoint:null})
         }
-        if(p.d>76.5 && Math.abs(p.x)<6){
+        // Sun-dal has carried heavier. He takes it off their hands.
+        if(p.d>pack.d-2.5 && (!tags.sunDal || distance(p,tags.sunDal)<4) || p.d>pack.d+4){
+          Object.assign(now,{pair:null,empty:false,pace:null})
+          Object.assign(now.march.who,{lee:[1.6,1.2],sunDal:[-2.4,-.8]})
+          if(tags.sunDal) tags.sunDal.guardPoint=null
+          g.log.pot='sunDal'
+          g.emit('ready')
+          g.step('farewell')
+        }
+      }else if(now.step==='farewell'){
+        if(p.d<76.5) return
+        if(g.once('up')){
           for(const tag of ['mentor','lookout']) delete now.march.who[tag]
           g.post('mentor',3.9,84.6)
           g.post('lookout',-5.4,80.9)
-          g.step('lash')
+          g.talk('parted')
+          now.upAt=g.clock
         }
-      }else if(now.step==='farewell'){
-        if(g.since>4 && g.once('off')){
-          for(const [i,[tag]] of packing.entries()) g.sendOff(tag,[...tags[tag].d<76?[[0,79]]:[],...overTheShoulder],{speed:1.55+.06*i,leaves:true,pause:g.clock+i*2.2})
+        if(g.clock-now.upAt>1 && g.once('off')){
+          for(const [i,[tag]] of packing.entries()) g.sendOff(tag,[...tags[tag].d<76?[[0,79]]:[],...overTheShoulder],{speed:1.55+.06*i,leaves:true,pause:g.clock+i*1.4})
           g.sendOff('dol',overTheShoulder,{speed:1.6,leaves:true,pause:g.clock+13})
         }
-        if(!g.queue.length && g.since>6) g.next()
+        if(g.queue.length<2 && g.clock-now.upAt>6) g.next()
       }
     }
   },
@@ -269,20 +259,19 @@ export const hollowPhases=[
       else if(step==='share') g.mark(g.queue.length && !fed.length?g.tags.mentor:g.tags[closest(g,hungry(g))]??g.p,'Share out the cold millet',fed.length?'':'Walk round the circle')
       else if(step==='boy') g.mark(g.tags.dol,'Do up Chan’s buttons')
       else if(step==='count') g.mark(g.tags.mentor,'')
-      else if(step==='ask') g.now.did.includes('send')?g.mark(g.tags.mentor,'Go and fetch Chan’s grandmother'):g.mark(g.tags.dol,'')
       else if(step==='sign') g.mark(scratch,'','He has scratched a shop sign in the dirt')
       else if(step==='sit' && !g.now.did.includes('none')) g.mark(g.tags.lee,'Give Dong-wook the last piece','It was going to be yours')
       else g.mark(g.tags.lee,step==='sit'?'Sit with Dong-wook a while':'')
     },
     action(g){
       const {step}=g.now
-      if(step==='share' && !g.queue.length){
+      if(step==='share' && g.queue.length<2){
         const feed=closest(g,hungry(g).filter(tag=>g.beside(g.tags[tag],2.3)))
         if(feed) return {title:'Hand over a piece of millet',feed}
       }
       if(step==='sign' && g.queue.length<2 && !g.log.sign && g.at(scratch,3)) return {title:'Rub it out and put your name first',time:2.4,hands:'write',swap:true}
       if(step==='sit' && !g.now.did.includes('none') && g.beside(g.tags.lee,2.4)) return {title:'Give him the last piece',own:true}
-      if(step==='boy' && g.now.did.includes('shiver') && !g.queue.length && g.beside(g.tags.dol,2.4)) return {title:'Do up the buttons',time:2.6,hands:'grab',buttons:true}
+      if(step==='boy' && g.now.did.includes('shiver') && g.beside(g.tags.dol,2.4)) return {title:'Do up the buttons',time:2.6,hands:'grab',buttons:true}
     },
     use(g,{feed,own,swap,buttons}){
       if(own){
@@ -290,16 +279,19 @@ export const hollowPhases=[
         g.talk('none')
       }else if(feed){
         g.now.fed.push(feed)
-        if(mouths[feed]) g.talk(mouths[feed])
+        g.talk(mouths[feed])
         if(!hungry(g).length) g.step('sit')
       }else if(swap){
         g.log.sign='jun'
         g.talk('second')
       }else if(buttons){
         g.log.jacket='boy'
-        g.talk('loan')
-        g.step('ask')
+        g.next()
       }
+    },
+    // He says it while his friend does the buttons.
+    working(g,part,{buttons}){
+      if(buttons && part>.05 && g.once('loan')) g.talk('loan')
     },
     // The soft ground between the lane and the pine needles keeps a print until
     // morning. Which way the toes point is all a tracker has to go by.
@@ -365,7 +357,7 @@ export const hollowPhases=[
         g.step('sign')
       }else if(now.step==='sign'){
         // Left alone, it stands the way he wrote it.
-        if(!log.sign && !g.hold && g.since>12){
+        if(!log.sign && !g.hold && g.since>8){
           log.sign='lee'
           g.talk('first')
         }
@@ -385,10 +377,7 @@ export const hollowPhases=[
       }else if(now.step==='boy'){
         if(g.once('rises')) Object.assign(tags.lee,{seated:false,dest:g.field.nearest(-27.2,88.7),speed:2.4})
         else if((!tags.lee.dest || g.since>4) && g.once('shiver')) g.talk('shiver')
-      }else if(now.step==='ask' && !g.queue.length){
-        if(g.once('send')) return g.talk('send')
-        g.next()
-      }
+      }else if(now.step==='ask') g.next()
     }
   },
   {
@@ -403,6 +392,7 @@ export const hollowPhases=[
     },
     enter(g){
       const {tags,log}=g
+      g.talk('send')
       g.now.tapAt=g.clock+4
       Object.assign(tags.lee,{seated:false,escortSide:1,guardPoint:null,dest:null})
       // The rest go round by the hill to the place they mean to hold.

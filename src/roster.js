@@ -10,6 +10,9 @@ const round=value=>typeof value==='number'?Math.round(value*1000)/1000:value
 export function saveActor(a){
   const record={}
   for(const key of flags) if(a[key]!=null && a[key]!==false) record[key]=round(a[key])
+  // Flat on the ground for a grenade, or already getting up: next time he stands.
+  // Nothing would ever lift him again.
+  if(a.hp && (a.dodge || a.rising)) delete record.down
   for(const key of points) if(a[key]) record[key]={x:round(a[key].x),d:round(a[key].d)}
   return record
 }

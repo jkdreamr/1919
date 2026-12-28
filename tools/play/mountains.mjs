@@ -9,9 +9,10 @@ import {Pilot} from './headless.mjs'
 export {phases}
 // What a player can choose with hands or feet, and what this one does unless
 // told otherwise. back: walks into the pines heels first. scuff: rubs out the
-// sign. jobs: the two dug before light. pull: metres past the white stone
-// when the rope goes. creep: tries the picket at the bridge unseen.
-export const choices={back:true,scuff:false,jobs:['pine','logs'],pull:1,dress:'giTae',spare:'back',bills:true,sign:true,letter:true,creep:false,shootFirst:false}
+// sign. gun: the knoll the machine gun goes on. jobs: what gets done before
+// light, first things first. pull: metres past the white stone when the fight
+// is opened. creep: tries the picket at the bridge unseen.
+export const choices={back:true,scuff:false,gun:'east',jobs:['pine','logs','pit','bank'],pull:1,dress:'giTae',spare:'back',bills:true,sign:true,letter:true,creep:false,shootFirst:false}
 
 // Go where the marker is, do what the prompt says. A string, so the browser
 // can run the same hands: it is rebuilt there with only the game and brain.
@@ -33,10 +34,12 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
   if(g.veiled || !g.goal) return false
   const goal=at(g.goal.x,g.goal.d),a=g.action
   const press=()=>{
-    if(a.time){plan.interact=true;plan.go=null;plan.face=goal}
+    if(a.time){plan.interact=true;plan.go=null;plan.face=a.dress?at(g.tags[a.dress].x,g.tags[a.dress].d):goal}
     else if(clock-(b.pressed??-9)>.6){b.pressed=clock;plan.tap='KeyE'}
   }
   plan.go=goal
+  // There is only one way over the bridge, gun or no gun.
+  plan.direct=id==='bridge'
   if(gap(p,goal)<2){plan.go=null;plan.face=goal}
   // Hurt, or loading in the open: get behind something first.
   const shelter=()=>{
@@ -45,21 +48,30 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
     b.hiding=hurt
     if(wild || !watched && !hurt || !hurt && !g.reload) return false
     let spot=null,cost=Infinity
-    for(let i=0;i<16;i++) for(const r of [1.2,2.4,4,6.5,9]){
-      const c=at(p.x+r*Math.sin(i*Math.PI/8),p.d+r*Math.cos(i*Math.PI/8))
-      if(!field.open(c.x,c.d,.4) || !field.visible(p,c,.3,.3,.3)) continue
+    const weigh=(c,r)=>{
       const value=r+9*hot.filter(a=>field.visible(a,c,1.5,1)).length
       if(value<cost){cost=value;spot=c}
+    }
+    // Where he holds he knows the logs, the parapet, and the ground behind them.
+    const known={narrows:[[-10,126.8],[-11.6,126.8],[10,127.6],[11.4,127.6],[-6.6,134.4],[7.6,133.4]],bridge:[[26,222],[17,223.4],[28,226],[39.4,229],[42.4,222]]}[id]
+    if(known && (id!=='bridge' || now.step!=='picket')) for(const [x,d] of known) weigh(at(x,d),.7*gap(p,at(x,d)))
+    else for(let i=0;i<16;i++) for(const r of [1.2,2.4,4,6.5,9]){
+      const c=at(p.x+r*Math.sin(i*Math.PI/8),p.d+r*Math.cos(i*Math.PI/8))
+      if(field.open(c.x,c.d,.4) && field.visible(p,c,.3,.3,.3)) weigh(c,r)
     }
     if(!spot) return false
     const there=gap(p,spot)<.8
     Object.assign(plan,{go:spot,near:.4,run:true,crouch:there,fight:hurt && !there?false:'halt'})
     return true
   }
+  const fromTheWall=()=>Object.assign(plan,{go:gap(p,at(24.2,222.4))>1.4?at(24.2,222.4):null,near:.8,face:goal})
   const fight=()=>{
     if(shelter()) return
+    if(g.goal.title==='Stop the machine gun') fromTheWall()
     // Whatever has to be done under fire is done when nobody is looking.
-    if(a && !a.cache && !a.loot && !(a.time>.8 && hot.some(a=>gap(a,p)<38 && sees(a)) && !a.raise)) press()
+    // With the bridge gone it doesn't matter who is left on the other bank.
+    const near=a?.wedge?24:38
+    if(a && !a.cache && !a.loot && !(a.time>.8 && hot.some(a=>gap(a,p)<near && sees(a)) && !a.raise)) press()
   }
   // Low and slow. If one of them could see him, out of his sight until he
   // looks somewhere else, but not all night.
@@ -81,23 +93,67 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
     }
     Object.assign(plan,{go:spot,near:.5})
   }
-  const wanted=a && !(a.job && !me.jobs.includes(a.job) || a.dress && a.dress!==me.dress || a.how && a.how!==me.spare ||
+  const wanted=a && !(a.job || a.send || a.side && a.side!==me.gun || a.dress && a.dress!==me.dress || a.how && a.how!==me.spare ||
     a.bill!=null && (!me.bills || now.step==='greet') || a.lifted && me.bills && now.bills.some(Boolean) || a.swap && !me.sign || a.scuff && !me.scuff ||
-    a.letter && !me.letter || a.pull)
-  if(id==='narrows' && !now.sprung && now.step!=='pull' && !(now.step==='hold' && hot.length)){
-    const pegs=now.ropes?.[0]==='logs' || !now.ropes?.length && g.log.jobs.includes('logs')?at(6,127):at(-8,127.4)
-    if(wild || me.shootFirst && now.step==='advance'){
-      Object.assign(plan,{fight:'halt',go:pegs,range:46})
+    a.letter && !me.letter)
+  // A shell on its way to where he stands. He has two seconds to be elsewhere.
+  const shell=!wild && g.shells.find(s=>!s.burst && gap(s,p)<5.4)
+  if(shell && !g.quiet){
+    const way=gap(shell,p)<.5?p.yaw:Math.atan2(p.x-shell.x,p.d-shell.d)
+    const spots=[0,.7,-.7,1.4,-1.4,2.4].map(turn=>at(p.x+5.5*Math.sin(way+turn),p.d+5.5*Math.cos(way+turn))).filter(c=>field.open(c.x,c.d,.4))
+    if(spots[0]) Object.assign(plan,{go:spots[0],near:.5,run:true,fight:false})
+    return false
+  }
+  if(id==='dig'){
+    if(wanted){press();return false}
+    if(now.step==='carry') plan.go={west:at(-13.6,127.3),east:at(11.6,129.6)}[me.gun]
+    if(now.step!=='work') return false
+    const spots={pine:at(-6.2,112.8),logs:at(3.4,123.4),pit:me.gun==='west'?at(17.4,127):at(-17.4,127.3),bank:at(0,130.2)}
+    const left=me.jobs.filter(job=>!g.log.jobs.includes(job)),manned=job=>now.crews.some(c=>c.job===job)
+    // Send whoever is free to the next job, then help with the first.
+    const next=now.crews.some(c=>!c.job) && left.find(job=>!manned(job)),here=next||left.find(manned)||left[0]
+    if(!here) return false
+    plan.go=gap(p,spots[here])>(next?18:1.8)?spots[here]:null
+    plan.face=spots[here]
+    if(a?.send===next && next) press()
+    else if(a?.job===here && !next) press()
+    return false
+  }
+  if(id==='narrows' && now.step==='wait'){
+    const stone=at(1.9,107.4),lying=g.goal.d<109
+    if(wild || me.shootFirst && now.did.includes('forward')){
+      Object.assign(plan,{fight:'halt',range:46})
       return false
     }
-    Object.assign(plan,{go:gap(p,pegs)>1.2?pegs:null,crouch:true,run:false,face:at(0,108)})
-    if(now.step==='advance' && a?.pull){
-      const lead=Math.max(...g.unit(now.round===1?'first':'second').filter(a=>a.calm && a.tag!=='officer').map(a=>a.d))
-      if(lead>=(now.ropes[0]==='pine'?107.4:116.4)+me.pull && clock-(b.pressed??-9)>1.2){b.pressed=clock;plan.tap='KeyE'}
+    Object.assign(plan,{go:lying?null:goal,crouch:lying || foes.length>0,run:false,face:stone})
+    const lead=Math.max(-1,...g.unit('first').map(a=>a.d))
+    if(lead<107.4+me.pull) return false
+    if(!a?.pull) Object.assign(plan,{fight:'halt',range:46})
+    else if(clock-(b.pressed??-9)>1.2){b.pressed=clock;plan.tap='KeyE'}
+    return false
+  }
+  // Behind the gun he stays there until he is told to run.
+  if(id==='turns' && now.step==='cover'){
+    const rest=p.hp<(b.resting?85:42)
+    b.resting=rest
+    if(g.manning && !rest){Object.assign(plan,{go:null,fight:true,range:60});return false}
+    if(rest && !g.manning){fight();return false}
+    if(g.manning || g.gunNear){
+      if(clock-(b.pressed??-9)>.6){b.pressed=clock;plan.tap='KeyE'}
+      return false
+    }
+    Object.assign(plan,{go:goal,near:.6,run:true,fight:false})
+    return false
+  }
+  if(hot.length && !g.quiet){
+    fight()
+    // Behind the logs he puts his head up to shoot, and down again.
+    if(!wild && id==='narrows' && !plan.go && plan.fight==='halt' && now.did.includes('spread')){
+      if(gap(p,goal)<2.4) Object.assign(plan,{go:gap(p,goal)>.7?goal:null,near:.6})
+      if(hot.filter(a=>gap(a,p)<44 && sees(a)).length>1 && clock%4.4<1.5) plan.crouch=true
     }
     return false
   }
-  if(hot.length && !g.quiet && g.now.step!=='pull'){fight();return false}
   if(wanted){press();return false}
   if(id==='wade' && now.step==='shoe') plan.near=1.6
   if(id==='hamlet' && me.bills && now.step==='pot' && now.did.includes('tear') && now.bills.some(Boolean))
@@ -121,15 +177,10 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
       }
     }
   }
-  if(id==='dig' && now.step==='work'){
-    const next=me.jobs.find(job=>!g.log.jobs.includes(job))
-    if(next) plan.go={pine:at(-6.2,112.8),logs:at(3.4,123.4),bank:at(9.6,127.6)}[next]
-  }
   if(id==='overhang' && now.step==='choose'){
-    plan.go=at(g.tags[me.dress].x,g.tags[me.dress].d)
+    plan.go=plan.face=at(g.tags[me.dress].x,g.tags[me.dress].d)
     plan.near=1.4
   }
-  if(id==='ridge' && now.step==='hide') Object.assign(plan,{crouch:!wild,near:1,fight:wild?'halt':false})
   if(id==='bridge'){
     if(now.step==='picket'){
       // Lie down behind the bank, wait for the whistle, then fire first. Or
@@ -139,7 +190,7 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
       else Object.assign(plan,{go:at(8.4,217.4),crouch:true,run:false})
     }else plan.fight='halt'
     // A man on a rock is shot at from where you are, not walked up to.
-    if(now.step==='shield' && now.shooter && !plan.crouch) Object.assign(plan,{go:gap(p,at(24.2,222.4))>1.4?at(24.2,222.4):null,near:.8,face:goal})
+    if(now.step==='shield' && now.shooter && !plan.crouch) fromTheWall()
   }
   return false
 }`

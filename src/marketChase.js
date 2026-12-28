@@ -344,7 +344,7 @@ export const chase={
       const boots=ops.hunt.men.reduce((best,m)=>Math.min(best,distance(m.a,printer)),Infinity)
       if(!facts.out && (boots<1.5 || time>32)){
         facts.out=2
-        ops.talk([P('가! 옥분이한테… 활자 챙기라고 해!','Go! Tell Ok-bun… tell her to save the type!')],true)
+        ops.talk([P('가! 옥분이한테… 활자 챙기라고 해!','Go! Tell Ok-bun… tell her to save the type!')],true) // voice: shout
       }
       if(!facts.out) return false
       if(facts.out===1) ops.aim(point(12.4,17),'','Run','')
@@ -410,7 +410,7 @@ export const chase={
       if(!lane.second && p.d<-10.4) lane.second=1,straggler(ops),enter(ops,[[13.4,-15.3],[18.4,-15.2],[21.6,-15.4]],{pace:5.4})
       // Somebody has gone down in front of him.
       if(!lane.fallen && weaver && !weaver.hidden && free(ops,'weaver')){
-        if(near(ops,weaver,7)) ops.once('down',[V('발이… 발목이…','My ankle… I can’t…')])
+        if(near(ops,weaver,7)) ops.once('down',[V('발이… 발목이…','My ankle… I can’t…')]) // voice: weak
         const m=hunt.men.find(m=>m.state==='chase' && distance(m.a,weaver)<1.3)
         if(ops.offer('up',weaver,'Pull her to her feet',{time:.55,reach:2.3,height:.5,front:.1,hands:'assist',cost:-.5})){
           lane.fallen=1
@@ -501,7 +501,7 @@ export const chase={
         f.pose='pound'
         ox.knock+=dt
         if(Math.floor(ox.knock/.42)!==Math.floor((ox.knock-dt)/.42)) game.emit('wood',house.front)
-        if(ox.knock>.3) ops.once('door',[K('문 좀 열어 줘요! 제발!','Open the door! Please!')])
+        if(ox.knock>.3) ops.once('door',[K('문 좀 열어 줘요! 제발!','Open the door! Please!')]) // voice: shout
         if(ox.knock>=3 || ox.knock>1.6 && p.d>-6){
           ox.knock=3
           f.pose=null
@@ -567,7 +567,7 @@ export const chase={
         if(f.dest) f.speed=clamp(distance(f,f.dest)*2.2,1.4,6)
         if(!hunt.chased){
           if(p.crouch>.3) f.duckUntil=ops.clock+.3
-          ops.once('low',[K('… 앉아. 저 앞에 있어.','…Get down. They’re in front of us.')])
+          ops.once('low',[K('… 앉아. 저 앞에 있어.','…Get down. They’re in front of us.')]) // voice: whisper
         }
       }
       ops.aim(inside?house.back:point(42.2,20.4),inside?'Back door':'Way out',inside?'Out through the back':'Get across the yard',
@@ -585,7 +585,7 @@ export const chase={
     truce:true,
     enter(ops){
       ops.facts.wall={}
-      ops.talk([K('말이다. 벽 뒤로. 숨도 쉬지 마.','A horse. Behind the wall. Don’t even breathe.')],true)
+      ops.talk([K('말이다. 벽 뒤로. 숨도 쉬지 마.','A horse. Behind the wall. Don’t even breathe.')],true) // voice: whisper
     },
     resume(ops){
       const {facts}=ops

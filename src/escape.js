@@ -599,6 +599,7 @@ const yard={
 
 // Whoever has been in there longest goes down first. He would rather be left.
 const weak={cell0:'Prisoner',cell1:'Printer',cell4:'Student'}
+const namil='Boatman|강 건널 일 생기면 남일이를 찾게. 휘파람 부는 놈이야.|If you ever have to cross the river, find Nam-il. He’s the one who whistles.'
 const slope={
   enter(ops){
     const id=Object.keys(weak).find(id=>lame(ops,id) && !bornBy(ops,id) && ops.who(id).freed && ops.who(id).hp && outside(ops.who(id)))
@@ -622,6 +623,8 @@ const slope={
   update(ops,dt){
     const {facts,p}=ops,a=ops.who(facts.weak)
     bear(ops,dt)
+    // He says it on the way up, not when everybody has stopped.
+    if(p.d>74 && !ops.tension && ops.who('cell5').freed && ops.who('cell5').hp && distance(ops.who('cell5'),p)<14) ops.chat('namil',namil)
     // Under the trees it is too dark to shoot at anybody. They search along the wall.
     if(p.d<79) answerAlarm(ops,dt)
     else for(const b of ops.enemies) if(!b.calm && distance(b,p)>5) Object.assign(b,{calm:true,wary:true,notice:0,target:null,waypoint:null,path:null,leg:0,waitFrom:null,
@@ -696,7 +699,7 @@ export const escape={
     over(ops){
       const {deeds}=ops.game
       const out=id=>deeds.has(inmates[id].deed)
-      const river=out('cell5')?['Boatman|강 건널 일 생기면 남일이를 찾게. 휘파람 부는 놈이야.|If you ever have to cross the river, find Nam-il. He’s the one who whistles.']:[]
+      const river=out('cell5') && !ops.said('namil')?[namil]:[]
       // Somebody the player left behind may be the one who knew.
       const last=ops.facts.tried?[]:[J('민재는… 불러도 대답이 없었어.','Min-jae… I called him, and he never answered.')]
       if(!out('cell2')) return [...last,...river,J('집에 가야 해. 은지 깨워 주기로 했어.','I have to go home. I promised I’d wake Eun-ji.')]

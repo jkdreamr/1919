@@ -151,10 +151,10 @@ export class Hunt {
     this.know()
     // He comes the whole way round the corner before he turns on anybody.
     if(m.state==='enter'){
-      if(!m.called) m.called=true,m.then='chase',bark(this.game,m.a,'spotted')
+      if(!m.called) m.called=true,m.then='chase',bark(this.game,m.a,'chase')
       return
     }
-    bark(this.game,m.a,'spotted')
+    bark(this.game,m.a,'chase')
     this.game.emit('whistle',m.a)
     this.found=this.clock
     for(const other of this.men) if(other===m || distance(other.a,m.a)<19 && other.state!=='post' && other.state!=='enter') this.become(other,'chase')

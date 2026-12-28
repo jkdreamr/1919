@@ -683,6 +683,8 @@ export class Battle {
       a.waypoint=this.field.route(a,dest)
       a.pathTime=this.clock+.28
     }
+    // No way out of where he stands: he has a shoulder a hair's breadth in a wall.
+    if(a.waypoint===a) this.field.shed(a,.05)
     const yaw=bearing(a,a.waypoint)
     a.yaw=yaw
     a.walk=1

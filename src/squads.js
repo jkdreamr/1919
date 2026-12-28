@@ -12,11 +12,11 @@ import {fetch} from './wounded.js'
 // kind into a voice and a subtitle. Left and right are the player's own, so a
 // warning points at the side the danger will come from.
 //   either side  contact cover reload down lost clear aid
-//   enemy        heard spotted flankLeft flankRight push fallback light fooled where
+//   enemy        heard flankLeft flankRight push fallback light fooled where
 //   bystander    bump gun shot
 //   ally         ack cannot noshot empty pinned ours gunUp gunOut
 //   either side  grenade, enemy throw charge
-const again={contact:7,spotted:7,heard:7,cover:6,reload:5,down:4,lost:9,clear:12,flankLeft:4,flankRight:4,
+const again={contact:7,chase:7,heard:7,cover:6,reload:5,down:4,lost:9,clear:12,flankLeft:4,flankRight:4,
   push:7,light:9,fooled:3,where:8,fallback:12,ack:.5,cannot:1.2,noshot:1.2,empty:1.2,pinned:1.2,aid:5,
   bump:6,gun:4,shot:90,grenade:1.4,throw:3,ours:2.5,charge:4,gunUp:40,gunOut:6}
 const urgent=new Set(['flankLeft','flankRight','fallback','ack','cannot','noshot','empty','pinned','aid','grenade','throw','ours','charge','gunUp','gunOut'])

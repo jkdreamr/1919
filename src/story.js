@@ -367,7 +367,7 @@ export const deeds={
   stonesOwed:'He owes Sun-deok eight pretty stones',
   socksGiven:'Nam-il put his new socks on a boy with wet feet',
   billsDown:'Ok-bun’s handbills came down before the soldiers could ask who printed them',
-  heldFire:'Nobody fired at the narrows',
+  heldFire:'Nobody fired until the first soldier passed the white stone',
   haeSuHome:'Jeong Hae-su walked out of the valley',
   chilBokHome:'Park Chil-bok crossed the bridge',
   legBound:'The last bandage went on Gi-tae’s leg',
