@@ -98,7 +98,8 @@ export const home=[
     [.36,.004,.04,.62,.004,.4,0x17140f,.3,0,0,18]],
     at:()=>({...left.can,yaw:.6})},
   {id:'fatherHat',look:'matte',parts:[[0,.014,0,.56,.016,.56,0xa88848,0,0,.05,22],[.01,.036,.01,.44,.03,.44,0xb8995a,0,0,.05,22],[.02,.07,.02,.31,.045,.31,0xb39352,0,.03,.07,20],[.035,.105,.03,.17,.04,.17,0xa88848,0,.06,.1,16],[.05,.075,-.12,.2,.05,.13,0x2a2119,.4,.1,.2]],
-    at:game=>facts(game).hat?null:{...left.hat,yaw:.4}},
+    // It always lay by the door.
+    at:game=>!facts(game).hat?{...left.hat,yaw:.4}:facts(game).barefoot?{x:step.x+.72,d:step.d-.04,yaw:-.3}:null},
   {id:'ledger',far:14,level:game=>facts(game).signed??0,at:game=>before(game,'schoolyard')?{x:3.02,d:36.45,y:.842,yaw:1.5}:null,
     page:{px:384,w:.34,l:.42,draw(c,w,h,level){
       sheet(c,w,h)
