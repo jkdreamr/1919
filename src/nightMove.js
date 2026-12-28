@@ -960,6 +960,8 @@ const dawn={
       ops.cart.place(137,-42.6,-Math.PI/2)
       ops.cart.state.away=false
     }
+    // It is over. Nobody goes on running from soldiers who have left.
+    for(const a of ops.people) if(a.side>=0) Object.assign(a,{fright:null,afraid:false,duckUntil:0,easyUntil:ops.clock+60})
     // Whoever was still hunting has gone back to report an empty camp.
     for(const a of ops.enemies) Object.assign(a,{hp:a.hp,fled:true,hidden:distance(a,ops.p)>30||!ops.field.visible(ops.p,a,ops.p.y,1.4),side:0,calm:false,round:null})
   },
@@ -970,6 +972,13 @@ const dawn={
   update(ops,dt){
     const {facts,game,p}=ops,him=ops.who('mentor'),gran=ops.who('gran'),boy=ops.who('dol')
     const left=tell(ops,dt),round=facts.round??=[]
+    // Whoever has not found the way to the fire by now is brought there while he looks elsewhere.
+    for(const id of [...fed,'birth','bride','dol','boymother']){
+      const a=ops.who(id)
+      if(!a?.hp || a.still?.x===undefined || distance(a,a.still)<8) continue
+      a.astray??=ops.clock
+      if(ops.clock-a.astray>14 && distance(a,p)>6 && !inView(game,a) && !inView(game,a.still)) Object.assign(a,ops.field.nearest(a.still.x,a.still.d))
+    }
     // Whoever is telling him something has his attention until the last sentence.
     const story=facts.spoken[facts.tale]
     if(left && game.queue.length) facts.heard=story

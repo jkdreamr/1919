@@ -113,8 +113,9 @@ function refuge(game,a,eyes){
 // Whoever has a job, a guide or somebody's arms round him keeps to that.
 const spokenFor=a=>a.staged || a.carried || a.carriedBy || a.onCart || Math.abs(a.lift||0)>.05 || a.house || a.brave ||
   a.downed || a.down>.3 || a.march
-// Tied hands or a soldier's fist in the collar. All they can do is get down.
-const held=(game,a)=>a.captive || a.hostage || game.scout===a && game.captive?.state!=='free'
+// Tied hands, a soldier's fist in the collar, or somebody on a stretcher
+// between two of them. All they can do is get down.
+const held=(game,a)=>a.pose==='bear' || a.pose==='bearBack' || a.captive || a.hostage || game.scout===a && game.captive?.state!=='free'
 
 // Runs a frightened person. True while the fright owns the feet.
 export function takeFright(game,a,dt){

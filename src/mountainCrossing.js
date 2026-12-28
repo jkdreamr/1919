@@ -493,7 +493,10 @@ export const crossingPhases=[
       // Whoever is hit on the last few steps is pulled up and pushed on, and so
       // is whoever has stopped on the bridge.
       if(['last','drop'].includes(now.step)) for(const a of [lee,mentor,...standing(g)]) if(a?.hp && a.x<38.2){
-        if(a.downed?clock-(a.downedAt??0)<3:now.step==='last' || a.path?.length || g.since<3) continue
+        // Nobody holds the whole company up for long, whatever he has caught on.
+        const stuck=now.step==='drop' && g.since>20 && !(a.nudged>clock-8)
+        if(a.downed?clock-(a.downedAt??0)<3:now.step==='last' || a.path?.length && !stuck || g.since<3) continue
+        if(stuck) Object.assign(a,{nudged:clock,spent:false,mending:0,stun:0,waypoint:null})
         if(a.downed) g.revive(a,60)
         g.sendOff(a.tag,over.filter(([x,d])=>x>a.x+1 || d>a.d+3 && d>230),{speed:3})
       }

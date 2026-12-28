@@ -932,6 +932,8 @@ export function bearers(ops,dt){
   if(facts.porters!==1) return
   const back=ops.who('groom'),front=ops.who('f2')
   if(!back?.hp || !front?.hp) return
+  // Neither lets go of her to run for cover, whoever is shooting.
+  for(const a of [back,front]) Object.assign(a,{fright:null,afraid:false})
   const gap=distance(front,back),step=clamp(gap-length,-dt*2,dt*3.4)
   const was=point(back.x,back.d),yaw=bearing(back,front)
   if(Math.abs(step)>.001) field.move(back,step*Math.sin(yaw),step*Math.cos(yaw))

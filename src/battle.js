@@ -907,6 +907,9 @@ export class Battle {
       if(!a.hp) {
         a.down=Math.min(1,a.down+dt*1.8)
       }else if(a.downed) lie(this,a,dt)
+      // Done with fighting, but not left behind: in the mountains he goes on
+      // with the others when they are sent on, and only sits down between.
+      else if(a.spent && this.mountain && !a.down && (a.dest || a.path?.length)) a.seated=false,this.ai(a,dt)
       else if(a.spent || a.mending && !this.rescue?.holds(a)) limp(this,a,dt)
       else if(a.rising){
         a.down=Math.max(0,a.down-dt*.9)
