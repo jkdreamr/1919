@@ -690,6 +690,6 @@ export const parting={
   resume(ops){ops.game.kind=''},
   update(ops,dt){
     hearth(ops,3)
-    return steps(ops,'parting',goodbyes,dt) && ops.cut('New Year, 1920')
+    return steps(ops,'parting',goodbyes,dt)
   }
 }

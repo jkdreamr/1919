@@ -522,6 +522,7 @@ export class Battle {
     p.fire=1
     p.shotAt=this.clock
     p.shotOrigin=point(p.x,p.d)
+    p.shotRay={x:p.x,d:p.d,y:p.y,vx,vd,vy,range}
     p.shotKind=this.kind
     this.shots++
     const brace=1-.29*p.aim-.16*p.crouch-.21*p.cover*p.aim
