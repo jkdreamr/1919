@@ -51,7 +51,7 @@ export class Hunt {
       hp:100,still:null,pose:null,activity:null,leaving:false,pursuing:false,post:null,shelter:null,flee:null,name:a.key==='guard4'?'Sergeant':(a.seed??0)%2?'Conscript':'Soldier'})
     let m=this.men.find(m=>m.a===a)
     if(!m) this.men.push(m={a})
-    Object.assign(m,{state,since:this.clock,sure:0,sees:false,k:-1,stun:0,hop:null,lunge:0,rest:0,slow:0,at:null,spot:0,share:null,then:null,path:null,beat:null,line:false,called:false,side:((this.men.length*37)%7-3)*.16,...more})
+    Object.assign(m,{state,since:this.clock,sure:0,sees:false,k:-1,stun:0,hop:null,lunge:0,rest:0,slow:0,at:null,spot:0,share:null,then:null,path:null,beat:null,line:false,hold:0,called:false,side:((this.men.length*37)%7-3)*.16,...more})
     if(state==='chase') this.know()
     return m
   }
@@ -85,6 +85,8 @@ export class Hunt {
       known||=m.sees && m.state==='chase'
     }
     if(known) this.know()
+    // Whoever has him in sight tells the others, and Jun-seo hears how close.
+    if(known && clock-max(this.found??-9,this.blown??-9)>5.5) this.blown=clock,this.game.emit('whistle',this.men.find(m=>m.sees && m.state==='chase').a)
     for(const m of this.men){
       this.act(m,dt)
       heat=max(heat,m.state==='chase'?m.sees?1:.72:m.sure)
@@ -137,7 +139,7 @@ export class Hunt {
         if(m.state!=='chase') m.share=point(p.x+sin(this.clock)*.8,p.d+cos(this.clock)*.8)
       }
     }
-    if(m.state==='chase' || m.line) return
+    if(m.state==='chase' || m.line || m.hold>0) return
     m.sure=clamp(m.sure+(gain?gain*dt*(1+this.ease):-dt*.34),0,1)
     if(m.sure>=.45 && !m.heard && !m.sees){
       m.heard=true
@@ -189,6 +191,7 @@ export class Hunt {
   }
   stand(m,dt){
     const {a}=m,{p,clock}=this,{post}=m
+    if(m.hold>0 && (m.hold-=dt)<=0) return this.spot(m)
     if(post && distance(a,post)>.4) return this.game.walk(a,post,3.4,dt)
     turnTo(a,m.sure>.12?bearing(a,p):(post?.yaw??a.yaw)+(m.sweep??.5)*sin(clock*.9+m.side*9),dt,2.6)
     this.reach(m,dt)

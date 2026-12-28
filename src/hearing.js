@@ -14,6 +14,8 @@ const carry={
   impact:[4,1.1,0],
   body:[4,1.1,0],
   boot:[2.2,1.25,0],
+  // Somebody who runs after him is all he listens for.
+  heel:[4.2,1,.04],
   // A pea whistle is meant to be found from across a field.
   whistle:[16,.62,.24],
   call:[7,.72,.08],
@@ -388,7 +390,7 @@ export class Hearing {
       // Six pairs of boots are all anyone can tell apart.
       if(near.length>6 && near.findIndex(n=>n[1]===a)>5) continue
       const pace=clamp(track.speed/3.6,.25,1.15)
-      this.play(underfoot(game,a),a,{kind:'boot',scale:(a.side<0||a.loud||a.hunting?1.25:.42)*(.35+.65*pace)*(1-.5*(a.duck||0))})
+      this.play(underfoot(game,a),a,{kind:a.hunting?'heel':'boot',scale:(a.side<0||a.loud||a.hunting?1.25:.42)*(.35+.65*pace)*(1-.5*(a.duck||0))})
     }
   }
 

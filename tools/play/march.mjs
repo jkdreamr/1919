@@ -149,6 +149,7 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
       return visit(who('daughter'),.9),press('hold'),plan.run=true,{special:true}
     }
     if(pick.topple && a?.id.startsWith('stand') && hot) tap(.3)
+    if(facts.blue.cut && b.skill>.05) return follow('round',[[39.6,41],[36,40.6],[33.4,41.4],[31,43],[25,43.2],[22.8,45],[22.4,52],[22.6,59.4],[24.8,61],[31,61],[32,63.6],[32,71]])
     return follow('north2',[[39.6,41],[36,40.2],[33.4,41],[32.4,43.8],[31.6,49.6],[31.8,54.8],[31.8,58,'hop'],[32,61],[32,64.4],[32,71]])
   }
   if(event==='crossing'){
@@ -186,6 +187,8 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     visit(who('friend'),1.5)
     plan.run=false
     if(facts.knot===1) Object.assign(plan,{go:null,face:who('father')})
+    const her=who('minmother'),him=who('friend')
+    if(facts.salt===1 && pick.shield && Math.hypot(her.x-him.x,her.d-him.d)<8) Object.assign(plan,{go:{x:him.x*.5+her.x*.5,d:him.d*.5+her.d*.5},near:.2,face:her,run:true})
     if(a?.id==='wrists') grip('wrists')
     if(a?.id==='shut' && pick.shut) plan.interact=true
     return {special:true}

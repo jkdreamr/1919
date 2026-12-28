@@ -1,7 +1,7 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {along} from './march.js'
 import {arrive} from './arrivals.js'
-import {bring,line,look,near,put,send,speaking,stand} from './scenes.js'
+import {between,bring,line,look,near,put,send,speaking,stand} from './scenes.js'
 
 // The streets of market day: the flag, the houses that open their doors, the
 // people under the carts, the washing and the rope.
@@ -10,6 +10,7 @@ import {bring,line,look,near,put,send,speaking,stand} from './scenes.js'
 //   shopSpared          nobody threw a stone at the bean sprout shop
 //   pinnedOut           whoever was under the cart got away
 //   washersSafe         the washing never missed a beat
+//   saltKept            Min-jae never saw his mother beside the road
 //   fatherKnot          he held Father's knot shut and nobody saw it was loose
 const J=line('Jun-seo'),K=line('Min-jae'),O=line('Ok-bun'),P=line('Printer'),T=line('Tae-sik'),D=line('Dae-hyun')
 const C=line('Crowd'),F=line('Officer'),W=line('Old man'),S=line('Soldier')
@@ -341,7 +342,7 @@ export const streets={
     place:'The road to the prison',
     truce:true,
     from:[-9.5,72.7,right,0],
-    enter(ops){Object.assign(ops.facts,{walked:0,knot:0,checks:0,slip:0})},
+    enter(ops){Object.assign(ops.facts,{walked:0,knot:0,checks:0,slip:0,salt:0})},
     resume(ops){
       const {facts,game}=ops,{deeds}=game
       const order=['printer','master','friend']
@@ -353,6 +354,7 @@ export const streets={
       settle(ops,0)
       const places=[['shop',-2.7,77],['weaver',2.6,78.4],['cloth',-2.8,81],['granny',2.7,87.6],['potter',-2.7,86.2],['student',-2.8,90.4],['washer2',2.8,91.6]]
       for(const [id,x,d] of places) if(ops.who(id) && !facts.line.includes(id) && (id!=='granny' || deeds.has('grannySafe'))) put(ops,id,x,d,x<0?right:-right,{hidden:false,seated:false,pose:null,hp:100})
+      put(ops,'minmother',2.7,83.2,-right,{hidden:false,seated:false,pose:null,hp:100,still:{x:2.7,d:83.2,face:'friend'}})
       put(ops,'father',father.x+(facts.knot?0:.7),father.d,-right,{hidden:false})
       for(const name of ['daughter','inlaw','young','boy','elder','search0','search1']) if(ops.who(name)) ops.who(name).hidden=true
     },
@@ -377,11 +379,7 @@ export const streets={
           J('옥분이는 갔어요. 활자는 못 챙겼고요.','She got away. The type didn’t.'),
         P('… 그럼 됐어.','…Then that’s all right.')
       ])
-      if(p.d>78) ops.chat('salt',[
-        K('우리 어머니 있어?','Is my mother there?'),
-        J('… 안 보여.','…I can’t see her.'),
-        K('다행이다. 소금 산다고 했는데.','Good. I told her I was buying salt.')
-      ])
+      salt(ops,dt)
       if(!facts.knot && facts.pace>21.5){
         facts.knot=1
         send(ops,'father',[[p.x+.75,p.d+.25]],1.6)
@@ -457,6 +455,22 @@ export const streets={
       return !game.queue.length
     }
   }
+}
+// This morning he stood between the two of them for a joke.
+function salt(ops,dt){
+  const {facts,game,p}=ops,{friend,minmother:her}=game.tags
+  if(facts.salt>1 || !her || p.d<74.6) return
+  if(!facts.salt) facts.salt=1,facts.seen=0,ops.talk([K('우리 어머니 있어?','Is my mother there?')])
+  const gap=distance(her,friend),shielded=between(p,her,friend)<.75
+  if(gap<8) ops.aim(her,'','Keep between Min-jae and his mother',shielded?'':'He can see her')
+  if(gap<5.5 && !shielded) facts.seen+=dt
+  if(facts.seen<1.8 && friend.d<her.d+2.4) return
+  facts.salt=2
+  if(facts.seen<1.8) game.deeds.add('saltKept')
+  ops.talk(facts.seen<1.8?[
+    J('… 안 보여.','…I can’t see her.'),
+    K('다행이다. 소금 산다고 했는데.','Good. I told her I was buying salt.')
+  ]:[K('… 다 보셨네.','…She saw me.')],true)
 }
 const progressOf=p=>p.d>73.6?9.6+Math.max(0,p.d-72.7):clamp(p.x+9.5,0,9.6)
 // Where everybody on the rope is, given how far it has gone.

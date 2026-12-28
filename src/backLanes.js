@@ -18,6 +18,8 @@ export const mouth=point(21.4,18)
 export const house={x:36,d:.4,front:point(36,-3.1),back:point(35,3.9)}
 export const longWall={x:41.4,from:25.4,to:38.6}
 export const lastGate=point(32,62)
+// A shop with its door open, while the street is still a market.
+export const shopDoor=point(24.8,-6.5)
 export const yardGate=point(42.2,20)
 // The gaps between the houses that soldiers come out of, one after another.
 export const sideStreets=[34,43,52,61].map(d=>point(29,d))
@@ -35,11 +37,12 @@ export function backLanes(field,art){
   const wall=(x1,d1,x2,d2,h=1.95)=>kit.wall(x1,d1,x2,d2,h)
 
   // Between the cloth lane and everything east of it.
-  for(const d of [20.5,11.5,2.5,-6.5,-15.5,-24.2]) home(27.6,d,west)
+  for(const d of [20.5,11.5,2.5,shopDoor.d,-15.5,-24.2]) home(27.6,d,west,d===shopDoor.d && {room:true,gap:1.3})
+  place(field,{id:'shopDoor',kind:'gate',x:shopDoor.x,d:shopDoor.d,w:.2,l:1.3,look:'door',state:'open'})
   for(const d of [16,-2,-11,-19.9,25]) wall(27.6,d-.85,27.6,d+.85)
   for(const d of [29.5,38.5,47.5,56.5,65.5]) home(27.6,d,d%2?west:east)
   for(const d of [24.5,33.5,47,56,65]) home(36.6,d,west)
-  for(const d of [29,51.5,60.5]) wall(36.6,d-1,36.6,d+1)
+  for(const d of [29,60.5]) wall(36.6,d-1,36.6,d+1)
   // The yard of the houses on the street, with one way through.
   wall(19.8,-1.2,19.8,-13.2)
   wall(19.8,-17,19.8,-33)
