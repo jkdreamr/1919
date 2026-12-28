@@ -5,7 +5,7 @@ import {Battle} from '../src/battle.js'
 import {Field,bearing,distance,random} from '../src/field.js'
 import {place} from '../src/objects.js'
 import {atFeet,blastDamage,explode,foresee,launch,ringing,threatening,throwFrom} from '../src/grenades.js'
-import {emplace,restoreGuns,saveGuns} from '../src/machineGun.js'
+import {emplace,relieve,restoreGuns,saveGuns} from '../src/machineGun.js'
 import {restorePlayer,savePlayer} from '../src/roster.js'
 
 const still={forward:0,right:0,run:false,crouch:false,aim:false,fire:false,grenade:false}
@@ -276,6 +276,28 @@ const gunWorld=(walls=[],more={})=>{
   run(game,12)
   assert.equal(gun.state,'up')
   assert.ok(distance(gun,{x:0,d:40})<.1)
+}
+{ // Shot on the way. Others run to where it was dropped and bring it up.
+  const game=world()
+  Object.assign(game.p,{x:25,d:0})
+  const add=([x,d])=>Object.assign(game.add('enemy',x,d,-1),{guardPoint:{x,d}})
+  const crew=[[0,60],[0,61]].map(add)
+  const gun=emplace(game,{x:0,d:40,yaw:Math.PI,arc:.6,side:-1,crew})
+  run(game,2)
+  for(const a of crew) Object.assign(a,{hp:0,down:1})
+  run(game,1)
+  assert.ok(gun.out)
+  const dropped={x:gun.x,d:gun.d},more=[[9,68],[10,69]].map(add)
+  relieve(gun,more)
+  let last={...more[0]}
+  run(game,3,{},()=>{
+    assert.ok(distance(last,more[0])<.12,'he runs, he does not slide')
+    last={x:more[0].x,d:more[0].d}
+    if(distance(more[0],gun)>1.3) assert.ok(distance(gun,dropped)<.05,'nobody has hold of it yet')
+  })
+  assert.ok(!gun.out)
+  run(game,18)
+  assert.ok(gun.state==='up' && distance(gun,{x:0,d:40})<.1)
 }
 { // A checkpoint keeps the gun, its crew, the strips and what he carries.
   const {game,gun,crew}=gunWorld()

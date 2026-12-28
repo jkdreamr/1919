@@ -215,7 +215,7 @@ export const blastDamage=range=>150*clamp(1-(range-1.7)/(reachOf-1.7),0,1)**1.75
 export function explode(game,{x,d,y=.35},{shooter,power=1}={}){
   const {field,p,clock}=game
   const spot={x,d,y:Math.max(.25,y)}
-  game.emit('blast',spot)
+  game.emit('blast',spot,{size:Math.sqrt(power)})
   const smokes=game.smokes??=[]
   smokes.push({x,d,r:2.5*Math.sqrt(power),at:clock,life:4.6})
   if(smokes.length>8) smokes.shift()
