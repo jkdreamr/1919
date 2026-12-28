@@ -1256,6 +1256,8 @@ function hud(dt){
   $('injury').style.opacity=Math.min(1,(100-p.hp)/95+Math.max(0,.85-game.sinceHit))
   $('fallback').hidden=pad.active || !!document.pointerLockElement
   $('dialogue').classList.toggle('meal',!!game.complete && step.event==='rest')
+  // Light words on a white sheet can't be read.
+  $('dialogue').classList.toggle('sheet',['handbill','letter','packet','roster','notebook'].includes(game.held?.kind??game.held))
   hudText('advance','F · Next line \u00a0 Hold F · Skip exchange')
   subtitle(game.withheld?undefined:game.queue[0])
 }
