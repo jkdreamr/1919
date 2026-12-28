@@ -51,7 +51,7 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
       if(value<cost){cost=value;spot=c}
     }
     // In the pass he knows where the logs are, and the ground behind them.
-    if(id==='narrows') for(const [x,d] of [[-10,126.8],[-11.6,126.8],[10,127.6],[11.4,127.6],[-4.6,134.6],[7.6,133.4]]) weigh(at(x,d),.7*gap(p,at(x,d)))
+    if(id==='narrows') for(const [x,d] of [[-10,126.8],[-11.6,126.8],[10,127.6],[11.4,127.6],[-6.6,134.4],[7.6,133.4]]) weigh(at(x,d),.7*gap(p,at(x,d)))
     else for(let i=0;i<16;i++) for(const r of [1.2,2.4,4,6.5,9]){
       const c=at(p.x+r*Math.sin(i*Math.PI/8),p.d+r*Math.cos(i*Math.PI/8))
       if(field.open(c.x,c.d,.4) && field.visible(p,c,.3,.3,.3)) weigh(c,r)
