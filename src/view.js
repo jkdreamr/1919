@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {tended} from './clearings.js'
-import {beats,bedside} from './coat.js'
+import {beats,bedside,kneelingAt} from './coat.js'
 import {lowered} from './lowered.js'
 import {Art,textureSet} from './art.js'
 import './shading.js'
@@ -2225,6 +2225,13 @@ export class View {
       p.yaw=-.035+.18*lower
       p.pitch=-.32+.12*lower
     }
+    // A stone or a stump may keep his knees away from his friend. He leans
+    // over it, because both hands have to reach the coat.
+    const knees=event==='goodbye' && game.coveredAt!=null?kneelingAt(game):p,over=this.over??={x:0,d:0}
+    over.x+=(knees.x-p.x-over.x)*(1-Math.exp(-dt*3))
+    over.d+=(knees.d-p.d-over.d)*(1-Math.exp(-dt*3))
+    c.position.x+=over.x*motion
+    c.position.z-=over.d*motion
     if(event==='goodbye' && motion){
       const lee=game.tags.lee,side=game.farewellSide
       const age=game.coveredAt==null?0:game.clock-game.coveredAt
@@ -2234,13 +2241,14 @@ export class View {
       // Look down for the coat, follow it up his chest, then meet his eyes.
       const hem=T.MathUtils.smoothstep(age,beats.release,beats.tug)*(1-T.MathUtils.smoothstep(age,beats.spread,beats.rest))
       const focus=bedside(lee,side*(.5*picking-.14*hem),T.MathUtils.lerp(-.78,-.12,picking)+.36*hem)
+      const eye={x:c.position.x,d:-c.position.z}
       c.position.y-=.1*picking+.16*lean
       c.position.x+=.2*lean*Math.sin(p.yaw)
       c.position.z-=.2*lean*Math.cos(p.yaw)
-      const angle=bearing(p,focus)-p.yaw
+      const angle=bearing(eye,focus)-p.yaw
       const ease=1-Math.exp(-dt*5)
       p.yaw+=Math.atan2(Math.sin(angle),Math.cos(angle))*ease
-      p.pitch+=(Math.atan2(.28-c.position.y,Math.max(.25,distance(p,focus)-.2*lean))-p.pitch)*ease
+      p.pitch+=(Math.atan2(.28-c.position.y,Math.max(.25,distance(eye,focus)-.2*lean))-p.pitch)*ease
     }
     if(motion && event==='rest'&&game.wait>0){
       const focus=event==='rest'?{x:-2,d:39.2}:{x:-.64,d:1.6}

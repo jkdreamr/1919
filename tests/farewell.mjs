@@ -50,10 +50,18 @@ for(const yaw of [0,1.2,Math.PI,-2]) for(const side of [-1,1]){
   const lee={x:3,d:-4,yaw}
   const p=bedside(lee,side*1.3,.4)
   const game={p,tags:{lee},coveredAt:null,clock:0,get farewellSide(){return farewellSide(this)},
-    field:{move(q,x,d){q.x+=x;q.d+=d}}}
+    field:{open:()=>true,move(q,x,d){q.x+=x;q.d+=d}}}
   assert.equal(game.farewellSide,side)
   for(let i=0;i<120;i++) kneelBeside(game,1/30)
   const seat=bedside(lee,side*.66,.52)
   assert.ok(Math.hypot(p.x-seat.x,p.d-seat.d)<.02)
+  // A stump where he would kneel sends him round to the other flank.
+  game.coatSide=null
+  Object.assign(p,bedside(lee,side*1.3,.4))
+  game.field.open=(x,d)=>Math.hypot(x-seat.x,d-seat.d)>.3
+  assert.equal(game.farewellSide,-side)
+  game.field.open=()=>false
+  game.coatSide=null
+  assert.equal(game.farewellSide,side)
 }
 console.log('Farewell coat: folding, grip, coverage, rest and restored checkpoints passed')

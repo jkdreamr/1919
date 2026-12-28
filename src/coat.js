@@ -65,20 +65,26 @@ export function bedside(friend,x,z){
 }
 const across=(p,friend)=>-(p.x-friend.x)*cos(friend.yaw)+(p.d-friend.d)*sin(friend.yaw)
 
-// The coat falls on the flank where his friend first comes to him.
+// The coat falls on the flank where his friend first comes to him, unless
+// something stands where he has to kneel.
 export function farewellSide(game){
-  const {p,tags:{lee}}=game
-  return game.coatSide??=across(p,lee)<0?-1:1
+  const {p,field,tags:{lee}}=game
+  const near=across(p,lee)<0?-1:1
+  const clear=side=>[[.66,.52],[.5,.04]].every(([x,z])=>{const seat=bedside(lee,side*x,z);return field.open(seat.x,seat.d)})
+  return game.coatSide??=clear(near)||!clear(-near)?near:-near
 }
 
 // Kneel by the coat, then shuffle up beside his chest while drawing it over.
-export function kneelBeside(game,dt){
-  const {p,tags:{lee},farewellSide:side}=game
+export function kneelingAt(game){
+  const {tags:{lee},farewellSide:side}=game
   const age=game.coveredAt==null?0:game.clock-game.coveredAt
   const follow=smooth(age,beats.open-.1,beats.draw)
+  return bedside(lee,side*mix(.66,.5,follow),mix(.52,.04,follow))
+}
+export function kneelBeside(game,dt){
+  const {p,tags:{lee},farewellSide:side}=game
   const lateral=across(p,lee)*side
-  const target=lateral<.15?bedside(lee,side*.7,1.15):
-    bedside(lee,side*mix(.66,.5,follow),mix(.52,.04,follow))
+  const target=lateral<.15?bedside(lee,side*.7,1.15):kneelingAt(game)
   const ease=1-Math.exp(-dt*4)
   game.field.move(p,(target.x-p.x)*ease,(target.d-p.d)*ease)
 }
