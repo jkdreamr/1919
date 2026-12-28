@@ -7,11 +7,13 @@ import {Shape,builders} from './props.js'
 // Built in metres round the point on the ground between the legs, with the
 // muzzle towards +z like every other prop. `gunMesh` turns them to face north.
 const {PI,sin,cos}=Math
+const {clamp,smoothstep}=T.MathUtils
 const steel=0x33373a,blued=0x23272a,worn=0x6a6d6a,brass=0xb98b45,wood=0x6a4630,canvas=0xa3946c,green=0x474c39
 export const boreHeight=.72
 
 const along=(z,y=0,x=0)=>new T.Matrix4().makeRotationX(PI/2).setPosition(x,y,z)
 const lathe=(s,color,rows,y=0,x=0,sides=20)=>s.turned(rows.map(([z,r])=>[r,z]),color,sides,along(0,y,x))
+const handle=(s,color,rows,x,z)=>s.turned([[.001,rows[0][0]],...rows.map(([y,r])=>[r,y]),[.001,rows.at(-1)[0]]],color,18,new T.Matrix4().setPosition(x,0,z))
 
 const stands={
   // Three legs with sockets for the carrying poles.
@@ -60,31 +62,49 @@ const stands={
 // The part that turns. Its origin is the bore above the pivot.
 const heads={
   type3(s){
-    s.box(.078,.12,.36,blued,0,-.012,-.06)
-    s.box(.086,.03,.33,steel,0,-.07,-.06)
-    s.box(.062,.022,.3,steel,0,.056,-.05)
-    lathe(s,blued,[[.1,.001],[.1,.03],[.14,.034],[.14,.001]])
-    // The deep rings that carry the heat away.
-    const fins=[]
-    for(let i=0;i<19;i++) fins.push([.14+i*.0235,.024],[.14+i*.0235,.047],[.1505+i*.0235,.047],[.1505+i*.0235,.024])
-    lathe(s,steel,fins,0,0,18)
-    lathe(s,blued,[[.58,.03],[.6,.02],[.86,.0155],[.87,.024],[.905,.026],[.905,.008],[.88,.008]])
-    lathe(s,steel,[[.1,.001],[.1,.017],[.62,.017],[.64,.012],[.64,.001]],-.058)
-    s.box(.02,.05,.022,steel,0,-.03,.62)
-    s.box(.008,.03,.018,blued,0,.034,.84)
-    s.box(.05,.012,.02,blued,0,.072,-.17)
-    s.box(.03,.05,.006,blued,0,.095,-.17)
-    // Where the strip goes in on his left, and comes out again.
-    s.box(.06,.03,.075,steel,.062,.03,.05)
-    s.box(.04,.018,.07,steel,-.056,.03,.05)
-    // Two handles, and the bar between them for the thumbs.
+    // A box with a round back to it, screwed together from plates.
+    const side=new T.Shape()
+    side.moveTo(-.031,-.074)
+    side.lineTo(.031,-.074)
+    side.lineTo(.036,-.066)
+    side.lineTo(.036,.014)
+    side.absarc(0,.014,.036,0,PI)
+    side.lineTo(-.036,-.066)
+    side.closePath()
+    s.add(new T.ExtrudeGeometry(side,{depth:.31,bevelSize:.002,bevelThickness:.002,bevelSegments:1,curveSegments:14}),blued,new T.Matrix4().setPosition(0,0,-.215))
     for(const x of [-1,1]){
-      s.rod([x*.03,-.045,-.23],[x*.058,-.05,-.3],.009,steel)
-      s.rod([x*.03,.04,-.23],[x*.058,.055,-.3],.009,steel)
-      s.rod([x*.058,-.048,-.3],[x*.058,.053,-.3],.017,wood,.015,12)
+      s.box(.005,.056,.19,steel,x*.0375,-.036,-.1)
+      for(const [y,z] of [[-.057,-.185],[-.016,-.185],[-.057,-.015],[-.016,-.015]]) s.rod([x*.0375,y,z],[x*.042,y,z],.0052,worn,.0045,8)
     }
-    s.box(.07,.014,.012,worn,0,.012,-.262)
-    s.rod([-.05,.03,-.02],[-.095,.03,-.02],.008,worn)
+    // The oiler on top, with its cap, and the leaf sight behind it.
+    s.box(.034,.017,.1,steel,0,.054,-.035)
+    s.box(.038,.004,.106,blued,0,.064,-.035)
+    s.rod([0,.064,.005],[0,.073,.005],.0095,worn,.0085,12)
+    s.box(.034,.01,.05,steel,0,.053,-.155)
+    for(const x of [-1,1]) s.box(.004,.022,.026,steel,x*.0155,.066,-.17)
+    for(const x of [-1,1]) s.box(.0035,.042,.003,blued,x*.0085,.086,-.17)
+    s.box(.0205,.0035,.0035,blued,0,.107,-.17)
+    s.box(.0205,.007,.005,worn,0,.074,-.171)
+    // What takes the knock of the bolt, and the four screws round it.
+    s.box(.076,.132,.012,steel,0,-.012,-.223)
+    lathe(s,blued,[[-.252,.001],[-.252,.015],[-.247,.019],[-.229,.021],[-.229,.001]],.004)
+    for(const x of [-1,1]) for(const y of [-.066,.041]) s.rod([x*.028,y,-.229],[x*.028,y,-.233],.0056,worn,.0048,8)
+    // The barrel and the deep rings that carry the heat away.
+    lathe(s,blued,[[.09,.001],[.09,.037],[.115,.041],[.125,.041],[.13,.03],[.58,.026],[.59,.02],[.6,.019],[.85,.0145],[.86,.024],[.865,.026],[.9,.026],[.905,.022],[.905,.008],[.88,.008]])
+    for(let i=0;i<25;i++) s.rod([0,0,.136+i*.0176],[0,0,.1425+i*.0176],.053-.0003*i,i%2?steel:0x2c3033,.053-.0003*i,28)
+    // The gas goes back underneath.
+    lathe(s,steel,[[.09,.001],[.09,.015],[.6,.015],[.603,.021],[.64,.021],[.645,.015],[.645,.001]],-.066)
+    s.box(.018,.06,.024,steel,0,-.034,.622)
+    s.box(.005,.026,.014,blued,0,.034,.885)
+    for(const x of [-1,1]) s.box(.003,.022,.014,blued,x*.009,.032,.885,0,0,-x*.25)
+    // Where the strip goes in on his left, and comes out again.
+    s.box(.064,.006,.084,steel,.064,.019,.05)
+    for(const z of [.012,.088]) s.box(.064,.017,.005,steel,.064,.026,z)
+    s.box(.05,.006,.08,steel,-.058,.019,.05)
+    s.box(.082,.012,.074,blued,0,.05,.05)
+    // The cocking handle.
+    s.rod([-.036,-.012,-.03],[-.072,-.012,-.03],.006,worn)
+    s.rod([-.07,-.012,-.03],[-.082,-.012,-.03],.0105,steel,.009,12)
   },
   maxim(s){
     s.box(.1,.17,.42,green,0,-.035,-.15)
@@ -95,21 +115,41 @@ const heads={
     s.rod([.02,-.06,.12],[.02,-.075,.12],.013,steel)
     s.box(.006,.03,.02,blued,0,.072,.7)
     s.box(.026,.075,.006,blued,0,.096,-.2)
-    for(const x of [-1,1]) s.rod([x*.055,-.07,-.41],[x*.055,.03,-.41],.0165,wood,.0165,12)
-    s.box(.15,.018,.028,steel,0,.04,-.39)
-    s.box(.13,.016,.028,steel,0,-.082,-.39)
-    s.box(.026,.04,.012,worn,0,.012,-.375)
     s.box(.13,.045,.07,steel,0,.025,.02)
     // The crank handle on the right, over which many have barked their knuckles.
     s.rod([-.055,0,-.1],[-.075,0,-.1],.02,worn)
     s.rod([-.07,0,-.1],[-.075,.055,-.17],.009,worn)
   }
 }
+// Two arms, a wooden grip on either, and the trigger for both thumbs. They
+// are drawn with the hands of whoever is behind the gun, so that his fingers
+// go round them.
+export const spades={
+  type3(s){
+    for(const x of [-1,1]){
+      for(const y of [-.058,.056]){
+        s.rod([x*.02,y*.86,-.225],[x*.05,y,-.252],.0085,steel)
+        s.rod([x*.05,y,-.252],[x*.06,y,-.302],.0085,steel)
+      }
+      handle(s,wood,[[-.049,.011],[-.047,.0155],[-.02,.0175],[.012,.0168],[.045,.0148],[.047,.011]],x*.06,-.302)
+      for(const y of [-.0545,.0515]) s.rod([x*.06,y-.0055,-.302],[x*.06,y+.0055,-.302],.0135,steel,.0135,16)
+    }
+    s.rod([0,.03,-.228],[0,.03,-.262],.006,worn)
+    s.box(.066,.007,.012,worn,0,.03,-.264)
+    for(const x of [-1,1]) s.rod([x*.03,.03,-.262],[x*.03,.03,-.27],.0095,worn,.0085,12)
+  },
+  maxim(s){
+    for(const x of [-1,1]) s.rod([x*.055,-.07,-.41],[x*.055,.03,-.41],.0165,wood,.0165,12)
+    s.box(.15,.018,.028,steel,0,.04,-.39)
+    s.box(.13,.016,.028,steel,0,-.082,-.39)
+    s.box(.026,.04,.012,worn,0,.012,-.375)
+  }
+}
 // Rounds side by side, the way they lie in the strip or the belt.
 const feeds={
   type3(s){
-    s.box(.4,.004,.062,brass,.29,.034,.05)
-    for(let i=0;i<14;i++) s.rod([.1+.0275*i,.043,.018],[.1+.0275*i,.043,.082],.0065,0xc6974c,.004,6)
+    s.box(.4,.0025,.066,brass,.19,.0255,.05)
+    for(const z of [.018,.082]) s.box(.4,.006,.0025,brass,.19,.028,z)
   },
   maxim(s){
     const at=i=>{
@@ -125,13 +165,37 @@ const feeds={
   }
 }
 export const gunKinds=Object.keys(heads)
+// Thirty of them, the first to go at the front. One shell is a fixed stretch
+// of the buffer, so those that have been fired need not be drawn.
+const pitch=.0128
+let shells
+function strip(){
+  const one=[]
+  if(!shells){
+    const s=new Shape()
+    for(let i=0;i<30;i++){
+      const x=pitch*i
+      s.rod([x,.0335,.012],[x,.0335,.062],.0056,0xc6974c,.0052,8)
+      s.rod([x,.0335,.062],[x,.0335,.07],.0052,0xc6974c,.0034,8)
+      s.rod([x,.0335,.07],[x,.0335,.094],.0034,0x9a6a48,.0008,8)
+      one[i]=s.parts.reduce((n,g)=>n+g.attributes.position.count,0)
+    }
+    shells=s.geometry
+    shells.userData.one=one[0]
+  }
+  const mesh=new T.Mesh(shells.clone(),new T.MeshStandardMaterial({vertexColors:true,roughness:.32,metalness:.65}))
+  mesh.name='Shells'
+  mesh.castShadow=true
+  return mesh
+}
 
 const shared=new Map()
-function part(table,kind,metalness=.55,roughness=.5){
-  const key=(table===stands?'stand':table===heads?'head':'feed')+kind
+const tables={stands,heads,spades,feeds}
+export function part(name,kind,metalness=.55,roughness=.5){
+  const key=name+kind
   if(!shared.has(key)){
     const s=new Shape()
-    table[kind](s)
+    tables[name][kind](s)
     shared.set(key,s.geometry)
   }
   const mesh=new T.Mesh(shared.get(key),new T.MeshStandardMaterial({vertexColors:true,roughness,metalness}))
@@ -139,7 +203,11 @@ function part(table,kind,metalness=.55,roughness=.5){
   mesh.castShadow=mesh.receiveShadow=true
   return mesh
 }
-// Faces north. userData: head (turns and tips), tip, feed, grips.
+// A new strip on its way in, that many seconds before it is home.
+const coming=new T.Vector3()
+export const feedAt=t=>coming.set(.34*smoothstep(t,.15,.95),-.05*smoothstep(t,.5,.9)-.42*smoothstep(t,.75,1.3),0)
+
+// Faces north. userData: head (turns and tips), tip, feed, handles, grips.
 export function gunMesh(kind){
   const root=new T.Group()
   root.name=kind
@@ -147,15 +215,16 @@ export function gunMesh(kind){
   turned.rotation.y=PI
   head.position.y=boreHeight
   head.rotation.order='YXZ'
-  const feed=part(feeds,kind,.5,.42)
-  head.add(part(heads,kind),feed)
-  turned.add(part(stands,kind,.35,.62),head)
+  const feed=part('feeds',kind,.5,.42),handles=part('spades',kind)
+  if(kind==='type3') feed.add(strip())
+  head.add(part('heads',kind),handles,feed)
+  turned.add(part('stands',kind,.35,.62),head)
   const tip=new T.Object3D()
   tip.position.z=kind==='type3'?.92:.87
   head.add(tip)
   root.add(turned)
-  const back=kind==='type3'?-.3:-.41
-  Object.assign(root.userData,{head,tip,feed,grips:[1,-1].map(x=>new T.Vector3(x*.057,0,back))})
+  const [low,back]=kind==='type3'?[0,-.302]:[-.02,-.41]
+  Object.assign(root.userData,{head,tip,feed,handles,grips:[1,-1].map(x=>new T.Vector3(x*.058,low,back))})
   return root
 }
 // The same thing as scenery: {kind:'maxim',x,d,yaw}.
@@ -163,6 +232,7 @@ for(const kind of gunKinds) builders[kind]=s=>{
   stands[kind](s)
   const from=s.parts.length
   heads[kind](s)
+  spades[kind](s)
   for(const g of s.parts.slice(from)) g.translate(0,boreHeight,0)
 }
 
@@ -221,7 +291,8 @@ export class OrdnanceArt{
         scene.add(mesh)
         this.guns.set(gun,mesh)
       }
-      const {head,flash,feed}=mesh.userData
+      const {head,flash,feed,handles}=mesh.userData
+      handles.visible=game.manning!==gun
       const lifted=gun.state==='carried',ground=field.ground(gun)
       const setting=gun.state==='setting'?Math.min(1,(game.clock-gun.setAt)/.9):1
       mesh.position.set(gun.x,ground+(lifted?.34:.34*(1-setting)),-gun.d)
@@ -237,9 +308,13 @@ export class OrdnanceArt{
       }
       feed.visible=!lifted && gun.rounds>0 && !gun.broken
       if(gun.kind==='type3'){
-        // The strip runs in from his left as it is used up.
-        const left=Math.min(1,gun.rounds/30)
-        feed.position.x=-.36*(1-left)
+        // The strip runs in from his left as it is used up, and the next one
+        // is pushed in after it.
+        const [shells]=feed.children,left=clamp(gun.rounds,0,30),fresh=gun.feeding>0
+        feed.visible=!lifted && !gun.broken && (fresh?gun.feeding<1.3:gun.rounds>0)
+        if(fresh) feed.position.copy(feedAt(gun.feeding))
+        else feed.position.set(-pitch*(30-left),0,0)
+        shells.geometry.setDrawRange(fresh?0:(30-left)*shells.geometry.userData.one,Infinity)
       }
       const age=game.clock-gun.shotAt,pulse=age<0?0:Math.max(0,1-age/.045)
       flash.visible=pulse>0

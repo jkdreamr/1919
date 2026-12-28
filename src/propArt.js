@@ -52,21 +52,21 @@ function grate(w,h){
   return parts
 }
 
-function screen(w,h=2.02){
-  const parts=[[w/2,h/2,0,w,h,.012,0xe9dcb9]]
-  for(const x of [.025,w-.025]) parts.push([x,h/2,0,.05,h,.045,dark])
-  for(const y of [.03,h-.03]) parts.push([w/2,y,0,w,.06,.045,dark])
-  for(let x=.05+(w-.1)/9;x<w-.06;x+=(w-.1)/9) parts.push([x,h/2,0,.014,h-.1,.026,oak])
-  for(let i=1;i<7;i++) parts.push([w/2,h*i/7,0,w-.08,.014,.026,oak])
-  return parts
+// One leaf in the same paper and lattice as the windows beside it.
+function screen(paper,w,h=2.06){
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(),paper,1)
+  mesh.setMatrixAt(0,matrix.makeScale(w,h,.045).setPosition(w/2,h/2+.03,0))
+  mesh.setColorAt(0,colour.set(0xe9d9b6))
+  return mesh
 }
 
 const looks={
   cell:{parts:cellPanel,swing:1.86},
   door:{parts:t=>leaf(Math.max(t.w,t.l)),swing:1.75},
   double:{parts:t=>leaf(Math.max(t.w,t.l)/2,2.9,0x5f4431),swing:1.5,pair:true},
-  // A sliding paper door. Open, it has gone into the wall.
-  paper:{parts:t=>screen(Math.max(t.w,t.l)),swing:0,slides:true},
+  // A paper door that slides behind the panel beside it. `ajar` is how much of
+  // the way somebody has pushed it who doesn't come in.
+  paper:{swing:0,slides:true},
   grate:{parts:t=>grate(Math.max(t.w,t.l),2),swing:0,aside:true}
 }
 
@@ -99,6 +99,7 @@ const small={
   // turns about the knot, so its origin is up there.
   beam:()=>[[-1.5,1.24,0,.12,2.5,0,brown,0,.03,.02,8],[1.5,1.24,0,.12,2.5,0,dark,0,-.03,-.03,8],[0,2.42,0,.11,3.5,0,brown,0,0,Math.PI/2,8]],
   hung:()=>[[0,-.46,0,.036,.92,0,0x8d7548,0,0,0,6],[0,-.95,0,.3,.05,0,0x8d7548,0,0,0,12],...vessel(0,-1.46,0,.24,.52,0x5e3f2c)],
+  spike:()=>[[0,0,-.055,.017,.15,0,0xa1978a,0,Math.PI/2,0,6],[0,0,-.132,.04,.012,0,0xb6ab9b,0,Math.PI/2,0,9]],
   rope:()=>[[0,-.46,0,.036,.92,0,0x8d7548,0,0,0,6],[0,-.95,0,.3,.05,0,0x8d7548,0,0,0,12]],
   // Things that stand about in a street until somebody needs them on the ground.
   crates:()=>[[0,.24,0,.86,.46,.62,oak,.06],[0,.24,.316,.88,.08,.02,brown,.06],[0,.24,-.316,.88,.08,.02,brown,.06],[.03,.69,.02,.78,.42,.56,0x7d5f3f,-.1],[.03,.69,.31,.8,.07,.02,brown,-.1],[.03,.69,-.27,.8,.07,.02,brown,-.1],
@@ -301,7 +302,7 @@ export class PropArt {
     const along=thing.w>thing.l,span=Math.max(thing.w,thing.l)
     const leaves=(look.pair?[-1,1]:[-1]).map(side=>{
       const hinge=new T.Group()
-      const mesh=new T.Mesh(this.geometry(thing),material)
+      const mesh=look.slides?screen(this.art.paper,span):new T.Mesh(this.geometry(thing),material)
       mesh.castShadow=mesh.receiveShadow=true
       hinge.add(mesh)
       // Cell panels are modelled along d, everything else along x.
@@ -322,7 +323,7 @@ export class PropArt {
       if(!looks[thing.look]) continue
       const item=this.things.get(thing)??this.make(thing)
       const near=distance(p,thing)<55
-      const target=thing.state==='open'||thing.state==='broken'?1:0
+      const target=thing.state==='open'||thing.state==='broken'?1:thing.ajar??0
       // A door already open when the chapter loads doesn't swing on screen.
       item.open=item.open==null||game.clock<.1?target:item.open+(target-item.open)*(1-Math.exp(-dt*(thing.look==='double'?2.4:5)))
       // Off its hinge, one leaf stands lower and leans. It hops as it goes home.
@@ -331,7 +332,7 @@ export class PropArt {
       item.hop=(item.hop??0)+((down-item.sag)*150-(item.hop??0)*11)*Math.min(dt,.03)
       item.sag+=item.hop*Math.min(dt,.03)
       for(const hinge of item.leaves){
-        hinge.visible=near && !(item.look.slides && item.open>.5)
+        hinge.visible=near
         const {side,rest}=hinge.userData
         const swing=(thing.turns??1)*item.look.swing*item.open
         hinge.rotation.set(0,rest+(thing.look==='cell'?(thing.x>0?-swing:swing):side*-swing),0)
@@ -340,6 +341,7 @@ export class PropArt {
           hinge.rotateZ(.045*item.sag)
           hinge.rotateX(-.05*item.sag)
         }
+        if(item.look.slides) hinge.position.set(thing.x-.07,0,-(thing.d-Math.max(thing.w,thing.l)/2)-item.open*(Math.max(thing.w,thing.l)-.08))
         if(item.look.aside){
           // Pulled out and left leaning against the wall beside the hole.
           hinge.position.set(thing.x-.42*item.open,0,-(thing.d-Math.max(thing.w,thing.l)/2)+1.7*item.open)
@@ -431,6 +433,7 @@ export class PropArt {
       const {a,lamp,flame}=near[i]??{}
       // Gentle up close, or the face of whoever holds it burns out.
       light.intensity=(a?5.2:flame?4.9*(flame.lamp??1):0)*(.93+.07*Math.sin(t*9+i*2))
+      if(near[i]) light.intensity*=this.field.veil?.(p,a??flame)??1
       if(a) light.position.copy(lamp.body.position).add(place.set(0,.32,0))
       else if(flame) light.position.set(flame.x,this.field.ground(flame)+(flame.y??0)+.27*(flame.scale??1)+.2,-flame.d)
     }

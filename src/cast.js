@@ -370,6 +370,8 @@ const resistanceCoats = [
 
 // People whose clothes are part of the story. Set as the activity of an actor.
 const outfits={
+  // Nam-il, two winters in the hills. Without it he and Dong-wook are one man in two coats.
+  namil:{whiskers:25,stubble:.62,hair:0x231d1b},
   // A tiger hunter from the hills: farm jacket, headcloth, no uniform at all.
   hunter:{coat:0xa3957a,trim:0xe9dfc8,tunic:false,wrap:true,whiskers:24,grey:true,hair:0x5d5752,puttees:0xc2b497,portrait:15,face:15},
   // An apron’s worth of town clothes on two men who own none.
@@ -385,6 +387,10 @@ const outfits={
   // The same boy in a grown man’s jacket.
   jacket:{skirt:false,coat:0x605f5e,bottom:0x8f8268,height:.66,build:1.22,hair:0x1c1a1c},
   lent:{coat:0xd9d0b9,tunic:false,trim:0x6b6156},
+  // Dong-wook as somebody's brother-in-law. He can still pick up a rifle.
+  farmhand:{coat:0xe2dccb,bottom:0xcfc6b0,trim:0x8d8371,tunic:false,cap:undefined,uncapped:true,plain:true,puttees:0xd3cab4},
+  // His cap has gone wherever the rest of the roof went.
+  bareheaded:{cap:undefined,uncapped:true},
   interpreter:{coat:0x333b44,bottom:0x2a3037,trim:0x20262c,hat:true,skirt:false,height:.985,face:10,frames:'round'}
 }
 function wardrobe(role, seed, activity) {
@@ -502,9 +508,10 @@ function dressed(role, seed) {
 }
 
 // Forty years on, or simply forty years older: white at the temples, a little
-// shorter, a little bent.
+// shorter, a little bent. A man has the face and the white beard to go with it.
 function aged(style){
-  return Object.assign(style,{grey:true,hair:0x9d968e,height:style.height*.955,incline:(style.incline||0)+.15,cant:style.cant||0})
+  return Object.assign(style,{grey:true,hair:0x9d968e,height:style.height*.955,incline:(style.incline||0)+.15,cant:style.cant||0},
+    !style.skirt && {face:17,beard:true,hair:0xc9c3b8})
 }
 
 // The sixteen original portraits share landmarks in a 232 x 292 mm UV frame.
@@ -676,7 +683,7 @@ function tiedLinen(h){
 // hair have separate UV islands but share a single indexed draw.
 function headShape(style) {
   const { role, skin, hair, skirt, young, guard, hat, trim, coat, phase } = style
-  const capped = guard || ['lee','mentor','ally'].includes(role)
+  const capped = !style.uncapped && (guard || ['lee','mentor','ally'].includes(role))
   const headband = !hat && !skirt && (role === 'man' || role === 'child')
   const complexion = new THREE.Color(skin).lerp(new THREE.Color(0xd59f86),.36)
   const flushed = new THREE.Color(0xbb695c)
@@ -1197,7 +1204,7 @@ function headShape(style) {
 
 function sculptedHead(style) {
   const { role, skin, hair, skirt, young, guard, hat, trim, coat, phase } = style
-  const capped = guard || ['lee','mentor','ally'].includes(role)
+  const capped = !style.uncapped && (guard || ['lee','mentor','ally'].includes(role))
   // Half of the men still tie their hair up. The rest had it cut by decree.
   const headband = !hat && !skirt && role === 'man' && !style.grey && phase%1.3<.5
   const topknot = headband || style.topknot
@@ -1352,6 +1359,36 @@ function sculptedHead(style) {
   }
   const h=new Batch()
   const jawRoots=[]
+  // Single hairs with their roots in the skin, which takes them along when the
+  // jaw moves. grown gives how far a tip is sideways, down and back from its root.
+  function whiskers(many,below,root,grown,tone,broad=1.2,turned=0){
+    const near=[]
+    for(let i=0;i<count;i++) if(tag[i]===SKIN && shape[i*3+2]>(below>45?20:60) && shape[i*3+1]<below && shape[i*3+1]>-20) near.push(i)
+    for(let i=0;i<many;i++){
+      const [x,y]=root(i)
+      let best=0,gap=Infinity
+      for(const j of near){
+        const d=(shape[j*3]-x)**2+(shape[j*3+1]-y)**2
+        if(d<gap){gap=d;best=j}
+      }
+      const [ox,oy,oz]=[shape[best*3],shape[best*3+1],shape[best*3+2]],[aside,down,back]=grown(i,ox),yaw=turned*sin(i*47)
+      jawRoots.push([positions.length/3,8,best])
+      grid(1,3,(t,r)=>{
+        const u=1-r,w=(t-.5)*(.4+broad*r)
+        point(ox+aside*u+w*cos(yaw),oy-down*u,oz-.8-back*u*u+3.5*sin(PI*r)+w*sin(yaw),tone(i),[4+i*.013%1+t*.004,.5+.5*r])
+      })
+    }
+  }
+  if(style.beard){
+    const white=i=>new THREE.Color(0xddd7cb).multiplyScalar(.7+.3*sin(i*13)**2),wild=(i,k)=>sin(i*k)
+    // From the chin down to the collar, along the jaw, and out over the corners of the mouth.
+    whiskers(170,40,i=>[(i/169-.5)*58+3*wild(i,31),2+34*wild(i,17)**2],(i,x)=>[-x*.42+9*wild(i,13),46+44*wild(i,31)**2-26*(x/30)**2,-6+14*wild(i,7)**2],white,2.6,.9)
+    whiskers(96,74,i=>{
+      const s=i%2?1:-1,u=(i>>1)/47
+      return [s*(26+36*u+2*wild(i,31)),16+40*u*u+13*wild(i,17)]
+    },(i,x)=>[Math.sign(x)*-5+3*wild(i,13),20+14*wild(i,31)**2-8*Math.abs(x)/60,8],white,2.2,.9)
+    whiskers(76,78,i=>[(i%2?1:-1)*(2.5+21*((i>>1)/37)),67+5*wild(i,17)**2-.12*(i>>1)],(i,x)=>[Math.sign(x)*(8+7*wild(i,13)**2),13+9*wild(i,31)**2,2],white,1.9,.5)
+  }
   let strawEnd=0
   if(capped) {
     const cant=style.cant||0
@@ -1386,29 +1423,10 @@ function sculptedHead(style) {
         h.line(metal,[side*.091,.146,.086],[side*.098,.148,.002],.0016)
       }
     }
-    if(role==='mentor'){
-      // Taper individual grey whiskers from the chin into the beard
-      // of the portrait and let them follow the moving jaw.
-      const chin=[]
-      for(let i=0;i<count;i++) if(tag[i]===SKIN && shape[i*3+2]>60 && shape[i*3+1]<45) chin.push(i)
-      for(let i=0;i<150;i++){
-        const x=(i/149-.5)*66+2*sin(i*31), y=9+24*sin(i*17)**2
-        let best=0, gap=Infinity
-        for(const j of chin){
-          const d=(shape[j*3]-x)**2+(shape[j*3+1]-y)**2
-          if(d<gap){gap=d;best=j}
-        }
-        const [ox,oy,oz]=[shape[best*3],shape[best*3+1],shape[best*3+2]]
-        const length=17+13*sin(i*31)**2-12*(x/34)**2
-        const sweep=5*sin(i*13)-x*.12
-        jawRoots.push([positions.length/3,8,best])
-        grid(1,3,(t,r)=>{
-          const tint=new THREE.Color(0xa39a8d).multiplyScalar(.62+.6*sin(i*13)**2)
-          point(ox+sweep*(1-r)+(t-.5)*(.4+1.2*r),oy-length*(1-r),
-            oz-.8-3*(1-r)**2+3.5*sin(PI*r),tint,[4+i*.013+t*.004,.5+.5*r])
-        })
-      }
-    }
+    // Taper individual grey whiskers from the chin into the beard
+    // of the portrait.
+    if(role==='mentor') whiskers(150,45,i=>[(i/149-.5)*66+2*sin(i*31),9+24*sin(i*17)**2],
+      (i,x)=>[5*sin(i*13)-x*.12,17+13*sin(i*31)**2-12*(x/34)**2,3],i=>new THREE.Color(0xa39a8d).multiplyScalar(.62+.6*sin(i*13)**2))
   } else if(style.gat) {
     // Split bamboo and horsehair, lacquered. The brim is as thin as paper.
     h.loft(0x141317,[0,.012,-.004],[
@@ -2151,7 +2169,7 @@ function skirtShape(style,material){
   return geometry
 }
 
-function legShape({ bottom, guard, armed, skirt, puttees },material) {
+function legShape({ bottom, guard, armed, skirt, puttees },material,outfit) {
   const thigh=new Batch()
   const b=new Batch()
   if(skirt) b.loft(bottom,[0,0,0],[[-.774,.043,.047],[-.568,.05,.055]],10)
@@ -2189,6 +2207,8 @@ function legShape({ bottom, guard, armed, skirt, puttees },material) {
       [-.545,.069,.077,0,-.009],[-.523,.072,.079,0,.002],
       [-.516,.076,.082,0,.005],[-.503,.075,.082,0,.005]
     ],12)
+    // The breeches go on under the wraps, or a knee bent double shows daylight.
+    if(outfit) b.loft(bottom,[0,0,0],[[-.56,.056,.062],[-.51,.066,.073,0,.004],[-.455,.067,.076,0,.008],[-.405,.06,.069,0,.008],[-.37,.04,.046,0,.004],[-.355,.012,.014]],14)
   }
   for(let i=1;i<b.positions.length;i+=3) b.positions[i]+=.41
   const foot=new Batch()
@@ -4280,7 +4300,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   skin.roughness=.63
   // UV islands tag the forehead and cheeks
   // (< -1), lashes (.94), waterline (1.05), mouth (1.32), cornea (2) and hair (4).
-  const brim={value:style.hat ? 1 : style.wrap ? 0 : style.guard||['mentor','lee','ally'].includes(role) ? .56 : 0}
+  const brim={value:style.hat ? 1 : style.wrap || style.uncapped ? 0 : style.guard||['mentor','lee','ally'].includes(role) ? .56 : 0}
   const expression=new THREE.Vector4()
   const articulation=new THREE.Vector4() // lid offset, lip spread, jaw travel, facial asymmetry
   const reaction=new THREE.Vector4() // medial brow, lateral brow, lid lift (mm), cheek tension
@@ -4308,6 +4328,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     shader.uniforms.neckRest={value:neckRest}
     shader.uniforms.locks={value:new THREE.Color(style.hair)}
     shader.uniforms.stubble={value:style.stubble||0}
+    shader.uniforms.hoary={value:Number(!!style.beard)}
     shader.uniforms.closure={value:heads.blink[tile]}
     shader.vertexShader=`
       attribute vec4 lid,jaw,smile,purse;
@@ -4371,7 +4392,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       uniform bool atlasReady;
       uniform bool crying;
       uniform vec2 tile;
-      uniform float whiskers,parted;
+      uniform float whiskers,parted,hoary;
       uniform vec4 expression,reaction;
       float grainAt(vec2 p){
         vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -4560,6 +4581,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           float shadowed=smoothstep(-8.,16.,line)*smoothstep(-34.,-4.,mm.y)*(1.-exp(-dot(lip,lip)*1.6)*.9);
           float dots=.75+.5*grainAt(floor(mm*2.4));
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.36,.4,.46),stubble*1.5*shadowed*dots*bare);
+        }
+        // White brows, and white bristle between the hairs of the beard.
+        if(hoary>0. && headPoint.z>.02){
+          float ridge=exp(-pow((mm.y-162.)/9.,2.))*smoothstep(5.,13.,abs(mm.x))*(1.-smoothstep(54.,64.,abs(mm.x)));
+          float dark=1.-smoothstep(.16,.5,albedo.g);
+          float grown=smoothstep(-6.,14.,62.+.3*abs(mm.x)-mm.y)*smoothstep(-24.,0.,mm.y)*(1.-exp(-dot(lip,lip)*1.8));
+          float fleck=.35+.65*grainAt(floor(mm*vec2(1.9,.8)));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.63,.57),clamp(ridge*dark*1.2+.42*grown*fleck,0.,.86));
         }
         float blush=exp(-dot(malar,malar));
         float vermilion=exp(-dot(lip,lip));
@@ -5094,6 +5123,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     }
   }
   root.userData.head=head
+  root.userData.expression=expression
   if(head.userData.hats) root.userData.bareheaded=off=>{
     if(brim.value===Number(!off)) return
     brim.value=Number(!off)
@@ -5119,7 +5149,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     dispose()
   }
   head.scale.set((young ? .955 : .868)/build**.72,young ? .87 : .754,young ? .914 : .793)
-  const legs=pattern(cache,['legs',bottom,guard,armed,skirt,style.puttees].join(),()=>legShape(style,material))
+  const legs=pattern(cache,['legs',bottom,guard,armed,skirt,style.puttees,!!outfit].join(),()=>legShape(style,material,outfit))
   const limbs = [-1, 1].map(side => {
     const {upper,lower,arm,poseSleeve}=dressArm(torso,variant(),style,side,cache,outfit)
     const leg=skirt||outfit?new THREE.Group():attach(body,lowerGarment,'Leg',legs.leg)
@@ -5561,6 +5591,16 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     if(front) body.rotation.x*=-1,body.position.z*=-1
     // The hips ride along the ground ahead of the trailing boots.
     if(busy && stage.trail) body.position.z=blend(body.position.z,-.57*height,busy)
+    if(busy && stage.brace){
+      // The weight has to be over his boots, so the hips go out behind them.
+      const [back,wide,split]=stage.brace
+      body.position.z-=busy*back*height
+      for(const limb of limbs){
+        limb.dx+=busy*limb.side*wide
+        limb.dz+=busy*(back+limb.side*split)
+        stridePose(limb,hipHeight,0,0,undefined,limb.side*(.08+.3*busy))
+      }
+    }
     const counterSwing=stride*sin(cycle-.24+.44*sprint)*(1-.72*paired)
     const lean=(.061+.013*bias)*stride+.17*sprint+.097*pain*live+.067*guard+.22*collapse
       +.17*check+.06*effort+.055*pivot
@@ -5759,7 +5799,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const watch=vigilance*(1-signal)
     const smile=Math.max(0,mood,.85*joy*(1-sorrow))*(.92+.12*breath+.18*listen)
     const ache=Math.max(grief,.8*sorrow)*(.83+.17*breath)
-    const strain=Math.max(pain,flinch,.35*guard+.51*wince)
+    const effortful=busy && busy*stage.strain
+    const strain=Math.max(pain,flinch,.35*guard+.51*wince,effortful)
     // On hearing a reply, let the lower lids gather after the brow
     // flash. Alarm holds the eyes open, grief keeps the inner brow high.
     const response=responseAge-responseDelay
@@ -5772,7 +5813,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const cheek=1.3*smile+.56*ache+.38*strain+.48*speechStress+gather*(.26+.31*smile)
     const natural=eyelids(time)
     const eyesClosing=farewell ? blend(.16,1,resigned) : role==='lee' && down<1 ? fall*.4 : fall
-    const squint=Math.max(pain*.32+flinch*.48,.29*wince+.4*supportedWalk,grief*(.37+.13*breath),.16*smile+.13*watch,.17*cheekWeld+.42*absorb)
+    const squint=Math.max(pain*.32+flinch*.48,.4*effortful,.29*wince+.4*supportedWalk,grief*(.37+.13*breath),.16*smile+.13*watch,.17*cheekWeld+.42*absorb)
     const restingLid=squint+.2*anger+.1*sorrow-(style.skirt||style.young?.13:.05)-.21*Math.max(fear,.7*dread)-.05*ask-.07*signal-.065*notice+.096*speechStress+gather*(.135+.1*smile)-.07*smile
     const blink=blend(restingLid,1,Math.max(eyesClosing,natural))
     const lidLift=(gazeY*46+1.36*cheek+.51*gather)*(1-blink)

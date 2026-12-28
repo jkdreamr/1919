@@ -16,6 +16,9 @@ const sometimes=(t,every,length,ease=.3)=>{
   return smooth(at,0,ease)*(1-smooth(at,length-ease,length))
 }
 
+// The knife on the board, for whoever makes the sound of it.
+export const chopAt=turned=>Math.abs(sin(turned*PI*1.3))
+
 // kneel: sits back on the heels. still: only while standing in place.
 // sling: needs both hands, so a rifle goes on the back.
 // rifle: held in the right fist only. Where the butt is, and which way the muzzle points.
@@ -427,7 +430,7 @@ export const acts={
   // Holding something out in front, to look at it or to give it away.
   hold:{play(s,t,{hip,held,moving=0,pace=0}){
     const kind=held?.kind??held,sway=.012*moving*sin(2*pace)
-    const wide={roster:.15,letter:.075,handbill:.085,packet:.07,bowl:.075,jacket:.17,slate:.12,sack:.19,basket:.15,basin:.18,jar:.18,armful:.17}[kind]
+    const wide={roster:.15,letter:.075,handbill:.085,packet:.07,bowl:.075,jacket:.17,slate:.12,sack:.19,basket:.15,basin:.18,jar:.18,armful:.17,stallSieve:.16}[kind]
     s.nod=.16*(1-.6*moving)
     if(wide){
       const y=hip+(kind==='jacket'||wide>.16?.12:.2)+sway,z=kind==='jacket'||wide>.16?.33:.3
@@ -480,6 +483,77 @@ export const acts={
     s.left=[.12,hip+.22,.27]
     s.grip=[.8,.6]
     s.props=[{kind:'megaphone',hand:'right',lean:1.42-.5*rest},{kind:'notebook',at:[.115,hip+.225,.325],turn:PI,tilt:.55}]
+  }},
+  // 어깨춤. The arms float and the shoulders do the dancing. For everybody who
+  // makes or follows music, age is how long ago the last beat fell.
+  dance:{play(s,t,{hip,age=0,phase=0}){
+    const drop=cos(age/.3*PI)*.5+.5,sway=sin(t*2.62),high=.5+.5*sin(t*1.31),flick=.05*drop
+    s.crouch=.02+.055*drop
+    s.lean=.1*sway
+    s.twist=.2*sin(t*1.31)
+    s.nod=-.04+.05*drop
+    s.look=.25*sway
+    s.right=[-.52+.12*high,hip+.28+.34*high+flick,.16+.12*high]
+    s.left=[.52-.12*(1-high),hip+.28+.34*(1-high)+flick,.16+.12*(1-high)]
+    s.grip=[.2,.2]
+  }},
+  clap:{play(s,t,{hip,age=0}){
+    const open=smooth(age,0,.24)*(1-smooth(age,.34,.6))
+    s.crouch=.012+.02*(1-open)
+    s.lean=.035*sin(t*2.62)
+    s.nod=.02+.03*(1-open)
+    for(const [side,k] of [['right',-1],['left',1]]) s[side]=[k*(.035+.15*open),hip+.36+.02*open,.33]
+    s.grip=[.05,.05]
+  }},
+  // A drum on a strap round the neck, struck on his right.
+  drum:{sling:1,play(s,t,{hip,age=0}){
+    const up=smooth(age,.05,.3)*(1-smooth(age,.46,.6)),y=hip+.13
+    s.bow=.05-.03*up
+    s.lean=.05*sin(t*2.62)
+    s.crouch=.015+.03*(1-up)
+    s.nod=.1*(1-up)
+    s.look=.18*sin(t*.7)
+    s.right=[-.31-.13*up,y+.05+.26*up,.27]
+    s.left=[.24,y+.1,.27]
+    s.grip=[.9,.2]
+    s.props=[{kind:'buk',at:[.06,y,.31]},{kind:'mallet',hand:'right',lean:.1,roll:-1.5+1.1*up}]
+  }},
+  gong:{sling:1,play(s,t,{hip,age=0}){
+    const u=(age%.3)/.3,up=smooth(u,.1,.5)*(1-smooth(u,.7,1))
+    s.lean=.07*sin(t*2.62)
+    s.crouch=.015+.025*(1-up)
+    s.look=.2*sin(t*.9+1)
+    s.left=[.17,hip+.4+.02*sin(t*2.62),.32]
+    s.right=[-.13-.09*up,hip+.3+.05*up,.33]
+    s.grip=[.85,.6]
+    s.props=[{kind:'gong',hand:'left'},{kind:'mallet',small:true,hand:'right',lean:.05,roll:-1.25+.5*up}]
+  }},
+  // Round and round, for as long as it takes. turned is where the pole has got to.
+  // Noodles, out of sight of the soup: rolled out, folded, cut, laid aside.
+  // turned is how many seconds of it are done. A strip takes sixteen.
+  dough:{still:1,sling:1,play(s,t,{turned=0}){
+    const c=turned%16,rolling=c<7,cut=c>8.4 && c<13.4,fold=smooth(c,7,7.6)*(1-smooth(c,8,8.4)),lay=smooth(c,13.4,14.4)*(1-smooth(c,15.2,16))
+    const push=sin(turned*4.6),up=chopAt(turned),glance=sometimes(t,7.5,1.7,.4),x=-.13+.2*clamp((c-8.4)/5)
+    s.bow=.34+(rolling?.05*push:0)-.08*glance
+    s.nod=.24-.3*glance
+    s.look=.12*glance
+    s.crouch=.02
+    s.right=rolling?[-.19,.855,.55+.1*push]:cut?[x,.85+.06*up,.4]:[-.12+.1*fold+.3*lay,.845+.07*fold+.05*sin(PI*lay),.62-.16*fold]
+    s.left=rolling?[.19,.855,.55+.1*push]:cut?[x+.12,.835,.5]:[.12-.05*fold+.16*lay,.845+.07*fold+.05*sin(PI*lay),.62-.16*fold]
+    s.grip=rolling?[.75,.75]:cut?[.95,.35]:[.4,.4]
+    s.props=rolling?[{kind:'stallPin',at:[0,.808,.6+.1*push]},{kind:c<2.4?'stallLump':'stallSheet',at:[0,.782,.6]}]:
+      [...cut?[{kind:'knife',hand:'right',lean:PI/2+.12*up}]:[],{kind:c>12?'stallNest':'stallSlab',at:[c>13.4?.02+.2*lay:0,.782+.04*sin(PI*lay),.58]},
+        ...cut && c>10.4?[{kind:'stallNest',at:[-.17,.782,.6]}]:[]]
+  }},
+  turnspit:{still:1,sling:1,play(s,t,{turned=0}){
+    const hot=sometimes(t,9,2.2,.5)
+    s.bow=.2
+    s.nod=.12-.1*hot
+    s.look=.55*hot
+    s.crouch=.03
+    s.right=[-.15*cos(turned),.93+.15*sin(turned),.4]
+    s.left=[.26,1.02,.12]
+    s.grip=[.9,.5]
   }},
   peel:{kneel:1,still:1,sling:1,play(s,t){
     const cut=turn(t,1.15),pull=smooth(cut,0,.6)*(1-smooth(cut,.7,1))
@@ -544,17 +618,28 @@ export const acts={
     s.left=[-.12+shake,hip+.24,.235]
     s.grip=[.6,.6]
   }},
-  // A roof beam across the shoulders, and nothing under it but him.
-  prop:{sling:1,play(s,t){
-    const shake=.004*sin(t*23)+.003*sin(t*31),give=.035*sometimes(t,6.5,1.5,.5)
-    s.bow=.72+give
-    s.crouch=.27+give
-    s.nod=-.62+.4*sometimes(t+2,6.5,1.7,.4)
-    s.look=.12*sin(t*.5)
-    s.right=[-.42,.99-give+shake,.2]
-    s.left=[.4,.99-give-shake,.2]
-    s.grip=[.8,.8]
-    s.props=[{kind:'beam',at:[0,1-give+shake,.15]}]
+  // A roof beam across the shoulders and the neck, and nothing under it but
+  // him. burden runs from 0 to 1 as his back gives out.
+  prop:{sling:1,play(s,t,{burden=0}){
+    const breath=sin(t*3.1),heave=sometimes(t,5.7,1.5,.35),slip=sometimes(t+2.2,5.7,.5,.16)
+    const shake=(.004+.007*burden)*(sin(t*23)+.7*sin(t*31))
+    const sink=.075*burden+.012*slip-.03*heave
+    s.chest=1
+    s.bow=.93+.1*burden-.07*heave+.012*breath
+    s.crouch=.3+sink
+    s.lean=.05*burden+.022*sin(t*.9)+shake
+    s.twist=.03*sin(t*.63)
+    s.brace=[.2,.05,.09]
+    s.strain=.72+.28*max(heave,burden)
+    // His eyes come up for whoever is talking to him, and go down again.
+    s.nod=-.3-.3*sometimes(t+3.4,7.3,2.6,.5)+.14*heave+.12*burden+2*shake
+    s.look=.1*sin(t*.5)
+    // Palms flat under it, fingers up the near side.
+    s.right=[-.45,.425,-.105]
+    s.left=[.43,.425,-.105]
+    s.grip=[.32,.32]
+    s.palms=-1.3
+    s.props=[{kind:'beam',back:[.02,.46,-.1],tilt:-s.bow-.06}]
   }},
   // Hanging on to something that is going faster than he is.
   tow:{sling:1,play(s,t,{moving=0,pace=0}){
@@ -629,6 +714,18 @@ export const acts={
     s[arm>0?'right':'left']=[-.2*arm,1,.24]
     s.grip=arm>0?[.8,.1]:[.1,.8]
   }},
+  // Two grenades on the flat of his hand, held out to whoever is to have them.
+  offer:{sling:1,play(s,t,{held}){
+    const y=1.13+.012*sin(t*1.9)
+    s.bow=.13
+    s.nod=.05
+    s.twist=.16
+    s.right=[-.13,y,.5]
+    s.left=[.16,.98,.2]
+    s.grip=[.08,.45]
+    s.palms=-1.1
+    if(held) s.props=[-1,1].map(i=>({kind:'grenade',at:[-.112+.03*i,y+.045,.55+.012*i],turn:.5+.3*i}))
+  }},
   // The rifle in his left hand, and everything else goes into the right arm.
   lob:{sling:1,play(s,t,{age=0}){
     const pull=smooth(age,.1,.35)*(1-smooth(age,.4,.6)),back=smooth(age,.45,1.05)*(1-smooth(age,1.12,1.27)),out=smooth(age,1.13,1.3)*(1-smooth(age,1.4,1.7))
@@ -665,7 +762,7 @@ function share(s,t,{hip,phase=0},side){
 // 'tend' was already the name of work in the fields.
 export const actOf=a=>acts[a.pose]?a.pose:a.activity!=='tend' && acts[a.activity]?a.activity:null
 
-const blank={bow:0,lean:0,twist:0,nod:0,look:0,crouch:0,kneel:0,trail:0,raise:0,chest:0,astride:0,palms:0,leftTurn:0,sore:1,
+const blank={bow:0,lean:0,twist:0,nod:0,look:0,crouch:0,kneel:0,trail:0,raise:0,chest:0,astride:0,palms:0,leftTurn:0,sore:1,strain:0,brace:null,
   right:null,left:null,grip:null,props:null,rifle:null}
 export function direct(stage,name,time,context){
   Object.assign(stage,blank)

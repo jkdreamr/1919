@@ -2,7 +2,7 @@ import * as T from 'three'
 import {random} from './field.js'
 import {bounds,groundHeight,streamHalfWidth,streamX} from './relief.js'
 import {groundCover,landscapeHeight} from './mountainGround.js'
-import {trailDistance} from './mountains.js'
+import {cutAway,trailDistance} from './mountains.js'
 import {opens} from './surfaces.js'
 
 const up=new T.Vector3(0,1,0)
@@ -396,10 +396,10 @@ export function undergrowth(art,plan,map){
     const steep=Math.abs(groundHeight(x+.5,d)-groundHeight(x-.5,d))
     if(steep>.85||!field.open(x,d,.16)&&Math.abs(x)<48) continue
     let item
-    const bank=across<4.6
+    const bank=across<4.6,cut=cutAway(x,d)
     if(bank&&pick>.8) item={at:tile.shrub[i%2],scale:1.1+.9*size,wide:.95}
     else if(forest>.5){
-      if(cluster+pick*.7<.62) continue
+      if(cluster+pick*.7<.62 || cut && pick>.72) continue
       if(pick>.78) item={at:tile.fern[i%2],scale:.62+.5*size,wide:1.35,rust:true}
       else if(pick>.72) item={at:tile.shrub[i%2],scale:.9+.7*size}
       else item={at:tile.grass[i%3],scale:.24+.34*size,wide:1.7}
@@ -409,7 +409,7 @@ export function undergrowth(art,plan,map){
     }
     const y=groundHeight(x,d)
     Object.assign(item,{x,d,y,yaw,hue,edge:Math.min(1,Math.max(.4,trailDistance(x,d)/1.6))})
-    item.tall=item.edge
+    item.tall=item.edge*(cut?.45:1)
     const key=Math.floor(x/16)+','+Math.floor(d/16)
     if(!chunks.has(key)) chunks.set(key,[])
     chunks.get(key).push(item)

@@ -97,6 +97,69 @@ Object.assign(builders,{
     s.turned([[.19,.004],[.185,.012],[.1,.022],[.088,.03],[.082,.09],[.055,.118],[0,.124]],(x,y)=>sin(y*420)>.2?0xb99a63:0x9c7d4a,26)
     return {}
   },
+  // Two pairs of crossed stakes, a ring of stones and what is left of the logs.
+  spit(s){
+    const bark=(x,y,z)=>sin(y*60+x*20)>.4?0x5b452f:0x6d5338
+    for(const z of [-.84,.84]) for(const x of [-1,1]) s.rod([x*.3,0,z+x*.03],[x*-.09,1.12,z-x*.02],.026,bark,.021,8)
+    for(let i=0;i<13;i++){
+      const a=i/13*2*PI,r=.56+.03*sin(i*5)
+      s.ball(.1+.02*sin(i*3),.07+.015*cos(i*7),.085,[0x77706a,0x655f5b,0x867d72][i%3],at(r*cos(a),.045,r*sin(a),0,-a))
+    }
+    for(let i=0;i<7;i++) s.rod([.1*cos(i*2.1),.07+.02*(i%3),.1*sin(i*2.1)],[.44*cos(i*2.1+.5),.05,.44*sin(i*2.1+.5)],.035,i%2?0x2b211c:0x4a3527,.028,8)
+    s.ball(.4,.035,.4,(x,y,z)=>sin(x*37)*cos(z*31)>.5?0x8f8a84:0x57514c,at(0,.01,0))
+    return {}
+  },
+  // Tied to a pole by its feet. The pole is the origin, so that it can be turned.
+  pig(s){
+    const done=(x,y,z)=>.8+.16*sin(x*19+z*11)+.1*sin(y*43+z*23),skin=0x7f4a28,char=0x43261a
+    s.rod([0,0,-1.05],[0,.0,1.12],.024,0x7a5b3b,.022,9).rod([-.17,0,1.05],[.17,0,1.05],.016,0x7a5b3b)
+    s.ball(.185,.19,.42,skin,at(0,-.05,.02),done).ball(.19,.195,.22,skin,at(0,-.04,.3),done).ball(.175,.185,.2,skin,at(0,-.05,-.28),done)
+    s.ball(.13,.135,.17,skin,at(0,-.045,-.53),done).rod([0,-.07,-.64],[0,-.085,-.78],.066,skin,.052,14).ball(.054,.056,.014,char,at(0,-.086,-.785))
+    for(const x of [-1,1]){
+      s.ball(.02,.07,.05,char,at(x*.105,.075,-.5,.5,0,x*-.7))
+      for(const [from,to] of [[-.3,-.6],[.3,.72]]) s.rod([x*.13,-.17,from],[x*.12,-.24,(from+to)/2],.055,skin,.036,10).rod([x*.12,-.24,(from+to)/2],[x*.03,-.035,to],.036,char,.023,8)
+    }
+    for(const z of [-.6,.72]) s.rope(Array.from({length:7},(_,i)=>[.045*cos(i),.045*sin(i),z-.02+.007*i]),.008,0x9a7a45)
+    s.rope([[0,.02,.5],[.03,.05,.54],[.01,.075,.55],[-.015,.05,.56]],.009,skin)
+    return {}
+  },
+  // Straw matting, bound along the ends.
+  mat(s,{w=2.1,l=1.5}){
+    s.box(w,.018,l,(x,y,z)=>Math.floor((z+4)*46)%2?0xb79a5f:0xc8ac72,0,.012,0)
+    for(const x of [-1,1]) s.box(.05,.022,l,0x6f5a3a,x*(w/2-.02),.013,0)
+    return {}
+  },
+  // 소반 with what there is on it: rice, greens, pork and a kettle of makgeolli.
+  soban(s){
+    s.turned([[0,.25],[.33,.25],[.35,.275],[.34,.28],[.325,.264],[0,.264]],(x,y,z)=>sin(x*70+4*sin(z*30))>.5?0x5d3522:0x6b3f29,12)
+    for(let i=0;i<4;i++) s.rod([.24*cos(i*PI/2+.8),.25,.24*sin(i*PI/2+.8)],[.27*cos(i*PI/2+.8),0,.27*sin(i*PI/2+.8)],.017,0x56311f)
+    const dish=(x,z,r,food,y=.036)=>{
+      s.turned([[0,.268],[r*.6,.268],[r,.3],[r*.96,.302],[0,.278]],0xe6dfcb,20,at(x,0,z)).ball(r*.8,y,r*.8,food,at(x,.29,z),(a,b,c)=>.8+.24*Math.abs(sin(a*190)*cos(c*170)))
+    }
+    dish(-.12,.06,.085,0xf4ead3);dish(.13,.12,.08,0xf0e5cb);dish(.02,-.09,.1,0x9a5a34);dish(-.2,-.1,.06,0x5f7440);dish(.2,-.06,.06,0xa8452c)
+    return {}
+  },
+  // 북. Hide on both sides and cord between them. It lies across the belly.
+  buk(s){
+    const wood=(x,y,z)=>sin(x*44)>.2?0x7c3a26:0x6b2f20
+    s.turned([[0,-.145],[.185,-.145],[.198,-.12],[.205,0],[.198,.12],[.185,.145],[0,.145]],(x,y)=>Math.abs(y)>.125?0xe2d2ac:wood(x,y),30,at(0,0,0,0,0,PI/2))
+    for(let i=0;i<14;i++){
+      const a=i/14*2*PI,b=(i+.5)/14*2*PI
+      s.rod([-.125,.203*cos(a),.203*sin(a)],[.125,.203*cos(b),.203*sin(b)],.005,0xcfb98a,.005,5)
+    }
+    return {}
+  },
+  // 꽹과리, held by its cord on the fingers. The face is towards the hand that strikes.
+  gong(s){
+    s.turned([[0,0],[.094,0],[.104,.006],[.106,.03],[.1,.03],[.097,.01],[0,.006]],(x,y)=>Math.hypot(x)<.05?0xd3a24a:0xb98436,30,at(0,0,0,0,0,PI/2))
+    s.rope([[.02,.09,-.03],[.04,.13,0],[.02,.09,.03]],.004,0xb03a2c)
+    return {grip:[.02,.1,0]}
+  },
+  mallet(s,{small}){
+    s.rod([0,-.05,0],[0,small?.2:.3,0],.0095,pale,.0085,8)
+    small?s.ball(.024,.016,.016,0x8a6443,at(0,.2,0)):s.ball(.017,.03,.017,pale,at(0,.3,0))
+    return {tool:true}
+  },
   // A door somebody has pulled open from inside. The room behind it is dark.
   doorway(s){
     s.box(1.02,1.66,.02,0x120d0a,0,.83,0)
@@ -106,10 +169,13 @@ Object.assign(builders,{
     for(const y of [.45,.85,1.25]) s.box(.056,.03,.46,dark,.605,y,.28,0,-.32)
     return {}
   },
-  stake(s,{number=0}){
-    s.box(.062,.86,.062,(x,y,z)=>y>.4?0xc4a673:sin(x*90+y*7)>.5?0x8f6d45:0xa07c50,0,.33,0)
+  // New pine, until he has rubbed the field into it.
+  stake(s,{number=0,muddy}){
+    const mud=[0x4a3b2c,0x5b4835,0x3f3227],grain=muddy?(x,y,z)=>mud[Math.floor(1.5+1.49*sin(x*70+y*23+z*51+number*2))]:
+      (x,y,z)=>y>.4?0xc4a673:sin(x*90+y*7)>.5?0x8f6d45:0xa07c50
+    s.box(.062,.86,.062,grain,0,.33,0)
     s.rod([0,-.1,0],[0,-.28,0],.03,pale,.004,4)
-    const face=mark(64,64,.052,.052,ctx=>strokes(ctx,numbers[number],8,8,48,6),'#a3261c')
+    const face=mark(64,64,.052,.052,ctx=>strokes(ctx,numbers[number],8,8,48,6),muddy?'#5e2a20':'#a3261c')
     face.position.set(0,.66,.0325)
     return {extra:[face]}
   },

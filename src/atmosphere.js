@@ -157,15 +157,18 @@ function burning(scene,options,fires,noise){
     for(const f of sources) f.range=f.source.lit===false?Infinity:p?Math.hypot(p.x-f.x,p.d-f.d):0
     sources.sort((a,b)=>b.range-a.range)
     lamp.intensity=0
-    const closest=sources.at(-1)
-    const next=sources.at(-2)?.range??Infinity
+    // One that only shows its flames leaves the light to the next.
+    const lit=sources.filter(f=>!f.dim),closest=lit.at(-1)
+    const next=lit.at(-2)?.range??Infinity
     for(const f of sources){
-      const {x,y,d,size,seed,range}=f
-      if(range>=55) continue
+      const {x,y,d,seed,range,embers}=f,size=f.size*(f.source.grow??1)
+      if(range>=55 || !size) continue
       const haze=Math.exp(-((range*scene.fog.density)**2))*(1-smoothstep(range,41,55))
       const pulse=sin(7.7*time+seed)+.49*sin(13.6*time-seed)+.26*sin(23*time+seed)
-      const power=1+pulse*(options.still?.026:.11)
-      if(f===closest && range<10){
+      // Embers breathe with the wind. They have no flame to flicker.
+      const power=embers?.3+.07*sin(.9*time+seed):1+pulse*(options.still?.026:.11)
+      const far=f.far??10
+      if(f===closest && range<far){
         // As the daylight fades, let the upper flame light faces around
         // the cookfire. Keep one lamp and the same flicker as the rain.
         const campLight=evening && size<1
@@ -174,8 +177,8 @@ function burning(scene,options,fires,noise){
         lamp.position.set(x,y+(campLight?1.51:.75)*size,-d)
         // Hung high to light the ground evenly. What glows is the fire.
         lamp.userData.above=(campLight?1.1:.35)*size
-        lamp.distance=2.4+3.3*size
-        lamp.intensity=(campLight?12:6.8)*size*power*(1-smoothstep(range,5,10))*smoothstep(next-range,0,2)
+        lamp.distance=f.far?14:2.4+3.3*size
+        lamp.intensity=(campLight?12:6.8)*size*power*(1-smoothstep(range,far/2,far))*smoothstep(next-range,0,2)
       }
       // Stagger the lifetimes so the plume is present on entry. Buoyancy
       // dominates near the base and the expanding curls drift downwind.
@@ -197,10 +200,13 @@ function burning(scene,options,fires,noise){
         const offsetX=drift+size*(.18+age*.34)*curl
         const offsetZ=size*.32*cos(phase+age*4)
         origins.setXYZW(count,x+offsetX,y+rise*size,-d+offsetZ,phase)
-        shapes.setXYZW(count++,width,width*1.21,alpha,-1-age)
+        // The youngest smoke is lit red from below, and there is no fire under this.
+        shapes.setXYZW(count++,width,width*1.21,alpha,-1-(embers?.3+.7*age:age))
       }
+      if(f.cold) continue
       origins.setXYZW(count,x,y+.49*size,-d,seed)
       shapes.setXYZW(count++,size*3.45,size*3.1,.31*power*haze,0)
+      if(embers) continue
       const surge=1+.09*sin(2.36*time+seed)+(camp?0:.15*sin(4.1*seed))
       for(let i=0;i<tongues;i++){
         const phase=seed+i*2.4

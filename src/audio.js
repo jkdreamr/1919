@@ -1581,6 +1581,20 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       }
       voice.echo(.34)
       break
+    case 'buk':
+      // Ox hide over pine, and the stick on it.
+      voice.tone(104*pitch,.34,.62,.002,66)
+      voice.tone(187*pitch,.16,.2,.002,150)
+      voice.noise(420,.9,.05,.5,.001)
+      voice.noise(1900,1.1,.018,.16,.001)
+      voice.echo(.3)
+      break
+    case 'gong':
+      // As big as a plate, and damped by the fingers that hold it.
+      for(const [k,length,level] of [[1,.24,.1],[1.53,.19,.07],[2.31,.13,.05],[3.42,.08,.035]]) voice.tone(872*k*range(.995,1.005),length,level,.001,865*k)
+      voice.noise(4300,1.4,.03,.12,.001)
+      voice.echo(.22)
+      break
     case 'crunch':
       // Roasted beans, and teeth made for grass.
       for(let i=0;i<5;i++) voice.noise(range(700,1500),1.4,.05,range(.16,.3),.002,i*range(.17,.21))
@@ -1656,6 +1670,21 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       }
       voice.noise(655, 0.79, 0.28, 0.33)
       break
+    // Three or four hacks, and the air dragged back in. The last one is a wheeze.
+    case 'cough':
+    case 'coughLast': {
+      const last = name === 'coughLast', hacks = last ? 1 : 2 + Math.floor(range(0, 2.4))
+      const deep = pitch * range(0.92, 1.06)
+      for (let i = 0; i < hacks; i++) {
+        const at = i * range(0.29, 0.36), force = (last ? 0.45 : 1) * (1 - 0.13 * i)
+        voice.noise(1180 * deep, 1.5, 0.12, 0.95 * force, 0.006, at)
+        voice.noise(560 * deep, 1.2, 0.2, 0.85 * force, 0.01, at + 0.012)
+        voice.noise(2700 * deep, 1.1, 0.07, 0.28 * force, 0.004, at)
+        voice.tone(172 * deep, 0.13, 0.2 * force, 0.008, 104, at + 0.01, 'sawtooth')
+      }
+      voice.noise(1720 * deep, 2.6, last ? 1.5 : 0.62, last ? 0.1 : 0.14, last ? 0.5 : 0.36, hacks * 0.34 + 0.12)
+      break
+    }
     case 'breath':
       voice.noise(1510 * pitch, 1.1, 0.62, 0.126, 0.25)
       voice.noise(880 * pitch, 1.44, 0.89, 0.18, 0.238, 0.73)

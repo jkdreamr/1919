@@ -209,30 +209,143 @@ function litter(){
   g.setIndex(index)
   return [g.toNonIndexed()]
 }
+// 섬, a bale of rice in the husk: straw laid lengthwise and twined together with
+// cord, the ends folded in, three turns of rope and one along it. It lies on
+// what it is put on, so it is flat underneath and hangs a little at the ends.
+export function seom(long=1.02,r=.235,seed=1,close=true){
+  const rng=random(seed),parts=[],c=new T.Color(),p=new T.Vector3()
+  const courses=Math.round(long/.074),around=close?84:42,along=courses*(close?4:2),half=long/2
+  const ropes=[-.68,.04,.7].map(k=>k*half)
+  // How full it is there, before anything presses on it.
+  const swell=x=>{
+    const end=Math.max(0,(Math.abs(x)-half*.72)/(half*.28))
+    return r*(1-.17*end*end)*(1-.055*ropes.reduce((most,at)=>Math.max(most,Math.exp(-(((x-at)/.035)**2))),0))
+  }
+  const lie=(x,a,out=0,to=p)=>{
+    const wide=swell(x)+out,up=Math.cos(a),side=Math.sin(a)
+    const lump=1+.022*Math.sin(3*a+x*7+seed)+.018*Math.sin(5*a-x*11)
+    return to.set(x,wide*lump*(up<0?up*.88:up*.93)-.018*(x/half)**2,wide*lump*side*(1.03+.05*Math.max(0,-up)))
+  }
+  const skin=(rows,cols,at,tone,flip)=>{
+    const position=[],uv=[],color=[],index=[]
+    for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++){
+      const [u,v,shade]=at(i/cols,j/rows,p)
+      position.push(p.x,p.y,p.z);uv.push(u,v)
+      c.setHex(tone).multiplyScalar(shade);color.push(c.r,c.g,c.b)
+      if(i&&j){
+        const n=position.length/3-1,q=n-cols-1
+        index.push(...flip?[q-1,q,n-1,q,n,n-1]:[q-1,n-1,q,q,n-1,n])
+      }
+    }
+    const g=new T.BufferGeometry()
+    for(const [name,list,size] of [['position',position,3],['uv',uv,2],['color',color,3]]) g.setAttribute(name,new T.Float32BufferAttribute(list,size))
+    g.setIndex(index)
+    g.computeVertexNormals()
+    parts.push(g.toNonIndexed())
+  }
+  // Handfuls of straw go over one cord and under the next.
+  const straw=0xa99168,cord=0x7d6742,stains=[rng()*6,rng()*6]
+  const worn=(x,a)=>.86+.12*Math.sin(x*5+stains[0]+Math.sin(a*2))+.07*Math.sin(a*3+x*13+stains[1])-.2*Math.max(0,-Math.cos(a))
+  skin(along,around,(i,j,out)=>{
+    const a=i*2*Math.PI,x=(j-.5)*long,course=j*courses,over=Math.cos(2*Math.PI*i*21+Math.PI*Math.floor(course))
+    const belly=Math.sin(Math.PI*(course%1))
+    lie(x,a,.0075*belly+.0035*over*belly,out)
+    return [i*2.7,j*long/.52,worn(x,a)*(.6+.4*belly)*(1+.09*over*belly)]
+  },straw)
+  for(const s of [-1,1]) skin(9,36,(i,j,out)=>{
+    // The ends of the straw turned in to the middle, fold upon fold.
+    const a=i*2*Math.PI,fold=Math.sin(a*9+4*j),k=1-j
+    lie(s*half,a,0,out)
+    out.y=out.y*k-.018*j
+    out.z*=k
+    out.x+=s*(.034*Math.sin(Math.PI*Math.min(1,j*1.5))-.05*j*j+.006*fold*Math.sin(Math.PI*j))
+    return [i*2.2,j*.42,worn(s*half,a)*(.86+.16*fold-.34*j)]
+  },straw,s<0)
+  const wind=(points,thick,tone)=>{
+    const curve=new T.CatmullRomCurve3(points,true),length=curve.getLength(),steps=Math.round(length/(thick>.006?.016:.03)/(close?1:.5)),sides=thick>.006?6:4
+    const g=new T.TubeGeometry(curve,steps,thick,sides,true),{position,uv}=g.attributes,color=new Float32Array(position.count*3)
+    for(let i=0;i<position.count;i++){
+      const ring=Math.floor(i/(sides+1)),k=i%(sides+1)/sides
+      c.setHex(tone).multiplyScalar(.62+.5*Math.abs(Math.sin(Math.PI*(2*k+ring*(thick>.006?.21:.4))))).toArray(color,i*3)
+      uv.setXY(i,k*.12,ring/steps*length/.52)
+    }
+    g.setAttribute('color',new T.BufferAttribute(color,3))
+    parts.push(g.toNonIndexed())
+  }
+  const hoop=(x,out,n=26)=>Array.from({length:n},(_,i)=>lie(x+.004*Math.sin(i*2.1+x*40),i/n*2*Math.PI,out,new T.Vector3()))
+  for(let i=1;i<courses;i++) wind(hoop((i/courses-.5)*long,.0025,close?26:16),.0036,cord)
+  for(const x of ropes) wind(hoop(x,.008),.0125,0x85693f)
+  // The long rope goes round both ends, over the hoops.
+  const over=[]
+  for(let i=0;i<=12;i++) over.push(lie((i/6-1)*half*.985,.38+.05*Math.sin(i),.014,new T.Vector3()))
+  for(const y of [.1,-.03,-.15]) over.push(new T.Vector3(half+.024,y*r/.235,.06*r/.235))
+  for(let i=12;i>=0;i--) over.push(lie((i/6-1)*half*.985,Math.PI-.3,.012,new T.Vector3()))
+  for(const y of [-.15,-.03,.1]) over.push(new T.Vector3(-half-.024,y*r/.235,.06*r/.235))
+  wind(over,.0115,0x7c623a)
+  // Stalks that have worked loose, most of them at the ends.
+  const position=[],uv=[],color=[]
+  for(let k=0;k<(close?190:80);k++){
+    const end=k%3<2,s=rng()<.5?-1:1,a=rng()*2*Math.PI,x=end?s*half*(.93+.07*rng()):(rng()-.5)*long
+    const from=lie(x,a,.004,new T.Vector3()),l=.04+.1*rng()
+    const way=new T.Vector3(end?s*(.5+rng()):(rng()<.5?-1:1)*(1+rng()),Math.cos(a)*(.25+.5*rng())-.12,Math.sin(a)*(.25+.5*rng())).normalize()
+    const across=new T.Vector3(rng()-.5,rng()-.5,rng()-.5).cross(way).normalize().multiplyScalar(.0012+.0009*rng()),to=from.clone().addScaledVector(way,l)
+    to.y-=l*l*1.6
+    for(const q of [from.clone().add(across),from.clone().sub(across),to]) position.push(q.x,q.y,q.z)
+    uv.push(.1,0,.12,0,.11,l*2)
+    c.setHex(0xb59d70).multiplyScalar(.65+.6*rng())
+    for(let i=0;i<3;i++) color.push(c.r,c.g,c.b)
+  }
+  const loose=new T.BufferGeometry()
+  for(const [name,list,size] of [['position',position,3],['uv',uv,2],['color',color,3]]) loose.setAttribute(name,new T.Float32BufferAttribute(list,size))
+  loose.computeVertexNormals()
+  parts.push(loose)
+  return mergeGeometries(parts)
+}
+// 어리, a cage for hens: a dome of split bush clover, open at the bottom.
+function coop(material){
+  const parts=[],r=.3,h=.42
+  const bar=(points,thick,tone)=>{
+    const g=new T.TubeGeometry(new T.CatmullRomCurve3(points),12,thick,5,false)
+    parts.push(paint(g.toNonIndexed(),tone))
+  }
+  for(let i=0;i<9;i++){
+    const a=i*Math.PI/9
+    bar([-1,-.86,-.5,0,.5,.86,1].map(u=>new T.Vector3(r*u*Math.cos(a),h*Math.sqrt(1-u*u)+(i%2?.006:0),r*u*Math.sin(a))),.0065,i%3?0x8a6c42:0x6f5433)
+  }
+  for(const [y,k] of [[.02,1],[.13,.97],[.25,.82],[.35,.56]]) bar(Array.from({length:17},(_,i)=>new T.Vector3(r*k*1.02*Math.cos(i*Math.PI/8),y+.004*Math.sin(i*4),r*k*1.02*Math.sin(i*Math.PI/8))),.008,0x7a5d38)
+  const mesh=new T.Mesh(mergeGeometries(parts),material)
+  mesh.castShadow=mesh.receiveShadow=true
+  return mesh
+}
 // What it carries: straw to sit on, sacks of grain, or people's bedding.
-function load(kind,material){
+function load(kind,material,straw){
   const parts=[]
   if(kind==='straw' || kind==='all'){
     parts.push(...litter())
   }
-  if(kind==='sacks' || kind==='all'){
-    for(const [x,y,z,r] of [[-.3,.98,.55,.2],[.3,.97,.6,-.15],[-.02,1.2,.58,.05],[.28,.97,-.05,.1]]) parts.push(paint(move(new T.SphereGeometry(1,12,8).scale(.27,.17,.36),x,y,z,0,r),0xa9946c))
-  }
   if(kind==='bundles'){
     for(const [x,y,z,color] of [[-.3,1,.6,0x7a5a62],[.28,1.02,.62,0x56657a],[0,1.24,.6,0xb9a884],[.3,.99,-.7,0x8a7650]]) parts.push(paint(move(new T.SphereGeometry(1,10,8).scale(.27,.2,.27),x,y,z),color))
   }
-  return new T.Mesh(mergeGeometries(parts),material)
+  const root=new T.Group()
+  if(parts.length) root.add(new T.Mesh(mergeGeometries(parts),material))
+  if(kind==='sacks' || kind==='all'){
+    const shapes=[1,2].map(i=>seom(.74,.17,i*7,false))
+    for(const [i,[x,y,z,yaw]] of [[-.27,.98,.52,1.5],[.29,.975,.56,1.66],[-.01,1.25,.55,1.42],[.28,.97,-.32,1.6]].entries()){
+      const bale=new T.Mesh(shapes[i%2],straw)
+      bale.position.set(x,y,z)
+      bale.rotation.set(i*.9,yaw,0,'YXZ')
+      root.add(bale)
+    }
+  }
+  root.traverse(node=>{node.castShadow=node.receiveShadow=true})
+  return root
 }
 // Two straw bales across the tail, one on the other, roped the way rice is.
 // They sink as they empty, and every hole pours.
-function bales(material){
+function bales(straw){
   const root=new T.Group(),grain=new T.MeshLambertMaterial({color:0xf4ecd6})
   const pack=[0,1].map(i=>{
-    const parts=[]
-    const body=new T.CapsuleGeometry(.235,.72,5,14,1).rotateZ(Math.PI/2)
-    parts.push(paint(body,(x,y,z)=>Math.floor((x+2)*34+Math.atan2(z,y)*3)%3?0xc2a469:0xa98a50))
-    for(const x of [-.42,-.21,0,.21,.42]) parts.push(paint(new T.TorusGeometry(.238,.014,5,18).rotateY(Math.PI/2).translate(x,0,0),0x8a6d3c))
-    const mesh=new T.Mesh(mergeGeometries(parts.map(g=>{const n=g.index?g.toNonIndexed():g;for(const k of Object.keys(n.attributes)) if(!['position','normal','color'].includes(k)) n.deleteAttribute(k);return n})),material)
+    const mesh=new T.Mesh(seom(1.06,.235,3+i),straw)
     mesh.castShadow=mesh.receiveShadow=true
     mesh.position.set(0,1.05+i*.41,-.84)
     root.add(mesh)
@@ -258,6 +371,9 @@ export class OxArt {
     // The scan averages a mid brown. Lift it back so the tints hold.
     const wood=tex.timber?{map:tex.timber,normalMap:tex.timber.userData.relief??null,color:new T.Color(1.6,1.6,1.6)}:{}
     this.material=quality?new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.85,...wood}):new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:wood.map??null})
+    const stalks=tex.straw?{map:tex.straw,color:new T.Color(1.22,1.2,1.14)}:{}
+    this.straw=quality?new T.MeshStandardMaterial({vertexColors:true,roughness:.92,side:T.DoubleSide,normalMap:tex.straw?.userData.relief??null,...stalks}):
+      new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,...stalks})
     this.ox=ox(hideMaterial(quality,tex))
     this.cart=cart(this.material,{shape:chamfered(),material:tex.pineWood?timberMaterial({quality,index:4,tex,wetness,moving:true}):this.material})
     this.loads={}
@@ -288,13 +404,20 @@ export class OxArt {
     }
     head.rotation.set(.3+.05*Math.sin(t*.7)+pace*.05*Math.sin(stride*2)+(state.strain?.22:0),.12*Math.sin(t*.31)-.32*(state.tug??0),0)
     tail.rotation.set(.12,0,.32*Math.sin(t*1.7)*Math.max(0,Math.sin(t*.43)))
+    if(state.coop){
+      if(!this.coop) this.cart.root.add(this.coop=coop(this.material))
+      // Knocked over once they are out.
+      const tipped=state.coop>1
+      this.coop.position.set(-.26,.835+(tipped?.2:0),tipped?-.75:-.54)
+      this.coop.rotation.set(tipped?-1.25:0,.4,0)
+    }
+    if(this.coop) this.coop.visible=!!state.coop
     if(state.load==='rice') this.pour(state,field,t)
     if(this.rice) this.rice.root.visible=state.load==='rice'
     for(const kind of ['straw','sacks','bundles','all']){
       const wanted=state.load===kind
       if(wanted && !this.loads[kind]){
-        this.loads[kind]=load(kind,this.material)
-        this.loads[kind].castShadow=this.loads[kind].receiveShadow=true
+        this.loads[kind]=load(kind,this.material,this.straw)
         this.cart.root.add(this.loads[kind])
       }
       if(this.loads[kind]) this.loads[kind].visible=wanted
@@ -303,7 +426,7 @@ export class OxArt {
   // The white line it leaves behind is the road's to keep.
   pour(state,field,t){
     if(!this.rice){
-      this.rice=bales(this.material)
+      this.rice=bales(this.straw)
       this.cart.root.add(this.rice.root)
       this.root.parent.add(this.rice.trail)
     }

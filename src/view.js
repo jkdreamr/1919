@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {tended} from './clearings.js'
 import {beats,bedside} from './coat.js'
+import {lowered} from './lowered.js'
 import {Art,textureSet} from './art.js'
 import './shading.js'
 import {Sunlight} from './sunlight.js'
@@ -43,6 +44,7 @@ import {sets} from './sets.js'
 import {willowSets} from './willowArt.js'
 import {grave} from './ashesPlaces.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,shelter,woundedFirst,wrestled} from './staging.js'
+import {wiped} from './workHands.js'
 
 // Places on the open map that bring their own furniture.
 const elsewhere=['river','bivouac','town']
@@ -147,12 +149,14 @@ function warningBell(scene,tex){
   }
 }
 
-function dispose(root){
+// Every retry and every new chapter clears the last scene with this. Whatever
+// it throws leaves the player on a paused screen for good.
+export function dispose(root){
   const materials=new Set(),geometries=new Set()
   root.traverse(o=>{
     if(o.isInstancedMesh) o.dispose()
     if(o.shadow) o.shadow.dispose()
-    if(o.userData.localTexture) o.material.map.dispose()
+    if(o.userData.localTexture) o.material.map?.dispose()
     if(o.userData.localMaps){
       for(const map of o.userData.localMaps) map.dispose()
       o.userData.disposed=true
@@ -352,7 +356,7 @@ function advanceStride(state,a,dt){
 
 // People the player has to know again at twenty metres, whatever role a
 // chapter gives them.
-const castAs={taesik:{role:'clerk'},okbun:{activity:'printer'},gran:{activity:'gran'}}
+const castAs={taesik:{role:'clerk'},okbun:{activity:'printer'},gran:{activity:'gran'},namil:{activity:'namil'}}
 // March in Seoul, a stone prison, the river in midwinter, August.
 const chills={0:.4,1:.32,2:.5,3:.45,4:.55,5:.5,6:.75,7:.6,8:0,9:1,10:0,11:.5}
 // How readily the ground lets go of dust, and the colour of it.
@@ -1021,7 +1025,7 @@ export class View {
         if(distance(p,chimney)<43) puff(chimney,0xb3ada2,1.6,4.2,.65,.79,{ambient:true,opacity:.54})
       }
       for(const f of this.art.fires){
-        if(f.lit===false) continue
+        if(f.lit===false || f.embers || f.grow===0) continue
         if(p && distance(p,f)>=42) continue
         this.scatter({x:f.x,d:f.d,y:f.y+f.size*.7},4,1.5,true)
       }
@@ -1804,6 +1808,10 @@ export class View {
       pose.rest=T.MathUtils.lerp(pose.rest??Number(atEase),Number(atEase),1-Math.exp(-dt*9))
       pose.tuck=Math.max(p.cover,pose.wall,pose.rest*.8)*(1-p.aim)
       pose.haul=this.haul?T.MathUtils.smoothstep(this.haul.weight,0,1):0
+      // Down without hurry, and up again at once.
+      const down=lowered(game)
+      game.lowered=still?down:T.MathUtils.lerp(game.lowered??0,down,1-Math.exp(-dt*(down<(game.lowered??0)?11:4.2)))
+      pose.lower=game.lowered*(1-p.aim)
       if(game.signalTime && game.canWhistle) pose.tuck+=Math.sin(Math.PI*game.signalTime)
       pose.vault=null
     }
@@ -2017,6 +2025,14 @@ export class View {
         model.rotation.z+=weight*(.055*pose.lateral+.025*run*Math.sin(p.pace-.48))
       }
     }
+    if((kind==='long'||kind==='short') && pose.lower>.001){
+      const low=Math.min(1,pose.lower),away=Math.max(0,pose.lower-1),long=kind==='long'
+      model.position.y-=(long?.13:.15)*low+.5*away
+      model.position.x-=(long?.02:.0)*low
+      model.rotation.x-=(long?.5:.62)*low+.3*away
+      model.rotation.y+=(long?.42:.2)*low
+      model.rotation.z+=(long?.1:0)*low
+    }
     if((kind==='long'||kind==='short') && pose.haul!==undefined){
       // One hand for the weapon, hanging at the hip, while the other is full.
       const left=model.userData.left??=model.getObjectByName('Left wrist')
@@ -2035,7 +2051,7 @@ export class View {
     if(kind==='aid' && game.signalTime) action=game.signalTime
     if(kind==='assist') action=game.signalTime?game.signalTime*1.7:game.clock-game.offeredAt
     const zoom=Math.tan(this.viewCamera.fov*Math.PI/360)/Math.tan(this.camera.fov*Math.PI/360)
-    let grips
+    let grips,frame
     if(kind==='cover'){
       action=game.clock-game.coveredAt
       const friend=this.actors.get(game.tags.lee)?.obj
@@ -2051,16 +2067,16 @@ export class View {
     }
     if(kind==='statement') action=game.clock-game.statementAt
     if(kind==='spade'){
-      // Both fists on the handles that are really there.
+      // Both fists on the handles, which are drawn with them, where the gun
+      // stands in the hands' own field of view.
       const mesh=this.ordnance.guns.get(game.manning)
       this.camera.updateMatrixWorld()
-      if(mesh) grips=mesh.userData.grips.map((at,i)=>{
-        const point=(this.grips??=[new T.Vector3(),new T.Vector3()])[i]
-        this.camera.worldToLocal(mesh.userData.head.localToWorld(point.copy(at)))
-        point.x*=zoom
-        point.y*=zoom
-        return point
-      })
+      if(mesh){
+        const {head,grips:at}=mesh.userData
+        head.updateWorldMatrix(true,false)
+        frame=(this.frame??=new T.Matrix4()).makeScale(zoom,zoom,1).multiply(this.camera.matrixWorldInverse).multiply(head.matrixWorld)
+        grips=at.map((spot,i)=>(this.grips??=[new T.Vector3(),new T.Vector3()])[i].copy(spot).applyMatrix4(frame))
+      }
     }
     if(kind==='wrest') grips=wrestled(this,game,zoom)
     const pass=game.signalTime
@@ -2083,17 +2099,17 @@ export class View {
     }
     // Reproject the knot into the hands' separate field of view.
     let knot
-    if(kind==='fence' || kind==='wind'){
-      const at=game.ops?.active && game.action?.at || fencePost
-      knot=new T.Vector3(at.x+.08,.8,-at.d).project(this.camera)
+    const work=game.ops?.active && game.action?.at,cord=kind==='fence' || kind==='wind'
+    if(cord || ['wipe','through'].includes(kind) && work){
+      const at=kind==='wipe'?wiped(work,p,t):kind==='through'?work:{...(work || fencePost),y:.8}
+      knot=new T.Vector3(at.x+(cord?.08:0),at.y,-at.d).project(this.camera)
       knot.z=0
       knot.unproject(this.viewCamera)
-      knot.multiplyScalar(-.54/knot.z)
-      knot.x=clamp(knot.x,-.5,.5)
-      knot.y=clamp(knot.y,-.48,.38)
+      knot.multiplyScalar(-({fence:.54,wind:.54,wipe:.66}[kind]??.6)/knot.z)
+      if(kind!=='through') knot.x=clamp(knot.x,-.5,.5),knot.y=clamp(knot.y,-.48,.38)
     }
     model.userData.pose({
-      knot,received:this.warmBattle && kind==='papers'?0:null,
+      knot,pitch:p.pitch,yaw:p.yaw,received:this.warmBattle && kind==='papers'?0:null,
       time:t,action,grips,pass,dressing,companion:this.companion,
       zoom,clasp:this.clasp,knock:game.knockMotion,lesson,kneelSide:game.farewellSide,
       unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),
@@ -2110,8 +2126,8 @@ export class View {
       shot:game.shots,brace:p.brace,still:this.options.still,
       pace:p.pace,lean:this.options.still?0:p.lean,slide:pose.slide,landing:pose.landing,
       arm:game.arm && {age:game.clock-game.arm.at,back:!!game.arm.back,let:game.arm.let==null?null:game.clock-game.arm.let},
-      threw:game.clock-(p.threwAt??-9),gun:game.manning,
-      held:game.ops?.held??0,loose:kind==='bound'?Number(game.ops.facts.knot===2):0,press:Number(!!game.ops?.active && game.ops.holding==='shut'),pitch:p.pitch
+      threw:game.clock-(p.threwAt??-9),gun:game.manning,frame,
+      held:game.ops?.held??0,loose:kind==='bound'?Number(game.ops.facts.knot===2):0,press:Number(!!game.ops?.active && game.ops.holding==='shut')
     })
     if(model.userData.knuckles) this.knuckles=model.userData.knuckles
     if(kind==='long'||kind==='short') buttStroke(model,game.blow,game.clock,kind,this.options.still)
@@ -2298,8 +2314,8 @@ export class View {
       this.sidearm.visible=!game.kind && !game.tags?.guard?.hp && game.statementAt==null
       this.prisonFire.update(game,dt)
       this.packet.visible=game.statementAt==null && !game.ops?.facts.packet
-      lightLamps(this.art.lamps,game)
     }
+    if(this.sidearm || this.art.lamps?.some(lamp=>lamp.stage)) lightLamps(this.art.lamps,game)
     if(this.orders){
       const runner=game.runner
       this.orders.visible=!!runner && !runner.hp

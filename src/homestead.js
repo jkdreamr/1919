@@ -159,11 +159,19 @@ export function homestead(field,art,{burnt=false,seed=77}={}){
     const x=(x1+x2)/2,d=(d1+d2)/2
     // Thick enough that no route can slip between two grid points.
     field.block(x,d,along?.3:length,along?length:.3,h,false,'wood')
-    for(let i=0;i<length/.19;i++){
-      const s=-length/2+i*.19
-      art?.shape('stalk',x+(along?0:s),h/2+(i%3)*.03,d+(along?s:0),.1,h,.07,burnt?0x4c4038:0xa98a58,0,0,(rng()-.5)*.09)
+    if(!art) return
+    // Split stems that stand in the ground, a stouter one every two metres,
+    // and two rails nailed across them.
+    const post=Math.max(1,Math.round(length/2)),count=Math.ceil(length/.155)
+    for(let i=0;i<=count;i++){
+      const s=length*(i/count-.5),tall=h+(rng()-.5)*.16
+      art.shape('pole',x+(along?0:s),tall/2-.05,d+(along?s:0),.062,tall+.1,.062,burnt?0x4c4038:i%3?0xa98a58:0x937447,rng()*6,(rng()-.5)*.07,(rng()-.5)*.07)
     }
-    for(const y of [.35,h-.3]) timber(x,y,d,along?.07:length,.06,along?length:.07,tone.beam)
+    for(let i=0;i<=post;i++){
+      const s=length*(i/post-.5)
+      art.shape('pole',x+(along?.07:s),h/2,d+(along?s:.07),.105,h+.14,.105,tone.beam,rng()*6)
+    }
+    for(const y of [.38,h-.32]) timber(x+(along?.045:0),y,d+(along?0:.045),along?.035:length+.08,.07,along?length+.08:.035,tone.beam)
   }
   function jar(x,d,s=1){
     field.block(x,d,.56*s,.56*s,.8*s,false,'pottery')

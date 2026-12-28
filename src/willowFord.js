@@ -6,7 +6,7 @@ import {Lesson} from './lesson.js'
 import {hold as takePost,tags as riflemen} from './riflemen.js'
 import {falls,goDown} from './wounded.js'
 import {clearGun,resumeGun,roadGun} from './willowGun.js'
-import {carry,closing,deed,has,idle,light,rest,say,settleAs,unload,walk,went,whereabouts,within} from './willowCast.js'
+import {carry,closing,deed,has,idle,light,lit,rest,say,settleAs,unload,walk,went,whereabouts,within} from './willowCast.js'
 
 // The river half of the last chapter. One rope, one family at a time, and
 // then the only time in the game that he turns round and goes back.
@@ -166,7 +166,10 @@ const ford={
     waves(ops,dt)
     if(going!=='last' && facts.rope!==1 && facts.rope!==2) down(ops,going,dt)
     toll(ops)
-    if(done<4 || p.d<152) return false
+    if(done<4) return false
+    // They may be over before he has stopped shooting.
+    ops.aim(north,'The far bank','Cross','')
+    if(p.d<152) return false
     if(!facts.broken){
       facts.broken=1
       for(const unit of units) ops.breakOff(unit,retreat(unit))
@@ -176,8 +179,7 @@ const ford={
       }
       ops.save()
     }
-    ops.aim(north,'The far bank','Cross','')
-    if(p.d>152 && !facts.lastman){
+    if(!facts.lastman){
       facts.lastman=1
       ops.release(ops.who('mentor'))
       walk(ops,'mentor',[[0,141],[0,159],[-1.6,165]],3.2,{errand:true})
@@ -472,6 +474,26 @@ function column(ops,unit,n,from,way,officer){
   game.emit('signal',men[0])
   return men
 }
+// They haven't come to look at a river from behind a wall. Whoever has got his
+// breath back leaves it for the open ground in front of the bank, one at a time.
+const shingle=[[-6.4,125],[-2.6,126.4],[1.4,125.6],[5,126.6],[-4.4,122.6],[3.4,122.8]]
+function rush(ops,dt){
+  const {facts,game}=ops,often={story:15,resistance:7.5,veteran:5.5}[game.difficulty]??7.5
+  const foes=units.flatMap(unit=>ops.standing(unit)).filter(a=>!a.retreating && !a.downed)
+  const near=foes.filter(a=>a.d>121.5 && Math.abs(a.x)<9)
+  facts.breath=(facts.breath??often)-dt
+  if(facts.breath>0 || near.length>=({story:1,resistance:2,veteran:3}[game.difficulty]??2)) return
+  const a=foes.filter(a=>a.wallAt && !a.path && distance(a,point(...a.wallAt))<3).sort((a,b)=>b.d-a.d)[0]
+  if(!a) return
+  facts.breath=often*(.75+.5*Math.random())
+  const spot=shingle.filter(at=>!near.some(b=>distance(b,point(...at))<2.6)).sort((l,r)=>Math.abs(l[0]-a.x)-Math.abs(r[0]-a.x))[0]
+  if(!spot) return
+  a.wallAt=null
+  a.rally=point(...spot)
+  a.cooldown=Math.max(a.cooldown??0,1.6)
+  ops.send(a,[spot],4.5,{errand:'bold'})
+  game.emit('signal',a)
+}
 function waves(ops,dt){
   const {facts,p}=ops,turns=facts.turns??0
   const since=ops.elapsed('battle',facts.held?dt:0)
@@ -494,6 +516,7 @@ function waves(ops,dt){
     column(ops,'late',7,[1,82],[[-1,97],[0,117]],true)
     ops.talk([S('돌아보지 마라! 건너!','Don’t look round! Cross!')],true)
   }
+  rush(ops,dt)
   // A section that has lost most of its men doesn't come on again.
   for(const unit of units){
     if(!sent[unit] || facts['ran'+unit]) continue
@@ -741,10 +764,11 @@ function overheard(ops){
   ops.talk([X('床の下だ！','Under the floor!')],true)
   raise(ops,man,'heard',store)
 }
-// He stands in the hatch with the floor on his back.
+// He stands in the hatch with the floor on his back, lower with every number.
 function hold(ops){
   const him=ops.who('mentor')
-  Object.assign(him,{side:0,staged:true,duck:.72,yaw:Math.PI,x:-10.55,d:46.55,walk:0,aim:0,hidden:false,pose:'prop',unarmed:true,still:{x:-10.55,d:46.55,yaw:Math.PI}})
+  lit(ops,true)
+  Object.assign(him,{burden:Math.min(1,(ops.facts.n??0)/22),activity:'bareheaded',side:0,staged:true,duck:.72,yaw:Math.PI,x:-10.55,d:46.55,walk:0,aim:0,hidden:false,pose:'prop',unarmed:true,still:{x:-10.55,d:46.55,yaw:Math.PI}})
 }
 // Where she has got to, away from the heat.
 const hiding=point(-12.6,52.7)
@@ -826,6 +850,7 @@ const roof={
       }
       return false
     }
+    ops.solemn=true
     ops.aim(p.d>44.9?point(-11.2,44.1):him,'','Get her out','')
     if(p.d<49 && ops.once('last',[S('…그래. '+numbers[total(ops)-1][0]+'. 다 됐다.','…There. '+numbers[total(ops)-1][1]+'. That’s everybody.'),J('하나 더 있어요. 선생님이요.','There’s one more. You.'),
       S('…세는 사람은 안 센다니까.','…I told you. The one counting doesn’t count.')])) facts.out=1
@@ -839,12 +864,14 @@ const roof={
     const him=ops.who('mentor'),{game}=ops
     game.unseenBy=null
     Object.assign(him,{staged:false,hp:0,down:1,vital:false,still:null,pose:null})
+    lit(ops,false)
     game.emit('blast',point(-10.4,48))
     ops.set('hatchFall','whole')
     ops.talk([C('…아저씨.','…Mister.'),J('보지 마. 꽉 잡아.','Don’t look. Hold on tight.')],true)
   },
   skip(ops){
     Object.assign(ops.facts,{has:1,spoke:1})
+    lit(ops,false)
     Object.assign(ops.who('mentor'),{hp:0,down:1,vital:false,pose:null})
     ops.set('hatchFall','whole')
     ops.set('crawlWest','burnt')

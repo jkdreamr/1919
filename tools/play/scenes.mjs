@@ -250,7 +250,18 @@ Object.assign(scenes,{
   crowd:lineup(villagers,[[0,-3.4,1.6,0,1.6,1],[-1.5,-13,1.6,0,1.6,1.1]]),
   troop:lineup(soldiers,[[0,-3.6,1.6,0,1.4,1],[1.5,-13,1.6,0,1.6,1.1]]),
   faces:portraits(villagers.slice(0,3).concat(villagers.slice(5,8))),
+  // The six everybody has to be able to tell apart at a glance, with their own seeds.
+  six:{width:1280,height:720,async setup({game}){
+    const {add}=await company(game)
+    const cast=[['sister',{}],['friend',{}],['clerk',{}],['lee',{}],['ally',{seed:13,key:'namil',name:'Nam-il'}],['woman',{seed:191,elder:true}]]
+    const all=cast.map(([role,props],i)=>add(role,1.2+(i%3-1)*.62,i<3?0:4,Math.PI,{side:0,hp:100,fixed:true,...props}))
+    const {x,d}=at,look=row=>[x+1.2,d+row-1.35,1.5,x+1.2,d+row,1.45]
+    return {cameras:[look(0),look(4)],times:[1.4],tick(){for(const a of all) a.yaw=Math.PI}}
+  }},
   warriors:portraits(soldiers),
+  // Under the grain store: as he starts to count, and at the end of it.
+  burden:lineup([['mentor',-1.7,1.5,Math.PI,{pose:'prop',activity:'bareheaded',unarmed:true,burden:0,seed:9}],['mentor',1.7,1.5,Math.PI,{pose:'prop',activity:'bareheaded',unarmed:true,burden:1,seed:9}]],
+    [[-1.7,-.1,.45,-1.7,1.5,.72],[1.7,-.1,.45,1.7,1.5,.68],[3,.4,.9,1.7,1.45,.6]],[1.4,3.3]),
   // Everybody the market knows by name, from the front and then from the side,
   // at 1.2, 3 and 8 m. Best with --part=1, in plain daylight.
   row:{width:1280,height:720,async setup({game}){

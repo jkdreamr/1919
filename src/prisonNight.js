@@ -31,6 +31,13 @@ export function plant(field,art){
   for(let i=0;i<220;i++) art.shape('gravel',-20+rand()*40,-.014,46+rand()*52,.05+rand()**3*.3,.05+rand()*.08,.05+rand()**3*.24,0x6c675f,rand()*6)
 }
 
+const noise=`
+  float hash(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.55);}
+  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+  float cloud(vec2 p){return noise(p)*.53+noise(p*2.1+3.)*.27+noise(p*4.3+9.)*.14+noise(p*8.7)*.06;}
+`
+
 // The roof burning behind the wall: a column of smoke lit from underneath.
 export class PrisonFire {
   constructor(scene,art){
@@ -45,10 +52,7 @@ export class PrisonFire {
       vertexShader:'varying vec2 at;void main(){at=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader:`
         uniform float time,strength;varying vec2 at;
-        float hash(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.55);}
-        float noise(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
-          return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
-        float cloud(vec2 p){return noise(p)*.53+noise(p*2.1+3.)*.27+noise(p*4.3+9.)*.14+noise(p*8.7)*.06;}
+        ${noise}
         void main(){
           float lean=at.x-.5-.22*at.y*at.y,width=.16+.36*at.y;
           vec2 p=vec2(lean*7./(.55+at.y),at.y*4.2-time*.24);
@@ -69,6 +73,39 @@ export class PrisonFire {
     this.smoke.rotation.y=Math.PI
     this.smoke.renderOrder=-5
     this.smoke.visible=false
+    // Under the ceiling inside: three sheets of it, rolling out from the far end.
+    this.blaze={value:0}
+    const sheet=new T.ShaderMaterial({
+      transparent:true,depthWrite:false,fog:false,side:T.DoubleSide,uniforms:{time:this.time,blaze:this.blaze},
+      vertexShader:'varying vec3 at;void main(){vec4 w=modelMatrix*vec4(position,1.);at=vec3(w.x,-w.z,w.y);gl_Position=projectionMatrix*viewMatrix*w;}',
+      fragmentShader:`
+        uniform float time,blaze;varying vec3 at;
+        ${noise}
+        void main(){
+          // It fills the end where it burns, and runs along the ceiling ahead of that.
+          float reach=mix(4.,46.,blaze),low=(3.1-at.z)/.9;
+          float front=1.-smoothstep(reach*(.35-.2*low),reach,at.y+3.);
+          vec2 p=vec2(at.x*.55+low*3.,at.y*.34-time*.55+low*5.);
+          float body=cloud(p+cloud(p*1.3-time*.09)*1.6);
+          float thick=front*smoothstep(.25+.22*low,.72,body+.35*front*blaze);
+          float seat=exp(-max(0.,at.y+2.)*.16)*(.5+.6*blaze);
+          float lamp=0.;
+          for(int i=0;i<6;i++) lamp+=exp(-dot(vec2(at.x,at.y-2.-6.*float(i)),vec2(at.x,at.y-2.-6.*float(i)))*.7);
+          vec3 colour=vec3(.02,.018,.017)+vec3(.9,.27,.05)*seat*(.25+body)*(.85+.15*sin(time*7.1)*sin(time*3.3))+vec3(.2,.11,.045)*lamp*body;
+          gl_FragColor=vec4(colour,thick*.86);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    })
+    this.pall=[3.06,2.72,2.4].map((y,i)=>{
+      const mesh=new T.Mesh(new T.PlaneGeometry(11.2,38.6),sheet)
+      mesh.rotation.x=-Math.PI/2
+      mesh.position.set(0,y,-16.45)
+      mesh.renderOrder=3-i
+      mesh.visible=false
+      scene.add(mesh)
+      return mesh
+    })
     // What the fire throws on the backs of the people walking away from it.
     this.glow=new T.DirectionalLight(0xff8a42,0)
     this.glow.position.set(-1,9,-20)
@@ -80,6 +117,10 @@ export class PrisonFire {
   update(game,dt){
     const {scene}=this,burning=!!game.past?.('bowls')
     this.time.value+=dt
+    const blaze=game.ops?.facts.blaze??0
+    this.blaze.value=blaze
+    for(const mesh of this.pall) mesh.visible=blaze>0 && game.p.d<46
+    for(const f of this.art.fires) if(f.stage==='block') f.grow=f.early?Math.min(1,blaze*8):f.late?Math.max(0,blaze-f.late)/(1-f.late):.3+.7*blaze
     this.out+=((game.p.d>44.6?1:0)-this.out)*(1-Math.exp(-dt*5))
     // Inside, the haze is lamplight on dust. Out here it is the night.
     scene.fog.color.copy(this.mist).lerp(night,this.out)

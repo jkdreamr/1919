@@ -497,6 +497,9 @@ export class Sunlight {
       if(plain) for(const [part,{sky}] of [[dark*(1-early),night],[early,morning],[late*(1-dark)*(1-early),dusk]]){
         if(part) v.x+=sky[0]/Math.PI*plain*part,v.y+=sky[1]/Math.PI*plain*part,v.z+=sky[2]/Math.PI*plain*part
       }
+      // In the village the haze round the moon lights the walls that face it.
+      const side=index===0 && (n===2?this.sunward.z:n===3?this.sunward.x:n===0?.35:0)
+      if(side) v.x+=night.sky[0]*side*dark*(1-early),v.y+=night.sky[1]*side*dark*(1-early),v.z+=night.sky[2]*side*dark*(1-early)
       const a=n===0?.886227:n===1?1.023328:n===6?-.247708:n===8?-.429043:0
       up[0]+=a*v.x;up[1]+=a*v.y;up[2]+=a*v.z
     }

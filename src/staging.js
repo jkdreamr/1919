@@ -144,6 +144,8 @@ export function direction(view,game,state,a,dt){
     if(a.butt) Object.assign(act,a.butt)
     act.slack=a.slack
     if(a.gun) Object.assign(act,{shake:a.gun.recoil,feeding:a.gun.feeding})
+    if(a.turned!=null) act.turned=a.turned
+    if(a.burden!=null) act.burden=a.burden
     if(a.lob) act.age=game.clock-a.lob.at
     else if(a.beatAt!=null) act.age=game.clock-a.beatAt
     // The player's left is the right hand of a man who faces him.

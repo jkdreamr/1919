@@ -1,4 +1,5 @@
 import {coveredRoof} from './districts.js'
+import {place} from './objects.js'
 
 // Two rooms outside the Han home where people work. Each is open on one
 // side, like a workshop, so the lane can look in. side is the way the open
@@ -11,6 +12,8 @@ export const signs=['ㅁ','ㅅ','ㄴ'].map((letter,i)=>({letter,x:23.5+i*1.05,d:
 // Drawers of type along the back wall of the print shop.
 export const drawers=[['독','dok'],['만','man'],['립','rip'],['조','jo'],['선','seon'],['세','se']]
   .map(([letter,sound],i)=>({letter,sound,x:-25.86,d:76.9+i*.62,y:1.36}))
+// Where the print shop is shut at night: a paper door that slides.
+export const pressDoor={x:-21.5,d:77.3}
 export const fencePost={x:-3.3,d:15.5}
 export const bench={x:-24.2,d:78.5}
 export const desk={x:3.02,d:1.72}
@@ -66,10 +69,38 @@ export function schoolhouse(field,art,burnt=false){
   for(const u of [22.9,24.4]) for(const v of [18.05,18.55,21.45,21.95]) art.shape('slate',u,.374,v,.34,.24,1,0xe6d8cf,Math.PI/2,-Math.PI/2)
 }
 
-// The print shop past the gate: a flat hand press, drawers of type, paper.
-export function printShop(field,art,burnt=false){
-  const {x,d}=press,wood=shell(field,art,press,{burnt,straw:false})
-  if(burnt) return
+// The print shop past the gate: a flat hand press, drawers of type, paper. By
+// day its paper front hangs under the ceiling on hooks. At night it is let
+// down, and a lantern outside can be followed through it.
+export function printShop(field,art,night){
+  const {x,d}=press,wood=shell(field,art,press,{straw:false}),front=x+press.w/2
+  if(night){
+    const [south,north]=[d-press.l/2,d+press.l/2],[from,to]=[pressDoor.d-.75,pressDoor.d+.75]
+    // Routes are walked from metre to metre. Anything thinner would let them through.
+    for(const [a,b] of [[south,from],[to,north]]) field.block(front,(a+b)/2,.24,b-a,2.9)
+    // How much of a lamp on the other side of these walls gets through to him.
+    const within=at=>Math.abs(at.x-x)<press.w/2 && Math.abs(at.d-d)<press.l/2,part=u=>Math.max(0,Math.min(1,u))
+    field.veil=(p,lamp)=>{
+      if(field.things.get('pressDoor').state==='open' || within(p)===within(lamp)) return 1
+      const out=within(p)?lamp:p
+      return Math.max(part(out.x-front+.6),part(south+.6-out.d))
+    }
+    place(field,{id:'pressDoor',kind:'gate',look:'paper',x:front,d:pressDoor.d,w:.24,l:to-from,state:'barred'})
+    if(art){
+      const post=0x4a2d21,paper=0xe9d9b6
+      for(const at of [south+.1,from-.06,to+.06,(to+north)/2+.02,north-.1]) art.shape('timber',front,1.36,at,.17,2.6,.13,post)
+      for(const [a,b] of [[south,from],[to,(to+north)/2],[(to+north)/2,north]]){
+        art.shape('foundation',front,.17,(a+b)/2,.3,.36,b-a,0x9d9183)
+        // A finger's breadth is left at the edges, and light comes through it.
+        art.shape('window',front,1.46,(a+b)/2,b-a-.18,2.12,.05,paper,Math.PI/2)
+      }
+      art.shape('window',front,2.36,pressDoor.d,to-from,.38,.05,paper,Math.PI/2)
+      art.shape('timber',front,2.12,pressDoor.d,.15,.1,to-from,post)
+      art.shape('timber',front,.04,pressDoor.d,.2,.08,to-from,post)
+      // The window over the lane, on both faces of the wall.
+      art.shape('window',x+.35,1.5,south,2.1,1.1,.27,paper)
+    }
+  }else if(art) for(const u of [-2,0,2]) art.shape('window',x+1.1,2.5,d+u,1.9,1.9,.05,0xe9d9b6,Math.PI/2,Math.PI/2)
   lowTable(field,art,bench.x,bench.d,.86,1.5,.82,wood)
   // Nobody climbs over a press.
   field.blocks.at(-1).vaultable=false
@@ -102,5 +133,5 @@ export function places(field,art,index){
     schoolhouse(field,art,true)
     lowTable(field,art,desk.x,desk.d,.86,.58,.31,0x3b2c25)
   }
-  if(index<2) printShop(field,art)
+  if(index<2) printShop(field,art,index===0)
 }

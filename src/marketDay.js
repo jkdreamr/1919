@@ -692,12 +692,12 @@ export const marketDay={
     ops.put('flagTable','table',flagTable.x,flagTable.d,{w:1.44,l:.68,h:.78})
     const add=(name,role,x,d,yaw,props)=>ops.cast(name,role,x,d,{yaw,guided:true,watch:false,...props})
     for(const b of buyers){
-      if(b.role) add(b.id,b.role,b.x,b.d,b.yaw,{seed:b.seed})
+      if(b.role) add(b.id,b.role,b.x,b.d,b.yaw,{seed:b.seed,elder:['granny','oldman'].includes(b.id)})
       else if(ops.who(b.id)) Object.assign(ops.who(b.id),{key:b.id,flag:false},point(b.x,b.d),{yaw:b.yaw,guided:true})
     }
     for(const [id,role,x,d,yaw,seed] of [['elder','man',2.65,-23.55,-2.2,151],['reader','man',1.1,36.8,0,35],['young','woman',-6.6,26.05,1.57,71],
       ['boy','child',4.1,20.1,1.1,14],['inlaw','woman',-7.4,25.8,1.57,166],['father','father',2.45,83.6,-1.57,undefined],
-      ['washer1','woman',-10.1,72.05,2.6,172],['washer2','woman',-8.05,72,-2.6,183]]) add(id,role,x,d,yaw,seed===undefined?{hidden:true}:{seed})
+      ['washer1','woman',-10.1,72.05,2.6,172],['washer2','woman',-8.05,72,-2.6,183]]) add(id,role,x,d,yaw,seed===undefined?{hidden:true}:{seed,elder:id==='elder'})
     for(const i of [0,1]) add('search'+i,'enemy',-60,73+i,right,{hidden:true,fixed:true})
     add('taesik','official',.9,-8.4,Math.PI,{seed:121,activity:'read'})
     // He has left his cart where he always leaves it, and himself beside it.

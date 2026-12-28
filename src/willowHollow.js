@@ -2,7 +2,7 @@ import {arrive} from './arrivals.js'
 import {bearing,clamp,distance,point} from './field.js'
 import {crawlSpace,places} from './settlement.js'
 import {raise} from './sentries.js'
-import {carry,deed,has,idle,light,rest,say,settleAs,unload,walk,went,whereabouts,within} from './willowCast.js'
+import {carry,deed,has,idle,light,lit,rest,say,settleAs,unload,walk,went,whereabouts,within} from './willowCast.js'
 
 // The village half of the last chapter: finding whoever the paper forgot,
 // getting an old woman to leave a clean kitchen, lying still under a floor,
@@ -357,8 +357,7 @@ const boots={
         him.still={x:-11,d:45.2,face:'player',seated:true}
         // The lantern is down on the ground in front of him. It lights them,
         // and it lights his face.
-        light(ops,'hatch')
-        ops.prop('hatch','lantern',-10.45,45.75)
+        lit(ops,true)
         const look=ops.elapsed('look',dt)
         // He sees them. All of them, one after the other.
         if(look>3.4 && ops.once('rats',[T('…鼠だけです。','…Only rats.'),Z('次は学校だ。帳簿ごと焼け。','The school next. Burn it, books and all.'),
@@ -367,8 +366,7 @@ const boots={
         }
         if(ops.said('rats') && idle(ops)){
           facts.search=3
-          facts.burns.hatch=0
-          ops.unprop('hatch')
+          lit(ops,false)
           for(const [i,a] of men.entries()) walk(ops,a.key,[[-5.6,46],[-5.4,58],[.6,65],[2,92],[26,97+i*1.3],[66,100+i]],2.9)
           him.still={x:-5.2,d:48.6,yaw:0}
           ops.save()
@@ -806,6 +804,7 @@ const late={
       return false
     }
     hold(ops,dt)
+    ops.solemn=true
     ops.aim(facts.beside && facts.dug<3?grave:her,facts.dug>=3?'':'Sun-a’s mother',facts.beside?'Stay with her':'Go to her','')
     if(distance(p,her)<5 && ops.once('mama',[H('순아야. 엄마 여기 있어. 엄마 여기…','Sun-a. Mama’s here. Mama’s right…')])) companions(ops)
     if(ops.said('mama') && idle(ops) && !facts.beside){
