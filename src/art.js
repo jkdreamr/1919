@@ -16,6 +16,7 @@ import {prisonFloor,prisonFinishes} from './prison.js'
 import {campFinishes} from './camp.js'
 import {ashfall} from './ashfall.js'
 import {shaftCards,sharedFloorLight} from './moonlight.js'
+import {light} from './shading.js'
 import {daylight} from './tone.js'
 
 export const looks=[
@@ -78,10 +79,13 @@ function sky(index,scene,evening,night,dawn,overcast,image=index){
   }
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
-      panorama,evening,night,dawn,overcast,zenith:{value:scene.background},mist:{value:scene.fog.color}
+      panorama,evening,night,dawn,overcast,zenith:{value:scene.background},mist:{value:scene.fog.color},
+      airTint:light.airTint,airGlow:light.airGlow,airSun:light.airSun
     })
+    shader.vertexShader='varying vec3 skyward;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nskyward=mat3(modelMatrix)*position;')
     shader.fragmentShader=`
-      uniform vec3 zenith,mist;
+      uniform vec3 zenith,mist,airTint,airGlow,airSun;
+      varying vec3 skyward;
       uniform float panorama,night,dawn,overcast;
       uniform bool evening;
     `+shader.fragmentShader.replace('#include <map_fragment>',`
@@ -96,6 +100,13 @@ function sky(index,scene,evening,night,dawn,overcast,image=index){
         skyColor*=vec3(.49,.55,.68);
         skyColor+=vec3(.24,.091,.035)*glow*smoothstep(.05,.22,height);
         skyColor=mix(mist,skyColor,smoothstep(.045,.17,height));
+      }else{
+        // Far ground fades into lit haze. The sky has to come down to meet it,
+        // or open country ends in a ruled line.
+        float facing=.5+.5*dot(normalize(skyward),airSun);
+        float front=facing*facing; front*=front;
+        vec3 haze=mix(airTint,airGlow,.75*front*front+.25*facing);
+        skyColor=mix(haze,skyColor,smoothstep(-.02,.1,height));
       }
       if(night>0. || dawn>0.){
         float cloud=dot(skyColor,vec3(.33));
