@@ -50,6 +50,7 @@ function light(ops,p,a){
   const now=game.p===p && game.clock-(p.shotAt??-9)<.6
   if(now) return 1
   if(Math.abs(p.x)>2.62 && p.d<36) return .1
+  if(p.d>78) return .03
   let value=p.d>36 && p.d<45?(p.x<-1.2?.75:.08):p.d<36?.18:.12
   for(const lamp of corridorLamps){
     if(game.brokenLamps?.has(lamp.d) || Math.abs(lamp.d-p.d)>7) continue
@@ -94,7 +95,7 @@ function free(ops,id,word){
   const a=ops.who(id),{door,speed,line}=inmates[id]
   ops.set(door,'open',ops.p)
   const down=lame(ops,id)
-  Object.assign(a,{cellD:null,guided:true,speed:down?1.15:speed,seated:false,dest:null,freed:true,limping:down?1:0})
+  Object.assign(a,{cellD:null,guided:true,speed:down?1.15:speed,seated:false,dest:null,freed:true,fugitive:true,limping:down?1:0})
   ops.join(id)
   ops.once('free'+id,[word??(down?hurtLine[id]:line)])
   ops.save()
@@ -132,7 +133,8 @@ function keeper(ops){
 function gatekeeper(ops){
   if(!ops.who('gateman')) ops.cast('gateman','enemy',1.7,69.6,{side:-1,unit:'watch',calm:true,yaw:Math.PI,fixed:true,keeps:true,round:[{x:1.7,d:69.6,wait:60,yaw:Math.PI}],leg:0})
 }
-const watch=ops=>['watch1','watch2'].map(id=>ops.who(id)).filter(a=>a?.hp>0 && !a.fled)
+// Those of the two who are still on their feet.
+const watch=ops=>ops.enemies.filter(a=>a.key==='watch1' || a.key==='watch2')
 
 // Pull a man down from behind. Close, slow and silent.
 function takedown(ops){
@@ -246,6 +248,8 @@ function answerAlarm(ops,dt){
   const {facts}=ops,sent=facts.relief||0
   // Two at first. If it goes on, some of the men with the buckets put them down.
   if(!facts.alarm || sent>1 || ops.elapsed('alarm',dt)<[9,30][sent]) return
+  // Nobody sends for more while three are after him already.
+  if(ops.enemies.filter(a=>!a.calm).length>2) return
   facts.relief=sent+1
   // In from the road while he is in the yard. Out after him once he isn't.
   const yard=ops.p.d>44 && ops.p.d<70,past=ops.p.d>=70
@@ -433,7 +437,7 @@ const cells={
     const out=facts.out ?? (ops.passable('hatch') && !ops.passable('yard'))?way('hatch',5):way('yard',-4)
     const waiting=locked(ops)
     if(!facts.keys) ops.aim(p.d<37.5?point(0,38.4):keyHook,'Keys','Get the keys to Min-jae’s cell',
-      p.d<37?'Lit guardroom on the left · Dark wash-house on the right':'The keys hang on the guardroom wall · The wash-house is unwatched')
+      p.d<37?'Lit guardroom on the left · Dark wash-house on the right':'Keys on the guardroom wall · Nobody in the wash-house')
     else if(!facts.tried) ops.aim(his,'Min-jae’s cell','Open Min-jae’s cell',ops.tension?'They have seen you':'')
     else if(facts.cue?.his<5) ops.aim(null,'','Open Min-jae’s cell','')
     else{
@@ -569,7 +573,8 @@ const yard={
     }
     const open=[gate,sluice].filter(t=>ops.passable(t.id))
     const together=freed(ops).map(id=>ops.who(id))
-    const left=together.filter(a=>a.hp && !outside(a))
+    // The one on his shoulder leaves when he does.
+    const left=together.filter(a=>a.hp && a.key!==mine && !outside(a))
     if(outside(p) && left.length) ops.elapsed('behind',dt)
     // Once the player is through, they no longer need to be led.
     if(outside(p)) for(const a of left) if(!a.path?.length && !bornBy(ops,a.key) && facts.crawl?.id!==a.key){
@@ -617,7 +622,10 @@ const slope={
   update(ops,dt){
     const {facts,p}=ops,a=ops.who(facts.weak)
     bear(ops,dt)
-    answerAlarm(ops,dt)
+    // Under the trees it is too dark to shoot at anybody. They search along the wall.
+    if(p.d<79) answerAlarm(ops,dt)
+    else for(const b of ops.enemies) if(!b.calm && distance(b,p)>5) Object.assign(b,{calm:true,wary:true,notice:0,target:null,waypoint:null,path:null,leg:0,waitFrom:null,
+      round:[{x:b.seed%2?-3:3.4,d:74.4,wait:3,yaw:0},{x:b.seed%2?-9:12,d:74.8,wait:3,yaw:.4}]})
     if(a && !facts.lifted){
       if(ops.offer('lift',a,'Get him up',{time:1.5,reach:1.9,height:.5})){
         facts.lifted=1
@@ -636,7 +644,7 @@ const slope={
     ops.aim(a && !facts.lifted?a:trees,a && !facts.lifted?weak[facts.weak]:'Trees',a && !facts.lifted?'Somebody can’t go on':'Get to the trees',
       a && !facts.lifted?'Hold E to help him up, or go on without him':'')
     const near=distance(p,trees)<2.6
-    return near && (!a || !facts.lifted || distance(a,p)<7 || ops.elapsed('wait',dt)>14)
+    return near && !ops.tension && (!a || !facts.lifted || distance(a,p)<7 || ops.elapsed('wait',dt)>14)
   },
   leave(ops){
     const {deeds}=ops.game

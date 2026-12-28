@@ -79,7 +79,7 @@ export function inspect(game,a){
   a.bait=null
   if(!bait.done){
     bait.done=true
-    bark(game,a,'fooled')
+    bark(game,a,kinds[bait.kind].seen?'fooled':'clear')
   }
   return true
 }
