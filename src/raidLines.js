@@ -36,7 +36,7 @@ export const lines={
   tents:'Man-su|천막까지 날아와! 덕재 못 옮겨!|They’re hitting the tents! I can’t move Deok-jae!',
   silence:'Dong-wook|저 기관총 못 잡으면 여기서 다 죽어!|If that gun keeps firing, we all die here!',
   turn:'Dong-wook|기관총 돌려! 떼로 온다!|Turn that gun around! There’s a whole mob coming!',
-  empty:'Dong-wook|탄이 없어! 준서야, 뒤로—|We’re out! Jun-seo, get ba—',
+  dry:'Dong-wook|탄이 없어! 준서야, 뒤로—|We’re out! Jun-seo, get ba—',
   wake:'Dong-wook|준서야! 눈 떠! 준서야!|Jun-seo! Open your eyes! Jun-seo!',
   eunji:'Jun-seo|…은지야.|…Eun-ji.',
 
