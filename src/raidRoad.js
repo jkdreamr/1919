@@ -2,7 +2,7 @@ import {arrive} from './arrivals.js'
 import {bearing,clamp,distance,point} from './field.js'
 import {fireRifle} from './npcFire.js'
 import {observe} from './contacts.js'
-import {emplace} from './machineGun.js'
+import {emplace,relieve} from './machineGun.js'
 import {deafen,explode} from './grenades.js'
 import {summon} from './squads.js'
 import {able} from './wounded.js'
@@ -239,10 +239,8 @@ export class Road{
     if(distance(first,gun)<1.5) this.serve(men)
   }
   serve(men){
-    const {gun}=this
-    for(const a of men) Object.assign(a,{gun,guardPoint:gun.spot,waypoint:null})
-    gun.crew=[...new Set([...gun.crew,...men])]
-    gun.out=false
+    this.gun.crew=this.gun.crew.filter(a=>!men.includes(a))
+    relieve(this.gun,men)
   }
   // Somebody lying near it takes the dead man's place. That costs them time,
   // and a rifle on the road.
@@ -283,7 +281,7 @@ export class Road{
     this.feed()
     if(this.upFor>.6 && game.once('gunSeen')) game.shout('gunSeen')
     if(this.upFor>2 && game.once('campLine')) game.rifles.forEach((a,i)=>Object.assign(a,{guardPoint:campLine[i%campLine.length],base:null,roam:5}))
-    if(this.upFor>18 && !gun.feeding) this.go('tents')
+    if(this.upFor>26 && !gun.feeding) this.go('tents')
   }
   flank(name){
     const {game}=this

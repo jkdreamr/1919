@@ -640,6 +640,9 @@ export class Raid extends Battle {
       if(this.clock>=a.mind.decideAt) observe(this,a)
       return
     }
+    if(a===this.lee && this.fetchScout(a,dt)) return
+    // Talking can wait until he has got him round the corner.
+    if(a===this.lee && this.leaning && this.sheltering) return this.support(dt)
     // At the end of the day everybody who has something to say comes over.
     if((a===this.lee || this.stage===3 && a.name) && this.comeRound(a,dt)) return
     if(a===this.scout && this.lag(a,dt)) return
@@ -684,10 +687,10 @@ export class Raid extends Battle {
     if(distance(a,goal)>1) return
     orders.leg++
     if(orders.leg===3){
-      orders.rest=12
+      orders.rest=8
       this.emit('runnerWhistle',a)
     }
-    if(orders.leg===5) orders.rest=9
+    if(orders.leg===5) orders.rest=5
     if(orders.leg===runnerRoute.length) this.deliver(a)
   }
   // His two escorts hold the gate behind him, then follow him in.
@@ -853,6 +856,13 @@ export class Raid extends Battle {
     else a.yaw=bearing(a,this.p)
     return true
   }
+  // He didn't get him back only to leave him lying somewhere.
+  fetchScout(a,dt){
+    const {scout,clock}=this,{mind:m}=a
+    if(!scout.downed || scout.side!==1) return false
+    if(!m.aiding && clock>=(m.aidAt||0)) Object.assign(m,{aiding:scout,aidTime:0,step:null})
+    return m.aiding===scout && tend(this,a,dt)
+  }
   // Once the bell has gone he can't stay up there with one good leg.
   get sheltering(){return this.stage===2 && !!this.warned}
   get leaning(){
@@ -864,7 +874,10 @@ export class Raid extends Battle {
     const gap=distance(lee,p)
     const together=distance(lee,scout)
     if(together>1.3) this.walk(lee,scout,4.4,dt)
-    else if(this.sheltering) this.walk(lee,corner,2.75,dt)
+    else if(this.sheltering){
+      if(distance(lee,corner)>1.2) this.walk(lee,corner,3.3,dt)
+      else this.once('rested')
+    }
     else if(gap>3){
       const goal=this.stage===3 && !this.fightNear?camp:p
       this.walk(lee,distance(lee,goal)>1.5?goal:p,2.55,dt)
@@ -978,7 +991,8 @@ export class Raid extends Battle {
       const far=this.standing('tail').filter(a=>last && distance(a,last)>34)
       if(far.length) summon(this,far,point(last.x*.5,last.d+20),{speed:4.6,at:last})
     }
-    if(tail.bound>=2 && this.once('alley')){
+    // They come through where he is hobbling along, if he is that far behind.
+    if(tail.bound>=(this.scout.hurt && this.scout.x<-12?5:2) && this.once('alley')){
       this.call('alley',3,bellWest)
       this.shout('alley')
     }
@@ -1185,7 +1199,8 @@ export class Raid extends Battle {
       bandage(a,60)
       Object.assign(a,{rising:false,mending:0,down:0})
     }
-    Object.assign(this.lee,point(this.p.x+.7,this.p.d+1),{yaw:-2.6,duck:.8})
+    Object.assign(this.lee,this.field.nearest(this.p.x+.6,this.p.d+.5),{duck:.8})
+    this.lee.yaw=bearing(this.lee,this.p)
     this.road=new Road(this,{beat:'rise'})
     this.road.charge()
     if(this.part==='road') this.part='rest'
