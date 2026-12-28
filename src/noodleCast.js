@@ -1,5 +1,7 @@
 import {bearing,distance,point} from './field.js'
 import {pitches,town} from './marketTown.js'
+import {chopAt} from './acts.js'
+import {side} from './noodleKitchen.js'
 
 // Who is in the street, what they were doing there before anybody sold them
 // noodles, and the few moves every scene of the day needs.
@@ -20,7 +22,7 @@ export const goes=(ops,id,path,pace=2.1,more={})=>{
 export const there=(ops,id)=>!ops.who(id)?.path?.length
 
 // ---- The stall as something to walk into -------------------------------------
-const parts=[['cart',0,.84,2.2,.9,.86],['stove',1.06,.42,.6,.6,.95],['jar',1.06,-.42,.4,.4,.55],['bench',0,1.78,3.1,.78,.4]]
+const parts=[['cart',0,.84,2.2,.9,.86],['stove',1.06,.42,.6,.6,.95],['jar',1.06,-.42,.4,.4,.55],['bench',0,1.78,3.1,.78,.4],['side',...side,.62,.42,.78]]
 export function stallUp(ops){
   const {field}=ops,{pitch,set}=ops.facts
   for(const name of Object.keys(pitches)) for(const [id,u,v,w,l,h] of parts){
@@ -83,6 +85,47 @@ export const round=c=>[[c.x-2.15,c.d+2.5]]
 // By the end of the bench, where the cook has him and the guests in one look.
 export const helperAt=ops=>point(at(ops).x-1.95,at(ops).d+1.95)
 
+// While somebody else is at the pot he makes noodles: they will need them. When
+// there is room on the board he brings some over.
+const strip=16,rolled=7
+export function helping(ops,dt){
+  const {facts,field,game}=ops,lee=ops.who('lee'),c=at(ops)
+  if(!lee || !c || !facts.set) return
+  const h=helperAt(ops),{beat}=facts,off=beat==='tray' || facts.hoist>0 && facts.hoist<6
+  // Round the end of his table to the near end of the board.
+  const way=[[h.x-.62,h.d-.2],[h.x-.62,c.d+.72],[c.x-1.55,c.d+.72]]
+  if(facts.bring && !off){
+    if(lee.path?.length) return
+    const there=distance(lee,point(...way[2]))<.5
+    if(!there && lee.holding==='stallSieve') return goes(ops,'lee',way,2.2)
+    if(there && lee.holding){
+      lee.holding=null
+      if(facts.k) facts.k.cut++
+      game.emit('cloth',lee)
+      return goes(ops,'lee',[...way.slice(0,2).reverse(),[h.x,h.d]],2.2)
+    }
+    if(distance(lee,h)>.5) return goes(ops,'lee',there?[...way.slice(0,2).reverse(),[h.x,h.d]]:[[h.x,h.d]],2.2)
+    facts.bring=0
+  }
+  if(off || lee.path?.length || lee.perched || lee.eating || distance(lee,h)>.45){
+    if(lee.pose==='dough') lee.pose=null
+    return
+  }
+  if(lee.pose!=='dough') wait(ops,'lee',h.x,h.d,Math.PI,{pose:'dough'})
+  // Not a sound while the wire is talking. Rolling makes none.
+  const was=lee.turned??0,now=was+dt*(speaking(ops)===lee?.55:1)
+  lee.turned=beat==='wire' || beat==='sign' && !facts.tuned?now%rolled:now%strip
+  const a=was%strip,b=lee.turned
+  if(a>8.4 && b>a && b<13.4 && chopAt(a)>=chopAt(b) && chopAt(a)>=chopAt(a-(b-a)) && chopAt(a)>.9) ops.knifeUp=1
+  if(ops.knifeUp && chopAt(b)<.45) ops.knifeUp=0,game.emit('chop',lee)
+  // One portion from every strip.
+  if(b<a && a>strip-1 && beat==='rush' && facts.k && !facts.k.roll && facts.k.cut<3 && way.every(([x,d])=>field.open(x,d,.25))){
+    facts.bring=1
+    Object.assign(lee,{pose:null,still:null,holding:'stallSieve'})
+    goes(ops,'lee',way,2.2)
+  }
+}
+
 // ---- The street -----------------------------------------------------------------
 // [x, d, yaw, seconds, how]. Nobody is anywhere without a reason.
 const rounds={
@@ -102,6 +145,7 @@ const rounds={
 }
 // Whoever is eating, talking or being chased has better things to do.
 export function streetLife(ops,dt){
+  helping(ops,dt)
   const {facts}=ops,legs=facts.rounds??={},serve=facts.serve
   for(const [id,list] of Object.entries(rounds)){
     const a=ops.who(id)
