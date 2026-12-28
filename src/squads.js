@@ -429,10 +429,13 @@ export function fallBack(game,a,dt){
   if(clock<(m.lookAt??0)) return
   m.lookAt=clock+.35
   m.unseen=distance(a,p)<25 || inView(game,a) || a.dragging && inView(game,a.dragging)?0:(m.unseen||0)+1
-  if(m.unseen<3) return
-  // Behind the trunk of a tree is not out of sight.
-  const to=bearing(p,a)
-  if([-.9,.9].some(side=>inView(game,point(a.x+side*Math.cos(to),a.d-side*Math.sin(to))))) return
+  const close=distance(a,p)<45
+  if(m.unseen<(close?5:3)) return
+  // Behind the trunk of a tree is not out of sight, and this close one step to
+  // the side is enough to see round the corner of a house.
+  const to=bearing(p,a),beside=(at,side)=>point(at.x+side*Math.cos(to),at.d-side*Math.sin(to))
+  if([-.9,.9].some(side=>inView(game,beside(a,side)) ||
+    close && game.field.visible(beside(p,side),a,1.62,1.7))) return
   a.fled=a.hidden=true
   a.target=null
 }
