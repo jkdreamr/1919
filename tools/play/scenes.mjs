@@ -250,6 +250,8 @@ Object.assign(scenes,{
   crowd:lineup(villagers,[[0,-3.4,1.6,0,1.6,1],[-1.5,-13,1.6,0,1.6,1.1]]),
   troop:lineup(soldiers,[[0,-3.6,1.6,0,1.4,1],[1.5,-13,1.6,0,1.6,1.1]]),
   faces:portraits(villagers.slice(0,3).concat(villagers.slice(5,8))),
+  // The six everybody has to be able to tell apart at a glance, with their own seeds.
+  six:portraits([['sister',0,0,0,{}],['friend',0,0,0,{}],['clerk',0,0,0,{}],['lee',0,0,0,{}],['ally',0,0,0,{seed:13,key:'namil',name:'Nam-il'}],['woman',0,0,0,{seed:191,elder:true}]]),
   warriors:portraits(soldiers),
   // Everybody the market knows by name, from the front and then from the side,
   // at 1.2, 3 and 8 m. Best with --part=1, in plain daylight.
