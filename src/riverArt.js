@@ -20,7 +20,7 @@ const flat=Math.PI/2
 function door(game){
   const {way,slid=0,door,standing,hole:state}=facts(game),man=game.ops?.who('oldman')
   if(!man || man.hidden) return null
-  if(standing===1) return {x:1.9,d:74.6,y:-.02,yaw:.12}
+  if(standing===1) return {x:5.6,d:75.4,y:-.02,yaw:.12}
   if(way==='door'){
     if(state===2 && door===2) return null
     // Pushed out over the black until it reaches both edges of the hole.
@@ -79,7 +79,7 @@ const sets=[
   {id:'crack',far:9,shadow:false,level:game=>Math.ceil((game.ops?.strain??0)*4),at:game=>game.ops?.strain>.12?game.ops.cracked:null,
     page:{w:3,l:3,px:384,clear:true,draw:crack}},
   // The house he is going to have again: four lines and a door.
-  {id:'house',far:22,shadow:false,at:game=>facts(game).ashore?{x:1.9,d:76.2,y:.02,yaw:.12}:null,page:{w:3.4,l:3.4,px:384,clear:true,draw(c,w,h){
+  {id:'house',far:22,shadow:false,at:game=>facts(game).ashore?{x:5.6,d:77,y:.02,yaw:.12}:null,page:{w:3.4,l:3.4,px:384,clear:true,draw(c,w,h){
     c.strokeStyle='rgba(38,52,66,.8)'
     c.lineWidth=7
     c.lineJoin='round'
@@ -88,9 +88,10 @@ const sets=[
     for(const [x,y] of [[1.22,3.28],[.24,3.24],[.3,.3],[3.12,.24],[3.16,3.26],[2.2,3.3]]) c.lineTo(x*k,y*k)
     c.stroke()
   }}},
-  {id:'name',far:16,shadow:false,level:game=>facts(game).written?game.deeds?.has('lesson')?2:1:0,
-    at:game=>during(game,'parting') && facts(game).written?{x:.3,d:76.75,y:.02,yaw:Math.PI+.2}:null,
-    page:{w:1.5,l:1,px:384,clear:true,draw(c,w,h,level){
+  // Written where he sat, for whoever comes past after him.
+  {id:'name',far:16,shadow:false,level:game=>game.deeds?.has('lesson')?2:1,
+    at:game=>during(game,'parting')?{x:-1.12,d:72.02,y:.02,yaw:-.64}:null,
+    page:{w:1.05,l:.7,px:384,clear:true,draw(c,w,h,level){
       const rng=random(5)
       const mark=(text,y,size)=>write(c,text,w/2-size*1.02,y-size*.5,size,{rng,weight:.1})
       c.strokeStyle='rgba(34,48,62,.9)'

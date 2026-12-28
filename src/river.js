@@ -8,7 +8,7 @@ import {along,cartAt,farm,firm,hole,meet,onIce,passed,reedbed,shore,thin,way,wre
 // river, past soldiers with a lantern. On the ice people say as little as they
 // can: walk, stop, down. What there is to say is said on the two banks.
 const say=name=>(ko,en)=>name+'|'+ko+'|'+en
-const J=say('Jun-seo'),N=say('Nam-il'),O=say('Old man'),D=say('Dol-i'),U=say('Sun-deok'),C=say('Soldier'),B=say('Corporal'),M=say('Man-su'),K=say('Deok-jae')
+const J=say('Jun-seo'),N=say('Nam-il'),O=say('Old man'),D=say('Dol-i'),U=say('Sun-deok'),C=say('Soldier'),B=say('Corporal'),M=say('Man-su')
 const has=(ops,name)=>ops.game.deeds.has(name)
 const quiet=ops=>!ops.game.queue.length
 const done=(ops,name)=>{
@@ -1009,140 +1009,129 @@ const lost={
 }
 
 // ---- Nine: the other side ----------------------------------------------------
-const spot=point(-1.4,72.4),sill=point(1.9,74.6)
+// Dol-i sits in the snow. Nam-il is at his feet, and the player is on his
+// knees in front of them with Sun-deok on his back, so that they can all see
+// each other. Behind the boy the lit house.
+const spot=point(-1.4,72.4),heel=point(-2.05,71.75),sill=point(5.6,75.4)
+const kneel=(ops,x,d,y)=>{
+  const {p}=ops,yaw=2.5+clamp(Math.atan2(Math.sin(bearing(spot,p)-2.5),Math.cos(bearing(spot,p)-2.5)),-.5,.5)
+  ops.seat={x:spot.x+1.35*Math.sin(yaw),d:spot.d+1.35*Math.cos(yaw),eye:.95,fixed:true,eyes:{x,d,y}}
+}
 const bank={
   enter(ops){
-    const {facts}=ops,dol=ops.who('dol')
+    const {facts}=ops
     facts.ashore=1
     ops.who('namil').leg=0
-    goes(ops,'namil',[[spot.x-.9,spot.d+.2]],2)
+    goes(ops,'namil',[facts.carried?[spot.x-.4,spot.d+.2]:[heel.x,heel.d]],2)
     if(!facts.carried) goes(ops,'dol',[[spot.x,spot.d]],2)
-    goes(ops,'oldman',[[1,71.4],[sill.x,sill.d+.8]],1.7)
+    goes(ops,'oldman',[[1,71.4],[4.6,74.4],[sill.x,sill.d+.8]],1.9)
   },
   resume(ops){ops.trail=null},
   update(ops,dt){
-    const {facts,game}=ops,him=ops.who('namil'),dol=ops.who('dol')
+    const {facts,game}=ops,him=ops.who('namil'),dol=ops.who('dol'),old=ops.who('oldman'),kept=facts.way!=='door'
     if(facts.carried){
       ops.aim(him,'Nam-il','Get Dol-i’s feet warm','')
       if(him.path?.length) return false
       facts.carried=0
-      Object.assign(dol,{carriedBy:null,lift:0,pose:null})
+      Object.assign(dol,{carriedBy:null,lift:0})
       goes(ops,'dol',[[spot.x,spot.d]],1.4)
+      goes(ops,'namil',[[heel.x-.3,heel.d+.5],[heel.x,heel.d]],1.6)
       game.emit('lower',dol)
       ops.save()
     }
-    if(!dol.path?.length && !dol.still) wait(ops,'dol',spot.x,spot.d,'namil',{seated:true})
-    if(!him.path?.length && !him.still) wait(ops,'namil',spot.x-.9,spot.d+.2,'dol')
-    if(!ops.who('oldman').path?.length && !ops.who('oldman').still) wait(ops,'oldman',sill.x,sill.d+.8)
-    if(!facts.dry){
-      ops.aim(dol,'Dol-i','Get Dol-i’s feet warm','')
-      if(!by(ops,spot,3.4) || !dol.still) return false
-      const wet=facts.way!=='door',sock=facts.given
-      if(!play(ops,'feet',dt,[
-        ...wet && sock?[
-          [N('신발 벗어.','Shoes off.')],
-          ()=>{him.pose='tend';facts.given=3;game.emit('cloth',dol)},
-          1.8,
-          [J('젖는다면서요.','You said they’d get wet.'),N('…벌써 젖은 발이잖아.','…His feet already are.')]
-        ]:wet?[
-          [N('신발 벗어. …마른 거 가진 사람?','Shoes off. …Anybody got anything dry?'),U('내 거 줘요. 난 업혔으니까.','Give him mine. I’m being carried.')],
-          ()=>{him.pose='tend';game.emit('cloth',dol)}
-        ]:[
-          [N('발은?','Feet?'),D('말랐어요.','Dry.')],
-          ()=>{him.pose='tend';if(sock) facts.given=4;game.emit('cloth',him)},
-          ...sock?[2,[N('…딱 맞네.','…They fit.')]]:[]
-        ],
-        1.6,
-        // He has carried hundreds of people over. He can't have looked at them all.
-        [N('돌이야. 누구 찾아가?','Dol-i. Who are you looking for?'),D('…아버지요. 봄에 나갔는데 안 와요.','…Father. He went out in the spring and he hasn’t come back.')],
-        1.4,
-        [N('…키 작고, 말 없고?','…Short? Doesn’t say much?'),D('네!','Yes!'),N('봤어. 내가 건네줬어.','I’ve seen him. I took him over.'),D('제 얘기 했어요?','Did he talk about me?')],
-        1.3,
-        [has(ops,'kite')?N('…연을 잘 띄운다던데.','…He said you’re good with a kite.'):N('…밥을 잘 먹는다던데.','…He said you’re a good eater.'),D('…네. 잘해요.','…I am. I’m good at it.')],
-        ()=>{facts.told=1},
-        1.2
-      ])) return false
-      facts.dry=1
-      him.pose=null
-      if(facts.given===3) game.deeds.add('socksGiven')
-      ops.save()
+    if(!dol.path?.length && !dol.still) wait(ops,'dol',spot.x,spot.d,'player',{seated:true})
+    if(!him.path?.length && !him.still) wait(ops,'namil',heel.x,heel.d,'dol')
+    if(!old.path?.length && !old.still){
+      wait(ops,'oldman',sill.x,sill.d+.8)
+      if(kept) facts.standing=1,game.emit('wood',sill)
     }
-    if(!facts.swept){
-      const kept=facts.way!=='door'
-      ops.aim(sill,'Old man','Get the others together','')
-      if(kept && by(ops,sill,9) && !facts.standing){
-        facts.standing=1
-        game.emit('wood',sill)
-      }
-      if(!kept) facts.standing=2
-      if(!by(ops,sill,3.6) || !quiet(ops)) return false
-      facts.swept=1
-      ops.talk([kept?O('이만한 집을 다시 지을 걸세. 문은 있으니까.','I’ll build a house this size again. I have the door for it.'):
-        O('이만한 집을 다시 지을 걸세. 문은 나중에 달고.','I’ll build a house this size again. The door can wait.')])
-      ops.save()
+    if(facts.dry) return quiet(ops)
+    ops.aim(dol,'Dol-i','Get Dol-i’s feet warm','')
+    if(!ops.seat){
+      if(!by(ops,spot,2.4) || !dol.still || !him.still) return false
+      kneel(ops,spot.x,spot.d,.72)
     }
-    return quiet(ops)
+    // They talk to each other, not to him.
+    him.partner=dol
+    dol.partner=him
+    if((facts.cue?.feet??0)>0) him.pose='rub'
+    if(!play(ops,'feet',dt,[
+      kept?[N('신발 벗어.','Shoes off.')]:.6,
+      ()=>{if(facts.given) facts.given=kept?3:4;game.emit('cloth',dol)},
+      1.4,
+      // He has carried hundreds of people over. He can't have looked at them all.
+      [N('돌이야. 누구 찾아가?','Dol-i. Who are you looking for?'),D('…아버지요. 봄에 나갔는데 안 와요.','…Father. He went out in the spring and he hasn’t come back.')],
+      1,
+      [N('…키 작고, 말 없고?','…Short? Doesn’t say much?'),D('네!','Yes!'),N('봤어. 내가 건네줬어.','I’ve seen him. I took him over.'),D('제 얘기 했어요?','Did he talk about me?')],
+      1.3,
+      [has(ops,'kite')?N('…연을 잘 띄운다던데.','…He said you’re good with a kite.'):N('…밥을 잘 먹는다던데.','…He said you’re a good eater.'),D('…네. 잘해요.','…I am. I’m good at it.')],
+      1
+    ])) return false
+    facts.dry=1
+    if(facts.given===3) game.deeds.add('socksGiven')
+    ops.save()
+    return false
   },
-  skip(ops){Object.assign(ops.facts,{ashore:1,dry:1,swept:1,standing:1})}
+  skip(ops){Object.assign(ops.facts,{ashore:1,dry:1,standing:1})}
 }
 
 // ---- Ten: somebody else has a cart -------------------------------------------
-const scratch=point(.3,76.8)
 const parting={
   enter(ops){
-    const {facts}=ops
+    const {p,facts}=ops,yaw=bearing(p,spot),beside=(turn,far)=>[p.x+far*Math.sin(yaw+turn),p.d+far*Math.cos(yaw+turn)]
     facts.back=0
-    Object.assign(ops.who('sundeok'),{hidden:false,carriedBy:null,...ops.field.nearest(ops.p.x-.8*Math.sin(ops.p.yaw),ops.p.d-.8*Math.cos(ops.p.yaw))})
-    ops.game.emit('lower',ops.p)
-    goes(ops,'sundeok',[[scratch.x-1,scratch.d-.2]],1.9)
-    goes(ops,'dol',[[scratch.x+.1,scratch.d+.7]],2)
-    goes(ops,'namil',[[2.4,78.6]],1.8)
+    ops.who('namil').partner=ops.who('dol').partner=null
+    // Down off his back and round to where he can see her.
+    Object.assign(ops.who('sundeok'),{hidden:false,carriedBy:null,...ops.field.nearest(p.x-.6*Math.sin(yaw),p.d-.6*Math.cos(yaw))})
+    ops.game.emit('lower',p)
+    goes(ops,'sundeok',[beside(1.7,.8),beside(.6,1.05)],1.6)
+    ops.who('dol').pose='scrawl'
   },
   update(ops,dt){
-    const {facts,p,game}=ops,dol=ops.who('dol'),him=ops.who('namil')
-    for(const [id,at] of [['dol',scratch],['sundeok',scratch],['namil','player']]) if(!ops.who(id).path?.length && !ops.who(id).still && !ops.who(id).leaving) wait(ops,id,ops.who(id).x,ops.who(id).d,at)
+    const {facts,p,game}=ops,small=ops.who('sundeok'),dol=ops.who('dol'),him=ops.who('namil')
+    for(const id of ['namil','sundeok']){
+      const a=ops.who(id)
+      if(!a.path?.length && !a.still && !a.leaving) wait(ops,id,a.x,a.d)
+    }
     if(!facts.home){
-      ops.aim(dol,'Dol-i','Say goodbye to Dol-i and Sun-deok','')
-      if(!by(ops,scratch,3.3)) return false
+      ops.aim(small,'Sun-deok','Say goodbye to Dol-i and Sun-deok','')
+      if(!small.still || !by(ops,spot,3.3)) return false
+      if(!ops.seat?.hers){
+        kneel(ops,small.x,small.d,.76)
+        ops.seat.hers=true
+      }
       if(!play(ops,'name',dt,[
-        ()=>{dol.pose='write'},
-        2.4,
-        ()=>{facts.written=1},
-        [has(ops,'lesson')?U('선생님이 가르쳐 준 글자다.','Those are the letters Teacher showed us.'):U('그게 이름이야?','Is that your name?'),D('아버지가 지나가면 보이게.','So Father sees it if he comes past.')],
-        [has(ops,'kite')?D('아버지 또 보면, 연은 묶어 놓고 왔다고 해 줘요.','If you see Father again, tell him I left the kite tied up.'):
-          D('아버지 또 보면, 저 밥 잘 먹는다고 해 줘요.','If you see Father again, tell him I’m eating well.'),N('…그래.','…All right.')],
-        1.4,
+        .5,
         ...facts.bag===0 && facts.stones>0?[[U('제일 예쁜 건 남았어요. 오빠 가져요.','I’ve still got the prettiest one. You have it.')],
           ()=>{done(ops,'lastStone')}]:
           [[U('돌 여덟 개. 갚아야 돼요.','Eight stones. You have to pay me back.'),J('…예쁜 걸로 갚을게.','…I will. Pretty ones.')],()=>{done(ops,'stonesOwed')}],
-        [O('가자. 누이가 불을 켜 놨다.','Come on. My sister’s left a light on.')]
+        .7
       ])) return false
-      dol.pose=null
       facts.home=1
-      const go=(id,path,pace)=>{goes(ops,id,path,pace);ops.who(id).leaving=true}
+      ops.seat=null
       if(facts.way!=='door') facts.standing=0
-      go('oldman',[[-6,83],[farm.x+1,farm.d]],1.5)
-      go('dol',[[-5,82],[farm.x+1.4,farm.d-.7]],1.6)
-      go('sundeok',[[-4.4,81.4],[farm.x+2.2,farm.d-.4]],1.6)
+      for(const [id,path,pace] of [['oldman',[[-6,83],[farm.x+1,farm.d]],1.7],['dol',[[-5,82],[farm.x+1.4,farm.d-.7]],1.6],['sundeok',[[-4.4,81.4],[farm.x+2.2,farm.d-.4]],1.6]]){
+        goes(ops,id,path,pace)
+        ops.who(id).leaving=true
+      }
+      // He watches them go, beside the name in the snow.
+      goes(ops,'namil',[[spot.x-.9,spot.d+.9],[spot.x+.7,spot.d+1.3]],1.6)
       ops.save()
     }
-    ops.aim(ops.cart,'Ox cart',facts.named?'Take the cart to the independence army':'Go to the cart','')
-    const small=ops.who('sundeok')
-    if(ops.elapsed('off',dt)>2.4) ops.once('won',[U('오빠! 우리가 이겼어요?','Did we win?'),J('…응!','…Yes!')])
-    if(!small.hidden && !small.path) small.still??={face:'player'}
-    if(!by(ops,him,3.4) && !facts.named && p.d<79) return false
-    if(!facts.named && !play(ops,'named',dt,[
-      [J('아까 그 사람, 정말 봤어요?','That man. Did you really see him?'),N('키 작고 말 없는 사람이야 많지.','There’s no shortage of short, quiet men.')],
-      2,
-      [N('저 수레를 타. 산속 독립군한테 쌀을 나르는 수레야.','Take that cart. It brings rice to the independence army in the hills.'),
-        N('대장한테 네 이름을 말해. 나도 곧 따라갈게.','Tell their leader your name. I’ll come up soon.')],
-      ()=>{goes(ops,'namil',[[4.6,81.4],[7,82.2]],2)}
-    ])) return false
     if(!facts.named){
+      ops.aim(him,'Nam-il','Talk to Nam-il','')
+      if(!him.still || !by(ops,him,3.4) && p.d<79) return false
+      if(!play(ops,'named',dt,[
+        .6,
+        [J('아까 그 사람, 정말 봤어요?','That man. Did you really see him?'),N('키 작고 말 없는 사람이야 많지.','There’s no shortage of short, quiet men.')],
+        1.6,
+        ()=>{goes(ops,'namil',[[4.6,81.4],[7,82.2]],2)}
+      ])) return false
       facts.named=1
       ops.save()
     }
-    if(by(ops,cartAt,7.5)) ops.once('ox',[...facts.rounds?[K('총소리를 들었어. 다 건넜어?','We heard shooting. Did everybody get over?'),J('…네. 다요.','…Yes. Everybody.')]:[],M('남일이가 보냈지? 춥다. 어서 타.','Nam-il sent you, didn’t he? You’re frozen. Climb on.')])
+    ops.aim(ops.cart,'Ox cart','Take the cart to the independence army','')
+    if(by(ops,cartAt,7.5)) ops.once('ox',[M('남일이가 보냈지? 춥다. 어서 타.','Nam-il sent you, didn’t he? You’re frozen. Climb on.')])
     if(!quiet(ops)) return false
     return ops.offer('ride',ops.cart,'Climb on',{reach:2.7,front:.1,height:.9})
   }
