@@ -421,8 +421,10 @@ export class PropArt {
     const lit=(this.field.props??[]).filter(prop=>prop.kind==='flame' && distance(prop,p)<30)
     // So does a lantern that a scene has set down: `lamp` says how far it is uncovered.
     for(const it of game.ops?.decor?.values()??[]) if(it.lamp && !it.hidden && distance(it,p)<30) lit.push(it)
+    // The nearest two have them. A lantern down the road mustn't put out the lamp on the table.
+    const near=[...held.map((a,i)=>({a,lamp:this.lanterns[i],gap:distance(a,p)})),...lit.map(flame=>({flame,gap:distance(flame,p)}))].sort((m,n)=>m.gap-n.gap)
     for(const [i,light] of this.lights.entries()){
-      const a=held[i],lamp=this.lanterns[i],flame=lit[i-held.length]
+      const {a,lamp,flame}=near[i]??{}
       // Gentle up close, or the face of whoever holds it burns out.
       light.intensity=(a?5.2:flame?4.9*(flame.lamp??1):0)*(.93+.07*Math.sin(t*9+i*2))
       if(a) light.position.copy(lamp.body.position).add(place.set(0,.32,0))

@@ -863,7 +863,7 @@ function showBearers(){
 const storyLabels=[
   [],
   {chant:'Min-jae',crackdown:'Front of the march',aid:'Printer'},
-  ['','','','','','','Pistol','','Packet','','',''],
+  {arm:'Pistol',door:'Packet'},
   [],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
   [],
@@ -929,9 +929,9 @@ function hud(dt){
   if(warning){
     const shooting=game.panic!==undefined && game.spotted
     // The police in the towns, the army in the burnt village and over the river.
-    const they=[0,1,2,10].includes(game.index)?'Police':'Soldiers'
+    const they=game.index===2?'Guards':[0,1,10].includes(game.index)?'Police':'Soldiers'
     $('danger').firstChild.textContent=game.pursuit>0?
-      (shooting?'Under fire · Run!':they+' searching'):game.ops?.watched??game.ops?.plan?.watched??they+' watching'
+      (shooting?'Under fire · Run!':game.ops?.chased??they+' searching'):game.ops?.watched??game.ops?.plan?.watched??they+' watching'
     const amount=game.pursuit>0?game.pursuit/4:game.suspicion
     $('danger').lastChild.style.transform='scaleX('+amount+')'
   }
