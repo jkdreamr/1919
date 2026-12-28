@@ -34,6 +34,7 @@ function alarm(game){
     if(a.shotAt>clock-.12 && a.shotAt<=clock) now.shots.set(a,{at:clock,x:a.x,d:a.d,side:a===p?1:a.side})
   }
   heard(p)
+  if(game.lastBlast) heard(game.lastBlast)
   for(const a of game.people){
     heard(a)
     if(a.side<0 && a.hp>0 && !a.hidden && !a.calm && !a.retreating && !a.captive) now.hot.push(a)

@@ -36,6 +36,8 @@ function scared(state,a){
 
 const wanted=(state,a)=>{
   if(!a.hp) return null
+  if(a.serving) return a.serving
+  if(a.lob) return 'lob'
   if(a.dragging) return 'drag'
   if(a.draggedBy) return 'dragged'
   if(held(a) || holding(a)) return null
@@ -53,7 +55,7 @@ export function advanceAct(state,a,dt){
   const act=state.act??={name,weight:Number(!!name),low:0,fresh:true}
   if(!dt || dt>.18){
     if(act.name!==name) Object.assign(act,{name,weight:Number(!!name)})
-  }else if(act.name===name) act.weight=Math.min(1,act.weight+dt/(name==='dash'?.2:.42))
+  }else if(act.name===name) act.weight=Math.min(1,act.weight+dt/(name==='dash'||name==='lob'?.2:.42))
   else{
     act.weight=Math.max(0,act.weight-dt/.3)
     if(!act.weight) act.name=name
@@ -108,6 +110,8 @@ export function direction(view,game,state,a,dt){
       const spot=patient(game,a)
       if(spot) act.at=new T.Vector3(spot.x,view.field.ground(spot)+spot.y,-spot.d)
     }
+    if(a.gun) Object.assign(act,{shake:a.gun.recoil,feeding:a.gun.feeding})
+    if(a.lob) act.age=game.clock-a.lob.at
     out.act=act
   }
   const pair=a.hp?bearers(a)??(a.carrying?[a.carrying]:null):null
