@@ -558,7 +558,9 @@ const lead={
     follow(ops,dt)
     ops.chat('start',[(mansu?M:D)('콩 하나 줘. 그래야 따라와.','Give her a bean. Then she’ll follow you.')]) // voice: whisper
     if(ops.sunk || caught(ops,awake(ops,dt,facts.pat===1 || state.held?[]:['lane']))) return caught(ops) && false
-    const busy=facts.tally===1 || facts.hook===1,did=busy?null:ox.offers()
+    // While he listens at the captain's wall, or has to reach under it, nothing else is asked of him.
+    const busy=facts.tally===1 || facts.hook===1 || facts.brush===1 && !!facts.ear ||
+      facts.stuck===1 && second(ops)==='case' && !facts.case,did=busy?null:ox.offers()
     if(did==='hum' && facts.pat===1) ops.who('sleepy').notice=1
     // Which side of her is the dark one just now?
     const eyes=ops.watcher
