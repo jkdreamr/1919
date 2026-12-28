@@ -676,6 +676,8 @@ export class Operations {
     this.scope=this.plan.scoped?event+':':''
     this.title=game.step.title
     this.hint=''
+    // Set by a beat, anew every frame, while nobody would think of a gun.
+    this.solemn=false
     if(this.facts.beat===event) beat.resume?.(this)
     // Some scenes open somewhere else, or hours later. People change places
     // while the screen is black.
@@ -747,6 +749,7 @@ export class Operations {
     for(const a of this.people) if(a.calm && a.hp && a.side<0 && !a.down && !a.captive && !a.hidden) suspicion=Math.max(suspicion,a.notice||0)
     game.suspicion=this.hunt?.on?this.hunt.level:suspicion>.12?suspicion:0
     if(this.live && this.beat && !game.done && !(game.curtain?.opens>this.clock)){
+      this.solemn=false
       if(this.beat.update(this,dt,input)){
         this.beat.leave?.(this)
         this.goal=null

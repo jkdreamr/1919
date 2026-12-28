@@ -353,6 +353,8 @@ export const streets={
       for(const name of [...facts.line,'guard4','guard3','guard2','taesik']) if(name!=='me')
         put(ops,name,0,0,0,{hidden:false,hp:Math.max(20,ops.who(name).hp),side:0,seated:false,guided:true,activity:name.startsWith('guard')?ops.who(name).activity:'escort',pursuing:false,chase:false})
       facts.pace=facts.walked
+      for(const name of facts.line) if(name!=='me') ops.who(name).pose='tied'
+      ops.hands='bound'
       settle(ops,0)
       const places=[['shop',-2.7,77],['weaver',2.6,78.4],['cloth',-2.8,81],['granny',2.7,87.6],['potter',-2.7,86.2],['student',-2.8,90.4],['washer2',2.8,91.6]]
       for(const [id,x,d] of places) if(ops.who(id) && !facts.line.includes(id) && (id!=='granny' || deeds.has('grannySafe'))) put(ops,id,x,d,x<0?right:-right,{hidden:false,seated:false,pose:null,hp:100})
@@ -401,7 +403,7 @@ export const streets={
         if(!ops.said('retie')){
           if(speaking(ops,'Dae-hyun','Officer') || distance(dad,p)>2.1) return false
           ops.aim(dad,'','Hold out your hands','')
-          if(!ops.offer('wrists',dad,'Hold out your hands',{time:2.2,reach:2.5,front:.2,hands:'fence'})) return false
+          if(!ops.offer('wrists',dad,'Hold out your hands',{time:2.2,reach:2.5,front:.2,hands:'bound'})) return false
           game.emit('grasp',dad)
           ops.once('retie',[
             D('소 묶는 매듭이야, 이건. 두 번 감고…','That’s a knot for an ox. Twice around…'),
@@ -431,7 +433,7 @@ export const streets={
         facts.back=beside?clamp(Math.sin(Math.min(1,cycle/1.1)*right),0,1):Math.max(0,(facts.back??0)-dt/.9)
         const close=distance(guard3,p)<1.9
         ops.aim(friend,'','Keep up with the rope',close||beside?'Father’s knot is loose. Hold it shut while he looks':'')
-        if(beside||close) ops.offer('shut',guard3,'Hold the knot shut',{time:60,reach:4.5,front:-1,hands:'fence'})
+        if(beside||close) ops.offer('shut',guard3,'Hold the knot shut',{time:60,reach:4.5,front:-1,hands:'bound'})
         const shut=ops.active && ops.holding==='shut'
         if(close && beside && cycle>1.1 && !shut) facts.slip+=dt
         const round=Math.floor((time-3.4+3.2)/6.4)
@@ -455,6 +457,10 @@ export const streets={
         ],true)
       }
       return !game.queue.length
+    },
+    leave(ops){
+      ops.hands=null
+      for(const name of ops.facts.line) if(name!=='me') ops.who(name).pose=null
     }
   }
 }

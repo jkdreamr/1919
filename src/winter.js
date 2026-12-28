@@ -231,7 +231,7 @@ const shares=[0,3,5,7]
 const plenty=ops=>ops.facts.helpings>eaters.length
 const thanks={
   lee:()=>[],
-  deokjae:ops=>[K('형 건요?','Where’s yours?'),plenty(ops)?J('여기 있어.','Right here.'):J('난 벌써 먹었지.','I’ve already eaten.')],
+  deokjae:ops=>[K('형 건요?','Where’s yours?'),plenty(ops)?J('여기 있어.','Right here.'):J('…난 됐어.','…I’m all right.')],
   mentor:ops=>plenty(ops)?[]:[S('거짓말이 서투르군.','You’re a poor liar.')]
 }
 // What they say when the pot is empty and they have had nothing.
@@ -239,7 +239,7 @@ const nothing={
   namil:N('난 강에서 먹었어.','I ate at the river.'),
   mansu:M('난 누렁이랑 먹었다.','I ate with the ox.'),
   lee:D('난 괜찮아. 내일 먹지, 뭐.','I’m fine. I’ll eat tomorrow.'),
-  deokjae:K('난 벌써 먹었죠.','I’ve already eaten.'),
+  deokjae:K('난 배 안 고파요.','I’m not hungry.'),
   mentor:S('늙은이는 밤에 적게 먹네.','Old men don’t eat much at night.')
 }
 const halves={

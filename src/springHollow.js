@@ -496,8 +496,12 @@ function dol(ops,dt){
     return
   }
   if(!facts.handSeen){
-    ops.aim(front(hollow.pane),'The hole in the paper','Hold your hand still and let him count','Tigers have fur')
-    const done=ops.offer('hand',hollow.pane,'Put your hand through and keep it there',{time:5,reach:2,height:1.1,hands:'answer'})
+    // Close to the paper the mark is on the paper, never behind him.
+    ops.aim(distance(ops.p,hollow.pane)<1.6?hollow.pane:front(hollow.pane),'The hole in the paper','Hold your hand still and let him count','Tigers have fur')
+    const hole={x:6.21,d:hollow.pane.d+.08,y:1.22},done=ops.offer('hand',hole,'Put your hand through and keep it there',{time:5,reach:2,height:1.1,hands:'through'})
+    // He goes up to the paper and looks at what he is doing.
+    if(!done && ops.holding==='hand') ops.seat??={x:hole.x-.6,d:hole.d,eye:1.44,eyes:hole,pane:true}
+    else if(ops.seat?.pane) ops.seat=null
     if(ops.holding==='hand' && ops.held>.7 && ops.once('five')){
       game.emit('paper',hollow.pane)
       ops.talk([B('하나, 둘, 셋, 넷, 다섯.','One, two, three, four, five.'),B('…털은 없네.','…No fur.'),B('근데 왜 하얘요? 호랑이도 하얗게 칠했는데.','Why’s it white, though? The tiger in the story painted his white.')],true)

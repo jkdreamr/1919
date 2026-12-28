@@ -25,7 +25,7 @@ function* home(ops){
   const some=facts.have??6,driven=past('letter'),row=game.at('fence')?facts.hid:past('fence')
   if(row) for(const [i,{x,d}] of stakeRow.entries()) if(i<some){
     const fell=facts.fell && i===2 && !driven
-    yield ['post'+i+(row>1||row===true),{kind:'stake',number:i,x:x+(fell?.75:0),d,yaw:row===1?PI/2:-PI/2,...fell?{y:.035,pitch:PI/2,yaw:1.1}:{y:driven?.06:.2,roll:driven?0:.05*sin(i*4)}}]
+    yield ['post'+i+(row>1||row===true),{kind:'stake',number:i,muddy:row!==1,x:x+(fell?.75:0),d,yaw:row===1?PI/2:-PI/2,...fell?{y:.035,pitch:PI/2,yaw:1.1}:{y:driven?.06:.2,roll:driven?0:.05*sin(i*4)}}]
   }
   if(past('hush')){
     const tied=game.at('threshold')
@@ -58,7 +58,8 @@ function* home(ops){
   if(past('hush')){
     const at={x:-1.35,d:.5,y:.02}
     yield ['homeLamp',{kind:'lamp',...at,scale:.8}]
-    if(!game.at('threshold')) yield ['homeFlame',{kind:'flame',...at,scale:.8}]
+    // Turned down low in the morning. Somebody has been up to boil the rice.
+    yield ['homeFlame'+game.at('threshold'),{kind:'flame',...at,...game.at('threshold')?{scale:.5,lamp:.6}:{scale:.8}}]
   }
   if(past('hush') && !game.at('threshold')) yield ['basin',{kind:'basin',...basin}],yield ['dish',{kind:'bowl',empty:true,x:basin.x-.3,d:basin.d+.1,y:.01}]
   if(facts.tally && dark) yield ['tally',{kind:'tally',count:1,x:2.31,d:3.42,y:.47,yaw:PI}]
@@ -78,7 +79,7 @@ function* home(ops){
 }
 
 function* market(ops){
-  const {facts,game}=ops,{deeds}=game,past=event=>game.past(event),{friend}=game.tags
+  const {facts,game}=ops,{deeds}=game,past=event=>game.past(event)
   if(!past('chant')) yield ['writing'+(facts.ink?1:0),{kind:'writing',spilled:!!facts.ink,x:3.5,d:3.3,yaw:-PI/2}]
   for(const [i,[x,d,kind]] of baskets.entries()) yield ['ware'+i,{kind,x,d,yaw:i*1.7,size:.8}]
   if(!past('typecase')||game.at('arrest')){
@@ -98,7 +99,8 @@ function* market(ops){
   // What people ran out of.
   for(const [i,lost] of (facts.litter??[]).entries()) yield ['lost'+i,{...lost,y:.015,...lost.kind==='gat' && {roll:i%2?PI-.2:.12,y:i%2?.13:.015}}]
   for(const {x,d} of ajar(ops)) yield ['door'+d,{kind:'doorway',x:x-Math.sign(x)*.1,d,y:.42,yaw:x>0?-PI/2:PI/2}]
-  if(facts.end>2) yield ['spilled',{kind:'salt',spilled:true,x:facts.salt?.x??friend.x,d:facts.salt?.d??friend.d,yaw:.4}]
+  if(facts.salt?.d) yield ['spilled',{kind:'salt',spilled:true,...facts.salt,yaw:.4}]
+  if(facts.dropped) yield ['dropped',{kind:'typecase',count:facts.type,...facts.dropped,y:.02,yaw:1.1}]
   // It has been up there since yesterday.
   if(deeds.has('kite')) yield ['kiteUp',{kind:'kite',x:27,d:36,y:13,yaw:PI,pitch:-.6,flying:true}]
 }

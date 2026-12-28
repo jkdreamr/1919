@@ -9,6 +9,7 @@ import {addHand,crowdHand} from './handMesh.js'
 import {Coat,beats,gripStrength,tugStrength} from './coat.js'
 import {isWork,workHands} from './workHands.js'
 import {acts,direct} from './acts.js'
+import {Cords} from './cords.js'
 import {holdOf,propMesh} from './props.js'
 import {ARM,Figure,SHOULDER,clothSurface,figures,foldTexture,narrowed,outfitOf,skinLight} from './figure.js'
 import {EYE as FAR_EYE,FACE,HAIR,SKIN as FAR_SKIN,TINTED,flatPerson,isKnown} from './afar.js'
@@ -369,6 +370,8 @@ const resistanceCoats = [
 
 // People whose clothes are part of the story. Set as the activity of an actor.
 const outfits={
+  // Nam-il, two winters in the hills. Without it he and Dong-wook are one man in two coats.
+  namil:{whiskers:25,stubble:.62,hair:0x231d1b},
   // A tiger hunter from the hills: farm jacket, headcloth, no uniform at all.
   hunter:{coat:0xa3957a,trim:0xe9dfc8,tunic:false,wrap:true,whiskers:24,grey:true,hair:0x5d5752,puttees:0xc2b497,portrait:15,face:15},
   // An apron’s worth of town clothes on two men who own none.
@@ -505,9 +508,10 @@ function dressed(role, seed) {
 }
 
 // Forty years on, or simply forty years older: white at the temples, a little
-// shorter, a little bent.
+// shorter, a little bent. A man has the face and the white beard to go with it.
 function aged(style){
-  return Object.assign(style,{grey:true,hair:0x9d968e,height:style.height*.955,incline:(style.incline||0)+.15,cant:style.cant||0})
+  return Object.assign(style,{grey:true,hair:0x9d968e,height:style.height*.955,incline:(style.incline||0)+.15,cant:style.cant||0},
+    !style.skirt && {face:17,beard:true,hair:0xc9c3b8})
 }
 
 // The sixteen original portraits share landmarks in a 232 x 292 mm UV frame.
@@ -1355,6 +1359,36 @@ function sculptedHead(style) {
   }
   const h=new Batch()
   const jawRoots=[]
+  // Single hairs with their roots in the skin, which takes them along when the
+  // jaw moves. grown gives how far a tip is sideways, down and back from its root.
+  function whiskers(many,below,root,grown,tone,broad=1.2,turned=0){
+    const near=[]
+    for(let i=0;i<count;i++) if(tag[i]===SKIN && shape[i*3+2]>(below>45?20:60) && shape[i*3+1]<below && shape[i*3+1]>-20) near.push(i)
+    for(let i=0;i<many;i++){
+      const [x,y]=root(i)
+      let best=0,gap=Infinity
+      for(const j of near){
+        const d=(shape[j*3]-x)**2+(shape[j*3+1]-y)**2
+        if(d<gap){gap=d;best=j}
+      }
+      const [ox,oy,oz]=[shape[best*3],shape[best*3+1],shape[best*3+2]],[aside,down,back]=grown(i,ox),yaw=turned*sin(i*47)
+      jawRoots.push([positions.length/3,8,best])
+      grid(1,3,(t,r)=>{
+        const u=1-r,w=(t-.5)*(.4+broad*r)
+        point(ox+aside*u+w*cos(yaw),oy-down*u,oz-.8-back*u*u+3.5*sin(PI*r)+w*sin(yaw),tone(i),[4+i*.013%1+t*.004,.5+.5*r])
+      })
+    }
+  }
+  if(style.beard){
+    const white=i=>new THREE.Color(0xddd7cb).multiplyScalar(.7+.3*sin(i*13)**2),wild=(i,k)=>sin(i*k)
+    // From the chin down to the collar, along the jaw, and out over the corners of the mouth.
+    whiskers(170,40,i=>[(i/169-.5)*58+3*wild(i,31),2+34*wild(i,17)**2],(i,x)=>[-x*.42+9*wild(i,13),46+44*wild(i,31)**2-26*(x/30)**2,-6+14*wild(i,7)**2],white,2.6,.9)
+    whiskers(96,74,i=>{
+      const s=i%2?1:-1,u=(i>>1)/47
+      return [s*(26+36*u+2*wild(i,31)),16+40*u*u+13*wild(i,17)]
+    },(i,x)=>[Math.sign(x)*-5+3*wild(i,13),20+14*wild(i,31)**2-8*Math.abs(x)/60,8],white,2.2,.9)
+    whiskers(76,78,i=>[(i%2?1:-1)*(2.5+21*((i>>1)/37)),67+5*wild(i,17)**2-.12*(i>>1)],(i,x)=>[Math.sign(x)*(8+7*wild(i,13)**2),13+9*wild(i,31)**2,2],white,1.9,.5)
+  }
   let strawEnd=0
   if(capped) {
     const cant=style.cant||0
@@ -1389,29 +1423,10 @@ function sculptedHead(style) {
         h.line(metal,[side*.091,.146,.086],[side*.098,.148,.002],.0016)
       }
     }
-    if(role==='mentor'){
-      // Taper individual grey whiskers from the chin into the beard
-      // of the portrait and let them follow the moving jaw.
-      const chin=[]
-      for(let i=0;i<count;i++) if(tag[i]===SKIN && shape[i*3+2]>60 && shape[i*3+1]<45) chin.push(i)
-      for(let i=0;i<150;i++){
-        const x=(i/149-.5)*66+2*sin(i*31), y=9+24*sin(i*17)**2
-        let best=0, gap=Infinity
-        for(const j of chin){
-          const d=(shape[j*3]-x)**2+(shape[j*3+1]-y)**2
-          if(d<gap){gap=d;best=j}
-        }
-        const [ox,oy,oz]=[shape[best*3],shape[best*3+1],shape[best*3+2]]
-        const length=17+13*sin(i*31)**2-12*(x/34)**2
-        const sweep=5*sin(i*13)-x*.12
-        jawRoots.push([positions.length/3,8,best])
-        grid(1,3,(t,r)=>{
-          const tint=new THREE.Color(0xa39a8d).multiplyScalar(.62+.6*sin(i*13)**2)
-          point(ox+sweep*(1-r)+(t-.5)*(.4+1.2*r),oy-length*(1-r),
-            oz-.8-3*(1-r)**2+3.5*sin(PI*r),tint,[4+i*.013+t*.004,.5+.5*r])
-        })
-      }
-    }
+    // Taper individual grey whiskers from the chin into the beard
+    // of the portrait.
+    if(role==='mentor') whiskers(150,45,i=>[(i/149-.5)*66+2*sin(i*31),9+24*sin(i*17)**2],
+      (i,x)=>[5*sin(i*13)-x*.12,17+13*sin(i*31)**2-12*(x/34)**2,3],i=>new THREE.Color(0xa39a8d).multiplyScalar(.62+.6*sin(i*13)**2))
   } else if(style.gat) {
     // Split bamboo and horsehair, lacquered. The brim is as thin as paper.
     h.loft(0x141317,[0,.012,-.004],[
@@ -4313,6 +4328,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     shader.uniforms.neckRest={value:neckRest}
     shader.uniforms.locks={value:new THREE.Color(style.hair)}
     shader.uniforms.stubble={value:style.stubble||0}
+    shader.uniforms.hoary={value:Number(!!style.beard)}
     shader.uniforms.closure={value:heads.blink[tile]}
     shader.vertexShader=`
       attribute vec4 lid,jaw,smile,purse;
@@ -4376,7 +4392,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       uniform bool atlasReady;
       uniform bool crying;
       uniform vec2 tile;
-      uniform float whiskers,parted;
+      uniform float whiskers,parted,hoary;
       uniform vec4 expression,reaction;
       float grainAt(vec2 p){
         vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -4565,6 +4581,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           float shadowed=smoothstep(-8.,16.,line)*smoothstep(-34.,-4.,mm.y)*(1.-exp(-dot(lip,lip)*1.6)*.9);
           float dots=.75+.5*grainAt(floor(mm*2.4));
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.36,.4,.46),stubble*1.5*shadowed*dots*bare);
+        }
+        // White brows, and white bristle between the hairs of the beard.
+        if(hoary>0. && headPoint.z>.02){
+          float ridge=exp(-pow((mm.y-162.)/9.,2.))*smoothstep(5.,13.,abs(mm.x))*(1.-smoothstep(54.,64.,abs(mm.x)));
+          float dark=1.-smoothstep(.16,.5,albedo.g);
+          float grown=smoothstep(-6.,14.,62.+.3*abs(mm.x)-mm.y)*smoothstep(-24.,0.,mm.y)*(1.-exp(-dot(lip,lip)*1.8));
+          float fleck=.35+.65*grainAt(floor(mm*vec2(1.9,.8)));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.63,.57),clamp(ridge*dark*1.2+.42*grown*fleck,0.,.86));
         }
         float blush=exp(-dot(malar,malar));
         float vermilion=exp(-dot(lip,lip));
@@ -5209,14 +5233,14 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   root.userData.palm=(side,y,out)=>limbs[side<0?0:1].lower.localToWorld(out.set(0,y,0))
   const target = v(), direction = v(), bend = v()
   const rotation = new THREE.Quaternion()
-  const sightLine=armed?new THREE.Euler(0,0,0,'YXZ'):null,lunge=armed?new THREE.Quaternion():null
+  const sightLine=armed?new THREE.Euler(0,0,0,'YXZ'):null,lunge=armed?new THREE.Quaternion():null,muzzle=v(0,0,-1)
   const stage={},floor=new THREE.Matrix4(),toChest=new THREE.Matrix4()
   const motion=root.userData.motion=bodyMotion(phase)
   let mount=0
   let helping=0,supported=0,limp=0
   let falling, wounded=false, lay=0
   const slump = role === 'prisoner' ? .185 : role === 'mentor' ? .078 : .018
-  let turn=0,tilt=0,jaw=0,gazeX=0,gazeY=0,previousTime=0,work=0,handTalk=0,meal=0,sit=0
+  let turn=0,tilt=0,jaw=0,gazeX=0,gazeY=0,previousTime=0,work=0,handTalk=0,meal=0,sit=0,front=false
   let neckYaw=0,neckPitch=0
   let concern=0, startle=0, strap=0, clutch=0, showHands=0, shoulderTurn=0
   const eyeCenter=v(0,(young?.131:.141)*head.scale.y,.091*head.scale.z)
@@ -5271,6 +5295,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       duck*=1-busy
     }
     for(const limb of limbs) limb.astride=busy>.5 && !!stage.astride
+    // On his front rather than his back, until he is up again.
+    if(acts[act?.name]?.lie) front=!!acts[act.name].front
+    else if(!down) front=false
     root.userData.props=busy?stage.props:null
     wrap.z=bandage
     let pain=THREE.MathUtils.clamp(wound,0,1)
@@ -5313,7 +5340,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const rise=recovering && down>0 ? 1-down : 0
     // Without a shot behind it, a collapse goes knees first: the hips sink
     // to the heels, then the back and head follow them down.
-    const sinking=!recovering && !falling && down>0 && down<1 ? 1-down : 0
+    const sinking=!recovering && !falling && !front && down>0 && down<1 ? 1-down : 0
     const folding=rise||sinking
     const pushUp=smooth(rise,.06,.5)-smooth(rise,.5,1)
     if(recovering) flinch=0
@@ -5561,6 +5588,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const depth=folding ? -.34*(1-smooth(folding,.18,.75)) : -.34*fall
     body.position.set(height*(transfer+shift),height*pelvis+ground,height*depth)
     if(folding) riseLegs(limbs,folding,body,pelvis,depth,transfer+shift,build)
+    if(front) body.rotation.x*=-1,body.position.z*=-1
     // The hips ride along the ground ahead of the trailing boots.
     if(busy && stage.trail) body.position.z=blend(body.position.z,-.57*height,busy)
     if(busy && stage.brace){
@@ -5845,6 +5873,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         rotation.copy(torso.quaternion).invert().multiply(lunge.setFromEuler(sightLine.set(.27-.09*Math.max(0,thrust),PI+.05,-.12)))
         prop.quaternion.slerp(rotation,charge)
         prop.position.lerp(target.set(-.19+.05*thrust,.2+.17*Math.max(0,thrust),.02+.17*thrust),charge)
+      }
+      if(busy && stage.rifle){
+        target.fromArray(stage.rifle).applyMatrix4(toChest)
+        rotation.setFromUnitVectors(muzzle,direction.fromArray(stage.rifle,3).transformDirection(toChest))
+        prop.position.lerp(target,busy)
+        prop.quaternion.slerp(rotation,busy)
       }
       prop.position.sub(target.set(0,0,buttZ).applyQuaternion(prop.quaternion))
       const back=Math.max(paired,slung)
@@ -6940,9 +6974,8 @@ function activityHands(kind,flag){
     dressWound(root,material,left,right)
   }else{
     const cords=[left,right].map(hand=>{
-      const braid=new Batch()
-      for(let i=-1;i<=1;i++) braid.line(0xc29a62,[0,.003*i,0],[0,.003*i,1],.0036)
-      return {hand,cord:braid.mesh(root,material,'Binding')}
+      const cord=new Cords(root,{radius:.0055,links:1})
+      return {hand,cord}
     })
     root.userData.pose=({action,knot})=>{
       const reach=smooth(action,0,.28)
@@ -6956,10 +6989,12 @@ function activityHands(kind,flag){
       left.rotation.set(-.18,.24,-.32+.36*pull)
       right.rotation.set(-.26,-.36-.54*twist,.22-.76*twist)
       for(const {hand,cord} of cords){
-        cord.visible=release<.32
-        cord.position.copy(hand.position)
-        cord.lookAt(knot)
-        cord.scale.z=cord.position.distanceTo(knot)*(1-smooth(release,0,.32))
+        // It hangs until he pulls, and then it is straight.
+        const far=hand.position.distanceTo(knot)
+        cord.mesh.visible=release<.32
+        cord.begin()
+        cord.hang(hand.position,knot,far*(1+.2*(1-pull)))
+        cord.end()
         hand.userData.flex(reach*(1-release))
       }
     }

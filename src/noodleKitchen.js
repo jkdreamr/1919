@@ -10,6 +10,8 @@ export const stations={
   board:[-.86,.74,.9],onion:[-.4,.84,.94],bowl:[0,.66,.92],chili:[.38,.84,.94],
   broth:[.72,.7,1],pot:[1.06,.34,.92],water:[1.02,-.42,.62],wipe:[-.1,1.04,.9],helper:[-1.95,1.95,1.35]
 }
+// Dong-wook has a small table of his own at the end of the bench.
+export const side=[-1.92,1.36]
 export const seats=[[-.92,1.72],[0,1.78],[.92,1.72]]
 export const spot=(at,[u,v,y])=>({...point(at.x+u,at.d+v),y})
 export const seatOf=(at,i)=>point(at.x+seats[i][0],at.d+seats[i][1])

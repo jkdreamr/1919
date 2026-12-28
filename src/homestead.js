@@ -88,7 +88,7 @@ export function homestead(field,art,{burnt=false,seed=77}={}){
     if(sill){
       // Stones only under the walls: whoever stands inside stands on the floor.
       for(const [from,to] of [[-w/2-.13,door-gap/2],[door+gap/2,w/2+.13]]) put('foundation',(from+to)/2,.17,l/2,to-from,.36,.42,tone.stone)
-      put('foundation',0,.17,-l/2,w+.26,.36,.42,tone.stone)
+      for(const [from,to] of back?[[-w/2-.13,back-.85],[back+.85,w/2+.13]]:[[-w/2-.13,w/2+.13]]) put('foundation',(from+to)/2,.17,-l/2,to-from,.36,.42,tone.stone)
       for(const s of [-1,1]) put('foundation',s*w/2,.17,0,.42,.36,l,tone.stone)
     }else put('foundation',0,.17,0,w+.26,.36,l+.26,tone.stone)
     for(const s of [-1,1]){
@@ -159,18 +159,20 @@ export function homestead(field,art,{burnt=false,seed=77}={}){
     const x=(x1+x2)/2,d=(d1+d2)/2
     // Thick enough that no route can slip between two grid points.
     field.block(x,d,along?.3:length,along?length:.3,h,false,'wood')
-    const stake=(s,out,tall,thick,color,tip)=>art.shape('pole',x+(along?out:s),tall/2-.04,d+(along?s:out),thick,tall+.08,thick*.8,color,s*7,along?tip:0,along?0:tip)
-    if(art) for(let i=0;i<length/.19;i++){
-      const s=-length/2+i*.19,odd=(i*.618)%1,tip=(rng()-.5)*.09
-      // Split saplings, before and behind the rails by turns. After a fire
-      // some of them are down to a stump.
-      const short=burnt && odd>.72
-      for(const k of short?[0]:[0,.085]) stake(s+k+.03*odd,(i%2?1:-1)*.05,h*(short?.3+odd*.35:.84+.2*((odd*7+k*9)%1)),.052+.02*odd,burnt?(i%3?0x352c27:0x4c4038):(i%3?0xa98a58:0x8f7449),tip+k*.4)
+    if(!art) return
+    // Split stems that stand in the ground, a stouter one every two metres,
+    // and two rails nailed across them.
+    const post=Math.max(1,Math.round(length/2)),count=Math.ceil(length/.155)
+    for(let i=0;i<=count;i++){
+      // A fire leaves only a stump of some of them.
+      const s=length*(i/count-.5),left=(i*.618)%1,tall=(h+(rng()-.5)*.16)*(burnt && left>.74?left-.45:1)
+      art.shape('pole',x+(along?0:s),tall/2-.05,d+(along?s:0),.062,tall+.1,.062,burnt?0x4c4038:i%3?0xa98a58:0x937447,rng()*6,(rng()-.5)*.07,(rng()-.5)*.07)
     }
-    // The rails are nailed to posts that stand in the ground.
-    const posts=Math.max(1,Math.round(length/2.1))
-    if(art) for(let i=0;i<=posts;i++) stake((i/posts-.5)*(length-.1),0,h+.12,.115,tone.beam,0)
-    for(const y of [.35,h-.3]) timber(x,y,d,along?.07:length,.06,along?length:.07,tone.beam)
+    for(let i=0;i<=post;i++){
+      const s=length*(i/post-.5)
+      art.shape('pole',x+(along?.07:s),h/2,d+(along?s:.07),.105,h+.14,.105,tone.beam,rng()*6)
+    }
+    for(const y of [.38,h-.32]) timber(x+(along?.045:0),y,d+(along?0:.045),along?.035:length+.08,.07,along?length+.08:.035,tone.beam)
   }
   function jar(x,d,s=1){
     field.block(x,d,.56*s,.56*s,.8*s,false,'pottery')

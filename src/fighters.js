@@ -676,7 +676,7 @@ function seekCover(game,a,threat,dt){
     {reach:a.vital?11:7,want:a.vital?26:20,keep:a.vital?11:8}
   if(post){options.within=post;options.inside=hostile?5:2.6}
   else if(!hostile){options.within=p;options.inside=a.escortSide?8:11}
-  options.clear=spot=>!(stale && distance(stale,spot)<2) && !occupied(game,a,spot,threat)
+  options.clear=spot=>!(stale && distance(stale,spot)<2) && (hostile || !inFace(p,spot)) && !occupied(game,a,spot,threat)
   m.cover=findCover(game,a,{x:threat.x,d:threat.d,y:1.5},options)
   m.settled=m.up=false
   m.coverAt=clock+1.1+m.roll()
@@ -864,6 +864,32 @@ export function tend(game,a,dt){
   return true
 }
 
+// Nobody fights with his back in the player's face or his rifle across it. He
+// goes to the nearest place two metres off that is out of the middle.
+const inFace=(p,spot)=>distance(p,spot)<2.2 && Math.cos(bearing(p,spot)-p.yaw)>.7
+const muzzleAcross=(p,a,vx,vd)=>[.5,1.2].some(s=>{
+  const x=a.x+s*Math.sin(a.yaw)-p.x,d=a.d+s*Math.cos(a.yaw)-p.d,ahead=x*vx+d*vd
+  return ahead>0 && Math.abs(x*vd-d*vx)<.2*ahead
+})
+// How far somebody stands from the straight way between two places.
+const offTrack=(b,from,to)=>{
+  const x=to.x-from.x,d=to.d-from.d,k=clamp(((b.x-from.x)*x+(b.d-from.d)*d)/(x*x+d*d||1),0,1)
+  return Math.hypot(b.x-from.x-k*x,b.d-from.d-k*d)
+}
+function giveRoom(game,a){
+  const {p,clock,field}=game,m=a.mind
+  const side=Math.sign(Math.sin(bearing(p,a)-p.yaw))||m.favor
+  // Across his view only while he isn't looking down the barrel.
+  for(const angle of [.95*side,1.35*side,...p.aim>.3?[]:[-.95*side]]) for(const far of [2.15,2.6]){
+    const pos=point(p.x+far*Math.sin(p.yaw+angle),p.d+far*Math.cos(p.yaw+angle))
+    if(!field.open(pos.x,pos.d) || !field.visible(a,pos,.2,.2,.339) || game.people.some(b=>b!==a && b.hp && !b.hidden && offTrack(b,a,pos)<.82) || a.target && occupied(game,a,pos,a.target)) continue
+    Object.assign(m,{shoulder:pos,reactAt:clock+.1*m.tempo,yieldUntil:clock+.4+distance(a,pos)/1.9,stepAt:clock})
+    leaveCover(m,clock+1)
+    a.waypoint=null
+    return true
+  }
+}
+
 // Leave the player's sights and the way he is walking. In a doorway there is
 // no shoulder to step onto, so go through it ahead of him.
 function clearWay(game,a){
@@ -874,6 +900,7 @@ function clearWay(game,a){
   const across=(vx,vd)=>x*vx+d*vd>0?Math.abs(x*vd-d*vx):Infinity
   const vx=Math.sin(p.yaw),vd=Math.cos(p.yaw)
   const aiming=p.aim>.3 && !game.speaker
+  if(p.speed<.7 && !(a.duck>.5) && !game.hauling && (range<1.9 && across(vx,vd)<range*.75 || range<3.6 && a.target && muzzleAcross(p,a,vx,vd)) && giveRoom(game,a)) return
   if((aiming || range<2.4 && game.mountain) && across(vx,vd)<(aiming?.56:.61)) return yieldLane(game,a,vx,vd)
   if(p.speed>.7 && range<2.1){
     const yaw=game.lastDirection??p.yaw

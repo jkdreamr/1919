@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import {Batch,handShape,riceBowl,rig} from './cast.js'
-import {grenadeGeometry} from './ordnanceArt.js'
+import {feedAt,grenadeGeometry,gunKinds,part} from './ordnanceArt.js'
 
 // What Jun-seo's hands do when they are not fighting: ladling, washing up,
 // laying grains, hauling a rope. `action` runs 0 to 1 while E is held.
-const smooth=THREE.MathUtils.smoothstep,{sin,cos,PI}=Math
-const offset=new THREE.Vector3()
+const smooth=THREE.MathUtils.smoothstep,{sin,cos,max,PI}=Math
+const offset=new THREE.Vector3(),reach=new THREE.Vector3()
 const wood=0x7a5636,dark=0x3d2b1f,hemp=0xb89b69
 
 const works={
@@ -99,18 +99,46 @@ const works={
       left.userData.flex?.(.4)
     }
   },
-  // A wet cloth, back and forth, and never a look to either side.
+  // A wet cloth under the flat of the hand, back and forth over the board, and
+  // never a look to either side. knot is the place on the board it has got to.
   wipe(root,material,left,right){
     left.visible=false
     const rag=new Batch()
-    rag.oval(0xb9ab8c,0,0,0,.085,.012,.06,16)
-    rag.oval(0xa99a7b,.045,.006,.028,.05,.011,.036,12)
-    rag.mesh(right,material,'Cloth',-.05,-.035,-.085)
-    root.userData.pose=({time=0,action=0})=>{
-      const down=smooth(action,0,.14)*(1-smooth(action,.9,1)),sweep=sin(time*4.6)
-      right.position.set(.11+.15*sweep*down,-.45+.26*down,-.42-.13*down-.03*cos(time*4.6)*down)
-      right.rotation.set(-.55*down,.25-.2*sweep*down,-.2)
-      right.userData.flex?.(.3)
+    for(const [x,z,w,l,turn,tone] of [[0,0,.2,.13,.1,0xb9ab8c],[.03,.012,.15,.1,-.25,0xa99a7b],[-.05,-.03,.09,.075,.5,0xc4b797]]) rag.oval(tone,x,.004+.003*Math.abs(turn),z,w/2,.008,l/2,9)
+    for(const [a,b] of [[[-.09,.012,.03],[.06,.013,.05]],[[-.05,.013,-.045],[.085,.012,-.02]],[[-.02,.014,.01],[.08,.012,.022]]]) rag.line(0x8f8264,a,b,.0045,.003,6)
+    const cloth=rag.mesh(root,material,'Cloth'),flat=new THREE.Quaternion(),rolled=new THREE.Quaternion().setFromAxisAngle(offset.set(.48,-.58,1).normalize(),2.3),lie=new THREE.Euler()
+    root.userData.pose=({time=0,action=0,knot,pitch=-.5})=>{
+      const down=smooth(action,0,.14)*(1-smooth(action,.9,1)),way=cos(time*4.6)
+      if(knot) cloth.position.copy(knot)
+      else cloth.position.set(.16*sin(time*4.6),-.3,-.66)
+      cloth.position.y-=.34*(1-down)
+      cloth.rotation.set(-pitch,.18*way,0)
+      right.position.copy(cloth.position).add(offset.set(.012,.012,.045).applyEuler(lie.set(-pitch,0,0)))
+      right.quaternion.copy(flat.setFromEuler(lie.set(-pitch+.22,.38+.12*way,0))).multiply(rolled)
+      right.userData.flex?.(.12)
+    }
+  },
+  // Through a hole in the paper of a window, up to the cuff. knot is the hole.
+  // Nobody sees what happens to a hand on the far side of a wall.
+  through(root,material,left,right){
+    left.visible=false
+    const wall=new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshBasicMaterial({colorWrite:false}))
+    wall.name='Paper'
+    wall.renderOrder=-1
+    root.add(wall)
+    const forearm=new THREE.Vector3(.48,-.58,1).normalize(),aim=new THREE.Quaternion().setFromUnitVectors(forearm,new THREE.Vector3(.36,-.66,1).normalize())
+    aim.multiply(new THREE.Quaternion().setFromAxisAngle(forearm,.5))
+    right.quaternion.copy(aim)
+    const quarter=PI/2
+    root.userData.pose=({action=0,time=0,knot,pitch=0,yaw=0})=>{
+      const near=smooth(action,0,.13),into=smooth(action,.14,.3)*(1-smooth(action,.93,1))
+      if(knot) wall.position.copy(knot)
+      else wall.position.set(0,0,-.6)
+      wall.rotation.set(-pitch,yaw-Math.round(yaw/quarter)*quarter,0)
+      // One finger after another is taken hold of.
+      const tug=into*max(0,sin(time*5.2))*(action>.36 && action<.8?1:0)
+      right.position.copy(wall.position).add(offset.set(.1*(1-into)-.028*into+.16*(1-near)+.004*sin(time*3.1)*tug,.03*into-.1*(1-into)-.3*(1-near),.24-.31*into-.008*tug))
+      right.userData.flex?.(.35)
     }
   },
   // A dead branch, held out over a fire and let go.
@@ -149,6 +177,20 @@ const works={
       }
     }
   },
+  // A nail as long as a finger, worked round and round in old mortar.
+  pry(root,material,left,right){
+    left.visible=false
+    const nail=new Batch()
+    nail.line(0x8d8377,[0,0,.03],[0,0,-.12],.0058,.0046,6)
+    nail.line(0xa59b8c,[0,0,.042],[0,0,.03],.0125,.0125,9)
+    nail.mesh(right,material,'Nail',-.034,-.008,-.075)
+    root.userData.pose=({action=0,time=0})=>{
+      const reach=smooth(action,0,.12)*(1-smooth(action,.94,1)),turn=sin(action*PI*7)*reach
+      right.position.set(.05+.16*(1-reach)+.0015*sin(time*41)*reach,-.13-.32*(1-reach),-.36-.08*reach+.035*action)
+      right.rotation.set(-.16,.22,-.3+.62*turn)
+      right.userData.flex?.(.6+.3*reach)
+    }
+  },
   // Both hands on a bar that will not move.
   pull(root,material,left,right){
     root.userData.pose=({action=0,time=0})=>{
@@ -170,6 +212,93 @@ const works={
         hand.position.set(side*(.19-.06*shut)+strain,-.42+.22*out-late+.05*load,-.3-.27*out+.16*load+late)
         hand.rotation.set(-.5+.18*out+.14*load,side*(.12-.3*shut),-side*(.2+.42*shut))
         hand.userData.flex?.(.12+.8*shut)
+      }
+    }
+  },
+  // Paying a rope out round somebody, hand to hand behind his back. One turn
+  // takes `turn` seconds.
+  wind(root,material,left,right){
+    const short=new Batch()
+    for(let i=0;i<9;i++) short.line(i%2?hemp:0xa3865a,[.006*sin(i),-.02*i,.012*i],[.006*sin(i+1),-.02*i-.02,.012*i+.012],.0072,.0072,7)
+    const end=short.mesh(left,material,'End',.01,-.02,-.05)
+    root.userData.knuckles=new THREE.Vector3()
+    root.userData.pose=({knot,held=0,turn=.95})=>{
+      const {x,y}=knot??offset.set(0,-.2,0),a=held/turn*2*PI,up=smooth(held,0,.2)
+      right.position.set(x+.05+.15*cos(a),y-.05-.25*(1-up),-.5-.07*sin(a))
+      right.rotation.set(-.2,.25-.35*cos(a),-.45-.3*cos(a))
+      left.position.set(x-.1-.05*Math.max(0,-cos(a)),y-.09-.25*(1-up),-.44)
+      left.rotation.set(-.15,-.2,.55)
+      left.userData.flex?.(.9)
+      right.userData.flex?.(.85)
+      end.rotation.x=.2+.1*sin(a)
+      root.userData.knuckles.copy(right.position).add(offset.set(-.03,.01,-.05))
+    }
+  },
+  // Lying on his front with somebody's weight on the rope: both fists on it,
+  // and it goes on from the front one.
+  drag(root,material,left,right){
+    const near=new Batch()
+    for(let i=0;i<16;i++) near.line(i%2?hemp:0xa3865a,[.004*sin(i*1.7),.004*cos(i*1.7),-.03*i],[.004*sin(i*1.7+1.7),.004*cos(i*1.7+1.7),-.03*i-.031],.0105,.0105,7)
+    const line=near.mesh(root,material,'Rope')
+    root.userData.knuckles=new THREE.Vector3()
+    root.userData.pose=({action=0,time=0})=>{
+      const reach=smooth(action,0,.16),heave=smooth(action,.2,.92),shake=reach*(1-heave)*.003*sin(time*41)
+      const z=-.36-.24*reach+.2*heave,y=-.23+.05*reach-.03*heave
+      left.position.set(-.035+shake,y+.01,z-.12)
+      right.position.set(.035+shake,y-.02,z+.03)
+      for(const [side,hand] of [[-1,left],[1,right]]){
+        hand.rotation.set(-.15,-side*.3,-side*.9)
+        hand.userData.flex?.(.95)
+      }
+      line.position.set(shake,y-.03,z+.2)
+      line.rotation.x=.1
+      root.userData.knuckles.set(shake,y+.01,z-.24)
+    }
+  },
+  // Tied one wrist over the other. `loose` is how far the knot has come
+  // undone, `press` that he has the end of it shut in his fist.
+  bound(root,material,left,right){
+    const coils=new Batch(),ring=(z,tilt,wide)=>{
+      const at=a=>[wide*cos(a),.052*sin(a),z+tilt*cos(a)]
+      for(let i=0;i<20;i++) coils.line(i%2?hemp:0xa3865a,at(i/10*PI),at((i+1)/10*PI),.0058,.0058,6)
+    }
+    for(const [z,tilt,wide] of [[-.02,.034,.047],[-.008,-.034,.048],[.004,.034,.05],[.016,-.034,.051],[.028,.012,.052]]) ring(z,tilt,wide)
+    const wound=coils.mesh(root,material,'Coils')
+    const tail=new Batch()
+    for(let i=0;i<8;i++) tail.line(i%2?hemp:0xa3865a,[.005*sin(i),-.013*i,.005*cos(i)],[.005*sin(i+1),-.013*i-.013,.005*cos(i+1)],.0052,.0052,6)
+    const end=tail.mesh(root,material,'End')
+    root.userData.knuckles=new THREE.Vector3()
+    root.userData.pose=({action=0,walk=0,pace=0,time=0,loose=0,press=0,pitch=0})=>{
+      const bob=walk*.01*sin(2*pace),sway=walk*.007*sin(pace),up=smooth(action,0,.16)*(1-smooth(action,.9,1))
+      const x=sway,y=-.168+.035*up+.03*press+bob-.14*Math.max(0,pitch),z=-.42-.04*up,shake=press*.002*sin(time*37)
+      left.position.set(x+.045+.008*loose+shake,y-.015,z-.01)
+      right.position.set(x-.045-.008*loose+shake,y+.015,z)
+      left.rotation.set(-.1,-.1-.08*press,.3)
+      right.rotation.set(-.13,.1+.08*press,-.3)
+      left.userData.flex?.(.62+.38*press)
+      right.userData.flex?.(.55+.45*press)
+      wound.position.set(x,y-.036,z+.026)
+      wound.scale.setScalar(1+.14*loose)
+      end.position.set(x+.05,y-.05-.008*loose,z+.045)
+      end.rotation.set(.12*sin(pace)*walk,0,.24+.1*sin(time*1.3))
+      end.scale.setScalar(1+.7*loose)
+      root.userData.knuckles.set(x,y-.09,z+.03)
+    }
+  },
+  // Somebody else's sleeve in both fists. `grips` are where it really is.
+  wrest(root,material,left,right){
+    root.userData.pose=({grips,time=0,action=0})=>{
+      left.visible=right.visible=!!grips
+      if(!grips) return
+      for(const [i,hand,side] of [[0,left,-1],[1,right,1]]){
+        hand.position.copy(grips[i])
+        // No longer than an arm, wherever he turns.
+        hand.position.setLength(Math.min(.66,hand.position.length()))
+        hand.position.x=THREE.MathUtils.clamp(hand.position.x,-.36,.36)
+        hand.position.y=THREE.MathUtils.clamp(hand.position.y,-.32,.1)+.004*sin(time*31+i)
+        hand.position.z=Math.min(-.34,hand.position.z)
+        hand.rotation.set(.1,side*.22,-side*(.35+.1*sin(time*5+i)))
+        hand.userData.flex?.(.95)
       }
     }
   },
@@ -362,31 +491,43 @@ const works={
   },
   // Behind the machine gun. `grips` are the handles, seen from his eye.
   spade(root,material,left,right){
-    root.userData.pose=({grips,gun,shotAge=9})=>{
+    const spades=Object.fromEntries(gunKinds.map(kind=>[kind,part('spades',kind)]))
+    for(const mesh of Object.values(spades)){
+      mesh.matrixAutoUpdate=false
+      root.add(mesh)
+    }
+    root.userData.pose=({grips,gun,frame})=>{
       left.visible=right.visible=!!grips
+      for(const [kind,mesh] of Object.entries(spades)) mesh.visible=!!grips && kind===gun.kind
       if(!grips) return
-      const shake=gun?.recoil??0
+      spades[gun.kind].matrix.copy(frame)
+      const shake=gun.recoil
       for(const [i,hand,side] of [[0,left,-1],[1,right,1]]){
-        hand.position.copy(grips[i]).add(offset.set(side*.012,-.012,.045+.006*shake))
+        hand.position.copy(grips[i]).add(offset.set(side*.028,.028,.019+.006*shake))
         hand.rotation.set(-.08,-side*.12,-side*.25)
-        hand.userData.flex?.(.95)
       }
       // While a strip goes in, his left hand is the one that sees to it.
-      if(gun?.feeding){
-        const t=gun.feeding,go=smooth(t,.15,.5)*(1-smooth(t,1.6,2.1))
-        left.position.add(offset.set(-.1*go,.07*go+.02*sin(t*9)*go,-.24*go))
-        left.rotation.y+=.5*go
+      if(gun.feeding){
+        const t=gun.feeding,go=smooth(t,0,.2)*(1-smooth(t,1.35,1.7)),at=feedAt(t)
+        offset.set(at.x+(gun.kind==='type3'?.36:.12),at.y+.03,at.z+.05).applyMatrix4(frame)
+        left.position.lerp(offset.add(reach.set(-.03,.004,.03)),go)
+        left.rotation.z-=.7*go
       }
     }
   }
+}
+// Where on the board the cloth is: as near to the place as his arm goes.
+export const wiped=(at,{x,d,yaw},t)=>{
+  const near=Math.min(1,.95/Math.max(.1,Math.hypot(at.x-x,at.d-d))),across=.25*sin(t*4.6),away=.06*cos(t*9.2)
+  return {x:x+(at.x-x)*near+across*cos(yaw)+away*sin(yaw),d:d+(at.d-d)*near-across*sin(yaw)+away*cos(yaw),y:(at.y??.86)-.01}
 }
 export const isWork=kind=>Object.hasOwn(works,kind)
 export function workHands(kind){
   const {root,material}=rig(kind,true)
   // Wrist by wrist, for work that isn't done with two fists.
   const [l,r]={
-    lay:['pinch','pinch'],write:['open','pinch'],grind:['open','pinch'],wipe:['open','open'],twist:['open','open'],
-    tie:['pinch','pinch'],push:['open','open'],key:['grip','grip']
+    lay:['pinch','pinch'],write:['open','pinch'],grind:['open','pinch'],wipe:['open','open'],through:['open','open'],twist:['open','open'],
+    tie:['pinch','pinch'],bound:['grip','grip'],push:['open','open'],key:['grip','grip']
   }[kind]??['grip','grip']
   const left=handShape(root,material,-1,l),right=handShape(root,material,1,r)
   works[kind](root,material,left,right)

@@ -805,6 +805,7 @@ const late={
     }
     hold(ops,dt)
     belongings(ops)
+    ops.solemn=true
     ops.aim(facts.beside && facts.dug<3?grave:her,facts.dug>=3?'':'Sun-a’s mother',facts.beside?'Stay with her':'Go to her','')
     if(distance(p,her)<5 && ops.once('mama',[H('순아야. 엄마 여기 있어. 엄마 여기…','Sun-a. Mama’s here. Mama’s right…')])) companions(ops)
     if(ops.said('mama') && idle(ops) && !facts.beside){

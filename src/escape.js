@@ -5,7 +5,7 @@ import {look,settle} from './sentries.js'
 import {arrive} from './arrivals.js'
 import {play} from './cues.js'
 import {toss} from './chase.js'
-import {tapping,warn} from './detention.js'
+import {blaze,tapping,warn} from './detention.js'
 import {bear,bornBy,letGo,loadOf,take} from './shoulder.js'
 
 // The night of the fire. Most of the guards are upstairs with buckets. Two
@@ -610,6 +610,10 @@ const yard={
 // Whoever has been in there longest goes down first. He would rather be left.
 const weak={cell0:'Prisoner',cell1:'Printer',cell4:'Student'}
 const namil='Boatman|강 건널 일 생기면 남일이를 찾게. 휘파람 부는 놈이야.|If you ever have to cross the river, find Nam-il. He’s the one who whistles.'
+const giveUp=(ops,near=0)=>{
+  for(const b of ops.enemies) if(!b.calm && distance(b,ops.p)>near) Object.assign(b,{calm:true,wary:true,notice:0,wakeAt:null,target:null,waypoint:null,path:null,leg:0,waitFrom:null,
+    round:[{x:b.seed%2?-3:3.4,d:74.4,wait:3,yaw:0},{x:b.seed%2?-9:12,d:74.8,wait:3,yaw:.4}]})
+}
 const slope={
   enter(ops){
     const id=Object.keys(weak).find(id=>lame(ops,id) && !bornBy(ops,id) && ops.who(id).freed && ops.who(id).hp && outside(ops.who(id)))
@@ -637,8 +641,7 @@ const slope={
     if(p.d>74 && !ops.tension && ops.who('cell5').freed && ops.who('cell5').hp && distance(ops.who('cell5'),p)<14) ops.chat('namil',namil)
     // Under the trees it is too dark to shoot at anybody. They search along the wall.
     if(p.d<79) answerAlarm(ops,dt)
-    else for(const b of ops.enemies) if(!b.calm && distance(b,p)>5) Object.assign(b,{calm:true,wary:true,notice:0,target:null,waypoint:null,path:null,leg:0,waitFrom:null,
-      round:[{x:b.seed%2?-3:3.4,d:74.4,wait:3,yaw:0},{x:b.seed%2?-9:12,d:74.8,wait:3,yaw:.4}]})
+    else giveUp(ops,5)
     if(a && !facts.lifted){
       if(ops.offer('lift',a,'Get him up',{time:1.5,reach:1.9,height:.5})){
         facts.lifted=1
@@ -661,6 +664,7 @@ const slope={
   },
   leave(ops){
     const {deeds}=ops.game
+    ops.facts.away=1
     for(const id of freed(ops)){
       const a=ops.who(id)
       letGo(ops,id)
@@ -694,6 +698,13 @@ export const escape={
   },
   always(ops,dt){
     const {facts,game}=ops
+    blaze(ops,dt)
+    // Whatever is still said in there, nobody shoots at it any more.
+    if(facts.away){
+      for(const a of ops.enemies) Object.assign(a,{notice:0,wakeAt:null})
+      giveUp(ops)
+      return ops.follow(dt)
+    }
     for(const a of ops.people) if(a.role==='enemy' && !a.hp && a.key==='guard') a.noted=true
     // Nobody calls the guard off because the last man who saw him is dead. A
     // shot fired at somebody rings on through the whole building.

@@ -9,8 +9,7 @@ export const scenes={
   caught:['Dong-wook|이번엔 한 짝만이야. 많이 늘었지.|Only the one this time. I’m improving.'],
   gone:['Dong-wook|잘 가라. 넌 나보다 먼저 바다 보겠다.|Goodbye, then. You’ll see the sea before I do.'],
   knot:['Jun-seo|발 줘.|Give me your foot.'],
-  tied:['Jun-seo|두 번 감고, 한 번은 네 쪽으로.|Twice around, then once toward you.',
-    'Dong-wook|누구한테 배웠어?|Who taught you that?','Jun-seo|아버지.|My father.',
+  tied:['Dong-wook|누구한테 배웠어?|Who taught you that?','Jun-seo|아버지.|My father.',
     'Dong-wook|안 풀리면 어떡해?|What if it never comes undone?',
     'Jun-seo|안 풀리라고 묶는 거야.|It isn’t supposed to.'],
 

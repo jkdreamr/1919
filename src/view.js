@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {tended} from './clearings.js'
 import {beats,bedside} from './coat.js'
+import {lowered} from './lowered.js'
 import {Art,textureSet} from './art.js'
 import './shading.js'
 import {Sunlight} from './sunlight.js'
@@ -36,13 +37,15 @@ import {burst,objectArt} from './objectArt.js'
 import {bloodstain} from './bloodstain.js'
 import {SetArt} from './setArt.js'
 import {RiverArt} from './riverArt.js'
+import {roped} from './cords.js'
 import {OxCamp} from './bivouacArt.js'
 import {NoodleArt} from './noodleArt.js'
 import {OrdnanceArt} from './ordnanceArt.js'
 import {sets} from './sets.js'
 import {willowSets} from './willowArt.js'
 import {grave} from './ashesPlaces.js'
-import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,shelter,woundedFirst} from './staging.js'
+import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,shelter,woundedFirst,wrestled} from './staging.js'
+import {wiped} from './workHands.js'
 
 // Places on the open map that bring their own furniture.
 const elsewhere=['river','bivouac','town']
@@ -147,12 +150,14 @@ function warningBell(scene,tex){
   }
 }
 
-function dispose(root){
+// Every retry and every new chapter clears the last scene with this. Whatever
+// it throws leaves the player on a paused screen for good.
+export function dispose(root){
   const materials=new Set(),geometries=new Set()
   root.traverse(o=>{
     if(o.isInstancedMesh) o.dispose()
     if(o.shadow) o.shadow.dispose()
-    if(o.userData.localTexture) o.material.map.dispose()
+    if(o.userData.localTexture) o.material.map?.dispose()
     if(o.userData.localMaps){
       for(const map of o.userData.localMaps) map.dispose()
       o.userData.disposed=true
@@ -256,6 +261,10 @@ export function reflectionMap(art){
   return texture
 }
 
+// Whatever a model has to be made again for.
+const drenched={value:1.25}
+const worn=a=>a.wet?(a.activity??'')+' wet':a.activity
+
 // Slowly transfer weight into a change of heading. Aiming needs a faster
 // response than an idle glance. Never rotate the long way around ±pi.
 function turnBody(state,a,dt){
@@ -348,7 +357,7 @@ function advanceStride(state,a,dt){
 
 // People the player has to know again at twenty metres, whatever role a
 // chapter gives them.
-const castAs={taesik:{role:'clerk'},okbun:{activity:'printer'},gran:{activity:'gran'}}
+const castAs={taesik:{role:'clerk'},okbun:{activity:'printer'},gran:{activity:'gran'},namil:{activity:'namil'}}
 // March in Seoul, a stone prison, the river in midwinter, August.
 const chills={0:.4,1:.32,2:.5,3:.45,4:.55,5:.5,6:.75,7:.6,8:0,9:1,10:0,11:.5}
 // How readily the ground lets go of dust, and the colour of it.
@@ -1017,7 +1026,7 @@ export class View {
         if(distance(p,chimney)<43) puff(chimney,0xb3ada2,1.6,4.2,.65,.79,{ambient:true,opacity:.54})
       }
       for(const f of this.art.fires){
-        if(f.lit===false) continue
+        if(f.lit===false || f.embers || f.grow===0) continue
         if(p && distance(p,f)>=42) continue
         this.scatter({x:f.x,d:f.d,y:f.y+f.size*.7},4,1.5,true)
       }
@@ -1096,8 +1105,9 @@ export class View {
     const known=castAs[a.key??a.tag]
     const role=known?.role??a.role
     const look=known?.activity??(a.elder?'elder':a.activity??(a.side<0 && leads(a)?'leader':undefined))
-    const obj=distant?distantActor(role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness):
-      actor(role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness,this.preparing?this.castBuffers:null)
+    const damp=a.wet?drenched:this.dampness
+    const obj=distant?distantActor(role,a.seed,look,this.tex.linen,this.tex.stain,damp):
+      actor(role,a.seed,look,this.tex.linen,this.tex.stain,damp,this.preparing?this.castBuffers:null)
     if(a.small) obj.scale.multiplyScalar(.73)
     obj.userData.dress=a.activity
     obj.userData.leads=look==='leader'
@@ -1115,7 +1125,7 @@ export class View {
     if(reserved) reserve.delete(reserved.userData.seed)
     // One body each: a seed that two people share must not lend one of them the other's.
     const prepared=distant?null:this.preparedModels.get(a.seed),part=castAs[a.key??a.tag]?a.key??a.tag:a.role
-    const free=prepared && prepared.userData.dress===a.activity && prepared.userData.part===part && ![...this.actors.values()].some(e=>e.obj===prepared || e.alternate===prepared)
+    const free=prepared && !a.wet && prepared.userData.dress===a.activity && prepared.userData.part===part && ![...this.actors.values()].some(e=>e.obj===prepared || e.alternate===prepared)
     const obj=reserved || (free?prepared:this.makeModel(a,distant))
     // Ground contact is batched. This carries each body's resting place.
     const shade=new T.Object3D()
@@ -1138,7 +1148,7 @@ export class View {
     }
     const {obj,shade,flag}=this.replayCast.get(a.seed) || this.actorParts(a,distant)
     const gait={index:this.index,speed:0,length:0,run:0,forward:1,across:0,dx:0,dz:0,turn:0,spin:0,bank:0}
-    const entry={obj,shade,flag,distant,dress:a.activity,x:a.x,d:a.d,yaw:a.yaw,pace:obj.userData.strideProfile.phase,walk:a.walk||0,gait}
+    const entry={obj,shade,flag,distant,dress:worn(a),x:a.x,d:a.d,yaw:a.yaw,pace:obj.userData.strideProfile.phase,walk:a.walk||0,gait}
     this.actors.set(a,entry)
     if((!a.hp||a.wound)&&!a.marked){
       this.stain(a,1,undefined,!a.hp&&a.down>=1?a:null,!a.hp)
@@ -1421,7 +1431,7 @@ export class View {
       // shoulder-supported fighters passing the player on the mountain road.
       const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=.59||!a.hp||a.side<0||involved(a)||a===game.tags.lee&&game.farewellSide)
       // Somebody who has put on another man's jacket is drawn afresh.
-      if(this.actors.has(a) && this.actors.get(a).dress!==a.activity) this.removeActor(a,this.actors.get(a))
+      if(this.actors.has(a) && this.actors.get(a).dress!==worn(a)) this.removeActor(a,this.actors.get(a))
       const entry=this.actors.get(a)
       if(!visible){
         a.headOffset=null
@@ -1482,6 +1492,11 @@ export class View {
       // been at it.
       const fresh=Math.abs(game.clock-(state.seenAt??-9))>.3
       state.seenAt=game.clock
+      if(fresh){
+        state.yaw=a.dragging?bearing(a,a.dragging):a.yaw
+        state.walk=a.walk||0
+        state.gait.spin=0
+      }
       const act=distant&&!obj.userData.far?null:advanceAct(state,a,fresh?0:dt)
       const seated=Math.max(Number(!!a.seated),act?seatOf(state):0)
       const {gait}=state
@@ -1611,8 +1626,6 @@ export class View {
       if(hauled) haulWrist(this,game,this.haul.target)
       const contact=hauled?{side:-1,weight:T.MathUtils.smoothstep(this.haul.weight,.1,.9),target:this.haul.target}:
         touch?.person===a ? this.touchPoint(game,state,a,touch,ground) : null
-      const arrest=a===game.tags.guard3 && game.company?.seizedAt!=null?
-        this.arrestGrip(game,state):null
       const bandage=a.bandaged?1:a===treating?applied:0
       // Ease a visible fall, but show an already fallen body immediately
       // when entering the scene or turning back toward it.
@@ -1653,7 +1666,7 @@ export class View {
         mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,
         carryingFlag:!!flag && game.panic===undefined && a.hp>0,
         knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,
-        accept,offeredHand:offer,touching:contact||arrest,unarmed:!!a.unarmed||!!farewell,
+        accept,offeredHand:offer,touching:contact,unarmed:!!a.unarmed||!!farewell,
         farewell,
         serving:a===game.tags.mother && !game.ops?.facts.ate,flinch:clamp((a.stun||0)/.26,0,1),
         tone,cold:this.cold})
@@ -1706,6 +1719,7 @@ export class View {
       }
     }
     this.ground.update(this.actors,this.art.sun,this.options.quality,dt,this.field.elevation)
+    roped(this,game)
   }
   firstPersonMotion(game){
     const {p,vault}=game
@@ -1795,6 +1809,10 @@ export class View {
       pose.rest=T.MathUtils.lerp(pose.rest??Number(atEase),Number(atEase),1-Math.exp(-dt*9))
       pose.tuck=Math.max(p.cover,pose.wall,pose.rest*.8)*(1-p.aim)
       pose.haul=this.haul?T.MathUtils.smoothstep(this.haul.weight,0,1):0
+      // Down without hurry, and up again at once.
+      const down=lowered(game)
+      game.lowered=still?down:T.MathUtils.lerp(game.lowered??0,down,1-Math.exp(-dt*(down<(game.lowered??0)?11:4.2)))
+      pose.lower=game.lowered*(1-p.aim)
       if(game.signalTime && game.canWhistle) pose.tuck+=Math.sin(Math.PI*game.signalTime)
       pose.vault=null
     }
@@ -1805,6 +1823,7 @@ export class View {
     const event=game.objective?.event
     const meal=game.complete && (event==='rest')
     let kind=game.kind
+    this.knuckles=null
     const wanted=game.held && (game.held.kind??game.held)
     if(wanted) kind=wanted==='nothing'?null:holdOf(wanted)?game.kind:wanted
     else if(game.signalTime && !game.canWhistle) kind=game.front.prop
@@ -1837,26 +1856,6 @@ export class View {
     else if(game.arm || game.clock-(p.threwAt??-9)<.36) kind='grenade'
     if(kind) this.drawHands(kind,game,t)
     if(this.companion) this.drawHands('company',game,t)
-  }
-  arrestGrip(game,state){
-    // The officer keeps the trigger hand on his rifle. Reach for the
-    // near side of Min-jae's jacket as he backs away down the street.
-    const friend=this.actors.get(game.tags.friend)
-    if(!friend?.obj.visible || !friend.obj.userData.shoulder) return null
-    const gap=distance(friend,state)
-    if(gap>=1.05) return null
-    const grip=state.arrest??={side:1,target:new T.Vector3()}
-    const elapsed=game.company.torn-game.company.seizedAt
-    grip.weight=T.MathUtils.smoothstep(elapsed,0,.21)*(1-T.MathUtils.smoothstep(gap,.8,1.05))
-    // Use the moving sleeve itself. The officer can approach from behind
-    // the player or from the gateway on the other side of the street.
-    const across=(state.x-friend.x)*Math.cos(friend.yaw)-(state.d-friend.d)*Math.sin(friend.yaw)
-    grip.sleeve??=across>0?-1:1
-    friend.obj.userData.shoulder(grip.sleeve,grip.target)
-    const angle=bearing(state,friend)
-    grip.target.x-=.045*Math.sin(angle)
-    grip.target.z+=.045*Math.cos(angle)
-    return grip
   }
   // Meet between the two bodies. Lead with the arm nearest to the player
   // and keep using it until that arm would have to cross the chest.
@@ -2027,6 +2026,14 @@ export class View {
         model.rotation.z+=weight*(.055*pose.lateral+.025*run*Math.sin(p.pace-.48))
       }
     }
+    if((kind==='long'||kind==='short') && pose.lower>.001){
+      const low=Math.min(1,pose.lower),away=Math.max(0,pose.lower-1),long=kind==='long'
+      model.position.y-=(long?.13:.15)*low+.5*away
+      model.position.x-=(long?.02:.0)*low
+      model.rotation.x-=(long?.5:.62)*low+.3*away
+      model.rotation.y+=(long?.42:.2)*low
+      model.rotation.z+=(long?.1:0)*low
+    }
     if((kind==='long'||kind==='short') && pose.haul!==undefined){
       // One hand for the weapon, hanging at the hip, while the other is full.
       const left=model.userData.left??=model.getObjectByName('Left wrist')
@@ -2045,7 +2052,7 @@ export class View {
     if(kind==='aid' && game.signalTime) action=game.signalTime
     if(kind==='assist') action=game.signalTime?game.signalTime*1.7:game.clock-game.offeredAt
     const zoom=Math.tan(this.viewCamera.fov*Math.PI/360)/Math.tan(this.camera.fov*Math.PI/360)
-    let grips
+    let grips,frame
     if(kind==='cover'){
       action=game.clock-game.coveredAt
       const friend=this.actors.get(game.tags.lee)?.obj
@@ -2061,17 +2068,18 @@ export class View {
     }
     if(kind==='statement') action=game.clock-game.statementAt
     if(kind==='spade'){
-      // Both fists on the handles that are really there.
+      // Both fists on the handles, which are drawn with them, where the gun
+      // stands in the hands' own field of view.
       const mesh=this.ordnance.guns.get(game.manning)
       this.camera.updateMatrixWorld()
-      if(mesh) grips=mesh.userData.grips.map((at,i)=>{
-        const point=(this.grips??=[new T.Vector3(),new T.Vector3()])[i]
-        this.camera.worldToLocal(mesh.userData.head.localToWorld(point.copy(at)))
-        point.x*=zoom
-        point.y*=zoom
-        return point
-      })
+      if(mesh){
+        const {head,grips:at}=mesh.userData
+        head.updateWorldMatrix(true,false)
+        frame=(this.frame??=new T.Matrix4()).makeScale(zoom,zoom,1).multiply(this.camera.matrixWorldInverse).multiply(head.matrixWorld)
+        grips=at.map((spot,i)=>(this.grips??=[new T.Vector3(),new T.Vector3()])[i].copy(spot).applyMatrix4(frame))
+      }
     }
+    if(kind==='wrest') grips=wrestled(this,game,zoom)
     const pass=game.signalTime
     let dressing
     if(kind==='aid' && game.treating){
@@ -2092,17 +2100,17 @@ export class View {
     }
     // Reproject the knot into the hands' separate field of view.
     let knot
-    if(kind==='fence'){
-      const at=game.ops?.active && game.action?.at || fencePost
-      knot=new T.Vector3(at.x+.08,.8,-at.d).project(this.camera)
+    const work=game.ops?.active && game.action?.at,cord=kind==='fence' || kind==='wind'
+    if(cord || ['wipe','through'].includes(kind) && work){
+      const at=kind==='wipe'?wiped(work,p,t):kind==='through'?work:{...(work || fencePost),y:.8}
+      knot=new T.Vector3(at.x+(cord?.08:0),at.y,-at.d).project(this.camera)
       knot.z=0
       knot.unproject(this.viewCamera)
-      knot.multiplyScalar(-.54/knot.z)
-      knot.x=clamp(knot.x,-.5,.5)
-      knot.y=clamp(knot.y,-.48,.38)
+      knot.multiplyScalar(-({fence:.54,wind:.54,wipe:.66}[kind]??.6)/knot.z)
+      if(kind!=='through') knot.x=clamp(knot.x,-.5,.5),knot.y=clamp(knot.y,-.48,.38)
     }
     model.userData.pose({
-      knot,received:this.warmBattle && kind==='papers'?0:null,
+      knot,pitch:p.pitch,yaw:p.yaw,received:this.warmBattle && kind==='papers'?0:null,
       time:t,action,grips,pass,dressing,companion:this.companion,
       zoom,clasp:this.clasp,knock:game.knockMotion,lesson,kneelSide:game.farewellSide,
       unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),
@@ -2119,8 +2127,10 @@ export class View {
       shot:game.shots,brace:p.brace,still:this.options.still,
       pace:p.pace,lean:this.options.still?0:p.lean,slide:pose.slide,landing:pose.landing,
       arm:game.arm && {age:game.clock-game.arm.at,back:!!game.arm.back,let:game.arm.let==null?null:game.clock-game.arm.let},
-      threw:game.clock-(p.threwAt??-9),gun:game.manning
+      threw:game.clock-(p.threwAt??-9),gun:game.manning,frame,
+      held:game.ops?.held??0,loose:kind==='bound'?Number(game.ops.facts.knot===2):0,press:Number(!!game.ops?.active && game.ops.holding==='shut')
     })
+    if(model.userData.knuckles) this.knuckles=model.userData.knuckles
     if(kind==='long'||kind==='short') buttStroke(model,game.blow,game.clock,kind,this.options.still)
     if(model.userData.flash){
       const flash=model.userData.flash
@@ -2339,7 +2349,7 @@ export class View {
     this.player=p
     this.props?.update(game,dt,t,this.camera)
     this.carryLight(game,dt)
-    this.sets?.update(game,p,dt)
+    this.sets?.update(game,p,dt,this)
     this.season?.update(game,p,dt,this.options.still)
     this.objects.sync(game.clock,this.warmBattle?null:p)
     if(game.ops && game.index<2) dress(game.ops)

@@ -2,6 +2,7 @@ import {bearing,distance,point} from './field.js'
 import {play} from './cues.js'
 import {letterSpot,onBoard,street} from './homecoming.js'
 import {eunji} from './lesson.js'
+import {festivities,guests} from './feast.js'
 
 // August 1945. He walks home along the street of the day before market day,
 // from the far end this time, with what his friends asked him to carry: a shop
@@ -89,10 +90,11 @@ const sits=new Set(['printer','mija','minmother','father'])
 const toSchool=[[.6,29.4],[8.8,29.2],[11.6,18.6],[19.6,18.2],[20.7,24.4]]
 function cast(ops){
   const add=(name,role,x,d,props)=>ops.cast(name,role,x,d,{fixed:true,watch:false,...props})
+  guests(add)
   add('girl','child',1.5,60.2,{seed:47,speed:4.1,still:{x:1.5,d:60.2,face:'player'}})
   add('okbun','woman',-3.95,48.6,{activity:'daughter',seed:52,still:{x:-3.95,d:48.6,face:'player'}})
   if(deed(ops,'printerFreed')) add('printer','man',.6,48.3,{elder:true,seed:93,still:{x:.6,d:48.3,yaw:north,seated:true}})
-  if(deed(ops,'dolSafe')) add('dol','man',street.lamps.x,street.lamps.d,{seed:44,still:{...street.lamps,yaw:-1.2}})
+  if(deed(ops,'dolSafe')) add('dol','man',street.lamps.x,street.lamps.d,{seed:44,yaw:.4,pose:'clap',glad:true,still:{...street.lamps,yaw:.4}})
   add('minmother','woman',-5.4,38.8,{elder:true,seed:205,still:{x:-5.4,d:38.8,yaw:Math.PI/2,seated:true}})
   add('mija','woman',street.shop.x,street.shop.d,{elder:true,seed:191,still:{...street.shop,face:'player'}})
   add('tmother','woman',street.bench.x,street.bench.d,{elder:true,seed:133,still:{...street.bench,yaw:-.7,seated:true}})
@@ -104,9 +106,9 @@ function cast(ops){
     add(name,'child',x,d,{seed:[89,21,32,131,60][i],still:{x,d,face:street.slate,seated:true}})
   }
   // Eun-ji's three students, who still have not been let out.
-  add('sundeok','woman',26.5,29.7,{seed:23,still:{x:26.5,d:29.7,face:street.slate}})
+  add('sundeok','woman',26.5,29.7,{seed:12,still:{x:26.5,d:29.7,face:street.slate}})
   add('makdong','man',25.4,30,{seed:31,still:{x:25.4,d:30,face:street.slate}})
-  add('doli','man',24.2,29.9,{seed:12,still:{x:24.2,d:29.9,face:street.slate}})
+  add('doli','man',24.2,29.9,{seed:23,still:{x:24.2,d:29.9,face:street.slate}})
 }
 // Everybody he has spoken to walks over to the school, in their own time.
 function follow(ops,...names){
@@ -222,6 +224,7 @@ const beats={
     resume(ops){ops.field.print?.(printed(ops),[printed(ops).length-1,0],!ops.facts.corner)},
     update(ops,dt){
       const {p,facts,game}=ops,dol=ops.who('dol')
+      if(dol?.pose==='clap') Object.assign(dol,{pose:null,still:{...street.lamps,face:'player'}})
       if(dol && distance(p,dol)<5.6 && idle(ops)) ops.once('lamps',[D('저 샘골 찬이예요. 등불 세던 애요.','I’m Chan, from Spring Hollow. I’m the boy who counted the lanterns.'),
         J('…오늘은 몇 개냐?','…How many today?'),D('스물둘이요. 이젠 소리 내도 되잖아요.','Twenty-two. And I can say it out loud now.')])
       const range=distance(p,street.board)
@@ -703,6 +706,7 @@ export const epilogue={
     }
     const girl=ops.who('girl')
     if(!girl.path) girl.still=distance(girl,point(...girlSeat))<1.5?{x:girlSeat[0],d:girlSeat[1],face:street.slate,seated:!facts.written}:{x:girl.x,d:girl.d,face:'player'}
+    festivities(ops,dt)
     field.flutter?.(clock)
     field.homework?.(deed(ops,'lesson'))
     field.fly?.(deed(ops,'kite')?ops.who('doli'):null,clock)

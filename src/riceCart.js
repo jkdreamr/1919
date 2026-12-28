@@ -80,6 +80,8 @@ function bales(ops,dt){
   const {facts,cart,clock,field}=ops
   ops.spare=()=>{
     // Badly hurt, he keeps closer to the sacks than he thinks, and they pay for it.
+    // One bullet at a time. The rest of a volley goes into the sacks.
+    if(ops.riding && ops.game.sinceHit<level(ops,3.6,2.8,2)) return spill(ops),true
     if(!ops.riding || !(ops.p.crouch>.55 || Math.random()<(ops.p.hp<45?level(ops,.75,.55,.22):.22))) return false
     spill(ops)
     return true

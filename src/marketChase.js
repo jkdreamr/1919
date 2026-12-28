@@ -415,7 +415,7 @@ export const chase={
         ops.talk([P('가! 옥분이한테… 활자 챙기라고 해!','Go! Tell Ok-bun… tell her to save the type!')],true) // voice: shout
       }
       if(!facts.out) return false
-      if(facts.out===1) ops.aim(point(12.4,17),'','Run','')
+      if(facts.out===1) ops.aim(point(12.4,17),'','Run into the alley','')
       return ops.elapsed('pushed',dt)>(facts.out===2?1:7) || facts.out===1 && (p.x>10.6 || !speaking(ops,'Printer'))
     },
     leave(ops){
@@ -501,9 +501,9 @@ export const chase={
       }
       pullDown(ops)
       shopkeeper(ops)
-      if(p.x<18) ops.aim(point(21.4,18),'','Run','')
-      else if(p.d>-25) ops.aim(distance(ops.who('friend'),p)>3?ops.who('friend'):point(22.4,Math.max(-29,p.d-9)),'Min-jae','Run',p.d>14 && !game.vault?'Space to go over a bench':'')
-      else ops.aim(point(30.5,-30),'Ox market','Run')
+      if(p.x<18) ops.aim(point(21.4,18),'','Run through the lanes','')
+      else if(p.d>-25) ops.aim(distance(ops.who('friend'),p)>3?ops.who('friend'):point(22.4,Math.max(-29,p.d-9)),'Min-jae','Run after Min-jae',p.d>14 && !game.vault?'Space to go over a bench':'')
+      else ops.aim(point(30.5,-30),'Ox market','Run to the ox market')
       return p.x>28.4 && p.d<-20
     },
     leave(ops){
@@ -582,7 +582,7 @@ export const chase={
           lead(ops,[[36,-4],[36,-1.4],[35.2,1.4],[35,2.4]],{lead:3})
         }
       }
-      ops.aim(p.d<-24?point(Math.max(33.4,Math.min(38,p.x)),-22):house.front,'',p.d<-24?'Get over the rails':ox.knock<3 && p.d>-8?'Stay out of its way':'Get to the house',
+      ops.aim(p.d<-24?point(Math.max(33.4,Math.min(38,p.x)),-22):house.front,'',p.d<-24?'Get over the rails':ox.knock<3 && p.d>-8?'Keep out of the ox’s way':'Get to the house',
         cavalry.about.some(r=>r.phase==='charge')?'Out of its way!':'')
       return p.d>house.front.d+.5 && Math.abs(p.x-house.x)<4.2
     },
@@ -643,8 +643,8 @@ export const chase={
           ops.once('low',[K('… 앉아. 저 앞에 있어.','…Get down. They’re in front of us.')]) // voice: whisper
         }
       }
-      ops.aim(inside?house.back:point(42.2,20.4),inside?'Back door':'Way out',inside?'Out through the back':'Get across the yard',
-        inside || hunt.chased || hunt.held || p.crouch>.4?'':'C to stay low behind the jars')
+      ops.aim(inside?house.back:point(42.2,20.4),inside?'Back door':'Way out',inside?'Get out through the back door':'Get across the yard',
+        p.d<jars[0][1]-1.4 || hunt.chased || hunt.held || p.crouch>.4?'':'C to stay low behind the jars')
       return p.d>20.7 && p.x>40.6
     },
     leave(ops){
@@ -718,7 +718,7 @@ export const chase={
       }
       hunt.glance=wall.sure>.06?wall.sure:0
       const off=wall.gone===2 && r.d<p.d-3.5 || wall.gone===3 || hunt.chased
-      ops.aim(off?point(39.6,41):hidden?null:point(41.4,24.6),off?'':'Wall',off?'North, along the wall':'Hide behind the wall',off || !hidden?'':p.crouch<.5?'C to get down':wall.sure>.06?'Closer to the wall':'')
+      ops.aim(off?point(39.6,41):hidden?null:point(41.4,24.6),off?'':'Wall',off?'Follow the wall north':'Hide behind the wall',off || !hidden?'':p.crouch<.5?'C to get down':wall.sure>.06?'Closer to the wall':'')
       return p.d>39.4 || p.x<39 && p.d>37
     },
     leave(ops){
@@ -794,7 +794,7 @@ export const chase={
       }
       siege(ops,dt,9,[32,66])
       const round=blue.cut && p.d<60 && (p.x>24.4?point(23.2,43.2):point(22.6,60.6))
-      ops.aim(round || (p.d<lastGate.d?lastGate:point(32,70)),round || p.d>lastGate.d?'':'Gate','Run')
+      ops.aim(round || (p.d<lastGate.d?lastGate:point(32,70)),round || p.d>lastGate.d?'':'Gate',round?'Run round the other way':p.d<lastGate.d?'Run for the gate':'Run for the road')
       return p.d>68
     },
     leave(ops){

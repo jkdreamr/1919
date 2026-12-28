@@ -66,8 +66,9 @@ try{
 let game,mode='home',time=0,elapsed=0,pausedFrom,hit=0
 let nextPage=null,press=false,aim=false
 let advancing
-// Once somebody has turned a few lines himself, the reminder goes away.
-let turned=read('turned')||0
+// Once somebody has turned a few lines himself, or has read it over a handful of
+// conversations and lets people finish, the reminder goes away.
+let turned=read('turned')||0,reminded=read('reminded')||0
 // The same goes for the map. The name of a place shows as he walks into it.
 let mapped=read('mapped')||0,place,placeAt=0
 let slowed=read('slowed')||0,slowing=false
@@ -366,7 +367,7 @@ function incoming(source,hit){
     arcs.splice(arcs.indexOf(same),1)
   }
   if(arcs.length>=3) arcs.shift()
-  arcs.push({angle,hit,until:game.clock+(hit?.95:.47)})
+  arcs.push({angle,hit,until:game.clock+(hit?1.8:.6)})
 }
 function showIncoming(){
   const ring=$('bearing')
@@ -831,6 +832,8 @@ function showBearers(){
   const patrol=game.rearPatrol
   // Friends who are bleeding can be found through a wall. They are calling out.
   const hurt=game.ops&&!game.kind||game.marching?[]:game.people.filter(a=>a.downed && a.side>0 && a.hp && !a.hidden && distance(a,game.p)<34).sort((a,b)=>distance(a,game.p)-distance(b,game.p))
+  // In the mountains half the company may be down at once. One name at a time.
+  if(game.mountain) hurt.splice(1)
   const looked=hurt.length||game.marching||game.p.aim>.2?null:facedFriend()
   const targets=game.marching?game.bearers:[...game.runner && game.front!==raid?[game.runner]:patrol||[game.ordered].filter(Boolean),...hurt,...looked?[looked]:[]]
   guides.hidden=!targets?.length
@@ -1169,16 +1172,18 @@ function hud(dt){
     else if(game.clock-game.unfoldAt>=.8) action='E  ·  Rejoin the fight'
   }
   // In a fight nothing else that E could do is as near as the gun.
-  // How to get away from the gun: at first, when he tries to, and when it has
-  // nothing left to fire.
+  // How to get away from the gun: when he tries to, and when it has nothing
+  // left to fire. Until then nothing is written over the men in front of it.
   const {manning}=game
-  if(manning) action=game.clock-game.manAt<4 || manning.empty || !manning.rounds && !manning.strips ||
+  if(manning) action=manning.empty || !manning.rounds && !manning.strips ||
     ['KeyW','KeyA','KeyS','KeyD'].some(key=>keys.has(key)) || Math.hypot(pad.move.x,pad.move.y)>.3?'E  ·  Leave the gun':''
   else if(game.gunNear && !(game.ops && game.action)) action='E  ·  Take the machine gun'
   const contact=game.company?.offer
   if(!action && contact) action=(contact.hold?'Hold E':'E')+'  ·  '+contact.label
-  $('advance').hidden=turned>3 || game.withheld || !!game.front || game.fighting || !!game.lesson || !!game.choosing ||
+  const unseen=$('advance').hidden
+  $('advance').hidden=turned>3 || unseen && reminded>5 || game.withheld || !!game.front || game.fighting || !!game.lesson || !!game.choosing ||
     !(game.queue.length || game.complete && game.wait>0)
+  if(unseen && !$('advance').hidden) store('reminded',++reminded)
   if(game.closeToBonus && game.bonus.aid) action='Hold E  ·  Help the wounded fighter'
   if(game.closeToBonus && game.bonus.bell) action='Hold E  ·  Ring the warning bell'
   if(game.front && game.near && game.front!==raid) action=game.front===breakthrough?'':'Hold E  ·  '+game.front.action
@@ -1203,7 +1208,7 @@ function hud(dt){
   if(game.choosing) action='Send the courier\n[1]  Find Father        [2]  Tell Min-jae’s mother'
   $('action').classList.toggle('choice',!!game.choosing)
   // Out of the sights, and off the face of the man in front of him.
-  $('action').classList.toggle('low',!!manning || action.startsWith('F  ·  Strike'))
+  $('action').classList.toggle('low',!!manning || !!game.ops?.struggle || action.startsWith('F  ·  Strike'))
   const actionNode=$('action')
   if(actionNode.dataset.prompt!==action || actionNode.hands!==pad.active){
     actionNode.dataset.prompt=action
@@ -1219,7 +1224,7 @@ function hud(dt){
   $('progress').hidden=!progress
   if(progress) $('progress').style.transform='translateX(-50%) scaleX('+progress+')'
   const armed=['long','short'].includes(game.kind)
-  $('reticle').hidden=!armed||!!progress||!!game.arm
+  $('reticle').hidden=!armed||game.lowered>.6||!!progress||!!game.arm
   $('timing').hidden=!game.arcade||!armed||!game.reload||game.handsBusy||!!action
   if(game.reload){
     $('timing').style.setProperty('--cursor',game.reload*100+'%')
@@ -1244,7 +1249,8 @@ function hud(dt){
   const gun=game.manning
   hudText('ammo',gun?gun.feeding?'Feeding':gun.overheated?'Too hot':gun.rounds+(Number.isFinite(gun.strips)?' / '+gun.strips*30:''):
     armed?(game.reload?'Reloading':game.ammo[game.kind]+' / '+remaining):'')
-  const held=armed && !gun?p.grenades:0
+  $('ammo').classList.toggle('down',game.lowered>.6 && !gun)
+  const held=armed && !gun && !(game.lowered>.6)?p.grenades:0
   if($('grenades').childElementCount!==held) $('grenades').replaceChildren(...Array.from({length:held},()=>document.createElement('i')))
   const backup=game.kind==='long'?'short':'long'
   const canDraw=armed && !gun && !p.grenades && game.index>=4 && game.fighting && !game.handsBusy && !game.swap &&

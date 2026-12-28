@@ -92,6 +92,29 @@ function patient(game,a){
   return {x:found.x-along*s,d:found.d-along*c,y:along<.6?.15:.21}
 }
 
+// Fingers in somebody else's sleeve: [who, 'palm' or 'shoulder', which side].
+function fistful(view,grip){
+  if(!grip) return null
+  const [who,part,side]=grip,body=view.actors.get(who)?.obj
+  if(!body?.visible || !body.userData[part]) return null
+  return part==='palm'?body.userData.palm(side,-.16,new T.Vector3()):body.userData[part](side,new T.Vector3())
+}
+// The player's own two fists in the man he is wrestling, seen from his eye.
+const sleeve=[new T.Vector3(),new T.Vector3()]
+export function wrestled(view,game,zoom){
+  const body=view.actors.get(game.ops?.struggle?.him)?.obj
+  if(!body?.userData.shoulder) return null
+  view.camera.updateMatrixWorld()
+  body.userData.palm(-1,.02,sleeve[0])
+  body.userData.shoulder(-1,sleeve[1])
+  for(const at of sleeve){
+    view.camera.worldToLocal(at)
+    at.x*=zoom
+    at.y*=zoom
+  }
+  return sleeve
+}
+
 // Everything the rig needs to know about the others.
 export function direction(view,game,state,a,dt){
   const act=state.act
@@ -114,8 +137,14 @@ export function direction(view,game,state,a,dt){
     }else if(act.name==='tend' || act.name==='grieve'){
       const spot=patient(game,a)
       if(spot) act.at=new T.Vector3(spot.x,view.field.ground(spot)+spot.y,-spot.d)
+    }else if(a.clutch){
+      act.at=fistful(view,a.clutch.right??a.clutch.left)
+      act.also=fistful(view,a.clutch.right && a.clutch.left)
     }
+    if(a.butt) Object.assign(act,a.butt)
+    act.slack=a.slack
     if(a.gun) Object.assign(act,{shake:a.gun.recoil,feeding:a.gun.feeding})
+    if(a.turned!=null) act.turned=a.turned
     if(a.burden!=null) act.burden=a.burden
     if(a.lob) act.age=game.clock-a.lob.at
     else if(a.beatAt!=null) act.age=game.clock-a.beatAt

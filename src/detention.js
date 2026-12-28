@@ -144,18 +144,27 @@ const night={
     ops.send(ops.who('guard'),[[0,33.4]],1.7)
   },
   resume(ops){shut(ops,'cellW0','barred')},
+  leave(ops){
+    ops.unprop('nail')
+    ops.game.held=null
+  },
   update(ops,dt){
-    const {facts,game}=ops,loud=tapping(ops,dt)
+    const {facts,game,p}=ops,loud=tapping(ops,dt)
     round(ops,dt)
     const left=turns-facts.turned,danger=facts.coming===1 && facts.knocked
     if(left>0){
-      if(ops.offer('pry',nailed,'Twist the nail loose',{time:1.9,height:1.2,reach:1.8})){
+      if(ops.offer('pry',nailed,'Twist the nail loose',{time:1.9,height:1.2,reach:1.8,hands:'pry'})){
         facts.turned++
         ops.spent=false
         game.emit(facts.turned===turns?'switch':'scrape',nailed)
         ops.save()
       }else if(ops.active && ops.holding==='pry' && Math.floor(ops.held/.5)!==Math.floor((ops.held-dt)/.5)) game.emit('creak',nailed)
     }
+    // It stands a little further out of the wall every time, until it is his.
+    const out=ops.active && ops.holding==='pry'
+    if(left>0) ops.prop('nail','spike',nailed.x,-2.92+.09*facts.turned/turns,{y:1.24,roll:.7*facts.turned,hidden:out})
+    else ops.unprop('nail')
+    game.held=left>0 || p.crouch>.5?null:{kind:'nail'}
     // He is told about the others while he works, or while he lies there.
     // Nobody whispers or knocks while he is at the bars.
     const told=!danger && play(ops,'night',dt,[
@@ -681,16 +690,16 @@ function rest(ops,dt){
 }
 
 // --- The register ---------------------------------------------------------
-// It comes down the block, one cell at a time. Read aloud in Japanese,
-// nobody's name is quite his own, and some of them belong to the dead.
+// It comes down the block, one cell at a time, and stops in front of him.
+// Read aloud in Japanese, nobody's name is quite his own, and some of them
+// belong to the dead. The one before his is the man who marked the wall.
+const facing={x:-1.35,d:.3}
 const roll=[
-  [15.4,[C('ボク・ビンザイ。','Boku Binzai.'),M('…하이.','…Here.')]],
+  [15.2,[C('ボク・ビンザイ。','Boku Binzai.'),M('…하이.','…Here.')]],
   [9.6,[C('リ・ダイショク。','Ri Daishoku.')],1.7],
   [9.6,[G('あの兄弟は死にました。','Those two brothers are dead, sir.')],1],
-  [5,[C('リン・セイカン。','Rin Seikan.'),T('하이.','Here.')]],
-  // The man who made the marks on the wall.
-  [.7,[C('カン・シュンサク。','Kan Shunsaku.')],2.6],
-  [.7,[G('先月、死にました。','He died last month, sir.')],.6]
+  [facing.d,[C('カン・シュンサク。','Kan Shunsaku.')],2.6],
+  [facing.d,[G('先月、死にました。','He died last month, sir.')],.6]
 ]
 const register={
   place:'That night',
@@ -698,9 +707,9 @@ const register={
   from:[-3.2,.3,1.1,0],
   skip(ops){shut(ops,'cellW0','open')},
   enter(ops){
-    post(ops,.75,33.6,Math.PI,{lantern:true})
+    post(ops,.8,17.8,Math.PI,{lantern:true})
     if(ops.who('corporal')) Object.assign(ops.who('corporal'),{x:-3,d:43.4,seated:false,staged:true,hidden:true,holding:null})
-    ops.cast('clerk','official',-.25,33,{side:0,yaw:Math.PI,fixed:true,register:true})
+    ops.cast('clerk','official',-.3,17.2,{side:0,yaw:Math.PI,fixed:true,register:true})
     Object.assign(ops.facts,{stop:0,wrong:0})
   },
   resume(ops){
@@ -709,23 +718,23 @@ const register={
   update(ops,dt){
     const {facts,game}=ops,clerk=ops.who('clerk'),guard=ops.who('guard')
     const stop=roll[facts.stop],loud=tapping(ops,dt)
-    // The answer is there to be given the whole time. Knowing when is the point.
-    const reply=!facts.answeredRoll && ops.offer('here',bars,'Say you are here',{reach:2.4,front:-.2})
-    if(!facts.answeredRoll) ops.aim(null,'','Answer when you hear “Kan Shunzui”',stop?'':'The clerk is looking at you')
-    if(reply && !facts.called && facts.stop>0 && facts.wrong<3){
+    // He can answer from when they stand in front of him. Knowing when is the point.
+    const reply=!facts.answeredRoll && distance(clerk,facing)<.7 && ops.offer('here',bars,'Say you are here',{reach:2.4,front:-.2})
+    if(!facts.answeredRoll) ops.aim(null,'','Answer when you hear “Kan Shunzui”','')
+    if(reply && stop){
       facts.wrong++
+      facts.stop=roll.length
       game.queue.splice(1)
-      // From the far end of the block he only gets shouted at.
-      const close=guard.d<4
-      if(close) blow(ops,24)
-      ops.talk([J('하이!','Here!'),close?G('貴様じゃない。そいつは死んだ！','Not you! That one is dead!'):G('貴様じゃない！','Not you!')])
+      blow(ops,24)
+      ops.talk([J('하이!','Here!'),G('貴様じゃない。そいつは死んだ！','Not you! That one is dead!')])
+      return false
     }
     if(stop){
       const [d,lines,pause=.1]=stop
       if(Math.abs(clerk.d-d)>.5){
         if(!clerk.path?.length && !game.queue.length){
-          ops.send(clerk,[[-.3,d]],2.5)
-          ops.send(guard,[[.8,d+.7]],2.5)
+          ops.send(clerk,d===facing.d?[[-.3,3],[facing.x,d]]:[[-.3,d]],2.5)
+          ops.send(guard,[[.8,d+.8]],2.5)
         }
         return false
       }
@@ -736,12 +745,8 @@ const register={
     }
     if(!facts.answeredRoll){
       turnTo(clerk,-Math.PI/2,dt)
-      if(!facts.called){
-        if(!play(ops,'mine',dt,[[C('カン・シュンズイ。','Kan Shunzui.')]])) return false
-        facts.called=1
-        return false
-      }
-      const waited=ops.elapsed('called',dt)
+      if(play(ops,'mine',dt,[[C('カン・シュンズイ。','Kan Shunzui.')]])) facts.called=1
+      const waited=facts.called?ops.elapsed('called',dt):0
       if(reply || waited>5){
         facts.answeredRoll=reply?'self':'other'
         game.queue.splice(1)
@@ -868,7 +873,29 @@ const bowls={
   }
 }
 
-// The fire. From here on the block belongs to escape.js.
+// It has got into the loft over the block. The ceiling comes down at the far
+// end, past Min-jae's cell, and it spreads from there for as long as anybody
+// takes. facts.blaze is how far it is, from nothing to 1.
+const fallenLoft=point(0,-1.7)
+export function blaze(ops,dt){
+  const {facts,game}=ops
+  if(!game.past('bowls')) return
+  if(facts.blaze===undefined) game.emit('collapse',fallenLoft)
+  ops.set('rubble','whole')
+  facts.blaze=Math.min(1,(facts.blaze??.08)+dt/170)
+  ;(facts.burns??={}).block=1
+  const fallen=facts.fallen=Math.min(1,(facts.fallen??0)+dt*1.6)
+  ops.prop('rafter','timber',.25,-1.55,{y:3.02-1.5*fallen**2,roll:.62*fallen**2,yaw:-.12})
+  ops.prop('rafter2','timber',-.5,-2.3,{y:3.02-1.86*fallen**3,roll:-.5*fallen**3,yaw:.1})
+  // Nobody can see him from the guardroom. He can be heard there, further and
+  // further apart, and then not any more.
+  if(facts.silent) return
+  const last=!!facts.packet && ops.p.d>37.5
+  if(!last && ops.elapsed('cough',dt)<3.4+8*facts.blaze) return
+  facts.time.cough=0
+  game.emit(last?'coughLast':'cough',ops.who('cell3'))
+  if(last || facts.blaze===1) facts.silent=1
+}
 const alarm={
   resume(ops){shut(ops,'cellW0','open')},
   update(ops){

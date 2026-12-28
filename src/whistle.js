@@ -118,7 +118,7 @@ const posts={snow0:[-68.1,-34.1,.9,{fixed:true}],snow1:[-64.7,-32.5,-1.7],
 // They push the old man along in front of them, from somewhere he can't see.
 function hunters(ops){
   const file=Object.entries(posts),from=arrive(ops.game,[stood,...file.map(([,[x,d]])=>point(x,d))],{min:30})
-  if(!ops.who('elder')) ops.cast('elder','man',from[0].x,from[0].d,{side:0,hidden:false,seed:teacher(ops)?31:44,yaw:from[0].yaw,name:teacher(ops)?'Schoolmaster':'Old man'})
+  if(!ops.who('elder')) ops.cast('elder','man',from[0].x,from[0].d,{side:0,hidden:false,seed:teacher(ops)?31:44,elder:!teacher(ops),yaw:from[0].yaw,name:teacher(ops)?'Schoolmaster':'Old man'})
   ops.who('elder').afraid=true
   for(const [i,[key,[,,yaw,more]]] of file.entries()) if(!ops.who(key)){
     const {x,d}=from[i+1]

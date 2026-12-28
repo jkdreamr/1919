@@ -17,7 +17,7 @@ export async function open({url='http://localhost:5173/',width=960,height=540,fp
   const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--mute-audio']})
   const page=await browser.newPage({viewport:{width,height}})
   const errors=[]
-  page.on('pageerror',error=>errors.push(error.message))
+  page.on('pageerror',error=>errors.push((error.stack||error.message).split('\n').slice(0,5).join('\n')))
   page.on('console',message=>{if(message.type()==='error') errors.push(message.text())})
   await page.addInitScript(({fps,settings,storage,seed})=>{
     // A fixed seed makes a failed run repeatable.

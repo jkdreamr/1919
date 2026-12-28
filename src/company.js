@@ -3,7 +3,6 @@ import {canSee} from './attention.js'
 import {sleeveCall,stepOf} from './story.js'
 
 const liftTime=.72
-const graspRange=2.2
 const chaseTime=8
 // Two marchers run past the printer and go down in the road beyond him.
 // Each leaves a different way of being useful once back on their feet.
@@ -90,10 +89,6 @@ export class Company {
   get offer(){
     const game=this.game,t=game.tags
     if(!this.ready || this.grip) return null
-    if(this.torn!==undefined){
-      return !this.slipped && this.torn<1.7 && this.within(t.friend,graspRange,-.1)?
-        {kind:'grasp',person:t.friend,hold:true,label:'Don’t let go'}:null
-    }
     if(!game.canInteract || game.near || game.action || game.ops?.busy) return null
     if(game.index===1){
       const person=this.fallen.find(a=>this.within(a,1.85))
@@ -121,7 +116,7 @@ export class Company {
     const game=this.game
     if(this.grip){
       if(game.near) return false
-      if(this.grip.kind!=='grasp') this.release()
+      this.release()
       return true
     }
     const offer=this.offer
@@ -133,7 +128,6 @@ export class Company {
   take({kind,person}){
     this.grip={kind,person,since:this.game.clock,side:kind==='hand'?1:-1}
     person.waitNear=person.waypoint=null
-    if(kind==='grasp') this.meet()
   }
   meet(){
     const {person,side}=this.grip
@@ -169,7 +163,6 @@ export class Company {
     const {game,grip}=this
     if(!grip || game.locked) return input
     const {p}=game
-    if(grip.kind==='grasp') return {...input,forward:0,right:0,run:false,jump:false}
     if(grip.kind!=='sleeve' || input.forward || input.right) return input
     const gap=distance(p,grip.person)
     if(gap<.98) return input
@@ -184,7 +177,6 @@ export class Company {
     }
     if(this.grip) this.updateGrip(dt,input)
     this.updateLift(dt,input)
-    if(this.torn!==undefined) this.updateArrest(dt,input)
     for(const a of this.fallen) if(a.down<.92 && this.lift?.person!==a) a.down=Math.min(.92,a.down+(a.dest?0:dt*2.1))
     this.updateFallers()
     this.updateRising(dt)
@@ -198,7 +190,6 @@ export class Company {
   updateGrip(dt,input){
     const {game,grip}=this,{p}=game
     const {kind,person}=grip
-    if(kind==='grasp') return
     if(!this.ready || p.hp<=0 || kind==='hand' && !(game.at('letter') && !game.ops.facts.letter) ||
         input.interact && game.holdDuration && game.near) return this.release()
     const gap=distance(p,person)
@@ -330,70 +321,6 @@ export class Company {
     if(person.down) return
     this.rising=null
     this.shelterRescued(rising.i,false)
-  }
-  // Min-jae calls out and an officer pulls him away. Holding on slows them
-  // for a moment. It cannot change what happens.
-  arrest(restore){
-    if(restore) return
-    this.release()
-    this.torn=0
-    this.held=0
-    this.game.wait=3.4
-    // The officers were searching the road he just crossed. If they are
-    // too far back to reach him in time, bring one in behind his shoulder.
-    const {p,field,tags:{friend,guard3}}=this.game
-    const behind=spot=>Math.cos(bearing(p,spot)-p.yaw)<-.2
-    if(distance(guard3,friend)>5 && (behind(guard3) || !canSee(this.game,p,guard3))){
-      const sin=Math.sin(p.yaw),cos=Math.cos(p.yaw)
-      for(const side of [-1.15,1.15]){
-        const spot=point(p.x+side*cos-1.9*sin,p.d-side*sin-1.9*cos)
-        if(!field.open(spot.x,spot.d,.35) || !behind(spot)) continue
-        Object.assign(guard3,spot,{waypoint:null})
-        break
-      }
-    }
-  }
-  updateArrest(dt,input){
-    const {game}=this,{friend,guard3}=game.tags
-    this.torn+=dt
-    const seized=distance(guard3,friend)<1.15
-    if(seized && this.seizedAt===undefined){
-      this.seizedAt=this.torn
-      this.guardSide=guard3.x<friend.x?-1:1
-      game.emit('grasp',friend)
-    }
-    // Do not let a blocked guard leave the friends standing idle.
-    const pulling=this.seizedAt!==undefined || this.torn>1.5
-    const holding=input.interact && this.held<1.7 && this.torn<3.2 &&
-      (this.grip?.kind==='grasp' || this.offer?.kind==='grasp')
-    if(holding && !this.grip) this.take({kind:'grasp',person:friend})
-    if(this.grip?.kind==='grasp'){
-      this.held+=dt
-      if(!holding || distance(game.p,friend)>graspRange){
-        this.release()
-        this.slipped=true
-        if(this.held>.3) game.p.landing=.8
-        game.emit('grasp',friend)
-      }
-    }
-    const gripping=this.grip?.kind==='grasp'
-    // Back away facing Jun-seo through the whole arrest. Turning to face
-    // the exit swaps the seized sleeve to the far side of the body.
-    friend.yaw=bearing(friend,game.p)
-    if(!pulling){
-      guard3.dest=point(friend.x-.1,friend.d+.72)
-      guard3.speed=5.2
-      friend.dest=null
-      return
-    }
-    const away=game.field.nearest(friend.x-.4,friend.d+3)
-    friend.routineCenter=friend.dest=away
-    friend.speed=gripping?.4:1.7
-    // Stay alongside the sleeve first seized, instead of circling to the
-    // other side of him and stretching the officer's arm across his back.
-    guard3.dest=point(friend.x+.63*(this.guardSide??-1),friend.d+.12)
-    guard3.speed=gripping?1.5:2.6
-    guard3.yaw=bearing(guard3,friend)
   }
   get caller(){
     const {index,objective,panic,tags:t}=this.game

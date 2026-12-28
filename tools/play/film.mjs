@@ -54,11 +54,11 @@ const {outputFiles:[{text}]}=await bundle({
 const save=option('save')?JSON.parse(readFileSync(option('save'),'utf8')):
   {index,stage:+option('stage',0),v:2,...!option('stage') && {fresh:true},raid:{manSu:'home',deokJae:'home',namIl:'fighting',orders:'delivered',losses:0},...index===5 && {mountain:true}}
 const s=await open({url:option('url','http://localhost:5173/'),width,height,seed:+option('seed',1),
-  storage:isNaN(index)?{}:{save,checkpoint:save},settings:{quality:Math.min(2,quality),ultra:quality===3,scale:1,difficulty:'resistance'}})
+  storage:isNaN(index) && !option('save')?{}:{save,checkpoint:save},settings:{quality:Math.min(2,quality),ultra:quality===3,scale:1,difficulty:'resistance'}})
 const shots=[],broken=new Set()
 let frames=0
 try{
-  for(const button of {raid:['fronts','raid','launchRaid'],road:['new']}[index]??(/^f\d$/.test(index)?['fronts','deploy'+index[1]]:['continue'])) await s.click(button)
+  for(const button of option('save') && isNaN(index)?['continue']:{raid:['fronts','raid','launchRaid'],road:['new']}[index]??(/^f\d$/.test(index)?['fronts','deploy'+index[1]]:['continue'])) await s.click(button)
   await s.ready()
   // The crowd along the march moves as it is drawn, so walk it on in the dark, and
   // let smoke and dust grow old.

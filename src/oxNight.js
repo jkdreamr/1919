@@ -698,6 +698,10 @@ const lead={
       facts.time.stuck=0
       ops.talk([W('…誰だ、ここに牛をつないだのは！','…Who tied an ox outside my door?'),...ops.wantsHay?[D('지금이야. 뒤로 돌아가!','Now. Go round the back!')]:[]])
     }
+    // From his table to the flap, and back to it when she has gone.
+    const captain=ops.who('captain'),inside=facts.stuck===1?point(11.35,102.62):point(13.9,103.2)
+    captain.x+=(inside.x-captain.x)*Math.min(1,dt*2)
+    captain.d+=(inside.d-captain.d)*Math.min(1,dt*2)
     if(facts.stuck===1){
       const left=22-ops.elapsed('stuck',dt)
       state.ate=Math.min(state.ate??0,7)

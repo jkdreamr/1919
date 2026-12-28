@@ -1267,7 +1267,6 @@ export class Art {
     const floor=new T.Mesh(floorShape,index===2?sharedFloorLight(prisonFloor(textures,quality),this.painted={value:quality?0:1}):earth)
     floor.rotation.x=-Math.PI/2
     floor.position.set(0,-.015,index===2?-17:-35)
-    if(index===2) floor.userData.localTexture=true
     floor.receiveShadow=true
     scene.add(floor)
     this.floor=floor
@@ -1671,7 +1670,7 @@ export class Art {
       pan:roofEdge(false),stalk:roofEdge(true),tile:hipRoof(false),thatch:hipRoof(true)
     }
     const mat=new T.MeshLambertMaterial({map:this.tex.grain,flatShading:true})
-    const paper=new T.MeshLambertMaterial({map:this.tex.paper})
+    const paper=this.paper=new T.MeshLambertMaterial({map:this.tex.paper})
     if(this.quality>0){
       paper.bumpMap=this.tex.paper
       paper.bumpScale=-.009

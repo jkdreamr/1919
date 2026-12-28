@@ -32,7 +32,7 @@ export function listener({own='SSL',brothers='SLS',to='cell6',fed='cell4',wrong=
     }
     if(action?.id==='here'){
       // Somebody who isn't listening says it at the first thing he hears.
-      if(deaf && facts.stop===4 && !facts.wrong) plan.tap='KeyE'
+      if(deaf && facts.stop===3 && !facts.wrong) plan.tap='KeyE'
       if(!facts.called || deaf) return true
       calledAt??=bot.time
       if(bot.time-calledAt>1 && bot.time-calledAt<1.3) plan.tap='KeyE'
