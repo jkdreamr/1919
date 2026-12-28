@@ -116,7 +116,7 @@ function open(ops){
   ops.hunt=new Hunt(ops)
   ops.cavalry=new Riders(ops,['rider0','rider1'])
   if(tries.at!==game.step.event) Object.assign(tries,{at:game.step.event,n:0})
-  ops.hunt.mercy=Math.min(.75,.25*Math.max(0,tries.n++-1))
+  ops.hunt.mercy=Math.min(.9,.3*tries.n++)
   helpers(ops)
   // Whoever got him last time gave him one more chance, and then a fresh start.
   facts.grabs=ops.hunt.mercy?0:Math.min(facts.grabs??0,1)
