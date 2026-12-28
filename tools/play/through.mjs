@@ -56,9 +56,17 @@ for(const name of names){
       explode(game,{x:p.x+9,d:p.d+9})
     })
     await run.step(6)
-    await page.keyboard.press('Escape')
-    await run.step(2)
-    await enter('continue')
+    // Pause with the mouse held and restart in the same breath. The browser
+    // says only afterwards that the mouse is free. That must not pause again.
+    await page.mouse.click(240,135)
+    await page.waitForTimeout(300)
+    await page.evaluate(()=>{
+      document.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape',bubbles:true}))
+      document.querySelector('[data-do=continue]').click()
+    })
+    await page.waitForTimeout(300)
+    if(await page.evaluate(()=>window.__1919.mode)==='paused') throw Error('paused again by itself')
+    await enter()
     await run.step(6)
     await page.keyboard.press('Escape')
     await run.step(2)

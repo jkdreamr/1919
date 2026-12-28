@@ -102,7 +102,7 @@ function screen(name,content='',style='panel'){
   curtained=false
   leaving=0
   $('injury').style.opacity=0
-  if(!['loading','play'].includes(name)&&document.pointerLockElement) document.exitPointerLock()
+  if(!['loading','play'].includes(name)) freeMouse()
 }
 const btn=(label,action,extra='')=>'<button data-do="'+action+'" '+extra+'>'+label+'</button>'
 const back=(target='back')=>btn('Back',target,'class="back"')
@@ -192,6 +192,14 @@ const pad=new Gamepad({
   },
   aim(on){aim=on}
 })
+// The browser says that the mouse is free a moment after it was let go. By
+// then he may have pressed Restart, and that is no reason to pause again.
+let letGo=false
+function freeMouse(){
+  if(!document.pointerLockElement) return
+  letGo=true
+  document.exitPointerLock()
+}
 function capture(){
   if(document.pointerLockElement||!canvas.requestPointerLock) return
   const fallback=()=>{
@@ -1395,7 +1403,12 @@ document.addEventListener('keyup',e=>{
   if(e.code==='KeyF') advancing=null
 })
 document.addEventListener('pointerlockchange',()=>{
-  if(document.pointerLockElement!==canvas) pause()
+  if(document.pointerLockElement===canvas){
+    letGo=false
+    // It was asked for in play, but a page has opened since.
+    if(!['loading','play'].includes(mode)) freeMouse()
+  }else if(letGo) letGo=false
+  else pause()
 })
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.onmousedown=e=>{
