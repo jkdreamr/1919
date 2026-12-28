@@ -252,9 +252,9 @@ export function build(index, art, barricades=false) {
     if(burnt){
       quilt(2.98,.055,-1.27,1.42,.09,1.84,0,.03)
       quilt(3.04,.115,-1.33,1.2,.08,1.5,0,-.07)
-      for(let i=0;i<150;i++){
-        const a=i*2.4,r=Math.sqrt(i/150)
-        rock(2.98+.8*r*Math.sin(a),.12+.05*(1-r)-.08*(r>.8),-1.3+1.05*r*Math.cos(a),.05+.05*(i%4),.022,.05+.04*(i%3),i%3?0x7f7a74:0x2a2422,a)
+      for(let i=0;i<260;i++){
+        const a=i*2.4,r=Math.sqrt(i/260)
+        rock(2.98+.8*r*Math.sin(a),.115+.05*(1-r)-.08*(r>.8),-1.3+1.05*r*Math.cos(a),.025+.025*(i%4),.014,.02+.024*(i%3),[0x3a3532,0x5a5550,0x231e1c,0x2b2623][i%4],a)
       }
       timber(3.1,.2,-1.75,.11,.1,1.7,beam,1.2,.05)
       timber(2.8,.17,-.7,.09,.08,1.1,beam,-.6,.03)
@@ -332,8 +332,8 @@ export function build(index, art, barricades=false) {
       }
       timber(x,h+.84,d,w,.16,.22,beam,0,0,.22)
       // The village burned days ago. It only smokes, and least of all at home.
-      const cold=x===0 && d===0
-      fire(x+w*.31,d-l*.25,1.45,index===3 && {embers:true,smoke:.5,...cold && {size:.6,smoke:.3,y:.1}})
+      const cold=!x && d<5
+      fire(x+w*.31,d-l*.25,1.45,index===3 && {embers:true,smoke:.5,...cold && {size:.6,smoke:.3,y:.1,cold:true,dim:true}})
       return
     }
     const rise=Math.min(1.61,l*.124+.55)

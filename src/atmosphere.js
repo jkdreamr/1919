@@ -203,6 +203,7 @@ function burning(scene,options,fires,noise){
         // The youngest smoke is lit red from below, and there is no fire under this.
         shapes.setXYZW(count++,width,width*1.21,alpha,-1-(embers?.3+.7*age:age))
       }
+      if(f.cold) continue
       origins.setXYZW(count,x,y+.49*size,-d,seed)
       shapes.setXYZW(count++,size*3.45,size*3.1,.31*power*haze,0)
       if(embers) continue
