@@ -808,13 +808,13 @@ export const acts={
   }},
   // Two grenades on the flat of his hand, held out to whoever is to have them.
   offer:{sling:1,play(s,t,{held,low=0}){
-    const y=1-.32*low+.012*sin(t*1.9)
+    const y=1-.52*low+.012*sin(t*1.9)
     s.bow=.13+.1*low
     s.kneel=low
     s.nod=.05
     s.twist=.16
     s.right=[-.13,y,.48]
-    s.left=[.16,.98-.36*low,.2]
+    s.left=[.16-.04*low,.98-.62*low,.2+.08*low]
     s.grip=[.08,.45]
     s.palms=-1.1
     if(held) s.props=[-1,1].map(i=>({kind:'grenade',at:[-.112+.03*i,y+.045,.53+.012*i],turn:.5+.3*i}))
