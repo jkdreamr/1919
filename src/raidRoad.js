@@ -195,9 +195,12 @@ export class Road{
     for(const a of men) if(a.guardPoint || a.leg!=null || a.held) Object.assign(a,{held:false,guardPoint:null,leg:null,rally:camp})
     if(men.length<4 || this.t>32) this.ease()
   }
+  // Two who were watching the other end of the camp come up as well.
   ease(){
+    const {game}=this
     this.go('breath')
-    this.game.breakPicket()
+    game.breakPicket()
+    for(const [i,at] of arrive(game,[point(-5,-9),point(6,-9)],{min:9}).entries()) game.join('ally',at.x,at.d,1,{key:'rifle'+(8+i),guardPoint:campLine[i],roam:4})
   }
   breath(dt){
     const {game}=this,{rescue,lee}=game
@@ -370,9 +373,9 @@ export class Road{
   }
 
   // The last stand always ends the same way, and never on a loading screen.
-  spares(amount){
-    if(this.beat==='last' && this.game.p.hp<=amount) this.fall()
-    return ['fell','rise'].includes(this.beat)
+  spares(actor,amount){
+    if(this.beat==='last' && actor===this.game.p && actor.hp<=amount) this.fall()
+    return ['fell','rise'].includes(this.beat) && (actor===this.game.p || actor.side===1)
   }
 
   // ---- The ground ----------------------------------------------------------

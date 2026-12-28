@@ -231,12 +231,12 @@ export class Raid extends Battle {
 
   // The rear guard was followed down the road. Whoever is short is made up
   // from the men who were held back at the pass.
-  get followers(){return ['tail','alley','field','mass'].flatMap(name=>this.standing(name))}
+  get followers(){return ['tail','alley','field','main','chase'].flatMap(name=>this.standing(name))}
   follow(count){
     const short=count-this.followers.length
     if(short<=0) return
     const from=arrive(this,Array.from({length:short},(_,i)=>point(i%3*2-2,this.p.d+38+i)),{min:36})
-    for(const [i,at] of from.entries()) this.enemy(at,'tail',{key:'tail'+(6+i),face:this.p})
+    for(const [i,at] of from.entries()) this.enemy(at,'chase',{key:'chase'+i,face:this.p})
   }
   // Losing sight of eight people on one road doesn't end a chase.
   pursue(){
@@ -489,7 +489,7 @@ export class Raid extends Battle {
       this.emit('blood',at)
       return
     }
-    if(actor===this.p && this.stage<2 && this.road.spares(amount)) return
+    if(this.road.spares(actor,amount)) return
     // He is quick and it is a long shot. Stopping him is left to the player,
     // at least as far as the field gate.
     if(actor===this.runner && shooter?.side===1 && shooter!==this.p && this.orders.leg<3) return
@@ -971,6 +971,12 @@ export class Raid extends Battle {
       const last=[...column,mentor].filter(able).sort((u,v)=>v.d-u.d)[0]
       a.mind.rally=last?point(last.x+(a.x>0?2:-2),last.d+7):point(a.x>0?3:-3,67)
     }
+    if(this.clock>(this.heelsAt??0)){
+      this.heelsAt=this.clock+4
+      const last=[...column,mentor].filter(able).sort((u,v)=>v.d-u.d)[0]
+      const far=this.standing('tail').filter(a=>last && distance(a,last)>34)
+      if(far.length) summon(this,far,point(last.x*.5,last.d+20),{speed:4.6,at:last})
+    }
     if(tail.bound>=2 && this.once('alley')){
       this.call('alley',3,bellWest)
       this.shout('alley')
@@ -983,7 +989,7 @@ export class Raid extends Battle {
     if(!all.every(a=>a.clear || a.d<41)) return
     // Everybody is across. The crossroads has to hold until they are down the road.
     tail.across=(tail.across??0)+dt
-    if(tail.across<26 && (tail.rows<3 || this.standing('mass').length>3)) return
+    if(tail.across<26 && (tail.rows<3 || this.standing('main').length>3)) return
     this.emit('ready')
     const missing=this.people.filter(a=>a.unit==='column' && !a.hp).length
     this.tell(missing?missing>1?'missing':'short':'through')
@@ -1022,7 +1028,7 @@ export class Raid extends Battle {
     const row=tail.rows++,count={story:3,veteran:6}[this.difficulty]??5
     tail.next=6
     const from=arrive(this,Array.from({length:count},(_,i)=>point((i-2)*1.9,104)),{min:44})
-    summon(this,from.map((at,i)=>this.enemy(at,'mass',{key:'main'+row+i,face:junction})),point(.6,44),{speed:4.4,at:junction})
+    summon(this,from.map((at,i)=>this.enemy(at,'main',{key:'main'+row+i,face:junction})),point(.6,44),{speed:4.4,at:junction})
   }
 
   // ---- Reading the situation ---------------------------------------------
