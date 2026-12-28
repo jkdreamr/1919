@@ -323,6 +323,10 @@ export function woods(art,plan,map){
 // One pine that can be cut down. Its foot stands on the origin of the group.
 export function lonePine(art,map){
   const whole=pine(41,true),yaw=.4
+  // The tint is for the needles. Bark would come out black, and this trunk
+  // lies in the open where everybody looks at it.
+  const {uv,color}=whole.attributes
+  for(let i=0;i<uv.count;i++) if(uv.getX(i)>5) color.setXYZ(i,color.getX(i)*2.7,color.getY(i)*2.1,color.getZ(i)*2.8)
   const mesh=instances(whole,leafMaterial(art,map),[{x:0,y:-.4,d:0,yaw,scale:1.02}],()=>tint.setRGB(.6,.74,.52))
   mesh.castShadow=mesh.receiveShadow=true
   mesh.customDepthMaterial=leafDepth(map)

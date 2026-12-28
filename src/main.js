@@ -1087,7 +1087,7 @@ function hud(dt){
   $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||!!game.front
   if(game.mountain){
     hudText('mapHint','M  Valley map')
-    if(mapped>1) $('mapHint').hidden=true
+    if(mapped>1 || game.fighting) $('mapHint').hidden=true
     sound.rain=rainfall(5,game.clock)
     const delta=streamX(p.d)-p.x
     sound.river=Math.max(0,1-Math.abs(delta)/16)
