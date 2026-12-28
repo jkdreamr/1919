@@ -399,6 +399,17 @@ export const acts={
     s.left=[.19,.4,.21]
     s.grip=[.15,.2]
   }},
+  // In the water with his arms over the edge of the ice. `low` is how far they
+  // have pulled him: the further, the flatter he lies on it.
+  afloat:{sling:1,play(s,t,{phase=0,low=0,size=1}){
+    const shake=.01*sin((t+phase)*37),ice=(1.02-.42*low)/size+.05,slip=.05*sometimes(t+phase,3.1,.9,.25)
+    s.bow=.16+1.02*low
+    s.nod=-.12-.5*low
+    s.look=.12*sin(t*.7+phase)
+    s.right=[-.23+shake,ice,.46+.24*low-slip]
+    s.left=[.27+shake,ice,.43+.29*low]
+    s.grip=[.25,.25]
+  }},
   // Out of the water: on his knees and elbows, all of him shaking.
   soaked:{kneel:1,sling:1,play(s,t,{phase=0}){
     const shake=.011*sin((t+phase)*38)*(.55+.45*sometimes(t+phase,2.3,1.2,.3)),cough=sometimes(t+phase,5.3,.8,.15)
