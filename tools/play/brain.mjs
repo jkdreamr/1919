@@ -42,7 +42,7 @@ export class Brain {
   }
   // A machine gun owns what lies in front of it. Come at it from the side.
   roundGun(game,goal){
-    if(!goal || this.skill<.3) return goal
+    if(!goal || this.skill<.3 || this.plan.direct) return goal
     const {p}=game
     const gun=game.guns?.find(g=>g.side<0 && !g.out && g.state==='up' && distance(p,g)<45 &&
       Math.abs(wrap(bearing(g,p)-g.yaw))<g.arc+.1 && distance(goal,g)<distance(p,g)+6)

@@ -250,6 +250,7 @@ export const crossingPhases=[
       if(hurt) return g.mark(tags[hurt],'Get '+tags[hurt].name+(tags[hurt].x>25.5?' over the bridge':' to the bridge'),'Get over there, or cover Seong-ho while he goes')
       if(step==='cross') return g.mark(frozen?tags.dol:point(23.4,221.8),frozen?'Fetch Chan. He has stopped on the bridge':'Hold the road until everyone is over',g.now.crossed.length+' of '+g.now.total+' across')
       if(step==='shield') return g.mark(g.now.shooter && tags.marksman?.hp?tags.marksman:tags.lee,g.now.shooter?'Stop the man on the rock':'Hold on until they’re over',g.now.crossed.length+' of '+g.now.total+' across')
+      if(step==='last' && swept(g) && g.p.x<27) return g.mark(deckGun(g),'Stop the machine gun','Then run')
       if(step==='last') return g.mark(point(41.2,230),'They’re over. Cross the bridge yourself')
       if(things.gap.state!=='whole') return g.mark(point(39.8,226.6),'Drop the bridge behind you',allOver(g)?'':'Not yet. '+(late(g)==='lee'?'Dong-wook is':late(g)?'Seong-ho is':'Our own men are')+' still on it')
       g.mark(point(41,243.4),'Go after them')
@@ -439,6 +440,8 @@ export const crossingPhases=[
       }
       if(['cross','shield','last'].includes(now.step)){
         comeUp(g)
+        const gun=deckGun(g)
+        if(gun && now.step!=='cross') gun.focus=null
         if(now.step==='cross') remanned(g)
         if(now.step==='cross' && g.once('column')){
           // The rest of them close up behind the ones who go.

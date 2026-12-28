@@ -38,6 +38,8 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
     else if(clock-(b.pressed??-9)>.6){b.pressed=clock;plan.tap='KeyE'}
   }
   plan.go=goal
+  // There is only one way over the bridge, gun or no gun.
+  plan.direct=id==='bridge'
   if(gap(p,goal)<2){plan.go=null;plan.face=goal}
   // Hurt, or loading in the open: get behind something first.
   const shelter=()=>{
@@ -50,8 +52,9 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
       const value=r+9*hot.filter(a=>field.visible(a,c,1.5,1)).length
       if(value<cost){cost=value;spot=c}
     }
-    // In the pass he knows where the logs are, and the ground behind them.
-    if(id==='narrows') for(const [x,d] of [[-10,126.8],[-11.6,126.8],[10,127.6],[11.4,127.6],[-6.6,134.4],[7.6,133.4]]) weigh(at(x,d),.7*gap(p,at(x,d)))
+    // Where he holds he knows the logs, the parapet, and the ground behind them.
+    const known={narrows:[[-10,126.8],[-11.6,126.8],[10,127.6],[11.4,127.6],[-6.6,134.4],[7.6,133.4]],bridge:[[26,222],[17,223.4],[28,226],[39.4,229],[42.4,222]]}[id]
+    if(known && (id!=='bridge' || now.step!=='picket')) for(const [x,d] of known) weigh(at(x,d),.7*gap(p,at(x,d)))
     else for(let i=0;i<16;i++) for(const r of [1.2,2.4,4,6.5,9]){
       const c=at(p.x+r*Math.sin(i*Math.PI/8),p.d+r*Math.cos(i*Math.PI/8))
       if(field.open(c.x,c.d,.4) && field.visible(p,c,.3,.3,.3)) weigh(c,r)
@@ -61,8 +64,10 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
     Object.assign(plan,{go:spot,near:.4,run:true,crouch:there,fight:hurt && !there?false:'halt'})
     return true
   }
+  const fromTheWall=()=>Object.assign(plan,{go:gap(p,at(24.2,222.4))>1.4?at(24.2,222.4):null,near:.8,face:goal})
   const fight=()=>{
     if(shelter()) return
+    if(g.goal.title==='Stop the machine gun') fromTheWall()
     // Whatever has to be done under fire is done when nobody is looking.
     if(a && !a.cache && !a.loot && !(a.time>.8 && hot.some(a=>gap(a,p)<38 && sees(a)) && !a.raise)) press()
   }
@@ -183,7 +188,7 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
       else Object.assign(plan,{go:at(8.4,217.4),crouch:true,run:false})
     }else plan.fight='halt'
     // A man on a rock is shot at from where you are, not walked up to.
-    if(now.step==='shield' && now.shooter && !plan.crouch) Object.assign(plan,{go:gap(p,at(24.2,222.4))>1.4?at(24.2,222.4):null,near:.8,face:goal})
+    if(now.step==='shield' && now.shooter && !plan.crouch) fromTheWall()
   }
   return false
 }`
