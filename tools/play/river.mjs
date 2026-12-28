@@ -17,7 +17,7 @@ export const actRiver=choices=>`(g,b)=>{
   const talking=g.queue.length>0
   const waits=talking && !ops.active && ['reeds','pay','rope','parting'].includes(event)
   if(!will.listen && talking && Math.floor(g.clock*3)%2) plan.tap='KeyF'
-  if(ops.goal) plan.face={...ops.goal,y:1}
+  if(ops.goal) plan.face=ops.seat?.eyes??{...ops.goal,y:1}
   if(waits && will.listen){plan.go=null;return false}
   // Walk the line itself: always a step and a half further on along it.
   const path=[]
