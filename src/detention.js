@@ -509,6 +509,15 @@ const questions=[
 ]
 const patience=6.5
 const name=['韓','俊','瑞']
+// Whoever is questioned stays at the desk. The hand on his shoulder sees to that.
+function held(ops,dt){
+  const {p}=ops,range=distance(p,seat),over=range-.95
+  if(over<=0) return void (ops.sat=true)
+  const pull=Math.min(over,dt*5)/range
+  p.x+=(seat.x-p.x)*pull
+  p.d+=(seat.d-p.d)*pull
+  if(ops.sat && over>.12) ops.chat('stay',G('動くな。','Don’t move.'))
+}
 const interpret={
   hour:null,
   skip(ops){shut(ops,'cellW0','open')},
@@ -526,6 +535,7 @@ const interpret={
   },
   resume(ops){
     ops.head=new Head()
+    ops.sat=false
     ops.watched='He is losing patience'
     shut(ops,'cellW0','open')
     Object.assign(ops.who('corporal')??{},{staged:true,calm:true,notice:0})
@@ -547,7 +557,8 @@ const interpret={
       ops.aim(null,'','Hear what Tae-sik has to say','')
       ops.save()
     }
-    guard.still??={x:-2.2,d:38.4,face:'player'}
+    guard.still??={x:-2.9,d:39.3,face:'player'}
+    held(ops,dt)
     // The yard door is his way in and out.
     shut(ops,'yard',boss.path?.length && boss.d>43.9 && boss.d<47.6?'open':'closed')
     return play(ops,'desk',dt,[
@@ -625,6 +636,8 @@ function answer(ops,dt,question,i){
     else if(waited>3.2) said='still'
   }else{
     ops.aim(ops.who('inspector'),'Inspector','Answer the inspector with your head','Look side to side to shake it · up and down to nod')
+    // Nor does the end of a movement he had already begun.
+    if(waited<.4) ops.head.clear()
     said=ops.head.read(p,ops.clock)
     game.suspicion=clamp(waited/patience,.13,1)
     if(!said && waited>patience) said='nothing'
