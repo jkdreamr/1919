@@ -106,9 +106,9 @@ function cast(ops){
     add(name,'child',x,d,{seed:[89,21,32,131,60][i],still:{x,d,face:street.slate,seated:true}})
   }
   // Eun-ji's three students, who still have not been let out.
-  add('sundeok','woman',26.5,29.7,{seed:23,still:{x:26.5,d:29.7,face:street.slate}})
+  add('sundeok','woman',26.5,29.7,{seed:12,still:{x:26.5,d:29.7,face:street.slate}})
   add('makdong','man',25.4,30,{seed:31,still:{x:25.4,d:30,face:street.slate}})
-  add('doli','man',24.2,29.9,{seed:12,still:{x:24.2,d:29.9,face:street.slate}})
+  add('doli','man',24.2,29.9,{seed:23,still:{x:24.2,d:29.9,face:street.slate}})
 }
 // Everybody he has spoken to walks over to the school, in their own time.
 function follow(ops,...names){

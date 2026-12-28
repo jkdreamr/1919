@@ -78,7 +78,7 @@ function* home(ops){
 }
 
 function* market(ops){
-  const {facts,game}=ops,{deeds}=game,past=event=>game.past(event),{friend}=game.tags
+  const {facts,game}=ops,{deeds}=game,past=event=>game.past(event)
   if(!past('chant')) yield ['writing'+(facts.ink?1:0),{kind:'writing',spilled:!!facts.ink,x:3.5,d:3.3,yaw:-PI/2}]
   for(const [i,[x,d,kind]] of baskets.entries()) yield ['ware'+i,{kind,x,d,yaw:i*1.7,size:.8}]
   if(!past('typecase')||game.at('arrest')){
@@ -98,7 +98,8 @@ function* market(ops){
   // What people ran out of.
   for(const [i,lost] of (facts.litter??[]).entries()) yield ['lost'+i,{...lost,y:.015,...lost.kind==='gat' && {roll:i%2?PI-.2:.12,y:i%2?.13:.015}}]
   for(const {x,d} of ajar(ops)) yield ['door'+d,{kind:'doorway',x:x-Math.sign(x)*.1,d,y:.42,yaw:x>0?-PI/2:PI/2}]
-  if(facts.end>2) yield ['spilled',{kind:'salt',spilled:true,x:facts.salt?.x??friend.x,d:facts.salt?.d??friend.d,yaw:.4}]
+  if(facts.salt?.d) yield ['spilled',{kind:'salt',spilled:true,...facts.salt,yaw:.4}]
+  if(facts.dropped) yield ['dropped',{kind:'typecase',count:facts.type,...facts.dropped,y:.02,yaw:1.1}]
   // It has been up there since yesterday.
   if(deeds.has('kite')) yield ['kiteUp',{kind:'kite',x:27,d:36,y:13,yaw:PI,pitch:-.6,flying:true}]
 }

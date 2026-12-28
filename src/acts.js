@@ -18,6 +18,7 @@ const sometimes=(t,every,length,ease=.3)=>{
 
 // kneel: sits back on the heels. still: only while standing in place.
 // sling: needs both hands, so a rifle goes on the back.
+// rifle: held in the right fist only. Where the butt is, and which way the muzzle points.
 export const acts={
   // Pressing on a wound, or winding a bandage round it.
   tend:{kneel:1,still:1,sling:1,play(s,t,{at}){
@@ -111,6 +112,69 @@ export const acts={
     s.left=[.06,.34+.02*sin(t*13),.5]
     s.grip=[null,.75]
   }},
+  // Her wrist in his left fist and the rifle in the right. It goes up past his
+  // ear, butt first, and comes down where somebody's face is.
+  seize:{play(s,t,{at,raise=0,blow=0,open=0}){
+    const heave=sin(t*3.1),swing=max(raise,blow)
+    s.bow=.16-.16*raise+.34*blow+.3*open*(1-blow)+.03*heave
+    s.lean=.05*heave+.16*open
+    s.crouch=.06+.05*blow+.06*open
+    s.twist=-.12-.42*raise+.1*blow+.45*open*(1-blow)
+    s.nod=-.06+.3*open
+    s.look=-.3*(1-open)-.25*swing
+    s.left=at??[.3,1.06,.42]
+    const low=[-.36,.8,.08,-.42,.88,-.2],high=[-.33,1.42,.1,-.1,.52,-.85],out=[-.47,1.47,.6,.28,.18,-.94]
+    s.rifle=mix(mix(low,high,raise),out,blow)
+    s.right=[0,1,2].map(i=>s.rifle[i]+.26*s.rifle[i+3])
+    s.grip=[.95,.95]
+  }},
+  // The whole of her leaning away from the wrist he has got.
+  resist:{play(s,t,{slack=0}){
+    const tug=max(0,sin(t*4.4)),pry=sin(t*9)
+    s.bow=-.2-.12*tug
+    s.crouch=.12+.03*tug
+    s.twist=-.3
+    s.nod=.2
+    s.look=-.5+.7*sometimes(t,2.6,.8,.2)
+    s.right=[-.24,1.07+.02*tug,.4-.05*tug]
+    s.left=[-.12+.02*pry,1.11+.015*pry,.27-.05*tug]
+    s.grip=[.85,.7-.3*slack]
+  }},
+  // Hanging round a man's neck from behind.
+  grapple:{sling:1,play(s,t,{at,also}){
+    const pull=sin(t*3.7)
+    s.bow=.2+.07*pull
+    s.lean=.08*sin(t*2.3)
+    s.crouch=.05+.04*max(0,pull)
+    s.nod=.1
+    s.right=at??[-.17,1.4,.42]
+    s.left=also??[.17,1.4,.42]
+    s.grip=[.9,.9]
+  }},
+  // Somebody on his back and only one hand to get him off with.
+  buck:{play(s,t){
+    const heave=sin(t*4.1)
+    s.bow=.42+.16*heave
+    s.twist=.4*sin(t*2.7)
+    s.lean=.12*sin(t*3.3)
+    s.crouch=.12+.05*heave
+    s.nod=-.2
+    s.look=.5*sin(t*2.7)
+    s.rifle=[-.42,.7,.14,-.1,.9,.42]
+    s.right=[-.446,.934,.25]
+    s.left=[.1,1.42,.16]
+    s.grip=[.95,.9]
+  }},
+  // A knee in his side and both hands on him, so that he stays where he is.
+  pin:{kneel:1,still:1,sling:1,play(s,t,{phase=0}){
+    const press=.5+.5*sin(t*2.2)
+    s.bow=.7+.05*press
+    s.nod=-.1-.5*sometimes(t+phase,5,1.6)
+    s.look=.4*sometimes(t+phase,5,1.6)
+    s.right=[-.17,.3-.02*press,.52]
+    s.left=[.15,.27+.02*press,.55]
+    s.grip=[.5,.5]
+  }},
   // In the saddle, both hands on the reins, up on the stirrups at a gallop.
   // pull is how hard the horse is being held in.
   ride:{sling:1,play(s,t,{pull=0,gallop=0,beat=0,reach=0}){
@@ -145,6 +209,17 @@ export const acts={
     s.left=[.035+.006*pull,.345,.3-.012*pull]
     s.grip=[.8,.8]
     s.props=[{kind:'cord',at:[0,.35,.33]}]
+  }},
+  // Walking on the rope, with his wrists together in front of him.
+  tied:{play(s,t,{moving=0,pace=0,phase=0}){
+    const bob=.012*moving*cos(2*pace),glance=sometimes(t+phase*3,9,2.4)
+    s.bow=.12
+    s.nod=.24-.2*glance
+    s.look=.45*glance*sin(t*.4+phase)
+    s.right=[-.034,.955+bob,.27]
+    s.left=[.034,.97+bob,.28]
+    s.grip=[.75,.7]
+    s.props=[{kind:'cord',at:[0,.945+bob,.27]}]
   }},
   // On his knees with both hands where everybody can see them.
   yield:{kneel:1,still:1,sling:1,play(s,t){
@@ -609,7 +684,7 @@ function share(s,t,{hip,phase=0},side){
 export const actOf=a=>acts[a.pose]?a.pose:a.activity!=='tend' && acts[a.activity]?a.activity:null
 
 const blank={bow:0,lean:0,twist:0,nod:0,look:0,crouch:0,kneel:0,trail:0,raise:0,chest:0,astride:0,palms:0,leftTurn:0,sore:1,
-  right:null,left:null,grip:null,props:null}
+  right:null,left:null,grip:null,props:null,rifle:null}
 export function direct(stage,name,time,context){
   Object.assign(stage,blank)
   acts[name].play(stage,time+(context.phase??0)*1.7,context)

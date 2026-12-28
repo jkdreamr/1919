@@ -173,6 +173,93 @@ const works={
       }
     }
   },
+  // Paying a rope out round somebody, hand to hand behind his back. One turn
+  // takes `turn` seconds.
+  wind(root,material,left,right){
+    const short=new Batch()
+    for(let i=0;i<9;i++) short.line(i%2?hemp:0xa3865a,[.006*sin(i),-.02*i,.012*i],[.006*sin(i+1),-.02*i-.02,.012*i+.012],.0072,.0072,7)
+    const end=short.mesh(left,material,'End',.01,-.02,-.05)
+    root.userData.knuckles=new THREE.Vector3()
+    root.userData.pose=({knot,held=0,turn=.95})=>{
+      const {x,y}=knot??offset.set(0,-.2,0),a=held/turn*2*PI,up=smooth(held,0,.2)
+      right.position.set(x+.05+.15*cos(a),y-.05-.25*(1-up),-.5-.07*sin(a))
+      right.rotation.set(-.2,.25-.35*cos(a),-.45-.3*cos(a))
+      left.position.set(x-.1-.05*Math.max(0,-cos(a)),y-.09-.25*(1-up),-.44)
+      left.rotation.set(-.15,-.2,.55)
+      left.userData.flex?.(.9)
+      right.userData.flex?.(.85)
+      end.rotation.x=.2+.1*sin(a)
+      root.userData.knuckles.copy(right.position).add(offset.set(-.03,.01,-.05))
+    }
+  },
+  // Lying on his front with somebody's weight on the rope: both fists on it,
+  // and it goes on from the front one.
+  drag(root,material,left,right){
+    const near=new Batch()
+    for(let i=0;i<16;i++) near.line(i%2?hemp:0xa3865a,[.004*sin(i*1.7),.004*cos(i*1.7),-.03*i],[.004*sin(i*1.7+1.7),.004*cos(i*1.7+1.7),-.03*i-.031],.0105,.0105,7)
+    const line=near.mesh(root,material,'Rope')
+    root.userData.knuckles=new THREE.Vector3()
+    root.userData.pose=({action=0,time=0})=>{
+      const reach=smooth(action,0,.16),heave=smooth(action,.2,.92),shake=reach*(1-heave)*.003*sin(time*41)
+      const z=-.36-.24*reach+.2*heave,y=-.23+.05*reach-.03*heave
+      left.position.set(-.035+shake,y+.01,z-.12)
+      right.position.set(.035+shake,y-.02,z+.03)
+      for(const [side,hand] of [[-1,left],[1,right]]){
+        hand.rotation.set(-.15,-side*.3,-side*.9)
+        hand.userData.flex?.(.95)
+      }
+      line.position.set(shake,y-.03,z+.2)
+      line.rotation.x=.1
+      root.userData.knuckles.set(shake,y+.01,z-.24)
+    }
+  },
+  // Tied one wrist over the other. `loose` is how far the knot has come
+  // undone, `press` that he has the end of it shut in his fist.
+  bound(root,material,left,right){
+    const coils=new Batch(),ring=(z,tilt,wide)=>{
+      const at=a=>[wide*cos(a),.052*sin(a),z+tilt*cos(a)]
+      for(let i=0;i<20;i++) coils.line(i%2?hemp:0xa3865a,at(i/10*PI),at((i+1)/10*PI),.0058,.0058,6)
+    }
+    for(const [z,tilt,wide] of [[-.02,.034,.047],[-.008,-.034,.048],[.004,.034,.05],[.016,-.034,.051],[.028,.012,.052]]) ring(z,tilt,wide)
+    const wound=coils.mesh(root,material,'Coils')
+    const tail=new Batch()
+    for(let i=0;i<8;i++) tail.line(i%2?hemp:0xa3865a,[.005*sin(i),-.013*i,.005*cos(i)],[.005*sin(i+1),-.013*i-.013,.005*cos(i+1)],.0052,.0052,6)
+    const end=tail.mesh(root,material,'End')
+    root.userData.knuckles=new THREE.Vector3()
+    root.userData.pose=({action=0,walk=0,pace=0,time=0,loose=0,press=0,pitch=0})=>{
+      const bob=walk*.01*sin(2*pace),sway=walk*.007*sin(pace),up=smooth(action,0,.16)*(1-smooth(action,.9,1))
+      const x=sway,y=-.168+.035*up+.03*press+bob-.14*Math.max(0,pitch),z=-.42-.04*up,shake=press*.002*sin(time*37)
+      left.position.set(x+.045+.008*loose+shake,y-.015,z-.01)
+      right.position.set(x-.045-.008*loose+shake,y+.015,z)
+      left.rotation.set(-.1,-.1-.08*press,.3)
+      right.rotation.set(-.13,.1+.08*press,-.3)
+      left.userData.flex?.(.62+.38*press)
+      right.userData.flex?.(.55+.45*press)
+      wound.position.set(x,y-.036,z+.026)
+      wound.scale.setScalar(1+.14*loose)
+      end.position.set(x+.05,y-.05-.008*loose,z+.045)
+      end.rotation.set(.12*sin(pace)*walk,0,.24+.1*sin(time*1.3))
+      end.scale.setScalar(1+.7*loose)
+      root.userData.knuckles.set(x,y-.09,z+.03)
+    }
+  },
+  // Somebody else's sleeve in both fists. `grips` are where it really is.
+  wrest(root,material,left,right){
+    root.userData.pose=({grips,time=0,action=0})=>{
+      left.visible=right.visible=!!grips
+      if(!grips) return
+      for(const [i,hand,side] of [[0,left,-1],[1,right,1]]){
+        hand.position.copy(grips[i])
+        // No longer than an arm, wherever he turns.
+        hand.position.setLength(Math.min(.66,hand.position.length()))
+        hand.position.x=THREE.MathUtils.clamp(hand.position.x,-.36,.36)
+        hand.position.y=THREE.MathUtils.clamp(hand.position.y,-.32,.1)+.004*sin(time*31+i)
+        hand.position.z=Math.min(-.34,hand.position.z)
+        hand.rotation.set(.1,side*.22,-side*(.35+.1*sin(time*5+i)))
+        hand.userData.flex?.(.95)
+      }
+    }
+  },
   // Flat palms and his weight behind them.
   push(root,material,left,right){
     root.userData.pose=({action=0,time=0})=>{
@@ -386,7 +473,7 @@ export function workHands(kind){
   // Wrist by wrist, for work that isn't done with two fists.
   const [l,r]={
     lay:['pinch','pinch'],write:['open','pinch'],grind:['open','pinch'],wipe:['open','open'],twist:['open','open'],
-    tie:['pinch','pinch'],push:['open','open'],key:['grip','grip']
+    tie:['pinch','pinch'],bound:['grip','grip'],push:['open','open'],key:['grip','grip']
   }[kind]??['grip','grip']
   const left=handShape(root,material,-1,l),right=handShape(root,material,1,r)
   works[kind](root,material,left,right)

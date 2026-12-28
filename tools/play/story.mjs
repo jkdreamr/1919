@@ -40,7 +40,7 @@ export function follow(game,brain,style={}){
     return false
   }
   const offer=game.company?.offer
-  const wants=style.help && offer?.kind==='lift' || style.hold && offer?.kind==='grasp'
+  const wants=style.help && offer?.kind==='lift'
   const press=()=>{
     if(clock-(brain.pressedAt??-1)<.5) return
     brain.pressedAt=clock
