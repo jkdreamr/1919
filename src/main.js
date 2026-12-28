@@ -832,6 +832,8 @@ function showBearers(){
   const patrol=game.rearPatrol
   // Friends who are bleeding can be found through a wall. They are calling out.
   const hurt=game.ops&&!game.kind||game.marching?[]:game.people.filter(a=>a.downed && a.side>0 && a.hp && !a.hidden && distance(a,game.p)<34).sort((a,b)=>distance(a,game.p)-distance(b,game.p))
+  // In the mountains half the company may be down at once. One name at a time.
+  if(game.mountain) hurt.splice(1)
   const looked=hurt.length||game.marching||game.p.aim>.2?null:facedFriend()
   const targets=game.marching?game.bearers:[...game.runner && game.front!==raid?[game.runner]:patrol||[game.ordered].filter(Boolean),...hurt,...looked?[looked]:[]]
   guides.hidden=!targets?.length
