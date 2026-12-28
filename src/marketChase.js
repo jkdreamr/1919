@@ -94,6 +94,8 @@ function helpers(ops){
 }
 const names={potter:'Potter',cloth:'Cloth seller',oldman:'Old man',student:'Student',rice:'Rice seller',carter:'Carter'}
 
+// They tire a little every time he has to run the same stretch again.
+const tries={}
 // Whoever is after him stays after him from one scene to the next. Only after
 // a reload does everybody have to come round the corner again: then it is true.
 function open(ops){
@@ -113,6 +115,8 @@ function open(ops){
   }
   ops.hunt=new Hunt(ops)
   ops.cavalry=new Riders(ops,['rider0','rider1'])
+  if(tries.at!==game.step.event) Object.assign(tries,{at:game.step.event,n:0})
+  ops.hunt.mercy=Math.min(.75,.25*Math.max(0,tries.n++-1))
   helpers(ops)
   // Whoever got him last time gave him one more chance.
   facts.grabs=Math.min(facts.grabs??0,1)
@@ -264,14 +268,14 @@ export const chase={
       // They can be heard before anybody sees them.
       if(!facts.riders && time>1.4){
         facts.riders=1
-        cavalry.send(0,[[.5,116],[.4,60],[.9,34],[-.2,20],[-.4,-4],[0,-46]],9.4)
-        cavalry.send(1,[[-1.9,123],[-1.6,62],[-1.7,36],[-2.1,18],[-1.2,-6],[-1.4,-46]],9)
+        cavalry.send(0,[[.5,116],[.4,60],[.9,34],[-.2,20],[-.4,-4],[0,-46]],9.4,{away:true})
+        cavalry.send(1,[[-1.9,123],[-1.6,62],[-1.7,36],[-2.1,18],[-1.2,-6],[-1.4,-46]],9,{away:true})
       }
       if(facts.riders===1 && time>4.6) facts.riders=2,ops.talk([line('Crowd')('말이다! 비켜! 말 온다!','Horses! Get out of the road! Horses!')],true)
       if(facts.riders===2 && time>25){
         facts.riders=3
-        cavalry.send(0,[[0,-46],[.6,-6],[1.4,18],[.6,30],[0,60],[0,120]],9)
-        cavalry.send(1,[[-1.8,-52],[-1.5,-6],[-.8,18],[-1.6,30],[-1.6,60],[-1.6,120]],8.6)
+        cavalry.send(0,[[0,-46],[.6,-6],[1.4,18],[.6,30],[0,60],[0,120]],9,{away:true})
+        cavalry.send(1,[[-1.8,-52],[-1.5,-6],[-.8,18],[-1.6,30],[-1.6,60],[-1.6,120]],8.6,{away:true})
       }
       // Min-jae takes him under the arms and doesn't let go again.
       const way=[[4.2,17.5],[6.6,16.7],[9.6,16.6]],goal=point(...way[Math.min(facts.hauled,2)])
@@ -527,7 +531,7 @@ export const chase={
       // Out of their sight for the first time: Min-jae has his breath back.
       facts.grabs=0
       mistress(ops)
-      for(const r of ops.cavalry.about) Object.assign(r,{mode:'path',calm:true,path:[point(41.5,-15.4),point(50,-15.2),point(78,-15.4)],pace:5,end:r=>{r.hidden=true}})
+      for(const r of ops.cavalry.about) Object.assign(r,{mode:'path',calm:true,path:[point(41.5,-15.4),point(50,-15.2),point(78,-15.4)],pace:5,away:true,end:null})
       with_(ops,'friend',-.4,1.2)
       if(!yard.shut) ops.set('houseFront','open')
       if(fresh && !yard.shut) behind(ops,[[35.4,-12],[37,-14]])
@@ -639,7 +643,7 @@ export const chase={
         }
       }
       hunt.glance=wall.sure>.06?wall.sure:0
-      const off=wall.gone===2 && r.d<p.d-3.5 || hunt.chased
+      const off=wall.gone===2 && r.d<p.d-3.5 || wall.gone===3 || hunt.chased
       ops.aim(off?point(39.6,41):hidden?null:point(41.4,24.6),off?'':'Wall',off?'North, along the wall':'Hide behind the wall',off || !hidden?'':p.crouch<.5?'C to get down':wall.sure>.06?'Closer to the wall':'')
       return p.d>39.4 || p.x<39 && p.d>37
     },
@@ -647,7 +651,7 @@ export const chase={
       ops.hunt.glance=0
       ops.hunt.spots=null
       relieve(ops)
-      for(const r of ops.cavalry.about) Object.assign(r,{mode:'path',calm:true,pace:4.6,end:null,path:[[43,43],[43,61],[46.4,64.6],[62,64.6],[90,64.6]].map(([x,d])=>point(x,d))})
+      for(const r of ops.cavalry.about) Object.assign(r,{mode:'path',calm:true,away:true,pace:4.6,end:null,path:[[43,43],[43,61],[46.4,64.6],[62,64.6],[90,64.6]].map(([x,d])=>point(x,d))})
     }
   },
 
@@ -743,11 +747,11 @@ export const chase={
         const t=ops.elapsed('road',dt)
         if(!cross.wave){
           cross.wave=1
-          cavalry.send(0,[[.6,118],[.5,84],[.4,60],[0,10]],9.2)
+          cavalry.send(0,[[.6,118],[.5,84],[.4,60],[0,10]],9.2,{away:true})
           ops.once('top',[K('위에서 더 온다! 건너가야 돼!','More of them, from the top of the road! We have to get across!')])
         }
-        if(cross.wave===1 && t>4.6) cross.wave=2,cavalry.send(1,[[-1.2,10],[-1,50],[-1.2,84],[-1,150]],8.8)
-        if(cross.wave===2 && t>15) cross.wave=3,cavalry.send(0,[[1,10],[.8,52],[.6,84],[0,150]],8.8)
+        if(cross.wave===1 && t>4.6) cross.wave=2,cavalry.send(1,[[-1.2,10],[-1,50],[-1.2,84],[-1,150]],8.8,{away:true})
+        if(cross.wave===2 && t>15) cross.wave=3,cavalry.send(0,[[1,10],[.8,52],[.6,84],[0,150]],8.8,{away:true})
         if(!cross.shut && t>3){
           cross.shut=1
           for(const [i,[x,d]] of [[-3.2,74.8],[3.2,75.2],[-1,70.6],[1.2,71]].entries())

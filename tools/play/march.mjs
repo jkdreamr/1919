@@ -136,7 +136,7 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
   }
   if(event==='longwall'){
     if(pick.door && a?.id==='gate') tap(.3)
-    const {gone}=facts.wall,off=hot || gone===2 && cavalry.list[0].d<p.d-3.5
+    const {gone}=facts.wall,off=hot || gone===3 || gone===2 && cavalry.list[0].d<p.d-3.5
     if(off) return follow('north',[[42.4,22],[41.4,24.6],[40.4,26.5],[40.4,36],[39.6,41]])
     if(p.x<41.2 && p.x>40.7 && p.d>27.4 && p.d<30) return Object.assign(plan,{go:null,face:{x:40.6,d:40},crouch:b.skill>.25}),{special:true}
     const out=follow('hide',[[42.4,22],[41.5,24.6],[40.6,26],[40.85,28]],.3)

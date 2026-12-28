@@ -27,12 +27,13 @@ export class Hunt {
     this.heat=0
     this.shaken=-9
     this.brushes=0
+    this.mercy=0
     this.spots=null
   }
   get level(){return this.glance>this.heat?this.glance:this.heat>.08?this.heat:0}
   get p(){return this.game.p}
   get clock(){return this.game.clock}
-  get ease(){return eases[this.game.difficulty]??0}
+  get ease(){return (eases[this.game.difficulty]??0)-this.mercy}
   get grabs(){return this.ops.facts.grabs??0}
   // Anybody on his heels this moment, and whether they see him.
   get chased(){return this.men.some(m=>m.state==='chase')}

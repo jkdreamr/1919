@@ -639,7 +639,7 @@ export class Operations {
     const yaw=p.yaw+Math.atan2(input.right,input.forward)
     const vx=Math.sin(yaw),vd=Math.cos(yaw)
     for(const a of this.people){
-      if(a.side<0 || !a.hp || a.hidden || a.seated || a.down || a.captive || a.carriedBy) continue
+      if(a.side<0 || !a.hp || a.hidden || a.seated || a.down || a.captive || a.hunting || a.carriedBy) continue
       const dx=a.x-p.x,dd=a.d-p.d,ahead=dx*vx+dd*vd
       if(ahead<.1 || ahead>1.35) continue
       const lateral=dx*vd-dd*vx

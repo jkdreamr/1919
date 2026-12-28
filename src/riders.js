@@ -33,10 +33,11 @@ export class Riders {
     })
     ops.riders=this.list
   }
-  // Comes along a path and rides on out of it. calm keeps him from hitting anybody.
+  // Comes along a path and rides on out of it. calm keeps him from hitting
+  // anybody, and away means that nobody will miss him at the end of it.
   send(i,path,speed=8.6,more={}){
     const r=this.list[i],[x,d]=path[0]
-    Object.assign(r,{x,d,yaw:Math.atan2(path[1][0]-x,path[1][1]-d),path:path.slice(1).map(([x,d,pace])=>({x,d,pace})),pace:speed,speed:speed*.8,hidden:false,rear:0,mode:'path',passed:false,rest:0,calm:false,wary:false,...more})
+    Object.assign(r,{x,d,yaw:Math.atan2(path[1][0]-x,path[1][1]-d),path:path.slice(1).map(([x,d,pace])=>({x,d,pace})),pace:speed,speed:speed*.8,hidden:false,rear:0,mode:'path',passed:false,rest:0,calm:false,away:false,...more})
     seatRider(r)
     return r
   }
@@ -73,7 +74,7 @@ export class Riders {
     const at=r.path[0]
     if(!at){
       if(r.end) return r.end(r)
-      if(r.speed<.2 && !inView(this.game,r)) r.hidden=true
+      if(r.away && !inView(this.game,r)) r.hidden=true
       return this.pace(r,0,dt)
     }
     const gap=distance(r,at)
