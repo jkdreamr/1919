@@ -60,7 +60,7 @@ export function relieve(gun,men){
 // Plain data. One that was still on its way goes on from where its crew is.
 export const saveGuns=game=>(game.guns??[]).map(({state,id,kind,spot,yaw,arc,side,crew,strips,rounds,out,broken,locked,jammed,handover})=>({
   ready:state==='up',id,kind,x:spot.x,d:spot.d,yaw,arc,side,rounds,out,broken,locked,jammed,handover,strips:Number.isFinite(strips)?strips:null,
-  crew:crew.filter(a=>a.gun && a.hp>0).map(a=>game.people.indexOf(a))}))
+  crew:crew.filter(a=>a.gun && a.hp>0 && !a.downed).map(a=>game.people.indexOf(a))}))
 export function restoreGuns(game,saved){
   for(const record of saved??[]) emplace(game,{...record,crew:record.crew.map(i=>game.people[i]).filter(Boolean)})
 }
