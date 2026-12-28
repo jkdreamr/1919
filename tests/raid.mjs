@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import {Raid} from '../src/raid.js'
 import {raidSave,readRaidSave} from '../src/raidSave.js'
 import {build} from '../src/world.js'
-import {point,random} from '../src/field.js'
+import {distance,point,random} from '../src/field.js'
+import {runnerRoute} from '../src/raidLayout.js'
 import {Pilot} from '../tools/play/headless.mjs'
 import {playRaid} from '../tools/play/raid.mjs'
 import {fallen,unnamed} from '../src/squadNames.js'
@@ -114,6 +115,29 @@ assert.ok(toll.ours>=8 && toll.theirs/toll.ours>1.5 && toll.theirs/toll.ours<8,'
   assert.ok(rest.game.done,'The second half stopped at stage '+rest.game.stage)
   assert.ok(went>15,'Dong-wook comes along, '+went.toFixed(0)+' m')
   assert.match(heard.slice(0,4).join(' '),/Eun-ji/,'They pick up the question the first year was the answer to')
+}
+
+// The messenger can get where he is going.
+{
+  const ground=field()
+  new Raid(ground,()=>{})
+  for(const at of runnerRoute) assert.ok(ground.open(at.x,at.d,.3),'Something stands on the messenger\'s way at '+at.x+', '+at.d)
+}
+
+// Whoever stays at the tents while the gun stands there alone has them all on him.
+{
+  let most=0,saved
+  playRaid({way:'yard',part:'road',seed:2,skill:.5,watch(g){
+    if(g.road.beat==='turn') saved??=JSON.parse(JSON.stringify(g.record()))
+  }})
+  const game=new Raid(field(),()=>{},0,0,[],saved,'road'),pilot=new Pilot(game,{seed:2})
+  game.difficulty='resistance'
+  pilot.watch=g=>{
+    if(g.road.beat==='last') most=Math.max(most,g.standing('mass').filter(a=>distance(a,g.p)<20).length)
+  }
+  pilot.play({go:point(-.9,9.1),near:.6,run:true,fight:'halt',crouch:true},g=>g.road.beat==='fell',60)
+  assert.equal(game.road.beat,'fell')
+  assert.ok(most>3,'Only '+most+' of them come for him')
 }
 
 // Dying costs seconds. Dying twice at the same moment gives him an earlier one.

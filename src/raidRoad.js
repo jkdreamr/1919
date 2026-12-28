@@ -61,7 +61,8 @@ export class Road{
       if(p.x<-3.5 && p.d>9 && things.gate.state==='barred') return {...gateSpot,y:2.1,label:'Side gate'}
       return {...rescue.chest,y:1.1,label:rescue.hand?'Man-su & Deok-jae':'Deok-jae'}
     }
-    return ['tents','turn'].includes(this.beat)?{x:gun.x,d:gun.d,y:1.5,label:'Machine gun'}:null
+    const idle=this.beat==='last' && game.manning!==gun && !spent(gun)
+    return idle || ['tents','turn'].includes(this.beat)?{x:gun.x,d:gun.d,y:1.5,label:'Machine gun'}:null
   }
   get hint(){
     const {game}=this,{rescue,p}=game
@@ -389,14 +390,25 @@ export class Road{
   last(dt){
     const {game,gun}=this,{p}=game
     this.waver()
+    this.pass()
     // They come for as long as there is anything left to fire at them.
     if(this.rows<7 && this.t>(this.rows-1)*4 && game.standing('mass').length<13) this.mass()
     const near=game.unit('mass').some(a=>!a.retreating && distance(a,p)<8)
     this.dry??=spent(gun)?game.clock:undefined
     if(this.dry && game.once('dry')) game.shout('dry')
-    if(this.dry && game.clock-this.dry>1.5 || near && this.t>standsFor || this.t>38) this.fall()
+    const broken=this.rows>6 && game.standing('mass').length<5
+    if(this.dry && game.clock-this.dry>1.5 || (near || broken) && this.t>standsFor || this.t>38) this.fall()
   }
 
+  // With nobody at the gun they have no reason to stop there. They go on to
+  // wherever he is.
+  pass(){
+    const {game}=this,{p}=game
+    if(distance(p,gunSpot)<10) return
+    const men=game.standing('mass').filter(a=>!a.past && !a.retreating && a.mind && !a.hurry && a.d<gunSpot.d+7)
+    for(const a of men) a.past=true
+    summon(game,men,point(p.x,p.d),{speed:4.2})
+  }
   // Nobody walks on into that alone. When half a row is down the rest of it runs.
   waver(){
     const {game}=this
@@ -483,6 +495,7 @@ export class Road{
   // Four rounds, a rifle butt, and whoever is still on his feet.
   hold(dt){
     const {game}=this
+    this.pass()
     if(this.rows<2 && this.t>5+8*this.rows) this.mass()
     const left=game.standing('mass')
     if((left.length>2 || this.rows<2) && this.t<45) return

@@ -16,7 +16,7 @@ import {Road} from './raidRoad.js'
 import {restoreGuns,saveGuns} from './machineGun.js'
 import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
 import {change,reach,restoreThings,saveThings} from './objects.js'
-import {bellApproach,bellEast,bellWest,beside,camp,corner,desk,garrison,gateSpot,gunSpot,junction,layRoad,market,marchRoute,marketPosts,patrol,northPost,picketPosts,runnerRoute,runnerStart,
+import {bellApproach,bellEast,bellWest,beside,camp,corner,desk,garrison,gateSpot,gunSpot,junction,layRoad,market,marchRoute,marketPosts,patrol,northPost,picketPosts,runnerAhead,runnerRoute,runnerStart,
   shelter,shortcut,start} from './raidLayout.js'
 import {breath,lines} from './raidLines.js'
 import {airtime} from './takes.js'
@@ -189,7 +189,8 @@ export class Raid extends Battle {
   }
   disperse(){
     const party=this.trap.filter(a=>a.hidden && !a.fled)
-    for(const [i,at] of arrive(this,party.map((a,i)=>point(runnerStart.x+i,runnerStart.d+i)),{min:14}).entries()) Object.assign(party[i],{x:at.x,d:at.d,hidden:false})
+    for(const [i,at] of arrive(this,party.map((a,i)=>point(runnerAhead.x+i,runnerAhead.d+i)),{min:14}).entries()) Object.assign(party[i],{x:at.x,d:at.d,hidden:false})
+    if(party.length && !this.orders.leg) this.orders.leg=1
     // Until now the shooting at the crossroads was somebody else's business.
     for(const a of this.trap) if(a!==this.runner) a.waits=false
     if(this.once('fork')){
@@ -497,9 +498,8 @@ export class Raid extends Battle {
       return
     }
     if(this.road.spares(actor,amount)) return
-    // He is quick and it is a long shot. Stopping him is left to the player,
-    // at least as far as the field gate.
-    if(actor===this.runner && shooter?.side===1 && shooter!==this.p && this.orders.leg<3) return
+    // He is quick and it is a long shot. Stopping him is left to the player.
+    if(actor===this.runner && shooter?.side===1 && shooter!==this.p) return
     // With that thing firing at them his friends don't aim, they only shoot.
     if(actor.unit==='crew' && shooter?.side===1 && shooter!==this.p && !this.road.bomber) return
     super.damage(actor,amount,at,shooter)
@@ -712,7 +712,7 @@ export class Raid extends Battle {
       this.walk(a,goal,3.6,dt)
       return true
     }
-    if(distance(a,a.guardPoint)<1) return false
+    if(!a.guardPoint || distance(a,a.guardPoint)<1) return false
     this.walk(a,a.guardPoint,4.3,dt)
     return true
   }
@@ -735,7 +735,7 @@ export class Raid extends Battle {
     const {orders}=this
     if(orders.state==='running'||orders.state==='waiting'){
       const a=this.find(orders.carrier||'runner')
-      if(a.hp && !a.fled) return
+      if(a.hp && !a.downed && !a.fled) return
       Object.assign(orders,{state:'dropped',x:a.x+.2,d:a.d,yaw:a.yaw,at:0})
       if(distance(a,this.p)<45) this.shout('caught')
     }

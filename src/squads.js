@@ -426,6 +426,9 @@ export function fallBack(game,a,dt){
   m.lookAt=clock+.35
   m.unseen=distance(a,p)<25 || inView(game,a) || a.dragging && inView(game,a.dragging)?0:(m.unseen||0)+1
   if(m.unseen<3) return
+  // Behind the trunk of a tree is not out of sight.
+  const to=bearing(p,a)
+  if([-.9,.9].some(side=>inView(game,point(a.x+side*Math.cos(to),a.d-side*Math.sin(to))))) return
   a.fled=a.hidden=true
   a.target=null
 }

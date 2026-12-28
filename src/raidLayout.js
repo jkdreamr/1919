@@ -43,7 +43,7 @@ export const bellEast={from:point(21,45),to:point(13.4,48.6)}
 
 // Where the raid puts people, and where they have to be able to see out.
 export const stands=()=>[start,junction,camp,gateSpot,stoneWall,corner,beside,...rush,bellApproach,runnerGate,market,northRoad,northPost,desk,...picketPosts,...garrison,...marketPosts,
-  patrol.to,bellWest.to,bellEast.to,...shelter.approach,shelter.bed,shelter.vigil,runnerStart,...runnerRoute,...marchRoute,...shortcut]
+  patrol.to,bellWest.to,bellEast.to,...shelter.approach,shelter.bed,shelter.vigil,runnerStart,runnerAhead,...runnerRoute,...marchRoute,...shortcut]
 export function layRoad(field){
   for(const at of stands()) field.stand(at)
   const things={
@@ -96,7 +96,9 @@ export const shelter={
 // Out from behind the northeast rock, across the street, then the long way
 // round by the fields. Every leg of it can be reached before he gets there.
 export const runnerStart=point(11.8,42.7)
-export const runnerRoute=[point(14.6,38.2),point(24,32.6),runnerGate,point(34.6,50),northRoad,point(8,60.6),point(-9,60.6),northPost]
+// By the time anybody has caught his breath the messenger is well on his way.
+export const runnerAhead=point(23,35.4)
+export const runnerRoute=[point(14.6,38.2),point(24,32.6),runnerGate,point(34.6,50),northRoad,point(8,60.6),point(-9,59.2),northPost]
 export const marchRoute=[point(-37,44),point(-34.5,59.5),point(-20,61),northPost]
 export const shortcut=[point(-36.6,40.4),point(-27,49),point(-17.5,57)]
 export const nearest=(p,points)=>points.reduce((a,b)=>distance(p,b)<distance(p,a)?b:a)
