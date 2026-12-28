@@ -18,6 +18,19 @@ import {onlookers} from '../tools/play/onlookers.mjs'
 const idle={forward:0,right:0,crouch:false,aim:false,run:false}
 const run={...idle,forward:1,run:true}
 const pass=build(5),camp=build(4)
+// Two houses stand less than a metre apart. Whoever is in between finds the way
+// out, and whoever wants him finds the way in.
+{
+  const field=build(fronts[1].index),between={x:-14.48,d:18.66},out={x:-17,d:26}
+  for(const [from,to] of [[between,out],[out,between]]){
+    const at={...from}
+    for(let i=0;i<400 && distance(at,to)>.3;i++){
+      const way=field.route(at,to),angle=bearing(at,way)
+      field.move(at,.1*Math.sin(angle),.1*Math.cos(angle))
+    }
+    assert.ok(distance(at,to)<.5,'Stuck between two houses at '+at.x.toFixed(1)+' '+at.d.toFixed(1))
+  }
+}
 for(const front of fronts){
   const field=build(front.index)
   let game=new Front(field,front,()=>{})

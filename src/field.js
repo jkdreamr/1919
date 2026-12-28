@@ -242,6 +242,15 @@ export class Field {
     }
     return nearby.sort((u,v)=>distance(a,u)-distance(a,v))
   }
+  // Whoever has squeezed in between two things has to come out first. The gap
+  // between two houses can be as long as they are.
+  clearTiles(a){
+    for(const reach of [1,3,7,12]){
+      const tiles=this.reachableTiles(a,reach)
+      if(tiles.length) return tiles
+    }
+    return []
+  }
   // Cache a flood from each moving destination for everyone following it.
   route(a,b) {
     // Low enough to notice a river, which is only a hand's breadth high.
@@ -253,7 +262,7 @@ export class Field {
     if(this.open(b.x,b.d) && !this.visible(b,dest,.1,.1,.339)){
       // A corner can split the visible tiles into disconnected regions.
       // Seed one reverse search with every clear approach to this endpoint.
-      alternatives=this.reachableTiles(b)
+      alternatives=this.clearTiles(b)
       if(alternatives.length) goal=alternatives.map(t=>key(t.x,t.d)).join(',')
     }
     if(!this.grid.has(goal)){
@@ -265,9 +274,7 @@ export class Field {
     // Grow only the part of the reverse search needed by nearby walkers.
     const search=this.grid.get(goal)
     const {next,queue}=search
-    let nearby=this.reachableTiles(a)
-    // Whoever has squeezed in between two things has to come out first.
-    if(!nearby.length) nearby=this.reachableTiles(a,3)
+    const nearby=this.clearTiles(a)
     if(!nearby.length) return a
     const origin=nearby[0]
     const start=key(origin.x,origin.d)
