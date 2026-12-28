@@ -5,8 +5,8 @@ import {bearing,clamp,distance} from '../../src/field.js'
 import {inView} from '../../src/arrivals.js'
 
 const taps={KeyZ:g=>g.requestCover(),KeyX:g=>g.directFire(),KeyV:g=>g.rally(false),KeyH:g=>g.rally(true),KeyB:g=>g.flankTarget(),
-  KeyR:g=>g.reloadKey(),KeyQ:g=>g.switch(),KeyE:g=>g.interact?.(),
-  KeyF:g=>{if(!g.hearsOut && !g.front && (g.queue.length || g.complete && g.wait>0)) g.skip?.()}}
+  KeyR:g=>g.reloadKey(),KeyQ:g=>g.switch(),KeyE:g=>{if(!((g.manning || !(g.ops && g.action)) && g.manGun?.())) g.interact?.()},
+  KeyF:g=>{if(!g.strikeOut?.() && !g.hearsOut && !g.front && (g.queue.length || g.complete && g.wait>0)) g.skip?.()}}
 
 export class Pilot {
   constructor(game,{hz=60,...skill}={}){
@@ -25,9 +25,9 @@ export class Pilot {
     if(out.fire && !this.wasFiring) game.trigger()
     this.wasFiring=out.fire
     for(const code of out.tap) taps[code]?.(game)
-    const {forward,right,run,aim,crouch,jump,interact,fire}=out
+    const {forward,right,run,aim,crouch,jump,interact,fire,grenade}=out
     if(game.front) game.runTime+=dt
-    game.update(dt,{forward,right,run,aim,crouch,jump,interact,fire,still:false})
+    game.update(dt,{forward,right,run,aim,crouch,jump,interact:interact && !game.manning,fire,grenade,still:false})
     this.time+=dt
     this.lookAround()
     this.watch?.(game)

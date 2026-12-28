@@ -1,7 +1,8 @@
 // A stand-in for a player's hands. It reads the same state a person sees on
 // screen and answers only with keys, buttons and a limited turn rate. It never
 // writes to the game. The headless and browser drivers share it.
-import {bearing,chestDrop,clamp,distance} from '../../src/field.js'
+import {bearing,chestDrop,clamp,distance,point} from '../../src/field.js'
+import {foresee,threatening,throwFrom} from '../../src/grenades.js'
 
 const wrap=angle=>Math.atan2(Math.sin(angle),Math.cos(angle))
 
@@ -34,10 +35,81 @@ export class Brain {
         if(off>1.1 && !(clock-(a.shotAt??-9)<.6)) continue
         this.seen.set(a,clock)
       }
-      const value=range+off*6
+      const value=range+off*6-(a.serving==='gunner'?14:0)
       if(value<cost){cost=value;best=a}
     }
     return best
+  }
+  // A machine gun owns what lies in front of it. Come at it from the side.
+  roundGun(game,goal){
+    if(!goal || this.skill<.3) return goal
+    const {p}=game
+    const gun=game.guns?.find(g=>g.side<0 && !g.out && g.state==='up' && distance(p,g)<45 &&
+      Math.abs(wrap(bearing(g,p)-g.yaw))<g.arc+.1 && distance(goal,g)<distance(p,g)+6)
+    if(!gun) return goal
+    const side=wrap(bearing(gun,p)-gun.yaw)<0?-1:1
+    for(const s of [side,-side]) for(const far of [16,11,22]){
+      const yaw=gun.yaw+s*(gun.arc+.35),at=point(gun.x+far*Math.sin(yaw),gun.d+far*Math.cos(yaw))
+      if(game.field.open(at.x,at.d,.4)) return at
+    }
+    return goal
+  }
+  // At somebody who was there a moment ago and has got behind something.
+  lob(game,out,dt,enemy){
+    const {p,clock}=game,t=this.throwing
+    if(t){
+      out.aim=out.fire=false
+      const turn=wrap(t.yaw-p.yaw),lift=t.pitch-p.pitch
+      out.dyaw=clamp(turn*(1-Math.exp(-dt*11)),-7*dt,7*dt)
+      out.dpitch=clamp(lift*(1-Math.exp(-dt*11)),-7*dt,7*dt)
+      out.forward=out.right=0
+      out.grenade=clock-t.at<.5 || Math.abs(turn)>.03 && clock-t.at<1.5
+      if(!out.grenade && clock-t.at>1.1) this.throwing=null
+      return
+    }
+    if(!(p.grenades>0) || enemy || this.skill<.3 || clock<(this.nextLob??0)) return
+    this.nextLob=clock+.7
+    const hidden=[...this.seen.entries()].map(([a])=>a).concat(game.people.filter(a=>a.serving==='gunner' && a.side<0))
+      .find(a=>a.hp>0 && !a.downed && distance(a,p)>10 && distance(a,p)<24) ?? game.people.find(a=>a.side<0 && a.hp>0 && !a.hidden && !a.downed &&
+        clock-(a.shotAt??-99)<4 && distance(a,p)>10 && distance(a,p)<24)
+    if(!hidden) return
+    const yaw=bearing(p,hidden)+(1-this.skill)*.08*(this.roll()-.5)
+    let best=null,miss=3.2
+    for(let pitch=-.25;pitch<.6;pitch+=.08){
+      const gap=distance(foresee(game,throwFrom({...p,yaw,pitch}),p.y+.08),hidden)
+      if(gap<miss) miss=gap,best=pitch
+    }
+    if(best===null) return
+    this.throwing={at:clock,yaw,pitch:best}
+    this.nextLob=clock+8
+  }
+  // What the hands do before the head has finished thinking.
+  startled(game,out,dt){
+    const {p,clock,field}=game,late=.75-.45*this.skill
+    const g=threatening(game)
+    if(g && g!==this.fearing?.g) this.fearing={g,at:clock}
+    if(!g) this.fearing=null
+    else if(clock-this.fearing.at>late && distance(g,p)<6.5){
+      let best=0,value=-Infinity
+      for(let i=0;i<8;i++){
+        const yaw=bearing(g,p)+i*Math.PI/4,to=point(p.x+3*Math.sin(yaw),p.d+3*Math.cos(yaw))
+        const worth=distance(g,to)-(field.visible(p,to,.3,.3,.34)?0:5)
+        if(worth>value) value=worth,best=yaw
+      }
+      const turn=wrap(best-p.yaw)
+      Object.assign(out,{forward:Math.round(Math.cos(turn)),right:Math.round(Math.sin(turn)),run:true,crouch:false,aim:false,fire:false,grenade:false})
+      this.throwing=null
+    }
+    const rush=game.people.find(a=>a.rush && a.hp>0 && distance(a,p)<2.1)
+    if(!rush) this.rushed=null
+    else{
+      this.rushed??=clock
+      if(clock-this.rushed>late-.38 && !game.blow && clock-(this.struck??-9)>.7){
+        out.dyaw=clamp(wrap(bearing(p,rush)-p.yaw),-7*dt,7*dt)
+        out.tap.push('KeyF')
+        this.struck=clock
+      }
+    }
   }
   think(game,dt){
     const {p,field}=game,{plan}=this
@@ -45,8 +117,9 @@ export class Brain {
     if(p.hp<=0) return out
     const covered=this.stood && dt>0?distance(p,this.stood)/dt:9
     this.stood={x:p.x,d:p.d}
-    const goal=typeof plan.go==='function'?plan.go(game):plan.go
+    let goal=typeof plan.go==='function'?plan.go(game):plan.go
     this.done=!goal || distance(p,goal)<=(plan.near??.8)
+    goal=this.roundGun(game,goal)
     const armed=game.kind==='long'||game.kind==='short'
     const enemy=plan.fight && armed?this.target(game):null
     let yaw=null,pitch=0
@@ -116,6 +189,8 @@ export class Brain {
       out.dyaw=clamp(wrap(yaw-p.yaw)*(1-Math.exp(-dt*(9+8*this.skill))),-limit,limit)
       out.dpitch=clamp((pitch-p.pitch)*(1-Math.exp(-dt*10)),-limit,limit)
     }
+    if(armed && plan.fight) this.lob(game,out,dt,enemy)
+    this.startled(game,out,dt)
     this.pressed=out.fire
     if(plan.tap){out.tap.push(...[plan.tap].flat());plan.tap=null}
     return out

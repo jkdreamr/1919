@@ -63,6 +63,7 @@ export async function open({url='http://localhost:5173/',width=960,height=540,fp
         if(out.crouch) codes.push('KeyC')
         if(out.jump) codes.push('Space')
         if(out.interact) codes.push('KeyE')
+        if(out.grenade) codes.push('KeyG')
         this.hold(...codes)
         for(const code of out.tap) this.tap(code)
         const rate=.0022*options.sensitivity*(1-game.p.aim*.48)

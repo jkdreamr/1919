@@ -431,6 +431,37 @@ export const acts={
     s.left=[.43,1.09,.3+step]
     s.right=[.41,1.08,.1-step]
     s.grip=[.95,.95]
+  }},
+  // Behind the gun, a fist on each handle and his face close to the sight.
+  gunner:{kneel:1,sling:1,play(s,t,{shake=0}){
+    const jolt=.012*shake*sin(t*61)
+    s.bow=.34+jolt
+    s.nod=.02
+    s.right=[-.07,.7+jolt,.5]
+    s.left=[.07,.7-jolt,.5]
+    s.grip=[1,1]
+  }},
+  // Feeding it. The next strip comes out of the box and goes in flat.
+  loader:{kneel:1,sling:1,play(s,t,{feeding=0}){
+    const reach=feeding?smooth(feeding,1.5,2.1)*(1-smooth(feeding,2.5,2.8)):0,push=feeding?1-smooth(feeding,.5,1.2):0
+    s.bow=.42+.3*reach
+    s.nod=.06+.2*reach
+    s.look=-.2*reach
+    s.right=mix([-.08,.7,.44+.08*push],[-.3,.2,.3],reach)
+    s.left=mix([.12,.69,.42],[.02,.22,.34],reach)
+    s.grip=[.7,.55]
+  }},
+  // The rifle in his left hand, and everything else goes into the right arm.
+  lob:{sling:1,play(s,t,{age=0}){
+    const pull=smooth(age,.1,.35)*(1-smooth(age,.4,.6)),back=smooth(age,.45,1.05)*(1-smooth(age,1.12,1.27)),out=smooth(age,1.13,1.3)*(1-smooth(age,1.4,1.7))
+    s.bow=.12*pull-.3*back+.5*out
+    s.lean=-.12*back+.08*out
+    s.twist=-.65*back+.55*out
+    s.nod=.2*pull-.1*back
+    s.right=back>out?mix([-.1,1.15,.3],[-.42,1.58,-.36],back):mix([-.12,1.1,.3],[-.02,1.42,.66],out)
+    s.left=mix([.1,1.15,.31],[.22,1.45,.5],back)
+    s.grip=[1-out,.7]
+    if(age<1.24) s.props=[{kind:'grenade',hand:'right'}]
   }}
 }
 
