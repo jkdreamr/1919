@@ -2,7 +2,7 @@ import {bearing,distance,point} from './field.js'
 import {emplace,relieve} from './machineGun.js'
 import {march} from './march.js'
 import {elders,villagers} from './mountainHollow.js'
-import {onward} from './mountainNarrows.js'
+import {onward,rake} from './mountainNarrows.js'
 import {muster,standing} from './riflemen.js'
 import {called} from './squadNames.js'
 
@@ -359,7 +359,10 @@ export const crossingPhases=[
       const {now,tags,clock}=g,gun=deckGun(g)
       if(!gun || !swept(g)) return false
       if(g.once('swept')) now.sweptAt=clock
-      gun.focus=(clock-now.sweptAt)%8<5?{...point(31+4*Math.sin(clock*.9),226),y:.9}:null
+      // The whole deck, until Dong-wook lies on it. Then it keeps to the near end.
+      const all=now.step==='cross',at=all?point(31+4*Math.sin(clock*.9),226):point(23.6+3*Math.sin(clock*.7),226)
+      if(all && (clock-now.sweptAt)%8<5) gun.focus={...at,y:.9}
+      else rake(gun,at)
       for(const tag of now.sent??[]){
         const a=tags[tag]
         if(a?.hp && a.path && a.x>16 && a.x<26.4) Object.assign(a,{pause:clock+.4+Math.random(),duckUntil:clock+.6})
@@ -443,8 +446,6 @@ export const crossingPhases=[
       }
       if(['cross','shield','last'].includes(now.step)){
         comeUp(g)
-        const gun=deckGun(g)
-        if(gun && now.step!=='cross') gun.focus=null
         if(now.step==='cross') remanned(g)
         if(now.step==='cross' && g.once('column')){
           // The rest of them close up behind the ones who go.
@@ -529,6 +530,7 @@ export const crossingPhases=[
         g.sendOff(a.tag,over.filter(([x,d])=>x>a.x+1 || d>a.d+3 && d>230),{speed:3})
       }
       if(now.step==='drop'){
+        this.sweep(g)
         for(const [i,a] of standing(g).entries()) if(a.x>34 && !a.path && !a.guardPoint) g.post(a.tag,...farbank[i])
         if(now.dropped && clock-now.dropped>9 || p.d>238) g.breakOff(enemies,[18,190])
         if(now.dropped && g.at([41,243],5)) g.next()

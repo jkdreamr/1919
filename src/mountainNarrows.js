@@ -76,6 +76,12 @@ const ropeOf=id=>ropes.find(rope=>rope.id===id)
 const placeOf=g=>g.log.jobs.includes('pine') || gunSide(g)==='west'?ropeOf('pine').pegs:ropeOf('logs').pegs
 const standsIn=(a,x0,x1,d0,d1)=>a.x>x0 && a.x<x1 && a.d>d0 && a.d<d1
 
+// With nobody in front of it, a machine gun goes on hammering the ground it
+// wants to keep. That holds them there, and tells them where it stands.
+export function rake(gun,at){
+  const b=gun.men[0]?.target,off=b?.hp>0?bearing(gun,b)-gun.yaw:Math.PI
+  gun.focus=Math.abs(Math.atan2(Math.sin(off),Math.cos(off)))<gun.arc?null:{...at,y:.9}
+}
 // He gets down when he is shot at. He doesn't stay there all morning: a few
 // breaths, and on to the next bit of cover.
 export function onward(g,men,way,there,{range,rest=5}={}){
@@ -412,7 +418,11 @@ export const narrowsPhases=[
         for(const a of crew) Object.assign(a,{path:null,rally:null})
         emplace(g,{id:'theirs',...nest,yaw:-.2,arc:.8,crew}).spoke=true
       }
-      if(g.guns.some(gun=>gun.id==='theirs' && gun.state==='up' && !gun.out) && g.once('mg')) g.shout('mg')
+      const theirs=g.guns.find(gun=>gun.id==='theirs' && gun.state==='up' && !gun.out)
+      if(theirs){
+        if(g.once('mg')) g.shout('mg')
+        rake(theirs,point(11*Math.sin(clock*.4),127.4))
+      }
       if(t>14*pace+late && g.once('third')) this.third(g,size(g,4,6,7))
       // A company has more sections than two. Another starts up the lane whenever
       // the draw goes quiet.
