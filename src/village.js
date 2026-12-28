@@ -583,9 +583,14 @@ const beats={
         send(ops,'taesik',[[-.5,30],[0,8],[0,-21]],1.7)
       }
       // She has read every word of it, and now she wants to go.
-      ops.aim(friend,'Min-jae','Hear what Min-jae wants to do','')
-      for(const name of ['friend','sister']) look(ops,name,p,dt)
-      if(distance(post,p)<6 && ops.elapsed('gone',dt)<3) return false
+      ops.aim(friend,'Min-jae','Walk with Min-jae','')
+      if(distance(post,p)<6 && ops.elapsed('gone',dt)<3){
+        for(const name of ['friend','sister']) look(ops,name,post,dt)
+        return false
+      }
+      if(ops.once('on')) facts.legs={}
+      ops.beside('sister',1.3,-.7)
+      ops.lead('friend',[[-1.5,41.5],[-.9,49],[-.8,60]],{pace:1.9,gap:5})
       ops.once('asked',[
         E('오빠, 나 그거 다 읽었어. 나도 장에 갈래.','I read the whole thing, Jun-seo. I want to come, too.'),
         J('안 돼. 넌 집에 있어.','No. You’re staying home.'),

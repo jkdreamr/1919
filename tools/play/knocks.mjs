@@ -1,6 +1,6 @@
 // A visitor who hears people out, gets down when two knocks come, and waits for
 // a turned back before anything changes hands.
-import {distance} from '../../src/field.js'
+import {bearing,distance} from '../../src/field.js'
 import {timing} from '../../src/rhythm.js'
 
 // to: who gets the nail. fed: who gets the white rice. clumsy: doesn't care who looks.
@@ -17,7 +17,8 @@ export function listener({own='SSL',brothers='SLS',to='cell6',fed='cell4',wrong=
       if(ops.asking==='still') return plan.face=wrong?{x:ops.goal.x+Math.sin(bot.time*4),d:ops.goal.d}:null,true
       const side=Math.floor(bot.time/.42)%2?1:-1,{goal}=ops
       const no=(ops.asking==='no')!==!!wrong
-      plan.face={x:goal.x+(no?side*.8:0),d:goal.d,y:no?1.4:1.4+side*.55}
+      const yaw=bearing(p,goal),range=distance(p,goal),off=no?side*.3*range:0
+      plan.face={x:goal.x+off*Math.cos(yaw),d:goal.d-off*Math.sin(yaw),y:1.4+(no?0:side*.2*range)}
       return true
     }
     if(action?.id==='dead' || action?.id==='down'){

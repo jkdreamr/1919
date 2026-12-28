@@ -85,11 +85,12 @@ export function tapping(ops,dt){
 // --- The first night ------------------------------------------------------
 // The nail comes out a quarter of a turn at a time. Two knocks from next door
 // are all the warning there is: get down, and leave it alone.
-const turns=5
+const turns=8
 function round(ops,dt){
   const {facts,p,game}=ops,guard=ops.who('guard'),first=!facts.passes
   if(!facts.coming){
-    if(!(first?facts.turned>0 && !game.queue.length:facts.passes===1?facts.answered:ops.elapsed('again',dt)>19)) return
+    // He comes back while there is still a nail to catch somebody at.
+    if(first?!facts.turned:facts.turned>=turns && facts.passes>1 || ops.elapsed('again',dt)<6.5) return
     Object.assign(facts,{coming:1,knocked:0,rapped:0,hit:0})
     for(const id of ['again','up','there']) facts.time[id]=0
     ops.send(guard,[[-.3,20],[-.9,2.4],[-1.15,.9]],first?2.7:3.3)
@@ -148,7 +149,7 @@ const night={
     round(ops,dt)
     const left=turns-facts.turned,danger=facts.coming===1 && facts.knocked
     if(left>0){
-      if(ops.offer('pry',nailed,'Twist the nail loose',{time:2,height:1.2,reach:1.8})){
+      if(ops.offer('pry',nailed,'Twist the nail loose',{time:1.9,height:1.2,reach:1.8})){
         facts.turned++
         ops.spent=false
         game.emit(facts.turned===turns?'switch':'scrape',nailed)
@@ -156,7 +157,8 @@ const night={
       }else if(ops.active && ops.holding==='pry' && Math.floor(ops.held/.5)!==Math.floor((ops.held-dt)/.5)) game.emit('creak',nailed)
     }
     // He is told about the others while he works, or while he lies there.
-    const told=play(ops,'night',dt,[
+    // Nobody whispers or knocks while he is at the bars.
+    const told=!danger && play(ops,'night',dt,[
       ()=>facts.passes>0 && undefined,
       [T('우린 밤마다 두드리네. 누가 아직 살아 있는지.','We knock every night, to hear who is still alive.'),
         J('민재… 제 친구 민재도 같이 묶여 왔어요.','Min-jae… My friend Min-jae was tied to the same rope.')],
@@ -638,14 +640,14 @@ function rest(ops,dt){
   const {facts,game}=ops
   if(game.queue.length>1) return false
   ops.aim(sheet,'Statement','They want three more names','')
-  if(!facts.dead && ops.offer('dead',sheet,'Write your dead grandfather’s name',{time:3,height:1.05,front:.93,hands:'write'})){
+  if(!facts.dead && ops.offer('dead',sheet,'Write your dead grandfather’s name',{time:3,height:1.05,front:.75,hands:'write'})){
     facts.dead=1
     ops.talk([K('…너희 할아버지는 돌아가셨잖아.','…Your grandfather is dead.'),J('응. 그러니까 아무도 못 잡아가.','Yes. So nobody can arrest him.')])
     ops.save()
     return
   }
   if(ops.active && ops.holding==='dead') brush(ops,dt)
-  if(ops.offer('down',point(desk.x-.55,41.86),'Put the brush down',{height:1.05,front:.93})) return void game.emit('wood',desk)
+  if(ops.offer('down',point(desk.x-.55,41.86),'Put the brush down',{height:1.05,front:.75})) return void game.emit('wood',desk)
   if(ops.elapsed('blank',dt)>9) ops.chat('blank',I('書け。','Write.'))
   return facts.time.blank>22
 }
