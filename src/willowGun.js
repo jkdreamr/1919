@@ -1,5 +1,5 @@
 import {arrive} from './arrivals.js'
-import {distance,point} from './field.js'
+import {bearing,distance,point} from './field.js'
 import {explode,lobAt} from './grenades.js'
 import {emplace,relieve} from './machineGun.js'
 import {tags as riflemen} from './riflemen.js'
@@ -89,11 +89,13 @@ export function roadGun(ops,dt,column){
       facts.crews++
       relieve(gun,crew(ops))
     }
+    rake(ops,gun)
     if(!quiet(gun)){
       volunteer(ops,gun,ops.elapsed('raking',up?dt:0),dt)
       return true
     }
     facts.gun=2
+    gun.focus=null
     facts.time.counter=0
     // Whoever is still beside it has only his rifle now.
     Object.assign(gun,{strips:4,rounds:30,feeding:0,crew:[],men:[],out:true})
@@ -152,6 +154,15 @@ export function roadGun(ops,dt,column){
   }
   ops.save()
   return false
+}
+
+// With nobody in front of it, it goes on hammering the gap in the bank and
+// the road up to it. That is what keeps them all on the wrong side, and it is
+// how he hears where it stands.
+function rake(ops,gun){
+  const a=gun.men?.[0],b=a?.target,{clock}=ops
+  const facing=b?.hp>0 && Math.abs(Math.atan2(Math.sin(bearing(gun,b)-gun.yaw),Math.cos(bearing(gun,b)-gun.yaw)))<firing
+  gun.focus=facing?null:{x:5.2*Math.sin(clock*.31),d:126+7*Math.sin(clock*.19+1),y:.55}
 }
 
 // He won't go, so somebody else does, and it costs him.

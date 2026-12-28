@@ -1056,7 +1056,8 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       break
     // One round of eight a second. Short, so that they stay a row of beats.
     case 'gun': {
-      const [level, rate, color] = reports.gun
+      // Theirs carries over every rifle there is: it is the sound to look for.
+      const [own, rate, color] = reports.gun, level = metres > 3 ? own * 1.75 : own
       const far = clamp((metres - 12) / 75)
       const takes = mix.bank.muzzle
       if (far < 0.95) voice.sample(takes[variation(mix, 'muzzle', takes.length)], rate * range(0.97, 1.03), level * (1 - far * 0.6), 0,
@@ -1419,8 +1420,12 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       break
     }
     case 'blast':
-      voice.noise(1650 * pitch, 0.61, 0.35, 0.54)
-      voice.tone(115 * pitch, 0.83, 0.48, 0.006, 42)
+      // The crack, then the blow in the chest, then the earth coming down.
+      voice.noise(2700 * pitch, 0.45, 0.05, 2.1 * clamp(1.2 - metres / 60), 0.0005)
+      voice.noise(1650 * pitch, 0.61, 0.35, 0.8, 0.001)
+      voice.tone(88 * pitch, 0.62, 1.5, 0.002, 30)
+      voice.tone(52 * pitch, 1.1, 0.8, 0.012, 27)
+      voice.noise(110 * pitch, 0.6, 0.7, 2.6, 0.002)
       voice.noise(193 * pitch, 0.48, 2.45, 1.35, 0.018)
       voice.noise(495, 0.62, 1.91, 0.54, 0.031, 0.12)
       voice.noise(135, 0.58, 2.61, 0.7, 0.12, 0.4)
@@ -1849,7 +1854,7 @@ function battle(mix, combat, pulse, time, { heat = 0, hush = 0, yaw = 0 }) {
   }
   if (combat && heat > 0.35 && pulse % 23 === 9) {
     const [pan] = from(0.9)
-    effect(mix, 'blast', time, pan, 0.22, null, false, 0, { front: -0.6, behind: true })
+    effect(mix, 'blast', time, pan, 0.22, null, false, 90, { front: -0.6, behind: true })
   }
 }
 
