@@ -65,11 +65,13 @@ const starts=[
 ]
 for(const start of starts) start.s=along(lines.lane,point(start.at[0],start.at[1]),start.s??(start===starts[1]?62:82))
 
-export function runThings(ops){
-  for(const s of stacks) ops.prop('stack-'+s.id,s.look,s.x,s.d,{yaw:s.id==='yard'?0:.2})
+// The bed is off the ground, but nobody walks through the wheels.
+export function runThings(ops){ops.put('wain','table',wain.x,wain.d,{look:'stall',w:2.1,l:3.1,h:1.3})}
+// What stands about the town all day. Every new scene clears the ground first.
+export function litter(ops){
+  if(ops.decor.has('wain')) return
+  for(const s of stacks) if(!ops.decor.has('stack-'+s.id) && !ops.facts.pulled?.[s.id]) ops.prop('stack-'+s.id,s.look,s.x,s.d,{yaw:s.id==='yard'?0:.2})
   ops.prop('wain','wain',wain.x,wain.d,{yaw:.12})
-  // The bed is off the ground, but nobody walks through the wheels.
-  ops.put('wain','table',wain.x,wain.d,{look:'stall',w:2.1,l:3.1,h:1.3})
   for(const [i,q] of quilts.entries()) ops.prop('quilts'+i,'quilts',(q.a+q.b)/2,q.d,{long:(q.b-q.a)/5})
 }
 
@@ -206,14 +208,15 @@ function carriers(ops,dt){
     for(const [a,x] of [[front,t.x],[rear,t.x-beam.length+.4]]){
       free(a)
       engage(ops,a.key)
-      Object.assign(a,{x,d:beam.d,yaw:Math.PI/2,walk:0,pose:'carry'})
+      Object.assign(a,{x,d:beam.d+.21,yaw:Math.PI/2,walk:0,pose:'shoulder'})
     }
   }
   const moving=!t.done && run.s>56
   if(moving) t.x=Math.min(3.2,t.x+dt*1.65)
   if(t.x>=3.2) t.done=1
-  for(const [a,x] of [[front,t.x],[rear,t.x-beam.length+.4]]) Object.assign(a,{x,d:beam.d,yaw:Math.PI/2,walk:moving?1:0,path:null,still:null,pose:'carry'})
-  const dip=t.dipped?Math.max(.34,.94-(ops.clock-t.dipped)*3):.94
+  for(const [a,x] of [[front,t.x],[rear,t.x-beam.length+.4]]) Object.assign(a,{x,d:beam.d+.21,yaw:Math.PI/2,walk:moving?1:0,path:null,still:null,pose:t.dipped?null:'shoulder'})
+  // On their shoulders, until it slips.
+  const fallen=t.dipped?ops.clock-t.dipped:0,dip=Math.max(.11,1.5-4.9*fallen*fallen)
   ops.prop('timber','timber',t.x-beam.length/2+.2,beam.d,{y:dip})
   // He has to go under it, or round the front of it.
   const from=t.x-beam.length,low=p.crouch>.45 || p.slide || game.vault
@@ -297,7 +300,8 @@ export const chase={
     }
     if(facts.leg===0 && run.s>starts[1].s-1.5) facts.leg=1,ops.save()
     if(facts.leg===1 && run.s>starts[2].s-1) facts.leg=2,ops.save()
-    const goal=place(lines[run.way],run.s+7)
+    // The next corner he has to get to.
+    const goal=lines[run.way].find(q=>q.s>run.s+6)??line.at(-1)
     const next=nextUp(ops)
     ops.aim(run.s>line.at(-1).s-13?wain:goal,'','Lead the police away from Ok-bun',next)
     if(p.x<-6 && p.d<-1 && p.d>-10.4) return yard(ops,dt)

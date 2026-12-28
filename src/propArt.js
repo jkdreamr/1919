@@ -111,8 +111,7 @@ const small={
   wain:()=>[[0,.88,0,1.7,.09,3,oak],[-.82,1.1,0,.07,.36,3,brown],[.82,1.1,0,.07,.36,3,brown],[-.4,.86,2.3,.09,.09,1.9,dark],[.4,.86,2.3,.09,.09,1.9,dark],[.4,.42,3.05,.07,.86,.07,dark],[-.4,.42,3.05,.07,.86,.07,dark],
     ...[-1,1].flatMap(u=>[[u*1.02,.66,-.2,1.32,.09,0,brown,0,0,Math.PI/2,26],[u*1.02,.66,-.2,1.14,.1,0,0x2d2620,0,0,Math.PI/2,26],
       ...[0,1,2,3].map(i=>[u*1.03,.66,-.2,.06,1.2,.07,oak,0,i*Math.PI/4]),[u*1.05,.66,-.2,.24,.16,0,iron,0,0,Math.PI/2,12]]),[0,.66,-.2,.08,2,0,iron,0,0,Math.PI/2,8]],
-  quilts:()=>[[-2.4,.92,0,.09,1.84,0,brown,0,0,.02,8],[2.4,.92,0,.09,1.84,0,dark,0,0,-.03,8],[0,1.82,0,.05,4.9,0,0x8d7c5e,0,0,Math.PI/2,6],
-    ...[[-1.62,1.42,0x7d2f2b,0xe9e2d0],[-.1,1.5,0x35506e,0xe6dcc4],[1.5,1.34,0x5a6b3e,0xe9e2d0]].flatMap(([x,w,top,edge],i)=>[[x,1.3,.035,w,1.04,.035,top,0,.05],[x,1.3,-.045,w,1.04,.03,edge,0,-.06],[x,1.835,0,w,.05,.12,top],[x,.8,.06,w,.08,.04,edge,0,.05],[x-w*.25,1.3,.056,.05,1,.012,edge,0,.05],[x+w*.25,1.3,.056,.05,1,.012,edge,0,.05]])],
+  quilts:()=>[],
   timber:()=>[[0,0,0,5.6,.2,.2,0x8b6a48],[-2.805,0,0,.012,.17,.17,0xc9a878],[2.805,0,0,.012,.17,.17,0xc9a878],[0,.101,0,5.5,.006,.12,0x7a5a3c]],
   // Two posts, a bed, a screw and a bar to pull. As heavy as it looks.
   press:()=>[[0,.09,0,.5,.12,.62,black],[-.22,.44,0,.055,.62,.07,iron],[.22,.44,0,.055,.62,.07,iron],[0,.74,0,.52,.09,.1,black],[0,.56,0,.05,.32,.05,iron,0,0,0,10],
@@ -232,6 +231,38 @@ function strawHeap(){
   }
   return mergeGeometries(pieces)
 }
+// Three quilts over a rope between two poles, heavy in the middle.
+function quiltLine(){
+  const pieces=[],tint=new T.Color(),sag=x=>1.86-.1*(1-(x/2.4)**2)
+  const paint=(g,tone)=>{
+    const {position:at,uv}=g.attributes,tones=new Float32Array(at.count*3)
+    for(let i=0;i<at.count;i++) tone(at.getX(i),at.getY(i),at.getZ(i),uv.getX(i),uv.getY(i)).toArray(tones,i*3)
+    g.setAttribute('color',new T.BufferAttribute(tones,3))
+    g.computeVertexNormals()
+    pieces.push(g.toNonIndexed())
+  }
+  for(const x of [-2.42,2.42]) paint(new T.CylinderGeometry(.035,.05,1.98,8).translate(x,.98,0).rotateZ(x*.012),()=>tint.setHex(0x8a6b48))
+  for(let i=0;i<12;i++){
+    const a=-2.42+4.84*i/12,b=a+4.84/12,rope=new T.CylinderGeometry(.013,.013,Math.hypot(b-a,sag(b)-sag(a))+.01,5)
+    paint(rope.rotateZ(Math.PI/2+Math.atan2(sag(b)-sag(a),b-a)).translate((a+b)/2,(sag(a)+sag(b))/2,0),()=>tint.setHex(0xb39a6d))
+  }
+  for(const [x,w,top,edge] of [[-1.6,1.42,0x8e3a33,0xf0e6d2],[-.08,1.36,0x44688a,0xeee2c6],[1.5,1.42,0x6d7f4d,0xf0e6d2]]) for(const side of [1,-1]){
+    // The front hangs lower than the back, and neither hangs straight.
+    const long=side>0?1.13:.86,g=new T.PlaneGeometry(w,long,22,16),at=g.attributes.position,{uv}=g.attributes
+    for(let k=0;k<at.count;k++){
+      const u=at.getX(k)/w+.5,down=.5-at.getY(k)/long,px=x+at.getX(k)
+      const fold=(.018+.05*down)*Math.sin(u*12+x*3+side)+.022*down*Math.sin(u*27+x)
+      at.setXYZ(k,px+.012*Math.sin(down*6+x),sag(px)+.018-long*down-.035*down*Math.sin(u*Math.PI)*side,side*(.03+.045*Math.sin(Math.min(1,down*7)*Math.PI/2))+fold)
+      uv.setXY(k,u*w*1.5,down*long*1.5)
+    }
+    paint(g,(px,y,z,u,v)=>{
+      const across=u/(w*1.5),down=v/(long*1.5),border=across<.085 || across>.915 || down>.88
+      const shade=.8+.2*Math.sin(across*12+x*3+side+1.2)
+      return tint.setHex(border?edge:top).multiplyScalar(shade*(1-.22*(down<.06?1:0)))
+    })
+  }
+  return mergeGeometries(pieces)
+}
 function trodden(list){
   return mergeGeometries(list.map(([kind,x,d,w,l,yaw])=>{
     // The outline fills only part of its picture; the rest is the soft edge.
@@ -248,6 +279,7 @@ export class PropArt {
     this.wood=new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null,color:new T.Color(1.45,1.45,1.45)})
     this.dust=new T.MeshLambertMaterial({vertexColors:true})
     this.straw=new T.MeshLambertMaterial({vertexColors:true,map:tex?.straw??null,normalMap:tex?.straw?.userData?.relief??null,color:new T.Color(1.25,1.2,1.1),side:T.DoubleSide})
+    this.linen=new T.MeshLambertMaterial({vertexColors:true,map:tex?.linen??null,color:new T.Color(1.5,1.5,1.5),side:T.DoubleSide})
     this.snow=new T.MeshLambertMaterial({map:snowPrints(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
     this.metal=new T.MeshPhongMaterial({vertexColors:true,specular:0x55504a,shininess:26})
     // Two lanterns can throw light at once. The rest only show their flame.
@@ -339,8 +371,8 @@ export class PropArt {
       let item=this.decor.get(id)
       if(!item){
         const soft=trails[it.look],kept=!small[it.look] && !soft
-        if(!kept && !this.shared.has(it.look)) this.shared.set(it.look,soft?trodden(soft()):it.look==='heap'?strawHeap():small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
-        const mesh=kept?propMesh({kind:it.look,...table[it.look],...it.spec})??new T.Group():new T.Mesh(this.shared.get(it.look),soft?this.snow:it.look==='chalk'?this.dust:it.look==='heap'?this.straw:this.wood)
+        if(!kept && !this.shared.has(it.look)) this.shared.set(it.look,soft?trodden(soft()):it.look==='heap'?strawHeap():it.look==='quilts'?quiltLine():small[it.look]().length?build(small[it.look]()):new T.BufferGeometry())
+        const mesh=kept?propMesh({kind:it.look,...table[it.look],...it.spec})??new T.Group():new T.Mesh(this.shared.get(it.look),soft?this.snow:it.look==='chalk'?this.dust:it.look==='heap'?this.straw:it.look==='quilts'?this.linen:this.wood)
         mesh.rotation.order='YXZ'
         if(!kept) mesh.castShadow=!soft && !['paper','mat','hole','chalk'].includes(it.look)
         mesh.receiveShadow=true

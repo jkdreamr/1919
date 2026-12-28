@@ -96,7 +96,7 @@ export class Battle {
   get fighting(){return this.pending>0||this.people.some(a=>a.side===-1 && a.hp>0 && !a.retreating && !a.fled)}
   get handsBusy(){return !!(this.vault || this.signalTime || this.helpTime || this.hold || this.binding)}
   // Everything that keeps a hand off the trigger.
-  get busy(){return this.handsBusy || !!(this.arm || this.blow || this.manning)}
+  get occupied(){return this.handsBusy || !!(this.arm || this.blow || this.manning)}
   // A machine gun nobody serves, within reach.
   get gunNear(){return gunNear(this)}
   manGun(){return manGun(this)}
@@ -291,7 +291,7 @@ export class Battle {
   // long as his air lasts, and shake for a moment when he has to let it go.
   holdBreath(dt,input){
     const {p,clock}=this
-    const wants=input.aim && input.run && p.aim>.45 && !!props[this.kind] && !this.reload && !this.swap && !this.busy && p.hp>0
+    const wants=input.aim && input.run && p.aim>.45 && !!props[this.kind] && !this.reload && !this.swap && !this.occupied && p.hp>0
     const active=wants && this.air>0 && (this.airless || this.air>.4)
     if(active && !this.airless){
       this.emit('inhaled')
@@ -398,7 +398,7 @@ export class Battle {
     this.emit('wave',this.round,caller)
   }
   switch(){
-    if(this.index<4||this.swap>0||this.busy||!props[this.kind]) return
+    if(this.index<4||this.swap>0||this.occupied||!props[this.kind]) return
     this.next=this.kind==='long'?'short':'long'
     this.buffered=0
     this.reload=0
@@ -407,7 +407,7 @@ export class Battle {
   }
   refill(){
     if(this.reserve && !this.reserve[this.kind]) return
-    if(!props[this.kind]||this.reload||this.swap||this.busy||this.ammo[this.kind]===props[this.kind].capacity) return
+    if(!props[this.kind]||this.reload||this.swap||this.occupied||this.ammo[this.kind]===props[this.kind].capacity) return
     this.reload=.001
     // If R arrives during extraction, finish that stroke and load directly
     // into the open action instead of closing and reopening the bolt.
@@ -418,7 +418,7 @@ export class Battle {
     this.emit('reload')
   }
   reloadKey(){
-    if(this.busy) return
+    if(this.occupied) return
     if(!this.reload) return this.refill()
     if(!this.arcade || this.quickAttempt) return
     this.quickAttempt=true
@@ -490,7 +490,7 @@ export class Battle {
   }
   fire(){
     const p=this.p, spec=props[this.kind]
-    if(!spec||p.cooldown>0||this.reload||this.swap||this.busy||p.hp<=0) return
+    if(!spec||p.cooldown>0||this.reload||this.swap||this.occupied||p.hp<=0) return
     // A tapped trigger stays buffered while the stock comes up from a sprint.
     if(p.sprint>.2) return
     if(!this.ammo[this.kind]) return this.refill()
@@ -910,17 +910,17 @@ export class Battle {
     const settle=Math.exp(-dt*(this.kind==='long'?13:18))
     p.turnLag=clamp(p.turnLag*settle+Math.atan2(Math.sin(turn),Math.cos(turn)),-.16,.16)
     p.pitchLag=clamp(p.pitchLag*settle+tilt,-.12,.12)
-    p.aim+=(Number(!!input.aim&&!this.reload&&!this.swap&&!this.busy&&!!props[this.kind])-p.aim)*smooth
+    p.aim+=(Number(!!input.aim&&!this.reload&&!this.swap&&!this.occupied&&!!props[this.kind])-p.aim)*smooth
     if(!this.manning || !sitAtGun(this,dt,input)) this.movePlayer(dt,input)
     this.steadyAim(dt,input.still)
     // Resume the interrupted motion when the hands return to the weapon.
-    if(this.swap && !this.busy){
+    if(this.swap && !this.occupied){
       this.swap=Math.max(0,this.swap-dt*2)
       if(this.swap<.5) this.kind=this.next
     }
     // Whoever put the rifle down for something heavier stopped loading it.
     if(!props[this.kind]) this.reload=0
-    if(this.reload && !this.busy){
+    if(this.reload && !this.occupied){
       this.reload+=dt/props[this.kind].duration
       if(this.reload>=1){
         const missing=props[this.kind].capacity-this.ammo[this.kind]
