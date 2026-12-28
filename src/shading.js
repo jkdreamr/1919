@@ -235,6 +235,8 @@ export const airlight=`
       vec2 bank=eye.xz+heading.xz*min(reach,60.);
       low*=.5+airDrift(bank*.07+vec2(airClock*.05,airClock*.02));
     }
+    // Level ground runs out before the haze has quite taken it.
+    depth+=2.4*smoothstep(95.,185.,reach)*exp(-.09*abs(path.y));
     vec3 kept=exp(-(depth+low)*vec3(.93,1.,1.1));
     float facing=.5+.5*dot(heading,airSun);
     float front=facing*facing; front*=front;

@@ -25,10 +25,13 @@ import {paintMap,paintValley} from './map.js'
 import {streamX} from './relief.js'
 import {districtAt,riverX} from './districts.js'
 import {rainfall} from './nature.js'
+import {atFeet,fuse,threatening} from './grenades.js'
+import {strikeTarget} from './melee.js'
+import {Gamepad} from './gamepad.js'
 
 const $=id=>document.getElementById(id)
 const canvas=$('film'), menu=$('menu')
-const defaults={sensitivity:1,quality:1,scale:0,master:.78,music:.75,effects:.85,dialogue:1,subtitles:2,still:false,reduced:false}
+const defaults={sensitivity:1,quality:1,scale:0,master:.78,music:.75,effects:.85,dialogue:1,subtitles:2,still:false,reduced:false,invert:false}
 const read=key=>{
   try{return JSON.parse(localStorage.getItem('forgotten-1-'+key))}catch{return null}
 }
@@ -104,7 +107,7 @@ const nav=items=>'<nav>'+items.join('')+'</nav>'
 const controls=[
   ['Move','W A S D'],['Look','Mouse or arrow keys'],['Interact','E'],['Tie fence, give aid or knock','Hold E'],['Advance line / skip exchange','Tap / hold F'],
   ['Write with chalk','S / D or hold E'],['Pass a copy to a merchant','E'],['Raise the Korean flag','Hold left mouse'],['Sprint','Hold Shift'],['Crouch','Hold C'],['Jump or vault a fence or crate','Space'],['Fire','Left mouse'],
-  ['Slide','C while sprinting'],['Aim','Right mouse'],['Front Lines slow time','Aim + Shift'],['Reload','R'],['Front Lines quick reload','Tap R in the gold band'],
+  ['Slide','C while sprinting'],['Aim','Right mouse'],['Hold breath, or slow time in Front Lines','Aim + Shift'],['Throw a grenade','G, or hold to aim it'],['Strike up close','F'],['Man a machine gun','E'],['Reload','R'],['Front Lines quick reload','Tap R in the gold band'],
   ['Call squad to hold here','H'],['Send squad ahead','V'],['Request covering fire','Z'],
   ['Peek over low cover','Hold C + right mouse'],['Signal a recruited merchant','Face the seller + X'],['Direct squad fire','Aim at a soldier + X'],
   ['Send a rifleman to flank','Aim at a soldier + B'],
@@ -177,6 +180,15 @@ function pauseMenu(){
   const skip=game.part==='road'?btn('Skip to 1919','level0'):''
   screen('paused','<h2>Paused</h2><p>'+game.chapter.name+'</p>'+nav([btn('Resume','resume'),btn(restart,'continue'),skip,btn('Settings','settings'),btn('Controls','controls'),btn('Main Menu','home')]))
 }
+// A controller presses the same keys.
+const pad=new Gamepad({
+  key(code,on){document.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code,key:code==='Escape'?'Escape':'',bubbles:true}))},
+  trigger(on){
+    press=on
+    if(on) game?.trigger()
+  },
+  aim(on){aim=on}
+})
 function capture(){
   if(document.pointerLockElement||!canvas.requestPointerLock) return
   const fallback=()=>{
@@ -256,7 +268,7 @@ function page(name){
   if(name==='levelraid') return resumeRaid({known:[]})
   if(name.startsWith('level')) return start(Number(name.slice(5)))
   if(name==='chapters') return chapterMenu()
-  if(name==='controls') return screen(name,'<h2>Controls</h2>'+controls.map(([key,text])=>'<div class="row"><span>'+key+'</span><span>'+text+'</span></div>').join('')+back())
+  if(name==='controls') return screen(name,'<h2>Controls</h2>'+(pad.active?pad.controls:controls).map(([key,text])=>'<div class="row"><span>'+key+'</span><span>'+text+'</span></div>').join('')+back())
   if(name==='archive') return screen(name,'<h2>Historical Archive</h2>'+nav(historyEntries.map((e,i)=>btn(e.title,'doc'+i)))+back())
   if(name==='interlude') return interlude(...lastCard)
   if(name.startsWith('doc')){
@@ -273,13 +285,13 @@ function page(name){
     const range=(title,key,min,max)=>row(title,key,'<span><output>'+settingValue(key)+'</output><input FIELD type="range" min="'+min+'" max="'+max+'" step=".05" value="'+options[key]+'"></span>')
     const select=(title,key,values)=>row(title,key,'<select FIELD>'+values.map(([id,label])=>'<option value="'+id+'" '+(id===(key==='quality' && options.ultra?3:options[key])?'selected':'')+'>'+label+'</option>').join('')+'</select>')
     const check=(title,key)=>row(title,key,'<input FIELD type="checkbox" '+(options[key]?'checked':'')+'>')
-    screen(name,'<h2>Settings</h2><div class="preferences"><section><h3>Input &amp; display</h3>'+range('Mouse sensitivity','sensitivity',.2,3)+
+    screen(name,'<h2>Settings</h2><div class="preferences"><section><h3>Input &amp; display</h3>'+range('Look sensitivity','sensitivity',.2,3)+
       select('Difficulty','difficulty',[['story','Story'],['resistance','Resistance'],['veteran','Veteran']])+
       select('Vertical FOV','fov',[55,60,65,70,75,80,85].map(value=>[value,value+'°']))+
       select('Graphics','quality',[[0,'Low'],[1,'Medium'],[2,'High'],[3,'Ultra']])+select('Resolution','scale',[[0,'Auto'],[.5,'50%'],[.7,'70%'],[.85,'85%'],[1,'100%']])+
       '</section><section><h3>Audio</h3>'+range('Master volume','master',0,1)+range('Music','music',0,1)+range('Effects','effects',0,1)+
       range('Voices','dialogue',0,1)+
-      '</section><section><h3>Accessibility</h3>'+select('Subtitles','subtitles',[[2,'Bilingual'],[1,'English'],[0,'Off']])+check('Objective marker','guide')+check('Toggle aim','toggleAim')+check('Reduced motion','still')+check('Reduced violence','reduced')+'</section></div>'+back(),'panel settings')
+      '</section><section><h3>Accessibility</h3>'+select('Subtitles','subtitles',[[2,'Bilingual'],[1,'English'],[0,'Off']])+check('Objective marker','guide')+check('Toggle aim','toggleAim')+check('Invert vertical look','invert')+check('Reduced motion','still')+check('Reduced violence','reduced')+'</section></div>'+back(),'panel settings')
   }
   if(name==='next'&&nextPage) nextPage()
 }
@@ -363,6 +375,14 @@ function showIncoming(){
     mark.style.transform='rotate('+(arc.angle-game.p.yaw)+'rad)'
   })
 }
+// What the hands of somebody with a controller notice.
+const thumps={shot:[.55,.7,.09],pistol:[.3,.6,.07],gun:[.6,.5,.06],hurt:[.9,.6,.24],butt:[.7,.4,.12],nearMiss:[0,.35,.05]}
+function felt(name,a){
+  if(options.still || !game) return
+  if(name==='blast') return pad.shake(1.4-distance(game.p,a)/18,.7-distance(game.p,a)/30,.34)
+  if(name==='gun' && !game.manning) return
+  if(thumps[name]) pad.shake(...thumps[name])
+}
 function event(name,a,b){
   if(name==='save'){
     checkpoint=a
@@ -395,6 +415,7 @@ function event(name,a,b){
   if(name==='nearMiss' && b && game) incoming(b,false)
   if(name==='hurt'&&!options.reduced) injury()
   view.effect(name,a,b)
+  felt(name,a)
   if(name==='blood'||name==='nightfall') return
   hearing.event(game,name,a,b)
 }
@@ -730,12 +751,27 @@ function memorial(i){
 const whole=text=>(text||'').replace(/(\p{L}-)(?=\p{Ll})/gu,'$1\u2060')
 function hudText(id,value){
   const node=$(id)
-  value=whole(value)
+  value=pad.words(whole(value))
   if(node.textContent!==value) node.textContent=value
 }
 const markerPosition=new Vector3()
 // Everything worth walking to, named where it stands. Two or three real
 // choices read better in the world than as a sentence at the top.
+// The one near his feet. A ring that closes with the fuse, and at the edge of
+// the view when it lies behind him.
+function showGrenade(){
+  const mark=$('grenade'),g=threatening(game)
+  mark.hidden=!g
+  if(!g) return
+  const delta=bearing(game.p,g)-game.p.yaw,angle=Math.atan2(Math.sin(delta),Math.cos(delta))
+  const half=Math.atan(Math.tan(view.camera.fov*Math.PI/360)*view.camera.aspect)
+  const pos=markerPosition.set(g.x,g.h+.32,-g.d).project(view.camera)
+  const out=Math.abs(angle)>half*.95 || pos.z>1
+  // Round the middle of the view, below it when the thing is behind him.
+  mark.style.left=(out?50+Math.sin(angle)*30*innerHeight/innerWidth:clamp(50+pos.x*50,4,96))+'%'
+  mark.style.top=(out?50-Math.cos(angle)*30:clamp(50-pos.y*50,18,80))+'%'
+  mark.style.setProperty('--fuse',clamp((g.until-game.clock)/fuse,0,1))
+}
 function showWays(){
   const roads=$('roads'),ways=options.guide && game.waypoints || []
   roads.hidden=!ways.length
@@ -1051,7 +1087,7 @@ function hud(dt){
     const label=[district.name,mapped<2 && 'M Map'].filter(Boolean).join('   ·   ')
     if(place!==label) place=label,placeAt=game.clock
     if(!label || Math.abs(game.clock-placeAt)>6) $('mapHint').hidden=true
-    else if($('mapHint').textContent!==label) $('mapHint').textContent=label
+    else hudText('mapHint',label)
     sound.district=district.kind
     sound.rain=rainfall(game.index,game.clock)
     sound.river=Math.max(0,1-Math.abs(p.x-riverX)/20)
@@ -1084,9 +1120,7 @@ function hud(dt){
     // Nothing to do but listen to him: no sign on his forehead either.
     if(step.title==='' && !edge && distance(p,target)<3.2) marker.hidden=true
     if(game.front===raid){
-      heading=(game.stage+1)+' / '+raid.steps.length
-      if(!named && (edge || !game.guideLabel || !options.guide)) heading+='   ·   '+Math.round(distance(p,target))+' m'
-      if(game.losses) heading+='   ·   '+game.losses+' lost'
+      if(!named && (edge || !game.guideLabel || !options.guide)) heading=Math.round(distance(p,target))+' m'
     }else if(!step.waves||game.front?.relay||game.front===breakthrough||game.front&&!game.fighting){
       const goal=game.front===breakthrough?game.contact:target
       // Metres to something nobody has named, or to somebody he is talking to, say nothing.
@@ -1122,6 +1156,13 @@ function hud(dt){
     if(game.unfoldAt==null) action='E  ·  Open the packet'
     else if(game.clock-game.unfoldAt>=.8) action='E  ·  Rejoin the fight'
   }
+  // In a fight nothing else that E could do is as near as the gun.
+  // How to get away from the gun: at first, when he tries to, and when it has
+  // nothing left to fire.
+  const {manning}=game
+  if(manning) action=game.clock-game.manAt<4 || manning.empty || !manning.rounds && !manning.strips ||
+    ['KeyW','KeyA','KeyS','KeyD'].some(key=>keys.has(key)) || Math.hypot(pad.move.x,pad.move.y)>.3?'E  ·  Leave the gun':''
+  else if(game.gunNear && !(game.ops && game.action)) action='E  ·  Take the machine gun'
   const contact=game.company?.offer
   if(!action && contact) action=(contact.hold?'Hold E':'E')+'  ·  '+contact.label
   $('advance').hidden=turned>3 || game.withheld || !!game.front || game.fighting || !!game.lesson || !!game.choosing ||
@@ -1134,6 +1175,9 @@ function hud(dt){
   if(game.canWhistle) action='Hold E  ·  Whistle and draw two guards'
   if(game.flank && game.near) action=game.rallyPoint===game.flank?'Hold E  ·  Signal crossfire':'Hold E  ·  Call reinforcements'
   if(game.holdFireUntil>game.clock && !game.signalTime) action='Hold fire  ·  Someone in your sights'
+  if(!action && game.arm?.back) action='G  ·  Let go to throw it back'
+  if(!action && atFeet(game)) action='G  ·  Throw it back'
+  if(!action && (game.strikes??0)<3 && !game.blow && strikeTarget(game,2.1,.6)) action='F  ·  Strike'
   if(!action && game.atCover && !game.reload && !game.swap){
     action=aim?'Release right mouse to duck':'Right mouse  ·  Aim over cover'
     if(!aim && game.exposedAtCover) action='Exposed  ·  Right mouse to peek'
@@ -1146,21 +1190,24 @@ function hud(dt){
   }
   if(game.choosing) action='Send the courier\n[1]  Find Father        [2]  Tell Min-jae’s mother'
   $('action').classList.toggle('choice',!!game.choosing)
+  // Out of the sights, and off the face of the man in front of him.
+  $('action').classList.toggle('low',!!manning || action.startsWith('F  ·  Strike'))
   const actionNode=$('action')
-  if(actionNode.dataset.prompt!==action){
+  if(actionNode.dataset.prompt!==action || actionNode.hands!==pad.active){
     actionNode.dataset.prompt=action
+    actionNode.hands=pad.active
     const [key,instruction]=action.split('  ·  ')
-    if(instruction && ['E','Hold E','Space','Right mouse'].includes(key)){
+    if(instruction && ['E','Hold E','F','G','Space','Right mouse'].includes(key)){
       const badge=document.createElement('kbd')
-      badge.textContent=key
+      badge.textContent=pad.words(key)
       actionNode.replaceChildren(badge,' '+instruction)
-    }else actionNode.textContent=action
+    }else actionNode.textContent=pad.words(action)
   }
   const progress=game.signalTime||game.helpTime||game.binding||game.company?.progress||(game.hold?game.hold/game.holdDuration:0)
   $('progress').hidden=!progress
   if(progress) $('progress').style.transform='translateX(-50%) scaleX('+progress+')'
   const armed=['long','short'].includes(game.kind)
-  $('reticle').hidden=!armed||!!progress
+  $('reticle').hidden=!armed||!!progress||!!game.arm
   $('timing').hidden=!game.arcade||!armed||!game.reload||game.handsBusy||!!action
   if(game.reload){
     $('timing').style.setProperty('--cursor',game.reload*100+'%')
@@ -1175,20 +1222,26 @@ function hud(dt){
     if($('focus').firstChild.textContent!==label) $('focus').firstChild.textContent=label
   }
   showIncoming()
+  showGrenade()
   $('reticle').classList.toggle('hit',hit>0)
   hit-=dt
   const remaining=game.reserve?.[game.kind]??(game.kind==='long'?6:9)
-  hudText('ammo',armed?(game.reload?'Reloading':game.ammo[game.kind]+' / '+remaining):'')
+  const gun=game.manning
+  hudText('ammo',gun?gun.feeding?'Feeding':gun.overheated?'Too hot':gun.rounds+(Number.isFinite(gun.strips)?' / '+gun.strips*30:''):
+    armed?(game.reload?'Reloading':game.ammo[game.kind]+' / '+remaining):'')
+  const held=armed && !gun?p.grenades:0
+  if($('grenades').childElementCount!==held) $('grenades').replaceChildren(...Array.from({length:held},()=>document.createElement('i')))
   const backup=game.kind==='long'?'short':'long'
-  const canDraw=armed && game.index>=4 && game.fighting && !game.handsBusy && !game.swap &&
+  const canDraw=armed && !gun && !p.grenades && game.index>=4 && game.fighting && !game.handsBusy && !game.swap &&
     game.ammo[game.kind]<=1 && game.ammo[backup]>0
   hudText('backup',canDraw?'Q  ·  '+(backup==='short'?'Pistol':'Rifle')+'  ·  '+game.ammo[backup]:'')
-  $('life').hidden=!armed&&!warning&&p.hp>=100
+  $('life').hidden=!armed&&(game.locked||!warning&&p.hp>=100)
   $('life').firstChild.style.width=p.hp+'%'
   $('drops').hidden=options.reduced
   $('injury').style.opacity=(100-p.hp)/130+Math.max(0,.85-game.sinceHit)
-  $('fallback').hidden=!!document.pointerLockElement
+  $('fallback').hidden=pad.active || !!document.pointerLockElement
   $('dialogue').classList.toggle('meal',!!game.complete && step.event==='rest')
+  hudText('advance','F · Next line \u00a0 Hold F · Skip exchange')
   subtitle(game.withheld?undefined:game.queue[0])
 }
 const down=code=>Number(keys.has(code))
@@ -1234,8 +1287,11 @@ function tick(dt){
   view.adaptResolution(dt,game.crowd?.length>0 && game.panic===undefined)
   const x=down('ArrowRight')-down('ArrowLeft'),y=down('ArrowDown')-down('ArrowUp')
   look(x*dt*1.65,y*dt*1.1)
-  const input={forward:down('KeyW')-down('KeyS'),right:down('KeyD')-down('KeyA'),run:!!(down('ShiftLeft')||down('ShiftRight')),
-    crouch:keys.has('KeyC'),jump:keys.has('Space'),interact:keys.has('KeyE'),fire:press,aim,still:options.still}
+  const turn=pad.read(dt,{game,playing:true,sensitivity:options.sensitivity,invert:options.invert,busy:/^(Hold )?E  ·/.test($('action').dataset.prompt??'')})
+  if(turn) look(turn.x,turn.y)
+  const {move}=pad,pace=Math.hypot(move.x,move.y)
+  const input={forward:down('KeyW')-down('KeyS')+move.y,right:down('KeyD')-down('KeyA')+move.x,...pace && {pace:Math.max(.35,pace)},run:!!(down('ShiftLeft')||down('ShiftRight')),
+    crouch:keys.has('KeyC'),jump:keys.has('Space'),interact:keys.has('KeyE') && !game.manning,fire:press,aim,grenade:keys.has('KeyG'),still:options.still}
   game.loadingVoice=!!sound.pendingLine && game.queue[0]===game.lastLine
   game.playingLine=sound.line ? game.lastLine : null
   const elapsedGame=game.focusTime(dt,input)
@@ -1291,7 +1347,9 @@ document.addEventListener('keydown',e=>{
     if(e.code==='KeyS'||e.code==='ArrowDown') game.trace('S')
     if(e.code==='KeyD'||e.code==='ArrowRight') game.trace('D')
   }
+  if(e.code==='KeyE' && (game.manning || !(game.ops && game.action)) && game.manGun()) return keys.delete('KeyE')
   if(e.code==='KeyE' && !game.front) game.interact()
+  if(e.code==='KeyF' && game.strikeOut()) return
   if(e.code==='KeyF' && !game.front && (game.queue.length || game.complete && game.wait>0)){
     advancing={step:game.objective,time:0}
     if(game.queue.length && turned<4) store('turned',++turned)
@@ -1328,7 +1386,7 @@ window.addEventListener('mouseup',e=>{
 document.addEventListener('mousemove',e=>{
   if(mode!=='play'||document.pointerLockElement!==canvas&&!e.buttons) return
   const rate=.0022*options.sensitivity*(1-game.p.aim*.48)
-  look(e.movementX*rate,e.movementY*rate)
+  look(e.movementX*rate,e.movementY*rate*(options.invert?-1:1))
 })
 window.addEventListener('blur',pause)
 window.addEventListener('resize',()=>view.resize())
@@ -1382,6 +1440,7 @@ function frame(now){
   }
   time+=dt
   elapsed+=dt
+  if(mode!=='play') pad.read(dt,{playing:false})
   if(mode==='play') tick(dt)
   else if(mode==='memorial'&&!menu.querySelector('img')&&elapsed>10) memorial(1)
   if(mode==='play' && !(import.meta.env.DEV && window.__1919.skip())) view.render(game,time,dt)

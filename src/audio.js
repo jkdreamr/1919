@@ -687,6 +687,7 @@ const reports = {
   enemy:  [0.68, 0.94, 6900],
   ally:   [0.58, 1.17, 7700],
   far:    [0.31, 0.81, 980],
+  gun:    [0.6, 0.86, 6200],
 }
 
 // Air eats the top of a report first. By a hundred metres only the thud of the
@@ -954,16 +955,19 @@ function murmur(voice, duration) {
 // How crowded the mix may be before a cue is left out.
 function room(name, metres, where) {
   if (name === 'enemy' || name === 'ally') return metres > 60 ? 85 : 120
+  if (name === 'gun') return 150
   if (name.startsWith('impact') || name === 'crack' || name === 'gear') return 90
   if (where?.walker && surfaces.has(name)) return 75
   return landmarks.has(name) ? 260 : 175
 }
 const surfaces = new Set(['step', 'wood', 'stone', 'ash', 'grass', 'water', 'scrape'])
 
-const own = new Set(['click', 'breath', 'inhale', 'exhale', 'hurt', 'nearMiss', 'crack'])
+const own = new Set(['click', 'breath', 'inhale', 'exhale', 'hurt', 'nearMiss', 'crack', 'heartbeat', 'pin'])
 // Anything a player might want to turn towards.
 const landmarks = new Set(['runnerWhistle', 'namil', 'namilShort', 'namilCall', 'plunge', 'tockLow', 'tockHigh', 'drip', 'oxbell', 'low', 'hum', 'humFar', 'crunch', 'snort', 'slap', 'gallop', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
-  'splinter', 'collapse', 'rubble', 'call', 'step', 'wood', 'stone', 'ash', 'grass', 'water', 'scrape', 'knock', 'door', 'pottery', 'signal'])
+  'splinter', 'collapse', 'rubble', 'call', 'step', 'wood', 'stone', 'ash', 'grass', 'water', 'scrape', 'knock', 'door', 'pottery', 'signal', 'knocked', 'gun', 'gunFeed', 'gunReady'])
+
+const cutsLoading = new Set(['ready', 'switch', 'reload', 'swing', 'pin', 'gunReady'])
 
 function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, where) {
   // The player's own muzzle stays centred. Propagation uses actual range
@@ -973,7 +977,7 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
     mix.pistol = name === 'pistol'
   }
   // A successful quick reload or a swap supersedes the queued closing stroke.
-  if (mix.reload && (name === 'ready' || name === 'switch' || name === 'reload')) {
+  if (mix.reload && cutsLoading.has(name)) {
     fade(mix.reload, 0, 0.005)
     mix.reload = null
   }
@@ -1049,6 +1053,70 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
         bolt(voice, 0.039, 1.19, 0.29)
         bolt(voice, 0.074, 1.37, 0.22)
       }
+      break
+    // One round of eight a second. Short, so that they stay a row of beats.
+    case 'gun': {
+      const [level, rate, color] = reports.gun
+      const far = clamp((metres - 12) / 75)
+      const takes = mix.bank.muzzle
+      if (far < 0.95) voice.sample(takes[variation(mix, 'muzzle', takes.length)], rate * range(0.97, 1.03), level * (1 - far * 0.6), 0,
+        { cutoff: Math.max(700, color * Math.exp(-metres / 46)), length: Math.min(takes[0].duration, 0.2) })
+      voice.tone(94 * pitch, 0.09, level * 0.5, 0.001, 61)
+      voice.noise(3300, 1.3, 0.028, level * 0.3 * (1 - far), 0.001, 0.045)
+      if (metres > 14 && Math.random() < 0.3) voice.echo(level * 0.8)
+      break
+    }
+    // The old strip falls out, the new one runs in, and the handle goes twice.
+    case 'gunFeed':
+      voice.tone(1240 * pitch, 0.19, 0.12, 0.001, 1190)
+      voice.noise(2600, 1.1, 0.09, 0.3, 0.002, 0.03)
+      voice.noise(1500, 1.4, 0.34, 0.3, 0.09, 0.85)
+      bolt(voice, 1.22, 0.72, 0.7)
+      bolt(voice, 1.52, 0.6, 0.85)
+      bolt(voice, 1.7, 0.74, 0.7)
+      break
+    case 'gunReady':
+      bolt(voice, 0, 0.6, 0.8)
+      bolt(voice, 0.19, 0.74, 0.7)
+      break
+    case 'gunHot':
+      voice.noise(5200, 0.5, 1.9, 0.3, 0.08)
+      voice.noise(2400, 0.7, 1.4, 0.16, 0.2)
+      break
+    case 'pin':
+      voice.tone(3100 * pitch, 0.07, 0.05, 0.001, 2700)
+      voice.noise(4400, 2.1, 0.045, 0.16, 0.001)
+      take(voice, 'cloth', 0.16, 1.2, 0.02)
+      break
+    case 'throw':
+      voice.noise(900, 0.8, 0.2, 0.2, 0.07)
+      take(voice, 'cloth', 0.26, 1.35)
+      break
+    // Iron on earth. The sound to run from.
+    case 'knocked':
+      voice.tone(530 * pitch, 0.1, 0.3, 0.001, 470)
+      voice.tone(1310 * pitch, 0.06, 0.1, 0.001, 1240)
+      voice.noise(330 * pitch, 0.8, 0.12, 0.6, 0.002)
+      break
+    case 'swing':
+      voice.noise(620 * pitch, 0.9, 0.24, 0.42, 0.09)
+      voice.noise(1500 * pitch, 1.1, 0.16, 0.2, 0.08, 0.03)
+      take(voice, 'cloth', 0.25, 1.3)
+      break
+    case 'butt':
+      voice.tone(148 * pitch, 0.14, 0.6, 0.001, 72)
+      voice.noise(410 * pitch, 0.8, 0.13, 1.1, 0.001)
+      voice.noise(1700 * pitch, 0.9, 0.05, 0.4, 0.001)
+      take(voice, 'wood', 0.2, 1.2)
+      break
+    case 'stab':
+      voice.noise(2900 * pitch, 0.7, 0.07, 0.35, 0.004)
+      voice.noise(360 * pitch, 0.8, 0.16, 0.8, 0.003, 0.03)
+      take(voice, 'cloth', 0.3, 0.9)
+      break
+    case 'heartbeat':
+      voice.tone(58, 0.17, 0.5, 0.012, 40)
+      voice.tone(66, 0.13, 0.34, 0.01, 44, 0.21)
       break
     case 'dry':
       bolt(voice, 0, 1.25, 0.36)
@@ -1904,7 +1972,13 @@ export class Sound {
       this.presence.gain.value = 0
       this.presence.connect(limiter)
       this.music = gainNode(ctx, this.presence, this.levels[1])
-      this.effects = gainNode(ctx, this.presence, this.levels[2])
+      // What a blast leaves of his hearing. Wide open the rest of the time.
+      this.ears = ctx.createBiquadFilter()
+      this.ears.type = 'lowpass'
+      this.ears.frequency.value = 20000
+      this.ears.Q.value = -3
+      this.ears.connect(this.presence)
+      this.effects = gainNode(ctx, this.ears, this.levels[2])
       this.speech = gainNode(ctx, limiter, this.dialogueLevel ?? 1)
       this.cries = gainNode(ctx, limiter, this.levels[2])
       this.voiceCache = new Map()
@@ -2331,6 +2405,28 @@ export class Sound {
 
   house(inside) {
     this.mix?.setHouse(inside)
+  }
+
+  // Everything goes dull and far away, and something whistles in his head.
+  deafen(amount, ring = 1) {
+    if (!this.mix || this.stopped || !this.levels[2]) return
+    const { ctx } = this, now = ctx.currentTime, length = 1.6 + 3.4 * amount
+    const open = this.ears.frequency
+    open.cancelScheduledValues(now)
+    open.setValueAtTime(20000 * 0.018 ** amount, now)
+    open.setValueAtTime(20000 * 0.018 ** amount, now + length * 0.25)
+    open.exponentialRampToValueAtTime(20000, now + length)
+    for (const [hz, level] of [[4180, 0.05], [5630, 0.022]]) {
+      const tone = ctx.createOscillator(), amp = ctx.createGain()
+      tone.frequency.value = hz
+      amp.gain.setValueAtTime(0, now)
+      amp.gain.linearRampToValueAtTime(level * amount * ring * this.levels[2], now + 0.06)
+      amp.gain.exponentialRampToValueAtTime(0.00005, now + length)
+      tone.connect(amp)
+      amp.connect(this.presence)
+      tone.start(now)
+      tone.stop(now + length)
+    }
   }
 
   // where: {front, behind, walker, span, hurt} from hearing.js.

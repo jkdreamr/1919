@@ -174,6 +174,10 @@ export function grounding(scene,index){
 
 // Outline actors against a low sun and let the light fall off toward the
 // ground. Low quality keeps the original program.
+// After dark the open sky is the only light that reaches everybody, and it
+// comes from above and behind. Without it a man two steps away is a hole.
+export const skyRim={value:0}
+
 export function actorLight(obj,options,index){
   const rim=[1.3,1.3,0,1.6,2.3,2,1.8][index]
   obj.traverse(({material})=>{
@@ -185,8 +189,10 @@ export function actorLight(obj,options,index){
     material.customProgramCacheKey=()=>key+(options.quality?'actorLight'+rim:'')
     material.onBeforeCompile=(shader,renderer)=>{
       compile.call(material,shader,renderer)
-      if(!options.quality) return
-      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      // A clone that also calls the material it came from gets here twice.
+      if(!options.quality || shader.uniforms.skyRim) return
+      shader.uniforms.skyRim=skyRim
+      shader.fragmentShader='uniform float skyRim;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
         {
           vec3 eye=normalize(vViewPosition);
           vec3 up=viewMatrix[1].xyz;
@@ -197,6 +203,8 @@ export function actorLight(obj,options,index){
           // Samples just past the outline of a face would each catch the full rim, as dots.
           float edge=grazing*grazing*sqrt(grazing)*smoothstep(0.,.12,dot(normal,eye));
           outgoingLight+=1.05*edge*smoothstep(-.2,.7,dot(normal,up))*reflectedLight.indirectDiffuse;
+          float open=smoothstep(-.6,.9,dot(normal,up));
+          outgoingLight+=skyRim*vec3(.6,.76,1.)*open*(.034*edge+.026*diffuseColor.rgb);
           #if NUM_DIR_LIGHTS>0
             vec3 toSun=directionalLights[0].direction;
             float against=smoothstep(-.25,.85,-dot(eye,toSun));

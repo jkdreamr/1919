@@ -10,7 +10,7 @@ import * as T from 'three'
 export const grades=[
   // Spring morning at home: clean light, a little warmth, cool shade.
   {exposure:1.02,contrast:1.06,saturation:.94,foliage:.3,shadow:[.95,1.,1.07],light:[1.02,1.,.965],floor:[.0012,.0014,.002],key:-2.35},
-  // Overcast market and the march: neutral, a shade cooler.
+  // Market and the march under broken cloud: neutral, a shade cooler.
   {exposure:1.02,contrast:1.08,saturation:.9,foliage:.34,shadow:[.95,1.,1.07],light:[1.01,1.,.975],floor:[.0014,.0016,.0021],key:-2.35},
   // The prison: cold stone, lamps left warm.
   {exposure:1.3,contrast:1.05,saturation:.82,foliage:0,shadow:[.88,.985,1.16],light:[1.02,1.,.95],floor:[.0016,.0021,.0033],key:-3.6},

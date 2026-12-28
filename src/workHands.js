@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import {Batch,handShape,riceBowl,rig} from './cast.js'
+import {grenadeGeometry} from './ordnanceArt.js'
 
 // What Jun-seo's hands do when they are not fighting: ladling, washing up,
 // laying grains, hauling a rope. `action` runs 0 to 1 while E is held.
@@ -314,6 +315,55 @@ const works={
     left.visible=right.visible=false
     root.userData.pose=({walk=0,pace=0,time=0})=>{
       hug.position.set(.004*sin(pace)*walk,-.008+.007*cos(2*pace)*walk+.002*sin(time*1.7),0)
+    }
+  },
+  // The ring comes out, the arm goes back, and the whole of him behind it.
+  // One picked up off the ground has no ring left and no time either.
+  grenade(root,material,left,right){
+    const egg=new THREE.Mesh(grenadeGeometry(),material)
+    egg.position.set(-.02,-.008,-.036)
+    egg.rotation.set(.25,.3,-.35)
+    right.add(egg)
+    const ring=new Batch()
+    for(let i=0;i<12;i++){
+      const a=i/12*2*PI,b=(i+1)/12*2*PI
+      ring.line(0x8d8c82,[.034+.012*cos(a),-.03+.012*sin(a),-.07],[.034+.012*cos(b),-.03+.012*sin(b),-.07],.0016,.0016,5)
+    }
+    ring.line(0x8d8c82,[.034,-.018,-.07],[.034,.012,-.074],.0014,.0014,5)
+    const pin=ring.mesh(left,material,'Ring')
+    root.userData.pose=({arm,threw=9,time=0,walk=0,pace=0})=>{
+      const age=arm?.age??9,free=arm?.back,loose=arm?.let??(threw<1?.3+threw:-1)
+      const up=smooth(age,0,.14),out=free?1:smooth(age,.12,.3),bob=sin(pace)*walk
+      const wind=loose<0?0:smooth(loose,0,.13)*(1-smooth(loose,.14,.24)),cast=loose<0?0:smooth(loose,.14,.31),down=arm?0:smooth(threw,.05,.34)
+      const held=(free?smooth(age,.05,.25):smooth(age,.24,.46))*(1-cast)
+      right.position.set(.045+.13*held-.1*cast+.08*wind,-.36+.22*up+.04*held+.12*wind+.04*cast-.45*down+.006*bob,-.42+.02*held+.24*wind-.22*cast)
+      right.rotation.set(-.12+.28*held+.45*wind-.3*cast,.2+.3*cast,-.2-.18*held+.3*cast)
+      right.userData.flex?.(1-.75*smooth(loose,.26,.34))
+      egg.visible=!!arm
+      // His other hand draws it out to the side and goes ahead for balance.
+      left.visible=!free
+      left.position.set(-.035-.16*out-.05*held,-.36+.2*up-.05*out-.12*smooth(age,.3,.55)-.5*down+.003*sin(time*2),-.41-.02*out)
+      left.rotation.set(-.1,.25+.3*out,.35+.35*out)
+      pin.visible=out>.05
+    }
+  },
+  // Behind the machine gun. `grips` are the handles, seen from his eye.
+  spade(root,material,left,right){
+    root.userData.pose=({grips,gun,shotAge=9})=>{
+      left.visible=right.visible=!!grips
+      if(!grips) return
+      const shake=gun?.recoil??0
+      for(const [i,hand,side] of [[0,left,-1],[1,right,1]]){
+        hand.position.copy(grips[i]).add(offset.set(side*.012,-.012,.045+.006*shake))
+        hand.rotation.set(-.08,-side*.12,-side*.25)
+        hand.userData.flex?.(.95)
+      }
+      // While a strip goes in, his left hand is the one that sees to it.
+      if(gun?.feeding){
+        const t=gun.feeding,go=smooth(t,.15,.5)*(1-smooth(t,1.6,2.1))
+        left.position.add(offset.set(-.1*go,.07*go+.02*sin(t*9)*go,-.24*go))
+        left.rotation.y+=.5*go
+      }
     }
   }
 }

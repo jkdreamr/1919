@@ -317,10 +317,8 @@ const coats={
 function leaveNow(ops){
   const {game,cart}=ops,him=ops.who('mentor')
   if(!ops.said('count')){
-    ops.aim(him,'Seong-ho','Go back to the cart','')
-    const lee=ops.who('lee')
-    if(!lee.path?.length && distance(lee,him)>4) lee.still=null,ops.send(lee,[[4.2,.8]],4,{errand:true})
-    if(game.queue.length || distance(ops.p,him)>5.5) return false
+    // He calls it across the camp. Nobody has to come back to hear it.
+    if(game.queue.length) return false
     ops.once('count',[ops.who('mansu')?.hp?M('수레는 제가 몰고 먼저 강을 건널게요.','I’ll take the cart and cross the river first.'):S('수레는 먼저 강을 건넌다.','The cart crosses the river first.'),
       S('건너편 사당에서 만나자. 샘골 사람들을 다 데리고 와라.','We’ll meet at the shrine over there. Bring everyone from Spring Hollow.')])
     return false
@@ -996,7 +994,6 @@ const dawn={
     if(facts.woke && boy.hp && !facts.chalked){
       const step=point(129.6,-32)
       if(!facts.chalk){
-        if(listen(him,'Let him count you')) return false
         ops.aim(boy,'Chan','Show him what chalk is','')
         if(!free || !ops.offer('chalk',boy,'Show him the chalk',{reach:2.8,height:.7})) return false
         facts.chalk=says(ops,'chalk')

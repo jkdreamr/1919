@@ -16,16 +16,17 @@ import {prisonFloor,prisonFinishes} from './prison.js'
 import {campFinishes} from './camp.js'
 import {ashfall} from './ashfall.js'
 import {shaftCards,sharedFloorLight} from './moonlight.js'
+import {light} from './shading.js'
 import {daylight} from './tone.js'
 
 export const looks=[
   // zenith, horizon, mist, ground, sun, sky light, sun strength, density
   ['#588199','#ffebbd',0xe6caae,0xc5aa84,0xffd9a5,0xc0dbfa,5,.014],
-  ['#667989','#f3ddbf',0xcbbfb4,0xa99071,0xffdaaf,0xd4e1f2,2.54,.021],
+  ['#667989','#f3ddbf',0xcbbfb4,0xa99071,0xffdaaf,0xd4e1f2,3.9,.021],
   ['#101219','#343439',0x362f31,0x756858,0x9fc5ed,0x839fb5,.54,.045],
   ['#393944','#b7a397',0x968980,0x574e48,0xffb06c,0xacafbf,1.05,.039],
   ['#527f90','#f9e3b0',0xc3b9a3,0x938661,0xffdfa2,0xc6dff7,3.2,.021],
-  ['#3b5065','#c7cfcb',0x94a6a8,0x847e72,0xffe1c1,0xdbe3ef,2.15,.023],
+  ['#3b5065','#c7cfcb',0x94a6a8,0x847e72,0xffe1c1,0xdbe3ef,3.3,.023],
   ['#333846','#9b9892',0x838483,0x514d48,0xd0c5bc,0xc5cce2,.83,.037]
 ]
 const tone=new T.Color()
@@ -78,10 +79,13 @@ function sky(index,scene,evening,night,dawn,overcast,image=index){
   }
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
-      panorama,evening,night,dawn,overcast,zenith:{value:scene.background},mist:{value:scene.fog.color}
+      panorama,evening,night,dawn,overcast,zenith:{value:scene.background},mist:{value:scene.fog.color},
+      airTint:light.airTint,airGlow:light.airGlow,airSun:light.airSun
     })
+    shader.vertexShader='varying vec3 skyward;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nskyward=mat3(modelMatrix)*position;')
     shader.fragmentShader=`
-      uniform vec3 zenith,mist;
+      uniform vec3 zenith,mist,airTint,airGlow,airSun;
+      varying vec3 skyward;
       uniform float panorama,night,dawn,overcast;
       uniform bool evening;
     `+shader.fragmentShader.replace('#include <map_fragment>',`
@@ -102,16 +106,16 @@ function sky(index,scene,evening,night,dawn,overcast,image=index){
         vec3 dark=mix(vec3(.024,.034,.058),vec3(.004,.0075,.019),smoothstep(.02,.6,height));
         dark+=vec3(.05,.07,.12)*pow(cloud,2.2)*.42;
         // A gibbous moon stands where the key light comes from.
-        vec2 at=(vMapUv-vec2(.5,.262))*vec2(1.,.25)*96.;
-        float reach=length(at*vec2(1.,1.));
-        float disc=1.-smoothstep(.62,.7,reach);
-        dark+=vec3(.8,.86,.95)*disc*(.86+.2*sin(at.x*7.+at.y*3.)*sin(at.y*9.));
+        vec2 at=(vMapUv-vec2(.5,.262))*vec2(cos(height*1.571),.25)*96.;
+        float reach=length(at);
+        float disc=1.-smoothstep(.31,.35,reach);
+        dark+=vec3(.95,.98,1.)*disc*(.84+.2*sin(at.x*13.+at.y*6.)*sin(at.y*17.));
         dark+=vec3(.11,.14,.2)*exp(-reach*.42)+vec3(.035,.045,.07)*exp(-reach*.09);
         // Stars, thinned by cloud and by the glow around the moon.
         vec2 grid=vMapUv*vec2(620.,150.);
         vec2 cell=floor(grid);
         vec3 roll=fract(sin(vec3(dot(cell,vec2(12.99,78.23)),dot(cell,vec2(39.35,11.13)),dot(cell,vec2(73.16,52.24))))*43758.55);
-        float star=step(.955,roll.x)*(1.-smoothstep(.05,.2+.1*roll.z,length(fract(grid)-.3-.4*roll.yz)));
+        float star=step(.955,roll.x)*(1.-smoothstep(.03,.11+.15*roll.z*roll.z*roll.z,length(fract(grid)-.3-.4*roll.yz)));
         dark+=vec3(.72,.8,1.)*star*(.25+.75*roll.y)*smoothstep(.1,.42,height)*(1.-smoothstep(.36,.75,cloud))*(1.-exp(-reach*.2))*(1.-overcast);
         skyColor=mix(skyColor,dark,smoothstep(.0,1.,night));
         // First light comes up red behind the ridge before anything else has colour.
@@ -119,6 +123,14 @@ function sky(index,scene,evening,night,dawn,overcast,image=index){
         vec3 early=mix(vec3(.2,.235,.33),vec3(.075,.11,.2),smoothstep(.04,.6,height));
         early+=vec3(.72,.27,.13)*exp(-dot(low,low))+early*cloud*.5;
         skyColor=mix(skyColor,early,dawn);
+      }
+      if(!evening){
+        // Far ground fades into lit haze. The sky has to come down to meet it,
+        // or open country ends in a ruled line.
+        float facing=.5+.5*dot(normalize(skyward),airSun);
+        float front=facing*facing; front*=front;
+        vec3 haze=mix(airTint,airGlow,.75*front*front+.25*facing);
+        skyColor=mix(haze,skyColor,smoothstep(-.02,.1,height));
       }
       diffuseColor.rgb=skyColor;
     `)

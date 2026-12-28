@@ -93,15 +93,15 @@ function aim(game,a,sight,range,calibration){
 
 // Heights at the API boundary are local. Along the ray, interpolate in
 // world space, including when the ground rises and falls between actors.
-function trace(game,a,point){
+function trace(game,a,point,height=rifleHeight){
   const {field,p}=game
-  const y=rifleHeight+ground(field,a)
+  const y=height+ground(field,a)
   const range=distance(a,point)
   const vx=(point.x-a.x)/range,vd=(point.d-a.d)/range,vy=(point.y-y)/range
   const limit=range+12
-  const floor=!field.elevation && vy<0?-rifleHeight/vy:Infinity
+  const floor=!field.elevation && vy<0?-height/vy:Infinity
   const impact={surface:game.index===2?'stone':'soil'}
-  let stop=field.ray(a.x,a.d,rifleHeight,vx,vd,vy,Math.min(floor,limit),0,impact)
+  let stop=field.ray(a.x,a.d,height,vx,vd,vy,Math.min(floor,limit),0,impact)
   let hit=null
   const passes=[]
   function inspect(b){
@@ -128,7 +128,7 @@ function trace(game,a,point){
   inspect(p)
   game.people.forEach(inspect)
   game.locals?.forEach(inspect)
-  const wildlife=animalHit(game,a,rifleHeight,vx,vd,vy,stop)
+  const wildlife=animalHit(game,a,height,vx,vd,vy,stop)
   if(wildlife){
     hit=null
     stop=wildlife.range
@@ -232,20 +232,60 @@ function discharge(game,a,line,shot){
     shot.impact.flight=shot.stop/720
     game.sceneryHit(end,shot.impact,a)
   }
-  for(const {actor,t,miss,h} of shot.passes){
-    if(t>=shot.stop) continue
-    const pass=shot.at(t)
-    if(!field.visible(pass,actor,pass.y,h)) continue
-    if(actor===p && miss<.78 && clock>=(game.nextCrack||0)){
-      game.nextCrack=clock+.23
-      if(hostile && game.mountain && game.difficulty!=='story') game.recoverAt=clock+2.5
-      game.emit('nearMiss',pass,a)
-    }
-    suppress(game,actor,.56*(1-miss/1.2))
-  }
+  crackPast(game,shot,a,.56,.23)
   if(shot.wildlife) fellAnimal(game,shot.wildlife.animal,end,shot.stop/720)
   if(!hit) return
   end.flight=shot.stop/720
   if(hit===p) game.damage(p,game.rifleWound,a,a)
   else game.damage(hit,rifleHit(m.roll()),end,a)
+}
+function crackPast(game,shot,a,weight,gap){
+  const {field,clock,p}=game
+  for(const {actor,t,miss,h} of shot.passes){
+    if(t>=shot.stop) continue
+    const pass=shot.at(t)
+    if(!field.visible(pass,actor,pass.y,h)) continue
+    if(actor===p && miss<.78 && clock>=(game.nextCrack||0)){
+      game.nextCrack=clock+gap
+      if(a.side<0 && game.mountain && game.difficulty!=='story') game.recoverAt=clock+2.5
+      game.emit('nearMiss',pass,a)
+    }
+    suppress(game,actor,weight*(1-miss/1.2))
+  }
+}
+
+// One round of a machine gun, from its muzzle along a line. Returns where it
+// ended, or nothing if somebody stood there who mustn't be hit.
+export function shootAlong(game,{from,line,height,shooter,gun,wound}){
+  const {clock,p}=game
+  const shot=trace(game,from,line,height)
+  const {hit,end}=shot
+  if(hit && hit.side!==-from.side) return
+  game.gunfire??={}
+  game.gunfire[from.side<0?-1:1]={x:from.x,d:from.d,at:clock}
+  if(from.side<0) game.hostileShotAt=clock
+  if(gun.rounds%3===0) game.warnBystanders({...from,y:height},end)
+  if(shot.impact){
+    shot.impact.flight=shot.stop/720
+    // It eats its way through wood, only not thirty rounds as fast as a rifle.
+    if(gun.rounds%5<2) game.sceneryHit(end,shot.impact,shooter)
+    else game.emit('impact',end,shot.impact)
+  }
+  crackPast(game,shot,from,.4,.12)
+  if(shot.wildlife) fellAnimal(game,shot.wildlife.animal,end,shot.stop/720)
+  if(!hit) return end
+  end.flight=shot.stop/720
+  if(hit===p){
+    // There is time to throw himself down between one round and the next.
+    if(clock<(gun.hitAgain??0)) return end
+    gun.hitAgain=clock+.24
+    game.damage(p,game.rifleWound*wound,from,shooter)
+  }else{
+    game.damage(hit,rifleHit(Math.random()),end,shooter)
+    if(shooter===p){
+      game.emit('hit',hit,{flight:end.flight})
+      if(!hit.hp || hit.downed) game.emit('resolve',hit,{flight:end.flight})
+    }
+  }
+  return end
 }

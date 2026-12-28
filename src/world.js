@@ -891,6 +891,8 @@ export function build(index, art, barricades=false) {
     }
     for(const [x,d] of [[-3,9],[3,16],[-2,23],[4,29],[-5,36],[1.6,42],[-3,49],[4,55],[-2,62],[3,69]]) {
       const pos=index===5?-x:x
+      // The raid has to be able to look up the north road.
+      if(d===42 && barricades===true) continue
       if((d%2===0)===(index===4)){
         crate(pos,d,d%4?1:2)
         crate(pos+Math.sign(pos)*1.64,d)
@@ -992,6 +994,8 @@ export function build(index, art, barricades=false) {
     fire(-86.6,-18.4,.55)
     field.block(-86.6,-18.4,1.1,1.1,.34)
     if(art) hearth(art,-86.6,-18.4)
+    // The thatch, if the soldiers get to it.
+    if(art) for(const [x,d,y,size] of [[-92.8,-17.4,3.1,1.5],[-94.6,-20.4,4.1,1.9],[-92.4,-23,3,1.1]]) art.fires.push({x,d,y,size,stage:'farm',lit:false})
   }
   if(street && art) declarations(art,sheets)
   // Drawn only once the view passes it the mission each frame.
