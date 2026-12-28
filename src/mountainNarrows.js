@@ -649,6 +649,11 @@ export const narrowsPhases=[
       for(const a of g.hostile) g.breakOff([a],[0,66])
       if(tags.taesik) g.remove(tags.taesik)
       g.shells.length=0
+      // They share out what they have left.
+      if(g.reserve.long<36){
+        g.reserve.long=36
+        g.emit('ready')
+      }
       log.hand=true
       for(const tag of ['lookout','manSu','sunDal','deokJae']) if(tags[tag]?.bears) g.unbear(tag)
       for(const [tag,[x,d]] of Object.entries(rocks)) if(tags[tag]?.hp) Object.assign(tags[tag],{dest:g.field.nearest(x,d),path:null,guardPoint:null,pinned:false,downed:false,speed:2.4})

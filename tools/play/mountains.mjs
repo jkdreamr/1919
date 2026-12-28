@@ -53,7 +53,7 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
       if(value<cost){cost=value;spot=c}
     }
     // Where he holds he knows the logs, the parapet, and the ground behind them.
-    const known={narrows:[[-10,126.8],[-11.6,126.8],[10,127.6],[11.4,127.6],[-6.6,134.4],[7.6,133.4]],bridge:[[26,222],[17,223.4],[28,226],[39.4,229],[42.4,222]]}[id]
+    const known={narrows:[[-10,126.8],[-11.6,126.8],[10,127.6],[11.4,127.6],[-6.6,134.4],[7.6,133.4]],bridge:[...now.step==='drop'?[]:[[26,222],[17,223.4],[28,226]],[39.4,229],[42.4,222]]}[id]
     if(known && (id!=='bridge' || now.step!=='picket')) for(const [x,d] of known) weigh(at(x,d),.7*gap(p,at(x,d)))
     else for(let i=0;i<16;i++) for(const r of [1.2,2.4,4,6.5,9]){
       const c=at(p.x+r*Math.sin(i*Math.PI/8),p.d+r*Math.cos(i*Math.PI/8))
