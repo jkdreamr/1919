@@ -41,6 +41,15 @@ function sheet(ops,id){
   game.emit('paper',bed)
   return how
 }
+// They come up the road while the last sheets are being pulled, so nobody has
+// to stand and wait for them.
+function rollIn(ops){
+  if(!ops.once('rolls in')) return
+  ops.cart.go([[8,32],[2.1,29.5],[1.3,24],[1.1,19.6]],2.2)
+  Object.assign(ops.who('mansu'),{beside:[-1.25,2.75],still:null})
+  Object.assign(ops.who('deokjae'),{beside:[1.5,1.35],still:null})
+  Object.assign(ops.who('gran'),{beside:[.3,-2.3],still:null})
+}
 const printing=[
   ops=>{
     ops.once('hello',[...met(ops)?[]:[J('옥분 씨? 인쇄소 옥분 씨가 여기까지 왔어요?','Ok-bun? From the print shop? You came all this way?'),
@@ -86,6 +95,7 @@ const printing=[
     if(how) ops.once(how,{good:[O('그거예요. 물릴 때 놓는 거.','That’s it. Let go when it bites.')],
       pale:[O('너무 빨리 놨어요. 물릴 때까지 당겨요.','You let go too soon. Pull until it bites.')],
       black:[O('너무 오래 눌렀어요. 물리면 놓아요.','You leaned on it too long. When it bites, let go.')]}[how])
+    if(facts.sheets>=2 || facts.used>=4) rollIn(ops)
     return facts.sheets>=4 || facts.used>=paper
   },
   ops=>ops.tell('enough',ops.facts.sheets>=4?[O('넉 장이면 온 마을이 봐요. 돌려 보니까.','Four will do the whole village. They pass them round.')]:
@@ -144,15 +154,12 @@ function nosy(ops,dt){
 const debt=[['S',210,34,210,132],['S',306,34,306,132],['D',210,82,306,82],['D',210,132,306,132],['S',384,24,384,148],['D',220,178,372,178],['S',296,180,268,216,214,250],['S',296,202,330,230,378,250]]
 const arrival=[
   ops=>{
-    ops.cart.go([[8,32],[2.1,29.5],[1.3,24],[1.1,19.6]],2.2)
-    Object.assign(ops.who('mansu'),{beside:[-1.25,2.75],still:null})
-    Object.assign(ops.who('deokjae'),{beside:[1.5,1.35],still:null})
-    Object.assign(ops.who('gran'),{beside:[.3,-2.3],still:null})
+    rollIn(ops)
     return true
   },
   (ops,dt)=>{
     ops.aim(ops.cart,'Man-su','See what Man-su is bringing','')
-    if(ops.elapsed('coming',dt)>3) ops.chat('rounds',[D('만수 형이다. 마을들을 돌고 오는 길이야.','It’s Man-su. He’s been round the villages.')])
+    if(ops.elapsed('coming',dt)>.5) ops.chat('rounds',[D('만수 형이다. 마을들을 돌고 오는 길이야.','It’s Man-su. He’s been round the villages.')])
     return ops.cart.d<25 && near(ops,'deokjae',9)
   },
   lines('rice',M('버들골에서 쌀 두 섬! 설 쇠란다!','Two sacks of rice from Willow Hollow! For New Year, they said!'),K('감나무골은 닭이요! 세 마리! 보세요, 얘가 제일…','Hens from Persimmon Hill! Three of them! Look, this one’s the…')),
@@ -170,7 +177,7 @@ const arrival=[
   ops=>ops.once('were',[K('…세 마리였어요.','…There were three.')]) || true,
   (ops,dt)=>{
     const {facts}=ops,{hens}=ops,lee=ops.who('lee'),boy=ops.who('deokjae'),t=ops.elapsed('chase',dt)
-    facts.flock.penned=t<22
+    facts.flock.penned=t<16
     if(!boy.path && !boy.still) put(ops,'deokjae',boy.x,boy.d,{face:'gran'})
     nosy(ops,dt)
     // She has walked a day to see a coat on somebody, hens or no hens.
@@ -192,7 +199,7 @@ const arrival=[
       put(ops,'lee',lee.x,lee.d,{face:'player'})
       ops.talk([M('뛰지 마라. 닭은 뛰는 놈이 싫대.','Don’t run. Hens can’t stand a man who runs.')])
     }
-    if(t>24) ops.chat('grain',[M('쌀 한 줌 뿌려 봐라. 저것들도 설이다.','Try a handful of rice. It’s their New Year too.')])
+    if(t>16) ops.chat('grain',[M('쌀 한 줌 뿌려 봐라. 저것들도 설이다.','Try a handful of rice. It’s their New Year too.')])
     if(!facts.handful && ops.offer('take',ops.cart,'Take a handful of rice',{reach:2.5,front:.2})) facts.handful=3,ops.game.emit('cloth')
     else if(facts.handful && ops.offer('scatter',ahead(ops,1.6),'Scatter some rice',{reach:3,front:-1,cost:2})){
       facts.handful--
@@ -204,7 +211,7 @@ const arrival=[
       ops.game.emit('street',b,'cluck')
       ops.save()
     }
-    if(t>75 && hens.left.length) for(const b of hens.left) if(!near(ops,b,t>100?0:4)) b.gone=1
+    if(t>55 && hens.left.length) for(const b of hens.left) if(!near(ops,b,t>75?0:4)) b.gone=1
     return !hens.left.length
   },
   ops=>{

@@ -140,7 +140,6 @@ const mat=point(-67.4,103.4),seat=point(-66.2,103.4)
 // What is said over the table, and where Granny is looking while it is.
 const over=[
   [[G('많이 먹어라. 난 벌써 먹었다.','Eat up. I’ve already eaten.'),'mat'],[J('…언제요?','…When?'),'mat'],[G('너 안 볼 때.','When you weren’t looking.'),'mat']],
-  [[B('아저씨는 왜 손을 떨어요?','Why do your hands shake, mister?'),'lee'],[D('겨우내 떨더니 버릇이 됐나 봐요.','They shook all winter. They don’t know how to stop.'),'lee']],
   [[W('강 건너온 아낙이 하나 있어요. 건너는 사람마다 붙잡고 물어봐요.','There’s a woman who came over the river. She stops everybody who crosses.'),'makmother'],
     [W('우리 태식이 못 봤냐고. 글씨 잘 쓰는 애라고.','“Have you seen my Tae-sik?” she says. “He has such nice handwriting.”'),'makmother']],
   [[J('…학교 같이 다녔어요.','…We were at school together.'),'mat'],
@@ -202,16 +201,14 @@ const table=[
   },
   course('plenty',0),
   ops=>(ops.facts.eating=1,true),
-  course('hands',1),
-  course('rumour',2),
-  hush('pen',1.8),
-  course('cap',3),
+  course('rumour',1),
+  course('cap',2),
   ops=>{
     const line=ops.shoutAt
     ops.shoutAt=null
     return !line || (ops.once('bird',line),true)
   },
-  (ops,dt)=>ops.facts.spoons>=3 || ops.elapsed('eating',dt)>13,
+  (ops,dt)=>ops.facts.spoons>=3 || ops.elapsed('eating',dt)>9,
   ops=>{
     ops.facts.eating=0
     if(ops.facts.spoons>=3) ops.game.deeds.add('grannyAte')

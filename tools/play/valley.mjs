@@ -102,7 +102,6 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     }
     return Object.assign(plan,{go:at(-64,82),run:true}),true
   }
-  if(event==='dawn' && facts.at?.dawn===1) return (facts.gourds??0)<c.water+1?want(low(-1.32,1.86),'gourd'):want(at(-2,3),'lid')
   if(event==='dawn' && a?.id?.startsWith('send-')){
     const id=c.rifle?'rifle':'supper',page=ops.decor.get(id)
     plan.go=null

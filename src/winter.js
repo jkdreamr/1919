@@ -1,5 +1,6 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {arrive} from './arrivals.js'
+import {pierced} from './farmStand.js'
 import {S,D,J,N,M,K,fire,west,south,ahead,hush,lines,names,near,put,saved,stage,steps} from './companyLife.js'
 
 // The first night and the first morning with the company. Nobody shoots at
@@ -10,7 +11,7 @@ import {S,D,J,N,M,K,fire,west,south,ahead,hush,lines,names,near,put,saved,stage,
 const seat=[.12,-.5]
 // Soft places under the snow: how far along the road, and which side of it.
 // None of them is on the bridge.
-const holes=[[89,.9],[81.5,-1],[74,.8],[66,-.1],[55,1],[45,-.9]]
+const holes=[[89,.9],[81.5,-1],[74,.8],[66,-.1],[56.5,1],[48,-.9],[40.5,.9],[34,-1],[27.5,.8]]
 const calls=[
   K('오른쪽! 구덩이요!','On the right! A hole!'),
   K('왼쪽이요!','Left side!'),
@@ -35,7 +36,9 @@ function drive(ops,dt,input){
   game.held=Math.cos(ops.p.yaw-cart.yaw)>.25?'reins':null
   facts.lane=clamp((facts.lane??0)+dt*(pull?pull*1.7:clamp((side-(facts.lane??0))*4,-.3,.3)),-1.6,1.6)
   state.path=[[state.ox[0]-2.3,32+facts.lane]]
-  state.pace=1.55
+  // From the bridge on she can smell her own shed.
+  state.pace=cart.x>67?1.55:Math.min(2.5,(state.pace??1.55)+dt*.35)
+  if(cart.x<65 && ops.once('home')) shout(ops,M('이놈이 집 냄새를 맡았다! 꽉 잡아!','She smells home! Hold on!'))
   facts.lurch=Math.max(0,(facts.lurch??0)-dt)
   state.sunk=Math.min(.8,facts.lurch)
   if(x===undefined) return
@@ -81,24 +84,21 @@ const ride=[
     return ops.elapsed('far')>2.2
   },
   lines('alive',M('남일이 휘파람이다. 저 소리가 들리면 아무 일 없는 거야.','That’s Nam-il’s whistle. As long as you hear it, all is well.')),
-  hush('look',1),
   lines('first',K('매형은 수레가 첫째, 누렁이가 둘째, 우리 누나가 셋째예요.','My brother-in-law loves his cart first, the ox second, and my sister third.'),
     M('수레는 말대꾸를 안 하거든.','The cart never answers back.')),
   lines('half',K('감자 먹어요. 반으로 쪼개면 두 개잖아요.','Have some potato. Break it in half and you’ve got two.')),
   (ops,dt)=>{
     // It is offered once. After that it is his own dinner.
     if(ops.offer('potato',ops.who('deokjae'),'Take the half',{reach:3.4,front:-1})) return true
-    if(ops.elapsed('offered',dt)<8 && ops.cart.x>41) return false
+    if(ops.elapsed('offered',dt)<8 && ops.cart.x>27) return false
     ops.facts.potato='his'
     return true
   },
-  lines('home',K('집에는 누구 있어요?','Who’s at home?')),
-  hush('nobody',2.2),
-  lines('wheel',M('덕재야. 바퀴 봐라.','Deok-jae. Watch the wheel.')),
   (ops,dt)=>{
-    // The road gives way under the off wheel once he has been told.
+    // The road gives way under the off wheel in sight of the fire.
     const {state}=ops.cart
-    if(ops.cart.x>42) return false
+    if(ops.cart.x>17) return false
+    ops.once('wheel',[M('어이쿠, 바퀴!','Whoa! The wheel!')])
     ops.facts.reins=0
     if(ops.once('sank')) ops.game.emit('wood',ops.cart),ops.facts.rut=[ops.cart.x,ops.cart.d]
     state.path=null
@@ -144,12 +144,11 @@ const ride=[
   ops=>{
     const a=ops.who('deokjae')
     a.beside=null
-    ops.guide(a,[[20,33.6],[5,33.2],[-1.2,28],[.9,20],[1.9,12],[1.3,6.6]],2.9)
+    ops.guide(a,[[9,33.4],[4,32.6],[-1.2,28],[.9,20],[1.9,12],[1.3,6.6]],2.9)
     return true
   },
   lines('walk',M('이제 걸어. 땀 식으면 그땐 진짜 언다.','Now walk. Sit down in that sweat and you’ll freeze for good.')),
   lines('camp',K('저 불이 우리 부대예요. 성호 대장님이 이끄세요.','That fire is our camp. Seong-ho leads it.')),
-  hush('walking',2.5),
   lines('letter',K('형, 글 써요? 우리 누나한테 편지 하나만 써 줘요.','Can you write? I want to send my sister a letter.'),J('그래. 뭐라고 쓸까?','All right. What should it say?'),
     K('나도 이제 총이 있다고요.','That I have a rifle now.'),J('아직 없잖아.','But you haven’t.'),K('곧 생겨요.','I will soon.'))
 ]
@@ -436,6 +435,18 @@ export const supper={
 export const jars=[['jar0',-13.6,-18.5],['jar1',-10.4,-22],['jar2',-12.6,-26.5]]
 export const farJars=[['jar3',-15.2,-36.4],['jar4',-9.6,-37.2]]
 const line=point(-11.9,-9.2)
+// Two more on ropes, that swing. Each one hit sets the other going harder.
+const beam=point(-12.1,-28.4),ropes=[[-.72,0],[.72,1.7]]
+const swing=(ops,i)=>{
+  const [u,phase]=ropes[i],{facts}=ops,t=facts.swung===undefined?0:ops.clock-facts.swung
+  const roll=t?(facts.hit?.length?.46:.34)*Math.min(1,t/.9)*Math.sin(2.35*t+phase):0
+  return {roll,x:beam.x+u+1.2*Math.sin(roll),d:beam.d,y:2.42-1.2*Math.cos(roll)}
+}
+function hang(ops){
+  const {facts}=ops
+  ops.prop('beam','beam',beam.x,beam.d)
+  for(const [i,[u]] of ropes.entries()) ops.prop('rope'+i,facts.hit?.includes(i)?'rope':'hung',beam.x+u,beam.d,{y:2.38,roll:swing(ops,i).roll})
+}
 const whole=(ops,list)=>list.filter(([id])=>ops.thing(id)?.state!=='broken')
 // A shot from somebody nobody expected it of.
 function fires(ops,id,dt){
@@ -475,7 +486,7 @@ const shoot=[
     facts.broke??=0
     if(3-left.length>facts.broke){
       facts.broke=3-left.length
-      ops.talk([[],[],[M('됐다. 잘했다.','That’ll do. Well done.')]][facts.broke-1],true)
+      if(facts.broke===2) ops.talk([M('됐다. 이제 움직이는 놈이다. 동욱아, 흔들어!','Good. Now for one that moves. Dong-wook, set them swinging!')],true)
       facts.shots=p.shotAt
     }else if(p.shotAt!==undefined && p.shotAt!==facts.shots && ops.clock-p.shotAt>.5){
       facts.shots=p.shotAt
@@ -487,6 +498,42 @@ const shoot=[
     ops.mark={x,d,y:.35}
     return false
   },
+  (ops,dt)=>{
+    // He gives them a push and runs. Then they are Jun-seo's.
+    const lee=ops.who('lee'),side=point(beam.x-2.2,beam.d+1.1)
+    if(ops.once('hangs')) ops.send(lee,[[side.x-1.6,side.d+8],[side.x,side.d]],4.4)
+    ops.aim(null,'','Wait for Dong-wook to set them swinging','')
+    if(lee.path) return false
+    ops.facts.swung=ops.clock
+    ops.game.emit('wood',beam)
+    ops.send(lee,[[side.x-2.4,side.d+8],[-14.8,-8.2]],4.6)
+    return true
+  },
+  ops=>{
+    const {facts,p,game}=ops,lee=ops.who('lee')
+    facts.hit??=[]
+    const clear=distance(lee,beam)>9
+    if(!lee.path && !lee.still) put(ops,'lee',-14.6,-7.4,{yaw:2.6})
+    for(const i of [0,1]){
+      const at=swing(ops,i)
+      if(facts.hit.includes(i) || !pierced(ops,at,.3)) continue
+      facts.hit.push(i)
+      game.emit('impact-pottery',at)
+      if(facts.hit.length===1) ops.chat('one',[D('맞았다! 하나 더!','Got it! One more!')])
+    }
+    const left=[0,1].filter(i=>!facts.hit.includes(i))
+    if(!left.length) return true
+    const at=swing(ops,left[0])
+    ops.aim(at,'Swinging jars','Break the two swinging jars','Aim · Shift holds your breath')
+    ops.mark=clear?at:null
+    if(clear && p.shotAt!==facts.shots && ops.clock-(p.shotAt??0)>.4){
+      facts.shots=p.shotAt
+      facts.wide=(facts.wide??0)+1
+      if(facts.wide===2) ops.talk([M('독을 보지 말고, 독이 갈 자리를 봐라.','Don’t look at the jar. Look where it’s going to be.')],true)
+    }
+    return false
+  },
+  lines('well',M('됐다. 잘했다.','That’ll do. Well done.')),
   ops=>{
     ops.aim(ops.who('mansu'),'Man-su','Go back to Man-su','')
     return near(ops,'mansu',5.5) || ops.said('please')
@@ -557,6 +604,7 @@ export const range={
   update(ops,dt,input){
     // It's practice. Nobody runs for cover from the man they are teaching.
     for(const a of ops.people) a.easyUntil=ops.clock+1
+    hang(ops)
     return steps(ops,'range',shoot,dt,input)
   }
 }
