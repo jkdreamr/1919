@@ -172,15 +172,15 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     return {special:true}
   }
   if(event==='arrest'){
+    const {struggle}=ops
     plan.run=true
-    if(facts.end===1){
-      if(!facts.seized) return visit(who('daughter'),2.2),plan.run=away(who('daughter'))>3,{special:true}
-      if(!pick.hold) return Object.assign(plan,{go:{x:-40,d:104}}),{special:true}
-      visit(who('guard4'),1.2);grip('grip')
-    }else if(facts.end===2){
-      const {company}=g
-      Object.assign(plan,{go:null,face:who('friend'),interact:company?.offer?.kind==='grasp'||company?.grip?.kind==='grasp'})
-    }
+    if(facts.end!==1) return Object.assign(plan,{go:null}),{special:true}
+    if(!struggle) return visit(who('daughter'),2.2),plan.run=away(who('daughter'))>3,{special:true}
+    if(!pick.hold) return Object.assign(plan,{go:{x:-40,d:104}}),{special:true}
+    visit(who('guard4'),1.1)
+    // He sees the butt go up, and then his hands have to hear about it.
+    const danger=struggle.phase==='wind' && g.clock-struggle.at>.75-.45*b.skill
+    if(grip('wrest')) plan.back=plan.interact=!danger && !ops.spent
     return {special:true}
   }
   if(event==='rope'){

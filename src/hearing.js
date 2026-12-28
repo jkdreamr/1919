@@ -166,9 +166,8 @@ export class Hearing {
       }
       case 'hurt':{
         // A hit lands on him. Keep its direction but none of the distance.
-        const arrest=!a && game.objective?.event==='arrest'
         const at=place(p,a)
-        sound.play('hurt',at.pan,arrest?.22:1,false,0,flight)
+        sound.play('hurt',at.pan,1,false,0,flight)
         // He is no braver than the rest of them.
         const own=cries['Jun-seo']
         if(b && own && Math.random()<.55) this.utter(p,this.options.reduced?own.breath:own.hit,'hit',flight+.03)

@@ -5202,7 +5202,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   root.userData.palm=(side,y,out)=>limbs[side<0?0:1].lower.localToWorld(out.set(0,y,0))
   const target = v(), direction = v(), bend = v()
   const rotation = new THREE.Quaternion()
-  const sightLine=armed?new THREE.Euler(0,0,0,'YXZ'):null,lunge=armed?new THREE.Quaternion():null
+  const sightLine=armed?new THREE.Euler(0,0,0,'YXZ'):null,lunge=armed?new THREE.Quaternion():null,muzzle=v(0,0,-1)
   const stage={},floor=new THREE.Matrix4(),toChest=new THREE.Matrix4()
   const motion=root.userData.motion=bodyMotion(phase)
   let mount=0
@@ -5827,6 +5827,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         rotation.copy(torso.quaternion).invert().multiply(lunge.setFromEuler(sightLine.set(.27-.09*Math.max(0,thrust),PI+.05,-.12)))
         prop.quaternion.slerp(rotation,charge)
         prop.position.lerp(target.set(-.19+.05*thrust,.2+.17*Math.max(0,thrust),.02+.17*thrust),charge)
+      }
+      if(busy && stage.rifle){
+        target.fromArray(stage.rifle).applyMatrix4(toChest)
+        rotation.setFromUnitVectors(muzzle,direction.fromArray(stage.rifle,3).transformDirection(toChest))
+        prop.position.lerp(target,busy)
+        prop.quaternion.slerp(rotation,busy)
       }
       prop.position.sub(target.set(0,0,buttZ).applyQuaternion(prop.quaternion))
       const back=Math.max(paired,slung)
