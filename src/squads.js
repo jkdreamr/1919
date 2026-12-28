@@ -30,7 +30,11 @@ export function bark(game,a,kind){
   if(clock<(calls[line]??-1) || clock<(a.barkUntil??-1) && !urgent.has(kind)) return false
   // Two men on one side don't talk over each other unless it matters.
   if(clock<(calls[side]??-1) && !urgent.has(kind)) return false
-  calls[line]=clock+again[kind]
+  // The same thing shouted all through one fight stops meaning anything.
+  const count=urgent.has(kind) || clock-(calls[line+'at']??-99)>50?0:Math.min(5,(calls[line+'count']??0)+1)
+  calls[line+'count']=count
+  calls[line+'at']=clock
+  calls[line]=clock+again[kind]*(1+.55*count)
   calls[side]=clock+1.1
   a.barkUntil=clock+2.4
   a.barked={kind,at:clock}

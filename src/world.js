@@ -934,7 +934,8 @@ export function build(index, art, barricades=false) {
       campTent(-7,5,'kitchen',0xd6bb8b,0x72593f)
       campTent(7.4,7,'bedding',0x708089,0x444955)
       campTent(8.6,13,'stores',0xa69f74,0xb99664)
-      for(const d of [3,38]){
+      // In the raid nothing stands in front of the gun at the crossroads.
+      for(const d of barricades===true?[3]:[3,38]){
         // The bar is above a cook's eyes, so that whoever stirs can see into the pot.
         for(const side of [-1,1]) pole(-2+side*.666,.9,d,.075,2.13,.075,wood,0,0,side*.22)
         timber(-2,1.81,d,1.9,.08,.09,beam)
@@ -954,7 +955,7 @@ export function build(index, art, barricades=false) {
       house(9,47,6,7,true)
       house(-9,67,6,7)
     }
-    for(const d of [3,38,71]){
+    for(const d of barricades===true?[3,71]:[3,38,71]){
       fire(-2,d,.55)
       // The low stone ring blocks feet but leaves a clear line of fire.
       field.block(-2,d,1.16,1.16,.34)

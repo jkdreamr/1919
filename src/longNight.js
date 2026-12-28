@@ -150,22 +150,21 @@ const watching=[
       man.lantern=true
       ops.send(man,[[-44.5,-31],[-43.5,-4],[-40,22]],1.25)
     }
-    return sees(ops,man,dt) || ops.elapsed('cow',dt)>40
+    return sees(ops,man,dt) || ops.elapsed('cow',dt)>24
   },
   lines('one',J('…하나.','…One.'),S('소 찾는 영감이네. 사흘째야.','Old fellow looking for his cow. Third night running.')),
-  hush('cow2',2.4),
   ops=>{
     const him=ops.who('namil')
     if(ops.once('hop')){
       him.still=null
-      ops.send(him,[[-87.4,-24.6],[-86.4,-28],[-86.2,-30.6]],1.1)
+      ops.send(him,[[-87.4,-24.6],[-86.4,-28],[-86.2,-30.6]],1.35)
     }
     if(him.path) return false
     if(!him.still) put(ops,'namil',-86.2,-30.6,{seated:true,yaw:1.5})
     return true
   },
   ops=>ops.tell('loud',ops.facts.tight?[S('자라니까.','I told you to sleep.'),N('누가 발을 조청 단지처럼 묶어 놔서요.','Somebody tied my foot up like a jar of honey.')]:[]),
-  hush('loud',1.2),
+  hush('loud',.7),
   lines('fellow',N('야. 너 글 쓸 줄 알지. ‘어머니’는 어떻게 쓰냐?','You can write. How do you write “Mother”?'),J('어머니한테 편지하려고요?','Do you want to write to her?'),
     N('…그냥 물어보는 거야.','…I’m only asking.')),
   (ops,dt)=>{
@@ -184,10 +183,10 @@ const watching=[
   ops=>ops.facts.refused || ops.write('어머니',names.mother,'Write “Mother” in the snow',{paper:true}),
   ops=>ops.facts.refused?ops.tell('never',[N('…됐어. 다음에 배우지, 뭐.','…Forget it. Some other time.')]):
     (ops.game.deeds.add('namilWrote'),ops.tell('long',[N('…생각보다 기네.','…It’s longer than I thought.')])),
-  hush('trace',2.6),
+  hush('trace',1.6),
   ops=>ops.facts.refused || ops.tell('missed',[J('획 하나 빠졌어요.','You’ve missed a stroke.'),N('…알아보실 거야.','…She’ll know what it means.')]),
   saved,
-  hush('quiet',1.8),
+  hush('quiet',.6),
   (ops,dt)=>{
     const men=walkers(ops),lead=men[0]
     if(ops.once('patrol')) for(const [i,a] of men.entries()){
@@ -220,11 +219,54 @@ const watching=[
         ops.talk([C('…あそこ、火じゃないか。','…Isn’t that a fire over there?')])
       }
       if(facts.turned) for(const [i,a] of men.entries()) if(facts.close || i<2) ops.send(a,facts.close?[[-60,-31.4-i%2],[-78.6+i*1.7,-31.6+i%2*.9]]:[[-43.6,-4],[-41,30]],1.6)
-      // One of them has business of his own, and does it without a light.
-      if(facts.turned==='on') men[2].lantern=false
     }
-    return !!facts.turned && (facts.close?!men[0].path:men[0].d>-22)
+    return !!facts.turned && (!facts.close || !men[0].path)
   },
+  (ops,dt,input)=>{
+    // Smoke stays in the air when the fire is out. One of them comes to look,
+    // with a lantern, as far as the woodpile.
+    const {facts,p,game}=ops,men=walkers(ops),man=men[2]
+    if(facts.close || facts.looked) return true
+    if(ops.once('smell')){
+      ops.talk([C('…煙の匂いがするな。見てくる。','…I can smell smoke. I’ll take a look.')])
+      ops.send(man,[[-60,-31.6],[-73,-31.8]],2.3)
+    }
+    const low=!!input?.crouch,near=distance(man,p)
+    if(!ops.seat && distance(p,wall)>1.3){
+      if(!settled(ops,'Get your head down')) return false
+    }else ops.seat={...wall,eye:low?.5:1.02}
+    if(man.path && near>24){
+      ops.aim(null,'','Watch the road for soldiers','')
+      return false
+    }
+    if(ops.once('down')) ops.talk([S('…숙이게.','…Get down.')])
+    ops.aim(null,'','Get your head down','C to keep low')
+    if(!man.path){
+      // He holds the lantern up, and looks from one end of the yard to the other.
+      const t=ops.elapsed('look',dt)
+      man.yaw=bearing(man,p)+.75*Math.cos(t*.85)
+    }
+    facts.shown=clamp((facts.shown??0)+(low?-dt*.7:dt/({story:3.4,resistance:2.1,veteran:1.4}[game.difficulty]??2.1)),0,1)
+    man.notice=facts.shown
+    if(facts.shown>=1){
+      facts.close=1
+      man.notice=0
+      man.halted=0
+      ops.talk([C('おい！ そこに誰かいるぞ！','Hey! There’s somebody there!')])
+      for(const [i,a] of men.entries()) ops.send(a,[[-60,-31.4-i%2],[-78.6+i*1.7,-31.6+i%2*.9]],2.6)
+      return false
+    }
+    if(ops.elapsed('look')<7.4) return false
+    facts.looked=1
+    man.notice=0
+    // He has business of his own first, and does it without a light.
+    man.lantern=false
+    ops.talk([C('…何もない。','…Nothing.')])
+    ops.send(man,[[-62,-33],[-57,-33.4]],1.8)
+    return true
+  },
+  // Whoever showed himself has them all at the woodpile.
+  ops=>!ops.facts.close || !walkers(ops)[0].path,
   (ops,dt)=>{
     // Too late for the fire. Somebody has to be the reason for it.
     const {facts}=ops,men=walkers(ops),him=ops.who('mentor')
@@ -259,10 +301,10 @@ export const watch={
     stage(ops,{mentor:[beside.x,beside.d,1.9,{seated:true}],namil:[-88.8,-20.2,.3,{seated:true}],lee:[-88.3,-17.6,2.2,{seated:true,pose:'sleep'}],
       ...lit(ops)?{elder:[-90.2,-22.4,1.2,{seated:true}]}:{}},[wall.x,wall.d,1.45,-.02])
     for(const key of ['namil','lee']) ops.who(key).unarmed=false
-    ops.cast('cow','man',-44.5,-62,{side:0,hidden:false,seed:23,far:90,still:null})
+    ops.cast('cow','man',-44.5,-47,{side:0,hidden:false,seed:23,elder:true,far:90,still:null})
     for(const [i,d] of [-62,-65,-68].entries()) ops.cast('lamp'+i,'enemy',-44,d,{side:-1,unit:'lamps',staged:true,calm:true,far:90,yaw:0})
-    ops.cast('okbun','woman',-46,-52,{side:0,hidden:false,seed:27,far:90,name:'Ok-bun',still:null})
-    if(freed(ops)) ops.cast('printer','man',-44.6,-53,{side:0,hidden:false,seed:33,name:'Printer',still:null})
+    ops.cast('okbun','woman',-46,-44,{side:0,hidden:false,seed:27,far:90,name:'Ok-bun',still:null})
+    if(freed(ops)) ops.cast('printer','man',-44.6,-45,{side:0,hidden:false,seed:33,name:'Printer',still:null})
     ops.cast('courier','man',-30,-31,{side:0,hidden:true,seed:52,name:'Courier'})
     ops.game.kind=''
   },
@@ -270,10 +312,10 @@ export const watch={
     ops.game.kind=''
     ops.seat={...wall,eye:1.02}
   },
-  update(ops,dt){
+  update(ops,dt,input){
     hearth(ops,0)
     woodpile(ops)
-    return steps(ops,'watch',watching,dt)
+    return steps(ops,'watch',watching,dt,input)
   }
 }
 
@@ -339,6 +381,14 @@ function whispers(ops,dt,input){
   ops.talk(told[w.part++])
   w.seen=0
   return false
+}
+// She is on the road before anybody looks up from the page.
+function coming(ops){
+  if(ops.facts.coming) return
+  ops.facts.coming=1
+  ops.who('okbun').lantern=true
+  ops.send(ops.who('okbun'),[[-50,-32],[rest0.x,rest0.d]],2.3)
+  if(freed(ops)) ops.send(ops.who('printer'),[[-48.6,-32.6],[rest0.x+1.4,rest0.d-.5]],2.2)
 }
 const envelopes=[
   hush('gone2',.5),
@@ -425,6 +475,7 @@ const envelopes=[
     ops.game.held=null
     ops.who('mentor').holding=null
     ops.facts.lamp=0
+    coming(ops)
     return true
   },
   saved
@@ -498,11 +549,7 @@ function lights(ops,dt){
 const calling=[
   (ops,dt)=>{
     const her=ops.who('okbun')
-    if(ops.once('comes')){
-      her.lantern=true
-      ops.send(her,[[-50,-32],[rest0.x,rest0.d]],2.3)
-      if(freed(ops)) ops.send(ops.who('printer'),[[-48.6,-32.6],[rest0.x+1.4,rest0.d-.5]],2.2)
-    }
+    coming(ops)
     ops.aim(null,'','Watch the road for soldiers','')
     if(her.path) return false
     put(ops,'okbun',rest0.x,rest0.d,{seated:true,yaw:-1.5})

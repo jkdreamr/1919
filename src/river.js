@@ -337,7 +337,7 @@ function tie(ops,dt,input,id,label){
   const n=facts.badKnots??0
   const winding=ops.active && ops.holding==='wind-'+id,count=winding?Math.floor(ops.held/turns):0
   // Whoever never lets go runs out of rope.
-  const all=ops.offer('wind-'+id,a,label,{time:9,reach:3.2,front:.25,height:.95,hands:'fence'})
+  const all=ops.offer('wind-'+id,a,label,{time:9,reach:3.2,front:.25,height:.95,hands:'wind'})
   if(count!==(ops.wound??0)){
     if(count) game.emit('cloth',a)
     ops.wound=count
@@ -623,7 +623,7 @@ const fallen={
           ops.save()
           return false
         }
-        if(low && ops.offer('haul',hole,'Haul him in',{time:1.35,reach:ops.active?6.4:4.4,front:.3,height:.2,pull:true,hands:'pull'})) heave(ops)
+        if(low && ops.offer('haul',hole,'Haul him in',{time:1.35,reach:ops.active?6.4:4.4,front:.3,height:.2,pull:true,hands:'drag'})) heave(ops)
         // Nobody drowns while the player makes up their mind.
         if(t>42){
           facts.way='haul'
@@ -637,14 +637,14 @@ const fallen={
       if(facts.way==='haul'){
         // Once the rope is in his hands he needs no arrow to it.
         ops.aim(ops.active||facts.heaves?null:dol,'Dol-i','Haul him in','Hold E and drag yourself back, then again')
-        if(low && ops.offer('haul',hole,'Again',{time:1.35,reach:ops.active?6.4:4.8,front:.3,height:.2,pull:true,hands:'pull'})) heave(ops)
+        if(low && ops.offer('haul',hole,'Again',{time:1.35,reach:ops.active?6.4:4.8,front:.3,height:.2,pull:true,hands:'drag'})) heave(ops)
         if(facts.heaves>2) out(ops)
         return false
       }
       const at=point(edgeOf.x+(hole.x-.9-edgeOf.x)*(facts.slid??0),edgeOf.d+(hole.d-edgeOf.d)*(facts.slid??0))
       ops.aim(at,'Door',low?'Push the door out to him':'Lie down before it goes',low?'Hold E and crawl forward':'Hold C')
       if(!low) return false
-      ops.offer('push',at,'Push the door',{time:30,reach:2.7,front:.3,height:.15,hands:'pull'})
+      ops.offer('push',at,'Push the door',{time:30,reach:2.7,front:.3,height:.15,hands:'push'})
       if(ops.active && ops.holding==='push'){
         facts.slid=Math.min(1,(facts.slid??0)+dt*(input.forward>0?.42:.16))
         if((ops.scraped=(ops.scraped??0)+dt)>.7){ops.scraped=0;game.emit('scrape',at)}
@@ -955,7 +955,7 @@ const lost={
       if(told && t>20) ops.chat('sleepy',[U('저 아저씨는 졌어요?','Did that man lose?')])
       if(told && t>29) ops.chat('mother',[B('…母さん。','…Mother.')]) // voice: weak
       if(p.d<66.6 && quiet(ops)) ops.once('please',[C('頼む！ 頼む！','Please! Please!')]) // voice: shout
-      if(onIce(p) && ops.offer('throw',wreck,'Throw him the rope',{time:.7,reach:6.5,front:.5,height:.3,hands:'fence'})){
+      if(onIce(p) && ops.offer('throw',wreck,'Throw him the rope',{time:.7,reach:6.5,front:.5,height:.3,hands:'drag'})){
         facts.water=2
         facts.pulls=0
         game.emit('cloth',wreck)
@@ -974,7 +974,7 @@ const lost={
     }
     if(facts.water===2){
       ops.aim(ops.active||facts.pulls?null:wreck,'The corporal','Pull him out','Hold E and step back, then again')
-      if(!ops.offer('pull',wreck,facts.pulls?'Again':'Pull him out',{time:1.35,reach:ops.active?11.4:12,front:.3,height:.2,pull:true,hands:'pull'})) return false
+      if(!ops.offer('pull',wreck,facts.pulls?'Again':'Pull him out',{time:1.35,reach:ops.active?11.4:12,front:.3,height:.2,pull:true,hands:'drag'})) return false
       const n=++facts.pulls
       one.lift=[-1.02,-.72,-.36,0][Math.min(3,n)]
       game.emit('scrape',one)
@@ -1183,8 +1183,8 @@ export const river={
     const person=(id,role,x,d,{still,...props})=>ops.cast(id,role,x,d,{side:0,guided:true,fixed:true,watch:false,...props,...still && !(saved && 'namil oldman dol sundeok'.includes(id)) && {still}})
     person('namil','ally',-8.7,10.4,{name:'Nam-il',seed:13,vital:true,still:{x:-8.7,d:10.4,yaw:2.6}})
     person('oldman','man',-10.5,10.5,{seed:141,elder:true,still:{x:-10.5,d:10.5,yaw:1.2}})
-    person('dol','child',-9.6,11.1,{seed:12,still:{x:-9.6,d:11.1,yaw:2.2}})
-    person('sundeok','child',-10.4,11.6,{seed:23,small:true,still:{x:-10.4,d:11.6,yaw:2}})
+    person('dol','child',-9.6,11.1,{seed:23,still:{x:-9.6,d:11.1,yaw:2.2}})
+    person('sundeok','child',-10.4,11.6,{seed:12,small:true,still:{x:-10.4,d:11.6,yaw:2}})
     person('lamp','enemy',-41,8,{seed:3,staged:true,calm:true,lantern:true,side:-1,yaw:1.4,name:'Soldier'})
     person('mate','enemy',-42.6,7.2,{seed:5,staged:true,calm:true,side:-1,yaw:1.4,name:'Soldier'})
     person('mansu','ally',cartAt.x+4.2,cartAt.d+.9,{name:'Man-su',seed:11,still:{x:cartAt.x+4.2,d:cartAt.d+.9,yaw:-1.9}})

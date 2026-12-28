@@ -1,4 +1,5 @@
 import {arrive} from './arrivals.js'
+import {assault,wave} from './assault.js'
 import {Battle} from './battle.js'
 import {bearing,clamp,distance,point} from './field.js'
 import {alarmBell} from './world.js'
@@ -623,6 +624,8 @@ export class Raid extends Battle {
       return this.run(a,dt)
     }
     if(a.unit==='crew' && this.road.toGun(a,dt)) return
+    // They keep their distance until the gun has had its say.
+    if(['mass','main'].includes(a.unit) && assault(this,a,dt,this.stage===2?this.tail.across>16:!!this.stage || this.road.t>16)) return
     if(a.feeding && this.serve(a,dt)) return
     if(a===this.lee && this.road.kneel(a,dt)) return
     if(!this.stage && a.key?.startsWith('rifle') && (a.key==='rifle7' && this.road.ahead(a,dt) || this.road.volunteers(a,dt))) return
@@ -1057,8 +1060,8 @@ export class Raid extends Battle {
     if(tail.rows>2 || tail.next>0) return
     const row=tail.rows++,count={story:3,veteran:6}[this.difficulty]??4
     tail.next=8
-    const from=arrive(this,Array.from({length:count},(_,i)=>point((i-2)*1.9,104)),{min:44})
-    summon(this,from.map((at,i)=>this.enemy(at,'main',{key:'main'+row+i,face:junction})),point(.6,44),{speed:4.4,at:junction})
+    const men=wave(this,'main',row,count)
+    if(this.p.d>42) summon(this,men,point(.6,44),{speed:4.4,at:junction})
   }
 
   // ---- Reading the situation ---------------------------------------------

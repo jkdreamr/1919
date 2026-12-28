@@ -1,4 +1,5 @@
 import {arrive} from './arrivals.js'
+import {wave} from './assault.js'
 import {bearing,clamp,distance,point} from './field.js'
 import {fireRifle} from './npcFire.js'
 import {observe} from './contacts.js'
@@ -234,7 +235,8 @@ export class Road{
   crew(key){
     return arrive(this.game,[0,1,2].map(i=>point(9+i,51.5)),{min:22}).map((at,i)=>this.game.enemy(at,'crew',{key:key+i,face:camp}))
   }
-  // The first crew never got a round off. Three more run for the thing.
+  // The first crew never got a round off. Three more run for the thing, and
+  // three after them. After that nobody wants it.
   relieve(){
     const {game,gun}=this,men=game.unit('crew').filter(a=>able(a) && !a.gun)
     if(!men.length) return this.crew('relief'+gun.crew.length)
@@ -273,7 +275,7 @@ export class Road{
     if(this.t>14) this.flank('flankEast')
     if(this.t>24) this.flank('flankWest')
     // As long as it hasn't had its say, somebody else runs for it.
-    if(this.silent) return !gun.broken && this.t<34 && this.upFor<10?this.relieve():this.taken()
+    if(this.silent) return !gun.broken && this.t<34 && this.upFor<10 && game.people.filter(a=>a.unit==='crew').length<9?this.relieve():this.taken()
     if(gun.state!=='up' || gun.men.length===0){
       const near=gun.crew.some(a=>distance(a,p)<44 && game.field.visible(p,a,p.y,1.2))
       if(near && game.once('gunSeen')) game.shout('gunSeen')
@@ -362,7 +364,7 @@ export class Road{
   taken(){
     const {game,gun}=this
     this.go('turn')
-    Object.assign(gun,{locked:true,crew:[],strips:2,rounds:30,feeding:0,spot:point(gun.x,gun.d)})
+    Object.assign(gun,{locked:true,crew:[],strips:3,rounds:30,feeding:0,spot:point(gun.x,gun.d)})
     for(const name of ['storm','flankEast','flankWest']) for(const a of game.unit(name)) game.leave(a,point(a.x<0?-60:60,44))
     game.shout('turn')
   }
@@ -383,20 +385,18 @@ export class Road{
     game.emit('lower',game.lee)
   }
   mass(){
-    const {game}=this,row=this.rows++,count=(rowOf[game.difficulty]??5)-(game.stage?2:0)
-    const from=arrive(game,Array.from({length:count},(_,i)=>point((i-2)*1.9,72)),{min:40})
-    summon(game,from.map((at,i)=>game.enemy(at,'mass',{key:(game.stage?'late':'mass')+row+i,row,face:gunSpot})),point(.5,37),{speed:4.5,at:gunSpot})
+    const {game}=this
+    wave(game,'mass',this.rows++,(rowOf[game.difficulty]??5)-(game.stage?1:0),game.stage?'late':'mass')
   }
   last(dt){
     const {game,gun}=this,{p}=game
-    this.waver()
     this.pass()
     // They come for as long as there is anything left to fire at them.
-    if(this.rows<7 && this.t>(this.rows-1)*4 && game.standing('mass').length<13) this.mass()
+    if(this.rows<6 && this.t>(this.rows-1)*3.9 && game.standing('mass').length<13) this.mass()
     const near=game.unit('mass').some(a=>!a.retreating && distance(a,p)<8)
     this.dry??=spent(gun)?game.clock:undefined
     if(this.dry && game.once('dry')) game.shout('dry')
-    const broken=this.rows>6 && game.standing('mass').length<5
+    const broken=this.rows>5 && game.standing('mass').length<5
     if(this.dry && game.clock-this.dry>1.5 || (near || broken) && this.t>standsFor || this.t>38) this.fall()
   }
 
@@ -408,14 +408,6 @@ export class Road{
     const men=game.standing('mass').filter(a=>!a.past && !a.retreating && a.mind && !a.hurry && a.d<gunSpot.d+7)
     for(const a of men) a.past=true
     summon(game,men,point(p.x,p.d),{speed:4.2})
-  }
-  // Nobody walks on into that alone. When half a row is down the rest of it runs.
-  waver(){
-    const {game}=this
-    for(const a of game.standing('mass')) if(a.row!=null){
-      const row=game.people.filter(b=>b.unit==='mass' && b.row===a.row)
-      if(row.filter(able).length*2<=row.length) game.leave(a,point(a.x<0?-20:20,90))
-    }
   }
 
   // The last stand always ends the same way, and never on a loading screen.
@@ -471,8 +463,7 @@ export class Road{
   // ---- A year of story later, and a few seconds on -------------------------
   charge(){
     const {game}=this,count={story:3,veteran:6}[game.difficulty]??4
-    this.wave=Array.from({length:count},(_,i)=>game.enemy(point((i-1.5)*2.1,57+4*(i%3)),'mass',{key:'charge'+i,face:gunSpot}))
-    summon(game,this.wave,point(.8,37),{speed:4.4,at:gunSpot})
+    for(let i=0;i<count;i++) game.enemy(point((i-1.5)*2.1,53+3*(i%2)),'mass',{key:'charge9'+i,leg:1,face:gunSpot})
   }
   rise(dt){
     const {game,t}=this,{p}=game

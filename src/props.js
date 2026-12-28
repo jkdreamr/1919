@@ -108,7 +108,7 @@ export function leaf(map,w,h,lift,segments=14,where){
   g.computeVertexNormals()
   if(where) g.applyMatrix4(where)
   const mesh=new T.Mesh(g,new T.MeshStandardMaterial({map,color:map?0xffffff:0xe4d5b4,roughness:.93,side:T.DoubleSide}))
-  mesh.userData.localTexture=true
+  mesh.userData.localTexture=!!map
   return mesh
 }
 

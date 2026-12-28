@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {tended} from './clearings.js'
 import {beats,bedside} from './coat.js'
+import {lowered} from './lowered.js'
 import {Art,textureSet} from './art.js'
 import './shading.js'
 import {Sunlight} from './sunlight.js'
@@ -35,13 +36,14 @@ import {burst,objectArt} from './objectArt.js'
 import {bloodstain} from './bloodstain.js'
 import {SetArt} from './setArt.js'
 import {RiverArt} from './riverArt.js'
+import {roped} from './cords.js'
 import {OxCamp} from './bivouacArt.js'
 import {NoodleArt} from './noodleArt.js'
 import {OrdnanceArt} from './ordnanceArt.js'
 import {sets} from './sets.js'
 import {willowSets} from './willowArt.js'
 import {grave} from './ashesPlaces.js'
-import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,shelter,woundedFirst} from './staging.js'
+import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,shelter,woundedFirst,wrestled} from './staging.js'
 
 // Places on the open map that bring their own furniture.
 const elsewhere=['river','bivouac','town']
@@ -146,12 +148,14 @@ function warningBell(scene,tex){
   }
 }
 
-function dispose(root){
+// Every retry and every new chapter clears the last scene with this. Whatever
+// it throws leaves the player on a paused screen for good.
+export function dispose(root){
   const materials=new Set(),geometries=new Set()
   root.traverse(o=>{
     if(o.isInstancedMesh) o.dispose()
     if(o.shadow) o.shadow.dispose()
-    if(o.userData.localTexture) o.material.map.dispose()
+    if(o.userData.localTexture) o.material.map?.dispose()
     if(o.userData.localMaps){
       for(const map of o.userData.localMaps) map.dispose()
       o.userData.disposed=true
@@ -347,7 +351,7 @@ function advanceStride(state,a,dt){
 
 // People the player has to know again at twenty metres, whatever role a
 // chapter gives them.
-const castAs={taesik:{role:'clerk'},okbun:{activity:'printer'},gran:{activity:'gran'}}
+const castAs={taesik:{role:'clerk'},okbun:{activity:'printer'},gran:{activity:'gran'},namil:{activity:'namil'}}
 // March in Seoul, a stone prison, the river in midwinter, August.
 const chills={0:.4,1:.32,2:.5,3:.45,4:.55,5:.5,6:.75,7:.6,8:0,9:1,10:0,11:.5}
 // How readily the ground lets go of dust, and the colour of it.
@@ -1610,8 +1614,6 @@ export class View {
       if(hauled) haulWrist(this,game,this.haul.target)
       const contact=hauled?{side:-1,weight:T.MathUtils.smoothstep(this.haul.weight,.1,.9),target:this.haul.target}:
         touch?.person===a ? this.touchPoint(game,state,a,touch,ground) : null
-      const arrest=a===game.tags.guard3 && game.company?.seizedAt!=null?
-        this.arrestGrip(game,state):null
       const bandage=a.bandaged?1:a===treating?applied:0
       // Ease a visible fall, but show an already fallen body immediately
       // when entering the scene or turning back toward it.
@@ -1652,7 +1654,7 @@ export class View {
         mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,
         carryingFlag:!!flag && game.panic===undefined && a.hp>0,
         knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,
-        accept,offeredHand:offer,touching:contact||arrest,unarmed:!!a.unarmed||!!farewell,
+        accept,offeredHand:offer,touching:contact,unarmed:!!a.unarmed||!!farewell,
         farewell,
         serving:a===game.tags.mother && !game.ops?.facts.ate,flinch:clamp((a.stun||0)/.26,0,1),
         tone,cold:this.cold})
@@ -1705,6 +1707,7 @@ export class View {
       }
     }
     this.ground.update(this.actors,this.art.sun,this.options.quality,dt,this.field.elevation)
+    roped(this,game)
   }
   firstPersonMotion(game){
     const {p,vault}=game
@@ -1794,6 +1797,10 @@ export class View {
       pose.rest=T.MathUtils.lerp(pose.rest??Number(atEase),Number(atEase),1-Math.exp(-dt*9))
       pose.tuck=Math.max(p.cover,pose.wall,pose.rest*.8)*(1-p.aim)
       pose.haul=this.haul?T.MathUtils.smoothstep(this.haul.weight,0,1):0
+      // Down without hurry, and up again at once.
+      const down=lowered(game)
+      game.lowered=still?down:T.MathUtils.lerp(game.lowered??0,down,1-Math.exp(-dt*(down<(game.lowered??0)?11:4.2)))
+      pose.lower=game.lowered*(1-p.aim)
       if(game.signalTime && game.canWhistle) pose.tuck+=Math.sin(Math.PI*game.signalTime)
       pose.vault=null
     }
@@ -1804,6 +1811,7 @@ export class View {
     const event=game.objective?.event
     const meal=game.complete && (event==='rest')
     let kind=game.kind
+    this.knuckles=null
     const wanted=game.held && (game.held.kind??game.held)
     if(wanted) kind=wanted==='nothing'?null:holdOf(wanted)?game.kind:wanted
     else if(game.signalTime && !game.canWhistle) kind=game.front.prop
@@ -1836,26 +1844,6 @@ export class View {
     else if(game.arm || game.clock-(p.threwAt??-9)<.36) kind='grenade'
     if(kind) this.drawHands(kind,game,t)
     if(this.companion) this.drawHands('company',game,t)
-  }
-  arrestGrip(game,state){
-    // The officer keeps the trigger hand on his rifle. Reach for the
-    // near side of Min-jae's jacket as he backs away down the street.
-    const friend=this.actors.get(game.tags.friend)
-    if(!friend?.obj.visible || !friend.obj.userData.shoulder) return null
-    const gap=distance(friend,state)
-    if(gap>=1.05) return null
-    const grip=state.arrest??={side:1,target:new T.Vector3()}
-    const elapsed=game.company.torn-game.company.seizedAt
-    grip.weight=T.MathUtils.smoothstep(elapsed,0,.21)*(1-T.MathUtils.smoothstep(gap,.8,1.05))
-    // Use the moving sleeve itself. The officer can approach from behind
-    // the player or from the gateway on the other side of the street.
-    const across=(state.x-friend.x)*Math.cos(friend.yaw)-(state.d-friend.d)*Math.sin(friend.yaw)
-    grip.sleeve??=across>0?-1:1
-    friend.obj.userData.shoulder(grip.sleeve,grip.target)
-    const angle=bearing(state,friend)
-    grip.target.x-=.045*Math.sin(angle)
-    grip.target.z+=.045*Math.cos(angle)
-    return grip
   }
   // Meet between the two bodies. Lead with the arm nearest to the player
   // and keep using it until that arm would have to cross the chest.
@@ -2026,6 +2014,14 @@ export class View {
         model.rotation.z+=weight*(.055*pose.lateral+.025*run*Math.sin(p.pace-.48))
       }
     }
+    if((kind==='long'||kind==='short') && pose.lower>.001){
+      const low=Math.min(1,pose.lower),away=Math.max(0,pose.lower-1),long=kind==='long'
+      model.position.y-=(long?.13:.15)*low+.5*away
+      model.position.x-=(long?.02:.0)*low
+      model.rotation.x-=(long?.5:.62)*low+.3*away
+      model.rotation.y+=(long?.42:.2)*low
+      model.rotation.z+=(long?.1:0)*low
+    }
     if((kind==='long'||kind==='short') && pose.haul!==undefined){
       // One hand for the weapon, hanging at the hip, while the other is full.
       const left=model.userData.left??=model.getObjectByName('Left wrist')
@@ -2071,6 +2067,7 @@ export class View {
         return point
       })
     }
+    if(kind==='wrest') grips=wrestled(this,game,zoom)
     const pass=game.signalTime
     let dressing
     if(kind==='aid' && game.treating){
@@ -2091,7 +2088,7 @@ export class View {
     }
     // Reproject the knot into the hands' separate field of view.
     let knot
-    if(kind==='fence'){
+    if(kind==='fence' || kind==='wind'){
       const at=game.ops?.active && game.action?.at || fencePost
       knot=new T.Vector3(at.x+.08,.8,-at.d).project(this.camera)
       knot.z=0
@@ -2118,8 +2115,10 @@ export class View {
       shot:game.shots,brace:p.brace,still:this.options.still,
       pace:p.pace,lean:this.options.still?0:p.lean,slide:pose.slide,landing:pose.landing,
       arm:game.arm && {age:game.clock-game.arm.at,back:!!game.arm.back,let:game.arm.let==null?null:game.clock-game.arm.let},
-      threw:game.clock-(p.threwAt??-9),gun:game.manning
+      threw:game.clock-(p.threwAt??-9),gun:game.manning,
+      held:game.ops?.held??0,loose:kind==='bound'?Number(game.ops.facts.knot===2):0,press:Number(!!game.ops?.active && game.ops.holding==='shut'),pitch:p.pitch
     })
+    if(model.userData.knuckles) this.knuckles=model.userData.knuckles
     if(kind==='long'||kind==='short') buttStroke(model,game.blow,game.clock,kind,this.options.still)
     if(model.userData.flash){
       const flash=model.userData.flash
@@ -2338,7 +2337,7 @@ export class View {
     this.player=p
     this.props?.update(game,dt,t,this.camera)
     this.carryLight(game,dt)
-    this.sets?.update(game,p,dt)
+    this.sets?.update(game,p,dt,this)
     this.season?.update(game,p,dt,this.options.still)
     this.objects.sync(game.clock,this.warmBattle?null:p)
     if(game.ops && game.index<2) dress(game.ops)

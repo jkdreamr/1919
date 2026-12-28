@@ -65,7 +65,7 @@ const breakfast=[
   ops=>{
     const boy=ops.who('deokjae')
     boy.holding=null
-    ops.once('ball',[K('이거 먹어요. 어제 것 남긴 거예요. 난 벌써 먹었죠.','Here, have this. I saved it from yesterday. I’ve already eaten.')])
+    ops.once('ball',[K('이거 먹어요. 어제 것 남긴 거예요.','Here, have this. I saved it from yesterday.')])
     ops.aim(boy,'Deok-jae','See what he is holding out','')
     if(ops.game.queue.length>1 || !ops.offer('take',boy,'Take the rice ball',{reach:2.6})) return false
     ops.game.held='rice'

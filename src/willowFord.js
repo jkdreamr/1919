@@ -472,6 +472,26 @@ function column(ops,unit,n,from,way,officer){
   game.emit('signal',men[0])
   return men
 }
+// They haven't come to look at a river from behind a wall. Whoever has got his
+// breath back leaves it for the open ground in front of the bank, one at a time.
+const shingle=[[-6.4,125],[-2.6,126.4],[1.4,125.6],[5,126.6],[-4.4,122.6],[3.4,122.8]]
+function rush(ops,dt){
+  const {facts,game}=ops,often={story:15,resistance:7.5,veteran:5.5}[game.difficulty]??7.5
+  const foes=units.flatMap(unit=>ops.standing(unit)).filter(a=>!a.retreating && !a.downed)
+  const near=foes.filter(a=>a.d>121.5 && Math.abs(a.x)<9)
+  facts.breath=(facts.breath??often)-dt
+  if(facts.breath>0 || near.length>=({story:1,resistance:2,veteran:3}[game.difficulty]??2)) return
+  const a=foes.filter(a=>a.wallAt && !a.path && distance(a,point(...a.wallAt))<3).sort((a,b)=>b.d-a.d)[0]
+  if(!a) return
+  facts.breath=often*(.75+.5*Math.random())
+  const spot=shingle.filter(at=>!near.some(b=>distance(b,point(...at))<2.6)).sort((l,r)=>Math.abs(l[0]-a.x)-Math.abs(r[0]-a.x))[0]
+  if(!spot) return
+  a.wallAt=null
+  a.rally=point(...spot)
+  a.cooldown=Math.max(a.cooldown??0,1.6)
+  ops.send(a,[spot],4.5,{errand:'bold'})
+  game.emit('signal',a)
+}
 function waves(ops,dt){
   const {facts,p}=ops,turns=facts.turns??0
   const since=ops.elapsed('battle',facts.held?dt:0)
@@ -494,6 +514,7 @@ function waves(ops,dt){
     column(ops,'late',7,[1,82],[[-1,97],[0,117]],true)
     ops.talk([S('돌아보지 마라! 건너!','Don’t look round! Cross!')],true)
   }
+  rush(ops,dt)
   // A section that has lost most of its men doesn't come on again.
   for(const unit of units){
     if(!sent[unit] || facts['ran'+unit]) continue
@@ -826,6 +847,7 @@ const roof={
       }
       return false
     }
+    ops.solemn=true
     ops.aim(p.d>44.9?point(-11.2,44.1):him,'','Get her out','')
     if(p.d<49 && ops.once('last',[S('…그래. '+numbers[total(ops)-1][0]+'. 다 됐다.','…There. '+numbers[total(ops)-1][1]+'. That’s everybody.'),J('하나 더 있어요. 선생님이요.','There’s one more. You.'),
       S('…세는 사람은 안 센다니까.','…I told you. The one counting doesn’t count.')])) facts.out=1
