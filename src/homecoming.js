@@ -81,6 +81,8 @@ export function homecoming(field,art){
   field.block(basin.x,basin.d,.7,.7,.4,true,'wood')
   field.props=[...field.props??[],...spread()]
   field.block(pit.x,pit.d,1.9,.9,.5,true,'wood')
+  // Trodden flat since morning: the fire, the ring of dancers, the old men's mat.
+  for(const [x,d,w,l] of [[pit.x,pit.d+.6,3.2,3.4],[-3.1,54.5,3,3],[4.1,57.4,2.6,3.2]]) field.sweep(x,d,w,l)
   if(!art) return field
   art.fires.push({...pit,size:.62,smoke:.8})
   const {scene}=art
