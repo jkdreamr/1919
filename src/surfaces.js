@@ -722,7 +722,12 @@ export function foliageMaterial({quality,map,later,wind,spring,wetness,key,petal
       #include <lights_fragment_maps>
       // Light goes from leaf to leaf several times before it is lost.
       irradiance*=1.+${(.45*petals).toFixed(2)}*thin;
-    `).replace('#include <alphatest_fragment>',quality?softCut('vMapUv','1536.'):'#include <alphatest_fragment>').replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+    `).replace('#include <alphatest_fragment>',quality?`
+      // A spray seen nearly edge-on smears its needles along the card. Close
+      // by it thins out instead. Far off it still fills the crown.
+      vec3 card=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
+      diffuseColor.a*=mix(1.,smoothstep(.1,.42,abs(dot(card,normalize(vViewPosition)))),smoothstep(17.,8.,length(vViewPosition)));
+    `+softCut('vMapUv','1536.'):'#include <alphatest_fragment>').replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
       #if RICH
       {
         // vNormal is already bent to the crown. Lean it by each leaf's own tilt.

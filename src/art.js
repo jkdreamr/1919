@@ -1001,7 +1001,7 @@ export function textureSet(){
     const map=new T.Texture(/^(spray_|meadow|reed)/.test(name)?nothing:grain.image)
     map.userData.waiting=true
     map.wrapS=map.wrapT=T.RepeatWrapping
-    map.anisotropy=/^ground|crag|rock_face|mud|dirt|ash/.test(name)?8:4
+    map.anisotropy=/^ground|^spray|crag|rock_face|mud|dirt|ash/.test(name)?8:4
     map.colorSpace=T.SRGBColorSpace
     map.needsUpdate=true
     if(name!=='reed'){
