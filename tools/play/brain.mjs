@@ -93,6 +93,11 @@ export class Brain {
       const known=game.clock-this.seen.get(enemy)
       if(p.aim>.8 && known>.55-.3*this.skill && off<Math.max(.012,.2/range)) out.fire=!this.pressed
       if(game.reload && plan.fight==='halt') out.crouch=true
+      // Behind a machine gun the trigger stays down while it points about right.
+      if(game.manning){
+        out.aim=out.crouch=false
+        out.fire=known>.2 && Math.abs(wrap(yaw-p.yaw))<.06
+      }
     }else if(plan.shoot){
       // Something that holds still. The hand still has to settle first.
       const at=plan.shoot,range=distance(p,at)

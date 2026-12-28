@@ -3,7 +3,7 @@ import {place} from './objects.js'
 
 // The camp road, seen from the tents looking north. The yard west of the road
 // is walled off from the crossroads. Its side gate is barred from inside.
-export const start=point(0,1)
+export const start=point(.5,4.4)
 export const junction=point(0,32)
 export const camp=point(2.2,3.4)
 export const gateSpot=point(-4.35,16.4)
@@ -15,8 +15,16 @@ export const northRoad=point(31,59.2)
 export const northPost=point(-13.6,61.6)
 export const desk=point(-14.6,60.4)
 
-// Two behind the roadblock, one beside the boulder, one behind each big rock.
-export const picketPosts=[point(-.7,34.9),point(1.2,34.9),point(5.8,30.9),point(-10.7,32.8),point(9,32.9)]
+export const cartAt=point(-1,17.2)
+// Two behind the roadblock, two pairs with a rock each to start from, and one
+// on the far left who can see round the house.
+export const picketPosts=[point(1.4,34.9),point(3.2,34.9),point(-1.5,25.2),point(4.3,30.9),point(-10.7,32.8),point(5.9,30.9),point(9,32.9)]
+// The road between the last rock and the cart, and round its wheel to the two
+// men on the other side.
+export const rush=[point(-1.7,25.2),point(1.1,19.7),point(.95,17)]
+// The gap beside the roadblock, where a machine gun has the whole road in front
+// of it: south to the tents, or north to the next village.
+export const gunSpot=point(-.1,34.2)
 // One in the open by the desk. The others have a rock, a house or a cart
 // between them and the crossroads.
 export const garrison=[point(-13.4,61.7),point(-10,61.6),point(-3.6,63.3),point(-12.9,67),point(-17,63)]
@@ -30,18 +38,18 @@ export const bellWest={from:point(-27,68),to:point(-13.4,66.4)}
 export const bellEast={from:point(21,45),to:point(13.4,48.6)}
 
 // Where the raid puts people, and where they have to be able to see out.
-export const stands=()=>[start,junction,camp,gateSpot,stoneWall,bellApproach,runnerGate,market,northRoad,northPost,desk,...picketPosts,...garrison,...marketPosts,
+export const stands=()=>[start,junction,camp,gateSpot,stoneWall,...rush,bellApproach,runnerGate,market,northRoad,northPost,desk,...picketPosts,...garrison,...marketPosts,
   patrol.to,bellWest.to,bellEast.to,...shelter.approach,shelter.bed,shelter.vigil,runnerStart,...runnerRoute,...marchRoute,...shortcut]
 export function layRoad(field){
   for(const at of stands()) field.stand(at)
   const things={
-    cart:place(field,{id:'cart',kind:'cart',x:-.1,d:17.2,w:2.6,l:1.3,hp:34}),
+    cart:place(field,{id:'cart',kind:'cart',...cartAt,w:2.6,l:1.3,hp:34}),
     yardSouth:place(field,{id:'yardSouth',kind:'wall',look:'yard',x:-3.4,d:14,w:.3,l:3.2,h:1.95,vaultable:false}),
     gate:place(field,{id:'gate',kind:'gate',x:-3.4,d:16.4,w:.14,l:1.6,barSide:-1,hinge:1}),
     yardNorth:place(field,{id:'yardNorth',kind:'wall',look:'yard',x:-3.4,d:19.45,w:.3,l:4.5,h:1.95,vaultable:false}),
     fence:place(field,{id:'fence',kind:'fence',x:-4.75,d:21.64,w:2.6,l:.14,h:1.7,slat:.43}),
     stones:place(field,{id:'stones',kind:'wall',x:7.4,d:18.4,w:3.8,l:.55,h:1.02}),
-    roadblock:place(field,{id:'roadblock',kind:'barricade',x:.25,d:33.7,w:3.2,l:.7,h:1.08,hp:40}),
+    roadblock:place(field,{id:'roadblock',kind:'barricade',x:2.5,d:33.7,w:3.2,l:.7,h:1.08,hp:40}),
     jarA:place(field,{id:'jarA',kind:'jar',x:-5.55,d:19.8,w:.62,l:.62}),
     jarB:place(field,{id:'jarB',kind:'jar',x:-5.5,d:20.5,w:.56,l:.56}),
     jarC:place(field,{id:'jarC',kind:'jar',x:-4.7,d:20.7,w:.5,l:.5,h:.66}),
@@ -60,12 +68,12 @@ const camped=a=>a.d<9.2 && Math.abs(a.x)<12
 // Where the wounded man can go and how he gets there.
 export const shelter={
   // From the crossroads side, round the cart's east wheel, into its lee.
-  approach:[point(1.72,18.6),point(1.7,16.1),point(.2,15.7),point(-1.05,15.72)],
+  approach:[point(.95,18.7),point(.85,16.1),point(-.5,15.7),point(-1.9,15.72)],
   bed:{x:4.5,d:2.1,yaw:-.4},
   vigil:{x:3.4,d:3.1,yaw:.9},
   covered:a=>yard(a) || camped(a),
   close:game=>['open','broken'].includes(game.things.gate.state),
-  cartSide:a=>a.d<16.6 && a.d>14.9 && Math.abs(a.x+.1)<1.5?{x:-5,d:15}:a,
+  cartSide:a=>a.d<16.6 && a.d>14.9 && Math.abs(a.x-cartAt.x)<1.5?{x:-5,d:15}:a,
   exits(game,wounded){
     const {gate}=game.things
     const inside=yard(wounded)

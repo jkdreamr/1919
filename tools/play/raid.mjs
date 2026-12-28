@@ -48,6 +48,27 @@ const forks={
     play({go:packet,near:.6,face:g=>g.packet&&({...g.packet}),interact:true},g=>g.orders.state==='taken',6)
   }
 }
+// What the player does about the machine gun: from the side, as soon as they
+// are busy with a new strip.
+function road(g,play,way){
+  const beat=(...names)=>g=>!names.includes(g.road.beat)
+  if(g.rescue.unresolved) ways[way]?.(play)
+  play({go:point(-3.3,7),near:.6,run:true,fight:'halt',crouch:true},beat('rescue','breath'),40)
+  play({fight:'halt',crouch:true},beat('counter'),60)
+  if(g.road.beat==='tents'){
+    play({go:point(9.4,9.8),near:1,run:true,fight:false},null,8)
+    play({fight:'halt',crouch:true},g=>g.road.beat!=='tents' || g.road.gun.feeding>2,12)
+    play({go:point(7.4,17.2),near:.6,run:true,fight:false},g=>g.road.beat!=='tents',6)
+    play({go:point(7.4,17.2),near:.7,crouch:true,fight:'halt'},beat('tents'),16)
+    play({fight:'halt',crouch:true},g=>g.road.beat!=='tents' || g.road.gun.feeding>2,12)
+    play({go:point(8.3,28.2),near:.8,run:true,fight:'halt'},beat('tents'),25)
+  }
+  if(g.road.beat==='turn'){
+    play({go:point(-.1,33.1),near:.5,run:true,fight:false},beat('turn'),14)
+    play({interact:true},g=>g.manning,2)
+  }
+  play({fight:'halt'},g=>g.stage>0||g.done,60)
+}
 // Go to a man on the ground and hold the key until he is bandaged.
 function bind(play,a){
   play({go:a,near:1,run:true,fight:'halt'},g=>!a.downed || distance(g.p,a)<1.05,25)
@@ -71,11 +92,9 @@ const helping=play=>(plan,until,limit=60)=>{
   return play(plan,until,limit)
 }
 export function act(g,play,{way='wall',side='west'}={}){
-  if(g.stage===0){
-    if(g.rescue.unresolved) ways[way]?.(play)
-    play({fight:'halt',crouch:true},g=>g.beats.has('broken')||g.stage>0,20)
-    play({go:point(3.8,26.4),near:1.2,fight:'halt',run:true},g=>g.stage>0,20)
-    play({go:point(0,32),near:2,fight:'halt',run:true},g=>g.stage>0,25)
+  if(g.stage===0) road(g,play,way)
+  else if(g.stage===1 && g.road.beat!=='over'){
+    play({fight:'halt'},g=>g.road.beat==='over',70)
   }else if(g.stage===1){
     for(const go of side==='west'?['west','east']:['east','west']) forks[go](g,play)
   }else if(g.stage===2){

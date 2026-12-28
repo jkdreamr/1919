@@ -891,6 +891,8 @@ export function build(index, art, barricades=false) {
     }
     for(const [x,d] of [[-3,9],[3,16],[-2,23],[4,29],[-5,36],[1.6,42],[-3,49],[4,55],[-2,62],[3,69]]) {
       const pos=index===5?-x:x
+      // The raid has to be able to look up the north road.
+      if(d===42 && barricades===true) continue
       if((d%2===0)===(index===4)){
         crate(pos,d,d%4?1:2)
         crate(pos+Math.sign(pos)*1.64,d)
