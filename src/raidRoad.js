@@ -78,13 +78,11 @@ export class Road{
 
   // ---- The two behind the cart -------------------------------------------
   rescue(dt){
-    const {game}=this,{rescue,things,p,clock,lee}=game
+    const {game}=this,{rescue,p,lee}=game
     if(!rescue.unresolved) return this.resolve()
     const beside=rescue.hand && (game.hauling || rescue.state==='pinned' && distance(p,rescue.chest)<6.5)
     if(beside && game.once('banter')) game.tell('leave','hush')
-    if(things.cart.hp<16 && game.once('wheel')) game.shout('wheel')
     if(rescue.blood<38 && game.once('fading')) game.shout('fading')
-    if(p.d>25 && rescue.state==='pinned' && game.once('past')) game.shout('past')
     if(p.x<-3.5 && p.d>11.4 && p.d<17 && game.find('yard')?.hp && game.once('yard')) game.shout('yard')
     this.press()
     // The road is empty for a moment. That is when to run out.

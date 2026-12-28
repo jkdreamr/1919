@@ -370,10 +370,9 @@ export class Raid extends Battle {
   // A plan nobody needs any more isn't worth saying out loud.
   stale(key){
     const {rescue}=this
-    if(['there','ours','pull'].includes(key)) return !rescue.unresolved || this.hauling
-    if(['leave','hush','fading','wheel','going','now'].includes(key)) return !rescue.unresolved || !!rescue.helper?.carrying
+    if(['there','pull'].includes(key)) return !rescue.unresolved || this.hauling
+    if(['leave','hush','fading','going','now'].includes(key)) return !rescue.unresolved || !!rescue.helper?.carrying
     if(key==='hunters') return !this.standing('hunter').length
-    if(key==='whistle') return this.orders.state!=='running'
     if(key==='messenger') return !['waiting','running'].includes(this.orders.state)
     if(key==='dropped') return this.orders.state!=='dropped'
     if(key==='need') return ['taken','fetched'].includes(this.orders.state) || this.captive.state==='free' || !!this.first
@@ -689,7 +688,6 @@ export class Raid extends Battle {
     if(orders.leg===3){
       orders.rest=12
       this.emit('runnerWhistle',a)
-      if(this.once('whistle')) this.tell('whistle')
     }
     if(orders.leg===5) orders.rest=9
     if(orders.leg===runnerRoute.length) this.deliver(a)
@@ -825,7 +823,7 @@ export class Raid extends Battle {
     Object.assign(scout,{side:1,pose:null,down:0,bandaged:true,stun:.6,escortSide:1,hurt,seated:false,waypoint:null})
     this.emit('ready')
     if(!hurt) this.leadUntil=this.clock+26
-    this.tell(...hurt?['bruised','lean']:[this.orders.state==='running'?'untied':'guarded'])
+    this.tell(hurt?'bruised':this.orders.state==='running'?'untied':'guarded')
     this.mark()
   }
   // Hurt, he keeps up as best he can. Fit, he knows the way round.
@@ -1200,7 +1198,7 @@ export class Raid extends Battle {
     // The shooting brings back a patrol that was out on the west road.
     if(p.x<-17 && this.once('patrol')){
       this.call('patrol',3,patrol,market)
-      this.shout('patrol')
+      this.shout('reserves')
     }
     if(p.d>50 || Math.hypot(p.x-northPost.x,p.d-northPost.d)<26) for(const a of this.unit('post')) a.held=false
     if(!this.first && Math.abs(p.x)>14) this.first=Math.sign(p.x)
@@ -1248,10 +1246,13 @@ export class Raid extends Battle {
       // They came after them right up to the tents.
       if(!this.standAt){
         this.standAt=this.clock
-        summon(this,this.followers,point(.6,19),{speed:4.4,at:camp})
+        this.follow(this.intercepted?6:8)
+        // Half of them straight down the road, half round by the rocks.
+        this.followers.forEach((a,i)=>summon(this,[a],i%2?point(11.8,13.4):point(.6,19),{speed:4.6,at:camp}))
         this.mark()
       }
-      if(this.clock-this.standAt<20 && this.followers.filter(a=>distance(a,p)<55).length>2) return
+      const stood=this.clock-this.standAt
+      if(stood<45 && (stood<9 || this.followers.filter(a=>distance(a,p)<55).length>2)) return
       this.arrivedAt=this.clock
       for(const a of this.alive) this.leave(a,point(a.x<0?-outside:outside,a.d>40?90:34))
       this.homecoming()

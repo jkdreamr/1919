@@ -7,7 +7,6 @@ export const lines={
   comeOn:'Dong-wook|저놈들이 끝내러 온다! 수레에 못 붙게 해!|They’re coming to finish them! Keep them off that cart!',
   leave:'Deok-jae|형, 나 놓고 가.|Just leave me here.',
   hush:'Man-su|시끄러. 너 두고는 집에 못 가.|Quiet. I’m not going home without you.',
-  wheel:'Man-su|바퀴가 부서진다! 오래 못 버텨!|The wheel’s splitting! It won’t hold!',
   fallen:'Dong-wook|수레가 주저앉았다! 지금 빼내야 해!|The cart’s down! We have to move them now!',
   fading:'Man-su|덕재야, 눈 떠! 피가 안 멎어!|Deok-jae, open your eyes! It won’t stop bleeding!',
   hunters:'Dong-wook|둘이 오른쪽 천막으로 돈다!|Two of them, coming round the tents on the right!',
@@ -17,7 +16,6 @@ export const lines={
   going:'Dong-wook|다들 너만 본다! 내가 데려올게, 계속 쏴!|They’re all looking at you! I’ll get him. Keep shooting!',
   now:'Dong-wook|놈들이 물러난다! 지금이야, 덕재 데려오자!|They’re pulling back! Now, let’s get Deok-jae in!',
   shoulder:'Man-su|저쪽 팔 잡아. 하나, 둘, 들어!|Take that arm. One, two, lift!',
-  past:'Man-su|어디 가! 여기 사람이 있어!|Where are you going? There are people here!',
   safe:'Man-su|됐다. 덕재야, 됐어. 숨 쉬어.|We made it. We made it, Deok-jae. Breathe.',
   gone:'Man-su|덕재야… 덕재야. 집에 가야지.|Deok-jae… Deok-jae. We’re supposed to go home.',
   widow:'Deok-jae|매형… 매형, 일어나.|Man-su… brother, get up.',
@@ -52,13 +50,10 @@ export const lines={
   messenger:'Dong-wook|동쪽엔 전령이다! 놈들 명령서를 갖고 달아난다!|And to the east, their messenger is running off with their orders!',
   dropped:'Dong-wook|동쪽엔 전령이 쓰러졌어. 놈들 명령서를 갖고 있었어!|And to the east, their messenger is down. He was carrying their orders!',
   need:'Dong-wook|남일이 형도 구하고, 명령서도 뺏자. 어디부터 갈래?|We save Nam-il, and we take those orders. Which one first?',
-  whistle:'Dong-wook|호루라기 들려? 전령이 들판 문에서 쉬고 있어!|Hear that whistle? The messenger’s resting at the field gate!',
-  patrol:'Dong-wook|서쪽 길에서 더 온다!|More coming in from the west road!',
   marched:'Dong-wook|남일이 형을 끌고 간다! 북쪽 초소로!|They’re dragging Nam-il off! To the north post!',
   untied:'Nam-il|살았다! 시장 뒤로 질러가면 전령을 앞지를 수 있어!|You saved me! If we cut behind the market, we can beat their messenger!',
   guarded:'Nam-il|나 하나 지키겠다고 몇 놈이 붙었는지 봤지?|Did you see how many men they needed, just to guard me?',
   bruised:'Nam-il|갈비가… 괜찮아. 걸을 수 있어.|My ribs… It’s fine. I can walk.',
-  lean:'Dong-wook|괜찮긴. 나한테 기대.|Fine, he says. Lean on me.',
   caught:'Dong-wook|잡았다! 명령서 챙겨!|Got him! Grab the orders!',
   passed:'Dong-wook|저놈이 봉투를 주웠어! 막아!|That one’s picked up the packet! Stop him!',
   fetched:'Rifleman|이거요! 전령이 놈들 명령서를 갖고 있었어요!|Here! Their messenger was carrying their orders!',
@@ -97,4 +92,4 @@ export const lines={
 }
 
 // A breath after these, before anybody says the next thing.
-export const breath={pull:.6,both:1,manGone:1.2,boyGone:1.2,bothGone:1.2,first:.7,eunji:1.6,wake:.9,name:.8,good:1,short:1,missing:1,ox:1.3,oxToo:1.3}
+export const breath={pull:.6,manGone:1.2,boyGone:1.2,bothGone:1.2,first:.7,eunji:1.6,wake:.9,name:.8,good:1,short:1,missing:1,ox:1.3,oxToo:1.3}
