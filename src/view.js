@@ -2304,8 +2304,8 @@ export class View {
       this.sidearm.visible=!game.kind && !game.tags?.guard?.hp && game.statementAt==null
       this.prisonFire.update(game,dt)
       this.packet.visible=game.statementAt==null && !game.ops?.facts.packet
-      lightLamps(this.art.lamps,game)
     }
+    if(this.sidearm || this.art.lamps?.some(lamp=>lamp.stage)) lightLamps(this.art.lamps,game)
     if(this.orders){
       const runner=game.runner
       this.orders.visible=!!runner && !runner.hp

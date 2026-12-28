@@ -116,6 +116,7 @@ export function direction(view,game,state,a,dt){
       if(spot) act.at=new T.Vector3(spot.x,view.field.ground(spot)+spot.y,-spot.d)
     }
     if(a.gun) Object.assign(act,{shake:a.gun.recoil,feeding:a.gun.feeding})
+    if(a.burden!=null) act.burden=a.burden
     if(a.lob) act.age=game.clock-a.lob.at
     else if(a.beatAt!=null) act.age=game.clock-a.beatAt
     // The player's left is the right hand of a man who faces him.

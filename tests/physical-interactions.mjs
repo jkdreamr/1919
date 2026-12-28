@@ -19,6 +19,8 @@ for(const role of ['friend','lee','sister','mother']){
   for(let frame=0;frame<=120;frame++){
     gait.sit=1-Math.abs(frame-60)/60
     rig.userData.pose({time:frame/60,pace:0,gait})
+    // One of these that isn't a number and the head is drawn nowhere.
+    assert.ok(rig.userData.expression.toArray().every(Number.isFinite),role+' has no face')
     rig.updateMatrixWorld(true)
     for(const shoe of shoes){
       const foot=new Box3().setFromObject(shoe,true)

@@ -99,6 +99,48 @@ export function paper(ctx,w,h,rng,base='#e4d5b4',folds=[]){
     if(y) ctx.fillRect(0,y*h+2,w,2)
   }
 }
+// One side of an old beam, with the fire coming along it from the right.
+function hewn(ctx,w,h,rng){
+  ctx.fillStyle='#7b6248'
+  ctx.fillRect(0,0,w,h)
+  const stroke=(x,y,l,thick,color)=>{
+    ctx.strokeStyle=color
+    ctx.lineWidth=thick
+    ctx.beginPath()
+    ctx.moveTo(x,y)
+    ctx.bezierCurveTo(x+l*.3,y+(rng()-.5)*6,x+l*.7,y+(rng()-.5)*6,x+l,y+(rng()-.5)*5)
+    ctx.stroke()
+  }
+  for(let i=0;i<46;i++){
+    const x=rng()*w,r=40+rng()*70,cut=ctx.createLinearGradient(x,0,x+r,0)
+    cut.addColorStop(0,'#2d1f1450')
+    cut.addColorStop(1,'#b7946a14')
+    ctx.fillStyle=cut
+    ctx.fillRect(x,rng()*h*.6,r,h*(.3+.5*rng()))
+  }
+  for(let i=0;i<1500;i++) stroke(rng()*w-80,rng()*h,60+rng()*520,.6+rng()*1.3,rng()<.62?'#36261a48':'#c9a67a38')
+  for(let i=0;i<5;i++){
+    const x=w*(.08+.17*i+.06*rng()),y=h*(.2+.6*rng())
+    for(let k=6;k>0;k--){
+      ctx.fillStyle=k%2?'#3a281a90':'#86684a80'
+      ctx.beginPath()
+      ctx.ellipse(x,y,k*3.4,k*2.1,0,0,7)
+      ctx.fill()
+    }
+  }
+  for(let i=0;i<13;i++) stroke(rng()*w*.8,h*(.08+.84*rng()),180+rng()*560,1.6+rng()*2,'#150e09d0')
+  const burnt=ctx.createLinearGradient(w*.56,0,w*.84,0)
+  burnt.addColorStop(0,'#15110e00')
+  burnt.addColorStop(.6,'#15110ec8')
+  burnt.addColorStop(1,'#15110ef6')
+  ctx.fillStyle=burnt
+  ctx.fillRect(0,0,w,h)
+  // Charcoal cracks into scales, and ash settles on their edges.
+  for(let x=w*.72;x<w;x+=9+rng()*9) for(let y=0;y<h;y+=9+rng()*7){
+    ctx.fillStyle=rng()<.5?'#3b363280':'#060504a0'
+    ctx.fillRect(x,y,7+rng()*7,5+rng()*6)
+  }
+}
 // A sheet of paper is never flat. lift(u,v) gives its height in metres.
 export function leaf(map,w,h,lift,segments=14,where){
   const g=new T.PlaneGeometry(w,h,segments,segments)
@@ -522,10 +564,24 @@ export const builders={
     for(const y of [.72,.76,.5]) s.ball(.007,.007,.005,iron,at(.012*(y*50%2),y,.067))
     return {}
   },
-  // Burnt through at one end, and still as heavy as it was.
+  // Hewn with an adze, split along the grain, and burnt through at one end.
   beam(s){
-    s.box(1.9,.15,.17,grainy(0x4a3a30,30),-.1,.075,0,0,0,.02).box(.44,.13,.15,grainy(0x211d1b,30),1.02,.09,.01,0,.06,.05)
-    return {}
+    const long=2.7,g=new T.BoxGeometry(long,.2,.19,54,4,4),p=g.attributes.position,{uv}=g.attributes
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i),end=max(0,(x-.72)/.63),round=1-.09*(abs(y)>.09&&abs(z)>.09)
+      const chip=.004*sin(x*21+y*30)+.003*sin(x*47+z*60),eaten=1-.5*end*end-.1*end*abs(sin(x*31+y*40+z*25))
+      if(abs(p.getX(i))>long/2-1e-4) uv.setX(i,x>0?.99:.004+.02*uv.getX(i))
+      else uv.setX(i,.5+x/long)
+      p.setXYZ(i,x+(end>.9?.07*sin(y*60+z*37):0),.1+.012*sin(x*1.5)+(y*round+chip)*eaten,(z*round+chip)*eaten)
+    }
+    g.computeVertexNormals()
+    const map=page(2048,128,hewn)
+    const timber=new T.Mesh(g,new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:2.4,color:map?0xffffff:0x7a5f45,roughness:.94}))
+    timber.userData.localTexture=true
+    // What is left of the boards that were nailed to it.
+    s.box(.17,.028,.62,grainy(0x5d4a39,40),-.82,.216,-.12,.1,.5,.04).box(.15,.026,.44,grainy(0x4c3c30,40),.31,.22,-.05,-.13,-.34,-.05)
+    s.rod([-.78,.2,.03],[-.77,.245,.034],.004,iron).rod([.28,.2,.02],[.29,.25,.012],.004,iron)
+    return {extra:[timber]}
   },
   // Tools are modelled upright with the hand at the origin.
   hammer(s){
@@ -664,7 +720,7 @@ export function propMesh(spec){
   // Same shape, same buffer. Only paper is written fresh.
   const key=[kind,lid,whole,empty,rice,color,r,turn,size,small,open,torn,count,burnt,spilled].join()
   let entry=shared.get(key)
-  const plain=!['letter','handbill','packet','roster','slate','notebook','lantern','stake','jamo','tally','kite','notice','drying','flame'].includes(kind)
+  const plain=!['letter','handbill','packet','roster','slate','notebook','lantern','stake','jamo','tally','kite','notice','drying','flame','beam','piled'].includes(kind)
   if(!entry || !plain){
     const shape=new Shape(),info=make(shape,options)??{}
     entry={geometry:shape.parts.length?shape.geometry:null,info}
@@ -763,7 +819,7 @@ export function handProps(state,obj,list,weight,clock=0){
       if(back && mesh.parent!==back) back.add(mesh)
       mesh.position.fromArray(spec.back)
       if(obj.userData.distant) mesh.position.y+=.82
-      mesh.rotation.set(spec.kind==='harness'?0:-PI/2,0,0)
+      mesh.rotation.set(spec.kind==='harness'?0:spec.tilt??-PI/2,0,0)
       mesh.scale.setScalar(1)
       mesh.visible=true
       continue

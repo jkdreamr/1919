@@ -251,6 +251,9 @@ Object.assign(scenes,{
   troop:lineup(soldiers,[[0,-3.6,1.6,0,1.4,1],[1.5,-13,1.6,0,1.6,1.1]]),
   faces:portraits(villagers.slice(0,3).concat(villagers.slice(5,8))),
   warriors:portraits(soldiers),
+  // Under the grain store: as he starts to count, and at the end of it.
+  burden:lineup([['mentor',-1.7,1.5,Math.PI,{pose:'prop',activity:'bareheaded',unarmed:true,burden:0,seed:9}],['mentor',1.7,1.5,Math.PI,{pose:'prop',activity:'bareheaded',unarmed:true,burden:1,seed:9}]],
+    [[-1.7,-.1,.45,-1.7,1.5,.72],[1.7,-.1,.45,1.7,1.5,.68],[3,.4,.9,1.7,1.45,.6]],[1.4,3.3]),
   // Everybody the market knows by name, from the front and then from the side,
   // at 1.2, 3 and 8 m. Best with --part=1, in plain daylight.
   row:{width:1280,height:720,async setup({game}){
