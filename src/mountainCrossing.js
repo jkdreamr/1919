@@ -14,7 +14,8 @@ const road=[[21,104],[22,118],[20,134],[14,152],[11,172],[12.6,190]]
 // The column halts where the rock hides it from the bridge. From there it
 // comes on in turns, as many at a time as its officer can spare.
 const halts={road:4,tail:3}
-const waiting=[[-6.6,220.4],[-8,218.8],[-9.4,221],[-7.2,223],[-8.8,223.8],[-10.6,219.6]]
+// Behind the bend, where nobody sees them from the rocks the walk begins at.
+const waiting=[[-13.2,219.4],[-14.6,217.8],[-13.4,217],[-14.4,220.2],[-13.2,221.8],[-14.4,222.6]]
 const over=[[9,222],[18,224.6],[22,226],[38.6,226],[41.2,234],[41,244]]
 const perch=point(14.4,206.8)
 const size=(g,story,resistance,veteran)=>({story,veteran}[g.difficulty]??resistance)
