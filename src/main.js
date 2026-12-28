@@ -1159,8 +1159,11 @@ function hud(dt){
     else if(game.clock-game.unfoldAt>=.8) action='E  ·  Rejoin the fight'
   }
   // In a fight nothing else that E could do is as near as the gun.
-  // Behind the gun nothing covers the sights until he tries to walk away.
-  if(game.manning) action=['KeyW','KeyA','KeyS','KeyD'].some(key=>keys.has(key)) || !game.manning.rounds && !game.manning.strips?'E  ·  Leave the gun':''
+  // How to get away from the gun: at first, when he tries to, and when it has
+  // nothing left to fire.
+  const {manning}=game
+  if(manning) action=game.clock-game.manAt<4 || manning.empty || !manning.rounds && !manning.strips ||
+    ['KeyW','KeyA','KeyS','KeyD'].some(key=>keys.has(key)) || Math.hypot(pad.move.x,pad.move.y)>.3?'E  ·  Leave the gun':''
   else if(game.gunNear && !(game.ops && game.action)) action='E  ·  Take the machine gun'
   const contact=game.company?.offer
   if(!action && contact) action=(contact.hold?'Hold E':'E')+'  ·  '+contact.label
@@ -1189,6 +1192,8 @@ function hud(dt){
   }
   if(game.choosing) action='Send the courier\n[1]  Find Father        [2]  Tell Min-jae’s mother'
   $('action').classList.toggle('choice',!!game.choosing)
+  // Out of the sights, and off the face of the man in front of him.
+  $('action').classList.toggle('low',!!manning || action.startsWith('F  ·  Strike'))
   const actionNode=$('action')
   if(actionNode.dataset.prompt!==action || actionNode.hands!==pad.active){
     actionNode.dataset.prompt=action

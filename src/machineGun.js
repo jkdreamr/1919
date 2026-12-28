@@ -66,6 +66,7 @@ export function restoreGuns(game,saved){
 }
 
 const seats=[[-seatBack,0],[-.3,-.62],[-2,.9]]
+const clearing=.8             // from its middle to where a man can stand beside it
 const seatOf=(gun,i)=>ahead(gun,gun.aim,...seats[Math.min(i,2)])
 export const muzzle=gun=>({...ahead(gun,gun.aim,.72),side:gun.side})
 
@@ -187,8 +188,10 @@ export function gunsTick(game,dt,input){
       gun.feeding=Math.max(0,gun.feeding-dt)
       if(!gun.feeding) Object.assign(gun,{rounds:strip,restUntil:clock+.35})
     }
-    if(game.manning!==gun) gun.trigger=false
-    else{
+    if(game.manning!==gun){
+      gun.trigger=false
+      clearOf(game,gun,dt)
+    }else{
       manned(game,gun,dt,input)
       continue
     }
@@ -302,6 +305,25 @@ export function manGun(game){
   game.emit('gunReady',gun)
   return true
 }
+// Round the gun to the seat, whichever side he took it from, and not through it.
+function settle(p,gun,seat,dt,ease){
+  const at=Math.atan2(p.x-gun.x,p.d-gun.d),turn=wrap(Math.atan2(seat.x-gun.x,seat.d-gun.d)-at)
+  if(Math.abs(turn)>.5){
+    const out=Math.max(clearing,distance(p,gun)),next=at+clamp(turn,-dt*5,dt*5)
+    p.x+=(gun.x+out*Math.sin(next)-p.x)*Math.min(1,ease*3)
+    p.d+=(gun.d+out*Math.cos(next)-p.d)*Math.min(1,ease*3)
+  }else{
+    p.x+=(seat.x-p.x)*ease
+    p.d+=(seat.d-p.d)*ease
+  }
+}
+// However he came to be so close to it, he can always get away from it.
+function clearOf({p,field},gun,dt){
+  if(Math.abs(p.x-gun.x)>=clearing || Math.abs(p.d-gun.d)>=clearing || gun.state!=='up' || field.open(p.x,p.d)) return
+  const out=distance(p,gun)>.02?bearing(gun,p):gun.aim+Math.PI
+  p.x+=2.4*dt*Math.sin(out)
+  p.d+=2.4*dt*Math.cos(out)
+}
 // Down behind it, with only the sights to look over.
 export function sitAtGun(game,dt,input){
   const {p,manning:gun}=game
@@ -316,9 +338,8 @@ export function sitAtGun(game,dt,input){
   const lag=1-Math.exp(-dt*11)
   gun.aim+=wrap(p.yaw-gun.aim)*lag
   gun.pitch+=(p.pitch-gun.pitch)*lag
-  const seat=seatOf(gun,0),ease=1-Math.exp(-dt*9)
-  p.x+=(seat.x-p.x)*ease
-  p.d+=(seat.d-p.d)*ease
+  const ease=1-Math.exp(-dt*9)
+  settle(p,gun,seatOf(gun,0),dt,ease)
   p.y+=(boreHeight+.21-p.y)*ease
   p.crouch+=(.9-p.crouch)*ease
   for(const key of ['sprint','walk','speed','slide','lean','cover','aim']) p[key]*=1-ease

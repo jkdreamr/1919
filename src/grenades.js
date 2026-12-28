@@ -4,6 +4,7 @@ import {mindOf} from './fighters.js'
 import {strike} from './objects.js'
 import {bark} from './squads.js'
 import {toppleGuns} from './machineGun.js'
+import {shove} from './melee.js'
 
 // A grenade is mostly a way of making people move. Both sides throw the same
 // one: it leaves the hand, falls, bounces and rolls, and four seconds after
@@ -247,7 +248,7 @@ function struck(game,a,spot,shooter,power){
   if(amount<4) return
   if(!a.seated && !a.onCart && !a.carriedBy){
     const push=1.15*clamp(1-range/reachOf,0,1)*open/(range||1)
-    field.move(a,(a.x-spot.x)*push,(a.d-spot.d)*push)
+    shove(game,a,(a.x-spot.x)*push,(a.d-spot.d)*push,.32)
   }
   game.damage(a,amount,a===p?spot:{x:a.x,d:a.d,y:.9},shooter)
   if(a!==p && a.hp>0){
