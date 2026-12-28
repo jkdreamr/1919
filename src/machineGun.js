@@ -31,7 +31,7 @@ export function emplace(game,{x,d,yaw=0,arc=.75,side=-1,crew=[],kind=side<0?'typ
   const gun={id,kind,x,d,yaw,arc,side,crew:[...crew],strips:strips??Infinity,rounds,out,broken,locked,jammed,handover,
     aim:yaw,pitch:0,spot,state:near?ready || !lead?'up':'setting':'carried',setAt:game.clock,feeding:0,heat:0,burst:false,
     left:0,next:0,restUntil:game.clock+1,focus:null,men:[],shotAt:-9,offset:0,recoil:0}
-  if(gun.state==='carried') Object.assign(gun,{x:lead.x,d:lead.d})
+  if(gun.state==='carried') Object.assign(gun,{x:lead.x,d:lead.d,bearer:lead})
   for(const a of gun.crew) Object.assign(a,{gun,guardPoint:point(x,d)})
   ;(game.guns??=[]).push(gun)
   stand(game,gun)
@@ -50,12 +50,19 @@ function stand(game,gun){
   field.grid.clear()
 }
 
-// Plain data. `emplace(game,{...record,crew,ready:true})` puts it back.
-export const saveGuns=game=>(game.guns??[]).map(({id,kind,spot,yaw,arc,side,crew,strips,rounds,out,broken,locked,jammed,handover})=>({
-  id,kind,x:spot.x,d:spot.d,yaw,arc,side,rounds,out,broken,locked,jammed,handover,strips:Number.isFinite(strips)?strips:null,
+// More men for a gun that has lost its own.
+export function relieve(gun,men){
+  for(const a of men) Object.assign(a,{gun,guardPoint:point(gun.spot.x,gun.spot.d),waypoint:null})
+  gun.crew.push(...men)
+  gun.out=false
+}
+
+// Plain data. One that was still on its way goes on from where its crew is.
+export const saveGuns=game=>(game.guns??[]).map(({state,id,kind,spot,yaw,arc,side,crew,strips,rounds,out,broken,locked,jammed,handover})=>({
+  ready:state==='up',id,kind,x:spot.x,d:spot.d,yaw,arc,side,rounds,out,broken,locked,jammed,handover,strips:Number.isFinite(strips)?strips:null,
   crew:crew.filter(a=>a.gun && a.hp>0).map(a=>game.people.indexOf(a))}))
 export function restoreGuns(game,saved){
-  for(const record of saved??[]) emplace(game,{...record,ready:true,crew:record.crew.map(i=>game.people[i]).filter(Boolean)})
+  for(const record of saved??[]) emplace(game,{...record,crew:record.crew.map(i=>game.people[i]).filter(Boolean)})
 }
 
 const seats=[[-seatBack,0],[-.3,-.62],[-2,.9]]
@@ -107,7 +114,12 @@ function carry(game,gun,a,i,dt){
   const {spot}=gun
   a.duck=(a.duck||0)*Math.exp(-dt*8)
   if(!i){
-    if(game.clock<(gun.pickAt??0)) return true
+    // Somebody else had it before. He has to get to where it was dropped.
+    if(gun.bearer!==a){
+      if(distance(a,gun)>.8) game.walk(a,gun,3.6,dt)
+      else if(game.clock>=(gun.pickAt??0)) gun.bearer=a
+      return true
+    }
     a.x+=(gun.x+.62*Math.sin(gun.aim)-a.x)*Math.min(1,dt*6)
     a.d+=(gun.d+.62*Math.cos(gun.aim)-a.d)*Math.min(1,dt*6)
     game.walk(a,spot,gun.men.length>1?2.7:1.3,dt)
@@ -175,7 +187,8 @@ export function gunsTick(game,dt,input){
       gun.feeding=Math.max(0,gun.feeding-dt)
       if(!gun.feeding) Object.assign(gun,{rounds:strip,restUntil:clock+.35})
     }
-    if(game.manning===gun){
+    if(game.manning!==gun) gun.trigger=false
+    else{
       manned(game,gun,dt,input)
       continue
     }
@@ -353,7 +366,7 @@ function manned(game,gun,dt,input){
     game.holdFireUntil=clock+.35
     return
   }
-  p.shotAt=clock
+  Object.assign(p,{shotAt:clock,shotKind:'gun',brace:.55})
   p.pitch+=.0011*(1+gun.run)
   p.yaw+=jitter()*.35
   if(gun.heat>=1){
