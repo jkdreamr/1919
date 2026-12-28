@@ -5210,7 +5210,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   let helping=0,supported=0,limp=0
   let falling, wounded=false, lay=0
   const slump = role === 'prisoner' ? .185 : role === 'mentor' ? .078 : .018
-  let turn=0,tilt=0,jaw=0,gazeX=0,gazeY=0,previousTime=0,work=0,handTalk=0,meal=0,sit=0
+  let turn=0,tilt=0,jaw=0,gazeX=0,gazeY=0,previousTime=0,work=0,handTalk=0,meal=0,sit=0,front=false
   let neckYaw=0,neckPitch=0
   let concern=0, startle=0, strap=0, clutch=0, showHands=0, shoulderTurn=0
   const eyeCenter=v(0,(young?.131:.141)*head.scale.y,.091*head.scale.z)
@@ -5265,6 +5265,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       duck*=1-busy
     }
     for(const limb of limbs) limb.astride=busy>.5 && !!stage.astride
+    // On his front rather than his back, until he is up again.
+    if(acts[act?.name]?.lie) front=!!acts[act.name].front
+    else if(!down) front=false
     root.userData.props=busy?stage.props:null
     wrap.z=bandage
     let pain=THREE.MathUtils.clamp(wound,0,1)
@@ -5307,7 +5310,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const rise=recovering && down>0 ? 1-down : 0
     // Without a shot behind it, a collapse goes knees first: the hips sink
     // to the heels, then the back and head follow them down.
-    const sinking=!recovering && !falling && down>0 && down<1 ? 1-down : 0
+    const sinking=!recovering && !falling && !front && down>0 && down<1 ? 1-down : 0
     const folding=rise||sinking
     const pushUp=smooth(rise,.06,.5)-smooth(rise,.5,1)
     if(recovering) flinch=0
@@ -5555,6 +5558,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const depth=folding ? -.34*(1-smooth(folding,.18,.75)) : -.34*fall
     body.position.set(height*(transfer+shift),height*pelvis+ground,height*depth)
     if(folding) riseLegs(limbs,folding,body,pelvis,depth,transfer+shift,build)
+    if(front) body.rotation.x*=-1,body.position.z*=-1
     // The hips ride along the ground ahead of the trailing boots.
     if(busy && stage.trail) body.position.z=blend(body.position.z,-.57*height,busy)
     const counterSwing=stride*sin(cycle-.24+.44*sprint)*(1-.72*paired)

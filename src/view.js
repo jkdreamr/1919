@@ -256,6 +256,10 @@ export function reflectionMap(art){
   return texture
 }
 
+// Whatever a model has to be made again for.
+const drenched={value:1.25}
+const worn=a=>a.wet?(a.activity??'')+' wet':a.activity
+
 // Slowly transfer weight into a change of heading. Aiming needs a faster
 // response than an idle glance. Never rotate the long way around ±pi.
 function turnBody(state,a,dt){
@@ -1096,8 +1100,9 @@ export class View {
     const known=castAs[a.key??a.tag]
     const role=known?.role??a.role
     const look=known?.activity??(a.elder?'elder':a.activity??(a.side<0 && leads(a)?'leader':undefined))
-    const obj=distant?distantActor(role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness):
-      actor(role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness,this.preparing?this.castBuffers:null)
+    const damp=a.wet?drenched:this.dampness
+    const obj=distant?distantActor(role,a.seed,look,this.tex.linen,this.tex.stain,damp):
+      actor(role,a.seed,look,this.tex.linen,this.tex.stain,damp,this.preparing?this.castBuffers:null)
     if(a.small) obj.scale.multiplyScalar(.73)
     obj.userData.dress=a.activity
     obj.userData.leads=look==='leader'
@@ -1115,7 +1120,7 @@ export class View {
     if(reserved) reserve.delete(reserved.userData.seed)
     // One body each: a seed that two people share must not lend one of them the other's.
     const prepared=distant?null:this.preparedModels.get(a.seed),part=castAs[a.key??a.tag]?a.key??a.tag:a.role
-    const free=prepared && prepared.userData.dress===a.activity && prepared.userData.part===part && ![...this.actors.values()].some(e=>e.obj===prepared || e.alternate===prepared)
+    const free=prepared && !a.wet && prepared.userData.dress===a.activity && prepared.userData.part===part && ![...this.actors.values()].some(e=>e.obj===prepared || e.alternate===prepared)
     const obj=reserved || (free?prepared:this.makeModel(a,distant))
     // Ground contact is batched. This carries each body's resting place.
     const shade=new T.Object3D()
@@ -1138,7 +1143,7 @@ export class View {
     }
     const {obj,shade,flag}=this.replayCast.get(a.seed) || this.actorParts(a,distant)
     const gait={index:this.index,speed:0,length:0,run:0,forward:1,across:0,dx:0,dz:0,turn:0,spin:0,bank:0}
-    const entry={obj,shade,flag,distant,dress:a.activity,x:a.x,d:a.d,yaw:a.yaw,pace:obj.userData.strideProfile.phase,walk:a.walk||0,gait}
+    const entry={obj,shade,flag,distant,dress:worn(a),x:a.x,d:a.d,yaw:a.yaw,pace:obj.userData.strideProfile.phase,walk:a.walk||0,gait}
     this.actors.set(a,entry)
     if((!a.hp||a.wound)&&!a.marked){
       this.stain(a,1,undefined,!a.hp&&a.down>=1?a:null,!a.hp)
@@ -1421,7 +1426,7 @@ export class View {
       // shoulder-supported fighters passing the player on the mountain road.
       const visible=inView && range<(game.mountain?90:45)&&!a.hidden&&(range>=.59||!a.hp||a.side<0||involved(a)||a===game.tags.lee&&game.farewellSide)
       // Somebody who has put on another man's jacket is drawn afresh.
-      if(this.actors.has(a) && this.actors.get(a).dress!==a.activity) this.removeActor(a,this.actors.get(a))
+      if(this.actors.has(a) && this.actors.get(a).dress!==worn(a)) this.removeActor(a,this.actors.get(a))
       const entry=this.actors.get(a)
       if(!visible){
         a.headOffset=null
@@ -1482,6 +1487,11 @@ export class View {
       // been at it.
       const fresh=Math.abs(game.clock-(state.seenAt??-9))>.3
       state.seenAt=game.clock
+      if(fresh){
+        state.yaw=a.dragging?bearing(a,a.dragging):a.yaw
+        state.walk=a.walk||0
+        state.gait.spin=0
+      }
       const act=distant&&!obj.userData.far?null:advanceAct(state,a,fresh?0:dt)
       const seated=Math.max(Number(!!a.seated),act?seatOf(state):0)
       const {gait}=state

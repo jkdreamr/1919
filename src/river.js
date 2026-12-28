@@ -198,7 +198,7 @@ function patrol(ops,dt){
     ops.talk([N('쉿. 불빛이다. 엎드려.','Shh. A light. Get down.')],true) // voice: quiet
     ops.seen=0
   }
-  for(const id of ['namil','dol','oldman','sundeok']) Object.assign(ops.who(id),{pose:'hide',path:null})
+  for(const id of ['namil','dol','oldman','sundeok']) Object.assign(ops.who(id),{pose:'prone',path:null,still:{x:ops.who(id).x,d:ops.who(id).d,yaw:3}})
   const gap=distance(p,one),low=p.crouch>.6,near=gap<11
   ops.pool={x:one.x+3.2*Math.sin(one.yaw)-.6,d:one.d+3.2*Math.cos(one.yaw)+1.6,on:1,near}
   ops.aim(null,'',low?near?'Don’t move':'Stay down until they have gone by':'Get down before the light comes',low?'':'Hold C to lie down')
@@ -213,7 +213,7 @@ function patrol(ops,dt){
     return false
   }
   if(one.x<9.5) return false
-  for(const id of ['namil','dol','oldman','sundeok']) if(ops.who(id).pose==='hide') ops.who(id).pose=null
+  for(const id of ['namil','dol','oldman','sundeok']) wait(ops,id,ops.who(id).x,ops.who(id).d)
   ops.pool=null
   facts.by=2
   ops.save()
@@ -254,7 +254,7 @@ const reeds={
       goes(ops,'namil',[[-7,10.4],[-6.9,8.7]])
       goes(ops,'dol',[[-6.6,11],[-5.1,9.9]])
       goes(ops,'sundeok',[[-7.2,11.4],[-5.9,10.3]])
-      goes(ops,'oldman',[[-7.6,11.8],[-7.1,10.6]],1.5)
+      goes(ops,'oldman',[[-7.4,12],[-6.5,11.3]],1.5)
       ops.save()
     }
     for(const id of ['namil','dol','sundeok','oldman']) if(!ops.who(id).path?.length && !ops.who(id).still){
@@ -361,7 +361,7 @@ const rope={
   enter(ops){
     wait(ops,'namil',-4.1,11.7)
     wait(ops,'dol',-5.4,10.9)
-    goes(ops,'oldman',[[-6.9,11]],1.6)
+    goes(ops,'oldman',[[-6.4,11.6]],1.6)
     goes(ops,'sundeok',[[-4.4,10]],1.8)
   },
   resume(ops){ops.facts.rope??=0},
@@ -477,8 +477,8 @@ const flatten=(ops,names,on)=>{
   for(const name of names){
     const a=ops.who(name)
     // Somebody who is still taking a step can't be lying down.
-    if(on) Object.assign(a,{pose:'sleep',going:false,walk:0,still:{x:a.x,d:a.d,yaw:a.yaw}})
-    else if(a.pose==='sleep') Object.assign(a,{pose:null,still:null})
+    if(on) Object.assign(a,{pose:'prone',going:false,walk:0,still:{x:a.x,d:a.d,yaw:a.yaw}})
+    else if(a.pose==='prone') Object.assign(a,{pose:null,still:null})
   }
 }
 const lampSpots=way.slice(7,10)
@@ -607,8 +607,8 @@ const fallen={
         return through(ops) && false
       }
       wait(ops,'namil',.7,46.6,'dol')
-      him.pose='sleep'
-      if(distance(old,point(1.1,43.3))>1 && !old.path?.length) goes(ops,'oldman',[[1.1,43.3]],2)
+      him.pose='prone'
+      if(!old.path?.length) distance(old,point(1.1,43.3))>1?goes(ops,'oldman',[[1.1,43.3]],2):flatten(ops,['oldman'],true)
       const t=ops.elapsed('cold',dt)
       if(t>3 && !facts.way) ops.chat('there',[O('내 문을 쓰게.','Use my door.')])
       if(t>9) ops.chat('feet',[D('발에 감각이 없어요.','I can’t feel my feet.')])
@@ -656,7 +656,7 @@ const fallen={
     ops.strain=0
     ops.flat=onIce(p) && p.crouch>.6
     ops.aim(dol,'Dol-i','Get him to the bank','')
-    if(him.pose==='sleep') him.pose=null
+    flatten(ops,['namil','oldman'],false)
     if(facts.way==='door' && facts.door===1 && ops.elapsed('sink',dt)>1.6){
       facts.door=2
       game.emit('plunge',hole)
@@ -688,7 +688,9 @@ function out(ops){
   const {facts,game}=ops,dol=ops.who('dol')
   facts.hole=2
   Object.assign(dol,{lift:0,still:null})
-  goes(ops,'dol',facts.way==='door'?[[edgeOf.x,edgeOf.d],[2.1,46.6]]:[[2.3,46.4]],1.5)
+  // On his hands and knees. His legs won't have him yet.
+  goes(ops,'dol',facts.way==='door'?[[edgeOf.x,edgeOf.d],[2.1,46.6]]:[[2.3,46.4]],.9)
+  dol.pose='soaked'
   facts.time.sink=0
   game.emit('lower',dol)
   ops.save()
@@ -891,7 +893,7 @@ const sounding={
 // stone there. The rope that held Dol-i is still round the player's waist.
 const brink=point(-1.2,54.4),posts={namil:[-.5,70],dol:[-2.2,71.6],oldman:[1.6,71.4]}
 const sinkIn=ops=>{
-  Object.assign(ops.who('mate'),{...wreck,lift:-1.02,path:null,walk:0,aim:0,afraid:true,still:{...wreck,face:'lamp'}})
+  Object.assign(ops.who('mate'),{...wreck,lift:-1.02,path:null,walk:0,aim:0,afraid:true,wet:true,still:{...wreck,face:'lamp'}})
 }
 const kneels=ops=>Object.assign(ops.who('lamp'),{path:null,walk:0,aim:0,pose:'tend',still:{...brink,face:'mate'}})
 const homeward=ops=>{
@@ -981,7 +983,8 @@ const lost={
       if(n<3) return ops.talk([[N('한 번 더!','Again!')],[C('もう少しだ！','Nearly there!')]][n-1],true),false
       facts.water=3
       Object.assign(one,{lift:0,still:null,afraid:true})
-      goes(ops,'mate',[[.6,55.9],[-.3,55]],1.1)
+      goes(ops,'mate',[[.6,55.9],[-.3,55]],.9)
+      one.pose='soaked'
       done(ops,'corporalPulled')
       return false
     }
@@ -1167,8 +1170,13 @@ export const river={
     const {facts,p}=ops,small=ops.who('sundeok')
     ops.hands=facts.back?'carry':null
     if(!onIce(p)) ops.flat=false
+    const dol=ops.who('dol'),him=ops.who('namil')
+    if(dol) dol.wet=facts.hole>0
+    // Whoever has a boy to carry or to rub warm has put his rifle down.
+    if(him) him.unarmed=!!facts.carried || facts.water>2 || !!facts.ashore
     // Her voice comes from just behind his ear.
     ride(ops,dt)
+    if(dol?.wet && !facts.carried && !dol.pose && !dol.lift) dol.pose='shiver'
     if(!facts.back || !small) return
     const x=p.x-.25*Math.sin(p.yaw),d=p.d-.25*Math.cos(p.yaw)
     if(small.hidden) return Object.assign(small,{x,d})

@@ -26,8 +26,8 @@ function door(game){
     // Pushed out over the black until it reaches both edges of the hole.
     return {x:3.15+slid*(hole.x-.9-3.15)-.85,d:45+.2*slid,y:.06,yaw:flat+.1,pitch:flat-.02}
   }
-  // On his back, or over it when he lies down under it.
-  if(man.pose==='sleep') return {x:man.x-.75*Math.sin(man.yaw),d:man.d-.75*Math.cos(man.yaw),y:.34,yaw:man.yaw,pitch:flat-.06}
+  // On his back, also when he lies down under it.
+  if(man.pose==='prone') return {x:man.x-.85*Math.sin(man.yaw),d:man.d-.85*Math.cos(man.yaw),y:.36,yaw:man.yaw,pitch:flat-.06}
   return {x:man.x-.25*Math.sin(man.yaw),d:man.d-.25*Math.cos(man.yaw),y:.2,yaw:man.yaw,pitch:-.13}
 }
 const crack=(c,w,h,level)=>{

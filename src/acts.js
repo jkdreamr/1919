@@ -387,6 +387,43 @@ export const acts={
     s.left=[.05,.2,.175+.006*sin(t*1.5)]
     s.grip=[.4,.4]
   }},
+  // Flat on his front with his chin up, and only his eyes moving.
+  prone:{still:1,lie:1,front:1,sling:1,play(s,t,{phase=0}){
+    s.chest=1
+    s.nod=-.62-.1*sometimes(t+phase*3,7,2)
+    s.look=.4*sometimes(t+phase*3,7,2)*(sin(phase*9)>0?1:-1)
+    s.right=[-.2,.44,.2]
+    s.left=[.19,.4,.21]
+    s.grip=[.15,.2]
+  }},
+  // Out of the water: on his knees and elbows, all of him shaking.
+  soaked:{kneel:1,sling:1,play(s,t,{phase=0}){
+    const shake=.011*sin((t+phase)*38)*(.55+.45*sometimes(t+phase,2.3,1.2,.3)),cough=sometimes(t+phase,5.3,.8,.15)
+    s.bow=.74+.16*cough+shake
+    s.nod=.3+.2*cough
+    s.lean=.03*sin(t*1.1)+shake
+    s.right=[.09+shake,.4,.2]
+    s.left=[-.08+shake,.33,.23]
+    s.grip=[.7,.7]
+  }},
+  // Kneeling at somebody's feet, to get some feeling back into them.
+  rub:{kneel:1,still:1,sling:1,play(s,t,{phase=0}){
+    const rub=sin(t*9),up=sometimes(t+phase,6.4,2.6,.4)
+    s.bow=.42-.12*up+.02*rub
+    s.nod=.3-.42*up
+    s.right=[-.07,.24+.012*rub,.5+.05*rub]
+    s.left=[.07,.24-.012*rub,.5-.05*rub]
+    s.grip=[.5,.5]
+  }},
+  // His name in the snow, with one finger.
+  scrawl:{kneel:1,still:1,sling:1,play(s,t){
+    const along=turn(t,.2),dip=max(0,sin(t*6.5))
+    s.bow=.58
+    s.nod=.34
+    s.right=[-.16+.24*along+.02*sin(t*9),.05+.04*dip,.44+.03*sin(t*7)]
+    s.left=[.17,.24,.33]
+    s.grip=[.55,.3]
+  }},
   // Holding something out in front, to look at it or to give it away.
   hold:{play(s,t,{hip,held,moving=0,pace=0}){
     const kind=held?.kind??held,sway=.012*moving*sin(2*pace)
