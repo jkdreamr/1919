@@ -22,7 +22,7 @@ const runs=[
   {seed:1,index:3,listen:true},
   {seed:2,index:3,listen:false,reload:true,wrong:1},
   {seed:3,index:3,listen:false,reload:true,salt:0,lesson:0,socks:0,notice:0},
-  {seed:4,index:3,listen:false,reply:1},
+  {seed:4,index:3,listen:false,dash:1},
   {seed:5,index:9,listen:true,deeds:['socks','letterSoft','boatmanFreed','doorHung','lesson','kite']},
   {seed:6,index:9,listen:true,thrifty:1,door:1,clumsy:1,reload:true,deeds:['socks','letterTrue']},
   {seed:7,index:9,listen:false,brave:1,tune:0,reload:true,rope:0},
@@ -38,7 +38,8 @@ for(const options of runs){
   if(options.index===3){
     for(const deed of ['salt','lesson','socks']) assert.equal(has(deed),options[deed]!==0,label+' '+deed)
     assert.equal(has('noticeTorn'),options.notice!==0,label)
-    assert.equal(has('answered'),!!options.reply,label)
+    // Only the one who runs for it is seen behind the house.
+    assert.equal(said('He’s behind the house!'),!!options.dash,label)
   }else{
     const {deeds=[]}=options
     assert.equal(has('doorGiven'),!!options.door,label)

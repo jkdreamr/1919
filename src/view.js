@@ -1017,7 +1017,7 @@ export class View {
         if(distance(p,chimney)<43) puff(chimney,0xb3ada2,1.6,4.2,.65,.79,{ambient:true,opacity:.54})
       }
       for(const f of this.art.fires){
-        if(f.lit===false) continue
+        if(f.lit===false || f.embers || f.grow===0) continue
         if(p && distance(p,f)>=42) continue
         this.scatter({x:f.x,d:f.d,y:f.y+f.size*.7},4,1.5,true)
       }

@@ -1671,7 +1671,7 @@ export class Art {
       pan:roofEdge(false),stalk:roofEdge(true),tile:hipRoof(false),thatch:hipRoof(true)
     }
     const mat=new T.MeshLambertMaterial({map:this.tex.grain,flatShading:true})
-    const paper=new T.MeshLambertMaterial({map:this.tex.paper})
+    const paper=this.paper=new T.MeshLambertMaterial({map:this.tex.paper})
     if(this.quality>0){
       paper.bumpMap=this.tex.paper
       paper.bumpScale=-.009

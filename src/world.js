@@ -85,7 +85,7 @@ export function build(index, art, barricades=false) {
     block.intersect=graniteSolid(x,d,w,height,l,yaw)
     art?.shape('coverGranite',x,0,d,w,height,l,color,yaw)
   }
-  function fire(x,d,size=1) {art?.fires.push({x,d,size})}
+  function fire(x,d,size=1,more) {art?.fires.push({x,d,size,...more})}
   function crate(x,d,n=1){
     field.block(x,d,1.6,1.1,n*.9,n===1,'wood')
     shadow(x,d,2.9,2.3)
@@ -244,11 +244,21 @@ export function build(index, art, barricades=false) {
     }
   }
   function furnishings(patina){
-    const quilt=(x,y,d,w,h,l,color,a=0)=>art.shape('quilt',x,y,d,w,h,l,burnt?0x63544c:color,a)
+    const quilt=(x,y,d,w,h,l,color,a=0)=>art.shape('quilt',x,y,d,w,h,l,burnt?0x2f2723:color,a)
     const brass=(x,y,d,w,h,l)=>art.shape('brass',x,y,d,w,h,l,patina)
     const cedar=burnt?0x3b2c27:0x9a603b
     shadow(3.05,-1.27,2.32,3.43)
-    for(let i=0;i<4;i++){
+    // What is left of the bedding: two scorched layers under cold ash.
+    if(burnt){
+      quilt(2.98,.055,-1.27,1.42,.09,1.84,0,.03)
+      quilt(3.04,.115,-1.33,1.2,.08,1.5,0,-.07)
+      for(let i=0;i<260;i++){
+        const a=i*2.4,r=Math.sqrt(i/260)
+        rock(2.98+.8*r*Math.sin(a),.115+.05*(1-r)-.08*(r>.8),-1.3+1.05*r*Math.cos(a),.025+.025*(i%4),.014,.02+.024*(i%3),[0x3a3532,0x5a5550,0x231e1c,0x2b2623][i%4],a)
+      }
+      timber(3.1,.2,-1.75,.11,.1,1.7,beam,1.2,.05)
+      timber(2.8,.17,-.7,.09,.08,1.1,beam,-.6,.03)
+    }else for(let i=0;i<4;i++){
       const colors=[0xb58763,0x526672,0xe7cb99,0xa93f3f]
       const y=.133+i*.169
       quilt(3.027+.05*Math.cos(i*3),y,-1.27,1.19,.205,1.762,colors[i],.049*Math.sin(i*7))
@@ -321,7 +331,9 @@ export function build(index, art, barricades=false) {
         for(const sign of [-1,1]) timber(x+i*w/7,h+.18,d+sign*l*.34,.13,.16,l*.46,beam,0,sign*(.52+Math.sin(i)*.36))
       }
       timber(x,h+.84,d,w,.16,.22,beam,0,0,.22)
-      fire(x+w*.31,d-l*.25,1.45)
+      // The village burned days ago. It only smokes, and least of all at home.
+      const cold=!x && d<5
+      fire(x+w*.31,d-l*.25,1.45,index===3 && {embers:true,smoke:.5,...cold && {size:.6,smoke:.3,y:.1,cold:true,dim:true}})
       return
     }
     const rise=Math.min(1.61,l*.124+.55)
@@ -711,6 +723,12 @@ export function build(index, art, barricades=false) {
   }
   if(prison){
     field.overheadShot=corridorShot
+    // Where the ceiling comes down on the night of the fire, and what catches
+    // after that. `late` is how far the fire is by then. See blaze().
+    place(field,{id:'rubble',kind:'barricade',x:0,d:-1.75,w:4.8,l:1.5,h:1.1,state:'down',staged:true})
+    art?.fires.push(...[{x:.1,d:-1.9,size:1.5,far:44},{x:-1.45,d:-2.2,size:1.1,dim:true},{x:1.6,d:-2.25,size:1.2,dim:true},{x:.7,d:-1.5,y:1.9,size:.75,dim:true,late:.1},
+      {x:-2.35,d:2.5,size:.95,dim:true,late:.35},{x:2.35,d:2.6,y:1.2,size:.8,dim:true,late:.5},{x:-2.35,d:7.5,size:.8,dim:true,late:.7},{x:2.05,d:27.4,size:.42,dim:true,early:true}]
+      .map(fire=>({stage:'block',grow:0,...fire})))
     art?.shape('cellWall',0,3.38,16.5,13,.38,39,0x645b51)
     field.block(0,-2.96,13,.24)
     art?.shape('cellWall',0,1.65,-2.96,13,3.4,.24,0x988e80)

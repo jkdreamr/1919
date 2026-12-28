@@ -1,5 +1,5 @@
 import {bearing,clamp,distance,point} from './field.js'
-import {bench,drawers,fencePost} from './places.js'
+import {bench,drawers,fencePost,pressDoor} from './places.js'
 import {arrive,inView} from './arrivals.js'
 import {lure} from './dark.js'
 import {setback} from './setback.js'
@@ -605,11 +605,12 @@ const beats={
   // press thumps, the walls are thin, and somebody walks past outside.
   press:{
     place:'The print shop, that night',
-    from:[-20.4,77.7,-right,-.05],hour:'night',
-    enter(ops){Object.assign(ops.facts,{print:0,run:0,blots:0,clean:0,sheets:0,lamp:1,hid:[],passes:0,noise:0,early:0})},
+    from:[-19.9,77.3,-right,-.05],hour:'night',
+    enter(ops){Object.assign(ops.facts,{shut:0,print:0,run:0,blots:0,clean:0,sheets:0,lamp:1,hid:[],passes:0,noise:0,early:0})},
     resume(ops){
       const {facts}=ops
-      put(ops,'friend',...facts.print?[-23.1,80.1,2.6]:[-20.9,79,-right])
+      ops.set('pressDoor',facts.shut?'barred':'open')
+      put(ops,'friend',...facts.shut?[-23.1,80.1,2.6]:[-20.7,77.9,-right])
       put(ops,'printer',-25.2,77.7,1.2)
       put(ops,'okbun',-23.7,76.1,1.3)
       for(const name of ['post','guard','taesik','shop','rodman','surveyor']) ops.who(name).hidden=true
@@ -628,9 +629,19 @@ const beats={
           P('선언서에 ‘선’ 자가 하나 모자라네. 저 서랍에서 찾아 주게.','The declaration is one letter short. Find me a “seon” in those drawers.'),
           J('은지가 그랬지. 선 사람 위에, 앉은 사람 밑에.','Eun-ji taught me that one. A man standing, over a man sitting down.')
         ])
-        send(ops,'friend',[[-21.7,79.9],[-23.1,80.1]],1.7)
+        send(ops,'friend',[[-21.6,77.3],[-22.3,78.2]],1.7)
       }
-      if(!ops.who('friend').path?.length) look(ops,'friend',bench,dt)
+      const friend=ops.who('friend')
+      if(!friend.path?.length){
+        look(ops,'friend',facts.shut?bench:pressDoor,dt)
+        // Last one in shuts the door.
+        if(!facts.shut && p.x<-22.6 && friend.x<-22){
+          facts.shut=1
+          ops.set('pressDoor','barred')
+          game.emit('wood',pressDoor)
+          send(ops,'friend',[[-22.6,79.4],[-23.1,80.1]],1.7)
+        }
+      }
       if(!facts.print){
         ops.aim(point(-25.3,78.4),'Drawers of type','Find the letter “seon”','A man standing, over a man sitting down')
         for(const {letter,sound,...at} of drawers){
@@ -647,11 +658,12 @@ const beats={
       if(facts.print===1){
         // Somebody with a lantern goes by, once near the start and once when
         // it is going well. The first time Ok-bun says so.
-        if(!facts.outside && facts.passes<2 && facts.run>=[5,15][facts.passes]){
+        if(facts.shut && !facts.outside && facts.passes<2 && facts.run>=[5,15][facts.passes]){
           facts.outside=1
-          const [a]=arrive(game,[point(-3,73.2)],{min:15})
-          put(ops,'guard',a.x,a.d,-right,{post:null,lantern:true,hidden:false})
-          send(ops,'guard',[[-9,73.2],[-19,73],[-27,72.9],[-39.6,70.6]],2.1)
+          // Nobody in here can see the lane.
+          put(ops,'guard',-1,73.2,-right,{post:null,lantern:true,hidden:false})
+          // Across the paper front, and then along the window over the lane.
+          send(ops,'guard',[[-9,74],[-18.7,77.4],[-20,73.4],[-27,72.9],[-39.6,70.6]],2.1)
         }
         const range=facts.outside?distance(guard,point(-23,75.5)):99,close=range<11.5
         if(close && ops.once('steps')) ops.talk([O('발소리. 멈춰요.','Footsteps. Stop.')],true),facts.hold=1
@@ -730,9 +742,11 @@ const beats={
   // Nobody has knocked yet. There is a lantern on the road.
   hush:{
     hour:'night',
-    enter(ops){Object.assign(ops.facts,{sheets:60,lamp:1,hid:[],walking:0,gone:0,heard:0,outside:0})},
+    enter(ops){Object.assign(ops.facts,{shut:1,sheets:60,lamp:1,hid:[],walking:0,gone:0,heard:0,outside:0})},
     resume(ops){
       const {facts}=ops
+      ops.set('pressDoor',facts.shut?'barred':'open')
+      ops.thing('pressDoor').ajar=0
       if(facts.gone) return
       put(ops,'printer',-25.2,77.7,1.2)
       put(ops,'okbun',-23.7,76.1,1.3)
@@ -740,16 +754,15 @@ const beats={
       facts.walking=0
     },
     update(ops,dt){
-      const {facts,game,p}=ops,{guard}=game.tags
-      const shop=point(-22,77.5)
+      const {facts,game,p}=ops,{guard,friend}=game.tags
+      const shop=point(-22,77.5),door=ops.thing('pressDoor')
       if(!facts.walking && (facts.early || ops.elapsed('hush',dt)>1.2 && !speaking(ops,'Ok-bun'))){
         facts.walking=1
-        const [a,b]=arrive(game,[point(1.1,66),point(-.3,65)],{min:18})
         // Whoever heard the press is at the wall already.
-        if(!facts.early || guard.hidden) put(ops,'guard',a.x,a.d,-right,{post:null,lantern:true,hidden:false})
-        put(ops,'taesik',b.x,b.d,-right,{hidden:false})
-        send(ops,'guard',guard.x<-13?[[-19.8,73.2],[-18.2,77.3]]:[[-3,73.4],[-13,73.6],[-18.2,77.3]],facts.early?1.15:2.4)
-        send(ops,'taesik',[[-4,72.5],[-14,72.6],[-18,75.8]],facts.early?3.6:2.4)
+        if(!facts.early || guard.hidden) put(ops,'guard',3,67,-right,{post:null,lantern:true,hidden:false})
+        put(ops,'taesik',4.4,66,-right,{hidden:false})
+        send(ops,'guard',guard.x<-13?[[-19.8,73.2],[-19.5,77.9]]:[[-3,73.4],[-13,73.6],[-19.5,77.9]],facts.early?1.15:2.4)
+        send(ops,'taesik',[[-4,72.5],[-14,72.6],[-20.8,76.7]],facts.early?3.6:2.4)
         if(facts.hid.length<3) ops.talk([O('누가 와. 불. 종이. 판. 빨리!','Somebody’s coming. Lamp. Paper. Press. Quick!')],true)
       }
       const walking=facts.walking,distant=walking?distance(guard,shop):40
@@ -774,10 +787,15 @@ const beats={
           busy?3-things.length+' of 3 hidden':p.speed>1.5?'They can hear you':'')
         if(!busy && p.speed>1.5 && distant<12 && ops.elapsed('noise',dt)>.5) facts.heard=1
         if(here){
-          // He holds his lantern up and looks before he asks.
+          for(const name of ['printer','okbun','friend']) look(ops,name,pressDoor,dt)
+          look(ops,'taesik',p,dt)
+          // He holds his lantern up to the paper before he asks. Then the door
+          // is pushed a hand's breadth, or as far as there is something to see.
           if(ops.elapsed('peer',dt)<3.5) return false
           if(ops.once('door')){
-            if(things.length) game.deeds.add('pressSeen')
+            if(things.length || facts.heard) game.deeds.add('pressSeen')
+            door.ajar=things.length && !facts.lamp?.7:.27
+            game.emit('wood',pressDoor)
             ops.talk(facts.lamp?[
               F('あの明かりは何だ。','What’s that light?'),
               T('… 年寄りの内職です。','…Only an old man doing piecework at home, sir.'),
@@ -788,6 +806,11 @@ const beats={
               T('… 壊れています。','…It’s broken, sir.'),
               F('名前を書いておけ。','Put his name down.'),
               T('… 적었습니다.','…I’ve written it down.')
+            ]:facts.heard?[
+              F('誰かいるのか。','Is somebody in there?'),
+              T('… 年寄りの内職です。','…Only an old man doing piecework at home, sir.'),
+              F('名前を書いておけ。','Put his name down.'),
+              T('… 적었습니다.','…I’ve written it down.')
             ]:[
               F('誰かいるのか。','Is somebody in there?'),
               T('… 誰もいません。','…Nobody, sir.')
@@ -795,9 +818,11 @@ const beats={
           }
           if(!speaking(ops,'Officer','Tae-sik')){
             facts.gone=1
+            door.ajar=0
+            game.emit('wood',pressDoor)
             send(ops,'guard',[[-17,84],[-6,84.4],[0,97]],1.9)
             send(ops,'taesik',[[-16,83],[-7,83.4],[1,96]],1.9)
-            ops.talk(things.length?[
+            ops.talk(things.length || facts.heard?[
               O('… 이름을 적었어. 아버지 이름을.','…He wrote it down. Your name.')
             ]:[
               O('… 방금 통역하던 놈, 우리 봤어요.','…The one who was interpreting. He saw us.')
@@ -808,6 +833,12 @@ const beats={
       }
       for(const name of ['printer','okbun','friend']) ops.who(name).seated=distant<9
       if(distant<9 || game.queue.length) return false
+      if(facts.shut && ops.once('leave')) send(ops,'friend',[[-22.5,78.8],[-22.3,77]],1.7)
+      if(facts.shut && !friend.path?.length){
+        facts.shut=0
+        ops.set('pressDoor','open')
+        game.emit('wood',pressDoor)
+      }
       const hidden=facts.hid.includes('paper'),at=hidden?jar:stack
       ops.aim(at,hidden?'Jar':'Dry sheets','Take the sheets home to fold','')
       if(!ops.offer('sheets',at,'Take the sheets',{reach:2,height:.6})) return false
@@ -833,6 +864,7 @@ const beats={
       const {facts}=ops
       facts.alarm=0
       ops.dogs=facts.dogs
+      ops.set('pressDoor',facts.minjaeHome?'barred':'open')
       for(const a of ops.every('curfew')) if(a.staged) unaware(a,{x:a.round.at(-1).x,d:a.round.at(-1).d,leg:0,staged:false})
       put(ops,'father',-2.62,16,-right)
       family(ops,{indoors:true})
