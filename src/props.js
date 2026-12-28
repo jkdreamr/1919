@@ -545,8 +545,7 @@ export const builders={
   },
   // 빨랫방망이, as wide as a hand and worn round at the edges.
   beater(s){
-    s.rod([0,-.07,0],[0,.1,0],.0145,grainy(pale),.017)
-    s.ball(.037,.19,.0165,grainy(pale),at(0,.255,0)).box(.056,.27,.027,grainy(pale),0,.25,0)
+    s.turned([[0,-.072],[.0145,-.07],[.0155,.07],[.024,.12],[.038,.18],[.041,.29],[.037,.38],[.022,.415],[0,.425]],grainy(pale,60),28,at(0,0,0,0,0,0,[1,1,.5]))
     return {tool:true}
   },
   // A flat stone from the river with somebody's wet clothes folded on it.

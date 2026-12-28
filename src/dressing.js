@@ -92,7 +92,7 @@ function* market(ops){
     yield ['flag'+marks,{kind:'taegukgi',marks,w:1.32,x:flagTable.x,d:flagTable.d,y:.795,yaw:PI}]
   }
   // The washing place, a stone for whoever comes and two tubs between them.
-  for(const [i,[kind,x,d,color,yaw]] of [['washstone',0,-.06,0xe0d8c4,.1],['washstone',-.73,.31,0x8d9aa6,2.5],['tub',.78,.25,0xd8d0bd,0],
+  for(const [i,[kind,x,d,color,yaw]] of [['washstone',0,-.06,0xe0d8c4,.1],['washstone',-.73,.31,0x8d9aa6,2.5],['tub',.7,.12,0xd8d0bd,0],
     ['tub',-.62,-.52,0x8b98a2,1],['tub',.62,-.52,0xe2dac8,2]].entries()) yield ['wash'+i,{kind,color,x:wash.x+x,d:wash.d+d,yaw}]
   if(!game.at('wash') || !(facts.wash>1)) yield ['bat',{kind:'beater',x:wash.x+.16,d:wash.d-.2,y:.235,pitch:PI/2,yaw:.5}]
   // What people ran out of.
