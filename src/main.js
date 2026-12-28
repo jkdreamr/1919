@@ -366,7 +366,7 @@ function incoming(source,hit){
     arcs.splice(arcs.indexOf(same),1)
   }
   if(arcs.length>=3) arcs.shift()
-  arcs.push({angle,hit,until:game.clock+(hit?.95:.47)})
+  arcs.push({angle,hit,until:game.clock+(hit?1.8:.6)})
 }
 function showIncoming(){
   const ring=$('bearing')
