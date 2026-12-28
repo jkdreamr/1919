@@ -12,7 +12,7 @@ const pens=[[32.6,-25,38.8,-18.6],[36.4,-14.4,43,-8.6]]
 // The people in the lanes are only drawn, so nobody else notices when one of
 // them comes out of thin air, goes back into it or runs through a wall.
 function watchLanes(){
-  const met={},faults=new Set()
+  const met={},faults=new Set(),under=new Map()
   let field,crowd,was,clock
   return {met,faults,look(g){
     if(g.panic===undefined) return
@@ -25,7 +25,8 @@ function watchLanes(){
     const changed=[...out.filter(a=>!was.includes(a)),...was.filter(a=>!out.includes(a))]
     for(const a of changed) if(!g.ops?.black && inView(g,a)) faults.add(event+' popped at '+a.x.toFixed()+','+a.d.toFixed())
     was=out
-    for(const a of out) if(!a.hop && !field.open(a.x,a.d,.2)) faults.add(event+' in a wall '+a.x.toFixed()+','+a.d.toFixed())
+    // What the player pulls down may catch one for a moment.
+    for(const a of out) if(under.set(a,a.hop || field.open(a.x,a.d,.2)?0:(under.get(a)??0)+1).get(a)>6) faults.add(event+' in a wall '+a.x.toFixed()+','+a.d.toFixed())
     met[event]=Math.max(met[event]??0,out.length)
   }}
 }

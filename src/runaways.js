@@ -24,13 +24,13 @@ export const flows=[
   // These have already met the horse.
   {at:'lanes',when:p=>p.x>20 && p.d<-3,n:4,every:.6,pace:5,way:[[23,-52],[22.7,-36],[22.6,-31.6],[25,-30.4],[30.8,-28.4],...east]},
   // Down behind a rick, a tree, or on the safe side of a rail, until the horse has gone by.
-  {at:'lanes',when:p=>p.d<-6,n:2,every:.2,pace:5,way:[[30.9,-10.4,9],...east]},
+  {at:'lanes',when:p=>p.d<-6,n:2,every:.2,pace:5,way:[[30.9,-10.4,9],[31,-14],...east]},
   {at:'lanes',when:p=>p.d<-6,n:2,every:.3,pace:4.8,way:[[42.9,-29.8,7],...corner]},
   {at:'lanes',when:p=>p.d<-6,n:3,every:.3,pace:4.7,way:[[34.4,-19.8,13],[35.6,-19.6],[36,-17.5,'hop'],...east.slice(1)]},
   {at:'lanes',when:p=>p.d<-6,n:2,every:.4,pace:4.7,way:[[41.6,-10,15],[42,-11],[42.2,-15.4,'hop'],...corner.slice(2)]},
 
   {at:'horses',n:12,every:1.5,pace:4.8,way:[[22.6,-46],[22.6,-31.6],[25,-30.4],[31,-30.9],[43.6,-31.6],...corner]},
-  {at:'horses',after:3,n:2,every:.4,pace:4.6,way:[[31,-7.4,5],...east]},
+  {at:'horses',after:3,n:2,every:.4,pace:4.6,way:[[31,-7.4,5],[31,-10.6],[31,-14],...east]},
 
   {at:'yard',when:p=>p.d<2,n:2,every:.2,pace:3,way:[[31.2,9.4,60],[31.1,10.2]]},
 
