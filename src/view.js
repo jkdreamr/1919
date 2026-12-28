@@ -2366,8 +2366,9 @@ export class View {
     this.hud.environmentRotation.set(-c.rotation.x,this.scene.environmentRotation.y-c.rotation.y,-c.rotation.z,'XYZ')
     // The hands stand in the same sun, shade and sky as everyone else.
     this.key.intensity=this.art.sun.intensity
-    const lamp=[...game.ops?.decor?.values()??[]].find(it=>it.lamp && !it.hidden && Math.hypot(it.x-p.x,it.d-p.d)<3)
-    this.reading.intensity=lamp?lamp.lamp*2.2:0
+    // The lamp on the table does as much for the bowl in his hands.
+    const lamp=[...game.ops?.decor?.values()??[],...this.field.props??[]].find(it=>(it.lamp || it.kind==='flame') && !it.hidden && Math.hypot(it.x-p.x,it.d-p.d)<3)
+    this.reading.intensity=lamp?(lamp.lamp??.35)*2.2:0
     // He turns the page to the light, so it never falls on the back of it.
     if(lamp) this.reading.position.set(lamp.x,p.y,-lamp.d).applyMatrix4(c.matrixWorldInverse),this.reading.position.set(.5*Math.sign(this.reading.position.x),.12,-.12)
     this.bounce.intensity=this.index===2?.86:.9*(this.art.ambient?.intensity??0)

@@ -539,6 +539,8 @@ const interpret={
     ops.watched='He is losing patience'
     shut(ops,'cellW0','open')
     Object.assign(ops.who('corporal')??{},{staged:true,calm:true,notice:0})
+    // Coming back to this moment, he has the man behind the desk in front of him.
+    if(ops.facts.arrived) Object.assign(ops.p,{yaw:bearing(ops.p,desk),pitch:0})
   },
   leave(ops){
     ops.watched=null
