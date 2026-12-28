@@ -89,7 +89,8 @@ function bales(ops,dt){
     a.counted=a.shotAt
     if(distance(a,cart)<50 && field.visible(a,cart,1.5,1.3) && Math.random()<level(ops,.18,.3,.36)) spill(ops)
   }
-  facts.rice=Math.max(4,facts.rice-facts.leaks.length*dt*level(ops,.8,1.5,1.9))
+  // What they counted at the top of the hill is what came over it.
+  if(!facts.over) facts.rice=Math.max(4,facts.rice-facts.leaks.length*dt*level(ops,.8,1.5,1.9))
   Object.assign(cart.state,{rice:facts.rice,leaks:facts.leaks})
   if(!ops.riding) return
   for(const i of facts.leaks) if(ops.offer('tie'+i,cart.beside(holes[i][0],-.86),'Tie the hole shut',{time:.85,reach:2,front:.35,height:1.1,cost:-1})){
