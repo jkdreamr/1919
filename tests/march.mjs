@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import {playMarch} from '../tools/play/march.mjs'
 
 const nobody={arm:false,wrist:false,call:false,clear:false,pull:false,granny:false,beat:false,hold:false,shut:false,up:false,warn:false,flag:false,feed:[]}
+// The two pens of the ox market.
+const pens=[[32.6,-25,38.8,-18.6],[36.4,-14.4,43,-8.6]]
 const runs=[
   {want:['flagRight','warned','readWell','shopSpared','elderCame','frontCleared','pinnedOut','typeSaved','fatherKnot'],
     says:['What happens if they catch me with this?'],minutes:5},
@@ -18,6 +20,8 @@ await Promise.all(runs.map(async({want,never=[],says=[],mode='visit',pick={},min
     if(g.queue[0]) heard.add(g.queue[0])
     if(g.at('trample')) chase[0]??=run.clock
     if(g.at('wash')) chase[1]??=run.clock
+    // What Min-jae says about the rails has to be true.
+    for(const r of g.ops?.cavalry?.about??[]) if(r.mode==='hunt') assert.ok(!pens.some(([x1,d1,x2,d2])=>r.x>x1 && r.x<x2 && r.d>d1 && r.d<d2),label+' horse over the rails '+r.x.toFixed(1)+','+r.d.toFixed(1))
     if(g.panic===undefined) return
     // Nobody runs with his arms still in the air, and the street empties.
     after.raised=g.panic>1?Math.max(after.raised??0,...g.people.filter(a=>a.hp && !a.hidden).map(a=>a.wave??0)):0
