@@ -216,7 +216,10 @@ export class Mountains extends Chapter {
     this.p.hp=100
     this.armed()
     // Give a retry time to get behind something before the first shot.
-    if(this.fighting) this.coverFire(8)
+    if(this.fighting){
+      this.coverFire(8)
+      Object.assign(this,{aimedAtPlayer:this.clock,warnings:30,warnUntil:this.clock+4})
+    }
     this.phase.restore?.(this)
     this.think()
     this.checkpoint()

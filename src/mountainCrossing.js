@@ -1,5 +1,5 @@
 import {bearing,distance,point} from './field.js'
-import {emplace} from './machineGun.js'
+import {emplace,relieve} from './machineGun.js'
 import {march} from './march.js'
 import {elders,villagers} from './mountainHollow.js'
 import {onward} from './mountainNarrows.js'
@@ -65,6 +65,17 @@ function deploy(g){
 // From a shelf above the road their machine gun looks straight along the deck.
 const shelf=point(23,192.4)
 const deckGun=g=>g.guns?.find(gun=>gun.id==='deck' && !gun.out && !gun.broken)
+// As long as it can be fired somebody is sent to fire it.
+function remanned(g){
+  const {now,clock}=g,gun=g.guns?.find(gun=>gun.id==='deck')
+  if(!gun || !gun.out || gun.broken || !(gun.rounds || gun.strips) || (now.relief??0)>=size(g,0,1,2)) return void(now.quietAt=null)
+  if(clock<(now.quietAt??=clock)+size(g,9,9,7)) return
+  const men=g.people.filter(a=>a.held && a.unit==='relief' && a.hp).sort((a,b)=>b.d-a.d).slice(0,2)
+  if(men.length<2) return
+  now.relief=(now.relief??0)+1
+  for(const a of men) Object.assign(a,{held:false,waits:false,waitFor:false,calm:false,path:null})
+  relieve(gun,men)
+}
 const swept=g=>{
   const gun=deckGun(g)
   return !!gun && gun.state==='up' && !!gun.men[0]?.serving
@@ -200,8 +211,14 @@ export const crossingPhases=[
       now.crossed=[]
       if(g.lean) g.lower({dest:g.field.nearest(-6,219.4),speed:1.4})
       if(tags.manSu?.bears) g.unbear('manSu')
-      const back={grandmother:[-7.4,219.6],dol:[-6,220],chilBok:[-5.4,218.8],sunDal:[-8.6,217.4],giTae:[-6.4,217.4],lookout:[-3.4,217.2],manSu:[-9.6,218],deokJae:[-7.6,217]}
-      for(const [tag,[x,d]] of Object.entries(back)) if(tags[tag]) g.post(tag,x,d,{guardPoint:null,speed:2.4})
+      const back={grandmother:[-7.4,219.6],dol:[-6,220],chilBok:[-5.4,218.8],sunDal:[-8.6,217.4],giTae:[-6.4,217.4],lookout:[-3.4,217.2],manSu:[-9.6,218],deokJae:[-7.6,217],haeSu:[-10.4,216.8]}
+      const path=point(-21,203)
+      for(const [tag,[x,d]] of Object.entries(back)) if(tags[tag]?.hp){
+        const a=tags[tag]
+        // Whoever was left behind in the trees comes down the same path a little later.
+        if(distance(a,point(x,d))>40 && !g.watched(a) && !g.watched(path)) Object.assign(a,g.field.nearest(path.x,path.d),{path:null,waypoint:null})
+        g.post(tag,x,d,{guardPoint:null,speed:2.4})
+      }
       g.post('mentor',-.4,216.6)
       // One of the families comes to meet them.
       g.post('v0',-2.8,219.4,{speed:2.2})
@@ -213,7 +230,7 @@ export const crossingPhases=[
       now.waiting=true
       // “More behind.” These are the ones behind.
       const men=size(g,3,9,11)
-      g.soldiers(Array.from({length:men},(_,i)=>[20.4+(i%2)*1.2,124-Math.floor(i/2)*1.7]),i=>({calm:true,held:true,waits:true,unit:'rear',training:i?undefined:'officer',exit:point(20,104)}))
+      g.soldiers(Array.from({length:men+size(g,0,2,4)},(_,i)=>[20.4+(i%2)*1.2,124-Math.floor(i/2)*1.7]),i=>({calm:true,held:true,waits:true,unit:i<men?'rear':'relief',training:i?undefined:'officer',exit:point(20,104)}))
       if(g.log.lure && tags.namIl?.hp){
         g.post('namIl',7.6,211.4,{guardPoint:null,speed:4})
         now.whistleAt=g.clock+7
@@ -409,7 +426,7 @@ export const crossingPhases=[
       if(now.step!=='picket'){
         deploy(g)
         // Wet hands, wet cartridges, and three nights without sleep.
-        now.drill=size(g,1.5,2,2.4)
+        now.drill=size(g,1.6,2.8,3.2)
       }
       if(now.step==='timbers') this.clearing(g)
       if(now.step==='timbers' && things.timbers.state!=='whole'){
@@ -422,9 +439,10 @@ export const crossingPhases=[
       }
       if(['cross','shield','last'].includes(now.step)){
         comeUp(g)
+        if(now.step==='cross') remanned(g)
         if(now.step==='cross' && g.once('column')){
           // The rest of them close up behind the ones who go.
-          for(const [unit,to] of [['tail',152],['rear',134]]) for(const [i,a] of g.people.filter(a=>a.held && a.unit===unit && a.hp).entries())
+          for(const [units,to] of [[['tail'],152],[['rear','relief'],134]]) for(const [i,a] of g.people.filter(a=>a.held && units.includes(a.unit) && a.hp).entries())
             Object.assign(a,{path:[...road.filter(([,d])=>d>a.d+2 && d<to-1),[road.find(([,d])=>d===to)[0]+(i%2)*1.3-.6,to-Math.floor(i/2)*1.7]],speed:3.2,pause:clock+.4*i})
           release(g,'road',size(g,2,3,4))
           const crew=g.people.filter(a=>a.held && a.unit==='tail' && a.side<0 && a.hp).sort((a,b)=>b.d-a.d).slice(0,size(g,2,3,3))
