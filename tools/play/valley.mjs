@@ -74,6 +74,11 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     if(a?.id==='catch' && c.clean) tap()
     return true
   }
+  if(event==='watch' && ops.title==='Get your head down' && ops.seat){
+    bot.lowUntil=0
+    Object.assign(plan,{go:null,face:ops.who('lamp2'),crouch:c.duck})
+    return true
+  }
   if(event==='packet' && facts.whisper && !ops.said('called')){
     bot.lowUntil=0
     plan.crouch=c.duck && !!ops.hush
