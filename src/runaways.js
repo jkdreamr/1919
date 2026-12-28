@@ -7,11 +7,15 @@ import {bearing,distance,point} from './field.js'
 // what the edge of the road did, and none of them is anybody to the story.
 //   at     while this scene is on, and only `when` the player is about there
 //   way    [x,d], [x,d,'hop'] over a rail, [x,d,3] down behind something for
-//          so many seconds, [x,d,'road'] until no horse is coming
+//          so many seconds, [x,d,'hide',5] until somebody comes that close,
+//          [x,d,'road'] until no horse is coming, [x,d,'horse'] until the one
+//          at the long wall has gone
+//   on     the scene after it, if they are to be there still
 const east=[[31.4,-16.6],[46.6,-15.2],[66,-15]]
 const north=[[22.4,58],[22.4,70],[21,73.4],[6.6,73.2,'road'],[-6,73],[-13.4,71],[-21.5,69.4],[-25,66],[-25,32]]
 const south=[[22.4,6],[21.2,3],[20.8,.9],[21.8,-1.3],[23.6,-2.6],[23.3,-4.6],[22.8,-8],[22.4,-14],[21.4,-20],[22.9,-22.6],[22.7,-26.8],[24.8,-30],[31.4,-29.6]]
 const corner=[[44.2,-25.6],[44.2,-16.2],[47,-15.2],[66,-15]]
+const gate=[[42.2,17.6],[42.2,20.6],[43.4,24],[43.3,38],[42.8,46],[41.4,52.6],[37,51.5],[31.8,52],[24.4,52],[22.4,54],...north]
 export const flows=[
   {at:'trample',n:9,every:1.3,pace:4.2,way:[[-9.4,34.6],[-2,33.8],[-2,30],[-3.4,26.8],[-4.6,25.6],[-12.2,25.6]]},
   {at:'trample',n:6,every:1.6,after:2.5,pace:4.6,way:[[9.6,25.6],[4.8,25.4],[-.6,24],[-4.6,17],[-12,16.6]]},
@@ -33,7 +37,14 @@ export const flows=[
   {at:'horses',after:3,n:2,every:.4,pace:4.6,way:[[31,-7.4,5],[31,-10.6],[31,-14],...east]},
 
   {at:'yard',when:p=>p.d<2,n:2,every:.2,pace:3,way:[[31.2,9.4,60],[31.1,10.2]]},
+  // Behind the jars, until one of them can't bear it any longer and they all make for the gate.
+  {at:'yard',when:p=>p.d<2,n:2,every:.2,pace:4.7,way:[[37.8,12.5,'hide',5.5],[40.9,13.4],...gate]},
+  {at:'yard',when:p=>p.d<2,n:1,every:.2,pace:4.8,way:[[39,8.3,'hide',4],[40.9,9.4],[40.9,13.4],...gate]},
+  {at:'yard',when:p=>p.d<2,n:2,every:.2,pace:4.4,way:[[33.7,12.4,'hide',6],[35.6,13.4],[40.9,13.4],...gate]},
+  {at:'yard',when:p=>p.d<2,n:1,every:.2,pace:4.6,way:[[36.6,16.5,'hide',7],[38.6,17.8],[42.2,18.2],...gate.slice(1)]},
 
+  // Two who had the same thought about the wall. They stay down until the horse has gone.
+  {at:'yard',on:'longwall',when:p=>p.d>8,n:2,every:.2,pace:4.8,way:[[39.2,37.9,'horse'],[40.5,39],[42.6,41.4],[42.8,46],[41.4,52.6],[37,51.5],[31.8,52],[24.4,52],[22.4,54],...north]},
   {at:'longwall',when:p=>p.d>23,n:9,every:1.6,pace:4.6,way:[[66,64.7],[46.4,64.6],[43.6,62],[42.8,56],[41.4,52.6],[37,51.5],[31.8,52],[24.4,52],[22.4,54],...north]},
   {at:'blue',n:8,every:1.1,after:1.5,pace:4.6,way:[[14.6,38.1],[20.6,38],[22.3,40.6],[22.3,48],...north]},
   {at:'blue',n:3,every:.7,pace:4.6,way:[[43.4,58],[42.8,55],[41.4,52.6],[37,51.5],[31.8,52],[24.4,52],[22.4,54],...north]},
@@ -67,7 +78,7 @@ export class Runaways {
     if(!game.p) return
     // Round the corner and out of the story: somebody else can have his place.
     const past=this.out[Math.floor(clock*12)%Math.max(1,this.out.length)]
-    if(past && distance(past,game.p)>(flows[past.flow].at===event?34:14) && !inView(game,past)) past.state='gone'
+    if(past && distance(past,game.p)>([flows[past.flow].at,flows[past.flow].on].includes(event)?34:14) && !inView(game,past)) past.state='gone'
     let out=this.out.length
     for(const [i,flow] of flows.entries()){
       if(flow.at!==event || out>=this.most || flow.when && !flow.when(game.p)) continue
@@ -83,11 +94,21 @@ export class Runaways {
       sent.next=clock+flow.every
       out++
       const aside=.45*(sent.n%3-1)
+      // Two behind the same thing are beside each other, not in each other.
+      if(flow.way[0][2] && sent.n>1) for(const [x,d] of [[.75,0],[-.75,0],[0,.75],[0,-.75],[.7,.7],[-.7,-.7],[1.4,0],[-1.4,0]]){
+        const at=point(start.x+x,start.d+d)
+        if(!this.crowd.field.open(at.x,at.d,.28) || this.out.some(b=>distance(b,at)<.6)) continue
+        Object.assign(start,at)
+        break
+      }
       Object.assign(a,start,{state:'run',flow:i,way:flow.way,leg:1,aside,pace:flow.pace*(.94+.12*a.trait),lift:0,hop:null,until:0,flag:false,wave:0,duck:0,yaw,held:0})
       this.wait(a,flow.way[0],clock)
     }
   }
-  wait(a,at,clock){if(at[2]>0) a.until=clock+at[2]+a.trait}
+  wait(a,at,clock){
+    if(at[2]>0) a.until=clock+at[2]+a.trait
+    if(at[2]==='hide' || at[2]==='horse') a.until=Infinity
+  }
   // Returns how low he is.
   go(a,game,dt){
     const {clock}=game,{way}=a,from=way[a.leg-1],to=way[a.leg]
@@ -100,6 +121,8 @@ export class Runaways {
       if(k===1) a.hop=null,a.lift=0,a.leg+=h.leg
       return .2
     }
+    const wall=game.ops?.facts.wall
+    if(a.until===Infinity && (from[2]==='horse'?wall?.gone>2:distance(a,game.p)<from[3])) a.until=clock+.2+.9*a.trait
     if(clock<a.until) return this.shy(a,game,dt),1
     if(!to){
       if(!inView(game,a)) a.state='gone'
