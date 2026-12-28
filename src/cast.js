@@ -9,6 +9,7 @@ import {addHand,crowdHand} from './handMesh.js'
 import {Coat,beats,gripStrength,tugStrength} from './coat.js'
 import {isWork,workHands} from './workHands.js'
 import {acts,direct} from './acts.js'
+import {Cords} from './cords.js'
 import {holdOf,propMesh} from './props.js'
 import {ARM,Figure,SHOULDER,clothSurface,figures,foldTexture,narrowed,outfitOf,skinLight} from './figure.js'
 import {EYE as FAR_EYE,FACE,HAIR,SKIN as FAR_SKIN,TINTED,flatPerson,isKnown} from './afar.js'
@@ -6928,9 +6929,8 @@ function activityHands(kind,flag){
     dressWound(root,material,left,right)
   }else{
     const cords=[left,right].map(hand=>{
-      const braid=new Batch()
-      for(let i=-1;i<=1;i++) braid.line(0xc29a62,[0,.003*i,0],[0,.003*i,1],.0036)
-      return {hand,cord:braid.mesh(root,material,'Binding')}
+      const cord=new Cords(root,{radius:.0055,links:1})
+      return {hand,cord}
     })
     root.userData.pose=({action,knot})=>{
       const reach=smooth(action,0,.28)
@@ -6944,10 +6944,12 @@ function activityHands(kind,flag){
       left.rotation.set(-.18,.24,-.32+.36*pull)
       right.rotation.set(-.26,-.36-.54*twist,.22-.76*twist)
       for(const {hand,cord} of cords){
-        cord.visible=release<.32
-        cord.position.copy(hand.position)
-        cord.lookAt(knot)
-        cord.scale.z=cord.position.distanceTo(knot)*(1-smooth(release,0,.32))
+        // It hangs until he pulls, and then it is straight.
+        const far=hand.position.distanceTo(knot)
+        cord.mesh.visible=release<.32
+        cord.begin()
+        cord.hang(hand.position,knot,far*(1+.2*(1-pull)))
+        cord.end()
         hand.userData.flex(reach*(1-release))
       }
     }

@@ -359,7 +359,9 @@ export class PropArt {
     this.carryLanterns(game,t)
     this.scatter(game,t)
     if(game.ops?.cart) (this.wagon??=new OxArt(this.scene,this.art,this.art?.quality)).update(game.ops.cart,this.field,t,game.still)
-    if(game.ops?.riders) (this.cavalry??=new Cavalry(this.scene,this.art,this.art?.quality)).update(game.ops.riders,this.field,camera,dt,t)
+    // Once they have ridden off for good their horses go as well.
+    const riders=game.ops?.riders
+    if(riders || this.cavalry) (this.cavalry??=new Cavalry(this.scene,this.art,this.art?.quality)).update(riders??[],this.field,camera,dt,t)
   }
   scatter(game,t){
     const decor=game.ops?.decor

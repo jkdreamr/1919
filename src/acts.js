@@ -210,6 +210,17 @@ export const acts={
     s.grip=[.8,.8]
     s.props=[{kind:'cord',at:[0,.35,.33]}]
   }},
+  // Walking on the rope, with his wrists together in front of him.
+  tied:{play(s,t,{moving=0,pace=0,phase=0}){
+    const bob=.012*moving*cos(2*pace),glance=sometimes(t+phase*3,9,2.4)
+    s.bow=.12
+    s.nod=.24-.2*glance
+    s.look=.45*glance*sin(t*.4+phase)
+    s.right=[-.034,.955+bob,.27]
+    s.left=[.034,.97+bob,.28]
+    s.grip=[.75,.7]
+    s.props=[{kind:'cord',at:[0,.945+bob,.27]}]
+  }},
   // On his knees with both hands where everybody can see them.
   yield:{kneel:1,still:1,sling:1,play(s,t){
     const shake=.008*sin(t*17)

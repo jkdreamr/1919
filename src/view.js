@@ -35,6 +35,7 @@ import {burst,objectArt} from './objectArt.js'
 import {bloodstain} from './bloodstain.js'
 import {SetArt} from './setArt.js'
 import {RiverArt} from './riverArt.js'
+import {roped} from './cords.js'
 import {OxCamp} from './bivouacArt.js'
 import {NoodleArt} from './noodleArt.js'
 import {OrdnanceArt} from './ordnanceArt.js'
@@ -1703,6 +1704,7 @@ export class View {
       }
     }
     this.ground.update(this.actors,this.art.sun,this.options.quality,dt,this.field.elevation)
+    roped(this,game)
   }
   firstPersonMotion(game){
     const {p,vault}=game
@@ -1802,6 +1804,7 @@ export class View {
     const event=game.objective?.event
     const meal=game.complete && (event==='rest')
     let kind=game.kind
+    this.knuckles=null
     const wanted=game.held && (game.held.kind??game.held)
     if(wanted) kind=wanted==='nothing'?null:holdOf(wanted)?game.kind:wanted
     else if(game.signalTime && !game.canWhistle) kind=game.front.prop
@@ -2070,7 +2073,7 @@ export class View {
     }
     // Reproject the knot into the hands' separate field of view.
     let knot
-    if(kind==='fence'){
+    if(kind==='fence' || kind==='wind'){
       const at=game.ops?.active && game.action?.at || fencePost
       knot=new T.Vector3(at.x+.08,.8,-at.d).project(this.camera)
       knot.z=0
@@ -2097,8 +2100,10 @@ export class View {
       shot:game.shots,brace:p.brace,still:this.options.still,
       pace:p.pace,lean:this.options.still?0:p.lean,slide:pose.slide,landing:pose.landing,
       arm:game.arm && {age:game.clock-game.arm.at,back:!!game.arm.back,let:game.arm.let==null?null:game.clock-game.arm.let},
-      threw:game.clock-(p.threwAt??-9),gun:game.manning
+      threw:game.clock-(p.threwAt??-9),gun:game.manning,
+      held:game.ops?.held??0,loose:kind==='bound'?Number(game.ops.facts.knot===2):0,press:Number(!!game.ops?.active && game.ops.holding==='shut'),pitch:p.pitch
     })
+    if(model.userData.knuckles) this.knuckles=model.userData.knuckles
     if(kind==='long'||kind==='short') buttStroke(model,game.blow,game.clock,kind,this.options.still)
     if(model.userData.flash){
       const flash=model.userData.flash
@@ -2317,7 +2322,7 @@ export class View {
     this.player=p
     this.props?.update(game,dt,t,this.camera)
     this.carryLight(game,dt)
-    this.sets?.update(game,p,dt)
+    this.sets?.update(game,p,dt,this)
     this.season?.update(game,p,dt,this.options.still)
     this.objects.sync(game.clock,this.warmBattle?null:p)
     if(game.ops && game.index<2) dress(game.ops)
