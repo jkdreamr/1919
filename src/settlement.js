@@ -242,9 +242,8 @@ export function settlement(art){
     // Where Tae-sik puts the lantern down to look under the floor. The flame
     // has to fit inside the paper. See `lit` in willowCast.js.
     if(art){
-      art.lamp(-10.45,.1,45.75,0xffb066)
+      art.lamp(-10.45,.1,45.75,0xffb066,.72)
       art.lamps.at(-1).stage='hatch'
-      art.lamps.at(-1).bulb?.scale.multiplyScalar(.72)
     }
   }
   function schoolhouse(){
