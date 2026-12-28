@@ -779,9 +779,11 @@ function hunt(ops,dt){
   const heel=trail[Math.max(0,ops.step-6)]
   if(distance(two,heel)>.5) game.walk(two,heel,clamp(distance(two,heel)*1.4,.8,3.4),dt)
   else two.walk=0
-  const ahead=point(two.x+3.4*Math.sin(two.yaw),two.d+3.4*Math.cos(two.yaw))
+  // The nearer he is the further his light runs out over the ice, until it
+  // passes under the feet of whoever he is after.
+  const size=1+1.5*clamp((22-behind)/14,0,1),reach=2+1.6*size,ahead=point(two.x+reach*Math.sin(two.yaw),two.d+reach*Math.cos(two.yaw))
   ops.pool??={...ahead,on:0}
-  Object.assign(ops.pool,{x:ops.pool.x+(ahead.x-ops.pool.x)*(1-Math.exp(-dt*3)),d:ops.pool.d+(ahead.d-ops.pool.d)*(1-Math.exp(-dt*3)),on:Math.min(1,ops.pool.on+dt),near:false})
+  Object.assign(ops.pool,{x:ops.pool.x+(ahead.x-ops.pool.x)*(1-Math.exp(-dt*3)),d:ops.pool.d+(ahead.d-ops.pool.d)*(1-Math.exp(-dt*3)),on:Math.min(1,ops.pool.on+dt),size,near:false})
   if(behind<3.2) return caught(ops)
   if(behind>27) return
   if(!ops.once('halt',[B('止まれ！ 撃つぞ！','Stop, or I’ll shoot!')])) shoot(ops,dt,one,hard)
@@ -939,7 +941,7 @@ const lost={
       return false
     }
     if(!two.path?.length && two.pose!=='tend' && facts.water<3) kneels(ops)
-    if(facts.water<3) ops.pool={x:wreck.x-.5,d:wreck.d-.2,on:.85}
+    if(facts.water<3) ops.pool={x:brink.x+.4,d:brink.d+1,on:.85}
     if(facts.water===1){
       const told=play(ops,'lost',dt,[
         .7,

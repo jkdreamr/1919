@@ -316,7 +316,7 @@ export class RiverArt extends SetArt {
     this.pool.visible=this.beam.visible=!!pool && !!lamp
     if(!this.pool.visible) return
     this.pool.position.set(pool.x,.05,-pool.d)
-    this.pool.scale.set(5.6,1,5.4)
+    this.pool.scale.set(5.6*(pool.size??1),1,5.4*(pool.size??1))
     this.pool.material.opacity=.62*pool.on
     from.set(lamp.x,1.25,-lamp.d)
     to.set(pool.x,.05,-pool.d).sub(from)
