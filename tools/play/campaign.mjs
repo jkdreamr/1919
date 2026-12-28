@@ -106,6 +106,7 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
     if(part===5){
       const run=playMountains({...first,deeds:carry.known,seed,skill,difficulty,limit,mode:hurry?'sprint':'first',watch:g=>watch(g,1/60),until:()=>!!stuck})
       ;({game,deaths,conjured}=run)
+      if(keep) run.saves.forEach(keep)
       stages=Object.entries(run.per)
     }else{
       const field=build(mapOf(part),null,chapters[part].ground??false)

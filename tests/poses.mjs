@@ -30,6 +30,7 @@ const parts=(process.argv[2]?[+process.argv[2]]:order.filter(part=>typeof part==
 for(const part of parts){
   const saves=[]
   playPart(part,{seed:7,hurry:true,keep:s=>saves.push(s)})
+  assert.ok(saves.length>3,'nothing was saved in part '+part)
   const field=build(mapOf(part),null,chapters[part].ground??false)
   for(const text of new Set(saves)){
     const save=JSON.parse(text),label=part+' '+(save.step??save.stage)
