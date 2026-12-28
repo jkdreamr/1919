@@ -117,6 +117,19 @@ assert.equal(held.phase.id,'overhang','a shell in the air when it was saved')
 // Somebody else carried him up. He is on his feet again when they move on.
 assert.ok(held.tags.giTae.hp && !held.tags.giTae.lying,'Gi-tae left lying')
 
+// Hit again while he was already down. He can't be left behind for good.
+const under=make({index:5,stage:0,fresh:true,mountain:true})
+under.begin('turns')
+under.step('run')
+const {mentor}=under.tags
+Object.assign(mentor,{downed:true,down:1,hp:1})
+under.phase.burst(under,{who:'mentor',x:mentor.x,d:mentor.d})
+for(let t=0;t<14;t+=1/30){
+  under.p.hp=100
+  under.update(1/30,still)
+}
+assert.ok(!mentor.down || mentor.downed,'Seong-ho lies where nobody can help him up')
+
 // The noodle stall is remembered, and never mentioned by those who had none.
 for(const [known,lines] of [[[],'voice'],[['takings'],'voiceSold'],[['takings','noOnion'],'voiceOnion']]){
   const game=make(opening(5,{}),known)

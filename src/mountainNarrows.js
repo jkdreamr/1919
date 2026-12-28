@@ -600,12 +600,16 @@ export const narrowsPhases=[
     },
     burst(g,s){
       const {chilBok,giTae,sunDal,mentor}=g.tags,{now}=g
-      const hurt=(a,props)=>Object.assign(a,{wound:1,vital:true,hp:Math.max(40,a.hp),downed:false,...props})
+      // Whoever was already down has to get up again as well.
+      const hurt=(a,props)=>{
+        if(a.downed) g.revive(a,60)
+        Object.assign(a,{wound:1,vital:true,hp:Math.max(40,a.hp),...props})
+      }
       if(s.who==='chilBok' && chilBok?.hp){
         hurt(chilBok,{activity:'blind'})
         g.talk('lights')
       }else if(s.who==='giTae' && giTae?.hp){
-        hurt(giTae,{path:null,dest:null,down:1,lying:true,guardPoint:null})
+        hurt(giTae,{path:null,dest:null,down:1,rising:false,mending:0,lying:true,guardPoint:null})
         Object.assign(now,{gi:'down',giAt:g.clock})
         g.shout('leg')
       }else if(s.who==='mentor' && mentor?.hp){
@@ -672,7 +676,13 @@ export const narrowsPhases=[
       }
       log.hand=true
       for(const tag of ['lookout','manSu','sunDal','deokJae']) if(tags[tag]?.bears) g.unbear(tag)
-      for(const [tag,[x,d]] of Object.entries(rocks)) if(tags[tag]?.hp) Object.assign(tags[tag],{dest:g.field.nearest(x,d),path:null,guardPoint:null,pinned:false,downed:false,lying:false,speed:2.4})
+      for(const [tag,[x,d]] of Object.entries(rocks)) if(tags[tag]?.hp){
+        const a=tags[tag]
+        a.lying=false
+        if(a.downed) g.revive(a,60)
+        else if(a.down && !a.spent) a.rising=true
+        Object.assign(a,{dest:g.field.nearest(x,d),path:null,guardPoint:null,pinned:false,speed:2.4})
+      }
       Object.assign(tags.giTae,{wound:1,vital:true,hp:60})
       Object.assign(tags.sunDal,{wound:1})
       Object.assign(tags.chilBok,{wound:1,activity:'blind'})
