@@ -347,14 +347,29 @@ Object.assign(builders,{
   },
   // A child of two wound in a cloth, head and all, as long as a forearm and a half.
   wrapped(s,{color=0x5f6d7c,edge=0xcfc3a4}){
-    const cloth=(x,y,z)=>Math.floor((x*3+z*5+9)*3.1)%4===0?edge:color
-    s.ball(.112,.1,.25,cloth,at(0,0,.05))
-    s.ball(.092,.09,.105,cloth,at(0,.018,-.24))
-    s.ball(.085,.07,.17,cloth,at(.014,-.012,.24))
-    for(const [z,r] of [[-.13,.098],[.08,.114],[.25,.088]]) s.rope(Array.from({length:9},(_,i)=>{
-      const a=i/8*2*PI
-      return [r*cos(a),r*.9*sin(a),z+.045*sin(a)]
-    }),.009,edge)
+    const form=[[-.345,.001],[-.338,.045],[-.322,.07],[-.29,.088],[-.23,.096],[-.16,.084],[-.1,.1],[-.02,.116],[.08,.112],[.2,.1],[.3,.086],[.38,.066],[.413,.034],[.42,.001]]
+    const girth=z=>{
+      const i=Math.max(1,form.findLastIndex(([at])=>at<z-1e-6)+1),[a,ra]=form[i-1],[b,rb]=form[i]
+      return ra+(rb-ra)*(z-a)/(b-a)
+    }
+    const rows=60,cols=40,position=[],index=[]
+    // Wound on the slant, so that every turn of the cloth lies over the last.
+    // The columns of the mesh run with the hem.
+    for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++){
+      const z=-.345+.765*(j/rows),w=i/(cols-3),a=(w+z*3.1)*2*PI
+      const pull=.003*sin(w*PI*7+z*9)+.0045*sin(a*2+z*17)*sin(a-z*8)
+      const r=girth(z)*1.02+(.011*(1-w)+pull)*Math.min(1,girth(z)/.07)
+      position.push(r*cos(a),r*(sin(a)<0?.86:.96)*sin(a)-.09*(z-.05)**2,z)
+      if(i&&j){const n=position.length/3-1,q=n-cols-1;index.push(q-1,q,n-1,q,n,n-1)}
+    }
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(position,3))
+    g.setIndex(index)
+    g.computeVertexNormals()
+    const across=i=>(index[i]%(cols+1))/cols
+    s.add(g,(x,y,z,i)=>across(i)<.03||across(i)>.06&&across(i)<.09?edge:color,null,(x,y,z,i)=>.7+.3*Math.min(1,(1-across(i))*7)+.05*sin(z*40+x*30))
+    // The end of it, tucked in under the last turn, and a corner that isn't.
+    s.rope([[.03,.095,-.02],[.075,.07,.03],[.1,.02,.075]],.011,edge)
     return {}
   },
   // A padded quilt with somebody under it.

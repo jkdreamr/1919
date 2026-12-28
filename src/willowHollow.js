@@ -804,6 +804,7 @@ const late={
       return false
     }
     hold(ops,dt)
+    belongings(ops)
     ops.solemn=true
     ops.aim(facts.beside && facts.dug<3?grave:her,facts.dug>=3?'':'Sun-a’s mother',facts.beside?'Stay with her':'Go to her','')
     if(distance(p,her)<5 && ops.once('mama',[H('순아야. 엄마 여기 있어. 엄마 여기…','Sun-a. Mama’s here. Mama’s right…')])) companions(ops)
@@ -847,6 +848,7 @@ const late={
   },
   leave(ops){
     const {facts}=ops,buried=facts.dug>=3
+    rise(ops)
     for(const name of ['officer','column0','column1','column2']){
       const a=ops.who(name)
       if(a?.hp) Object.assign(a,{retreating:true,calm:false,staged:false,still:null,path:a.path??[point(66,122)]})
@@ -857,34 +859,58 @@ const late={
   },
   skip(ops){
     Object.assign(ops.facts,{voice:1,shot:1,beside:1,dug:3,hand:1})
+    rise(ops)
     ops.game.deeds.add('sunaBuried')
     ops.who('suna').hidden=true
     for(const [i,name] of ['okbun','teacher','bonggu','geumsun','buni','bokrye','makdong','makmother','granny','child','bereaved'].entries())
       Object.assign(ops.who(name),{x:-2+(i%4)*1.1,d:122-(i>>2)*1.3,still:null,path:null})
   }
 }
-// She sits down in the road beside her.
+// She goes down in the road beside her.
 function lay(ops){
   const her=ops.who('bereaved'),child=ops.who('suna')
   Object.assign(child,{hp:0,down:1})
-  her.still={x:her.x,d:her.d,face:child,seated:true}
+  her.still={x:her.x,d:her.d,face:her.pose?point(her.x-1.4,her.d-1):child,seated:true}
 }
-// And takes her into her lap, until somebody has dug deep enough. See willowArt.
+// And takes her into her lap, until somebody has dug deep enough: in the cloth
+// she was carried in, and then in old Mrs Yun's padded quilt.
+const cloth={kind:'wrapped',color:0xaaa292,edge:0x5b636c},quilt={kind:'wrapped',color:0x7c5a55,edge:0xcabd9e}
 function hold(ops,dt){
-  const {facts}=ops,her=ops.who('bereaved'),child=ops.who('suna')
+  const {facts}=ops,her=ops.who('bereaved')
   if(facts.dug>=3){
-    if(her.pose==='cradle') her.pose=null
-  }else if(her.pose!=='cradle' && ops.elapsed('lap',dt)>.9){
-    her.pose='cradle'
-    Object.assign(child,{hidden:true,inArms:true})
+    if(her.pose==='enfold') Object.assign(her,{pose:null,holding:null})
+    return
   }
+  if(her.pose!=='enfold'){
+    if(ops.elapsed('lap',dt)<.9) return
+    her.pose='enfold'
+    lay(ops)
+    Object.assign(ops.who('suna'),{hidden:true,inArms:true})
+  }
+  her.holding=facts.dug>1?quilt:cloth
+}
+// Nobody stands in a row and watches. The basket and the slate are on the
+// ground until they have to go on.
+const vigil={
+  makmother:[mother.x+.62,mother.d+.56,'console','bereaved'],granny:[mother.x-1.55,mother.d-.1,'grieve','bereaved'],
+  okbun:[.1,108.9,'weep',point(1.6,110.6)],teacher:[-2.9,111.6,'bowed',point(-3.6,116)],child:[-.7,105.9,'bowed','bereaved']
 }
 function companions(ops){
-  rest(ops,'makmother',grave.x+1.1,grave.d+.4,{face:grave,seated:true})
-  rest(ops,'granny',grave.x-1.6,grave.d+1.3,{face:grave})
-  rest(ops,'teacher',grave.x-.4,grave.d+2.1,{face:grave})
-  rest(ops,'okbun',grave.x+1.6,grave.d+1.8,{face:grave})
-  rest(ops,'child',mother.x-1.8,mother.d-1.6,{face:mother})
+  ops.facts.vigil=1
+  for(const [name,[x,d,pose,face]] of Object.entries(vigil)){
+    rest(ops,name,x,d,{face})
+    ops.who(name).pose=pose
+  }
+}
+function belongings(ops){
+  if(!ops.facts.vigil) return
+  ops.prop('basket','basket',.75,108.5,{y:.01,yaw:.5})
+  ops.prop('slate','slate',-3.35,111.25,{y:.03,pitch:-1.5,yaw:.7})
+}
+function rise(ops){
+  ops.facts.vigil=0
+  ops.unprop('basket','slate')
+  for(const name of Object.keys(vigil)) if(ops.who(name)) ops.who(name).pose=null
 }
 
 export const village={descend,listen,dishes,boots,notebook,school,late}

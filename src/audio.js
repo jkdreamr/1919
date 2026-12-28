@@ -486,6 +486,9 @@ class Voice {
   }
 
   envelope(start, length, level, attack) {
+    // Nothing fades to an exact zero along a curve, and a crack too far away to
+    // hear is asked for with no level at all.
+    level = Math.max(level, 1e-4)
     const node = gainNode(this.ctx, this.input, 0)
     const amp = node.gain
     amp.setValueAtTime(0, start)

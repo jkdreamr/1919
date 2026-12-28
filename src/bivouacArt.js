@@ -114,7 +114,7 @@ function council(c,w,h,t,{talk,door=0}){
   }
   const blob=(x,y,rx,ry,turn=0)=>{c.beginPath();c.ellipse(x,y,rx,ry,turn,0,7);c.fill()}
   // First the soft edge, then the shadow.
-  for(const [alpha,grow] of [[.28,.05],[.8,0]]){
+  for(const [alpha,grow] of [[.2,.06],[.28,.035],[.42,.015],[.7,0]]){
     c.fillStyle=c.strokeStyle='rgba(26,16,9,'+alpha+')'
     // At the table, bent over the list.
     const dip=t%7>6?1:0,row=.03*(Math.floor(t/2.3)%5),stroke=dip?0:(t*1.3)%1,nod=talk==='clerk'?.03*Math.sin(t*9):.01*Math.sin(t)
@@ -123,7 +123,12 @@ function council(c,w,h,t,{talk,door=0}){
     c.bezierCurveTo(-1.4-grow,.5,-1.26-grow,.8+grow,-1.02,.82+grow)
     c.bezierCurveTo(-.84+grow,.82,-.8+grow,.5,-.82+grow,0)
     c.fill()
-    blob(-.95,1.02+nod,.115+grow,.145+grow,-.3)
+    // Neck, skull, the knob at the back, a nose, and spectacles standing clear of it.
+    line(.1+grow,[-1.03,.82],[-.96,.98+nod])
+    blob(-.95,1.05+nod,.098+grow,.125+grow,-.35)
+    line(.07+grow,[-.9,.96+nod],[-.86,.94+nod])
+    line(.03+grow,[-.86,1.04+nod],[-.825,1+nod])
+    line(.012+grow*.4,[-.89,1.07+nod],[-.81,1.055+nod],[-.8,1.02+nod])
     line(.11+grow,[-1,.7],[-.84,.4],[-.62+row+.1*dip,.5+.05*stroke])
     line(.022+grow*.4,[-.6+row+.1*dip,.42+.05*stroke],[-.57+row+.1*dip,.7+.05*stroke])
     c.fillRect(-.9-grow,.32-grow,.72+2*grow,.06+2*grow)
@@ -135,6 +140,10 @@ function council(c,w,h,t,{talk,door=0}){
     c.fill()
     for(const s of [-1,1]) line(.13+grow,at(.05*s,.7),at(.05*s+step*s*.6,.36),at(.05*s+step*s,.03))
     blob(...at(.01,1.43),.09*k+grow,.115*k+grow)
+    line(.028+grow,at(.09,1.44),at(.118,1.405))
+    line(.04+grow,at(.05,1.34),at(.075,1.345))
+    // His sword hangs behind his left leg and swings a little late.
+    line(.03+grow,at(-.12,.8),at(-.3-.03*Math.sin(t*3.4-.6),.2))
     c.beginPath()
     for(const [u,v] of [[-.115,1.49],[-.125,1.58],[.1,1.6],[.115,1.51],[.2,1.465],[.1,1.48]]) c.lineTo(...at(u,v))
     c.fill()
@@ -370,6 +379,7 @@ export class OxCamp extends SetArt {
     for(const [a,b] of [[1,-1]]) face([[-l*a,low+.9,w-.72],[l*a,low+.9,w-.72],[l*a,h,0],[-l*a,h,0]],[[0,.8],[1,.8],[1,1],[0,1]],plain)
     face([[-l,0,-w],[l,0,-w],[l,h,0],[-l,h,0]],[[0,0],[1,0],[1,1],[0,1]],plain)
     face([[l,0,w],[l,0,-w],[l,h,0]],[[0,0],[1,0],[.5,1]],plain)
+    face([[l,0,w],[l,h,0],[l,low+.9,w-.72]],[[0,0],[.5,1],[.18,.7]],plain)
     const door=document.createElement('canvas')
     door.width=door.height=256
     this.flap={canvas:door,c:door.getContext('2d'),map:new T.CanvasTexture(door),at:-9,open:0}
@@ -377,7 +387,7 @@ export class OxCamp extends SetArt {
     council(this.flap.c,256,256,0,{})
     const shown=new T.MeshLambertMaterial({map:this.flap.map,emissive:0xffffff,emissiveMap:this.flap.map,emissiveIntensity:.62,side:T.DoubleSide})
     face([[-l,0,-w],[-l,0,0],[-l,h,0]],[[0,0],[.5,0],[.5,1]],shown)
-    this.flap.edge=face([[-l,0,0],[-l,0,w],[-l,h,0]],[[.5,0],[1,0],[.5,1]],shown)
+    this.flap.edge=face([[-l,0,0],[-l,0,w],[-l,low+.9,w-.72],[-l,h,0]],[[.5,0],[1,0],[.824,.702],[.5,1]],shown)
     for(const [px,pz,py] of [[-l,0,h+.1],[l,0,h+.1],[rubs.x-x,d-rubs.d,1.35]]){
       const post=new T.Mesh(new T.CylinderGeometry(.045,.05,py,7),new T.MeshLambertMaterial({color:oak}))
       post.position.set(x+px,floor+py/2,-d+pz)

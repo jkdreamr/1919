@@ -598,6 +598,7 @@ const fallen={
     }
     if(ops.sunk) return through(ops) && false
     if(facts.hole===1){
+      hangs(dol,hole,p,facts.heaves,dt)
       // Standing up near the hole is the one thing nobody may do.
       const close=distance(p,hole)<5,low=p.crouch>.6
       const gone=tread(ops,dt,.55)
@@ -653,6 +654,7 @@ const fallen={
       return false
     }
     // Out. What it cost is lying on the ice.
+    surfaces(dol,dt)
     ops.strain=0
     ops.flat=onIce(p) && p.crouch>.6
     ops.aim(dol,'Dol-i','Get him to the bank','')
@@ -676,18 +678,26 @@ const fallen={
   },
   skip(ops){Object.assign(ops.facts,{hole:2,way:'haul'})}
 }
+// Whoever has gone in hangs on to the edge nearest `to`, and comes a little
+// further over it with every pull.
+function hangs(a,mid,to,pulls,dt){
+  const yaw=bearing(mid,to),low=Math.min(1,(pulls??0)/2),k=a.pose==='afloat'?1-Math.exp(-dt*4):1
+  const x=a.x+(mid.x+.62*Math.sin(yaw)-a.x)*k,d=a.d+(mid.d+.62*Math.cos(yaw)-a.d)*k
+  a.yaw+=Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw))*k
+  Object.assign(a,{x,d,lift:a.lift+(.42*low-1.02-a.lift)*k,ducking:low,pose:'afloat',path:null,still:{x,d,yaw}})
+}
+const surfaces=(a,dt)=>{if(a.lift<0) a.lift=Math.min(0,a.lift+dt*1.6)}
 function heave(ops){
   const {facts,game}=ops,dol=ops.who('dol')
   facts.way='haul'
   facts.heaves=(facts.heaves??0)+1
-  dol.lift=[-1.02,-.72,-.36,0][Math.min(3,facts.heaves)]
   game.emit('scrape',dol)
   if(facts.heaves<3) ops.talk([[N('한 번 더!','Again!')],[N('나온다!','He’s coming!')]][facts.heaves-1],true)
 }
 function out(ops){
   const {facts,game}=ops,dol=ops.who('dol')
   facts.hole=2
-  Object.assign(dol,{lift:0,still:null})
+  Object.assign(dol,{still:null,ducking:0})
   // On his hands and knees. His legs won't have him yet.
   goes(ops,'dol',facts.way==='door'?[[edgeOf.x,edgeOf.d],[2.1,46.6]]:[[2.3,46.4]],.9)
   dol.pose='soaked'
@@ -898,7 +908,8 @@ const sinkIn=ops=>{
 const kneels=ops=>Object.assign(ops.who('lamp'),{path:null,walk:0,aim:0,pose:'tend',still:{...brink,face:'mate'}})
 const homeward=ops=>{
   const list=[...way.slice(4,11)].reverse()
-  for(const id of ['lamp','mate']) if(!ops.who(id).hidden){
+  // Not the one who is still in the water.
+  for(const id of ['lamp','mate']) if(!ops.who(id).hidden && ops.who(id).pose!=='afloat'){
     Object.assign(ops.who(id),{pose:null,afraid:false})
     ops.send(ops.who(id),list,1.5)
   }
@@ -943,7 +954,7 @@ const lost={
       return false
     }
     if(!two.path?.length && two.pose!=='tend' && facts.water<3) kneels(ops)
-    if(facts.water<3) ops.pool={x:brink.x+.4,d:brink.d+1,on:.85}
+    if(facts.water<3) ops.pool={x:brink.x+.4,d:brink.d+1,on:.85},hangs(one,wreck,facts.water===2?p:two,facts.pulls,dt)
     if(facts.water===1){
       const told=play(ops,'lost',dt,[
         .7,
@@ -978,17 +989,17 @@ const lost={
       ops.aim(ops.active||facts.pulls?null:wreck,'The corporal','Pull him out','Hold E and step back, then again')
       if(!ops.offer('pull',wreck,facts.pulls?'Again':'Pull him out',{time:1.35,reach:ops.active?11.4:12,front:.3,height:.2,pull:true,hands:'drag'})) return false
       const n=++facts.pulls
-      one.lift=[-1.02,-.72,-.36,0][Math.min(3,n)]
       game.emit('scrape',one)
       if(n<3) return ops.talk([[N('한 번 더!','Again!')],[C('もう少しだ！','Nearly there!')]][n-1],true),false
       facts.water=3
-      Object.assign(one,{lift:0,still:null,afraid:true})
-      goes(ops,'mate',[[.6,55.9],[-.3,55]],.9)
+      Object.assign(one,{still:null,ducking:0,afraid:true})
+      goes(ops,'mate',[[1.9,58.1],[.6,55.9],[-.3,55]],.9)
       one.pose='soaked'
       done(ops,'corporalPulled')
       return false
     }
     if(facts.water===3){
+      surfaces(one,dt)
       ops.aim(him,'Nam-il','Go back to the others','')
       const told=play(ops,'why',dt,[
         1.2,

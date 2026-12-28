@@ -16,7 +16,8 @@ const bodyLength=1.35
 export function trail(field,carrier,wounded){
   const gap=distance(carrier,wounded)
   if(gap<bodyLength) return
-  const scale=(gap-bodyLength)/gap
+  // Whoever got ahead of him takes up the slack first. He is hauled, not thrown.
+  const scale=Math.min(gap-bodyLength,.14)/gap
   field.move(wounded,(carrier.x-wounded.x)*scale,(carrier.d-wounded.d)*scale,.2)
   if(distance(carrier,wounded)>bodyLength+.5){
     // A corner has caught his boots. Follow the carrier's own footsteps.

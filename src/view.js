@@ -8,6 +8,7 @@ import {Sunlight} from './sunlight.js'
 import {lighting} from './lighting.js'
 import {actorLight,fray,grounding,skyRim} from './grounding.js'
 import {districtKey} from './districts.js'
+import {acts} from './acts.js'
 import {canSee} from './attention.js'
 import {calm,feelingOf,feelings,heard} from './feeling.js'
 import {chest} from './company.js'
@@ -806,7 +807,12 @@ export class View {
       if(f.age>=f.life||f.y<f.floor) continue
       f.x+=dt*(f.dx+(f.flame?.41+.21*Math.sin(7*f.age+f.angle):0))
       f.z+=dt*f.dz
-      const size=f.size*(1-(f.age/f.life)**2)
+      this.fragments[count++]=f
+      // A splinter the length of a finger covers half the view a hand's breadth
+      // from the eye. Nobody sees that one, only the ones that go past.
+      const eye=this.camera.position,near=Math.hypot(f.x-eye.x,f.y-eye.y,f.z-eye.z)
+      if(near<.55) continue
+      const size=Math.min(f.size*(1-(f.age/f.life)**2),(f.glow?.006:.022)*near)
       pose.position.set(f.x,f.y,f.z)
       if(f.glow){
         const stretch=Math.hypot(f.dx,f.dz,f.vy)
@@ -827,7 +833,6 @@ export class View {
         const glint=Math.cos(f.angle+f.age*17)**8
         mesh.setColorAt(at,this.markColor.copy(f.color).multiplyScalar(.12+1.6*glint))
       }else mesh.setColorAt(at,f.color)
-      this.fragments[count++]=f
     }
     this.fragments.length=count
     for(const mesh of [this.shards,this.embers]) if(mesh.count){
@@ -1555,7 +1560,7 @@ export class View {
           this.field.ground(focus)+(['sister','child'].includes(focus.role)?1.13:1.54)-(eating?seatedDrop(focus):0)
         lookPitch=clamp(Math.atan2(ground+eyeLevel-targetHeight,distance(a,focus)),-.31,.31)
       }
-      const grieving=a.activity==='mourn'||(a===game.tags.bereaved && a.seated) || (game.index===3 && a===game.tags.shop) ||
+      const grieving=a.activity==='mourn'||acts[state.act?.name]?.sorrow||(a===game.tags.bereaved && a.seated) || (game.index===3 && a===game.tags.shop) ||
         (a===game.tags.mentor && game.farewellSide && game.coveredAt!=null)
       const frightened=a.alarmed||(a.activity==='escape' && (!!a.dest||game.fighting&&!a.seated)) ||
         (game.index===0 && game.pursuit>0 && a.role!=='enemy' && !a.ambient && range<21) ||

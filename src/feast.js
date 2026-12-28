@@ -38,7 +38,7 @@ export function guests(add){
   at('dancer2','man',ring.dancer2,-1.2,{seed:99,pose:'dance',glad:true})
   at('clapper','woman',point(-1.95,56.5),-2.5,{seed:63,pose:'clap',glad:true})
   // Whoever comes home is shouted at.
-  at('greeter','man',point(2.75,60.3),-.35,{seed:81,flag:true,glad:true,signalAt:0})
+  at('greeter','man',point(2.75,60.3),-.35,{seed:81,flag:true,glad:true,pose:'greet'})
   for(const [i,[seed,flag]] of [[142],[165,true],[151]].entries()){
     const [x,d]=i<2?[1.7-i*.5,61.5+i*.7]:[3.5,58.75]
     at('kid'+i,'child',point(x,d),i<2?south:-2.4,{seed,flag,speed:4.1,glad:true,small:i===2})
@@ -55,6 +55,7 @@ export function festivities(ops,dt){
     if(prop.kind==='pig') prop.roll=spitman.turned
     if(prop.kind==='buk') prop.hidden=!meal
   }
+  who('greeter').pose=meal?null:'greet'
   meal?dinner(ops):music(ops,dt)
   // Bowls go over the road from the pot to the mat.
   const server=who('server')
