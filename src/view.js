@@ -1652,7 +1652,7 @@ export class View {
         mood,fear:a.fear,grief:a.grief,working:a.working&&!eating,eating,
         carryingFlag:!!flag && game.panic===undefined && a.hp>0,
         knock:a===game.tags.cell3&&!game.hold?game.knockMotion:0,
-        accept,offeredHand:offer,touching:contact||arrest,unarmed:!!a.unarmed,
+        accept,offeredHand:offer,touching:contact||arrest,unarmed:!!a.unarmed||!!farewell,
         farewell,
         serving:a===game.tags.mother && !game.ops?.facts.ate,flinch:clamp((a.stun||0)/.26,0,1),
         tone,cold:this.cold})
