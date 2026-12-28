@@ -1,13 +1,13 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bounce,gaitOf,strideOf} from './gait.js'
-import {bare,grain,hideMaterial,move,paint,plain,skin,smooth,tube} from './oxBody.js'
+import {bare,grain,hideMaterial,move,paint,plain,skin,smooth,tint,tube} from './oxBody.js'
 
 // The mounted police. A light saddle horse built like Man-su's ox: skin over
 // measured rings, bones pushed out through it, metres, nose toward +z. The
 // rider is one of the game's own people, lifted into the saddle.
 const {sin,cos,max,min,PI}=Math
-const tint=new T.Color(),other=new T.Color()
+const other=new T.Color()
 
 const coats=[[.17,.062,.022],[.105,.045,.022],[.075,.05,.035]]
 const bay=tone=>(x,y,z)=>{

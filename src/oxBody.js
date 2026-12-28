@@ -5,7 +5,9 @@ import {physical} from './surfaces.js'
 // Man-su's ox: a brown Korean draught ox, past his best and fed on straw. The
 // body is one skin drawn over measured rings, and the bones that show through
 // it are added afterwards. Everything is in metres with the nose toward +z.
-const tint=new T.Color(),other=new T.Color()
+// paint() reads this after a coat has written to it.
+export const tint=new T.Color()
+const other=new T.Color()
 export const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 export const grain=(x,y,z)=>.5+.22*Math.sin(x*23+z*11)*Math.sin(y*19-z*7)+.2*Math.sin(z*31+y*13+x*17)*Math.sin(x*41-y*5)
 
