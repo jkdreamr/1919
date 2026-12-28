@@ -61,7 +61,8 @@ const right=Math.PI/2,sheets=24,bowlful={kind:'bowl',rice:true}
 // One lantern before Min-jae's house and one behind it, and the dogs they listen to.
 const watch=[
   [[-23,61,0],[-34.5,58.5,2],[-33.5,52.5,1.5],[-23.5,54.5,-1.4]],
-  [[-15.5,38.4,-1.6],[-5,38.2,1.6],[-1.6,34,3.1],[-5,38.2,-1.6]]
+  // At the end of the lane he turns up the hill, and behind his back the way down is open.
+  [[-15.5,38.4,-1.6],[-4,38.3,1.4],[-1.4,44,0],[-4,38.3,-1.6]]
 ]
 const kennels=[[-21.2,57.8],[-20.9,29.6]]
 
