@@ -111,7 +111,7 @@ Object.assign(builders,{
   },
   // Tied to a pole by its feet. The pole is the origin, so that it can be turned.
   pig(s){
-    const done=(x,y,z)=>.8+.16*sin(x*19+z*11)+.1*sin(y*43+z*23),skin=0xa8622f,char=0x5c3018
+    const done=(x,y,z)=>.8+.16*sin(x*19+z*11)+.1*sin(y*43+z*23),skin=0x7f4a28,char=0x43261a
     s.rod([0,0,-1.05],[0,.0,1.12],.024,0x7a5b3b,.022,9).rod([-.17,0,1.05],[.17,0,1.05],.016,0x7a5b3b)
     s.ball(.185,.19,.42,skin,at(0,-.05,.02),done).ball(.19,.195,.22,skin,at(0,-.04,.3),done).ball(.175,.185,.2,skin,at(0,-.05,-.28),done)
     s.ball(.13,.135,.17,skin,at(0,-.045,-.53),done).rod([0,-.07,-.64],[0,-.085,-.78],.066,skin,.052,14).ball(.054,.056,.014,char,at(0,-.086,-.785))

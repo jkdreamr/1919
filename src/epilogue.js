@@ -94,7 +94,7 @@ function cast(ops){
   add('girl','child',1.5,60.2,{seed:47,speed:4.1,still:{x:1.5,d:60.2,face:'player'}})
   add('okbun','woman',-3.95,48.6,{activity:'daughter',seed:52,still:{x:-3.95,d:48.6,face:'player'}})
   if(deed(ops,'printerFreed')) add('printer','man',.6,48.3,{elder:true,seed:93,still:{x:.6,d:48.3,yaw:north,seated:true}})
-  if(deed(ops,'dolSafe')) add('dol','man',street.lamps.x,street.lamps.d,{seed:44,still:{...street.lamps,yaw:-1.2}})
+  if(deed(ops,'dolSafe')) add('dol','man',street.lamps.x,street.lamps.d,{seed:44,yaw:.4,pose:'clap',glad:true,still:{...street.lamps,yaw:.4}})
   add('minmother','woman',-5.4,38.8,{elder:true,seed:205,still:{x:-5.4,d:38.8,yaw:Math.PI/2,seated:true}})
   add('mija','woman',street.shop.x,street.shop.d,{elder:true,seed:191,still:{...street.shop,face:'player'}})
   add('tmother','woman',street.bench.x,street.bench.d,{elder:true,seed:133,still:{...street.bench,yaw:-.7,seated:true}})
@@ -224,6 +224,7 @@ const beats={
     resume(ops){ops.field.print?.(printed(ops),[printed(ops).length-1,0],!ops.facts.corner)},
     update(ops,dt){
       const {p,facts,game}=ops,dol=ops.who('dol')
+      if(dol?.pose==='clap') Object.assign(dol,{pose:null,still:{...street.lamps,face:'player'}})
       if(dol && distance(p,dol)<5.6 && idle(ops)) ops.once('lamps',[D('저 샘골 찬이예요. 등불 세던 애요.','I’m Chan, from Spring Hollow. I’m the boy who counted the lanterns.'),
         J('…오늘은 몇 개냐?','…How many today?'),D('스물둘이요. 이젠 소리 내도 되잖아요.','Twenty-two. And I can say it out loud now.')])
       const range=distance(p,street.board)

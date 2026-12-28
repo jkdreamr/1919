@@ -10,7 +10,7 @@ import {pit,spread} from './feast.js'
 export const street={
   start:point(.4,70),       // the road in
   post:point(0,61),         // where the police used to stand
-  lamps:point(-3.5,55.6),
+  lamps:point(-3.3,52.1),
   noodles:point(3.05,53.7), // the sign goes up over the empty stall
   ropes:[point(3.95,54.1),point(2.15,54.1)], // his left hand, his right hand
   board:point(-2.5,48.2),   // the roster, printed
