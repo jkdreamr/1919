@@ -3168,6 +3168,7 @@ export function silhouette(role,seed,activity){
     const stock=new Batch()
     stock.box(0x603a24,0,-.03,.45,.055,.074,.96)
     stock.box(0x302e29,0,0,.73,.039,.036,1.08)
+    if(style.guard) stock.box(0x8b9092,0,-.02,1.45,.012,.028,.38)
     rifle=stock.mesh(chest,material,'Rifle')
     const tip=root.userData.tip=new THREE.Object3D()
     tip.position.z=1.27
@@ -3556,10 +3557,30 @@ function workTools(style,seed,activity,parent,material,distant=false){
   return {basket:load.mesh(parent,material,'Basket')}
 }
 
+// On his left hip, from two short slings, and a map case on the other.
+function sabre(){
+  const b=new Batch()
+  const top=[.197,.075,.03],end=[.245,-.63,-.3]
+  const at=t=>top.map((v,i)=>v+(end[i]-v)*t)
+  b.line(0x2e2a26,at(0),at(.96),.017,.013,8)
+  b.line(0xb0a67c,at(.94),at(1),.016,.009,8)
+  for(const t of [.05,.33]){
+    b.line(0xb0a67c,at(t),at(t+.03),.02,.02,8)
+    b.line(leather,at(t+.015),[.17,.1,.03-.12*t],.006,.006,5)
+  }
+  const grip=t=>top.map((v,i)=>v-(end[i]-v)*t)
+  b.line(0xb0a67c,grip(0),grip(.02),.031,.031,10)
+  b.line(0x5b4634,grip(.02),grip(.25),.014,.016,8)
+  b.line(0xb0a67c,grip(.25),grip(.28),.019,.014,8)
+  b.box(0x5f4a33,-.196,-.02,-.02,.05,.15,.19)
+  b.box(0x4b3a29,-.224,.01,-.02,.012,.1,.192)
+  return b
+}
+
 // Third-person field rifle. Measure the handholds from the receiver,
 // with +Z toward the buttplate and the bore running along -Z.
 const buttZ=.303
-function rifleShape(material){
+function rifleShape(material,blade){
   const stock=new Batch()
   const along=new THREE.Quaternion().setFromAxisAngle(v(1,0,0),-PI/2)
   const steel=0x353839, edge=0x585958, walnut=0x703e27
@@ -3603,6 +3624,14 @@ function rifleShape(material){
     clip.line(0xa46039,[0,y,-.018],[0,y,-.033],.0045,.0006)
   }
   clip.box(edge,0,.024,.032,.014,.059,.005)
+  if(blade){
+    // Fifteen inches of it, hooked under the muzzle ring.
+    stock.box(0x3c2f27,0,-.034,-.715,.024,.03,.105)
+    stock.box(steel,0,-.022,-.772,.013,.062,.009)
+    stock.line(steel,[0,-.05,-.772],[0,-.062,-.79],.005,.004,6)
+    stock.box(0x9aa0a2,0,-.036,-.95,.0055,.024,.35)
+    stock.line(0xb4b9ba,[0,-.036,-1.12],[0,-.032,-1.18],.011,.001,4)
+  }
   const lacquer=stock.geometry(material,'Lacquer')
   // Subtle grain on warm lacquer and cooler reflected light on dark
   // surfaces. Bake the finish into the existing vertex colors.
@@ -3622,8 +3651,8 @@ function rifleShape(material){
   return {lacquer,bolt:action.geometry(material,'Bolt'),rounds:clip.geometry(material,'Cartridges')}
 }
 
-function fieldRifle(torso,material,cache){
-  const shape=pattern(cache,'rifle',()=>rifleShape(material))
+function fieldRifle(torso,material,cache,blade){
+  const shape=pattern(cache,blade?'rifle, bayonet':'rifle',()=>rifleShape(material,blade))
   const prop=attach(torso,material,'Lacquer',shape.lacquer)
   prop.rotation.order='YXZ'
   const tip=new THREE.Object3D()
@@ -4225,6 +4254,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   }
   const {basket,dishes,hoe}=workTools(style,seed,activity,torso,material)
   const load=basket||dishes
+  if(activity==='leader') sabre().mesh(torso,material,'Sabre')
   if(activity==='read'){
     const ledger=new Batch()
     ledger.box(0x624634,0,0,0,.27,.036,.19)
@@ -5133,7 +5163,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   // This person for a crowd: a mesh of each size, and what to draw many with.
   root.userData.many=rows=>({levels:levels??flatPerson([role,seed,activity].join(),outfit,stiff),materials:figure.many(rows,inOne)})
   root.userData.level=size=>figure?.level(size)
-  const {prop,tip,bolt,rounds}=armed?fieldRifle(torso,material,cache):{}
+  const {prop,tip,bolt,rounds}=armed?fieldRifle(torso,material,cache,guard):{}
   if(far) bolt?.layers.disableAll()
   if(role==='lee'){
     const navy=0x2e323b
@@ -5162,7 +5192,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   root.userData.palm=(side,y,out)=>limbs[side<0?0:1].lower.localToWorld(out.set(0,y,0))
   const target = v(), direction = v(), bend = v()
   const rotation = new THREE.Quaternion()
-  const sightLine=armed?new THREE.Euler(0,0,0,'YXZ'):null
+  const sightLine=armed?new THREE.Euler(0,0,0,'YXZ'):null,lunge=armed?new THREE.Quaternion():null
   const stage={},floor=new THREE.Matrix4(),toChest=new THREE.Matrix4()
   const motion=root.userData.motion=bodyMotion(phase)
   let mount=0
@@ -5208,7 +5238,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     acting,lookYaw=0,lookPitch=0,eyeTarget,listening=false,speaking=false,pace,gait,eating=false,serving=false,flinch=0,copy=false,
     holdingPaper=true,copyDepth=.51,
     carryingFlag=false,knock=0,accept=0,offeredHand,touching=null,farewell,call=0,waiting=false,resting=false,alert=false,alive=true,
-    escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide,between=false,propped=0,act=null,unarmed=false,
+    escort=Number(activity==='escort'),carried=Number(activity==='carried'),supportSide,between=false,propped=0,act=null,unarmed=false,charge=0,thrust=0,
     tone=calm,cold=0
   } = {}) => {
     // His rifle is leaning against something, and he has both hands to himself.
@@ -5562,6 +5592,10 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       torso.rotation.x+=style.incline*free
       torso.rotation.z+=style.cant*free
     }
+    if(charge){
+      torso.rotation.x+=charge*(.2+.2*thrust)
+      torso.rotation.y-=charge*(.42-.5*Math.max(0,thrust))
+    }
     if(armed){
       torso.rotation.x+=brace*(.146-.047*stride-.06*loadingRound)-.067*absorb-.023*kick
       torso.rotation.y-=brace*(.39-.1*stride-.19*loadingRound+.021*bias)+.043*absorb
@@ -5774,6 +5808,13 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         .546+.024*cheekWeld-.158*loadingRound-.025*operating-.075*(1-raise),
         .077+.072*loadingRound-.03*kick)
       prop.position.lerp(target,brace)
+      if(charge){
+        // From the hip, with the point at the other man's chest. It draws
+        // back before it goes in, and that is the moment to be elsewhere.
+        rotation.copy(torso.quaternion).invert().multiply(lunge.setFromEuler(sightLine.set(.1-.05*thrust,PI+.05,-.12)))
+        prop.quaternion.slerp(rotation,charge)
+        prop.position.lerp(target.set(-.19+.07*thrust,.16+.16*Math.max(0,thrust),.02+.4*thrust),charge)
+      }
       prop.position.sub(target.set(0,0,buttZ).applyQuaternion(prop.quaternion))
       const back=Math.max(paired,slung)
       if(back){
@@ -6989,6 +7030,7 @@ export function hands(kind,flag) {
     right.position.set(.069,-.05,.024)
     right.rotation.set(-.13,.071,-.284)
   }else fitHands(left,right,long)
+  root.userData.fists={item,left,right}
   const eject=gift?null:caseFlight(casing,long,item,moving)
 
   root.userData.pose = ({

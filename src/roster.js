@@ -3,7 +3,7 @@
 // never empties the road or refills it.
 const flags=['role','side','x','d','yaw','hp','down','wound','bandaged','seated','duck','escortSide','training','name','key',
   'vital','downed','retreating','fled','unit','leg','held','hurt','pose','story','speed','arrived','safe','clear','shielded',
-  'calm','hurry','bleeding','blood','spent','mending','mortal','who','thinned','roam','yielded','relieved','support','supportWeight','portrait']
+  'calm','hurry','bleeding','blood','spent','mending','mortal','who','thinned','roam','yielded','relieved','support','supportWeight','portrait','grenades']
 const points=['guardPoint','rally','dest','shelter','tip','base']
 const round=value=>typeof value==='number'?Math.round(value*1000)/1000:value
 
@@ -32,13 +32,14 @@ export function restoreActor(game,record,grace=record?.side<0?4.4:2.5){
 }
 
 export const savePlayer=({p,kind,ammo,reserve})=>({x:round(p.x),d:round(p.d),yaw:round(p.yaw),hp:Math.ceil(p.hp),kind,
-  ammo:{...ammo},...reserve&&{reserve:{...reserve}}})
+  ammo:{...ammo},...reserve&&{reserve:{...reserve}},...p.grenades&&{grenades:p.grenades}})
 
 // A retry always leaves room for one mistake.
 export function restorePlayer(game,saved,least=70){
   if(!saved) return
-  const {x,d,yaw,hp,kind,ammo,reserve}=saved
+  const {x,d,yaw,hp,kind,ammo,reserve,grenades=0}=saved
   Object.assign(game.p,{x,d,yaw:yaw??0,hp:Math.max(least,Math.min(100,hp??100))})
+  game.p.grenades=grenades
   if(kind) game.kind=kind
   if(ammo) game.ammo={long:ammo.long??6,short:ammo.short??9}
   if(reserve && game.reserve) game.reserve={...reserve}

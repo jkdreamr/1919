@@ -8,33 +8,17 @@ const guests=[['bokrye',1.9,1.6],['granny',1.5,3.2],['makmother',1.1,4.4],['makd
 const count=['없음','하나','둘','셋','넷','다섯','여섯','일곱','여덟','아홉']
 // Two sheets he has written for Deok-jae's sister, side by side on the tail of the cart.
 const sheets=ops=>[['supper',-.32],['rifle',.32]].map(([id,right])=>[id,ops.cart.beside(right,-.86)])
-// He turns round to wave three times, because he is that sort.
-const waves=[[5.5,9],[12,15.5],[18.5,22.5]]
+// He turns round to wave twice, because he is that sort.
+const waves=[[3.5,7],[10,14]]
 const breakfast=[
   ops=>{
     ops.once('turn',[D('오늘 아침은 네 차례야.','It’s your turn to make breakfast.')])
-    ops.aim(bin,'Rice sack','Make breakfast for everybody at the fire','')
+    ops.aim(bin,'Rice sack','Make breakfast for everybody','')
     if(ops.game.queue.length>1 || !ops.offer('sack',bin,'Look in the rice sack',{reach:2,height:.4})) return false
     ops.game.emit('cloth')
     ops.talk(ops.game.deeds.has('riceKept')?[J('…쌀이 있는데요?','…But there’s rice.'),S('버들골 사람들 걸세. 샘골까지 사흘을 먹어야 해.','That’s for the Willow Hollow people. It has to last them three days, all the way to Spring Hollow.'),J('…그럼 우리 건 한 줌.','…Then ours is a handful.')]:
       [J('…한 줌.','…A handful.')])
     ops.talk([D('입은 스물여덟인데.','And twenty-eight mouths.')])
-    return true
-  },
-  ops=>{
-    // Dong-wook names it by the sound. The number is the cook's to choose.
-    const {facts,game}=ops
-    facts.gourds??=0
-    ops.aim(facts.gourds?pot:bucket,facts.gourds?'Pot':'Water','Make it go round',facts.gourds?'One gourd feeds five · Twenty-eight mouths':'')
-    if(facts.gourds<5 && game.queue.length<2 && ops.offer('gourd',bucket,'Add a gourd of water',{reach:2,front:.2,cost:-ops.gaze(bucket,.2)*6})){
-      facts.gourds++
-      game.emit('slosh',pot)
-      ops.talk([[D('밥.','Rice.')],[D('죽.','Porridge.')],[D('세숫물.','Bathwater.')],[D('…강이네.','…That’s a river.')]][facts.gourds-1]??[],true)
-    }
-    if(!facts.gourds || !ops.offer('lid',pot,'Put the lid on',{reach:2.4,front:.2,cost:-ops.gaze(pot,.9)*6})) return false
-    game.emit('wood',pot)
-    ops.talk(facts.gourds>2?[M('…밥이 헤엄을 치네.','…The rice is having a swim.')]:[M('다섯은 먹겠네. 나머지는 냄새 맡고.','That’ll feed five. The rest can smell it.')])
-    ops.save()
     return true
   },
   ops=>{
@@ -88,7 +72,6 @@ const breakfast=[
     return true
   },
   lines('when',J('…언제?','…When?'),K('형이 안 볼 때요.','When you weren’t looking.')),
-  hush('when',1.4),
   ops=>ops.tell('wind',ops.game.deeds.has('praised')?[K('가다가 꿩 있으면 잡아 올게요. 저 잘 쏘잖아요.','If there’s a pheasant on the road I’ll bring it. I’m a good shot, remember?')]:
     [K('저녁 전에 올게요. 오늘은 제가 몰아요.','We’ll be back before supper. I’m driving today.')]),
   ops=>{
@@ -104,16 +87,16 @@ const breakfast=[
     const boy=ops.who('deokjae'),{facts,game}=ops,t=ops.elapsed('leaving',dt),i=waves.findIndex(([from,to])=>t>from && t<to)
     const {p}=ops,clear=i<0 || ops.field.visible(p,point(p.x+(boy.x-p.x)*.94,p.d+(boy.d-p.d)*.94),p.y-.3,1)
     ops.aim(boy,'Deok-jae','See them off',i<0?'':clear?'He is waving':'He is waving. Step out where he can see you')
-    if(t>10 && ops.once('tune')) game.emit('namil',ops.who('namil'))
+    if(t>7 && ops.once('tune')) game.emit('namil',ops.who('namil'))
     boy.pose=i>=0?'wave':null
     if(boy.pose) boy.yaw=Math.atan2(ops.p.x-boy.x,ops.p.d-boy.d)
     if(i>=0 && !(facts.waved&1<<i) && ops.offer('wave'+i,boy,'Wave back',{reach:70,front:.8})){
       facts.waved|=1<<i
-      if(facts.waved===7) ops.talk([K('팔 떨어지겠어요! 들어가요!','Your arm’ll fall off! Go in!')])
+      if(facts.waved===3) ops.talk([K('팔 떨어지겠어요! 들어가요!','Your arm’ll fall off! Go in!')])
       else ops.chat('back',[K('반만 먹어요! 반은 형 먹고, 반은 동욱이 형!','Only half! Half for you, half for Dong-wook!')])
     }
-    if(t>20 && !facts.waved) ops.chat('back',[K('반만 먹어요! 반은 형 먹고, 반은 동욱이 형!','Only half! Half for you, half for Dong-wook!')])
-    return t>24
+    if(t>13 && !facts.waved) ops.chat('back',[K('반만 먹어요! 반은 형 먹고, 반은 동욱이 형!','Only half! Half for you, half for Dong-wook!')])
+    return t>15.5
   },
   ops=>{
     // Dong-wook hasn't opened his eyes yet. He needn't know there was one.
@@ -137,7 +120,7 @@ const breakfast=[
     ops.game.held=null
     return ops.tell('short',[S('…스물하나, 스물둘. 둘이 비네.','…Twenty-one, twenty-two. Two short.'),J('저녁이면 오겠죠.','They’ll be back by supper.')])
   },
-  hush('short',2.4)
+  hush('short',1.2)
 ]
 export const dawn={
   enter(ops){
@@ -155,7 +138,7 @@ export const dawn={
     for(const key of ['mansu','deokjae']) if(ops.who(key).beside) ops.cart.go(ops.cart.state.path??[[16,100]],1.35)
   },
   update(ops,dt){
-    ops.prop('lid','lid',pot.x,pot.d,{y:1.04,hidden:(ops.facts.at?.dawn??0)<2})
+    ops.prop('lid','lid',pot.x,pot.d,{y:1.04})
     ops.prop('bucket','gourd',bucket.x,bucket.d)
     ops.prop('rice','slack',bin.x,bin.d)
     ops.prop('tub','tub',tub.x,tub.d)

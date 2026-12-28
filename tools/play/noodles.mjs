@@ -7,16 +7,18 @@ import {random} from '../../src/field.js'
 import {form,marks} from '../../src/noodleForm.js'
 import {pitches} from '../../src/marketTown.js'
 import {stations} from '../../src/noodleKitchen.js'
+import {quilts,stacks,walls,ways} from '../../src/noodleRun.js'
 import {Pilot} from './headless.mjs'
 
 // pitch: where the cart goes. kids: feed them. onion: leave it in Tae-sik's bowl.
 // deaf: ignore the coin. form: leave, stroke or ten. clumsy: get things wrong
 // first. listen: let people finish. quick: heave the cart before the joke.
-export const usualDay={pitch:'gate',kids:1,onion:1,deaf:1,form:'stroke',clumsy:0,listen:1,quick:0,bump:0}
+export const usualDay={pitch:'gate',kids:1,onion:1,deaf:1,form:'stroke',clumsy:0,listen:1,quick:0,bump:0,slow:0,dodge:0,sneeze:0,limp:0}
 // What a hand does, given what is on the counter, in the pot and in the prompt.
 export const actNoodles=choices=>`(g,b)=>{
   const will=${JSON.stringify({...usualDay,...choices})},stations=${JSON.stringify(stations)},pitches=${JSON.stringify(pitches)}
   const form=${JSON.stringify(form)},marks=${JSON.stringify(marks)}
+  const course=${JSON.stringify({quilts,stacks,walls,ways})}
   const {plan}=b,{ops,p}=g,a=g.action,event=g.objective?.event,{facts}=ops,k=facts.k
   const away=q=>Math.hypot(p.x-q.x,p.d-q.d)
   Object.assign(plan,{interact:false,fight:false,near:.8,crouch:false,run:false,back:false,face:null,go:ops.seat?null:ops.goal})
@@ -251,6 +253,35 @@ export const actNoodles=choices=>`(g,b)=>{
     plan.go=ops.goal
     plan.near=1.4
     plan.face=ops.goal
+    return false
+  }
+  if(event==='chase'){
+    // Along the way he is shown, over and under and pulling things down. slow:
+    // he stops to look round now and then. dodge: straight past the policeman.
+    // limp: how often he lets himself be taken.
+    const run=ops.run
+    if(facts.below){plan.go=null;plan.face=null;plan.interact=!will.sneeze && a?.id==='hush' && !ops.spent;return false}
+    if(!run || ops.sunk) return plan.go=null,false
+    if(ops.grabbed){
+      const him=ops.who(ops.grabbed.id)
+      Object.assign(plan,{go:null,face:{x:him.x,d:him.d,y:1.3},interact:a?.id==='tear' && !ops.spent && !(will.limp>(facts.lost??0)),back:ops.active})
+      return false
+    }
+    const line=course.ways[will.dodge?'street':'lane']
+    if(b.leg===undefined || run.s<(b.ran??0)-5) b.leg=line.reduce((best,[x,d],i)=>away({x,d})<away({x:line[best][0],d:line[best][1]})?i:best,0)
+    b.ran=run.s
+    while(b.leg<line.length-1 && away({x:line[b.leg][0],d:line[b.leg][1]})<1.7) b.leg++
+    let [x,d]=line[b.leg]
+    const cop=ops.who('cop')
+    if(will.dodge && !facts.passed && p.d>cop.d-.5 && p.d<cop.d+7) x=cop.x>.2?-3.3:3.7,d=Math.min(d,cop.d-2)
+    Object.assign(plan,{go:{x,d},near:.5,face:{x,d,y:1.35},run:!(will.slow && g.clock%6<1.1)})
+    const wall=course.walls.find(w=>Math.abs(p.x-w.x)<1.35 && Math.abs(p.d-w.d)<w.l/2 && Math.sign(w.x-p.x)===Math.sign(x-p.x))
+    if(wall) plan.go={x:wall.x+Math.sign(x-p.x)*2,d:p.d},plan.face={...plan.go,y:1.3}
+    plan.jump=!!wall && !g.vault && Math.floor(g.clock*8)%2===0
+    const under=course.quilts.some(q=>p.x>q.a && p.x<q.b && p.d>q.d-.3 && p.d<q.d+2) || run.timber.set && p.x<run.timber.x+.4 && p.d>25.6 && p.d<27.9
+    plan.crouch=under
+    if(a?.id?.startsWith('pull-')) press()
+    if(a?.id==='under') press()
     return false
   }
   if(event==='hill'){

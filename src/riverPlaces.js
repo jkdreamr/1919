@@ -12,6 +12,8 @@ export const known=10
 // Between these two bends the wind has swept snow over everything.
 export const drift={from:21.4,to:32.4},unknown={from:50,to:68}
 export const hole=point(5.6,45.2)
+// Where the corporal leaves the way, and where somebody could stand to reach him.
+export const wreck=point(3.3,57.2),firm=point(.9,62.4)
 // Dead ends that look every bit as white as the way over.
 const shelves=[[1.8,18,1.6,2.1],[8.2,31.5,2,2.4],[-7.6,30.2,1.7,2.3],[1.4,37.4,1.6,1.9],[-7.2,45.4,1.8,1.7],[5.6,53.4,2.1,2.2],[-1.6,57,1.2,1.5],[-9.8,61.6,2,2.3],[7.6,60.6,1.9,2.6]]
 
