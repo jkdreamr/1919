@@ -81,6 +81,8 @@ export class Mountains extends Chapter {
   get light(){return this.now.light??this.phase.light}
   get rain(){return this.now.rain??this.phase.rain??0}
   get farewellSide(){return this.parting && this.tags.lee && farewellSide(this)}
+  // It stays over him for as long as anybody is with him.
+  get laidSide(){return this.phase.id==='name' && this.log.coat?this.coatSide??1:0}
   get locked(){return !!this.lesson}
   get near(){return this.action!=null}
   // Whoever has the other handle of what he is carrying.

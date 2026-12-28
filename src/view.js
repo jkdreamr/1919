@@ -1622,10 +1622,11 @@ export class View {
         involved(a) && a.hp && state.down!=null && dt?state.down+clamp(lying-state.down,-dt*1.9,dt*1.9):lying
       state.watched=t
       let farewell
-      if(a===game.tags.lee && a.down>.5 && game.farewellSide){
+      const coated=a===game.tags.lee && a.down>.5 && (game.farewellSide||game.laidSide)
+      if(coated){
         farewell=state.farewell??={}
-        farewell.side=game.farewellSide
-        farewell.age=game.coveredAt==null?null:game.clock-game.coveredAt+(this.options.still?99:0)
+        farewell.side=coated
+        farewell.age=game.coveredAt==null?game.laidSide?99:null:game.clock-game.coveredAt+(this.options.still?99:0)
         farewell.ground??=(x,z)=>{
           const s=Math.sin(obj.rotation.y),c=Math.cos(obj.rotation.y)
           return this.field.ground({x:obj.position.x+x*c+z*s,d:-(obj.position.z-x*s+z*c)})-obj.position.y
