@@ -6995,11 +6995,13 @@ function heldProp(kind){
       if(kind==='beater'){
         blow??=time
         const age=time-blow,down=smooth(age,-.01,.07)*(1-smooth(age,.13,.55))
-        owner.rotation.x+=.42-1.72*down
-        owner.position.y+=.07-.12*down
-        owner.position.z-=.11*down
-        owner.position.x-=.05*down
-        owner.rotation.z+=.2*down
+        owner.rotation.x+=.2-.5*down
+        owner.rotation.z+=.16*down
+        owner.position.x+=.03-.09*down
+        owner.position.y+=.02-.13*down
+        owner.position.z-=.17*down
+        // The wrist does the rest.
+        prop.rotation.set(.12-1.02*down,0,.05+.2*down)
       }
       // It hangs from the hand and is always a little behind it.
       if(plan.hang && !still){

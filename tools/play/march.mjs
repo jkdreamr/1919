@@ -160,7 +160,7 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     if(facts.wash===1 && !talking) press('sit')
     const phase=facts.time.beat%1.3/1.3
     if(a?.id==='strike' && pick.beat && phase>.4 && phase<.6) tap(.6)
-    if(facts.wash===2||facts.wash===3) plan.face={x:-9.1,d:72.6,y:1}
+    if(facts.wash===2||facts.wash===3) plan.face={x:-9.1,d:71.7,y:.45}
     return {special:facts.wash!==1 || !!a}
   }
   if(event==='typecase' && facts.shop){

@@ -251,7 +251,7 @@ export const streets={
         if(speaking(ops,'Washerwoman') || !ops.offer('sit',wash,'Pick up a paddle',{reach:2.4,height:.5})) return false
         facts.wash=2
         facts.time.wash=facts.time.beat=0
-        ops.seat={x:wash.seat.x,d:wash.seat.d,eye:.86,eyes:point(wash.x,wash.d)}
+        ops.seat={x:wash.seat.x,d:wash.seat.d,eye:.86,eyes:{...point(wash.x,wash.d),y:.52}}
         game.held={kind:'beater'}
         // The ones who lost him on the road.
         const from=arrive(game,[point(2.4,76),point(3.4,77)],{min:12})
