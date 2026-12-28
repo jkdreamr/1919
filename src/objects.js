@@ -54,6 +54,15 @@ const kinds={
     solid:({state,y=1.7,w=.3,l=.3})=>[state==='broken'?null:{x:0,d:0,w,l,h:y+.25,base:y-.25}],
     struck:()=>'broken'
   },
+  // A market stand of poles and baskets. Pulled over, it lies across the lane:
+  // `dir` is the side it falls to and `reach` how far.
+  stand:{
+    surface:'wood',
+    solid:({state,w,l,dir=1,reach=2.7})=>[
+      state==='whole'?{x:0,d:0,w,l,h:2}:null,
+      state==='down'?{x:dir*(w+reach)/2,d:0,w:reach,l:l*.95,h:.62,vaultable:true}:null
+    ]
+  },
   // Absent until somebody builds it, or fells it, in front of the player.
   barricade:{
     hp:3,surface:'wood',
@@ -85,7 +94,9 @@ export function place(field,spec){
     thing={...spec,blocks:[]}
     field.things.set(spec.id,thing)
     if(kind.parts) thing.parts=Array(kind.parts(thing)).fill(spec.slatHp??2)
-    for(const part of kind.solid({...thing,state:'whole'})){
+    // Whatever it can turn into has its place from the start.
+    const parts=kind.solid({...thing,state:'whole'}),fallen=kind.solid({...thing,state:'down'})
+    for(const part of parts.map((part,i)=>part??fallen[i])){
       const block=field.block(spec.x+part.x,spec.d+part.d,part.w,part.l,part.h,!!part.vaultable,spec.surface??kind.surface)
       block.thing=thing
       if(part.base) block.floor=part.base

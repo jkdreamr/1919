@@ -26,10 +26,10 @@ const bodyLength=1.02
 const named={
   master:{path:[[3.9,7.6],[9.6,7.4]],pace:3.4},
   taesik:{path:[[2.4,43.9],[5.4,43.6],[9.4,43.5]],pace:3.6},
-  friend:{path:[[2.7,32.3]],pace:4.4,wait:'cart'},
-  daughter:{path:[[2,38.7]],pace:3,wait:'escort'},
-  granny:{path:[[1.9,33.3]],pace:1.6,wait:'escort'},
-  makdong:{path:[[-2.4,39.4]],pace:2.6,wait:'escort'}
+  friend:{path:[[.4,23.6]],pace:5,wait:'trample'},
+  daughter:{path:[[3.4,33],[4.3,25.6],[7.6,25.5],[11.9,25.2]],pace:4.6},
+  granny:{path:[[-1.6,29.4]],pace:1.6,wait:'trample'},
+  makdong:{path:[[-2.7,23.2]],pace:2.6,wait:'trample'}
 }
 const roll=(i,n)=>{const v=sin(i*12.9898+n*78.233+4.1)*43758.5453;return v-floor(v)}
 const old=a=>a.role==='woman'?.86:1
@@ -124,7 +124,7 @@ const rifles=point(0,47)
 // lanes doesn't stop there to watch.
 export function clearStreet(ops){
   const {game,facts,clock}=ops
-  if(game.past('escort')) return
+  if(game.past('trample')) return
   for(const [id,plan] of Object.entries(named)){
     const a=ops.who(id)
     if(!a || !a.hp || a.hidden || distance(a,point(...plan.path[0]))>24 || plan.wait && (game.past(plan.wait) || game.at(plan.wait))) continue
@@ -133,7 +133,7 @@ export function clearStreet(ops){
   }
   for(const id of ['elder','reader','young','boy','inlaw','washer1','washer2','potter','weaver','oldman','student','cloth','rice','carter']){
     const a=ops.who(id)
-    if(!a?.hp || a.hidden || a.down || a.under || id===facts.victim) continue
+    if(!a?.hp || a.hidden || a.down || a.under || a.lost || id===facts.victim) continue
     a.duckUntil=clock+.3
     if(!id.startsWith('washer') && !a.path?.length) a.leaving=true
   }
@@ -152,7 +152,7 @@ export function cower(ops,a){
   a.duckUntil=ops.clock+.3
   if(a.path?.length) return
   a.seated=true
-  if(ops.game.past('escort') && !inView(ops.game,a)) a.hidden=true
+  if(ops.game.past('trample') && !inView(ops.game,a)) a.hidden=true
 }
 
 function beatOn(ops,a,f,dt){

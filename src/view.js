@@ -2304,7 +2304,7 @@ export class View {
       this.drawHands('flag',game,t)
     }
     this.player=p
-    this.props?.update(game,dt,t)
+    this.props?.update(game,dt,t,this.camera)
     this.carryLight(game,dt)
     this.sets?.update(game,p,dt)
     this.season?.update(game,p,dt,this.options.still)

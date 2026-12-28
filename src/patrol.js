@@ -4,7 +4,8 @@ import {districtAt} from './districts.js'
 // Street patrols can threaten an unarmed player independently of battle waves.
 export function patrol(game,dt){
   const {p,field,index}=game
-  if(index!==0 && index!==1 && index!==3) return
+  // hunt.js moves its own men and says itself how close they are.
+  if(index!==0 && index!==1 && index!==3 || game.ops?.hunt?.on) return
   const office=districtAt(field,p)
   const restricted=office?.kind==='office' && p.d>office.d-6 && distance(p,office)<13
   game.watched=false

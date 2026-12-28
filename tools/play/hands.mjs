@@ -18,7 +18,7 @@ export const hands=(choices,special)=>`(g,b)=>{
   const who=name=>g.tags[name]
   const tap=(gap=.5)=>{if(g.clock-b.pressed>gap){b.pressed=g.clock;plan.tap='KeyE'}}
   const goal=step.live?ops.goal:{x:step.x,d:step.d}
-  Object.assign(plan,{go:goal,face:goal,fight:false,interact:false,crouch:false,jump:false,back:false,tap:null,near:a&&!a.why?1.2:.9,run:pick.hurry||(g.clock+3)%12<4})
+  Object.assign(plan,{go:goal,face:goal,fight:false,interact:false,crouch:false,jump:false,back:false,ahead:false,strafe:0,tap:null,near:a&&!a.why?1.2:.9,run:pick.hurry||(g.clock+3)%12<4})
   if(pick.hurry && (g.queue.length && !g.lesson || g.complete && g.wait>0) && g.frames++%4===0) plan.tap='KeyF'
   const {special,hold}=(${special})({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})??{}
   if(special) return g.done

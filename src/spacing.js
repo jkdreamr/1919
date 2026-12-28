@@ -123,7 +123,8 @@ export function spaceActors(game){
   for(const a of [...game.people,...game.locals]){
     // The dying man stays where he lies while his friend kneels against him.
     // A body being carried or dragged is part of whoever has hold of him.
-    if(a.hp&&!a.hidden&&!a.carriedBy&&!a.carrying&&!a.draggedBy&&!(a.down&&a===game.tags?.lee&&game.farewellSide)) actors.push(a)
+    // Nor can a rider be pushed out of his saddle.
+    if(a.hp&&!a.hidden&&!a.riding&&!a.carriedBy&&!a.carrying&&!a.draggedBy&&!(a.down&&a===game.tags?.lee&&game.farewellSide)) actors.push(a)
   }
   const dt=Math.max(0,Math.min(.05,game.clock-(game.spacedAt??game.clock)))
   game.spacedAt=game.clock
