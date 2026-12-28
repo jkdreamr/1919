@@ -51,10 +51,10 @@ export const chapters=[
     name:'When the World Was Still Ours',part:'Prologue',date:'March 1919  ·  The day before market day',
     stakes:'You are Han Jun-seo, a farmer’s son. Japan rules Korea and wants to build a road through your family’s field. You and your little sister Eun-ji are pulling out the surveyors’ stakes.',
     context:'Japan annexed Korea in 1910. The colonial government placed restrictions on assembly, speech and the press.',
-    start:[39.75,41.4,1.2,-.24],
-    intro:['Eun-ji|마지막 하나! 빨리!|Last one! Hurry!','Eun-ji|이것만 뽑으면 우리 밭에 길 못 내!|Once it’s out, they can’t build a road through our field!'],
+    start:[43.4,42.6,1.2,-.2],
+    intro:['Eun-ji|오빠! 저 사람 안 볼 때 뽑아!|Jun-seo! Pull them when he isn’t looking!','Eun-ji|다 뽑으면 우리 밭에 길 못 내!|If they’re all gone, they can’t build a road through our field!'],
     steps:[
-      live('Pull up the last stake','stakes'),
+      live('Pull up his stakes','stakes'),
       live('Hide the stakes in the fence','fence'),
       live('See what Min-jae wants','letter'),
       live('Print the declaration','press'),

@@ -895,7 +895,7 @@ function hud(dt){
     // The police in the towns, the army in the burnt village and over the river.
     const they=[0,1,2,10].includes(game.index)?'Police':'Soldiers'
     $('danger').firstChild.textContent=game.pursuit>0?
-      (shooting?'Under fire · Run!':they+' searching'):game.ops?.watched??game.ops?.plan?.watched??they+' watching'
+      (shooting?'Under fire · Run!':game.ops?.chased??they+' searching'):game.ops?.watched??game.ops?.plan?.watched??they+' watching'
     const amount=game.pursuit>0?game.pursuit/4:game.suspicion
     $('danger').lastChild.style.transform='scaleX('+amount+')'
   }

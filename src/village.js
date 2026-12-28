@@ -1,7 +1,11 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {bench,drawers,fencePost} from './places.js'
 import {arrive,inView} from './arrivals.js'
-import {bring,closest,gone,line,look,near,put,send,speaking,stand} from './scenes.js'
+import {lure} from './dark.js'
+import {hinder,hindered,hunt,runAhead} from './chase.js'
+import {tail} from './cues.js'
+import {Hens} from './hens.js'
+import {bring,closest,gone,line,look,near,put,sees,send,speaking} from './scenes.js'
 
 // The day before market day. A family is about to lose its field. Min-jae wants
 // to read the declaration of independence at the market, and Jun-seo prints it
@@ -17,14 +21,17 @@ import {bring,closest,gone,line,look,near,put,send,speaking,stand} from './scene
 //   allSheets                  no bundle was dropped on the way home
 //   eunjiSheet, sheetLeft      one more was printed for Eun-ji, and left by her hand
 const J=line('Jun-seo'),E=line('Eun-ji'),D=line('Dae-hyun'),S=line('Sun-hee'),K=line('Min-jae')
-const T=line('Tae-sik'),O=line('Ok-bun'),P=line('Printer'),F=line('Officer'),V=line('Surveyor')
+const T=line('Tae-sik'),O=line('Ok-bun'),P=line('Printer'),F=line('Officer'),V=line('Surveyor'),R=line('Assistant')
 const Do=line('Dol-i'),H=line('Min-jae’s mother'),Mi=line('Shopkeeper')
 
 // The road somebody has measured across the Hans' far field, one stake at a time.
 export const stakes=[[56.5,47.6],[53.5,46.5],[50.5,45.4],[47.5,44.3],[44.5,43.2],[41.5,42.1]].map(([x,d])=>point(x,d))
-export const transit=point(58.4,48.6)
-// The washing hangs across the lane between two houses.
-export const washing={x:16.6,d:28.1,w:3}
+export const transit=point(62.4,50.1)
+// The washing hangs across the alley between two houses, and somebody has
+// stood his baskets at the end of it.
+export const washing={x:16.6,d:38,w:2.4}
+export const baskets=point(14.1,37.2)
+const yard=point(-17,38)
 // Eun-ji's letters, as big as a threshing mat, on the grass behind the school.
 export const letters=[{letter:'ㅁ',x:21.4,d:32.4},{letter:'ㅅ',x:25.2,d:35.2},{letter:'ㄴ',x:29,d:32.4}]
 export const board=point(3.15,31.3)
@@ -48,7 +55,15 @@ const gap=point(-3.3,17.2),home=point(-1.7,16.9)
 // Where Min-jae waits in front of Mi-ja's shop, and where Eun-ji asks for chalk.
 const minjae=point(.1,35.9),counter=[1.25,35.7]
 const minjaes=point(-22.5,46),doorstep=point(-20.1,46.4)
-const right=Math.PI/2,sheets=18
+const right=Math.PI/2,sheets=24
+// Four lanterns between the print shop and home, and the dogs they listen to.
+const watch=[
+  [[-23,61,0],[-34.5,58.5,2],[-33.5,52.5,1.5],[-23.5,54.5,-1.4]],
+  [[-35,40,1.5],[-22.5,39,-1.6]],
+  [[-24,30.5,-1.4],[-34,27,1.2],[-33,21.5,.6],[-24.5,24.5,-.6]],
+  [[-9,28.6,-1.5],[-1.4,28.4,0],[-1.2,43,3],[-9,38.4,-1.6]]
+]
+const kennels=[[-21.2,57.8],[-20.9,29.6]]
 
 function family(ops,{abed=false,indoors=false}={}){
   // A hat stays by the door.
@@ -64,13 +79,6 @@ function family(ops,{abed=false,indoors=false}={}){
 // Beside him on the mat, close enough to whisper.
 const beside=point(-.05,-.2)
 const sit=(ops,face=table)=>{ops.seat={x:place.x,d:place.d,eye:1.05,face,fixed:true}}
-// Come after somebody. Paths go stale quickly when the other one is running.
-function chase(ops,name,at,pace){
-  const a=ops.who(name)
-  if(ops.clock<(a.next??0) && a.path?.length) return a.pace=pace
-  a.next=ops.clock+.3
-  send(ops,name,[[at.x,at.d]],pace)
-}
 // Whose face is he looking at, and does he look at the fence? How far the
 // middle of the view is from a point, in radians.
 const off=(p,at,height)=>{
@@ -79,56 +87,173 @@ const off=(p,at,height)=>{
 }
 // Along the fence and back, on the road side of it.
 const inspect=[[-2.15,18.9],[-2.2,17.7],[-1.7,19.2],[-2.2,18.2]]
-const lost=facts=>(facts.drops??[]).filter(drop=>!drop.got).length
+
+// While he has his eye to the instrument, while he straightens his back, and
+// while he looks round.
+const spell=[3.4,.8,1.7]
+const glance=(t,cycle)=>{
+  const [work,back,turn]=spell,long=work+1.1*Math.sin(cycle*2.3)
+  return t<long?0:t<long+back?1:t<long+back+turn?2:3
+}
+// Round the back of the houses, because one of them is sitting in the lane.
+const way=[[22.4,38.4],[13.6,38],[.8,38.6],[-12.8,38],[-21.9,38],[-23.7,34.2]]
+const on=[[-21.7,28.4],[-12.8,28.2],[-6.2,24.5],[-4.5,19.4]]
+const alley=point(20.9,28.3)
+// Where the surveyor's man looks when he has lost them on the far side.
+const behind=[[-21.4,28.4],[-21.2,37.6],[-14,38],[-21.2,38.4],[-21.3,47.6]].map(([x,d])=>point(x,d))
+// Whoever has lost them runs on to where the way leads.
+const trail=[...way.slice(0,5).map(([x,d])=>point(x,d)),...behind.slice(2)]
+const onward=a=>trail[Math.min(trail.length-1,trail.indexOf(trail.reduce((m,n)=>distance(a,n)<distance(a,m)?n:m))+1)]
+
+
+// Dogs on a rope behind the houses. They hear feet long before a man does, and
+// they tell the whole street. One who knows the smell of a hand keeps quiet.
+function watchdogs(ops,dt){
+  const {p,game,facts}=ops
+  for(const dog of facts.dogs){
+    const range=distance(p,dog)
+    dog.wait=Math.max(0,dog.wait-dt)
+    if(range<9) dog.heading+=clamp(Math.atan2(Math.sin(bearing(dog,p)-dog.heading),Math.cos(bearing(dog,p)-dog.heading)),-dt*3,dt*3)
+    if(dog.friend) continue
+    const heard=p.speed>.4 && range<(p.crouch>.6?2.2:p.speed>3.6?12:6)
+    dog.up=clamp(dog.up+dt*(heard?1.5:-.3),0,1)
+    if(dog.up>=1 && !dog.wait){
+      Object.assign(dog,{up:.4,wait:6})
+      game.emit('street',dog,'bark')
+      lure(game,'door',dog,{heard:24})
+    }
+    if(p.crouch>.6 && ops.offer('dog'+dog.i,dog,'Let him smell your hand',{time:1,reach:2.6,front:.3,height:.4,hands:'answer'})){
+      dog.friend=1
+      dog.up=0
+    }
+  }
+}
+// A pebble lands where he is looking, and whoever hears it goes to see.
+function pebble(ops){
+  const {p,game,facts,field}=ops
+  if(!facts.pebbles || p.crouch<.6 || !ops.every('curfew').some(a=>distance(a,p)<24)) return
+  const at=r=>point(p.x+r*Math.sin(p.yaw),p.d+r*Math.cos(p.yaw))
+  if(!ops.offer('pebble'+facts.pebbles,{hp:1,...at(.8)},'Throw a pebble  ·  '+facts.pebbles+' left',{height:1,cost:9})) return
+  facts.pebbles--
+  const spot=[15,12.5,10,8,6,4].map(at).find(b=>field.open(b.x,b.d,.3) && field.visible(p,b,p.y,.6))??at(3)
+  game.emit('stone',spot)
+  lure(game,'thrown',spot,{heard:15})
+}
 
 const beats={
-  // Five stakes out, one to go, and the man they belong to has looked round.
+  // Six stakes across the field, and a man with his eye to an instrument. How
+  // many is Jun-seo good for before he looks round? After that everybody runs.
   stakes:{
     enter(ops){
-      Object.assign(ops.facts,{pulled:[0,1,2,3,4],drops:[],flight:0,seen:0,sheet:'up'})
-      put(ops,'sister',42,40.9,.9)
-      put(ops,'surveyor',57.7,48.2,1.05)
-      put(ops,'taesik',59.6,47.4,-1.2)
+      Object.assign(ops.facts,{pulled:[5],have:1,flight:0,seen:0,grabs:0,sheet:'up',glance:0,cycle:0,tipped:null,hide:0,under:0,legs:{},
+        flock:Hens.loose(yard,[[-16,37.9],[-17.4,38.5],[-18.6,37.6],[-15.2,38.4]],6)})
+      put(ops,'sister',36.8,40.4,1.2)
+      put(ops,'surveyor',61.7,49.7,1.05)
+      put(ops,'taesik',64,48.6,-1.2)
+      put(ops,'rodman',alley.x,alley.d,right,{seated:true})
       put(ops,'father',-2.45,16.6,-right)
     },
+    resume(ops){
+      const {facts,game,p}=ops
+      ops.hens=new Hens(ops,facts.flock)
+      if(!facts.flight) return
+      game.held=ops.who('sister').holding='armful'
+      // They are as far behind as they were, not on top of him.
+      for(const [name,far] of [['surveyor',15],['taesik',19],['rodman',18]]){
+        const a=ops.who(name)
+        a.hunt=null
+        if(distance(a,p)>far) continue
+        const spot=ops.field.nearest(p.x+(p.x>-13?far:-1),p.d+(p.x>-13?1:far))
+        put(ops,name,spot.x,spot.d,bearing(spot,p))
+      }
+    },
     update(ops,dt){
-      const {facts,p,game,clock}=ops,{sister,surveyor,taesik}=game.tags,last=stakes[5]
+      const {facts,p,game,clock}=ops,{sister,surveyor,taesik,rodman}=game.tags
+      ops.hens.update(dt,facts.flight?[surveyor,rodman]:[])
       if(!facts.flight){
-        const time=ops.elapsed('pull',dt)
-        look(ops,'sister',time%3<1.4?surveyor:last,dt)
-        ops.aim(last,'Stake',undefined,'')
-        const pulled=ops.offer('pull',last,'Pull',{time:.9,reach:2.1,front:0,height:.5,hands:'fence',kneel:.55})
-        // He looks round whether they are ready or not.
-        if(!pulled && time<9) return false
-        if(pulled) facts.pulled.push(5)
+        const time=ops.elapsed('eye',dt),now=glance(time,facts.cycle)
+        if(now===3) facts.time.eye=0,facts.cycle++
+        facts.glance=now%3
+        surveyor.pose=facts.glance?null:'write'
+        look(ops,'surveyor',facts.glance===2?p:point(70,54),dt)
+        look(ops,'sister',surveyor,dt)
+        const left=stakes.map((at,i)=>({...at,i})).filter(at=>!facts.pulled.includes(at.i))
+        const next=left.at(-1),range=distance(p,surveyor),low=p.crouch>.6
+        // The wind in the barley hides a boy who lies still. Nothing hides one who gets up.
+        const seen=facts.glance===2 && ops.field.exposedPlayer(surveyor,p)
+        const rate=seen?low?p.speed>.4||game.helpTime>0?.75:.1:2.1:low||p.speed<1||range>13?-.5:.7
+        facts.wary=clamp((facts.wary??0)+dt*rate*(seen?clamp(1.7-range/20,.7,1.5):1),0,1)
+        ops.watched='Surveyor'
+        game.suspicion=facts.wary>.04?facts.wary:0
+        ops.aim(next,'Stake',undefined,facts.glance===2?'Keep still':low?'':'Hold C to keep low')
+        for(const at of left) if(ops.offer('pull'+at.i,at,'Pull',{time:.75,reach:2,front:0,height:.4,hands:'fence',kneel:.55})){
+          facts.pulled.push(at.i)
+          facts.have++
+          game.held='armful'
+          game.emit('soil',at)
+          game.emit('wood',at)
+          if(facts.have===2) ops.chat('more',E('하나 더! 아직 안 봐!','One more! He isn’t looking!'))
+        }
+        if(facts.glance===1) ops.chat('down',E('오빠, 숙여!','Get down!'))
+        if(facts.wary<1 && facts.pulled.length<6 && ops.elapsed('field',dt)<46) return false
         facts.flight=1
-        game.held=ops.who('sister').holding='armful'
-        game.emit('soil',last)
-        game.emit('wood',last)
+        facts.wary=0
+        surveyor.pose=null
+        ops.watched=null
+        ops.chased='The surveyor’s men are after you'
+        game.held=sister.holding='armful'
+        surveyor.hunt={x:p.x,d:p.d,seenAt:clock,until:clock+1}
+        taesik.hunt={x:p.x,d:p.d,seenAt:clock,until:clock+1.6}
+        rodman.hunt={x:p.x,d:p.d,seenAt:clock-5,until:clock+1.8}
         ops.talk([V('おい！ その杭を返せ！','Hey! Give those stakes back!'),E('오빠, 뛰어!','Jun-seo, run!')],true)
-        ops.send(sister,[[37.6,36.8],[33,31.8],[26.2,29.4],[20.4,28.1],[14.4,28.1],[4.25,20.8]],5,{guided:true,guide:true})
+        ops.save()
       }
-      if(clock-(ops.outAt??-9)>4.5 && !facts.tangled) chase(ops,'surveyor',p,distance(surveyor,p)>24?5.5:distance(surveyor,p)>9?4.9:4.5)
-      if(!taesik.path?.length || clock>(taesik.next??0)) chase(ops,'taesik',point(surveyor.x+2,surveyor.d+1.2),Math.min(4.6,distance(taesik,surveyor)))
-      // She stays a few steps in front, whoever is the faster today.
-      const lead=distance(p,home)-distance(sister,home)
-      sister.pace=clamp(5.2+(3-lead)*.7,2.6,6.1)
-      for(const [i,x] of [35.5,23,9.4].entries()) if(facts.drops.length===i && sister.x<x){
-        facts.drops.push({x:sister.x+.5,d:sister.d+.3,number:i+1,yaw:i*2.1})
-        game.emit('wood',sister)
-        if(!i) ops.talk([E('앗! 떨어졌다!','Oh no, I dropped one!')])
+      if(clock>surveyor.hunt?.until) surveyor.seated=rodman.seated=false
+      // Three men, and each of them runs the way he is built.
+      const gap=Math.min(...[surveyor,rodman].map(a=>distance(a,p)))
+      const quick=(base,a)=>base+clamp((distance(a,p)-9)*.09,0,1.5)
+      const hunts={
+        surveyor:hunt(ops,surveyor,dt,{pace:quick(4.7,surveyor),guess:()=>onward(surveyor)}),
+        // He was sitting in the lane, so he runs to cut them off instead.
+        rodman:hunt(ops,rodman,dt,{pace:quick(5,rodman),guess:()=>{
+          if(p.x>13) return alley
+          if(p.x>-12) return point(p.x*.5,p.d)
+          facts.round=((facts.round??-1)+1)%behind.length
+          return behind[facts.round]
+        }})
       }
-      // Her pupils are where they always are at this hour.
-      if(sister.x<29.5) ops.once('class',[
-        E('얘들아, 오늘 수업 없다!','No class today, everybody!'),
-        Do('선생님! 빨래 밑으로 가요!','Teacher! Go under the washing!')
-      ])
-      const left=facts.drops.filter(drop=>!drop.got && !drop.taken)
-      for(const drop of left){
-        if(distance(surveyor,drop)<1.1) drop.taken=1
-        if(!ops.offer('grab'+drop.number,drop,'Grab it',{reach:2.5,front:-.15,height:.2})) continue
-        drop.got=1
-        game.emit('wood',drop)
+      tail(ops,taesik,surveyor,dt,{gap:3,pace:4.2})
+      const seen=Object.values(hunts).includes('sees')
+      game.pursuit=seen?clamp(4.4-gap/6,1.5,4):Math.max(.5,(game.pursuit??0)-dt*.6)
+      for(const name of ['surveyor','rodman']){
+        const a=game.tags[name]
+        // What the runner left behind him gets under their feet.
+        const {tipped}=facts
+        if(tipped && !tipped.spent && distance(a,tipped)<1.2) tipped.spent=1,hinder(ops,a,2.4),a.pose='cower',game.emit('fall',a)
+        const hen=!a.henned && ops.hens.left.find(b=>b.fright && distance(a,b)<.9)
+        if(hen) a.henned=1,hinder(ops,a,1.5),game.emit('street',hen,'cluck')
+        // The surveyor is not a man who ducks.
+        if(name==='surveyor' && facts.sheet!=='down' && distance(a,washing)<1.3) facts.sheet='down',hinder(ops,a,2.2),game.emit('cloth',washing)
+        if(!hindered(ops,a) && a.pose==='cower') a.pose=null
+        if(hunts[name]!=='grab' || clock<(ops.freeAt??0)) continue
+        // He gets hold of a stake, not of the boy.
+        ops.freeAt=clock+2.6
+        ops.wrapped=clock+.7
+        hinder(ops,a,2.7)
+        facts.grabs++
+        facts.seen=1
+        facts.have=Math.max(1,facts.have-1)
+        game.emit('grasp',p)
+        game.emit('wood',a)
+        ops.notice('He tore a stake out of your arms')
+        ops.once('caught',[V('顔は覚えたぞ！','I know your face now!'),E('놔! 그냥 뛰어!','Let go of it! Just run!')])
+      }
+      // One hen under a running boy's feet is enough.
+      if(p.speed>3.4 && clock>(ops.trod??0) && ops.hens.left.some(b=>distance(b,p)<.6)) ops.trod=clock+3,ops.wrapped=clock+.35
+      if(!facts.tipped && ops.offer('tip',baskets,'Pull the baskets down',{reach:2.1,front:-.3,height:.8})){
+        facts.tipped={x:baskets.x+.5,d:baskets.d+.9}
+        game.emit('straw',baskets)
+        game.emit('pottery',baskets)
       }
       // Under the washing, or straight through it.
       const before=facts.x??p.x
@@ -137,77 +262,85 @@ const beats={
         if(p.crouch>.4 || p.slide>0) facts.sheet='clear'
         else{
           facts.sheet='down'
-          ops.wrapped=clock+.8
+          ops.wrapped=clock+.9
           game.emit('cloth',p)
           game.emit('cloth',washing)
         }
       }
-      // The surveyor is not a man who ducks.
-      if(facts.sheet!=='down' && !facts.tangled && distance(surveyor,washing)<1.3){
-        facts.tangled=1
-        facts.sheet='down'
-        surveyor.path=null
-        game.emit('cloth',washing)
-      }
-      if(distance(surveyor,p)<1.7 && !facts.seen){
-        facts.seen=1
-        ops.outAt=clock
-        surveyor.path=null
-        game.emit('grasp',p)
-        ops.talk([V('… 顔は覚えたぞ。','…I know your face now.')],true)
-      }
-      if(sister.x<4.4 && Math.abs(sister.d-20.8)<1 && !facts.under) facts.under=.001
+      sister.duck=Number(facts.sheet!=='down' && Math.abs(sister.x-washing.x)<1.3 || facts.hide===1 && !sister.path?.length)
+      if(facts.hide<2){
+        const there=runAhead(ops,sister,way)
+        if(sister.x<30) ops.chat('round',E('저기 또 있어! 뒤로 돌아!','There’s another one! Round the back!'))
+        if(sister.x<3 && sister.x>-9) ops.chat('west',E('이쪽!','This way!'))
+        if(there && !facts.hide) facts.hide=1,ops.once('hide',[E('숙여! 담 뒤로!','Down! Behind the wall!')])
+        // They are both looking for him, and he is lying behind a wall.
+        const hid=facts.hide===1 && !seen && near(ops,sister,6) && p.crouch>.6
+        if(hid && ops.elapsed('hid',dt)>6 && ops.once('where',[V('どこへ行った。','Where did they go?'),R('あっちだ！','That way!')])){
+          for(const [name,x] of [['surveyor',-21.2],['rodman',-22.4]]){
+            const a=game.tags[name]
+            Object.assign(a.hunt,{until:0,away:clock+9})
+            ops.send(a,[[x,39],[x,48],[-12.8,48.2],[-1,48]],4.4,{guided:true})
+          }
+        }
+        const past=p.x<-12 && p.d<32 || p.x>-8 && p.x<2 && p.d<30
+        if(past || hid && ops.said('where') && ops.elapsed('after',dt)>1.6 || facts.hide===1 && seen){
+          facts.hide=2
+          facts.legs={}
+          ops.chat('now',E('지금이야!','Now!'))
+        }
+      }else if(!facts.under && runAhead(ops,sister,on)) facts.under=.001
       if(facts.under>0 && facts.under<1){
         facts.under=Math.min(1,facts.under+dt/.55)
-        Object.assign(sister,{x:4.2-1.7*facts.under,walk:1,path:null,yaw:-right,duck:1})
+        Object.assign(sister,{x:-4.4+1.9*facts.under,walk:1,path:null,yaw:right,duck:1})
         if(facts.under===1) sister.duck=0,send(ops,'sister',[[-1.5,17.8]],4.4)
       }
       const father=ops.who('father')
       if(near(ops,father,18)) look(ops,'father',p,dt)
-      const next=left.find(drop=>near(ops,drop,11) && drop.x<p.x+2.5)
-      ops.aim(next??(p.x>22?point(20.6,28.1):p.x>14.4?point(14,28.1):p.x>3.5?point(3.4,20.4):father),
-        next?'Stake':p.x>14.4?'Lane':p.x>3.5?'Fence':'Father','Run! Get the stakes home',
-        next?'':p.x>27?'Hold Shift to run':p.x>14.4?'Under the washing   ·   Hold C as you run':p.x>3.5?'Over the fence   ·   Space':'')
-      return p.x<3 && distance(p,father)<3.3
+      const hiding=facts.hide===1 && near(ops,sister,9)
+      ops.aim(facts.hide<2?sister:p.x<-5?point(-3.4,20):father,facts.hide<2?'Eun-ji':p.x<-5?'Fence':'Father',
+        hiding?'Hide behind the wall':'Run! Get the stakes home',
+        hiding?p.crouch>.6?'':'Hold C':p.x>30?'Hold Shift to run   ·   Space over the fence':p.x>washing.x?'Hold C to slide under':p.x<-3 && facts.hide===2?'Over the fence   ·   Space':facts.have+(facts.have>1?' stakes':' stake'))
+      return p.x<3 && p.x>-3.2 && distance(p,father)<3.6
     },
     leave(ops){
-      ops.outAt=ops.wrapped=null
+      ops.freeAt=ops.wrapped=ops.chased=null
+      ops.game.pursuit=0
+      for(const name of ['surveyor','rodman','taesik']) Object.assign(ops.who(name),{hunt:null,loud:false,pose:null})
+      ops.who('sister').duck=0
     },
-    skip(ops){Object.assign(ops.facts,{pulled:[0,1,2,3,4,5],drops:[],sheet:'down'})}
+    skip(ops){Object.assign(ops.facts,{pulled:[0,1,2,3,4,5],have:6,sheet:'down'})}
   },
   // Where do you hide a fence post? Father ties the last of them in while the
   // surveyor comes round the corner.
   fence:{
     enter(ops){
-      const {facts}=ops,few=lost(facts)
-      Object.assign(facts,{pulled:[0,1,2,3,4,5],knot:0,hid:0,sheet:'down'})
+      const {facts}=ops
+      Object.assign(facts,{knot:0,hid:0,sheet:'down'})
       ops.talk([
-        D('몇 개냐.','How many?'),
-        few?E('흘렸어. 그래도 거의 다야.','I dropped some. But that’s most of them.'):E('여섯 개! 다!','Six! That’s all of them!'),
+        facts.have>5?E('여섯 개! 다!','Six! That’s all of them!'):E('다는 못 뽑았어. 그래도 이만큼!','We couldn’t get them all. But look!'),
         D('울타리에 섞어 세워라. 못 찾게.','Stand them in with our fence posts. He won’t find them there.')
       ],true)
     },
     resume(ops){
-      const {facts,game}=ops,{surveyor}=game.tags
+      const {facts,game}=ops,{surveyor,rodman,taesik}=game.tags
       put(ops,'father',-2.45,16.6,-right)
-      if(distance(ops.who('sister'),home)>4) put(ops,'sister',-1.4,17.9,-right)
+      if(distance(ops.who('sister'),home)>5) put(ops,'sister',-1.4,17.9,-right)
       game.held=ops.who('sister').holding=facts.hid?null:'armful'
       facts.time.hunt=0
       delete facts.said.birds
       Object.assign(facts,{coming:0,kick:0,sweat:0,told:0,leg:-1})
-      if(surveyor.d<26.5 && surveyor.x<12) put(ops,'surveyor',14,28.1,-right),put(ops,'taesik',15.2,28.4,-right)
+      // They come up the lane, from wherever they lost him.
+      for(const [i,a] of [surveyor,rodman,taesik].entries()) if(distance(a,home)<18 || distance(a,home)>46)
+        put(ops,a.key,[-1.4,.4,1.6][i],44+i,Math.PI)
     },
     update(ops,dt){
-      const {facts,game,p}=ops,{surveyor,taesik,father}=game.tags
+      const {facts,game,p}=ops,{surveyor,taesik,rodman,father}=game.tags
       const time=ops.elapsed('hunt',dt),busy=facts.knot<3
-      // He has lost sight of them. He takes the long way round, out of breath.
-      if(!facts.coming){
-        const way=distance(surveyor,point(2.4,28.4))+9
-        if(time>Math.max(2.5,14-way/2.3)){
-          facts.coming=1
-          send(ops,'surveyor',[...surveyor.x>12?[[12.6,28.1]]:[],[2.4,28.4],[-.35,19.9]],2.3)
-          send(ops,'taesik',[...taesik.x>12?[[12.6,28.1]]:[],[2.9,27.6],[.9,19]],2.3)
-        }
+      if(!facts.coming && time>Math.max(1.2,13-distance(surveyor,home)/2.5)){
+        facts.coming=1
+        send(ops,'surveyor',[[-.8,30],[-.35,19.9]],2.5)
+        send(ops,'taesik',[[1.4,30],[.9,19]],2.5)
+        send(ops,'rodman',[[.6,31],[.4,21.6]],2.5)
       }
       const here=facts.coming && !surveyor.path?.length
       // Stand them in the gap, turn the numbers to the wall, tie them in.
@@ -237,18 +370,16 @@ const beats={
         ops.aim(null,'','Keep a straight face',facts.coming?'Here he comes':'')
       }
       if(!here) return false
-      for(const name of ['surveyor','taesik']) if(!facts.kick) look(ops,name,father,dt)
+      for(const name of ['surveyor','taesik','rodman']) if(!facts.kick) look(ops,name,father,dt)
       for(const name of ['father','sister']) look(ops,name,surveyor,dt)
+      // He asks while he walks along the fence, and he watches what the boy looks at.
       if(ops.once('birds')) ops.talk([
-        J('태식이네. 저쪽 통역한다더니.','That’s Tae-sik with him. So he does interpret for them now.'),
-        V('杭はどこだ。昨日、六本打った。','Where are my stakes? I put in six yesterday.'),
-        T('말뚝 여섯 개가 어디 갔냐고 하십니다.','He wants to know where his six stakes went.'),
+        V('私の杭をどこへやった。','Where are my stakes?'),
+        T('말뚝을 어디다 뒀냐고 하십니다.','He wants to know where his stakes are.'),
         D('글쎄다. 까치가 집 지을 때라.','Hard to say. Magpies, maybe. They’re building nests.'),
         T('… カササギだそうです。','…Magpies, he says.')
       ],true)
       if(!facts.kick){
-        // Whoever lies with his mouth shut lies with his eyes. The surveyor
-        // walks along the fence and watches what the boy is looking at.
         if(!busy && !facts.told){
           const fence=Math.min(...stakeRow.map(at=>off(p,at,.75))),face=off(p,surveyor,1.55)
           const down=fence<face && fence<.3
@@ -267,7 +398,7 @@ const beats={
             game.emit('grasp',surveyor)
           }
         }
-        if(!facts.told && speaking(ops,'Surveyor','Tae-sik','Eun-ji','Dae-hyun')) return false
+        if(!facts.told && speaking(ops,'Surveyor','Tae-sik','Dae-hyun')) return false
         facts.kick=1
         send(ops,'surveyor',[[-2.35,18.5]],1.6)
         return false
@@ -283,12 +414,11 @@ const beats={
       game.deeds.add(named?'named':'magpies')
       ops.talk([
         ...named?[
-          busy || facts.told?V('これは何だ。','And what is this?'):V('名前を書け。','Take down his name.'),
+          V('名前を書け。','Take down his name.'),
           T('… 이름을 적으랍니다.','…He says to write down your name.'),
           D('네가 내 이름을 몰라 묻냐.','You know my name, Tae-sik.')
         ]:[V('… 明日、また打つ。','…I’ll put them in again tomorrow.')],
-        T('아저씨. 이 밭은 벌써 길로 정해졌어요.','It’s already decided, sir. This field will be a road.'),
-        D('… 너희 밭처럼 말이냐.','…Like your family’s field.')
+        T('아저씨. 이 밭은 벌써 길로 정해졌어요.','It’s already decided, sir. This field will be a road.')
       ],true)
       facts.kick=2
       ops.aim(taesik,'Tae-sik','Hear what they want','')
@@ -299,154 +429,163 @@ const beats={
       ops.watched=null
       ops.game.held=ops.who('sister').holding=null
       send(ops,'surveyor',[[1.3,28],[1.2,64],[2,97],[17,98]],2.1)
-      send(ops,'taesik',[[.5,27],[.45,58.2]],2)
-      send(ops,'friend',[[-1.1,40.2],[minjae.x,minjae.d]],2.2)
+      send(ops,'rodman',[[2,28],[2,64],[3,97],[18,98]],2.1)
+      send(ops,'taesik',[[.5,27],[.45,58.2]],2.4)
     },
     skip(ops){Object.assign(ops.facts,{knot:3,hid:2})}
   },
-  // Father has no answer. Min-jae has a sheet of paper, and there is a
-  // policeman coming down the road.
+  // Father has no answer. Min-jae has a sheet of paper and can't stand still,
+  // so they read it walking. There is a policeman coming down the same street.
   letter:{
-    enter(ops){ops.facts.letter=0},
+    enter(ops){
+      Object.assign(ops.facts,{letter:0,legs:{}})
+      send(ops,'friend',[[-1,27],[-1,23.2]],3.4)
+    },
     resume(ops){
       const {facts}=ops
       if(!ops.who('sister').path?.length) bring(ops,'sister',1.3)
-      if(!ops.who('friend').path?.length) stand(ops,'friend',minjae.x,minjae.d,Math.PI)
-      ops.game.held=facts.letter===1?{kind:'handbill',seed:3}:null
-      facts.eyes=0
-      if(facts.letter>0) put(ops,'sister',...counter,-2.4)
-      if(facts.letter===2||facts.letter===3){
-        facts.letter=1
-        facts.time.pat=0
-        facts.given=0
-        put(ops,'post',1,53,Math.PI)
-        put(ops,'taesik',.1,54,Math.PI)
+      if(ops.clock<.6) bring(ops,'friend')
+      ops.game.held=facts.letter>0 && facts.letter<4?{kind:'handbill',seed:3}:null
+      Object.assign(facts,{eyes:0,eyed:0})
+      if(facts.letter>1 && facts.letter<4){
+        Object.assign(facts,{letter:2,given:0,legs:{}})
         for(const id of ['patrol','shh','search']) delete facts.said[id]
       }
     },
     update(ops,dt){
-      const {facts,game,p}=ops,{shop,sister,friend,post,taesik}=game.tags
+      const {facts,game,p}=ops,{sister,friend,post,taesik}=game.tags
       look(ops,'shop',facts.letter===3?post:p,dt)
-      look(ops,'sister',facts.letter===2||facts.letter===3?post:p,dt)
       if(!facts.letter){
-        if(!game.queue.length && ops.elapsed('pause',dt)>3) ops.once('call',[K('준서야! 이리 와 봐! 빨리!','Jun-seo! Come here! Quick!')])
-        look(ops,'friend',p,dt)
-        const counted=ops.said('chalk')
-        if(!counted && game.company.grip?.person!==sister) ops.beside('sister',1.3,1.5)
+        look(ops,'sister',p,dt)
         ops.aim(friend,'Min-jae',undefined,'')
-        if(near(ops,shop,5) && ops.once('chalk',[
-          E('저 분필 주세요! 학생이 셋이에요!','Some chalk, please! I’ve got three pupils!'),
-          Mi('돈은 됐다. 내 이름 쓰는 거나 또 봐 줘.','Keep your money. Just help me with writing my name again.')
-        ])){
-          game.company.release()
-          send(ops,'sister',[counter],3)
-        }
-        if(!near(ops,friend,2.6) || speaking(ops,'Eun-ji','Shopkeeper')) return false
+        if(!near(ops,friend,4)) return false
         facts.letter=1
-        game.held={kind:'handbill',seed:3}
-        game.emit('paper',friend)
         ops.talk([
-          K('준서야. 이거 봐.','Jun-seo. Look at this.'),
-          K('서울에선 벌써 읽었대. 독립 선언서. 몇천 명이 모여서.','They’ve already read it out in Seoul. The declaration of independence. Thousands came.'),
+          K('다 봤어! 말뚝 들고 뛰는 거!','I saw you! Running off with his stakes!'),
+          K('걸으면서 읽어. 서울에선 벌써 읽었대. 몇천 명이 모여서.','Read this while we walk. They’ve read it out in Seoul already. Thousands came.'),
           K('내일이 장날이잖아. 여기서도 읽자.','Tomorrow’s market day. Let’s read it here.'),
           J('그러다 잡혀가.','They’d arrest us.'),
-          K('나 어젯밤에 세 번 토했어. 그래도 갈 거야.','I threw up three times last night. I’m still going.'),
-          K('가만있어도 밭은 뺏기잖아. 그럼 소리라도 질러야지.','They’ll take your field even if we keep quiet. We may as well shout.')
+          K('나 어젯밤에 세 번 토했어. 그래도 갈 거야.','I threw up three times last night. I’m still going.')
         ],true)
         ops.save()
       }
-      // Whoever is still reading when they get here is reading it to them.
       if(facts.letter===1){
-        look(ops,'friend',p,dt)
-        ops.aim(friend,'Min-jae','Hear what Min-jae wants to do','')
-        if(game.queue.length<3 && ops.once('patrol')){
-          send(ops,'post',[[.95,44],[.1,37.7]],1.75)
-          send(ops,'taesik',[[.1,45],[-.9,38.3]],1.75)
-        }
-        if(!ops.said('patrol') || distance(post,p)>8.5) return false
+        if(!game.held && ops.elapsed('hand',dt)>1.6) game.held={kind:'handbill',seed:3},game.emit('paper',friend)
+        ops.beside('sister',1.3,-.7)
+        ops.lead('friend',[[-.9,30],[-.8,36.4]],{pace:2,gap:5})
+        ops.aim(friend,'Min-jae','Walk with Min-jae','')
+        if(p.d<30.5 || game.queue.length>1) return false
         facts.letter=2
-        facts.time.pat=0
-        ops.once('shh',[Mi('쉿, 순사다.','Shh! A policeman.')])
       }
       if(facts.letter===2){
-        const time=ops.elapsed('pat',dt),there=!post.path?.length
-        // Min-jae is searched first. The guard looks up every few seconds.
-        if(there && ops.once('search')){
+        // He searches whoever is in the street. Behind the cloth nobody is.
+        if(ops.once('patrol')){
+          put(ops,'post',.9,57,Math.PI)
+          put(ops,'taesik',0,58.2,Math.PI)
+          send(ops,'post',[[.7,44],[.4,37],[.6,22],[1,8],[.9,-20]],1.75)
+          send(ops,'taesik',[[-.2,45],[-.5,38],[-.4,23],[0,8],[0,-21]],1.75)
+          ops.talk([Mi('쉿, 순사다.','Shh! A policeman.'),K('이쪽으로!','Over here!')],true)
+          facts.legs={}
+          send(ops,'friend',[[-1.4,38.7],[-6.1,39.4],[-6.2,41.4]],4.2)
+          send(ops,'sister',[[-1.2,38.4],[-5.8,38.9],[-6.1,40.3]],4.2)
+        }
+        for(const a of [friend,sister]) a.duck=Number(!a.path?.length)
+        const low=p.crouch>.6,seen=sees(ops,post,p,17,.25) && !!ops.field.exposedPlayer(post,p)
+        facts.eyed=clamp((facts.eyed??0)+dt*(seen?low && p.x<-4?.35:distance(post,p)<9?1.4:.55:-.4),0,1)
+        game.suspicion=facts.eyed>.05?facts.eyed:0
+        const safe=p.x<-4.9 && p.d>38
+        ops.aim(safe?null:point(-6,40.6),'Behind the cloth','Hide before he sees you',safe?low?'':'Hold C':'')
+        if(facts.eyed>=1){
+          facts.letter=3
           facts.time.pat=0
+          facts.given=0
+          for(const a of [friend,sister]) a.duck=0
+          send(ops,'post',[[clamp(p.x+1.2,-4.6,2),p.d-1.3]],2.6)
+          send(ops,'taesik',[[clamp(p.x+1.9,-4.2,2.6),p.d-.2]],2.6)
+          if(distance(friend,p)>3) send(ops,'friend',[[p.x-1.1,p.d+.5]],3.4)
+          if(distance(sister,p)>2.4) send(ops,'sister',[[p.x-.9,p.d-.6]],3.8)
           ops.talk([F('止まれ。上着の前を開けろ。','Stop there. Open your jackets.')],true)
+          return false
         }
-        facts.eyes=there?Number(time%3.5>2.3):Number(distance(post,p)<4.5)
-        if(there) look(ops,'post',facts.eyes?p:friend,dt)
-        look(ops,'taesik',there?friend:p,dt)
-        look(ops,'friend',post,dt)
-        ops.aim(facts.given?null:sister,facts.given?'':'Eun-ji',facts.given?'Keep still':'Hide the handbill before he searches you',
-          facts.given?'':facts.eyes?'He’s looking':'In Eun-ji’s chalk pouch   ·   Or keep it in your jacket')
-        const looking=facts.eyes && game.helpTime>.15 && !facts.given
-        if(!facts.given && !looking && ops.offer('pouch',sister,'Slip it into Eun-ji’s pouch',{time:.8,reach:2.1,height:.8,front:.3,hands:'papers'})){
-          facts.given=1
-          game.held=null
-          game.emit('paper',sister)
-          ops.talk([J('아무 말도 하지 마.','Don’t say a word.')],true)
-        }
-        if(!there || !(looking || time>10.5 || facts.given && !game.queue.length && time>4)) return false
-        facts.letter=3
+        if(post.d>33 || facts.eyed>.3 && post.d>27) return false
+        for(const a of [friend,sister]) a.duck=0
+        facts.letter=4
         game.held=null
-        send(ops,'post',[[clamp(p.x-1.1,-1,1.2),clamp(p.d+.9,33,39)]],1.6)
-        game.deeds.add(facts.given?'eunjiCarried':'laundry')
-        ops.talk([
-          ...facts.given?[
-            F('この子の袋は。','What’s in the girl’s pouch?'),
-            T('… チョークです。先生ごっこを。','…Chalk, sir. She plays teacher.')
-          ]:[
-            F('その膨らみは何だ。','What’s that bulge?'),
-            T('… 洗濯物です。','…Laundry, sir.')
-          ],
-          T('나 다 봤어, 준서야.','I saw it, Jun-seo.'),
-          T('내일은 장에 나오지 마. 둘 다.','Stay away from the market tomorrow. Both of you.')
-        ],true)
       }
       if(facts.letter===3){
+        const time=ops.elapsed('pat',dt),there=!post.path?.length
+        // Min-jae is searched first. The policeman looks up every few seconds.
+        if(there && ops.once('search')) facts.time.pat=0
+        facts.eyes=there?Number(time%3.5>2.3):Number(distance(post,p)<4.5)
+        if(there) look(ops,'post',facts.eyes||facts.given>1?p:friend,dt)
+        look(ops,'taesik',there?friend:p,dt)
+        for(const name of ['friend','sister']) look(ops,name,post,dt)
+        if(!(facts.given>1)){
+          ops.aim(facts.given?null:sister,facts.given?'':'Eun-ji',facts.given?'Keep still':'Hide the handbill before he searches you',
+            facts.given?'':facts.eyes?'He’s looking':'In Eun-ji’s chalk pouch   ·   Or keep it in your jacket')
+          const looking=facts.eyes && game.helpTime>.15 && !facts.given
+          if(!facts.given && !looking && ops.offer('pouch',sister,'Slip it into Eun-ji’s pouch',{time:.8,reach:2.4,height:.8,front:.3,hands:'papers'})){
+            facts.given=1
+            game.held=null
+            game.emit('paper',sister)
+          }
+          if(!there || !(looking || time>9 || facts.given && time>3)) return false
+          game.deeds.add(facts.given?'eunjiCarried':'laundry')
+          ops.talk([
+            ...facts.given?[
+              F('この子の袋は。','What’s in the girl’s pouch?'),
+              T('… チョークです。先生ごっこを。','…Chalk, sir. She plays teacher.')
+            ]:[
+              F('その膨らみは何だ。','What’s that bulge?'),
+              T('… 洗濯物です。','…Laundry, sir.')
+            ],
+            T('나 다 봤어, 준서야.','I saw it, Jun-seo.'),
+            T('내일은 장에 나오지 마. 둘 다.','Stay away from the market tomorrow. Both of you.')
+          ],true)
+          facts.given=2
+          game.held=null
+        }
         ops.aim(null,'','Keep still','')
-        look(ops,'post',facts.given?sister:p,dt)
-        for(const name of ['taesik','friend']) look(ops,name,name==='friend'?post:p,dt)
         if(speaking(ops,'Officer','Tae-sik')) return false
         facts.letter=4
         send(ops,'post',[[.6,31],[1,8],[.9,-20]],1.7)
         send(ops,'taesik',[[-.5,30],[0,8],[0,-21]],1.7)
-        ops.save()
       }
       // She has read every word of it, and now she wants to go.
       ops.aim(friend,'Min-jae','Hear what Min-jae wants to do','')
-      look(ops,'friend',p,dt)
-      if(distance(post,p)<5 && ops.elapsed('gone',dt)<4) return false
+      for(const name of ['friend','sister']) look(ops,name,p,dt)
+      if(distance(post,p)<6 && ops.elapsed('gone',dt)<3) return false
       ops.once('asked',[
         E('오빠, 나 그거 다 읽었어. 나도 장에 갈래.','I read the whole thing, Jun-seo. I want to come, too.'),
         J('안 돼. 넌 집에 있어.','No. You’re staying home.'),
-        K('오늘 밤에 찍을 거야. 인쇄소로 와. 집에는 말하지 말고.','We’re printing it tonight. Come to the print shop, and don’t tell your family.'),
-        J('… 갈게.','…I’ll be there.')
+        K('오늘 밤에 찍을 거야. 인쇄소로 와. 집에는 말하지 말고.','We’re printing it tonight. Come to the print shop, and don’t tell your family.')
       ])
       return !game.queue.length
     },
+    leave(ops){for(const name of ['friend','sister']) ops.who(name).duck=0},
     skip(ops){ops.facts.letter=4}
   },
-  // One letter is missing, and then there are fourteen sheets to pull.
+  // One letter is missing, and then there are twenty-four sheets to pull. The
+  // press thumps, the walls are thin, and somebody walks past outside.
   press:{
     place:'The print shop, that night',
     from:[-20.4,77.7,-right,-.05],hour:'night',
-    enter(ops){Object.assign(ops.facts,{print:0,run:0,blots:0,sheets:0,lamp:1,hid:[]})},
+    enter(ops){Object.assign(ops.facts,{print:0,run:0,blots:0,clean:0,sheets:0,lamp:1,hid:[],passes:0,noise:0,early:0})},
     resume(ops){
       const {facts}=ops
       put(ops,'friend',...facts.print?[-23.1,80.1,2.6]:[-20.9,79,-right])
       put(ops,'printer',-25.2,77.7,1.2)
       put(ops,'okbun',-23.7,76.1,1.3)
-      for(const name of ['post','guard','taesik','shop']) ops.who(name).hidden=true
+      for(const name of ['post','guard','taesik','shop','rodman','surveyor']) ops.who(name).hidden=true
       put(ops,'minmother',doorstep.x,doorstep.d,-right,{lantern:true})
       family(ops,{indoors:true})
       ops.beat0=null
+      facts.noise=0
+      facts.outside=0
     },
     update(ops,dt){
-      const {facts,game,p,clock}=ops,n=facts.print
-      for(const name of ['okbun','printer']) look(ops,name,n?bench:p,dt)
+      const {facts,game,p,clock}=ops,{guard}=game.tags
+      for(const name of ['okbun','printer']) look(ops,name,facts.print?bench:p,dt)
       if(ops.once('welcome')){
         ops.talk([
           K('준서야, 여긴 임 씨 아저씨. 이쪽은 딸 옥분이.','Jun-seo, this is Mr Im, the printer. And Ok-bun, his daughter.'),
@@ -456,86 +595,106 @@ const beats={
         send(ops,'friend',[[-21.7,79.9],[-23.1,80.1]],1.7)
       }
       if(!ops.who('friend').path?.length) look(ops,'friend',bench,dt)
-      const work=(id,label,time,more)=>ops.offer(id,bench,label,{time,reach:1.9,height:1.2,front:.3,hands:'fence',...more})
-      const next=()=>{facts.print++;ops.save()}
-      if(n===0){
+      if(!facts.print){
         ops.aim(point(-25.3,78.4),'Drawers of type','Find the letter “seon”','A man standing, over a man sitting down')
         for(const {letter,sound,...at} of drawers){
           if(!ops.offer('type'+letter,at,'Take  '+letter,{reach:1.75,front:.8,height:1.3})) continue
           game.emit('wood',at)
-          if(letter==='선') next()
-          else ops.talk([P('그건 ‘'+letter+'’일세.','That’s a “'+sound+'.”')],true)
+          if(letter==='선'){
+            facts.print=1
+            ops.talk([O('종이는 내가 놓을게요. 놓을 때마다 당겨요.','I’ll lay the paper. Every time I do, you pull.')],true)
+            ops.save()
+          }else ops.talk([P('그건 ‘'+letter+'’일세.','That’s a “'+sound+'.”')],true)
         }
         return false
       }
-      if(n<3){
-        ops.aim(bench,'Press','Print the declaration',n>1?'Hold E and step back with S':'')
-        if(n===1 && work('paper','Lay the paper',.6,{hands:'papers'})){
-          game.emit('paper',bench)
-          next()
+      if(facts.print===1){
+        // Somebody with a lantern goes by, once near the start and once when
+        // it is going well. The first time Ok-bun says so.
+        if(!facts.outside && facts.passes<2 && facts.run>=[5,15][facts.passes]){
+          facts.outside=1
+          const [a]=arrive(game,[point(-3,73.2)],{min:15})
+          put(ops,'guard',a.x,a.d,-right,{post:null,lantern:true,hidden:false})
+          send(ops,'guard',[[-9,73.2],[-19,73],[-27,72.9],[-39.6,70.6]],2.1)
         }
-        if(n===2 && work('pull','Pull it toward you',.45,{pull:true,reach:3.3})){
-          game.emit('wood',bench)
-          game.emit('paper',bench)
-          facts.sheets=1
-          ops.talk([
-            O('종이는 내가 놓을게요. 놓을 때마다 당겨요.','I’ll lay the paper. Every time I do, you pull.')
-          ],true)
-          next()
+        const range=facts.outside?distance(guard,point(-23,75.5)):99,close=range<11.5
+        if(close && ops.once('steps')) ops.talk([O('발소리. 멈춰요.','Footsteps. Stop.')],true),facts.hold=1
+        if(facts.outside && !close && guard.x<-28){
+          facts.outside=0
+          facts.passes++
+          facts.hold=0
+          guard.hidden=true
+          ops.chat('go',O('갔어요. 다시.','He’s gone. Go on.'))
         }
-        return false
-      }
-      if(n===3){
-        // Ok-bun lays, he pulls, and she gets faster.
-        ops.aim(bench,'Press','Keep up with Ok-bun',facts.run+' of '+sheets+'   ·   Press E as the paper goes down')
+        // Every pull is a thump that goes through the wall.
+        facts.noise=Math.max(0,facts.noise-dt*(close?.06:.4))
+        ops.watched='He can hear the press'
+        game.suspicion=close?Math.max(.06,facts.noise):0
+        ops.aim(bench,'Press','Keep up with Ok-bun',close?'Keep still until he has gone':facts.run+' of '+sheets+(facts.clean>2?'   ·   '+facts.clean+' clean in a row':'   ·   Press E as the paper goes down'))
         if(!near(ops,bench,2.4)) return ops.beat0=null,false
-        const beat=ops.beat0??=clock+(facts.run?1:2.6),age=clock-beat,window=Math.max(.52,.86-.026*facts.run)+.12*Math.min(5,facts.blots)
+        // Ok-bun lays, he pulls, and the better it goes the faster she gets.
+        const fast=Math.min(facts.clean,12),window=Math.max(.42,.84-.034*fast)
+        const beat=ops.beat0??=clock+(facts.run?.8:2.2),age=clock-beat
         if(age>0 && ops.rung!==beat){
           ops.rung=beat
           game.emit('paper',bench)
         }
         if(age>0 && age<window && ops.offer('run'+facts.run+'-'+facts.blots,bench,'Pull',{reach:2.4,front:.1,height:1.2})){
           facts.run++
+          facts.clean++
           facts.sheets=1+facts.run
           game.emit('wood',bench)
-          ops.beat0=clock+Math.max(.3,.62-.025*facts.run)
-          if(facts.run===3) ops.talk([K('조선의 독립국임과, 조선인의 자주민임을 선언하노라.','We declare Korea independent, and her people free.'),O('소리 내지 말아요. 벽 얇아요.','Not out loud. The walls are thin.')])
-          if(facts.run===10) ops.talk([
+          ops.beat0=clock+Math.max(.26,.62-.036*fast)
+          if(close) facts.noise+=.4
+          if(facts.run===2) ops.talk([K('조선의 독립국임과, 조선인의 자주민임을 선언하노라.','We declare Korea independent, and her people free.'),O('소리 내지 말아요. 벽 얇아요.','Not out loud. The walls are thin.')])
+          if(facts.run===11) ops.talk([
             O('준서 씨는 왜 해요, 이거?','So why are you doing this?'),
             J('우리 밭에 길을 낸대요. 가만있기 싫어서요.','They’re putting a road through our field. I’m done keeping quiet.')
           ])
         }else if(age>=window){
+          // With a policeman under the window she lets him off.
+          if(close) return ops.beat0=clock+.55,false
           facts.blots++
+          facts.clean=0
           game.emit('paper',bench)
           ops.beat0=clock+.7
           if(facts.blots===1) ops.talk([P('번졌네. 닦고 다시.','It’s blotted. Wipe it and start again.')],true)
         }
+        if(facts.noise>=1){
+          facts.early=1
+          facts.sheets=60
+          return true
+        }
         if(facts.run<sheets) return false
         if(facts.blots<2) game.deeds.add('cleanPrint')
-        next()
+        facts.print=2
+        ops.save()
       }
       // The type is still wet. One more, or leave it.
-      ops.aim(stack,'Drying line','Hang up the last ones','The type still has ink on it')
-      if(!game.deeds.has('eunjiSheet') && work('extra','Print one for Eun-ji',.45,{pull:true,reach:3.4,front:.5})){
+      game.suspicion=0
+      ops.aim(bench,'Press','The type still has ink on it','Hold E and step back with S')
+      if(ops.offer('extra',bench,'Print one for Eun-ji',{time:.45,pull:true,reach:3.4,height:1.2,front:.3,hands:'fence'})){
         game.deeds.add('eunjiSheet')
         game.emit('wood',bench)
         game.emit('paper',bench)
-        ops.talk([
-          O('그건 누구 거예요?','Who’s that one for?'),
-          J('내 동생 거요. 내일은 못 데려가니까요.','My sister. I can’t take her with me tomorrow.')
-        ],true)
+        ops.talk([J('이건 내 동생 거요. 내일은 못 데려가니까요.','This one’s for my sister. I can’t take her with me tomorrow.')],true)
+        return true
       }
-      if(!ops.offer('hang',stack,'Hang them up',{time:.7,reach:2,height:.8,hands:'papers'})) return false
-      game.emit('paper',stack)
-      return true
+      return ops.elapsed('wet',dt)>7
     },
-    leave(ops){ops.beat0=null},
-    skip(ops){Object.assign(ops.facts,{print:4,hour:'night'})}
+    leave(ops){
+      ops.beat0=ops.watched=null
+      const {guard}=ops.game.tags
+      if(ops.facts.early) return
+      guard.hidden=true
+      guard.path=null
+    },
+    skip(ops){Object.assign(ops.facts,{print:2,hour:'night'})}
   },
   // Nobody has knocked yet. There is a lantern on the road.
   hush:{
     hour:'night',
-    enter(ops){Object.assign(ops.facts,{sheets:60,lamp:1,hid:[],walking:0,gone:0,heard:0})},
+    enter(ops){Object.assign(ops.facts,{sheets:60,lamp:1,hid:[],walking:0,gone:0,heard:0,outside:0})},
     resume(ops){
       const {facts}=ops
       if(facts.gone) return
@@ -547,13 +706,14 @@ const beats={
     update(ops,dt){
       const {facts,game,p}=ops,{guard}=game.tags
       const shop=point(-22,77.5)
-      if(!facts.walking && ops.elapsed('hush',dt)>1.2 && !speaking(ops,'Ok-bun')){
+      if(!facts.walking && (facts.early || ops.elapsed('hush',dt)>1.2 && !speaking(ops,'Ok-bun'))){
         facts.walking=1
         const [a,b]=arrive(game,[point(1.1,66),point(-.3,65)],{min:18})
-        put(ops,'guard',a.x,a.d,-right,{post:null,lantern:true,hidden:false})
+        // Whoever heard the press is at the wall already.
+        if(!facts.early || guard.hidden) put(ops,'guard',a.x,a.d,-right,{post:null,lantern:true,hidden:false})
         put(ops,'taesik',b.x,b.d,-right,{hidden:false})
-        send(ops,'guard',[[-3,73.4],[-13,73.6],[-18.2,77.3]],2.4)
-        send(ops,'taesik',[[-4,72.5],[-14,72.6],[-18,75.8]],2.4)
+        send(ops,'guard',guard.x<-13?[[-19.8,73.2],[-18.2,77.3]]:[[-3,73.4],[-13,73.6],[-18.2,77.3]],facts.early?1.15:2.4)
+        send(ops,'taesik',[[-4,72.5],[-14,72.6],[-18,75.8]],facts.early?3.6:2.4)
         ops.talk([O('누가 와. 불. 종이. 판. 빨리!','Somebody’s coming. Lamp. Paper. Press. Quick!')],true)
       }
       const walking=facts.walking,distant=walking?distance(guard,shop):40
@@ -601,11 +761,9 @@ const beats={
             send(ops,'guard',[[-17,84],[-6,84.4],[0,97]],1.9)
             send(ops,'taesik',[[-16,83],[-7,83.4],[1,96]],1.9)
             ops.talk(things.length?[
-              O('… 이름을 적었어. 아버지 이름을.','…He wrote it down. Your name.'),
-              P('내일까지는 안 오겠지. 자네들은 어서 가게.','They won’t come before tomorrow. Go home, you two.')
+              O('… 이름을 적었어. 아버지 이름을.','…He wrote it down. Your name.')
             ]:[
-              O('… 방금 통역하던 놈, 우리 봤어요.','…The one who was interpreting. He saw us.'),
-              J('태식이예요. 오늘만 두 번 봐줬어요.','That was Tae-sik. That’s twice today he’s let us go.')
+              O('… 방금 통역하던 놈, 우리 봤어요.','…The one who was interpreting. He saw us.')
             ])
           }
         }
@@ -613,32 +771,23 @@ const beats={
       }
       for(const name of ['printer','okbun','friend']) ops.who(name).seated=distant<9
       if(distant<9 || game.queue.length) return false
-      ops.once('share',[O('이거 가져가요. 내일 장에서 나눠 줄 거예요.','Take these home. We’ll hand them out at the market tomorrow.')])
       const hidden=facts.hid.includes('paper'),at=hidden?jar:stack
       ops.aim(at,hidden?'Jar':'Dry sheets','Take the sheets home to fold','')
       if(!ops.offer('sheets',at,'Take the sheets',{reach:2,height:.6})) return false
       facts.sheets=20
       game.emit('paper',at)
-      ops.talk([
-        K('해 뜨기 전에. 장터 입구에서.','Before sunrise. Where the market starts.')
-      ],true)
       return true
     }
   },
   // Round the back of the village with twenty sheets each, where nobody has a
-  // lantern who isn't looking for somebody.
+  // lantern who isn't looking for somebody, and every other house has a dog.
   home:{
     hour:'night',
     enter(ops){
       const {facts}=ops
-      Object.assign(facts,{dropped:0,alarm:0,minjaeHome:0})
-      const men=ops.section('curfew',[[-24,58.5,-1.6],[-33,38,1.4],[-26,27,-1.4]],{calm:true,lantern:true,pace:1.45})
-      const rounds=[
-        [[-23,59,0],[-34.5,56.5,2],[-33.5,50.5,1.5],[-23.5,52.5,-1.4]],
-        [[-35,38,1.5],[-22.5,37,-1.6]],
-        [[-24,29.5,-1.4],[-34,27,1.2],[-33,21.5,.6],[-24.5,22.5,-.6]]
-      ]
-      for(const [i,a] of men.entries()) a.round=rounds[i].map(([x,d,yaw])=>({x,d,yaw,wait:2.4}))
+      Object.assign(facts,{dropped:0,alarm:0,minjaeHome:0,pebbles:4,dogs:kennels.map(([x,d],i)=>({x,d,i,heading:-right,up:0,wait:0,friend:0}))})
+      const men=ops.section('curfew',watch.map(round=>[...round[0]]),{calm:true,lantern:true,pace:1.45})
+      for(const [i,a] of men.entries()) a.round=watch[i].map(([x,d,yaw])=>({x,d,yaw,wait:2.4}))
       ops.talk([
         J('등불만 피하면 돼. 따라와.','Just stay out of their lanterns. Follow me.')
       ])
@@ -646,6 +795,7 @@ const beats={
     resume(ops){
       const {facts}=ops
       facts.alarm=0
+      ops.dogs=facts.dogs
       put(ops,'father',-2.62,16,-right)
       family(ops,{indoors:true})
       for(const name of ['taesik','guard']) if(!inView(ops.game,ops.who(name))) ops.who(name).hidden=true
@@ -659,11 +809,15 @@ const beats={
     },
     alarm(ops,a){
       const {facts,game,p,clock}=ops
-      // He finds paper on the ground, and that is what he stops for.
+      // He finds paper on the ground, and that is what he stops for. The
+      // others come to where he shouted.
       facts.alarm=0
       facts.dropped++
-      Object.assign(a,{calm:true,notice:0,wary:false,path:null,curious:{x:p.x,d:p.d,until:clock+8}})
-      for(const b of ops.every('curfew')) b.dazed=clock+(a===b?9:4.5)
+      Object.assign(a,{calm:true,notice:0,wary:true,path:null,curious:{x:p.x,d:p.d,until:clock+8}})
+      for(const b of ops.every('curfew')){
+        b.dazed=clock+(a===b?6:2.5)
+        if(a!==b && distance(a,b)<30) Object.assign(b,{calm:true,wary:true,notice:0,wakeAt:null,path:null,curious:{x:p.x,d:p.d,until:clock+11}})
+      }
       game.emit('whistle',a)
       ops.notice('You dropped a bundle')
       ops.talk([F('誰だ！ 止まれ！','Who’s there? Stop!'),
@@ -677,8 +831,11 @@ const beats={
       for(const a of ops.every('curfew')) if(a.dazed>ops.clock || facts.minjaeHome===1) Object.assign(a,{notice:0,wakeAt:null})
       ops.follow(dt)
       gone(ops,'taesik','guard')
+      watchdogs(ops,dt)
+      pebble(ops)
+      const hint=p.crouch>.6?'':'Stay out of the lanterns   ·   Hold C to keep low'
       if(!facts.minjaeHome){
-        ops.aim(minjaes,'Min-jae’s house','Get the handbills home in the dark',p.crouch>.6?'':'Stay out of the lanterns   ·   Hold C to keep low')
+        ops.aim(minjaes,'Min-jae’s house','Get the handbills home in the dark',hint)
         look(ops,'minmother',p,dt)
         if(distance(p,minjaes)>3.4) return false
         // He is a poor liar, and she has known him all his life.
@@ -699,12 +856,12 @@ const beats={
         if(facts.corner){
           // The corner of a handbill hangs out behind him. She only turns her
           // back while she is digging in the basket.
-          const time=ops.elapsed('basket',dt),turned=time>6 && time%6>1.6
+          const time=ops.elapsed('basket',dt),turned=time>3 && time%5>1.7
           look(ops,'minmother',turned?point(minmother.x+3,minmother.d+.4):friend,dt)
           if(!friend.path?.length) look(ops,'friend',minmother,dt)
           ops.aim(friend,'Min-jae','Hide the paper sticking out of Min-jae’s jacket',turned?'':'She’s looking')
           const tuck=turned && ops.offer('tuck',friend,'Tuck it in',{time:.7,reach:2.1,front:.3,hands:'papers'})
-          if(!tuck && time<20 && !(!turned && game.helpTime>.3)) return false
+          if(!tuck && time<15 && !(!turned && game.helpTime>.3)) return false
           facts.corner=0
           game.deeds.add(tuck?'tucked':'motherKnows')
           game.emit('paper',friend)
@@ -714,23 +871,23 @@ const beats={
               [H('옷이 이게 뭐니. 다 나왔네.','Look at the state of you. It’s all hanging out.'),K('… 고마워요.','…Thanks.')],
             H('내일 장에 가면 소금 한 되만 사 와.','If you go to market tomorrow, bring me back a measure of salt.'),
             K('… 네. 장에 갈게요.','…Yes. I’ll go to market.')
-          ],true)
+          ],!tuck)
         }
-        ops.aim(null,'','Say good night','')
-        look(ops,'minmother',p,dt)
-        if(!friend.path?.length) look(ops,'friend',p,dt)
-        if(speaking(ops,'Min-jae','Min-jae’s mother') && distance(p,minjaes)<9) return false
         facts.minjaeHome=2
-        send(ops,'minmother',[[-20.6,48.2],[-17.2,48.4],[-13.4,48.8]],1.7)
-        send(ops,'friend',[[-20.6,47.7],[-17.2,48.4],[-13.4,48.4]],1.8)
         ops.save()
       }
-      gone(ops,'friend','minmother')
-      ops.aim(point(-5.4,17.6),'Home','Get the handbills home in the dark',p.crouch>.6?'':'Stay out of the lanterns   ·   Hold C to keep low')
+      if(facts.minjaeHome===2 && !speaking(ops,'Min-jae','Min-jae’s mother')){
+        facts.minjaeHome=3
+        send(ops,'minmother',[[-20.6,48.2],[-17.2,48.4],[-13.4,48.8]],1.7)
+        send(ops,'friend',[[-20.6,47.7],[-17.2,48.4],[-13.4,48.4]],1.8)
+      }
+      if(facts.minjaeHome>2) gone(ops,'friend','minmother')
+      ops.aim(point(-5.4,17.6),'Home','Get the handbills home in the dark',hint)
       return p.x>-7 && p.d<21 && p.d>12
     },
     leave(ops){
       ops.stealth=false
+      ops.dogs=null
       if(!ops.facts.dropped) ops.game.deeds.add('allSheets')
       // Their rounds end at the last house.
       for(const [i,a] of ops.every('curfew').entries()) ops.send(a,[[-24-i*2,46],[-26-i*2,96]],1.5,{side:0,calm:false,guided:true,curious:null,notice:0})
@@ -752,24 +909,21 @@ const beats={
       ops.aim(told?toolbox:father,told?'Toolbox':'Father',told?'Put the handbills in the toolbox':undefined,'')
       if(!facts.mend){
         if(near(ops,father,5.5)) ops.once('late',[
-          D('늦었다.','You’re late.'),
           J('민재네 농기구 고치느라요.','We were fixing Min-jae’s tools.'),
           D('연장통 여기 있는데.','The toolbox is right here.'),
           D('… 저고리에 든 거, 거기 넣어라.','…Whatever’s in your jacket, put it in there.')
         ])
-        if(!ops.said('late') || speaking(ops,'Jun-seo')) return false
+        if(!ops.said('late')) return false
         if(!ops.offer('box',toolbox,'Put the handbills in the toolbox',{time:.8,height:.4,reach:2,hands:'papers'})) return false
         facts.mend=1
         game.emit('wood',toolbox)
         ops.talk([
-          D('뭔지는 안 묻겠다.','I won’t ask what it is.'),
           D('은지는 끌어들이지 마라.','Just keep Eun-ji out of it.'),
-          J('… 네, 아버지.','…Yes, Father.'),
           D('들어가자. 밥 식는다.','Come inside. Your supper’s getting cold.')
         ],true)
         ops.save()
       }
-      return !speaking(ops,'Jun-seo')
+      return true
     }
   },
   // Four people, three bowls, and nobody says so. His own is the only one he
@@ -799,18 +953,18 @@ const beats={
         facts.sat=1
         sit(ops)
         game.held='rice'
-        ops.talk([
+        ops.once('ink',[
           S('웬 먹이야? 손에.','Where’s that ink from? On your hands.'),
           J('은지 글씨 봐 주다가요.','I was helping Eun-ji with her letters.'),
           E('나 먹 안 쓰는데. 분필 쓰는데.','I don’t use ink. I use chalk.'),
           J('… 어머니는 안 드세요?','…Aren’t you eating, Mother?'),
           S('난 벌써 먹었지.','I’ve already eaten.')
-        ],true)
+        ])
         ops.save()
       }
       if(!facts.ate){
         ops.aim(null,'','Give your rice away, or eat it','Three bowls for four people')
-        if(game.queue.length>1) return false
+        if(!ops.said('ink')) return false
         const own={hp:1,...point(p.x+.7*Math.sin(p.yaw),p.d+.7*Math.cos(p.yaw))}
         const who=ops.offer('riceMother',mother,'Give it to Mother',{reach:3.4,height:.6,front:.955})?'mother':
           ops.offer('riceSister',sister,'Give it to Eun-ji',{reach:3.4,height:.6,front:.955})?'sister':
@@ -838,7 +992,7 @@ const beats={
       // For a moment there are only spoons.
       if(!ops.said('dishes')){
         ops.aim(null,'',' ','')
-        if(game.queue.length || ops.elapsed('spoons',dt)<5) return false
+        if(game.queue.length || ops.elapsed('spoons',dt)<2.6) return false
         ops.once('dishes',[
           E('설거지는 오빠.','Jun-seo’s doing the dishes.'),
           J('나라 찾으면 한댔지.','I said I’d do them when Korea’s free.'),
@@ -947,13 +1101,13 @@ const beats={
 }
 
 export const village={
-  version:3,beats,
+  version:4,beats,
   // Where somebody stands who comes back from an older save.
-  poses:{stakes:[39.75,41.4,1.2,-.24],fence:[-1.5,19.6,-2.5,-.1],letter:[-.6,21,0,-.04],hush:[-22.8,77.6,-right,-.1],
+  poses:{stakes:[43.4,42.6,1.2,-.2],fence:[-1.5,19.6,-2.5,-.1],letter:[-.6,21,0,-.04],hush:[-22.8,77.6,-right,-.1],
     home:[-21.6,73.4,Math.PI,-.04],mend:[-5.6,21,2.4,-.1],supper:[0,6,Math.PI,-.1]},
   voices:{
     'Dol-i':'dol','Sun-deok':'sundeok','Mak-dong':'makdong',
-    Surveyor:'surveyor','Tae-sik':'taesik',
+    Surveyor:'surveyor',Assistant:'rodman','Tae-sik':'taesik',
     'Min-jae’s mother':'minmother',Printer:'printer','Ok-bun':'okbun',
     Officer:ops=>ops.who(ops.game.past('letter')?'guard':'post')
   },
@@ -961,11 +1115,16 @@ export const village={
     fence:()=>[E('밭이 없어지면 우린 뭐 먹고 살아요?','What will we live on if they take the field?')],
     supper:()=>[D('불 끄자.','Lamp out.')]
   },
+  // Dry field walls, low enough to get over and high enough to lie behind.
+  things(ops){
+    for(const [i,[x,d,w,l]] of [[-22.7,34.4,.55,4.6],[-28,65.4,5,.55],[-29.6,46.4,.55,5],[-28.6,34.6,4.6,.55]].entries()) ops.put('dyke'+i,'wall',x,d,{w,l,h:1.02})
+  },
   cast(ops){
     const add=(name,role,x,d,yaw,props)=>ops.cast(name,role,x,d,{yaw,guided:true,watch:false,fixed:true,...props})
-    add('surveyor','official',57.7,48.2,1.05)
-    add('taesik','official',59.6,47.4,-1.2,{seed:121,activity:'read'})
-    add('washer','woman',14.9,29.2,1.2,{seed:172})
+    add('surveyor','official',61.7,49.7,1.05)
+    add('taesik','official',64,48.6,-1.2,{seed:121,activity:'read'})
+    add('rodman','official',alley.x,alley.d,right,{seed:18})
+    add('washer','woman',21.6,36.6,2.6,{seed:172})
     add('master','man',25.2,20,-right,{seed:77})
     add('pupil0','child',22.32,18.3,right,{seated:true})
     add('pupil1','child',22.32,21.7,right,{seated:true})
@@ -989,7 +1148,7 @@ export const village={
   },
   always(ops,dt){
     const {game}=ops,{washer}=game.tags
-    if(game.past('fence')) gone(ops,'surveyor')
+    if(game.past('fence')) gone(ops,'surveyor','rodman')
     if(!game.past('letter')){
       if(game.at('stakes')||game.at('fence')) for(const name of ['dol','sundeok','makdong']) if(near(ops,ops.who(name),16)) look(ops,name,ops.p,dt)
       if(near(ops,washer,9)) look(ops,'washer',ops.p,dt)
