@@ -483,7 +483,9 @@ const doors={
 function dol(ops,dt){
   const {facts,game}=ops,a=ops.who('dol'),door=hollow.dolDoor
   if(facts.dolOut) return
-  ops.aim(front(facts.dolAsks?hollow.pane:door),'Next door',facts.dolAsks?'Talk to him through the paper':'Knock next door','')
+  // Close to the paper the mark is on the paper, never behind him.
+  const paper=distance(ops.p,hollow.pane)<1.6?hollow.pane:front(hollow.pane)
+  ops.aim(facts.dolAsks?paper:front(door),'Next door',facts.dolAsks?'Talk to him through the paper':'Knock next door','')
   if(!facts.dolAsks){
     const n=knock(ops,door,'dol',3)
     if(n===1) ops.talk([B('누구세요.','Who is it?'),J('준서라고 해. 나와야 돼.','My name’s Jun-seo. You have to come out.'),
@@ -496,8 +498,7 @@ function dol(ops,dt){
     return
   }
   if(!facts.handSeen){
-    // Close to the paper the mark is on the paper, never behind him.
-    ops.aim(distance(ops.p,hollow.pane)<1.6?hollow.pane:front(hollow.pane),'The hole in the paper','Hold your hand still and let him count','Tigers have fur')
+    ops.aim(paper,'The hole in the paper','Hold your hand still and let him count','Tigers have fur')
     const hole={x:6.21,d:hollow.pane.d+.08,y:1.22},done=ops.offer('hand',hole,'Put your hand through and keep it there',{time:5,reach:2,height:1.1,hands:'through'})
     // He goes up to the paper and looks at what he is doing.
     if(!done && ops.holding==='hand') ops.seat??={x:hole.x-.6,d:hole.d,eye:1.44,eyes:hole,pane:true}

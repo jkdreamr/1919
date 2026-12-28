@@ -70,6 +70,11 @@ export const lines={
   last:'Seong-ho|먼저 가. 난 끝에 간다.|Go on ahead. I go last.',
   through:'Seong-ho|다 넘어왔다. 이제 집에 가자.|That’s everyone across. Let’s go home.',
   short:'Seong-ho|…한 사람이 안 보인다. 가자. 이름은 내가 적으마.|…We’re one short. Move. I’ll write the name down.',
+  alone:'Seong-ho|…넷 다 못 왔다. 가자. 이름은 내가 적으마.|…None of the four made it. Move. I’ll write the names down.',
+  column0:'Seong-ho|병구야!|Byeong-gu!',
+  column1:'Seong-ho|명길아!|Myeong-gil!',
+  column2:'Seong-ho|달평아!|Dal-pyeong!',
+  column3:'Seong-ho|대식아!|Dae-sik!',
   missing:'Seong-ho|…안 보이는 사람이 있다. 가자. 이름은 내가 적으마.|…Some of us are missing. Move. I’ll write the names down.',
 
   few:'Dong-wook|몇 놈뿐이야! 명령이 안 닿은 거야!|Only a few of them! The orders never reached them!',
@@ -92,4 +97,4 @@ export const lines={
 }
 
 // A breath after these, before anybody says the next thing.
-export const breath={pull:.6,manGone:1.2,boyGone:1.2,bothGone:1.2,first:.7,eunji:1.6,wake:.9,name:.8,good:1,short:1,missing:1,ox:1.3,oxToo:1.3}
+export const breath={pull:.6,manGone:1.2,boyGone:1.2,bothGone:1.2,first:.7,eunji:1.6,wake:.9,name:.8,good:1,short:1,missing:1,alone:1,ox:1.3,oxToo:1.3}

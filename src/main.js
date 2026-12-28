@@ -393,7 +393,12 @@ function felt(name,a){
   if(name==='gun' && !game.manning) return
   if(thumps[name]) pad.shake(...thumps[name])
 }
-function event(name,a,b){
+// A sound or a spark that fails must not stop the soldier who caused it halfway
+// through his step.
+function event(...what){
+  try{happened(...what)}catch(error){reportError(error)}
+}
+function happened(name,a,b){
   if(name==='save'){
     checkpoint=a
     store('save',a)
@@ -1434,9 +1439,11 @@ canvas.addEventListener('webglcontextrestored',()=>{
 })
 let previous=performance.now()
 function frame(now){
+  // Ask for the next one first. Whatever goes wrong in this one, the game goes on.
+  requestAnimationFrame(frame)
   let dt=Math.min(.25,(now-previous)/1000)
   previous=now
-  if(graphicsLost) return requestAnimationFrame(frame)
+  if(graphicsLost) return
   if(mode==='loading'){
     if(!firstDraw){
       // Allow a paint and a short window for the sky. A late or missing
@@ -1451,12 +1458,12 @@ function frame(now){
         firstDraw=true
       }
       elapsed+=dt
-      return requestAnimationFrame(frame)
+      return
     }
-    if(openingPending()) return requestAnimationFrame(frame)
+    if(openingPending()) return
     const told=!game.front || game.campaign
     elapsed+=dt
-    if(told && (elapsed<cardFor || !darker(dt*(cardFor?2:4)))) return requestAnimationFrame(frame)
+    if(told && (elapsed<cardFor || !darker(dt*(cardFor?2:4)))) return
     screen('play')
     if(told) lighten()
     dt=0
@@ -1464,10 +1471,9 @@ function frame(now){
   time+=dt
   elapsed+=dt
   if(mode!=='play') pad.read(dt,{playing:false})
-  if(mode==='play') tick(dt)
+  if(mode==='play') try{tick(dt)}catch(error){reportError(error)}
   else if(mode==='memorial'&&!menu.querySelector('img')&&elapsed>10) memorial(1)
   if(mode==='play' && !(import.meta.env.DEV && window.__1919.skip())) view.render(game,time,dt)
-  requestAnimationFrame(frame)
 }
 // Playtests read the running game here and act through the same key and
 // mouse listeners as a player. Vite strips this from the production build.

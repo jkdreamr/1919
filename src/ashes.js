@@ -123,11 +123,11 @@ const shop={
       if(!quiet(ops)) return false
       ops.aim(counter.bowl,'Soup','Eat what Mi-ja gives you','')
       if(ops.elapsed('hungry'+cueOf(ops,'shop'),dt)>14) return
-      if(!ops.offer('spoon',counter.bowl,'Eat a spoonful',{height:1.05,front:.2,time:.8,hands:'meal'})) return false
+      if(!ops.offer('spoon',counter.bowl,'Eat a spoonful',{height:1.05,front:.2,time:1.1,hands:'eat'})) return false
       ops.spent=true
       game.emit('ceramic',counter.bowl)
     }
-    ops.hands=facts.soup===1?'meal':null
+    ops.hands=facts.soup===1?'eat':null
     return play(ops,'shop',dt,[
       [Mi('준서야… 살아 있었구나.','Jun-seo… You’re alive.'),
         J('집에 먼저 가 볼게요.','I have to go home first.'),
@@ -146,17 +146,15 @@ const shop={
       facts.hat?[]:[J('아버지는요?','Where’s my father?'),
         Mi('끌려가셨어. 걸어서 가시더라. 당신 발로.','They took him away. He was walking, on his own two feet.')],
       [J('어머니는요. 은지는요.','And Mother? And Eun-ji?')],
-      1.8,
+      1.4,
       [Mi('…국 식는다.','…Your soup’s getting cold.')],
       spoon,
       ()=>{
         facts.soup=2
         game.emit('ceramic',counter.bowl)
       },
-      [Mi('민재 어머니가 날마다 소금을 찾아. 민재가 사 온댔다고.','Min-jae’s mother asks for salt every day. She says Min-jae is bringing it.'),
-        Mi('민재는 같이 안 왔니?','Didn’t Min-jae come with you?'),
-        J('…네.','…No.')],
-      1,
+      [Mi('민재 어머니가 날마다 소금을 찾아. 민재가 사 온댔다고.','Min-jae’s mother asks for salt every day. She says Min-jae is bringing it.')],
+      .6,
       ()=>{
         if(!quiet(ops) && !ops.active) return false
         // What Min-jae went to market for. It takes three syllables.
@@ -179,10 +177,9 @@ const shop={
       },
       facts.bill?[J('두 되요. 민재가 사는 거예요.','Two measures. Min-jae is buying them.'),
         Mi('…그래. 민재가 샀다고 할게.','…All right. I’ll tell her Min-jae bought them.')]:[],
-      .6,
+      .3,
       ()=>{ops.aim(null,'','Hear Mi-ja out','')},
-      [Mi('지금도 저녁마다 와. 넌 여기 있으면 안 돼.','They still come every evening. You can’t stay here.'),
-        Mi('북쪽에 강을 건네주는 사람이 있어.','There’s a man up north who takes people over the river.'),
+      [Mi('북쪽에 강을 건네주는 사람이 있어.','There’s a man up north who takes people over the river.'),
         Mi('휘파람으로 찾아. 짧게 두 번, 길게 한 번. 해 봐.','Find him by his whistle. Two short, one long. Try it.')],
       // The signal that gets him over the river. She makes him prove he has it.
       ()=>{
@@ -200,7 +197,7 @@ const shop={
         }
         return ops.elapsed('tune',dt)>18
       },
-      facts.pips===2?.8:.1,
+      facts.pips===2?.5:.1,
       [Mi('그 사람 만나거든 이것 좀 전해 줘.','If you find him, take him these.')],
       ()=>{
         if(!quiet(ops)) return false
@@ -219,12 +216,11 @@ const shop={
       .4,
       ()=>{ops.aim(mi,'Mi-ja','Ask about your mother and Eun-ji','')},
       [J('아주머니. 어머니랑 은지는요.','Mi-ja. Where are my mother and Eun-ji?')],
-      2.4,
+      2,
       [Mi('…둘 다 집에 있었어. 못 나왔어.','…They were both in the house. They never got out.')],
       ()=>{ops.aim(null,'','Hear Mi-ja out','')},
-      3.2,
-      [Mi('학교 애들은 아직 몰라. 뒤뜰에서 은지를 기다려.','Eun-ji’s class doesn’t know. They’re waiting for her behind the school.'),
-        Mi('난 차마 말을 못 했어. …네가 좀 해 줘.','I couldn’t tell them. …Will you do it?')]
+      2.8,
+      [Mi('학교 애들은 아직 몰라. 뒤뜰에서 은지를 기다려.','Eun-ji’s class doesn’t know. They’re waiting for her behind the school.')]
     ])
   }
 }
