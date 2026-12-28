@@ -273,10 +273,10 @@ export class OrdnanceArt{
   arc(game){
     const {scene}=this.view
     if(!this.dots){
-      const beads=this.dots=new T.InstancedMesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0xfff0d2,transparent:true,opacity:.42,depthWrite:false,toneMapped:false}),20)
+      const beads=this.dots=new T.InstancedMesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0xfff0d2,transparent:true,opacity:.8,depthWrite:false,toneMapped:false}),20)
       beads.frustumCulled=false
       beads.pose=new T.Matrix4()
-      this.ring=new T.Mesh(new T.RingGeometry(.34,.4,36).rotateX(-PI/2),new T.MeshBasicMaterial({color:0xfff0d2,transparent:true,opacity:.5,depthWrite:false,toneMapped:false,side:T.DoubleSide}))
+      this.ring=new T.Mesh(new T.RingGeometry(.4,.5,36).rotateX(-PI/2),new T.MeshBasicMaterial({color:0xfff0d2,transparent:true,opacity:.8,depthWrite:false,depthTest:false,toneMapped:false,side:T.DoubleSide}))
       scene.add(beads,this.ring)
     }
     const {arm}=game,{dots,ring}=this
@@ -288,12 +288,13 @@ export class OrdnanceArt{
     // Nothing right before the eyes. It starts some way out.
     for(let i=Math.floor(n*.16);i<n && count<20;i+=Math.max(1,Math.ceil(n*.84/19))){
       const x=path[i*3],y=path[i*3+1],z=-path[i*3+2]
-      const size=.0026*forward.set(x,y,z).distanceTo(camera.position)+.004
+      const size=.0056*forward.set(x,y,z).distanceTo(camera.position)+.004
       dots.setMatrixAt(count++,dots.pose.makeScale(size,size,size).setPosition(x,y,z))
     }
     dots.count=count
     dots.instanceMatrix.needsUpdate=true
-    ring.position.set(end.x,this.view.field.ground(end)+.05,-end.d)
+    ring.position.set(end.x,this.view.field.ground(end)+.07,-end.d)
+    ring.scale.setScalar(Math.max(1,ring.position.distanceTo(camera.position)/11))
     dots.material.color.set(safe?0xfff0d2:0xff7a55)
     ring.material.color.copy(dots.material.color)
   }
@@ -308,7 +309,9 @@ export class OrdnanceArt{
     if(gun.rounds%3===0) view.puff(at,0xb3b3af,.5,1.3,.5,.9,{opacity:opacity*.9,jet,speed:1.2})
     if(!view.options.still && !view.options.reduced && view.camera.position.distanceTo(tip)<40){
       view.burstLight.position.copy(tip)
-      view.burstLight.intensity=Math.max(view.burstLight.intensity,13*(1+1.6*(view.art.night?.value??0)))
+      // Right in front of his own face it would bleach the whole gun.
+      if(gun.trigger) view.burstLight.position.addScaledVector(jet,1.3)
+      view.burstLight.intensity=Math.max(view.burstLight.intensity,(gun.trigger?6:13)*(1+1.6*(view.art.night?.value??0)))
     }
   }
 }

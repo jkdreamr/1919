@@ -56,7 +56,7 @@ export function refuse(game,a,why){
 const patience={
   story:{flank:12,push:13,lost:5.2,gap:.24},
   resistance:{flank:7.5,push:8,lost:3.8,gap:.2},
-  veteran:{flank:5,push:5.5,lost:3,gap:.7}
+  veteran:{flank:5,push:5.5,lost:3,gap:.45}
 }
 export const nerves=game=>patience[game.difficulty]??patience.resistance
 

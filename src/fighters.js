@@ -492,7 +492,7 @@ function carryOut(game,a,dt){
 
 // How many of a side may be up out of cover at once to shoot at the player.
 // The others stay down, load, and wait for the next gap.
-const heads={story:4,resistance:5,veteran:2}
+const heads={story:4,resistance:5,veteran:3}
 function gapFree(game,a){
   if(a.side>0) return true
   // Coming up only to wait for the others to finish gets a man killed.

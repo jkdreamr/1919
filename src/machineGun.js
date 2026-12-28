@@ -187,7 +187,8 @@ export function gunsTick(game,dt,input){
       gun.feeding=Math.max(0,gun.feeding-dt)
       if(!gun.feeding) Object.assign(gun,{rounds:strip,restUntil:clock+.35})
     }
-    if(game.manning===gun){
+    if(game.manning!==gun) gun.trigger=false
+    else{
       manned(game,gun,dt,input)
       continue
     }
@@ -365,7 +366,7 @@ function manned(game,gun,dt,input){
     game.holdFireUntil=clock+.35
     return
   }
-  p.shotAt=clock
+  Object.assign(p,{shotAt:clock,shotKind:'gun',brace:.55})
   p.pitch+=.0011*(1+gun.run)
   p.yaw+=jitter()*.35
   if(gun.heat>=1){

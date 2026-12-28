@@ -6920,6 +6920,7 @@ export function hands(kind,flag) {
     right.position.set(.069,-.05,.024)
     right.rotation.set(-.13,.071,-.284)
   }else fitHands(left,right,long)
+  root.userData.fists={item,left,right}
   const eject=gift?null:caseFlight(casing,long,item,moving)
 
   root.userData.pose = ({
