@@ -112,6 +112,8 @@ export function helping(ops,dt){
     return
   }
   if(lee.pose!=='dough') wait(ops,'lee',h.x,h.d,Math.PI,{pose:'dough'})
+  // Close enough to walk to is not close enough to roll dough on.
+  for(const k of ['x','d']) lee[k]+=(h[k]-lee[k])*Math.min(1,dt*4)
   // Not a sound while the wire is talking. Rolling makes none.
   const was=lee.turned??0,now=was+dt*(speaking(ops)===lee?.55:1)
   lee.turned=beat==='wire' || beat==='sign' && !facts.tuned?now%rolled:now%strip
