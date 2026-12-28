@@ -10,6 +10,9 @@ import {fireRifle} from './npcFire.js'
 import {strike} from './objects.js'
 import {bark,hindrance,refuse} from './squads.js'
 import {animalHit,fellAnimal,startleAnimals} from './animalHits.js'
+import {considerLob,dodge,grenadesTick,handleGrenade,lobbing,stayPut} from './grenades.js'
+import {gunNear,gunsTick,manGun,serve,sitAtGun} from './machineGun.js'
+import {blowTick,considerRush,rushing,shovesTick,strikeOut} from './melee.js'
 import {bearing,chestDrop,clamp,distance,duckDrop,point,rifleHeight,seatedDrop} from './field.js'
 
 const props = {
@@ -52,7 +55,7 @@ export class Battle {
     this.people=[]
     this.p={...person('player',0,0,1),cooldown:0,yaw:0,pitch:0,y:1.57,vy:0,jump:0,sprint:0,crouch:0,
       pace:0,speed:0,lean:0,slide:0,landing:0,cover:0,turnLag:0,pitchLag:0,
-      breath:0,effort:0,sightLift:0,sightDrift:0}
+      breath:0,effort:0,sightLift:0,sightDrift:0,grenades:0}
     this.clock=0
     this.steps=0
     this.shots=0
@@ -66,6 +69,8 @@ export class Battle {
     this.kick=0
     this.focus=1
     this.slow=false
+    this.air=1
+    this.steady=0
     this.focusDelay=0
     this.buffered=0
     this.wave=[]
@@ -90,6 +95,12 @@ export class Battle {
   }
   get fighting(){return this.pending>0||this.people.some(a=>a.side===-1 && a.hp>0 && !a.retreating && !a.fled)}
   get handsBusy(){return !!(this.vault || this.signalTime || this.helpTime || this.hold || this.binding)}
+  // Everything that keeps a hand off the trigger.
+  get occupied(){return this.handsBusy || !!(this.arm || this.blow || this.manning)}
+  // A machine gun nobody serves, within reach.
+  get gunNear(){return gunNear(this)}
+  manGun(){return manGun(this)}
+  strikeOut(){return strikeOut(this)}
   canAid(person){
     const {p}=this
     return !this.vault && !p.jump && !p.slide && distance(p,person)<1.5 &&
@@ -275,7 +286,38 @@ export class Battle {
     this.focus=1
     this.emit('ready')
   }
+  // Aiming with Shift down he stops breathing. The sights stand still for as
+  // long as his air lasts, and shake for a moment when he has to let it go.
+  holdBreath(dt,input){
+    const {p,clock}=this
+    const wants=input.aim && input.run && p.aim>.45 && !!props[this.kind] && !this.reload && !this.swap && !this.occupied && p.hp>0
+    // Once he has let go of it the key has to be let go of too.
+    if(!wants) this.winded=false
+    const active=!!wants && !this.winded && this.air>0 && (this.airless || this.air>.4)
+    if(active && !this.airless){
+      this.emit('inhaled')
+      this.beatAt=clock+.35
+    }
+    if(!active && this.airless){
+      this.emit('released')
+      if(!this.air){
+        p.effort=Math.max(p.effort,.85)
+        this.winded=true
+      }
+    }
+    this.airless=active
+    this.air=clamp(this.air+(active?-dt/2.6:dt/3.4),0,1)
+    this.steady+=(Number(active)-this.steady)*(1-Math.exp(-dt*(active?7.5:5)))
+    if(this.steady<.002) this.steady=0
+    if(active && clock>=this.beatAt){
+      this.beatAt=clock+.74+.2*this.air
+      this.emit('heartbeat')
+    }
+    // Somebody is shooting at him, and he sees everything.
+    return active && (clock-(this.aimedAtPlayer??-99)<2.5 || this.sinceHit<2)?dt*.7:dt
+  }
   focusTime(dt,input){
+    if(!this.arcade) return this.holdBreath(dt,input)
     const held=this.arcade && input.aim && input.run && this.fighting && !this.reload && !this.swap && !this.handsBusy
     const active=held && this.focus>0 && (this.slow||this.focus>.32)
     if(active && !this.slow) this.emit('breath')
@@ -360,7 +402,7 @@ export class Battle {
     this.emit('wave',this.round,caller)
   }
   switch(){
-    if(this.index<4||this.swap>0||this.handsBusy||!props[this.kind]) return
+    if(this.index<4||this.swap>0||this.occupied||!props[this.kind]) return
     this.next=this.kind==='long'?'short':'long'
     this.buffered=0
     this.reload=0
@@ -369,7 +411,7 @@ export class Battle {
   }
   refill(){
     if(this.reserve && !this.reserve[this.kind]) return
-    if(!props[this.kind]||this.reload||this.swap||this.handsBusy||this.ammo[this.kind]===props[this.kind].capacity) return
+    if(!props[this.kind]||this.reload||this.swap||this.occupied||this.ammo[this.kind]===props[this.kind].capacity) return
     this.reload=.001
     // If R arrives during extraction, finish that stroke and load directly
     // into the open action instead of closing and reopening the bolt.
@@ -380,7 +422,7 @@ export class Battle {
     this.emit('reload')
   }
   reloadKey(){
-    if(this.handsBusy) return
+    if(this.occupied) return
     if(!this.reload) return this.refill()
     if(!this.arcade || this.quickAttempt) return
     this.quickAttempt=true
@@ -452,7 +494,7 @@ export class Battle {
   }
   fire(){
     const p=this.p, spec=props[this.kind]
-    if(!spec||p.cooldown>0||this.reload||this.swap||this.handsBusy||p.hp<=0) return
+    if(!spec||p.cooldown>0||this.reload||this.swap||this.occupied||p.hp<=0) return
     // A tapped trigger stays buffered while the stock comes up from a sprint.
     if(p.sprint>.2) return
     if(!this.ammo[this.kind]) return this.refill()
@@ -521,6 +563,7 @@ export class Battle {
     p.fire=1
     p.shotAt=this.clock
     p.shotOrigin=point(p.x,p.d)
+    p.shotRay={x:p.x,d:p.d,y:p.y,vx,vd,vy,range}
     p.shotKind=this.kind
     this.shots++
     const brace=1-.29*p.aim-.16*p.crouch-.21*p.cover*p.aim
@@ -615,7 +658,7 @@ export class Battle {
       const yaw=bearing(shooter,a)
       const lateral=(at.x-a.x)*Math.cos(a.yaw)-(at.d-a.d)*Math.sin(a.yaw)
       a.impact={yaw,side:clamp(lateral*3+Math.sin(yaw-a.yaw),-1,1),height:at.y}
-      this.emit('blood',at,a.impact)
+      if(!at.blunt) this.emit('blood',at,a.impact)
     }else this.emit('blood',at)
     if(!a.hp || fallen){
       for(const mate of this.people){
@@ -655,7 +698,9 @@ export class Battle {
       !a.hidden && this.field.exposedPlayer(a,this.p))
   }
   ai(a,dt) {
-    if(a.stun>0 || a.hidden || !maneuver(this,a,dt) || a.cooldown>0) return
+    if(a.stun>0 || a.hidden) return
+    if(a.side<0 && a.mind?.skill && this.index>=4 && !a.retreating && !a.yielded && (considerLob(this,a) || considerRush(this,a))) return
+    if(!maneuver(this,a,dt) || a.cooldown>0) return
     // Keep mission light and pursuit modifiers as sight calibration.
     let calibration=1
     if(a.target===this.p){
@@ -818,11 +863,12 @@ export class Battle {
     const p=this.p
     const exertion=Math.max(p.sprint*p.walk,clamp(1-p.hp/65,0,1))
     p.effort+=(exertion-p.effort)*(1-Math.exp(-dt*(exertion>p.effort?1.8:.57)))
-    p.breath+=dt*(2.19+2.46*p.effort)
-    const weight=still?0:p.aim*(1-.36*p.crouch-.3*p.cover)*(this.kind==='long'?1:1.25)
-    const rise=.00085+.0023*p.effort
-    p.sightLift=weight*(rise*Math.sin(p.breath)-.002*p.walk*Math.cos(2*p.pace))
-    p.sightDrift=weight*(.6*rise*Math.sin(.67*p.breath)+.0016*p.walk*Math.sin(p.pace))
+    if(!this.airless) p.breath+=dt*(2.19+2.46*p.effort)
+    const weight=still?0:p.aim*(1-.36*p.crouch-.3*p.cover)*(this.kind==='long'?1:1.25)*(1-.94*this.steady)
+    // The chest lifts the sights and the arms let them wander.
+    const rise=.0016+.0034*p.effort,wander=Math.sin(.41*p.breath+1.3)
+    p.sightLift=weight*(rise*(Math.sin(p.breath)+.3*wander)-.002*p.walk*Math.cos(2*p.pace))
+    p.sightDrift=weight*(.7*rise*(Math.sin(.67*p.breath)-.4*wander)+.0016*p.walk*Math.sin(p.pace))
   }
   tick(dt,input){
     const p=this.p
@@ -870,17 +916,17 @@ export class Battle {
     const settle=Math.exp(-dt*(this.kind==='long'?13:18))
     p.turnLag=clamp(p.turnLag*settle+Math.atan2(Math.sin(turn),Math.cos(turn)),-.16,.16)
     p.pitchLag=clamp(p.pitchLag*settle+tilt,-.12,.12)
-    p.aim+=(Number(!!input.aim&&!this.reload&&!this.swap&&!this.handsBusy&&!!props[this.kind])-p.aim)*smooth
-    this.movePlayer(dt,input)
+    p.aim+=(Number(!!input.aim&&!this.reload&&!this.swap&&!this.occupied&&!!props[this.kind])-p.aim)*smooth
+    if(!this.manning || !sitAtGun(this,dt,input)) this.movePlayer(dt,input)
     this.steadyAim(dt,input.still)
     // Resume the interrupted motion when the hands return to the weapon.
-    if(this.swap && !this.handsBusy){
+    if(this.swap && !this.occupied){
       this.swap=Math.max(0,this.swap-dt*2)
       if(this.swap<.5) this.kind=this.next
     }
     // Whoever put the rifle down for something heavier stopped loading it.
     if(!props[this.kind]) this.reload=0
-    if(this.reload && !this.handsBusy){
+    if(this.reload && !this.occupied){
       this.reload+=dt/props[this.kind].duration
       if(this.reload>=1){
         const missing=props[this.kind].capacity-this.ammo[this.kind]
@@ -895,6 +941,12 @@ export class Battle {
     this.buffered=Math.max(0,this.buffered-dt)
     this.elapsed+=dt
     if(this.pending && this.reinforcing(dt)) this.spawn()
+    handleGrenade(this,input)
+    blowTick(this)
+    shovesTick(this,dt)
+    stayPut(this,p)
+    grenadesTick(this,dt)
+    gunsTick(this,dt,input)
     attention(this,this.people,dt)
     dress(this,dt,input)
     losingHeart(this,findCover)
@@ -914,7 +966,11 @@ export class Battle {
       else if(a.rising){
         a.down=Math.max(0,a.down-dt*.9)
         a.rising=a.down>0
-      }else if(a.side) this.ai(a,dt)
+      }else if(a.dodge && dodge(this,a,dt) || a.gun && serve(this,a,dt) || a.lob && lobbing(this,a) || a.rush && rushing(this,a,dt)) continue
+      else if(a.side){
+        stayPut(this,a)
+        this.ai(a,dt)
+      }
       else if(a.post) continue
       // Whoever has reached shelter in a standalone front stays sat down there.
       else if(!this.ops && !(this.front && a.seated) && (takeFright(this,a,dt) || manners(this,a,dt))) continue

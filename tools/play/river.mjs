@@ -6,7 +6,7 @@ import {way} from '../../src/riverPlaces.js'
 // tune: answer the whistle properly. door: ask for the door instead of hauling.
 // thrifty: roll no more stones than it takes.
 // clumsy: get every new thing wrong once. brave: walk straight at the whistle.
-export const usualRiver={tune:1,door:0,clumsy:0,brave:0,thrifty:0,listen:1}
+export const usualRiver={tune:1,door:0,clumsy:0,brave:0,thrifty:0,listen:1,rope:1}
 export const actRiver=choices=>`(g,b)=>{
   const will=${JSON.stringify({...usualRiver,...choices})},way=${JSON.stringify(way)}
   const {plan}=b,{ops,p}=g,a=g.action,event=g.objective?.event,{facts}=ops
@@ -36,6 +36,31 @@ export const actRiver=choices=>`(g,b)=>{
     // Stop when it squeaks, and start again when it has gone quiet.
     b.still=ops.strain>(b.still?.03:.3) || !!ops.song?.on && !will.brave && !(will.clumsy && !facts.fell)
     return b.still
+  }
+  if(event==='reeds' && facts.by===1){
+    plan.go=null
+    plan.crouch=!(will.clumsy && !b.ducked && g.curtain==null) || !!ops.pool?.near && (b.ducked=1)
+    return false
+  }
+  if(event==='lost'){
+    const reach={x:.9,d:62.4},over=q=>path.findIndex(at=>Math.hypot(at.x-q.x,at.d-q.d)<1.3)
+    plan.near=.6
+    if(held()){plan.go=null;return false}
+    if(facts.water===1 && will.rope){
+      plan.go=away(reach)<.8?null:p.d>67.6?{x:1,d:66.6}:path[Math.max(s0-7,over(reach))]??reach
+      plan.face={x:3.3,d:57.2,y:.2}
+      if(a?.id==='throw'){plan.go=null;plan.interact=!ops.spent}
+      return false
+    }
+    if(facts.water===2){
+      plan.go=null
+      plan.face={x:3.3,d:57.2,y:.2}
+      if(a?.id==='pull'){plan.interact=!ops.spent;plan.back=ops.active}
+      return false
+    }
+    if(p.d<69) plan.go=follow()
+    if(a?.id==='leave') plan.interact=!ops.spent
+    return false
   }
   if(event==='reeds' && a?.id==='answer'){
     plan.go=null

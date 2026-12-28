@@ -229,7 +229,9 @@ const wake={
     sitDown(ops)
     if(!facts.split){
       ops.aim(ops.who('lee'),'Dong-wook','Wake everybody without a sound','')
-      if(ops.game.queue.length>1) return false
+      // The old woman's door is in sight from the second sentence on.
+      if(ops.game.queue.length>2) return false
+      if(ops.game.queue.length>1) return gran(ops,dt),false
       facts.split=1
       facts.sideFace=[-7,-123]
       ops.send(ops.who('lee'),[[-1.4,-125],[-3,-123],stops[0]],2.6,{errand:true})

@@ -102,7 +102,6 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     }
     return Object.assign(plan,{go:at(-64,82),run:true}),true
   }
-  if(event==='dawn' && facts.at?.dawn===1) return (facts.gourds??0)<c.water+1?want(low(-1.32,1.86),'gourd'):want(at(-2,3),'lid')
   if(event==='dawn' && a?.id?.startsWith('send-')){
     const id=c.rifle?'rifle':'supper',page=ops.decor.get(id)
     plan.go=null
@@ -182,6 +181,20 @@ export const act=(choices={})=>`(game,bot,plan)=>{
     return true
   }
   if(event==='parting' && ops.courier) return want(c.send==='father'?at(-84.9,-19.2):at(-84.7,-20.8),c.send)
+  if(event==='stand'){
+    // Behind the field wall, and the lamps first. Then whoever is closest to the house.
+    const step=facts.at?.stand??0
+    if(step<3 || step>8) return
+    const flames=game.people.filter(b=>b.lantern && (step!==6 || b.torch) && b.hp>0 && !b.hidden).map(b=>({x:b.x+.34*Math.cos(b.yaw)+.2*Math.sin(b.yaw),d:b.d-.34*Math.sin(b.yaw)+.2*Math.cos(b.yaw),y:.74}))
+    const torch=step===6,post=torch?at(-84.6,-11.6):at(-75.9,-26.5)
+    const near=flames.filter(f=>away(f)<(torch?40:34) && game.field.visible(p,f,1.5,.74)).sort((m,n)=>away(m)-away(n))[0]
+    const hurt=p.hp<(bot.low?75:40)
+    bot.low=hurt
+    const reach=away(post)<1.2
+    Object.assign(plan,{go:reach?null:post,near:1,run:true,crouch:reach && (hurt || game.reload>0),face:near??ops.goal,fight:hurt?false:'halt'})
+    if(near && (reach || torch && away(near)<26) && !hurt) Object.assign(plan,{shoot:near,fight:false,go:null})
+    return true
+  }
   if(event==='press'){
     const i=facts.proof?facts.flips?.indexOf(1)??-1:-1
     if(i>=0 && a?.id?.startsWith('type')){
@@ -241,7 +254,8 @@ export const act=(choices={})=>`(game,bot,plan)=>{
   if(event==='register' && !c.doors && !facts.alarm && (facts.warned?.length??0)>=2){
     // Goes to see what the soldiers want.
     const near=ops.enemies.reduce((x,y)=>!x || away(y)<away(x)?y:x,null)
-    if(near) return Object.assign(plan,{go:near,run:true,crouch:false}),true
+    // Not into the middle of them. They can see him well enough from there.
+    if(near) return Object.assign(plan,{go:near,near:17,face:near,run:true,crouch:false}),true
   }
   if(event==='flight' && !game.curtain){
     // Hands that know rice from cover: shoot, duck when hurt, tie what leaks.
@@ -370,9 +384,9 @@ export function check(options){
   assert.equal(!!game.ops.who('printer'),carried.includes('printerFreed'),label)
   assert.equal(said('You learn that in third year'),carried.includes('teacherFreed'),label)
   if(c.go && !carried.includes('printerFreed')) same('toldOkbun',c.tell)
-  // Two fights at most, and the first is his to avoid. Jars don't count.
+  // Three fights at most, and the first is his to avoid. Jars don't count.
   const fought=Object.keys(run.fired??{}).filter(event=>event!=='range')
-  assert.ok(fought.every(event=>['lure','hide','flight'].includes(event)),label+' fired in '+fought)
+  assert.ok(fought.every(event=>['lure','hide','stand','flight'].includes(event)),label+' fired in '+fought)
   // Everybody who has to be on the road tomorrow is alive.
   for(const key of ['mansu','deokjae','namil','lee','mentor']) assert.ok(game.ops.who(key).hp>0,key+' '+label)
   return run

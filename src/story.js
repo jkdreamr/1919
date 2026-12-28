@@ -165,6 +165,7 @@ export const chapters=[
       live('Watch the road for soldiers','packet'),
       live('See who is out there with a light','light'),
       live('Light the fire again','parting'),
+      live('Hold the soldiers off','stand'),
       live('Help Ok-bun print the notices','press'),
       live('See what Man-su is bringing','hens'),
       live('Hear what Seong-ho wants to do','school'),
@@ -280,6 +281,7 @@ export const chapters=[
       live('Go on while the light is away','lamp'),
       live('Get Dol-i out of the water','fallen'),
       live('Find a safe way over the last stretch','sounding'),
+      live('There’s a man in the river','lost'),
       live('Get Dol-i’s feet warm','bank'),
       live('Take the cart to the independence army','parting')
     ]
@@ -301,6 +303,7 @@ export const chapters=[
       live('Carry ten bowls into the police post','tray'),
       live('Take the last bowl to the telegraph man','pencil'),
       live('Take the day to Ok-bun','out'),
+      live('Lead the police away from Ok-bun','chase'),
       live('Count the money','hill')
     ]
   }
@@ -342,6 +345,7 @@ export const deeds={
   namilWrote:'Nam-il learned to write “Mother”',
   metOkbun:'He went out to the light and found Ok-bun',
   toldOkbun:'He told Ok-bun he had seen her father',
+  farmKept:'The old man’s house still has its roof',
   threeHens:'All three New Year hens were caught',
   chalkShared:'Bun-i has a quarter of Eun-ji’s chalk',
   grannyAte:'Old Mrs Yun’s bowl filled up by itself',
@@ -361,6 +365,7 @@ export const deeds={
   answered:'He said “here” when the police called his name over the ruins',
   doorGiven:'The old man’s door went under the ice, and Dol-i didn’t',
   dolHauled:'Dol-i came out of the river on the end of Father’s knot, and the old man kept his door',
+  corporalPulled:'He threw his rope to the corporal who had been shooting at him, and the patrol never saw any footprints',
   lastStone:'Sun-deok’s prettiest stone is in his pocket',
   stonesOwed:'He owes Sun-deok eight pretty stones',
   socksGiven:'Nam-il put his new socks on a boy with wet feet',
@@ -417,7 +422,7 @@ const renamed={
   7:{supper:'coats'}
 }
 const halfway={
-  4:['roster','supper','lure','hide','ankle','packet','light','parting','hens','register','lane','flight'],
+  4:['roster','supper','lure','hide','ankle','packet','light','parting','stand','hens','register','lane','flight'],
   7:['grove'],
   11:['tracks','ditch','lines','lead','wake','ride','home']
 }

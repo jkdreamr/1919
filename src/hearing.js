@@ -25,7 +25,7 @@ const carry={
   hoof:[7,.85,.05]
 }
 const kindOf={
-  enemy:'gun',ally:'gun',blast:'blast',
+  enemy:'gun',ally:'gun',gun:'gun',blast:'blast',gunFeed:'thing',gunReady:'thing',gunHot:'thing',knocked:'thing',butt:'body',stab:'body',throw:'body',swing:'body',
   fall:'body',hit:'gun',resolve:'gun',lift:'body',lower:'body',settled:'body',grasp:'body',
   whistle:'whistle',signal:'whistle',runnerWhistle:'whistle',bell:'bell',
   gallop:'hoof',hoof:'hoof',snort:'hoof',
@@ -95,7 +95,7 @@ function objectSound(thing,{from,to,part}){
 const turn=2*Math.PI
 
 // Answers to an order, and which way the danger comes from.
-const vital=new Set(['flankLeft','flankRight','ack','cannot','noshot','empty','pinned'])
+const vital=new Set(['flankLeft','flankRight','ack','cannot','noshot','empty','pinned','grenade','throw','ours','charge','gunUp'])
 
 export class Hearing {
   // options.reduced leaves the breath and the fall and takes the screams away.
@@ -136,8 +136,8 @@ export class Hearing {
     if(name==='object') return this.object(a,b)
     if(name==='cry') return this.cry(a,b)
     if(name==='home') return
-    if(['shot','pistol','enemy','ally'].includes(name)){
-      this.shots+=name==='enemy'||name==='ally'?1/(1+distance(p,a)/60):.6
+    if(['shot','pistol','enemy','ally','gun'].includes(name)){
+      this.shots+=name==='gun'?.2:name==='enemy'||name==='ally'?1/(1+distance(p,a)/60):.6
       this.lastShot=clock
     }
     const flight=name==='nearMiss' && b?distance(a,b)/720:b?.flight??a?.flight??0
@@ -147,6 +147,16 @@ export class Hearing {
       case 'enemy':
         if(b?.x!==undefined) this.passing(a,b)
         return this.play(name,a)
+      case 'gun':
+        this.passing(a,b)
+        return this.play(name,game.manning===a?null:a)
+      case 'knocked': return this.play(name,a,{scale:.35+.65*b})
+      // Nobody makes a sound about it. It is only that the gun has stopped.
+      case 'gunOut': case 'gunEmpty': return
+      case 'ringing': return sound.deafen?.(a,this.options.reduced?.3:1)
+      case 'inhaled': return this.play('inhale',null,{span:.38,scale:.7})
+      case 'released': return this.play('exhale',null,{span:.9,scale:.8})
+      case 'throw': case 'swing': case 'pin': return this.play(name,a===p?null:a)
       case 'impact':{
         const thing=b?.block?.thing
         const surface=thing?.kind==='cart'?'cart':b?.surface

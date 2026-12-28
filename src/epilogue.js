@@ -184,7 +184,7 @@ const beats={
         const n=facts.knots??0
         if(n>1) return play(ops,'late',dt,[.8,[J('…내일 단다고 했는데. 내가 늦었지.','…I told him I’d hang it tomorrow. I’m the one who’s late.')],2.4]) || p.d<50
         ops.aim(ropes[n],'','Tie it off','')
-        if(closing(ops) && ops.offer('knot'+n,ropes[n],'Tie this side',{time:2.8,reach:2.1,front:.1,height:1.6,hands:'fence'})) facts.knots=n+1,game.emit('cloth',ropes[n]),ops.save()
+        if(closing(ops) && ops.offer('knot'+n,ropes[n],'Tie this side',{time:1.5,reach:2.1,front:.1,height:1.6,hands:'fence'})) facts.knots=n+1,game.emit('cloth',ropes[n]),ops.save()
         return p.d<50
       }
       ops.aim(point(noodles.x,noodles.d+1),'',undefined,'Hold E on a rope to pull that side up')
@@ -297,14 +297,16 @@ const beats={
         }
         return p.d<33
       }
-      // Two measures, one gourd at a time, while they talk about how far it is.
+      // She talks about how far it is while he fills it.
       const n=facts.measures??0,jar=point(street.platform.x+.6,street.platform.d+.42)
-      if(n<2){
+      if(n<1){
         ops.aim({...jar,y:.75},'','Fill her salt jar','')
-        if(ops.offer('measure'+n,jar,n?'Two measures':'One measure',{time:2.4,reach:3.2,front:.1,height:.7,hands:'ladle'})) facts.measures=n+1,saltjar(ops),game.emit('cloth',jar)
+        if(ops.offer('measure'+n,jar,'Fill the salt jar',{time:2,reach:3.2,front:.1,height:.7,hands:'ladle'})) facts.measures=n+1,saltjar(ops),game.emit('cloth',jar)
         return p.d<33
       }
       if(!facts.sat){
+        // The bowl waits until she has finished about the salt.
+        if(!ops.said('second') && !closing(ops)) return p.d<33
         if(ops.once('second',knows?[B('거기 앉아. 이제 네 자리야.','Sit there. It’s your place now.')]:[B('거긴 민재 자리다. 오늘 장날이잖니.','That’s Min-jae’s place. It’s market day.')])) return false
         ops.title=knows||facts.told?'Have something to eat':'Give her Min-jae’s two pages'
         if(!knows && !facts.told) ops.aim(her,'Min-jae’s mother',ops.title,'Or only sit down with her')
@@ -329,7 +331,7 @@ const beats={
       if(!facts.eaten){
         game.held='rice'
         if(ops.offer('eat',her,'Eat',{time:1.7,reach:4,front:-1,height:.7})){
-          facts.eaten=1
+          facts.eaten=facts.finished=1
           ops.prop('bowl1','bowl',street.platform.x+.22,street.platform.d,{y:.73})
         }
         return false
@@ -433,7 +435,7 @@ const beats={
       if(!facts.turns){
         // He takes the weight and Father looks for the pin. That takes as long as it takes.
         if(ops.active && ops.holding==='hold' && Math.floor(ops.held/.9)!==Math.floor((ops.held-dt)/.9)) game.emit('wood',post)
-        if(ops.offer('hold',post,'Hold the gate up',{time:3.6,reach:2.4,hands:'fence'})){
+        if(ops.offer('hold',post,'Hold the gate up',{time:2.4,reach:2.4,hands:'fence'})){
           facts.turns=.5
           game.emit('wood',post)
           ops.talk([word?F('대문부터 달자는 기별은 받았다.','I got your message. The gate first, you said.'):F('혼자 다니까 자꾸 기울더라.','On my own it kept coming out crooked.')])
@@ -453,15 +455,17 @@ const beats={
         // The end nearer to him, or the end nearer to the house.
         // Whichever one he looks straight at.
         if(!closing(ops)) return false
-        const mine=point(1.3,13.85),far=point(.7,12.4)
-        if(ops.offer('near',mine,'Bring the end toward you',{time:.9,reach:2.6,front:.2,hands:'fence'})){
+        const mine=point(1.3,13.85),far=point(.7,12.4),off=q=>Math.cos(bearing(p,q)-p.yaw)
+        // Twice is enough of a joke: after that there is only one way to do it.
+        const beyond=(facts.through??0)<2 && off(far)>off(mine)
+        if(!beyond && ops.offer('near',mine,'Bring the end toward you',{time:.9,reach:2.6,front:.2,hands:'fence'})){
           facts.turns=3
           facts.tied=1
           ops.set('homeGate','barred')
           game.emit('wood',post)
           ops.save()
           ops.talk([F('그래. 그래야 네 손으로 풀지.','That’s it. So yours is the hand that can undo it.')])
-        }else if((facts.through??0)<2 && ops.offer('far',far,'Push the end through',{time:.6,reach:3,front:.98,cost:-1.5,hands:'fence'})){
+        }else if(beyond && ops.offer('far',far,'Push the end through',{time:.6,reach:3,front:.9,hands:'fence'})){
           facts.through=(facts.through??0)+1
           ops.talk([F('그럼 밖에서 못 연다. 너도.','Then nobody gets in from outside. You either.')])
         }

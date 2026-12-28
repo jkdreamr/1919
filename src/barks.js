@@ -5,6 +5,10 @@ import cries from './cries.json' with {type:'json'}
 // recordings stay in the ordinary voice map.
 export const barks={
   'Dong-wook':{
+    grenade:['Dong-wook|수류탄! 피해!|Grenade! Get away!'],
+    ours:['Dong-wook|던지지 마! 우리 편 있어!|Don’t throw! Those are ours!'],
+    gunUp:['Dong-wook|기관총이야! 엎드려!|Machine gun! Get down!'],
+    gunOut:['Dong-wook|기관총 멎었다! 지금이야!|The gun’s stopped! Now!'],
     wounded:['Dong-wook|야… 나 맞았어. 진짜로.|Hey… I’m hit. For real.','Dong-wook|나… 여기 있어. 여기…|I’m… over here. Here…'], // voice: weak
     clear:['Dong-wook|조용해졌다. 다들 살아 있어?|It’s gone quiet. Everybody alive?'],
     contact:['Dong-wook|저기 있다!|There they are!','Dong-wook|앞에 놈들이다!|Soldiers, dead ahead!'],
@@ -20,6 +24,10 @@ export const barks={
     aid:['Dong-wook|버텨! 내가 갈게!|Hang on! I’m coming!']
   },
   'Seong-ho':{
+    grenade:['Seong-ho|수류탄이다! 엎드려라!|Grenade! Down!'],
+    ours:['Seong-ho|안 된다! 저기 우리 사람이 있다!|No! We have people there!'],
+    gunUp:['Seong-ho|기관총이다! 탄을 갈 때 움직여라!|Machine gun! Move while they reload it!'],
+    gunOut:['Seong-ho|기관총이 멎었다. 가자!|The gun’s silent. Come on!'],
     wounded:['Seong-ho|괜찮다. …먼저 가라.|I’m all right. …Go on ahead.'], // voice: weak
     clear:['Seong-ho|물러갔다. 총알부터 세어라.|They’ve pulled back. Count your rounds.'],
     contact:['Seong-ho|적이다. 엎드려!|Enemy. Get down!'],
@@ -35,6 +43,10 @@ export const barks={
     aid:['Seong-ho|사람부터 데려와!|Get him out first!']
   },
   'Man-su':{
+    grenade:['Man-su|수류탄이야! 뛰어!|Grenade! Run!'],
+    ours:['Man-su|던지면 안 돼! 사람 있어!|You can’t throw there! There’s people!'],
+    gunUp:['Man-su|저거 기관총이야! 머리 숙여!|That’s a machine gun! Keep your head down!'],
+    gunOut:['Man-su|기관총이 멎었어! 어서!|The gun’s quit! Hurry!'],
     wounded:['Man-su|다리가… 다리가 안 움직여.|My leg… it won’t move.'], // voice: weak
     clear:['Man-su|갔나? …갔네.|Gone? …They’re gone.'],
     contact:['Man-su|저 앞에 있어!|Up there, in front!'],
@@ -50,6 +62,10 @@ export const barks={
     aid:['Man-su|기다려, 내가 업을게!|Wait, I’ll carry you!']
   },
   'Nam-il':{
+    grenade:['Nam-il|수류탄! 저기 떨어졌어!|Grenade! It’s right there!'],
+    ours:['Nam-il|던지지 마! 저쪽은 우리야!|Don’t throw! That’s us over there!'],
+    gunUp:['Nam-il|기관총! 기관총이에요!|Machine gun! It’s a machine gun!'],
+    gunOut:['Nam-il|안 쏴! 기관총이 멈췄어!|It’s not firing! The gun stopped!'],
     wounded:['Nam-il|아… 아파. 누구 없어?|Ah… it hurts. Anybody there?'], // voice: weak
     clear:['Nam-il|다 도망갔다. 내 얼굴 봤나 봐.|They ran for it. Must’ve seen my face.'],
     contact:['Nam-il|보인다! 저쪽!|I see them! That way!'],
@@ -65,6 +81,10 @@ export const barks={
     aid:['Nam-il|움직이지 마, 내가 간다!|Stay still, I’m coming!']
   },
   Rifleman:{
+    grenade:['Rifleman|수류탄! 비켜!|Grenade! Out of the way!'],
+    ours:['Rifleman|던지지 마! 아군이다!|Don’t throw! Those are our men!'],
+    gunUp:['Rifleman|기관총이다! 숙여!|Machine gun! Heads down!'],
+    gunOut:['Rifleman|기관총 잡았다!|Got the machine gun!'],
     wounded:['Rifleman|어머니…|Mother…','Rifleman|아파… 아파…|It hurts… it hurts…'], // voice: weak
     clear:['Rifleman|이쪽은 끝났습니다.|All done on this side.'],
     contact:['Rifleman|일본군이다!|Japanese soldiers!','Rifleman|적이다!|Enemy!'],
@@ -80,6 +100,10 @@ export const barks={
     aid:['Rifleman|부상자다! 도와줘!|He’s wounded! Give me a hand!']
   },
   Hunter:{
+    grenade:['Hunter|수류탄이다! 물러서!|Grenade! Get back!'],
+    ours:['Hunter|거긴 우리 쪽이야! 던지지 마!|That’s our side! Don’t throw!'],
+    gunUp:['Hunter|기관총이 있다! 옆으로 돌아야 해!|They’ve a machine gun! We have to go round it!'],
+    gunOut:['Hunter|기관총이 조용해졌다!|The gun’s gone quiet!'],
     wounded:['Hunter|물… 물 좀 주게.|Water… give me some water.'], // voice: weak
     clear:['Hunter|짐승도 이제 돌아오겠구먼.|Even the deer will come back now.'],
     contact:['Hunter|저기, 움직인다!|There, something’s moving!','Hunter|놈들이 온다!|Here they come!'],
@@ -95,6 +119,10 @@ export const barks={
     aid:['Hunter|이보게, 정신 차려!|Hey there, stay with me!']
   },
   Volunteer:{
+    grenade:['Volunteer|수류탄! 다들 엎드려!|Grenade! Everybody down!'],
+    ours:['Volunteer|잠깐! 거기 우리 사람 있어요!|Wait! Our people are there!'],
+    gunUp:['Volunteer|기관총이에요! 고개 들지 마요!|It’s a machine gun! Don’t look up!'],
+    gunOut:['Volunteer|기관총이 멎었어요! 뛰어요!|The gun’s stopped! Run!'],
     wounded:['Volunteer|엄마… 엄마…|Mama… Mama…','Volunteer|아파요… 저 여기 있어요…|It hurts… I’m over here…'], // voice: weak
     clear:['Volunteer|끝난 거예요? 진짜로?|Is it over? Really?'],
     contact:['Volunteer|앞에, 앞에 있어요!|In front, they’re in front!'],
@@ -110,6 +138,9 @@ export const barks={
     aid:['Volunteer|피가 나요! 누가 좀!|He’s bleeding! Somebody!']
   },
   Soldier:{
+    grenade:['Soldier|手榴弾だ！ 伏せろ！|Grenade! Get down!'],
+    throw:['Soldier|手榴弾、投げるぞ！|Throwing a grenade!'],
+    charge:['Soldier|突撃！|Charge!'],
     light:['Soldier|あそこ、灯りが見える。|There’s a light over there.'],
     fooled:['Soldier|誰もいない… 騙されたか。|Nobody here… Did they trick us?'],
     where:['Soldier|どこに隠れた？|Where’d he hide?'],
@@ -128,6 +159,9 @@ export const barks={
     clear:['Soldier|誰もいない。|Nobody here.']
   },
   Conscript:{
+    grenade:['Conscript|手榴弾！ 逃げろ！|Grenade! Run!'],
+    throw:['Conscript|手榴弾、いくぞ！|Grenade, here it goes!'],
+    charge:['Conscript|突っ込むぞ！|I’m going in!'],
     light:['Conscript|あっちに灯りが！|A light, over there!'],
     fooled:['Conscript|人じゃない… 空っぽだ。|That’s not a man… it’s empty.'],
     where:['Conscript|どこだ… どこにいる？|Where… where are you?'],
@@ -146,6 +180,9 @@ export const barks={
     clear:['Conscript|異常ありません。|All clear.']
   },
   Sergeant:{
+    grenade:['Sergeant|手榴弾！ 散れ！|Grenade! Scatter!'],
+    throw:['Sergeant|出てこないなら、これだ！|Won’t come out? Then take this!'],
+    charge:['Sergeant|銃剣だ！ 続け！|Bayonets! With me!'],
     light:['Sergeant|灯りだ。見てこい。|A light. Go and look.'],
     fooled:['Sergeant|囮だ！ 周りを見ろ！|It’s a decoy! Look around you!'],
     where:['Sergeant|まだ近くにいる。探せ。|He’s still close. Find him.'],

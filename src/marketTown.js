@@ -195,12 +195,17 @@ export function marketTown(art){
   field.block(4.75,15.6,.5,1.5,.8)
   timber(4.75,.4,15.6,.5,.78,1.5,0x7d5a3c)
   for(let i=0;i<4;i++) box(4.75,.82+i*.045,15.2+.24*(i%3),.42,.045,.5,i%2?0xe9dfc4:0xd9ccaa)
-  kit.wall(5,17.2,13,17.2,1.8)
+  kit.wall(5,16.7,13,16.7,1.8)
   kit.house({x:9.4,d:23.2,w:8.6,l:6.4,yaw:-Math.PI/2})
   kit.fence(5,28,13,28,1.5)
 
   post(field,art,kit,wall)
   yard(field,art,kit)
+  // Behind the houses: somebody’s field wall, and a low one across the side lane.
+  kit.wall(.5,55.6,.5,63.2,.92)
+  kit.wall(9.4,16.9,9.4,19,.88)
+  // A hired cart that has not been fetched, full of straw. See noodleRun.js.
+  for(let i=0;i<26;i++) art?.shape('stalk',-10.2+(rng()-.5)*1.25,1.12+rng()*.5,-3.2+(rng()-.5)*2.4,.5+rng()*.5,.3+rng()*.3,.6+rng()*.6,i%2?0xbba768:0xa8945a,rng()*6,(rng()-.5)*.3,(rng()-.5)*.3)
 
   // ---- The wire -------------------------------------------------------------------
   // Comes down out of the north and ends at the post. Nothing else in town is
@@ -233,6 +238,13 @@ export function marketTown(art){
     const s=i%2?1:-1,x=s*(3.6+rng()*16),d=-17-rng()*24
     if(Math.abs(x)<3.4) continue
     art.blade(x,d,.42+.4*rng(),true)
+  }
+  // Barley again behind the houses, and somebody’s beans up on poles.
+  for(let i=0;i<13000;i++) art.blade(-19-6.5*rng()**1.5,29+rng()*36,.5+.42*rng(),true)
+  for(let i=0;i<3600;i++) art.blade(-16+rng()*13,62.5+rng()*5,.4+.35*rng(),true)
+  for(const [x,d] of [[-18,37.5],[-17.4,42],[-18.2,53],[-9.6,62.2]]){
+    for(let i=0;i<3;i++) pole(x+.42*Math.sin(i*2.09),.95,d+.42*Math.cos(i*2.09),.05,2,.05,0x6b4e33,.2*Math.cos(i*2.09),0,-.2*Math.sin(i*2.09))
+    for(let i=0;i<9;i++) art.shape('stalk',x+.34*Math.sin(i*1.7),.35+.16*i,d+.34*Math.cos(i*1.7),.5-.03*i,.34,.5-.03*i,i%2?0x7d8a4c:0x8f9458,i)
   }
   june(art,()=>ground(art))
   // Weeds are sown before there are houses. None of them grow through a floor.

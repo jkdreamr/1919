@@ -642,6 +642,7 @@ const builders={
   barricade(rig,thing,{rng,detail}){
     if(thing.look==='rafters') return rafters(rig,thing,rng)
     if(thing.look==='boards') return boards(rig,thing,rng)
+    if(thing.look==='rice') return rice(rig,thing,rng,detail)
     const L=Math.max(thing.w,thing.l),A=Math.min(thing.w,thing.l),h=thing.h??1.55
     const r=Math.min(.14,A/4.2)
     const base=Math.min(3,Math.floor(h*.55/(2*r)))
@@ -728,6 +729,15 @@ function rafters(rig,thing,rng){
   return {surface:'wood',marks:4}
 }
 // Planks nailed over a window from outside.
+// Straw rice sacks, two high, the way they came off a cart.
+function rice(rig,thing,rng,detail){
+  const {w,l,h}=thing,count=Math.round(w/.66),joint=rig.joint(0,0,0)
+  for(const row of [0,1]) for(let i=0;i<count-row;i++){
+    const x=(i+.5+row*.5)*w/count-w/2+(rng()-.5)*.05
+    rig.add(joint,'cloth',sack(w/count+.05,h*.56,l,rng,detail),placed(x,h*(.26+.46*row),(rng()-.5)*.05,0,(rng()-.5)*.14),straw[(i+row)%straw.length])
+  }
+  return {}
+}
 function boards(rig,thing,rng){
   const L=Math.max(thing.w,thing.l),h=thing.h??2,from=.95,count=Math.max(3,Math.round((h-from)/.25)),size=(h-from)/count
   for(let i=0;i<count;i++){
