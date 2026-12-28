@@ -3,6 +3,7 @@ import {arrive} from './arrivals.js'
 import {emplace} from './machineGun.js'
 import {meets} from './contacts.js'
 import {elders} from './mountainHollow.js'
+import {knollGuns} from './mountains.js'
 import {ropes} from './mountainPlaces.js'
 import {writeName} from './rosterNames.js'
 import {muster,newlyLost,standing} from './riflemen.js'
@@ -21,9 +22,9 @@ const hilltop=[[-25.4,166],[-26,168],[-26.6,170]]
 // The gun goes on one knoll. A rifle pit, if there is time for one, guards the
 // other, because that is the side they will come round.
 const knolls={
-  west:{gun:point(-13.6,127.3),beside:[[-12.6,128.4],[-14.6,128.2]],pit:point(-17.4,127.3),spots:[[-16.9,127.4],[-18.3,127.4],[-15.8,130.6],[-11.4,127]],label:'West knoll',
+  west:{gun:knollGuns.west,beside:[[-12.6,128.4],[-14.6,128.2]],pit:point(-17.4,127.3),spots:[[-16.9,127.4],[-18.3,127.4],[-15.8,130.6],[-11.4,127]],label:'West knoll',
     round:[[-25,96],[-23.6,94],[-26,92.6],[-24.4,91],[-26.6,90],[-25,88.6]],way:i=>[[-24.6,108],[-22.6,119-i],[-19.4,124.4-i]],exit:point(-24,84)},
-  east:{gun:point(11.6,129.6),beside:[[10.6,130.8],[12.6,130.8]],pit:point(17.4,127),spots:[[16.9,127.2],[18.2,127.2],[14.6,130.2],[9.4,128.6]],label:'East knoll',
+  east:{gun:knollGuns.east,beside:[[10.6,130.8],[12.6,130.8]],pit:point(17.4,127),spots:[[16.9,127.2],[18.2,127.2],[14.6,130.2],[9.4,128.6]],label:'East knoll',
     round:[[21,99],[22.4,97],[20,95.6],[21.6,94],[23,93],[21.4,91.6]],way:i=>[[21,106],[21.4,117-i],[19.2,123-i]],exit:point(21,88)}
 }
 // Where they set up their own gun: the corner of the last house, a few steps

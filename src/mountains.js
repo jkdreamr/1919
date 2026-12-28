@@ -46,8 +46,14 @@ export const cleared=(x,d)=>d>150 && d<232 && x>-15 && x<25 || Math.abs(x)<9 && 
 // From the ropes to the two white stones beside the lane (mountainPlaces.js):
 // whoever has to pull at the right moment has to see it. And from the knolls
 // down the lane, for whoever sits at the machine gun.
+export const knollGuns={west:{x:-13.6,d:127.3},east:{x:11.6,d:129.6}}
 const watched=[[[-7.8,127],[1.9,107.4]],[[-7.8,127],[2.3,116.4]],
-  ...[[11.6,129.6],[-13.6,127.3]].flatMap(gun=>[[1,98],[0,113],[-1,121]].map(at=>[gun,at]))]
+  ...Object.values(knollGuns).flatMap(({x,d})=>[[1,98],[0,113],[-1,121]].map(at=>[[x,d],at]))]
+// What stood in front of the gun was cut with the bayonet before it was set up.
+export const cutAway=(x,d)=>Object.values(knollGuns).some(gun=>{
+  const out=Math.hypot(x-gun.x,d-gun.d),along=((x-gun.x)*-gun.x+(d-gun.d)*(113-gun.d))/Math.hypot(gun.x,113-gun.d)
+  return out<17 && along>.8*out
+})
 function placeDistance(x,d){
   let best=Infinity
   for(const p of Object.values(places)) best=Math.min(best,Math.hypot(x-p.x,d-p.d))
