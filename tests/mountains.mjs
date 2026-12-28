@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {Group,Scene,Sprite} from 'three'
 import {opening} from '../src/campaign.js'
-import {distance,random} from '../src/field.js'
+import {distance,point,random} from '../src/field.js'
 import {MountainStage} from '../src/mountainStage.js'
 import {bounds,deck,groundHeight,mountainHeight,streamX,waterHeight} from '../src/relief.js'
 import {Mountains,phases} from '../src/withdrawal.js'
@@ -129,6 +129,38 @@ for(let t=0;t<14;t+=1/30){
   under.update(1/30,still)
 }
 assert.ok(!mentor.down || mentor.downed,'Seong-ho lies where nobody can help him up')
+
+// The man who climbs up to look stops where he can't make out who lies there.
+// Whoever stands up in front of him is seen.
+for(const lying of [true,false]){
+  const pass=make({index:5,stage:0,fresh:true,mountain:true})
+  pass.begin('narrows')
+  let near=Infinity
+  for(let t=0;t<70 && !pass.now.sprung && !pass.now.did.includes('forward');t+=1/30){
+    Object.assign(pass.p,{x:-7.2,d:127.6,crouch:lying || !pass.now.lookedAt?1:0})
+    pass.update(1/30,still)
+    for(const a of pass.unit('point')) near=Math.min(near,distance(a,pass.p))
+  }
+  assert.ok(pass.now.lookedAt && near>=10,'he came as near as '+near.toFixed(1)+' m')
+  assert.equal(!!pass.now.sprung,!lying,lying?'seen through the leaves':'he looked straight at him and saw nothing')
+}
+
+// Whoever loses heart on the bridge turns round there and then, and nobody is
+// left standing in the air when it falls.
+const river=make({index:5,stage:0,fresh:true,mountain:true})
+river.begin('bridge')
+river.build('timbers','broken')
+river.step('drop')
+const [coward,captive]=river.soldiers([[27,226],[32,226]],{unit:'storm',exit:point(20,190),path:[[36.6,226]]},false)
+Object.assign(coward,{retreating:true})
+Object.assign(captive,{retreating:true,yielded:true,path:null})
+for(let t=0;t<2;t+=1/30){
+  Object.assign(river.p,{x:41,d:232,hp:100})
+  river.update(1/30,still)
+}
+assert.ok(coward.x<25,'he ran on towards the rifles, to '+coward.x.toFixed(1))
+river.phase.use(river,{wedge:true})
+assert.equal(captive.hp,0,'he stands where the bridge was')
 
 // The noodle stall is remembered, and never mentioned by those who had none.
 for(const [known,lines] of [[[],'voice'],[['takings'],'voiceSold'],[['takings','noOnion'],'voiceOnion']]){

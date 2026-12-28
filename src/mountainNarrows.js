@@ -376,14 +376,14 @@ export const narrowsPhases=[
         const {sign,scuffed}=g.log
         g.talk(!sign || scuffed?'callNobody':sign==='jun'?'callJun':'callLee','callA')
       }
-      if(scout && !scout.path?.length && now.did.includes('call') && g.once('climb')){
+      if(scout && !scout.path?.length && now.did.includes('call') && !g.queue.length && g.once('climb')){
         const way=bearing(p,scout),far=Math.min(upTheSlope,distance(p,scout))
         const {x,d}=now.spot=field.nearest(p.x+far*Math.sin(way),p.d+far*Math.cos(way))
         Object.assign(scout,{path:[[x,d]],speed:1.5})
       }
-      if(now.spot && scout && !now.lookedAt && distance(scout,now.spot)<.5){
+      if(now.spot && scout && !now.lookedAt && !scout.path?.length){
         now.lookedAt=clock
-        Object.assign(scout,{path:null,watching:bearing(scout,p)+.5})
+        scout.watching=bearing(scout,p)+.5
         g.voice=scout
         g.shout('who')
       }
