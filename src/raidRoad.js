@@ -52,9 +52,11 @@ export class Road{
 
   // ---- What the player is told ---------------------------------------------
   get title(){
-    return {rescue:this.game.objective.title,counter:'Hold the camp',tents:'Silence the machine gun',turn:'Turn the gun on them',
+    return {rescue:this.game.objective.title,counter:this.fired?'Silence the machine gun':'Hold the camp',tents:'Silence the machine gun',turn:'Turn the gun on them',
       last:'Hold them off',spite:'Hold the camp',hold:'Hold them off'}[this.beat]??''
   }
+  // Once it has been heard there is one thing to do, long before it finds the tents.
+  get fired(){return this.beat==='counter' && this.upFor>.6 && !this.silent}
   get way(){
     const {game,gun}=this,{rescue,things,p}=game
     if(this.beat==='rescue' && rescue.unresolved){
@@ -63,7 +65,7 @@ export class Road{
       return {...rescue.chest,y:1.1,label:rescue.hand?'Man-su & Deok-jae':'Deok-jae'}
     }
     const idle=this.beat==='last' && game.manning!==gun && !spent(gun)
-    return idle || ['tents','turn'].includes(this.beat)?{x:gun.x,d:gun.d,y:1.5,label:'Machine gun'}:null
+    return idle || this.fired || ['tents','turn'].includes(this.beat)?{x:gun.x,d:gun.d,y:1.5,label:'Machine gun'}:null
   }
   get hint(){
     const {game}=this,{rescue,p}=game

@@ -4,6 +4,7 @@ import {Group,Scene,Sprite} from 'three'
 import {opening} from '../src/campaign.js'
 import {distance,point,random} from '../src/field.js'
 import {MountainStage} from '../src/mountainStage.js'
+import {explode} from '../src/grenades.js'
 import {bounds,deck,groundHeight,mountainHeight,streamX,waterHeight} from '../src/relief.js'
 import {Mountains,phases} from '../src/withdrawal.js'
 import {nameOf} from '../src/squadNames.js'
@@ -161,6 +162,20 @@ for(let t=0;t<2;t+=1/30){
 assert.ok(coward.x<25,'he ran on towards the rifles, to '+coward.x.toFixed(1))
 river.phase.use(river,{wedge:true})
 assert.equal(captive.hp,0,'he stands where the bridge was')
+
+// The story goes on with these. A round or a grenade meant for somebody else
+// never takes them out of it, and nobody waits for them on the bridge for ever.
+{
+  const game=make(opening(5,{}))
+  game.begin('bridge')
+  const kept=['dol','grandmother'].map(tag=>game.tags[tag]),other=game.tags.v0
+  for(let i=0;i<6;i++) for(const a of [...kept,other]){
+    game.damage(a,110,{x:a.x,d:a.d,y:1.6},game.p)
+    explode(game,{x:a.x+.4,d:a.d})
+  }
+  for(const a of kept) assert.ok(a.hp>0 && !a.downed && !a.down,(a.name??a.tag)+' was killed by a stray round')
+  assert.ok(!other.hp,'a round goes through people')
+}
 
 // The noodle stall is remembered, and never mentioned by those who had none.
 for(const [known,lines] of [[[],'voice'],[['takings'],'voiceSold'],[['takings','noOnion'],'voiceOnion']]){

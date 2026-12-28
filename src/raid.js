@@ -415,7 +415,7 @@ export class Raid extends Battle {
     const {p,rescue,things,scout,orders}=this
     if(this.hauling || this.vault || p.jump || p.slide) return null
     const near=(spot,range)=>distance(p,spot)<range && Math.cos(bearing(p,spot)-p.yaw)>.1
-    if(rescue.reachable) return {kind:'lift',label:rescue.hand?'Take his other arm':'Pull him out',time:.45}
+    if(rescue.reachable) return {kind:'lift',label:rescue.hand?'Take Deok-jae’s other arm':'Pull Deok-jae out',time:.45}
     if(things.gate.state==='barred' && reach(p,things.gate)<1.15 && p.x<things.gate.x){
       return {kind:'gate',label:'Lift the bar',time:.4}
     }
