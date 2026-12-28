@@ -1449,6 +1449,13 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       voice.tone(196 * pitch, 0.13, 0.3, 0.002, 151)
       voice.tone(402 * pitch, 0.07, 0.1, 0.002, 371)
       break
+    case 'beat':
+      // A wooden bat on wet cloth, with the stone under it.
+      voice.noise(430 * pitch, 0.9, 0.07, 0.95, 0.0012)
+      voice.noise(1900 * pitch, 0.8, 0.035, 0.3, 0.001)
+      voice.tone(172 * pitch, 0.11, 0.42, 0.0015, 104)
+      voice.noise(3400, 0.7, 0.11, 0.07, 0.012, 0.03)
+      break
     // An iron finger behind paper. The click says when, the rattle how long.
     case 'dit':
     case 'dah': {

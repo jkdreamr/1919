@@ -134,6 +134,7 @@ export class MountainStage{
     const cut=.03*readiness(game,'pine')
     const angle=lerp(cut+.004*Math.sin(game.clock*.9),PI/2-this.rest,fall)
     this.pine.rotation.set(0,.07,-angle)
+    this.pine.userData.crush?.(age>=1.65)
     if(age>=1.65 && !this.once('pine',age)) this.dust(thing,game)
   }
   stack(){

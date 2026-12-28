@@ -70,6 +70,7 @@ let advancing
 let turned=read('turned')||0
 // The same goes for the map. The name of a place shows as he walks into it.
 let mapped=read('mapped')||0,place,placeAt=0
+let slowed=read('slowed')||0,slowing=false
 const keys=new Set()
 function settings(){
   if(game) game.difficulty=options.difficulty
@@ -1086,7 +1087,7 @@ function hud(dt){
   $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||!!game.front
   if(game.mountain){
     hudText('mapHint','M  Valley map')
-    if(mapped>1) $('mapHint').hidden=true
+    if(mapped>1 || game.fighting) $('mapHint').hidden=true
     sound.rain=rainfall(5,game.clock)
     const delta=streamX(p.d)-p.x
     sound.river=Math.max(0,1-Math.abs(delta)/16)
@@ -1229,7 +1230,10 @@ function hud(dt){
     $('focus').classList.toggle('slow',!!game.slow)
     $('focus').style.setProperty('--energy',game.focus)
     const label=game.quickUntil>game.clock?'Quick reload · Focus boost':
-      game.slow?'Focus':game.focus<.32?'Catching breath':'Aim + Shift  ·  Slow time'
+      game.slow?'Focus':game.focus<.32?'Catching breath':slowed<3?'Aim + Shift  ·  Slow time':''
+    // Three times, and he knows it is there. The bar says the rest.
+    if(game.slow && !slowing && slowed<3) store('slowed',++slowed)
+    slowing=!!game.slow
     if($('focus').firstChild.textContent!==label) $('focus').firstChild.textContent=label
   }
   showIncoming()
@@ -1252,6 +1256,8 @@ function hud(dt){
   $('injury').style.opacity=Math.min(1,(100-p.hp)/95+Math.max(0,.85-game.sinceHit))
   $('fallback').hidden=pad.active || !!document.pointerLockElement
   $('dialogue').classList.toggle('meal',!!game.complete && step.event==='rest')
+  // Light words on a white sheet can't be read.
+  $('dialogue').classList.toggle('sheet',['handbill','letter','packet','roster','notebook'].includes(game.held?.kind??game.held))
   hudText('advance','F · Next line \u00a0 Hold F · Skip exchange')
   subtitle(game.withheld?undefined:game.queue[0])
 }

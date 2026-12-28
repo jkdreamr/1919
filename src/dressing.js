@@ -1,7 +1,7 @@
 import {bench,press,signs} from './places.js'
 import {basin,baskets as stacked,beds,board,jar,letters,parcel,pressLamp,shoes,stack,stakeRow,stakes,toolbox,transit,tree,washing} from './village.js'
 import {ledger,typeCase} from './marketDay.js'
-import {flagTable} from './marketStreets.js'
+import {flagTable,wash} from './marketStreets.js'
 import {ajar} from './flight.js'
 
 // Where the small things lie, worked out from what has happened. Chapters
@@ -91,6 +91,10 @@ function* market(ops){
     const marks=[0,1,2,3].map(at=>facts.flag?.find(mark=>mark.at===at)?.sign??'-').join('')
     yield ['flag'+marks,{kind:'taegukgi',marks,w:1.32,x:flagTable.x,d:flagTable.d,y:.795,yaw:PI}]
   }
+  // The washing place, a stone for whoever comes and two tubs between them.
+  for(const [i,[kind,x,d,color,yaw]] of [['washstone',0,-.06,0xe0d8c4,.1],['washstone',-.73,.31,0x8d9aa6,2.5],['tub',.7,.12,0xd8d0bd,0],
+    ['tub',-.62,-.52,0x8b98a2,1],['tub',.62,-.52,0xe2dac8,2]].entries()) yield ['wash'+i,{kind,color,x:wash.x+x,d:wash.d+d,yaw}]
+  if(!game.at('wash') || !(facts.wash>1)) yield ['bat',{kind:'beater',x:wash.x+.16,d:wash.d-.2,y:.235,pitch:PI/2,yaw:.5}]
   // What people ran out of.
   for(const [i,lost] of (facts.litter??[]).entries()) yield ['lost'+i,{...lost,y:.015,...lost.kind==='gat' && {roll:i%2?PI-.2:.12,y:i%2?.13:.015}}]
   for(const {x,d} of ajar(ops)) yield ['door'+d,{kind:'doorway',x:x-Math.sign(x)*.1,d,y:.42,yaw:x>0?-PI/2:PI/2}]

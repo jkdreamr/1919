@@ -67,7 +67,7 @@ export function restoreGuns(game,saved){
 
 const seats=[[-seatBack,0],[-.3,-.62],[-2,.9]]
 const clearing=.8             // from its middle to where a man can stand beside it
-const seatOf=(gun,i)=>ahead(gun,gun.aim,...seats[Math.min(i,2)])
+export const seatOf=(gun,i)=>ahead(gun,gun.aim,...seats[Math.min(i,2)])
 export const muzzle=gun=>({...ahead(gun,gun.aim,.72),side:gun.side})
 
 // ---- The people round it --------------------------------------------------

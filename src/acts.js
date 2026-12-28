@@ -243,6 +243,27 @@ export const acts={
     s.grip=[.55,.72]
     s.props=[{kind:'basin',at:[0,0,.57]},{kind:'bowl',hand:'left',lean:.5+.8*rinse,empty:true}]
   }},
+  // Beating clothes on a stone. age is how long ago the last blow fell, so
+  // that what is heard is what is seen.
+  launder:{kneel:1,still:1,sling:1,play(s,t,{age=.6}){
+    const up=smooth(age,.05,.42)*(1-smooth(age,1.13,1.3)),turned=smooth(age,.34,.6)*(1-smooth(age,.8,1.05))
+    s.bow=.46-.13*up
+    s.nod=.22+.05*up
+    s.right=[-.15+.02*up,.235+.4*up,.36-.1*up]
+    s.left=[.15-.05*turned,.2+.045*turned,.46+.03*turned]
+    s.grip=[.95,.5]
+    s.props=[{kind:'beater',hand:'right',lean:1.62-1.55*up,roll:.16}]
+  }},
+  // Both hands in the tub, where nobody can see what is on them.
+  rinse:{kneel:1,still:1,sling:1,play(s,t){
+    const rub=t*5.2,pause=sometimes(t,5.7,1.4,.4)
+    s.bow=.5
+    s.nod=.26-.14*pause
+    s.look=.18*pause
+    s.right=[-.075+.035*cos(rub)*(1-pause),.25,.44+.03*sin(rub)*(1-pause)]
+    s.left=[.075-.035*cos(rub)*(1-pause),.25,.45-.03*sin(rub)*(1-pause)]
+    s.grip=[.6,.6]
+  }},
   // Brush strokes run down the page, column after column to the left.
   write:{kneel:1,still:1,sling:1,play(s,t){
     const column=Math.floor(t/2.4),down=turn(t,1/2.4)

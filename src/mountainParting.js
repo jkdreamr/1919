@@ -276,7 +276,7 @@ export const partingPhases=[
       if(step==='fire') g.mark(hearth,'Light the fire under the pot','Breakfast was his turn')
       else if(step==='boil') g.mark(hearth,'Wait for the pot to boil',g.deeds.has('takings')?'Let it boil up three times':'')
       else if(step==='serve'){
-        const next=who.filter(tag=>!served.includes(tag) && !g.tags[tag].dest && !g.tags[tag].hidden).map(tag=>g.tags[tag]).sort((a,b)=>distance(a,g.p)-distance(b,g.p))[0]
+        const next=who.filter(tag=>!served.includes(tag) && !g.tags[tag].dest && !g.tags[tag].path && !g.tags[tag].hidden).map(tag=>g.tags[tag]).sort((a,b)=>distance(a,g.p)-distance(b,g.p))[0]
         g.mark(next??hearth,'Hand round the bowls',served.length?'':'Ten bowls')
       }else if(step==='tenth') g.mark(extra,'Put the last bowl down')
       else if(step==='coat') g.mark(g.tags.dol,'Do up Chan’s jacket again')
@@ -286,7 +286,7 @@ export const partingPhases=[
       const {step,served,who}=g.now
       if(step==='fire' && g.at(hearth,2.4)) return {title:'Light the fire',time:2.6,fire:true}
       if(step==='serve'){
-        const tag=who.filter(tag=>!served.includes(tag) && !g.tags[tag].hidden && !g.tags[tag].dest && g.beside(g.tags[tag],2.5)).sort((a,b)=>distance(g.tags[a],g.p)-distance(g.tags[b],g.p))[0]
+        const tag=who.filter(tag=>!served.includes(tag) && !g.tags[tag].hidden && !g.tags[tag].dest && !g.tags[tag].path && g.beside(g.tags[tag],2.5)).sort((a,b)=>distance(g.tags[a],g.p)-distance(g.tags[b],g.p))[0]
         if(tag) return {title:tag===left(g)?tag==='sunDal'?'Set the bowl on his knee':'Take it to him. He can’t get up':'Hand over a bowl',serve:tag}
       }
       if(step==='tenth' && g.at(extra,2.6)) return {title:'Put the last bowl down',tenth:true}
@@ -297,11 +297,11 @@ export const partingPhases=[
       if(fire){
         g.log.fire=true
         g.step('boil')
-        for(const [i,tag] of now.who.entries()) Object.assign(tags[tag],{hidden:false,path:[[-3.4,306.4],[-3,301.6],[...circle[i]]],speed:1.3,pause:g.clock+2+i*1.5})
+        for(const [i,tag] of now.who.entries()) Object.assign(tags[tag],{hidden:false,path:[[-3.4,306.4],[-3,301.6],[...circle[i]]],speed:1.6,pause:g.clock+.6+i*1.1})
       }else if(serve){
         // The bowls go on round from hand to hand. Whoever can't get up waits for
         // his to be brought.
-        const next=now.who.filter(tag=>!now.served.includes(tag) && tag!==serve && tag!==left(g) && !tags[tag].hidden && !tags[tag].dest)
+        const next=now.who.filter(tag=>!now.served.includes(tag) && tag!==serve && tag!==left(g) && !tags[tag].hidden && !tags[tag].dest && !tags[tag].path)
           .sort((a,b)=>distance(tags[a],tags[serve])-distance(tags[b],tags[serve]))
         for(const tag of [serve,...serve===left(g)?[]:next.slice(0,3)]){
           now.served.push(tag)
@@ -322,7 +322,8 @@ export const partingPhases=[
       const {now,tags,clock}=g
       for(const tag of now.who) if(tags[tag] && !tags[tag].hidden && !tags[tag].path && !tags[tag].dest && now.step!=='crust' && now.step!=='coat') tags[tag].seated=true
       if(now.step==='water') g.step('fire')
-      if(now.step==='boil' && g.since>7 && !tags[now.who[1]].path) g.step('serve')
+      // He starts with whoever sits down first. The others come to the smell of it.
+      if(now.step==='boil' && g.since>5 && !tags[now.who[0]].path) g.step('serve')
       else if(now.step==='crust'){
         const {dol}=tags
         dol.seated=false

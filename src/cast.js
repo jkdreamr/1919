@@ -6964,10 +6964,12 @@ function heldProp(kind){
   const left=hand(-1),right=hand(1),owner=plan.inHand?left??right:root
   let prop,key
   let finger=null,touch=0,column=0,row=0
+  let swung,blow=-9
   root.userData.show=spec=>{
     // A finger on a name moves without the page being written again.
     finger=spec?.finger??null
-    const next=JSON.stringify(spec,(key,value)=>key==='finger'?undefined:value)
+    if(spec?.swung!==swung) swung=spec?.swung,blow=swung==null?-9:null
+    const next=JSON.stringify(spec,(key,value)=>key==='finger'||key==='swung'?undefined:value)
     if(next===key) return
     key=next
     prop?.removeFromParent()
@@ -6989,6 +6991,18 @@ function heldProp(kind){
       place(owner,0,0,0)
       owner.rotation.set(...plan[owner===left?'leftTurn':'rightTurn']??[0,0,0])
       owner.rotation.x-=.5*hang
+      // Down on the stone at once, and up again at leisure.
+      if(kind==='beater'){
+        blow??=time
+        const age=time-blow,down=smooth(age,-.01,.07)*(1-smooth(age,.13,.55))
+        owner.rotation.x+=.2-.5*down
+        owner.rotation.z+=.16*down
+        owner.position.x+=.03-.09*down
+        owner.position.y+=.02-.13*down
+        owner.position.z-=.17*down
+        // The wrist does the rest.
+        prop.rotation.set(.12-1.02*down,0,.05+.2*down)
+      }
       // It hangs from the hand and is always a little behind it.
       if(plan.hang && !still){
         const swing=sway*(1+1.1*sprint)

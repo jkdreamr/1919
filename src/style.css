@@ -546,6 +546,7 @@ main.map{padding:3vh 3vw;justify-content:center;background:#0e0f0eeb}
   text-shadow:0 1px 3px #000,0 0 10px #000;
 }
 #hud:has(#focus:not([hidden]))~#dialogue:not(.meal){padding-bottom:max(13vh,82px)}
+#dialogue.sheet{background:radial-gradient(38vw 100% at 50% 100%,rgb(var(--shade) / .9),rgb(var(--shade) / .84) 58%,transparent)}
 #dialogue.meal{top:0;bottom:auto;padding:3vh 11vw 6vh;background:linear-gradient(rgb(var(--shade) / .88),rgb(var(--shade) / .7) 64%,transparent)}
 #hud:has(~#dialogue.meal:not([hidden])) #fallback{top:24vh}
 #speaker{

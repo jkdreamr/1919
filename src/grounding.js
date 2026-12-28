@@ -177,6 +177,17 @@ export function grounding(scene,index){
 // After dark the open sky is the only light that reaches everybody, and it
 // comes from above and behind. Without it a man two steps away is a hole.
 export const skyRim={value:0}
+// 1 while there is fighting. Khaki on dead grass at thirty metres is nothing
+// at all on a screen. An eye that is looking for a man finds his outline, so
+// from eleven metres on he keeps a little warm light, most of it at the edge.
+export const fray={value:0}
+const remote=`
+  float away=fray*smoothstep(11.,27.,length(vViewPosition));
+  if(away>0.){
+    float side=1.-saturate(abs(dot(normal,normalize(vViewPosition))));
+    outgoingLight+=away*reflectedLight.indirectDiffuse/max(diffuseColor.rgb,vec3(.035))*vec3(.12,.092,.058)*(.5+1.7*side*side);
+  }
+`
 
 export function actorLight(obj,options,index){
   const rim=[1.3,1.3,0,1.6,2.3,2,1.8][index]
@@ -186,13 +197,18 @@ export function actorLight(obj,options,index){
     material.defines={...material.defines,BODY:1}
     const compile=material.onBeforeCompile
     const key=material.customProgramCacheKey()
-    material.customProgramCacheKey=()=>key+(options.quality?'actorLight'+rim:'')
+    material.customProgramCacheKey=()=>key+(options.quality?'actorLight'+rim:'fray')
     material.onBeforeCompile=(shader,renderer)=>{
       compile.call(material,shader,renderer)
       // A clone that also calls the material it came from gets here twice.
-      if(!options.quality || shader.uniforms.skyRim) return
+      if(shader.uniforms.fray) return
+      shader.uniforms.fray=fray
+      if(!options.quality){
+        shader.fragmentShader='uniform float fray;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',remote+'#include <opaque_fragment>')
+        return
+      }
       shader.uniforms.skyRim=skyRim
-      shader.fragmentShader='uniform float skyRim;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      shader.fragmentShader='uniform float skyRim,fray;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
         {
           vec3 eye=normalize(vViewPosition);
           vec3 up=viewMatrix[1].xyz;
@@ -211,6 +227,7 @@ export function actorLight(obj,options,index){
             float wrap=edge*against*smoothstep(-.3,.4,dot(normal,toSun));
             outgoingLight+=${rim.toFixed(2)}*wrap*sunSeen*directionalLights[0].color*(.55*diffuseColor.rgb+.035);
           #endif
+          ${remote}
         }
         #include <opaque_fragment>
       `)

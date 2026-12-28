@@ -329,7 +329,8 @@ export const narrowsPhases=[
       const {now,tags,clock}=g
       if(now.sprung) return
       const held=own && this.lead(g)>=107.1
-      Object.assign(now,{sprung:clock,waiting:false,held})
+      // Full daylight comes up over the first volleys.
+      Object.assign(now,{sprung:clock,waiting:false,held,light:'sunup'})
       if(held) g.deeds.add('heldFire')
       g.shout(held?'fire':own?'soon':'trapped')
       g.volleyUntil=clock+(held?3:.4)
@@ -548,7 +549,7 @@ export const narrowsPhases=[
   {
     // Half of them shoot while the other half runs, up a slope that a mountain
     // gun has begun to find.
-    id:'turns',start:[-6.4,132.4,2.9],light:'dawn',rain:.2,
+    id:'turns',start:[-6.4,132.4,2.9],light:'sunup',rain:.2,
     arrange(g){
       g.company(-3,134)
       Object.assign(g.log,{pot:'sunDal',jacket:'boy',gun:'east',jobs:['pine','logs','pit']})
