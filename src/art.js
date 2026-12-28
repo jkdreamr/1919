@@ -4,6 +4,7 @@ import {almanac} from './almanac.js'
 import {reedClump,reedMaterial} from './reeds.js'
 import {rickStraw,thatchEdges,tileRows} from './roofs.js'
 import {groundMaterial} from './ground.js'
+import {iceFloe,iceMaterial} from './iceFloe.js'
 import {opens,barkMaterial,chamfered,clayMaterial,stoneMaterial,poleMaterial,thatchMaterial,tileMaterial,timberMaterial,foliageMaterial,pebbleMaterial,onggiMaterial,basketMaterial} from './surfaces.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 import {coverGranite} from './coverGranite.js'
@@ -2043,6 +2044,7 @@ export class Art {
     }
     const paint=new T.MeshLambertMaterial({map:this.tex.paint})
     geometries.paint=geometries.pane=geometries.box
+    if(this.index===6) geometries.floe=iceFloe()
     geometries.lantern=geometries.pole
     const lantern=new T.MeshLambertMaterial({map:this.tex.grain,emissive:0xff9441,emissiveIntensity:1.35})
     const edge=map=>{
@@ -2070,7 +2072,7 @@ export class Art {
       tent:awningCloth,tentEnd:awningCloth,fish,herb,slate,scroll,mat:woven,brass,ring:brass,
       porcelain,bottle:porcelain,broth,scallion:bowl,kimchi,rice,quilt,lid:pottery,
       paint,pane,fruit,pottery,basket,foundation,awning:awningCloth,shortAwning:awningCloth,window:paper,brick,tile,thatch,
-      blossom,oldBlossom:blossom,oldPine:pine,oldPineBark:pineBark,willow,pole:poleMaterial(finish),willowBark:bark,
+      blossom,oldBlossom:blossom,oldPine:pine,oldPineBark:pineBark,willow,pole:poleMaterial(finish),willowBark:bark,...this.index===6&&{floe:iceMaterial()},
       shade,furrow:bed,rick:straws,gravel:chips,water,linen:fabric,leaves,pine,bowl,bark,pineBark,oldBark:bark,oldLeaves:leaves,timber,plaster,granite,cobble:granite
     }
     if(this.index===4){
@@ -2131,7 +2133,7 @@ export class Art {
       group.matrixWorldAutoUpdate=false
       this.scene.add(group)
       for(const [name,items] of Object.entries(groups)){
-        const mesh=batch(geometries[name],surfaces[name]||mat,items,!['shade','water','gravel','furrow','litter','stalk','pan','lid'].includes(name),group)
+        const mesh=batch(geometries[name],surfaces[name]||mat,items,!['shade','water','gravel','furrow','litter','stalk','pan','lid','floe'].includes(name),group)
         mesh.name=name
         if(name==='cellNumber') mesh.userData.localTexture=true
         if(name==='timber') this.timber.push({mesh,x,d,radius:detail?9:20})

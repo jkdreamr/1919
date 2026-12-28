@@ -294,10 +294,12 @@ export function settlement(art){
       const size=.13+stones()**3*.75
       shape('gravel',x,.02,v,size,size*.55,size*.9,i%3?0x77716a:0x928b82,stones()*6)
     }
-    for(let i=0;i<46;i++){
-      const s=i%2?south+.7:north-.7,x=stones()*56-28
+    // Few are large. They lie where the current pushed them, and some ride up on the stones.
+    for(let i=0;i<64;i++){
+      const s=i%2?south+.7:north-.7,x=stones()*56-28,w=.45+2.1*stones()**2.2
       if(Math.abs(x)<half) continue
-      shape('pane',x,.034,s+(stones()-.5),1.2+stones()*2.2,.03,.7+stones()*.9,0xaebcc2,stones()*.5)
+      const up=stones()<.24?.1:0
+      shape('floe',x,.03+up*.7,s+(stones()-.5)*1.5,w,.055,w*(.6+.35*stones()),[0x9fb0b8,0x8a9ba3,0xaab6ba][i%3],stones()*6.28,up*(stones()-.5)*2,up)
     }
     // Stakes and one rope, tied the evening before. It comes down with the
     // river bed, so that whoever is in the water can hold on to it.
