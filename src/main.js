@@ -827,7 +827,7 @@ function showBearers(){
 const storyLabels=[
   [],
   {chant:'Min-jae',crackdown:'Front of the march',aid:'Printer'},
-  ['','','','','','','Pistol','','Packet','','',''],
+  {arm:'Pistol',door:'Packet'},
   [],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
   [],
