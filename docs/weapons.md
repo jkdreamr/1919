@@ -43,6 +43,33 @@ The game supplies the colour. No third-party model or code is included.
 M1900. An Jung-geun used an M1900 at Harbin in 1909
 ([FN M1900](https://en.wikipedia.org/wiki/FN_M1900)).
 
+**Machine guns** (`src/machineGun.js`, drawn in `src/ordnanceArt.js`).
+
+- The Japanese gun is a Type 3 (1914): 6.5 mm, air-cooled with rings along the
+  barrel, on a tripod, fed from the left with 30-round strips at about 450
+  rounds a minute. It was first used in the Siberian intervention in 1919
+  ([Type 3 heavy machine gun](https://en.wikipedia.org/wiki/Type_3_heavy_machine_gun),
+  [IMFDB](https://imfdb.org/wiki/Type_3_heavy_machine_gun)). That a column in
+  Manchuria brought one in 1920 is likely; we have not seen a unit's own list.
+- The Northern Military Administration Office is recorded with 1,300 rifles, 150
+  pistols and 7 machine guns in August 1920, bought in the Primorye
+  ([북로군정서](https://encykorea.aks.ac.kr/Article/E0024657), read as a search
+  excerpt only). The model of those seven is not named there. The game gives them
+  a Russian Maxim on its wheeled mount, without the shield, because that is
+  what Russian and Czechoslovak units in the Primorye had. This is an inference.
+- The game fires both at about 510 rounds a minute in bursts of five to nine.
+  The time to feed a strip is set for play.
+
+**Grenades** (`src/grenades.js`). An unmarked egg of cast iron with a pin and a
+fuse of four seconds. The first one the Japanese army made in numbers is the
+[Type 10](https://en.wikipedia.org/wiki/Type_10_grenade) of 1921; before that
+it tried out several. We have found no source that names grenades at Bongo-dong or
+Cheongsan-ri. Both sides having a few is fiction, and the shape
+is nobody's in particular.
+
+**Bayonet.** Fifteen and a half inches of blade with a hooked guard, after the
+Type 30 bayonet that went with the Type 38.
+
 ### Known departures
 
 These need changes to moving parts, sights or hand placement, so they remain:
