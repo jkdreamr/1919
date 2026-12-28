@@ -88,6 +88,9 @@ export class PrisonFire {
           vec2 p=vec2(at.x*.55+low*3.,at.y*.34-time*.55+low*5.);
           float body=cloud(p+cloud(p*1.3-time*.09)*1.6);
           float thick=front*smoothstep(.25+.22*low,.72,body+.35*front*blaze);
+          // In the cells it thins out before the walls, which would cut it off in a line.
+          float cell=smoothstep(2.2,2.9,abs(at.x));
+          thick*=mix(1.,smoothstep(.2,1.5,abs(mod(at.y,5.)-2.5))*smoothstep(5.6,4.2,abs(at.x)),cell);
           float seat=exp(-max(0.,at.y+2.)*.16)*(.5+.6*blaze);
           float lamp=0.;
           for(int i=0;i<6;i++) lamp+=exp(-dot(vec2(at.x,at.y-2.-6.*float(i)),vec2(at.x,at.y-2.-6.*float(i)))*.7);
