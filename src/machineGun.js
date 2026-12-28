@@ -2,21 +2,20 @@
 import {bearing,chestDrop,clamp,distance,point} from './field.js'
 const able=a=>a?.hp>0 && !a.downed && !a.fled && !a.hidden && !a.retreating
 export function emplace(game,{x,d,yaw=0,arc=.6,side=-1,crew=[],strips=8,ready}){
-  const gun={x,d,yaw,arc,side,crew,strips,rounds:30,state:ready?'up':'carried',feeding:0,burst:false,focus:null,aim:yaw,left:0,rest:1,set:2.6,at:point(crew[0]?.x??x,crew[0]?.d??d)}
-  Object.defineProperty(gun,'out',{get(){return this.state==='out'},enumerable:true})
+  const gun={x,d,yaw,arc,side,crew,strips,rounds:30,state:ready?'up':'carried',out:false,feeding:0,burst:false,focus:null,aim:yaw,left:0,rest:1,set:2.6,at:point(crew[0]?.x??x,crew[0]?.d??d)}
   Object.defineProperty(gun,'empty',{get(){return !this.rounds && !this.strips},enumerable:true})
   ;(game.guns??=[]).push(gun)
-  for(const a of crew) a.gunner=gun
+  for(const a of crew) a.gun=gun
   return gun
 }
-export const saveGuns=game=>(game.guns??[]).map(({crew,out,empty,...g})=>({...g,crew:crew.map(a=>game.people.indexOf(a))}))
+export const saveGuns=game=>(game.guns??[]).map(({crew,empty,...g})=>({...g,crew:crew.map(a=>game.people.indexOf(a))}))
 export function restoreGuns(game,list){
   game.guns=[]
   for(const g of list??[]){const {state,...rest}=g,gun=emplace(game,{...rest,crew:g.crew.map(i=>game.people[i]).filter(Boolean)});Object.assign(gun,{...rest,crew:gun.crew,state})}
 }
 export function gunAi(game,a,dt){
-  const gun=a.gunner
-  if(!gun || gun.state==='out' || !able(a)) return false
+  const gun=a.gun
+  if(!gun?.crew || gun.out || !able(a)) return false
   const i=gun.crew.filter(able).indexOf(a),spot=point(gun.x+(i?i*.9-1.4:0),gun.d-Math.cos(gun.yaw)*(.8+(i>1?.9:0)))
   if(distance(a,spot)>.4){game.walk(a,spot,gun.state==='carried'?2.7:3,dt);return true}
   a.duck=.62;a.yaw=gun.aim;a.guardPoint=spot
@@ -26,13 +25,13 @@ export function stepGuns(game,dt,input){
   game.gunNear=null
   for(const gun of game.guns??[]){
     const crew=gun.crew.filter(able)
-    if(gun.state!=='out' && !crew.length && gun.side<0){gun.state='out';game.emit('gunOut',gun)}
+    if(!gun.out && !crew.length && gun.side<0){gun.out=true;game.emit('gunOut',gun)}
     if(crew[0]){gun.at=point(crew[0].x,crew[0].d)
       if(gun.state==='carried' && distance(crew[0],gun)<1.3) gun.state='setting'
       if(gun.state==='setting' && (gun.set-=dt)<0) gun.state='up'}
     if(gun.feeding){gun.feeding=Math.max(0,gun.feeding-dt);if(!gun.feeding && gun.strips>0) gun.strips--,gun.rounds=30}
-    if(gun.state==='up') fireGun(game,gun,crew,dt)
-    if(gun.state==='out' && !gun.locked && distance(game.p,gun)<1.7) game.gunNear=gun
+    if(gun.state==='up' && !gun.out) fireGun(game,gun,crew,dt)
+    if(gun.out && !gun.locked && distance(game.p,gun)<1.7) game.gunNear=gun
   }
   const press=input.interact && !game.gunHeld;game.gunHeld=input.interact
   if(game.manning){
