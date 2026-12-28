@@ -10,8 +10,12 @@ const names=[
   ['백길수','Baek Gil-su'],['허종태','Heo Jong-tae'],['심재복','Shim Jae-bok'],['곽만출','Kwak Man-chul'],
   ['하동구','Ha Dong-gu'],['마용식','Ma Yong-sik'],['차돌석','Cha Dol-seok'],['민억수','Min Eok-su'],
   ['우삼봉','Woo Sam-bong'],['변학수','Byeon Hak-su'],['도재근','Do Jae-geun'],['엄기섭','Eom Gi-seop'],
-  ['채수돌','Chae Su-dol'],['천명구','Cheon Myeong-gu'],['석달수','Seok Dal-su'],['맹종호','Maeng Jong-ho']
+  ['채수돌','Chae Su-dol'],['천명구','Cheon Myeong-gu'],['석달수','Seok Dal-su'],['맹종호','Maeng Jong-ho'],
+  // Seong-ho's four, whom he calls by name. Nobody else gets one of these.
+  ['오병구','Oh Byeong-gu'],['지명길','Ji Myeong-gil'],['구달평','Gu Dal-pyeong'],['표대식','Pyo Dae-sik']
 ]
+const common=names.length-4
+export const rearGuard=[0,1,2,3].map(i=>common+i)
 
 // Whoever the story already calls by name keeps that one.
 const known={lee:'Dong-wook',mentor:'Seong-ho'}
@@ -25,8 +29,8 @@ export function nameOf(game,a){
     // Nobody in this fight shares a name, nor takes one from the dead.
     const used=new Set(game.people.map(b=>b.who))
     for(const ko of game.raid?.fallen??[]) used.add(names.findIndex(n=>n[0]===ko))
-    let i=(a.seed*13+7*(game.index??0))%names.length
-    for(let n=0;n<names.length && used.has(i);n++) i=(i+1)%names.length
+    let i=(a.seed*13+7*(game.index??0))%common
+    for(let n=0;n<common && used.has(i);n++) i=(i+1)%common
     a.who=i
   }
   const [ko,en]=names[a.who%names.length]
