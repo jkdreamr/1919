@@ -209,28 +209,33 @@ export const hollowPhases=[
         Object.assign(now,{pair:null,empty:false,pace:null})
         g.step('pot')
       }else if(now.step==='carry'){
-        if(tags.sunDal && now.march.at>30 && now.march.who.sunDal){
+        if(tags.sunDal && now.march.at>18 && now.march.who.sunDal){
           delete now.march.who.sunDal
-          g.post('sunDal',pack.x,pack.d,{speed:3.6,guardPoint:null})
+          g.post('sunDal',pack.x,pack.d,{speed:3.8,guardPoint:null})
         }
         // Sun-dal has carried heavier. He takes it off their hands.
-        if(p.d>76.5 && Math.abs(p.x)<6){
-          for(const tag of ['mentor','lookout']) delete now.march.who[tag]
-          g.post('mentor',3.9,84.6)
-          g.post('lookout',-5.4,80.9)
+        if(p.d>pack.d-2.5 && (!tags.sunDal || distance(p,tags.sunDal)<4) || p.d>pack.d+4){
           Object.assign(now,{pair:null,empty:false,pace:null})
+          Object.assign(now.march.who,{lee:[1.6,1.2],sunDal:[-2.4,-.8]})
+          if(tags.sunDal) tags.sunDal.guardPoint=null
           g.log.pot='sunDal'
-          now.march.who.lee=[1.6,1.2]
           g.emit('ready')
-          g.talk('parted')
           g.step('farewell')
         }
       }else if(now.step==='farewell'){
-        if(g.since>1 && g.once('off')){
+        if(p.d<76.5) return
+        if(g.once('up')){
+          for(const tag of ['mentor','lookout']) delete now.march.who[tag]
+          g.post('mentor',3.9,84.6)
+          g.post('lookout',-5.4,80.9)
+          g.talk('parted')
+          now.upAt=g.clock
+        }
+        if(g.clock-now.upAt>1 && g.once('off')){
           for(const [i,[tag]] of packing.entries()) g.sendOff(tag,[...tags[tag].d<76?[[0,79]]:[],...overTheShoulder],{speed:1.55+.06*i,leaves:true,pause:g.clock+i*1.4})
           g.sendOff('dol',overTheShoulder,{speed:1.6,leaves:true,pause:g.clock+13})
         }
-        if(g.queue.length<2 && g.since>6) g.next()
+        if(g.queue.length<2 && g.clock-now.upAt>6) g.next()
       }
     }
   },

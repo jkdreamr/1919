@@ -34,10 +34,10 @@ const flank=g=>knolls[across(gunSide(g))]
 const flankName=g=>across(gunSide(g))==='west'?'left':'right'
 
 const works={
-  pine:{at:()=>point(-6.2,112.8),need:52,title:'Saw the pine nearly through',label:'Pine · falls on the first men in',done:'The pine is ready to fall'},
-  logs:{at:()=>point(3.4,123.4),need:52,title:'Stack the logs',label:'Logs · stop a rush up the lane',done:'The logs are ready to roll'},
-  pit:{at:g=>flank(g).pit,need:48,title:'Dig the rifle pit',label:'Rifle pit · holds the side without the gun',done:'The rifle pit is deep enough'},
-  bank:{at:()=>point(0,130.2),need:48,title:'Bank up earth across the gap',label:'Earth bank · cover between the knolls',done:'There’s cover across the gap'}
+  pine:{at:()=>point(-6.2,112.8),need:52,title:'Saw the pine nearly through',label:'Pine',use:'It will fall on the first men in',done:'The pine is ready to fall'},
+  logs:{at:()=>point(3.4,123.4),need:52,title:'Stack the logs',label:'Logs',use:'They will stop a rush up the lane',done:'The logs are ready to roll'},
+  pit:{at:g=>flank(g).pit,need:48,title:'Dig the rifle pit',label:'Rifle pit',use:'It guards the side the gun can’t reach',done:'The rifle pit is deep enough'},
+  bank:{at:()=>point(0,130.2),need:48,title:'Bank up earth across the gap',label:'Earth bank',use:'Cover for whoever crosses between the knolls',done:'There’s cover across the gap'}
 }
 const pairs=[['haeSu','chilBok'],['giTae','lookout']]
 const both={haeSu:'Hae-su and Chil-bok',giTae:'Gi-tae and Baek'}
@@ -95,8 +95,9 @@ export const narrowsPhases=[
       }
       if(step==='work'){
         const left=now.lightAt-g.clock,free=now.crews.some(crew=>!crew.job)
-        const next=this.open(g).map(job=>works[job].at(g)).sort((a,b)=>distance(a,p)-distance(b,p))[0]
-        return g.mark(next??placeOf(g),free?'Look at a job and send two men':'Lend a hand while there’s time',left>45?'About a minute until light':left>20?'Half a minute until light':'It’s getting light')
+        const next=this.open(g).map(job=>works[job].at(g)).sort((a,b)=>distance(a,p)-distance(b,p))[0],meant=this.meant(g)
+        return g.mark(next??placeOf(g),left>45?'Get the pass ready. A minute until light':left>20?'Get the pass ready. Half a minute until light':'Finish what you can. It’s getting light',
+          meant?works[meant.job].use:free?'Look at a job and send two men':'Lend a hand with one of them')
       }
       g.mark(placeOf(g),'Get down and lie still','They’re coming up the lane')
     },
@@ -113,7 +114,7 @@ export const narrowsPhases=[
       const meant=this.meant(g)
       if(!meant) return
       const {job,range}=meant,crew=now.crews.find(crew=>!crew.job)
-      if(!this.manned(g,job) && crew) return {title:'Send '+both[crew.men[0]]+': '+works[job].label.split(' · ')[0].toLowerCase(),send:job}
+      if(!this.manned(g,job) && crew) return {title:'Send '+both[crew.men[0]]+': '+works[job].label.toLowerCase(),send:job}
       if(range<2.8) return {title:works[job].title,time:3,job}
     },
     // His friend takes the other end of whatever he is doing.

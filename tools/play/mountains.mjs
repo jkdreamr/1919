@@ -149,7 +149,6 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
     plan.go=at(g.tags[me.dress].x,g.tags[me.dress].d)
     plan.near=1.4
   }
-  if(id==='ridge' && now.step==='hide') Object.assign(plan,{crouch:!wild,near:1,fight:wild?'halt':false})
   if(id==='bridge'){
     if(now.step==='picket'){
       // Lie down behind the bank, wait for the whistle, then fire first. Or
