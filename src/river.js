@@ -2,7 +2,7 @@ import {bearing,clamp,distance,point} from './field.js'
 import {read} from './rhythm.js'
 import {setPage} from './book.js'
 import {ahead,by,play} from './cues.js'
-import {along,cartAt,farm,hole,meet,onIce,passed,reedbed,shore,thin,way} from './riverPlaces.js'
+import {along,cartAt,farm,firm,hole,meet,onIce,passed,reedbed,shore,thin,way,wreck} from './riverPlaces.js'
 
 // The winter after Ashes. Mi-ja sent him to somebody who takes people over a
 // river, past soldiers with a lantern. On the ice people say as little as they
@@ -49,7 +49,7 @@ const back=(trail,metres)=>{
 function file(ops,dt,names=line(ops.facts)){
   const {p,game}=ops,trail=ops.trail??=lineTo(ops.facts.station??0)
   if(distance(p,trail.at(-1))>.35) trail.push(point(p.x,p.d))
-  if(trail.length>160) trail.shift()
+  if(trail.length>600) trail.shift()
   names.forEach((name,k)=>{
     const a=ops.who(name),spot=back(trail,1.75*(k+1)),left=distance(a,spot)
     if(a.path?.length || a.pose) return
@@ -95,8 +95,8 @@ function tread(ops,dt,load=1,rest=.4){
   return ops.strain>=1
 }
 // In to the knee, out on the rope, and back to where it last held.
-function under(ops,sound,lines){
-  const {game,facts}=ops
+function under(ops,sound,lines,place=()=>stand(ops,ops.facts.station??0)){
+  const {game}=ops
   if(!ops.sunk){
     ops.sunk=1
     game.curtain={from:ops.clock}
@@ -106,7 +106,7 @@ function under(ops,sound,lines){
   if(!ops.black) return true
   ops.sunk=0
   lines()
-  stand(ops,facts.station??0)
+  place()
   ops.unveil()
   ops.save()
   return true
@@ -178,6 +178,47 @@ function whistle(ops){
   ops.taps=[]
   return read(times)
 }
+// The two with the lantern go by on the dyke while everybody is still talking.
+const lie=point(-6.6,6.4)
+function patrol(ops,dt){
+  const {facts,p,game}=ops,one=ops.who('lamp'),two=ops.who('mate')
+  if(ops.sunk) return under(ops,'signal',()=>{
+    ops.talk([N('엎드려. 움직이지 말고.','Get down. And don’t move.')],true)
+  },()=>{
+    Object.assign(p,lie,{yaw:Math.PI,speed:0,crouch:0})
+    facts.by=0
+  }) && false
+  if(!facts.by){
+    facts.by=1
+    Object.assign(one,point(-25,3.3),{still:null})
+    Object.assign(two,point(-26.6,2.7),{still:null})
+    ops.send(one,[[-14,2.9],[-2,1.7],[9,2.4],[24,3.4],[36,5]],2.3)
+    ops.send(two,[[-15.4,2.4],[-3.6,1.2],[7.4,1.8],[22.4,2.8],[34.4,4.4]],2.3)
+    game.queue.splice(1)
+    ops.talk([N('쉿. 불빛이다. 엎드려.','Shh. A light. Get down.')],true)
+    ops.seen=0
+  }
+  for(const id of ['namil','dol','oldman','sundeok']) Object.assign(ops.who(id),{pose:'hide',path:null})
+  const gap=distance(p,one),low=p.crouch>.6,near=gap<11
+  ops.pool={x:one.x+3.2*Math.sin(one.yaw)-.6,d:one.d+3.2*Math.cos(one.yaw)+1.6,on:1,near}
+  ops.aim(null,'',low?near?'Don’t move':'Stay down until they have gone by':'Get down before the light comes',low?'':'Hold C to lie down')
+  // Out of the reeds, on his feet, or on his way somewhere.
+  const plain=near && (!low || p.speed>.5) || gap<3.2
+  ops.seen=clamp((ops.seen??0)+(plain?dt*(p.speed>1?1.6:1):-dt),0,2)
+  if(ops.seen>1.1){
+    ops.seen=0
+    ops.talk([C('誰だ！','Who’s there!')],true)
+    ops.sunk=0
+    under(ops,'signal',()=>{})
+    return false
+  }
+  if(one.x<9.5) return false
+  for(const id of ['namil','dol','oldman','sundeok']) if(ops.who(id).pose==='hide') ops.who(id).pose=null
+  ops.pool=null
+  facts.by=2
+  ops.save()
+  return true
+}
 const reeds={
   from:[.8,-8.6,-.36,-.03],
   enter(ops){
@@ -221,12 +262,17 @@ const reeds={
       wait(ops,id,a.x,a.d)
     }
     ops.aim(ops.who('namil'),'Nam-il','Ask Nam-il to take you over the river','')
-    return play(ops,'met',dt,[
+    if(facts.by!==2 && !play(ops,'met',dt,[
       [has(ops,'boatmanFreed')?J('감옥에 있던 사공 아저씨랑, 가겟집 미자 아주머니요.','The boatman from the prison, and Mi-ja from the village shop.'):J('가겟집 미자 아주머니요.','Mi-ja, from the village shop.'),
         J('강을 건너게 해 주세요. 독립군에 들어가려고요.','Please take me over the river. I want to join the independence army.')],
       ...has(ops,'boatmanFreed')?[[N('그 사공이 살아 있어? …다행이네.','The boatman’s alive? …That’s good.')]]:[],
       [N('집에서는 알아?','Does your family know?'),J('…집에는 이제 아무도 없어요.','…There’s nobody at home any more.')],
-      1.8,
+      1.2
+    ])) return false
+    if(facts.by!==2 && !patrol(ops,dt)) return false
+    return play(ops,'met2',dt,[
+      1,
+      [N('…지나갔다. 돌아오기 전에 건너야 돼.','…They’ve gone by. We have to be over before they come back.')],
       [N('…이 셋도 오늘 밤 건너. 같이 가자.','…These three are crossing tonight as well. We’ll go together.')],
       [has(ops,'lesson')?U('떡 오빠다.','It’s the rice-cake boy.'):U('선생님 오빠다.','That’s Teacher’s brother.'),J('…그래. 은지 오빠야.','…Yes. I’m Eun-ji’s brother.')],
       1.2,
@@ -237,7 +283,7 @@ const reeds={
       [N('강이 얼었으니 걸어서 건넌다. 둑에 군인들이 있어. 조용히.','The river’s frozen, so we walk. There are soldiers on the bank. Quiet.')]
     ])
   },
-  skip(ops){ops.facts.met=1}
+  skip(ops){Object.assign(ops.facts,{met:1,by:2})}
 }
 
 // ---- Two: somebody with big feet -------------------------------------------
@@ -442,8 +488,10 @@ const lamp={
     ops.who('namil').leg=0
     ops.facts.time.sweep=0
     // They have been on the bank all along. They come this way when they hear him.
-    ops.send(ops.who('lamp'),[[-24,10.6],[-12.4,13.4],[-2.4,12.4]],2.6)
-    ops.send(ops.who('mate'),[[-25,9.4],[-14.4,13.2],[-4,11.8]],2.6)
+    Object.assign(ops.who('lamp'),point(38,9))
+    Object.assign(ops.who('mate'),point(39.4,8.2))
+    ops.send(ops.who('lamp'),[[24,10.6],[10.4,12.6],[-2.4,12.4]],2.6)
+    ops.send(ops.who('mate'),[[25.4,9.6],[12,12],[-.8,11.6]],2.6)
   },
   resume(ops){
     ops.trail=null
@@ -475,7 +523,7 @@ const lamp={
       ops.aim(ops.said('down')?null:him,'Nam-il',ops.said('down')?'Soldiers. Get down when the light comes':'Catch up with Nam-il','')
       file(ops,dt)
       him.still={face:'lamp'}
-      if(ops.who('lamp').x>-21 && ops.once('down')) ops.talk([N('군인들이다. 엎드려.','Soldiers. Down.'),N('불빛이 오면 움직이지 마.','When the light comes, don’t move.')],true)
+      if(ops.who('lamp').x<21 && ops.once('down')) ops.talk([N('군인들이다. 엎드려.','Soldiers. Down.'),N('불빛이 오면 움직이지 마.','When the light comes, don’t move.')],true)
       return false
     }
     him.still=null
@@ -665,6 +713,10 @@ function roll(ops,dt){
     if(stone.run>stone.next || gone){
       stone.next=stone.run+.72
       game.emit(t>.42?'tockHigh':'tockLow',stone)
+      if(t>.42 && facts.hunt===2 && !ops.listen){
+        ops.listen=2.6
+        if(quiet(ops)) ops.once('listening',[C('…何の音だ？','…What was that?')])
+      }
     }
     if(!gone && stone.run<6.1 && ops.field.open(stone.x,stone.d,.05)) return
     if(gone) game.emit('drip',stone)
@@ -687,6 +739,74 @@ function roll(ops,dt){
   game.emit('cloth',p)
   ops.stone={x:at.x,d:at.d,fx:at.x,fd:at.d,yaw:p.yaw,run:0,next:.3}
 }
+// They were at the next bend when he went in, and they heard it. The way over
+// is there for anybody to see: five people have just walked it.
+const hunting={story:.8,resistance:1,veteran:1.15}
+const metres=n=>Math.ceil(n/.35)
+function setBack(ops,gap=24){
+  const {trail}=ops,one=ops.who('mate'),two=ops.who('lamp')
+  ops.walked=trail
+  ops.step=clamp(trail.length-1-metres(gap),0,trail.length-1)
+  Object.assign(one,trail[ops.step],{path:null,still:null,yaw:bearing(trail[ops.step],trail[Math.min(ops.step+3,trail.length-1)])})
+  Object.assign(two,trail[Math.max(0,ops.step-6)],{path:null,still:null})
+}
+function hunt(ops,dt){
+  const {facts,p,game}=ops,one=ops.who('mate'),two=ops.who('lamp'),hard=hunting[game.difficulty]??1
+  if(!facts.hunt){
+    facts.hunt=1
+    const home=[[24,10.4],[10,11.4],[-4.8,12.8]]
+    for(const a of [one,two]) a.still=null,ops.send(a,home.filter(([x])=>x<a.x-1),3.5)
+  }
+  if(facts.hunt===1){
+    if(two.x<25 && quiet(ops)) ops.once('heard',[N('불이 돌아온다. …빠지는 소리를 들었어.','The light’s coming back. …They heard him go in.')])
+    if(one.path?.length || two.path?.length) return
+    facts.hunt=2
+    ops.talk([B('足跡だ。追え！','Footprints. After them!'),N('발자국을 따라온다. 서둘러.','They’re following our footprints. Hurry.')])
+    ops.walked=ops.trail
+    ops.step=metres(4)
+  }
+  const {trail}=ops
+  if(ops.walked!==trail) setBack(ops,Math.max(24,(trail.length-1-(ops.step??0))*.35))
+  const behind=(trail.length-1-ops.step)*.35
+  ops.behind=behind
+  // Any stone that sings might be somebody.
+  ops.listen=Math.max(0,(ops.listen??0)-dt)
+  const pace=ops.listen?0:(behind>24?3.5:behind>13?2.1:1.08)*hard
+  if(pace && ops.step<trail.length-1){
+    game.walk(one,trail[Math.min(ops.step+2,trail.length-1)],pace,dt)
+    if(distance(one,trail[ops.step+1])<.5) ops.step++
+  }else one.walk=0
+  const heel=trail[Math.max(0,ops.step-6)]
+  if(distance(two,heel)>.5) game.walk(two,heel,clamp(distance(two,heel)*1.4,.8,3.4),dt)
+  else two.walk=0
+  const ahead=point(two.x+3.4*Math.sin(two.yaw),two.d+3.4*Math.cos(two.yaw))
+  ops.pool??={...ahead,on:0}
+  Object.assign(ops.pool,{x:ops.pool.x+(ahead.x-ops.pool.x)*(1-Math.exp(-dt*3)),d:ops.pool.d+(ahead.d-ops.pool.d)*(1-Math.exp(-dt*3)),on:Math.min(1,ops.pool.on+dt),near:false})
+  if(behind<3.2) return caught(ops)
+  if(behind>27) return
+  if(!ops.once('halt',[B('止まれ！ 撃つぞ！','Stop, or I’ll shoot!')])) shoot(ops,dt,one,hard)
+}
+const caught=ops=>{ops.taken=true}
+function shoot(ops,dt,a,hard){
+  const {facts,p,game}=ops,low=p.crouch>.6
+  a.aim=ops.elapsed('shot',dt)>2.6/hard?1:Math.max(0,(a.aim??0)-dt*2)
+  if(a.aim) a.yaw=bearing(a,p)
+  if(facts.time.shot<(3.9+(a.seed+(facts.rounds??0)*7)%5*.35)/hard) return
+  facts.time.shot=0
+  // The first two are for the ice. After that he has found the range.
+  const n=facts.rounds=(facts.rounds??0)+1,hit=n>2 && Math.random()<.24*hard*(low?.2:1)
+  const side=(n%2?1:-1)*(.7+.9*Math.random()),at=hit?p:point(p.x+side*Math.cos(p.yaw)+.8*Math.sin(p.yaw),p.d-side*Math.sin(p.yaw)+.8*Math.cos(p.yaw))
+  Object.assign(a,{fire:1,shotTarget:{x:at.x,d:at.d,y:hit?.9:.05}})
+  game.emit('enemy',a,a.shotTarget)
+  if(!hit){
+    game.emit('impact',{x:at.x,d:at.d,y:.05},{surface:'stone'})
+    if(n===1) ops.talk([U('딱총이에요?','Is that a popgun?'),J('…응. 꼭 잡아.','…Yes. Hold tight.')],true)
+    else if(n===2) ops.talk([N('엎드려서 가면 잘 안 맞아.','They can’t hit what’s flat on the ice.')],true)
+    return
+  }
+  if(p.hp<=26) return caught(ops)
+  game.damage(p,26,p,a)
+}
 const sounding={
   enter(ops){
     const {facts}=ops
@@ -698,9 +818,22 @@ const sounding={
     ops.trail=null
     ops.strain=0
     ops.stone=null
+    ops.taken=false
+    ops.walked=null
+    if(ops.facts.hunt) ops.facts.hunt=2,ops.trail=lineTo(ops.facts.station??0),setBack(ops)
   },
   update(ops,dt){
     const {facts,p,game}=ops,him=ops.who('namil'),dol=ops.who('dol'),wet=facts.way!=='door'
+    if(ops.taken){
+      under(ops,'signal',()=>{
+        ops.taken=false
+        facts.taken=(facts.taken??0)+1
+        facts.time.shot=0
+        p.hp=100
+        ops.talk([N('뒤돌아보지 마. 앞만 봐.','Don’t look back. Eyes in front.')],true)
+      })
+      return false
+    }
     if(ops.sunk || tread(ops,dt,1,.02)){
       if(!ops.sunk) facts.lost=(facts.lost??0)+1
       return through(ops) && false
@@ -725,9 +858,10 @@ const sounding={
       [N('굴려 봐. 좋은 얼음은 둔하게 울리고, 나쁜 얼음은 가늘게 울어.','Roll one. Good ice knocks. Bad ice sings.')]
     ])
     if(facts.bagged) roll(ops,dt)
+    if((facts.cue?.luck??0)>1 || facts.hunt) hunt(ops,dt)
     const lit=wet?'Get Dol-i to the lit house':'Get everybody to the lit house'
     ops.aim(farm,'Lit window',facts.bagged?lit:'Find a safe way over the last stretch',!facts.bagged?'':ops.strain>.2?'Step back the way you came':
-      facts.tossed.length<3?'Roll a stone first · A dull knock is good ice':'')
+      facts.tossed.length<3?'Roll a stone first · A dull knock is good ice':facts.hunt===2 && ops.behind<14?'They are close behind you':'')
     if(!told) return false
     if(ops.strain>.3) ops.chat('backup',[N('거긴 서 있지 마. 뒤로. 뒤로!','Don’t stop on that. Back. Back!')])
     // He can't lead, but he can worry out loud.
@@ -744,11 +878,132 @@ const sounding={
   leave(ops){
     ops.stone=null
     ops.flat=false
+    ops.pool=null
+    ops.facts.station=way.length-1
   },
   skip(ops){Object.assign(ops.facts,{station:way.length-1,tossed:[]})}
 }
 
-// ---- Eight: the other side ----------------------------------------------------
+// ---- Eight: the corporal -------------------------------------------------------
+// He sees them step ashore and comes straight at them, and nobody has rolled a
+// stone there. The rope that held Dol-i is still round the player's waist.
+const brink=point(-1.2,54.4),posts={namil:[-.5,70],dol:[-2.2,71.6],oldman:[1.6,71.4]}
+const sinkIn=ops=>{
+  Object.assign(ops.who('mate'),{...wreck,lift:-1.02,path:null,walk:0,aim:0,afraid:true,still:{...wreck,face:'lamp'}})
+}
+const kneels=ops=>Object.assign(ops.who('lamp'),{path:null,walk:0,aim:0,pose:'tend',still:{...brink,face:'mate'}})
+const homeward=ops=>{
+  const list=[...way.slice(4,11)].reverse()
+  for(const id of ['lamp','mate']) if(!ops.who(id).hidden){
+    Object.assign(ops.who(id),{pose:null,afraid:false})
+    ops.send(ops.who(id),list,1.5)
+  }
+  ops.pool=null
+}
+const lost={
+  enter(ops){
+    const {facts}=ops,to=(a,end)=>ops.send(a,[...way.filter(([,d])=>d>a.d+1 && d<50),end],4.6)
+    facts.water=0
+    Object.assign(ops.who('mate'),{still:null,aim:0})
+    Object.assign(ops.who('lamp'),{still:null,aim:0})
+    to(ops.who('mate'),[wreck.x,wreck.d])
+    to(ops.who('lamp'),[brink.x,brink.d])
+  },
+  resume(ops){
+    ops.trail=null
+    ops.strain=0
+    const {water}=ops.facts
+    if(!water) return lost.enter(ops)
+    if(water<3) sinkIn(ops),kneels(ops)
+  },
+  update(ops,dt){
+    const {facts,p,game}=ops,one=ops.who('mate'),two=ops.who('lamp'),him=ops.who('namil')
+    if(ops.sunk || tread(ops,dt,.7)) return through(ops) && false
+    for(const [id,[x,d]] of Object.entries(posts)){
+      const a=ops.who(id)
+      if(id==='dol' && facts.carried || a.path?.length) continue
+      if(distance(a,point(x,d))>1.2) goes(ops,id,[[x,d]],2.4)
+      else a.still??={x,d,face:'mate'}
+    }
+    if(!facts.water){
+      ops.aim(him,'Nam-il','Get off the ice','')
+      if(p.d>shore.north+.5) ops.chat('land',[N('땅이다. 다 왔어.','That’s land. We’re over.')])
+      if(one.path?.length && ops.elapsed('run',dt)<14) return false
+      facts.water=1
+      sinkIn(ops)
+      game.emit('iceCrack',wreck)
+      game.emit('plunge',wreck)
+      game.queue.splice(1)
+      ops.talk([B('うわっ！','Aah!'),C('伍長殿！ 伍長殿！','Corporal! Corporal!')],true)
+      ops.save()
+      return false
+    }
+    if(!two.path?.length && two.pose!=='tend' && facts.water<3) kneels(ops)
+    if(facts.water<3) ops.pool={x:wreck.x-.5,d:wreck.d-.2,on:.85}
+    if(facts.water===1){
+      const told=play(ops,'lost',dt,[
+        .7,
+        [B('助けてくれ！ 足が…！','Help me! My legs…!')],
+        [N('혼자선 못 꺼내. 저 애도 빠져.','That boy can’t pull him out alone. He’ll go in too.')],
+        [facts.rounds?J('우릴 쏜 사람이잖아요.','He was shooting at us.'):J('우릴 잡으러 온 사람이잖아요.','He came to catch us.'),N('…알아.','…I know.')],
+        1,
+        [N('줄은 네가 갖고 있어.','You’ve got the rope.')]
+      ]),t=ops.elapsed('freeze',dt)
+      ops.aim(wreck,'The corporal','There’s a man in the river','Throw him your rope, or tell Nam-il to walk on')
+      if(told && t>20) ops.chat('sleepy',[U('저 아저씨는 졌어요?','Did that man lose?')])
+      if(told && t>29) ops.chat('mother',[B('…母さん。','…Mother.')])
+      if(p.d<66.6 && quiet(ops)) ops.once('please',[C('頼む！ 頼む！','Please! Please!')])
+      if(onIce(p) && ops.offer('throw',wreck,'Throw him the rope',{time:.7,reach:6.5,front:.5,height:.3,hands:'fence'})){
+        facts.water=2
+        facts.pulls=0
+        game.emit('cloth',wreck)
+        ops.talk([J('잡아!','Grab it!')],true)
+        ops.save()
+        return false
+      }
+      const gone=t>48
+      if(!gone && !(told && ops.offer('leave',him,'Tell Nam-il to walk on',{reach:2.6,front:.3,height:1.1,time:.6}))) return false
+      facts.water=4
+      game.emit('drip',wreck)
+      homeward(ops)
+      ops.talk(gone?[N('…조용해졌네.','…It’s gone quiet.')]:[J('…가요.','…Let’s go.'),N('…그래.','…All right.')],true)
+      ops.save()
+      return false
+    }
+    if(facts.water===2){
+      ops.aim(ops.active||facts.pulls?null:wreck,'The corporal','Pull him out','Hold E and step back, then again')
+      if(!ops.offer('pull',wreck,facts.pulls?'Again':'Pull him out',{time:1.35,reach:ops.active?11.4:12,front:.3,height:.2,pull:true,hands:'pull'})) return false
+      const n=++facts.pulls
+      one.lift=[-1.02,-.72,-.36,0][Math.min(3,n)]
+      game.emit('scrape',one)
+      if(n<3) return ops.talk([[N('한 번 더!','Again!')],[C('もう少しだ！','Nearly there!')]][n-1],true),false
+      facts.water=3
+      Object.assign(one,{lift:0,still:null,afraid:true})
+      goes(ops,'mate',[[.6,55.9],[-.3,55]],1.1)
+      done(ops,'corporalPulled')
+      return false
+    }
+    if(facts.water===3){
+      ops.aim(him,'Nam-il','Go back to the others','')
+      const told=play(ops,'why',dt,[
+        1.2,
+        [B('…なぜだ。','…Why?')],
+        [N('이 강에서는 다 내 손님이야.','On this river everybody’s my passenger.')],
+        .8,
+        [C('…行け。足跡は、風で消えた。','…Go. The wind covered your footprints.')],
+        ()=>{homeward(ops)}
+      ])
+      return told && by(ops,him,3.6) && quiet(ops)
+    }
+    ops.aim(him,'Nam-il','Go on to the house','')
+    one.lift=Math.max(-2.3,one.lift-dt*.8)
+    return quiet(ops) && ops.elapsed('after',dt)>2.2
+  },
+  leave(ops){if(ops.facts.water===4) ops.who('mate').hidden=true},
+  skip(ops){Object.assign(ops.facts,{water:4});ops.who('mate').hidden=true}
+}
+
+// ---- Nine: the other side ----------------------------------------------------
 const spot=point(-1.4,72.4),sill=point(1.9,74.6)
 const bank={
   enter(ops){
@@ -826,7 +1081,7 @@ const bank={
   skip(ops){Object.assign(ops.facts,{ashore:1,dry:1,swept:1,standing:1})}
 }
 
-// ---- Nine: somebody else has a cart -------------------------------------------
+// ---- Ten: somebody else has a cart -------------------------------------------
 const scratch=point(.3,76.8)
 const parting={
   enter(ops){
@@ -882,7 +1137,7 @@ const parting={
       facts.named=1
       ops.save()
     }
-    if(by(ops,cartAt,7.5)) ops.once('ox',[M('남일이가 보냈지? 춥다. 어서 타.','Nam-il sent you, didn’t he? You’re frozen. Climb on.')])
+    if(by(ops,cartAt,7.5)) ops.once('ox',[...facts.rounds?[K('총소리를 들었어. 다 건넜어?','We heard shooting. Did everybody get over?'),J('…네. 다요.','…Yes. Everybody.')]:[],M('남일이가 보냈지? 춥다. 어서 타.','Nam-il sent you, didn’t he? You’re frozen. Climb on.')])
     if(!quiet(ops)) return false
     return ops.offer('ride',ops.cart,'Climb on',{reach:2.7,front:.1,height:.9})
   }
@@ -934,7 +1189,7 @@ export const river={
     person('deokjae','ally',cartAt.x-1.2,cartAt.d+1.5,{name:'Deok-jae',seed:12,still:{x:cartAt.x-1.2,d:cartAt.d+1.5,yaw:-2.6}})
     if(!ops.cart) ops.hitch({...cartAt,yaw:Math.PI/2,load:'straw'})
   },
-  beats:{reeds,pay,rope,cross,lamp,fallen,sounding,bank,parting}
+  beats:{reeds,pay,rope,cross,lamp,fallen,sounding,lost,bank,parting}
 }
 
 // Written on the cart, with cold hands, by somebody who was told no names.

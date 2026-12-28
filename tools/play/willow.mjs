@@ -196,7 +196,7 @@ function hands(g,b,o){
     if(o.letter===false && (facts.wrong??0)>2) plan.go=at(.4,42)
     done=true
   }
-  if(event==='table' && facts.measures>1 && !facts.sat && g.destination!=='minjae' && gap(who('minmother'))<2.9){
+  if(event==='table' && facts.measures>0 && !facts.sat && g.destination!=='minjae' && gap(who('minmother'))<2.9){
     // Look at her, or at the empty place beside her.
     const pages=o.pages!==false && !facts.told
     Object.assign(plan,{go:null,face:pages?who('minmother'):at(-4.1,37.7)})

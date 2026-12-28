@@ -287,6 +287,7 @@ export const chapters=[
       live('Go on while the light is away','lamp'),
       live('Get Dol-i out of the water','fallen'),
       live('Find a safe way over the last stretch','sounding'),
+      live('There’s a man in the river','lost'),
       live('Get Dol-i’s feet warm','bank'),
       live('Take the cart to the independence army','parting')
     ]
@@ -370,6 +371,7 @@ export const deeds={
   answered:'He said “here” when the police called his name over the ruins',
   doorGiven:'The old man’s door went under the ice, and Dol-i didn’t',
   dolHauled:'Dol-i came out of the river on the end of Father’s knot, and the old man kept his door',
+  corporalPulled:'He threw his rope to the corporal who had been shooting at him, and the patrol never saw any footprints',
   lastStone:'Sun-deok’s prettiest stone is in his pocket',
   stonesOwed:'He owes Sun-deok eight pretty stones',
   socksGiven:'Nam-il put his new socks on a boy with wet feet',

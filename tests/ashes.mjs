@@ -17,7 +17,7 @@ const runs=[
   {seed:4,index:3,listen:false,reply:1},
   {seed:5,index:9,listen:true,deeds:['socks','letterSoft','boatmanFreed','doorHung','lesson','kite']},
   {seed:6,index:9,listen:true,thrifty:1,door:1,clumsy:1,reload:true,deeds:['socks','letterTrue']},
-  {seed:7,index:9,listen:false,brave:1,tune:0,reload:true},
+  {seed:7,index:9,listen:false,brave:1,tune:0,reload:true,rope:0},
   {seed:8,index:9,listen:false,door:1}
 ]
 for(const options of runs){
@@ -38,6 +38,14 @@ for(const options of runs){
     assert.equal(has('socksGiven'),deeds.includes('socks') && !options.door,label)
     // Whoever walks straight at the light goes in until he listens, and still has most of her stones.
     assert.equal((game.ops.facts.lost??0)>=2,!!options.brave,label)
+    // One of the soldiers goes in after them. Nobody is made to throw him a rope,
+    // and nobody else dies of it.
+    const pulled=options.rope!==0
+    assert.equal(has('corporalPulled'),pulled,label)
+    assert.equal(said('On this river everybody’s my passenger.'),pulled,label)
+    assert.equal(game.tags.mate.hidden,!pulled,label+' he is in the river')
+    assert.ok(said('Footprints. After them!'),label+' nobody came after them')
+    assert.ok((game.ops.facts.taken??0)<3,label+' caught '+game.ops.facts.taken+' times')
     const saved=!!options.thrifty || !!options.brave
     assert.equal(has('lastStone'),saved,label)
     assert.equal(has('stonesOwed'),!saved,label)
