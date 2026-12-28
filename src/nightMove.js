@@ -225,7 +225,6 @@ const bind={
       if(ops.offer('wind'+turns,a,turns?'And round again':'Wind it round',{time:3.8,reach:2.2,height:.6,kneel:.6,hands:'aid'})) facts.turns=turns+1
       return false
     }
-    if(ops.holding==='tie') ops.once('knot',[J('두 번 감고, 한 번은 네 쪽으로.','Twice around, then once toward you.')])
     if(!facts.tied && game.queue.length<2 && ops.offer('tie',a,'Pull the knot toward him',{time:1.3,reach:2.2,height:.6,kneel:.6,hands:'tie'})){
       facts.tied=1
       a.wound=0

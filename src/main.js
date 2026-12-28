@@ -66,8 +66,9 @@ try{
 let game,mode='home',time=0,elapsed=0,pausedFrom,hit=0
 let nextPage=null,press=false,aim=false
 let advancing
-// Once somebody has turned a few lines himself, the reminder goes away.
-let turned=read('turned')||0
+// Once somebody has turned a few lines himself, or has read it over a handful of
+// conversations and lets people finish, the reminder goes away.
+let turned=read('turned')||0,reminded=read('reminded')||0
 // The same goes for the map. The name of a place shows as he walks into it.
 let mapped=read('mapped')||0,place,placeAt=0
 let slowed=read('slowed')||0,slowing=false
@@ -1177,8 +1178,10 @@ function hud(dt){
   else if(game.gunNear && !(game.ops && game.action)) action='E  ·  Take the machine gun'
   const contact=game.company?.offer
   if(!action && contact) action=(contact.hold?'Hold E':'E')+'  ·  '+contact.label
-  $('advance').hidden=turned>3 || game.withheld || !!game.front || game.fighting || !!game.lesson || !!game.choosing ||
+  const unseen=$('advance').hidden
+  $('advance').hidden=turned>3 || unseen && reminded>5 || game.withheld || !!game.front || game.fighting || !!game.lesson || !!game.choosing ||
     !(game.queue.length || game.complete && game.wait>0)
+  if(unseen && !$('advance').hidden) store('reminded',++reminded)
   if(game.closeToBonus && game.bonus.aid) action='Hold E  ·  Help the wounded fighter'
   if(game.closeToBonus && game.bonus.bell) action='Hold E  ·  Ring the warning bell'
   if(game.front && game.near && game.front!==raid) action=game.front===breakthrough?'':'Hold E  ·  '+game.front.action
