@@ -665,7 +665,7 @@ export class Operations {
     this.held=0
     this.stealth=false
     this.carry(null,0)
-    this.hens=null
+    this.hens=this.penned=null
     // How much of his pace somebody leaning on him leaves.
     this.game.burden=1
     this.seat=null

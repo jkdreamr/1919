@@ -51,6 +51,20 @@ function rollIn(ops){
   Object.assign(ops.who('deokjae'),{beside:[1.5,1.35],still:null})
   Object.assign(ops.who('gran'),{beside:[.3,-2.3],still:null})
 }
+// One hen under Deok-jae's arm and two in a wicker cage on the cart, until
+// they are all over the yard.
+function poultry(ops){
+  const {cart,facts,field}=ops,boy=ops.who('deokjae')
+  cart.state.coop=facts.flock?2:1
+  if(facts.flock){
+    ops.penned=null
+    return
+  }
+  boy.pose='hen'
+  const [arm,...cage]=ops.penned??=[0,1,2].map(i=>({i,fright:0}))
+  Object.assign(arm,{x:boy.x+.2*Math.sin(boy.yaw),d:boy.d+.2*Math.cos(boy.yaw),lift:.93,heading:boy.yaw+.5,fright:Number(ops.said('rice'))})
+  for(const b of cage) Object.assign(b,cart.beside(.26+.2*(b.i-1.5),-.54+.16*(b.i-1.5)),{lift:field.ground(cart)-field.ground(b)+.83,heading:cart.yaw+(b.i>1?2.2:-.9)})
+}
 const printing=[
   ops=>{
     ops.once('hello',[...met(ops)?[]:[J('옥분 씨? 인쇄소 옥분 씨가 여기까지 왔어요?','Ok-bun? From the print shop? You came all this way?'),
@@ -116,6 +130,7 @@ export const press={
   resume(ops){ops.game.kind=''},
   update(ops,dt){
     table(ops)
+    poultry(ops)
     return steps(ops,'press',printing,dt)
   },
   leave(ops){ops.game.held=null}
@@ -170,7 +185,7 @@ const arrival=[
     ops.hens=new Hens(ops,ops.facts.flock)
     ops.game.emit('street',boy,'cluck')
     ops.game.emit('wood',boy)
-    boy.beside=null
+    Object.assign(boy,{beside:null,pose:null})
     ops.send(boy,[[ops.cart.x-3.4,ops.cart.d-1.2]],2.4)
     ops.save()
     return true
@@ -252,6 +267,7 @@ export const hens={
   },
   update(ops,dt){
     table(ops)
+    poultry(ops)
     if(ops.facts.flock) (ops.hens??=new Hens(ops,ops.facts.flock)).update(dt,[ops.who('lee')])
     return steps(ops,'hens',arrival,dt) && ops.cut('Spring 1920')
   },

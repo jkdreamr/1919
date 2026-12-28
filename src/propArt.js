@@ -278,7 +278,7 @@ function trodden(list){
 
 export class PropArt {
   constructor(scene,field,tex,art){
-    Object.assign(this,{scene,field,art,things:new Map(),shared:new Map(),lanterns:[]})
+    Object.assign(this,{scene,field,art,things:new Map(),shared:new Map(),lanterns:[],stood:new WeakMap()})
     this.glow=art.glow.bind(art)
     this.wood=new T.MeshLambertMaterial({vertexColors:true,map:tex?.timber??null,color:new T.Color(1.45,1.45,1.45)})
     this.dust=new T.MeshLambertMaterial({vertexColors:true})
@@ -418,13 +418,19 @@ export class PropArt {
       const a=held[i]
       body.visible=halo.visible=!!a
       if(!a) continue
-      const sway=.05*Math.sin(t*3.1+a.seed)*(a.walk||.2)
-      const x=a.x+.34*Math.cos(a.yaw)+.2*Math.sin(a.yaw),d=a.d-.34*Math.sin(a.yaw)+.2*Math.cos(a.yaw)
-      const y=this.field.ground(a)+.72+(a.calm?.0:.05)
-      body.position.set(x,y,-d)
+      // Whoever sits or kneels has stood it on the ground beside him.
+      const rests=a.seated || a.still?.low && !a.path?.length,was=this.stood.get(a)??Number(rests)
+      const down=Math.max(0,Math.min(1,was+(rests?1:-1)*(t-(this.lampClock??t))/.5))
+      this.stood.set(a,down)
+      const sway=.05*Math.sin(t*3.1+a.seed)*(a.walk||.2)*(1-down),out=.34+.2*down
+      const x=a.x+out*Math.cos(a.yaw)+.2*Math.sin(a.yaw),d=a.d-out*Math.sin(a.yaw)+.2*Math.cos(a.yaw)
+      const y=this.field.ground({x,d})+.72+(a.calm?.0:.05)
+      const stood=this.field.ground({x,d})+.125
+      body.position.set(x,y+(stood-y)*down,-d)
       body.rotation.set(sway,a.yaw,sway)
       halo.position.copy(body.position)
     }
+    this.lampClock=t
     // Oil lamps standing in a room share the same two lights.
     const lit=(this.field.props??[]).filter(prop=>prop.kind==='flame' && distance(prop,p)<30)
     // So does a lantern that a scene has set down: `lamp` says how far it is uncovered.

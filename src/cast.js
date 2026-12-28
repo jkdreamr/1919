@@ -1936,7 +1936,7 @@ function clothing(style,outfit) {
   if(kit||style.wear) fieldWear(b,kit?.wear??style.wear,'coat')
   const strapStart=b.positions.length/3
   let bagStart,bagEnd
-  if (armed || role === 'friend') {
+  if (!style.plain && (armed || role === 'friend')) {
     const strap = kit?.strap ?? (role === 'friend' ? trim : leather)
     // Continue the strap over the shoulder and around the back to the bag.
     const top=guard ? .517 : .506
@@ -5218,7 +5218,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     coatRoll(bundle,navy)
     rolledCoat=bundle.mesh(torso,material,'Rolled coat')
   }
-  if(['mother','sister','mentor','lee'].includes(role)){
+  const serve=()=>{
     bowl=riceBowl(false,role==='mother').mesh(torso,material,'Rice')
     if(role==='mother') sharedPortion=fillRice(new Batch()).mesh(bowl,material,'Shared rice')
     const utensil=new Batch()
@@ -5226,6 +5226,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     utensil.oval(brass,-.103,0,-.096,.025,.007,.023)
     spoon=utensil.mesh(torso,material,'Spoon')
   }
+  if(['mother','sister','mentor','lee'].includes(role)) serve()
   if(armed) root.userData.tip=tip
   if(activity==='injured') root.userData.receivingHand=limbs[0].lower
   root.userData.flagHand=limbs[1].lower
@@ -5415,6 +5416,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     const bite=serving?0:meal*(1-handTalk)*(.5+.5*sin(time*2.13+phase))**2
     const offer=serving?.5+.5*sin(time*2.1):0
     const spoonX=.09+.05*(1-bite),spoonY=.244+.345*bite+.08*offer,spoonZ=.41-.15*bite+.1*offer
+    // Anybody may be handed his supper.
+    if(eating && !bowl) serve()
     if(bowl){
       if(sharedPortion) sharedPortion.visible=!serving
       spoon.visible=bowl.visible=meal>.08
@@ -5832,7 +5835,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     stain.value=impact?pain*(1-.62*flinch):pain
     if(overcoat){
       overcoat.mesh.visible=!!farewell
-      rolledCoat.visible=!farewell && fall<.2
+      rolledCoat.visible=!farewell && fall<.2 && !style.plain
     }
     let onBolt=0, fetchClip=0, seatClip=0
     // Let the trigger hand take the rifle's weight before releasing the
@@ -6433,7 +6436,7 @@ function propShape(long,parent,variant){
 // First-person tailoring, in millimetres along the forearm. Start inside
 // the wrist, roll back over the linen hem, then out under the heavier coat.
 // A single indexed surface keeps the rolled edges closed as the wrist turns.
-function playerSleeve(side,trigger){
+function playerSleeve(side,trigger,shoulder){
   const linen=0xd4c4ab,coat=0x3e4b50
   // Distance, radius and dye at each ring. The last field weights the
   // gathers, which break up before they can circle the whole arm.
@@ -6450,6 +6453,9 @@ function playerSleeve(side,trigger){
     [194,77,coat,-1],[204,78,coat,-.6],[220,81,coat,.8],[244,84,coat,.4],
     [276,88,coat,-.65],[315,93,coat,.45],[390,104,coat],[690,132,coat]
   ]
+  // Reaching for something on the ground, the arm is in the picture as far as
+  // the shoulder.
+  if(shoulder) profile.push([1500,168,coat])
   const axis=v(side*.48,-.58,1).normalize()
   const rotation=new THREE.Quaternion().setFromUnitVectors(up,axis)
   const origin=v(side*.035,-.031,.034)
@@ -6505,14 +6511,14 @@ function playerSleeve(side,trigger){
   return geometry
 }
 
-function handShape(parent,material,side,pose='grip') {
+function handShape(parent,material,side,pose='grip',shoulder=false) {
   const wrist=new THREE.Group()
   wrist.name=side>0?'Right wrist':'Left wrist'
   parent.add(wrist)
   // The grip solver edits the first child of this joint.
   const hand=addHand(wrist,material,side,pose)
   const trigger=side>0 && (parent.name==='long'||parent.name==='short')
-  const sleeve=attach(wrist,material,side>0?'Right hand':'Left hand',playerSleeve(side,trigger))
+  const sleeve=attach(wrist,material,side>0?'Right hand':'Left hand',playerSleeve(side,trigger,shoulder))
   // Face the view shader's oblique linen projection out of the exposed
   // forearm panel. Counter-rotate the geometry to keep the wrist pose.
   const projection=v(.73,-1,.45).normalize()
@@ -6761,9 +6767,9 @@ function activityHands(kind,flag){
   const open=kind==='bury'||kind==='cover'||kind==='company'
   const paper=['papers','statement','dispatch'].includes(kind)
   const leftPose=kind==='meal'?'cup':paper||kind==='fence'?'pinch':open?'open':'grip'
-  const left=handShape(root,material,-1,leftPose)
+  const left=handShape(root,material,-1,leftPose,kind==='cover')
   const rightPose=kind==='meal'?'spoon':kind==='statement'||kind==='fence'?'pinch':open||kind==='assist'?'open':'grip'
-  const right=handShape(root,material,1,rightPose)
+  const right=handShape(root,material,1,rightPose,kind==='cover')
   if(kind==='statement'){
     statement(root,left,right)
   }else if(kind==='flag'){
@@ -6782,7 +6788,7 @@ function activityHands(kind,flag){
       cloth.userData.flutter(time,lift)
     }
   }else if(kind==='cover'){
-    const fists=[handShape(root,material,-1,'grip'),handShape(root,material,1,'grip')]
+    const fists=[handShape(root,material,-1,'grip',true),handShape(root,material,1,'grip',true)]
     const rest=v(),arm=v(),elbow=v(),aim=new THREE.Quaternion()
     root.userData.pose=({action,grips,kneelSide})=>{
       if(!grips) return

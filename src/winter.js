@@ -226,6 +226,7 @@ const pot=point(-2,3),bucket=point(-1.32,1.86),lid=point(-2.66,1.84)
 // The tub is in the firelight, and the dry bowls go down three metres from it.
 const tub=point(1.05,4.35),dry=point(.75,1.2)
 const eaters=['namil','mansu','lee','deokjae','mentor']
+const piles=[point(-5.3,1.4),point(-5.6,4.9)]
 // How many bowls a handful makes, by how much water goes on it.
 const shares=[0,3,5,7]
 const plenty=ops=>ops.facts.helpings>eaters.length
@@ -282,7 +283,9 @@ function toss(ops,dt,input){
   ops.pressing=!!input?.interact
   const there=distance(p,dry)<1.5
   ops.aim(there?lee:dry,there?'Dong-wook':'Dry bowls',there?'Catch the bowls':'Stand where he can throw to you',there?t.n?t.caught+' of '+t.n+' caught':'E as it reaches your hands':'')
-  for(let i=0;i<t.caught;i++) ops.prop('dry'+i,'bowl',dry.x,dry.d-.55,{y:.045*i})
+  game.held=there && t.caught?{kind:'bowl',empty:true,count:t.caught}:null
+  // Before the throw he is bent over the tub. See acts.fling.
+  Object.assign(lee,{pose:lee.path || t.n>=flights.length?null:'fling',beatAt:game.clock-t.t})
   if(t.n>=flights.length) return true
   if(lee.path || !there && !t.up || t.t<0 && game.queue.length>1) return false
   t.t+=dt
@@ -293,13 +296,13 @@ function toss(ops,dt,input){
   // It comes to his chest wherever he is standing.
   const hands=point(p.x+.45*Math.sin(p.yaw),p.d+.45*Math.cos(p.yaw)),q=Math.min(1.12,k)
   const bowl=point(lee.x+(hands.x-lee.x)*q,lee.d+(hands.d-lee.d)*q)
-  ops.prop('fly','bowl',bowl.x,bowl.d,{y:1.05+3.1*q*(1-q)*(q>1?3:1),yaw:k*7})
+  ops.prop('fly','bowl',bowl.x,bowl.d,{y:1.45-.4*q+3.1*q*(1-q)*(q>1?3:1),yaw:k*7,roll:.9*Math.sin(k*5),spec:{empty:true}})
   const got=k>.6 && !t.fumbled && ops.offer('catch',bowl,'Catch it',{reach:4,front:-1,height:1.1,cost:-3})
   if(!got && k<1.12) return false
   ops.unprop('fly')
   game.emit(got?'ceramic':'soil',p)
   if(got) t.caught++
-  else ops.prop('snow'+t.n,'bowl',hands.x-.2+.1*t.n,hands.d+.2,{y:-.02,yaw:t.n})
+  else ops.prop('snow'+t.n,'bowl',hands.x-.2+.1*t.n,hands.d+.2,{y:-.02,yaw:t.n,spec:{empty:true}})
   if(!got && t.n-t.caught===0) ops.chat('snow',[D('괜찮아. 눈이 받았어.','It’s all right. The snow caught it.')])
   Object.assign(t,{n:t.n+1,up:0,t:-.9})
   return false
@@ -394,8 +397,6 @@ const meal=[
   },
   saved,
   ops=>{
-    // Nobody rinses bowls with a rifle in his hands.
-    ops.who('lee').unarmed=true
     put(ops,'lee',tub.x-.1,tub.d+.55,{face:'player'})
     ops.aim(dry,'Wash tub','Wash up','')
     return ops.tell('dishes',[J('설거지는 내가 할게.','I’ll wash up.'),D('그럼 받아. 난 헹구고 넌 쌓고.','Catch, then. I rinse, you stack.')]) && near(ops,'lee',4.8)
@@ -403,6 +404,7 @@ const meal=[
   toss,
   ops=>{
     ops.game.held=null
+    Object.assign(ops.who('lee'),{pose:null,beatAt:null})
     if(ops.once('rises')) put(ops,'namil',-.35,4.25,{face:'player'})
     return ops.tell('why2',[D('첫날부터 왜 설거지를 해?','Why do the dishes on your first night?'),J('동생이 늘 시켰거든.','My sister always made me.')])
   },
@@ -423,11 +425,15 @@ export const supper={
     ops.prop('bag','slack',-.35,1.55)
     ops.prop('bucket','gourd',bucket.x,bucket.d)
     ops.prop('tub','tub',tub.x,tub.d)
+    // Nobody eats or rinses bowls with a rifle in his hands. They stand by the tents.
+    for(const key of eaters) ops.who(key).unarmed=true
+    for(const [i,at] of piles.entries()) ops.prop('arms'+i,'piled',at.x,at.d,{yaw:i*1.3})
     return steps(ops,'supper',meal,dt,input)
   },
   leave(ops){
     ops.game.held=null
-    ops.who('lee').unarmed=false
+    ops.unprop('arms0','arms1')
+    for(const key of eaters) ops.who(key).unarmed=false
   }
 }
 

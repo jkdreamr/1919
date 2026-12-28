@@ -6,7 +6,7 @@ import {bundleOf} from './mountainHollow.js'
 // what everybody does with their hands meanwhile. Worked out from the state
 // of the scene, so a checkpoint can't bring back a bowl twice.
 const east=Math.PI/2
-const facing=[east,-east,east]
+const facing=[east,-east,east],full={kind:'bowl',rice:true}
 const stack=(put,id,{x,d},n,y)=>{
   for(let i=0;i<n;i++) put(id+i,'bowl',x+(i%2)*.2-.1,d+Math.floor(i/2)%2*.02,{y:y+Math.floor(i/2)*.047,yaw:i,empty:true})
 }
@@ -77,11 +77,11 @@ export function dress(g){
       const left=10-now.served.length-(log.extra?1:0)-(step==='serve' || step==='tenth'?1:0)
       put('tray','desk',hearth.x+.9,hearth.d-.35)
       stack(put,'bowl',{x:hearth.x+.9,d:hearth.d-.35},left,.21)
-      for(const tag of now.served) give(tag,'rice')
-      if(step==='serve' || step==='tenth') held='rice'
+      for(const tag of now.served) give(tag,full)
+      if(step==='serve' || step==='tenth') held=full
       if(step==='boil') pose('grandmother','cook')
     }
-    if(log.extra) put('tenth','rice',extra.x,extra.d)
+    if(log.extra) put('tenth','bowl',extra.x,extra.d,{rice:true})
   }
   for(const a of g.people){
     const thing=hands.get(a)??null,kind=thing?.kind??thing
