@@ -635,19 +635,25 @@ function answer(ops,dt,question,i){
   question.then(ops)
   ops.talk(question.bad)
 }
+// Two things side by side on a desk: the one he looks at, not the nearer one.
+function looked(ops,at){
+  const facing=Math.cos(bearing(ops.p,at)-ops.p.yaw)
+  return {height:1.05,front:.75,cost:6*(1-facing)-distance(ops.p,at)*(1.6-facing)}
+}
 // The student next door knew a kind of name that can't be hurt any more.
 function rest(ops,dt){
   const {facts,game}=ops
   if(game.queue.length>1) return false
   ops.aim(sheet,'Statement','They want three more names','')
-  if(!facts.dead && ops.offer('dead',sheet,'Write your dead grandfather’s name',{time:3,height:1.05,front:.75,hands:'write'})){
+  if(!facts.dead && ops.offer('dead',sheet,'Write your dead grandfather’s name',{time:3,hands:'write',...looked(ops,sheet)})){
     facts.dead=1
     ops.talk([K('…너희 할아버지는 돌아가셨잖아.','…Your grandfather is dead.'),J('응. 그러니까 아무도 못 잡아가.','Yes. So nobody can arrest him.')])
     ops.save()
     return
   }
   if(ops.active && ops.holding==='dead') brush(ops,dt)
-  if(ops.offer('down',point(desk.x-.55,41.86),'Put the brush down',{height:1.05,front:.75})) return void game.emit('wood',desk)
+  const rest=point(desk.x-.55,41.86)
+  if(ops.offer('down',rest,'Put the brush down',looked(ops,rest))) return void game.emit('wood',desk)
   if(ops.elapsed('blank',dt)>9) ops.chat('blank',I('書け。','Write.'))
   return facts.time.blank>22
 }
