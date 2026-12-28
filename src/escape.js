@@ -659,6 +659,7 @@ const slope={
 }
 
 export const escape={
+  night:1,
   version:3,
   sight:24,
   shout:17,
