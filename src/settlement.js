@@ -244,7 +244,7 @@ export function settlement(art){
     if(art){
       art.lamp(-10.45,.1,45.75,0xffb066)
       art.lamps.at(-1).stage='hatch'
-      art.lamps.at(-1).bulb.scale.multiplyScalar(.72)
+      art.lamps.at(-1).bulb?.scale.multiplyScalar(.72)
     }
   }
   function schoolhouse(){

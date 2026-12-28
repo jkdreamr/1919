@@ -871,17 +871,22 @@ const muzzleAcross=(p,a,vx,vd)=>[.5,1.2].some(s=>{
   const x=a.x+s*Math.sin(a.yaw)-p.x,d=a.d+s*Math.cos(a.yaw)-p.d,ahead=x*vx+d*vd
   return ahead>0 && Math.abs(x*vd-d*vx)<.2*ahead
 })
+// How far somebody stands from the straight way between two places.
+const offTrack=(b,from,to)=>{
+  const x=to.x-from.x,d=to.d-from.d,k=clamp(((b.x-from.x)*x+(b.d-from.d)*d)/(x*x+d*d||1),0,1)
+  return Math.hypot(b.x-from.x-k*x,b.d-from.d-k*d)
+}
 function giveRoom(game,a){
   const {p,clock,field}=game,m=a.mind
   const side=Math.sign(Math.sin(bearing(p,a)-p.yaw))||m.favor
-  m.yieldUntil=clock+.4
-  for(const angle of [.95*side,1.35*side,-.95*side]) for(const far of [2.15,2.6]){
+  // Across his view only while he isn't looking down the barrel.
+  for(const angle of [.95*side,1.35*side,...p.aim>.3?[]:[-.95*side]]) for(const far of [2.15,2.6]){
     const pos=point(p.x+far*Math.sin(p.yaw+angle),p.d+far*Math.cos(p.yaw+angle))
-    if(!field.open(pos.x,pos.d) || !field.visible(a,pos,.2,.2,.339) || game.people.some(b=>b!==a && b.hp && !b.hidden && distance(b,pos)<.77)) continue
+    if(!field.open(pos.x,pos.d) || !field.visible(a,pos,.2,.2,.339) || game.people.some(b=>b!==a && b.hp && !b.hidden && offTrack(b,a,pos)<.82) || a.target && occupied(game,a,pos,a.target)) continue
     Object.assign(m,{shoulder:pos,reactAt:clock+.1*m.tempo,yieldUntil:clock+.4+distance(a,pos)/1.9,stepAt:clock})
     leaveCover(m,clock+1)
     a.waypoint=null
-    return
+    return true
   }
 }
 
@@ -895,7 +900,7 @@ function clearWay(game,a){
   const across=(vx,vd)=>x*vx+d*vd>0?Math.abs(x*vd-d*vx):Infinity
   const vx=Math.sin(p.yaw),vd=Math.cos(p.yaw)
   const aiming=p.aim>.3 && !game.speaker
-  if(p.speed<.7 && !(a.duck>.5) && !game.hauling && (range<1.9 && across(vx,vd)<range*.75 || range<3.6 && a.target && muzzleAcross(p,a,vx,vd))) return giveRoom(game,a)
+  if(p.speed<.7 && !(a.duck>.5) && !game.hauling && (range<1.9 && across(vx,vd)<range*.75 || range<3.6 && a.target && muzzleAcross(p,a,vx,vd)) && giveRoom(game,a)) return
   if((aiming || range<2.4 && game.mountain) && across(vx,vd)<(aiming?.56:.61)) return yieldLane(game,a,vx,vd)
   if(p.speed>.7 && range<2.1){
     const yaw=game.lastDirection??p.yaw
