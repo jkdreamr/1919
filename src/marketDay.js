@@ -706,7 +706,7 @@ export const marketDay={
     add('master','man',.95,8,Math.PI,{seed:77})
     if(ops.who('printer') && !game.past('trample')) Object.assign(ops.who('printer'),{key:'printer',yaw:Math.PI})
     add('makdong','child',-1.75,.3,2.5,{seed:31,small:true})
-    add('sundeok','child',-2.5,.75,2.3,{seed:23,small:true})
+    add('sundeok','child',-2.5,.75,2.3,{seed:12,small:true})
     for(let i=0;i<6;i++) add('more'+i,'enemy',i%2?.6:-.6,140,Math.PI,{hidden:true,fixed:true})
     for(let i=0;i<5;i++) ops.who('guard'+i).key='guard'+i
     for(const i of [0,1]) add('rider'+i,'enemy',i,150,Math.PI,{hidden:true,fixed:true})
