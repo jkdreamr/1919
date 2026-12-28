@@ -34,11 +34,11 @@ export function bringGun(ops,column){
   emplace(game,{id:'road',...nest,yaw:0,arc:firing,side:-1,crew:crew(ops),strips:12})
   ;(facts.columns??={}).guard=1
   column(ops,'guard',5,[.4,74],[[0,86],[-1.6,97]])
-  ops.talk([S('기관총이다! 저게 있으면 아무도 못 건넌다!','A machine gun! Nobody crosses while that’s there!'),
+  ops.talk([S('기관총이다! 저게 있으면 아무도 못 건넌다!','A machine gun! Nobody crosses while that’s there!'), // voice: shout
     ...has(ops,'deokjae')?[K('수류탄 두 개예요. 형이 가져가요.','Two grenades. You take them.')]:has(ops,'mansu')?[M('수류탄이 두 개 있네. 자네가 가져가.','I’ve got two grenades. You take them.')]:
       [S('수류탄 두 개다. 네가 가져가라.','Two grenades. Take them.')],
-    has(ops,'namil')?N('길로 가면 안 돼! 옆으로 돌아! 담 뒤로!','Not up the road! Go round! Behind the walls!'):
-      S('길로 가면 안 된다! 옆으로 돌아라! 담 뒤로!','Not up the road! Go round! Behind the walls!')],true)
+    has(ops,'namil')?N('길로 가면 안 돼! 옆으로 돌아! 담 뒤로!','Not up the road! Go round! Behind the walls!'): // voice: shout
+      S('길로 가면 안 된다! 옆으로 돌아라! 담 뒤로!','Not up the road! Go round! Behind the walls!')],true) // voice: shout
   game.p.grenades=Math.max(2,game.p.grenades??0)
   game.emit('ready')
   ops.save()
@@ -94,8 +94,8 @@ export function roadGun(ops,dt,column){
     Object.assign(gun,{strips:4,rounds:30,feeding:0,crew:[],men:[],out:true})
     for(const a of ops.every('gunners')) if(a.gun===gun) Object.assign(a,{gun:null,serving:null})
     keep(facts,gun)
-    if(facts.went) ops.talk([S('…저 애가 너 대신 갔다.','…He went instead of you.')],true)
-    ops.talk([gun.broken || gun.state!=='up'?S('멎었다! 또 온다. 길을 막아라!','It’s stopped! More of them. Hold the road!'):S('멎었다! 그 총 돌려라! 길로 또 온다!','It’s stopped! Turn that gun round! More of them on the road!')],!facts.went)
+    if(facts.went) ops.talk([S('…저 애가 너 대신 갔다.','…He went instead of you.')],true) // voice: low
+    ops.talk([gun.broken || gun.state!=='up'?S('멎었다! 또 온다. 길을 막아라!','It’s stopped! More of them. Hold the road!'):S('멎었다! 그 총 돌려라! 길로 또 온다!','It’s stopped! Turn that gun round! More of them on the road!')],!facts.went) // voice: shout
     // Two of them come up to the garden walls and hold the road with him.
     for(const [name,x,d] of [['mentor',-6.6,117],['rifle0',6.4,119.9],['rifle1',-8.4,117]]){
       const a=ops.who(name)
@@ -125,7 +125,7 @@ export function roadGun(ops,dt,column){
   if(!sent.more && t>8 && (spent('last') || room && t>18)){
     sent.more=1
     column(ops,'more',7,[-7,60],[[-6.6,74],[-.8,97]])
-    ops.talk([S('담 뒤로도 온다! 옆을 봐라!','Behind the walls too! Watch the sides!')],true)
+    ops.talk([S('담 뒤로도 온다! 옆을 봐라!','Behind the walls too! Watch the sides!')],true) // voice: shout
   }
   if(!sent.end && t>18 && (spent('more') || room && t>36)){
     sent.end=1
@@ -135,7 +135,7 @@ export function roadGun(ops,dt,column){
   ops.aim(usable?gun:null,'Machine gun',usable?'Turn the gun on the road':'Hold the road','')
   if(!(spent('end') && spent('more')) && t<80) return true
   facts.gun=3
-  ops.talk([S('됐다! 강으로! 뛰어!','That’s enough! To the river! Run!')],true)
+  ops.talk([S('됐다! 강으로! 뛰어!','That’s enough! To the river! Run!')],true) // voice: shout
   for(const name of ['mentor','rifle0','rifle1']){
     const a=ops.who(name),home={mentor:[-3.5,134.3],rifle0:[-10.5,134.6],rifle1:[10.6,134.6]}[name]
     if(able(a??{hp:0})) Object.assign(a,{guardPoint:point(...home)})
@@ -158,7 +158,7 @@ function volunteer(ops,gun,t,dt){
     if(!a) return dry()
     facts.went=a.key
     ops.release(a)
-    ops.talk([say.rifle('내가 간다! 엄호해!','I’ll go! Cover me!')],true)
+    ops.talk([say.rifle('내가 간다! 엄호해!','I’ll go! Cover me!')],true) // voice: shout
     ops.send(a,[[-16,131.6],[-16.6,119],[-11,110.6],[sides[0].x,sides[0].d]],4.8,{errand:'bold'})
     return
   }
