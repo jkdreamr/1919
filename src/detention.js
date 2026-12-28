@@ -144,18 +144,27 @@ const night={
     ops.send(ops.who('guard'),[[0,33.4]],1.7)
   },
   resume(ops){shut(ops,'cellW0','barred')},
+  leave(ops){
+    ops.unprop('nail')
+    ops.game.held=null
+  },
   update(ops,dt){
-    const {facts,game}=ops,loud=tapping(ops,dt)
+    const {facts,game,p}=ops,loud=tapping(ops,dt)
     round(ops,dt)
     const left=turns-facts.turned,danger=facts.coming===1 && facts.knocked
     if(left>0){
-      if(ops.offer('pry',nailed,'Twist the nail loose',{time:1.9,height:1.2,reach:1.8})){
+      if(ops.offer('pry',nailed,'Twist the nail loose',{time:1.9,height:1.2,reach:1.8,hands:'pry'})){
         facts.turned++
         ops.spent=false
         game.emit(facts.turned===turns?'switch':'scrape',nailed)
         ops.save()
       }else if(ops.active && ops.holding==='pry' && Math.floor(ops.held/.5)!==Math.floor((ops.held-dt)/.5)) game.emit('creak',nailed)
     }
+    // It stands a little further out of the wall every time, until it is his.
+    const out=ops.active && ops.holding==='pry'
+    if(left>0) ops.prop('nail','spike',nailed.x,-2.92+.09*facts.turned/turns,{y:1.24,roll:.7*facts.turned,hidden:out})
+    else ops.unprop('nail')
+    game.held=left>0 || p.crouch>.5?null:{kind:'nail'}
     // He is told about the others while he works, or while he lies there.
     // Nobody whispers or knocks while he is at the bars.
     const told=!danger && play(ops,'night',dt,[

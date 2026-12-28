@@ -57,7 +57,7 @@ export function prisonYard(field,art){
   wall(7.4,40.6,.3,9.1)
   // North wall with the two ways out.
   wall(-6.1,45.1,2.7,.3)
-  wall(.55,45.1,7.4,.3)
+  wall(.5,45.1,7.5,.3)
   wall(6.6,45.1,1.7,.3)
   for(const x of [-4,5]){
     lintel(x,45.1,1.5,.3)
@@ -65,7 +65,9 @@ export function prisonYard(field,art){
     shape('timber',x,2.13,45.1,1.68,.12,.4,beam)
   }
   shape('cellWall',0,3.42,40.6,15.2,.26,9.4,0x5d554c)
-  shape('granite',0,-.09,40.6,14.8,.17,9.2,0x69645c)
+  // Boards in the guardroom, flags in the passage and the wash-house.
+  shape('granite',2.95,-.078,40.6,8.6,.17,9.2,0x69645c)
+  for(let i=0;i<31;i++) shape('timber',-4.27,-.04,36.32+i*.29,5.9,.1,.286,[0x5b4836,0x534130,0x635041][i%3])
   for(const d of [37.6,40.4,43.2]) shape('timber',0,3.2,d,14.6,.2,.22,beam)
 
   // Guardroom. The table stops a body, a lamp stands on it.

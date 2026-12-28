@@ -128,6 +128,13 @@ export const builders={
     s.add(g,(x,y,z)=>y>.49*long?0xfffdf0:sin(x*4000+y*900)>.86?0xd9d3bf:0xf3eedd,at(0,r,0,0,0,PI/2-.02))
     return {grip:[0,r,0]}
   },
+  // Square iron, hammered by hand and bent a little on the way out.
+  nail(s){
+    s.rod([0,.012,-.062],[.004,.012,.02],.0028,0x6f675d,.0055,5)
+    s.rod([.004,.012,.02],[0,.012,.074],.0055,0x857b6e,.0062,5)
+    s.box(.022,.02,.008,0x9a9083,0,.012,.077)
+    return {grip:[0,.012,.03]}
+  },
   // Coiled, with Father's knot in it: twice round, once towards yourself.
   rope(s){
     const points=[]
@@ -648,7 +655,7 @@ function knot(s,where,r,ground=-1){
   s.rope(all.map(([x,y,z])=>[x,max(ground,y),z]),.0098*scale)
 }
 
-const finish={cauldron:[.6,.35],kettle:[.55,.4],hammer:[.6,.3],bowl:[.28,0],basin:[.7,0],tub:[.55,0],washstone:[.5,0],shards:[.42,0]}
+const finish={nail:[.55,.45],cauldron:[.6,.35],kettle:[.55,.4],hammer:[.6,.3],bowl:[.28,0],basin:[.7,0],tub:[.55,0],washstone:[.5,0],shards:[.42,0]}
 // Asked each time, because a chapter can bring builders of its own.
 export const propKinds={includes:kind=>Object.hasOwn(builders,kind)}
 const shared=new Map()
@@ -789,6 +796,7 @@ export function handProps(state,obj,list,weight,clock=0){
 const paperHold=(w,y=-.065)=>({left:'pinch',right:'pinch',eye:[0,-.155,-.4],tilt:1.12,leftAt:[-w/2,y,.03],rightAt:[w/2,y,.03],roll:.35})
 export const holds={
   chalk:{right:'grip',eye:[.055,-.115,-.31],inHand:[-.058,.032,-.066],lie:[0,0,1.95],rightTurn:[.1,-.25,.12]},
+  nail:{right:'grip',eye:[.045,-.125,-.3],inHand:[-.05,.02,-.066],lie:[0,1.2,.3],rightTurn:[.1,-.25,.12]},
   letter:paperHold(.15),handbill:paperHold(.165),packet:paperHold(.142),
   roster:{...paperHold(.3,-.075),eye:[0,-.15,-.42]},
   notebook:paperHold(.11,-.05),socks:{left:'cup',right:'open',eye:[0,-.19,-.38],tilt:.7,leftAt:[-.1,-.03,.05],rightAt:[.1,-.03,.05],roll:.3},
