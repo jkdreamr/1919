@@ -3,7 +3,7 @@ import {canSee} from './attention.js'
 import {raise} from './sentries.js'
 import {cueOf,play} from './cues.js'
 import {setPage} from './book.js'
-import {basin,bed,board,notices,counter,desk,doorway,grave,knot,lesson,pouch,step,table,tally} from './ashesPlaces.js'
+import {basin,bed,board,notices,counter,desk,doorway,grave,knot,left,lesson,pouch,step,table,tally} from './ashesPlaces.js'
 
 // Home, a month late. One way through the village, past every place where
 // something happened the day before market day, with the same people doing
@@ -96,22 +96,38 @@ const doorstep={
 const shop={
   enter(ops){ops.facts.shop=0},
   skip(ops){ops.facts.shop=9},
+  leave(ops){ops.hands=null},
   update(ops,dt){
     const {facts,game,p}=ops,mi=ops.who('shop')
     if(!facts.met){
-      ops.aim(mi,'Mi-ja','Go home to your family','')
+      // Two of the answers are lying in the road. She only has to say what he walks past.
+      const lies=(id,name,label,sound,said)=>{
+        const at=left[id]
+        if(facts[id] || p.d<at.d-1.5) return false
+        ops.aim(at,name,'Go home to your family','')
+        if(ops.offer(id,at,label,{height:.15,front:.1,reach:2.2})){
+          facts[id]=1
+          game.emit(sound,at)
+          ops.talk([said])
+          ops.save()
+        }
+        return true
+      }
+      if(!lies('can','Tin can','Smell the can','bowl',J('석유 냄새야. …만세 불렀다고.','Kerosene. …Because we marched.')) &&
+        !lies('hat','Straw hat','Pick up the hat','straw',J('아버지 삿갓이야. …끌려가셨구나.','Father’s hat. …They took him away.'))) ops.aim(mi,'Mi-ja','Go home to your family','')
       if(!near(ops,mi,5.4)) return false
       facts.met=1
     }
     if(mi.still) mi.still.face='player'
     const spoon=()=>{
       if(!quiet(ops)) return false
-      ops.aim(counter.bowl,'Soup','Ask Mi-ja what happened here','She talks while you eat')
+      ops.aim(counter.bowl,'Soup','Eat what Mi-ja gives you','')
       if(ops.elapsed('hungry'+cueOf(ops,'shop'),dt)>14) return
-      if(!ops.offer('spoon',counter.bowl,'Eat a spoonful',{height:1.05,front:.2,time:.55,hands:'ladle'})) return false
+      if(!ops.offer('spoon',counter.bowl,'Eat a spoonful',{height:1.05,front:.2,time:.8,hands:'meal'})) return false
       ops.spent=true
       game.emit('ceramic',counter.bowl)
     }
+    ops.hands=facts.soup===1?'meal':null
     return play(ops,'shop',dt,[
       [Mi('준서야… 살아 있었구나.','Jun-seo… You’re alive.'),
         J('집에 먼저 가 볼게요.','I have to go home first.'),
@@ -124,22 +140,23 @@ const shop={
         game.emit('ceramic',counter.bowl)
         ops.aim(null,'','Ask Mi-ja what happened here','')
       },
-      // She only talks while he eats. Every spoonful gets him one more answer.
       spoon,
-      [J('마을이 왜 이래요?','What happened to the village?'),
+      facts.can?[]:[J('마을이 왜 이래요?','What happened to the village?'),
         Mi('만세 부른 마을이라고, 밤에 와서 불을 질렀어.','Because we marched. They came at night and set fire to it.')],
-      spoon,
-      [J('아버지는요?','Where’s my father?'),
+      facts.hat?[]:[J('아버지는요?','Where’s my father?'),
         Mi('끌려가셨어. 걸어서 가시더라. 당신 발로.','They took him away. He was walking, on his own two feet.')],
-      spoon,
       [J('어머니는요. 은지는요.','And Mother? And Eun-ji?')],
-      2.6,
+      1.8,
       [Mi('…국 식는다.','…Your soup’s getting cold.')],
-      2.2,
+      spoon,
+      ()=>{
+        facts.soup=2
+        game.emit('ceramic',counter.bowl)
+      },
       [Mi('민재 어머니가 날마다 소금을 찾아. 민재가 사 온댔다고.','Min-jae’s mother asks for salt every day. She says Min-jae is bringing it.'),
         Mi('민재는 같이 안 왔니?','Didn’t Min-jae come with you?'),
         J('…네.','…No.')],
-      2.4,
+      1,
       ()=>{
         if(!quiet(ops) && !ops.active) return false
         // What Min-jae went to market for. It takes three syllables.
@@ -158,15 +175,13 @@ const shop={
         }
         if(time>1 && time<3) ops.chat('credit',[Mi('외상도 돼. 이름만 달아 놓으면.','You can pay later. Just write down a name.')])
         facts.signed=0
-        return time>15 || !near(ops,counter.ledger,5)
+        return time>10 || !near(ops,counter.ledger,5)
       },
       facts.bill?[J('두 되요. 민재가 사는 거예요.','Two measures. Min-jae is buying them.'),
         Mi('…그래. 민재가 샀다고 할게.','…All right. I’ll tell her Min-jae bought them.')]:[],
-      1.4,
+      .6,
       ()=>{ops.aim(null,'','Hear Mi-ja out','')},
-      [Mi('태식이가 앞장서 왔어. 집집마다 이름을 부르더라.','Tae-sik walked in front. He read out the names, house by house.'),
-        Mi('지금도 저녁마다 와. 넌 여기 있으면 안 돼.','They still come every evening. You can’t stay here.'),
-        J('어디로 가요.','Where can I go?'),
+      [Mi('지금도 저녁마다 와. 넌 여기 있으면 안 돼.','They still come every evening. You can’t stay here.'),
         Mi('북쪽에 강을 건네주는 사람이 있어.','There’s a man up north who takes people over the river.'),
         Mi('휘파람으로 찾아. 짧게 두 번, 길게 한 번. 해 봐.','Find him by his whistle. Two short, one long. Try it.')],
       // The signal that gets him over the river. She makes him prove he has it.
@@ -185,7 +200,7 @@ const shop={
         }
         return ops.elapsed('tune',dt)>18
       },
-      facts.pips===2?1.1:.1,
+      facts.pips===2?.8:.1,
       [Mi('그 사람 만나거든 이것 좀 전해 줘.','If you find him, take him these.')],
       ()=>{
         if(!quiet(ops)) return false
@@ -197,17 +212,17 @@ const shop={
           done(ops,'socks')
           return
         }
-        return ops.elapsed('socks',dt)>16 || !near(ops,counter.socks,5)
+        return ops.elapsed('socks',dt)>10 || !near(ops,counter.socks,5)
       },
-      facts.took?[J('버선이네요.','Padded socks.'),Mi('강가는 추워. 발 큰 놈 신으라고 해.','It’s cold by that river. They’re for somebody with big feet.')]:
+      facts.took?[Mi('강가는 추워. 발 큰 놈 신으라고 해.','It’s cold by that river. They’re for somebody with big feet.')]:
       [Mi('…그래. 짐 되지.','…No. They’d only weigh you down.')],
-      1.6,
+      .4,
       ()=>{ops.aim(mi,'Mi-ja','Ask about your mother and Eun-ji','')},
       [J('아주머니. 어머니랑 은지는요.','Mi-ja. Where are my mother and Eun-ji?')],
-      3,
+      2.4,
       [Mi('…둘 다 집에 있었어. 못 나왔어.','…They were both in the house. They never got out.')],
       ()=>{ops.aim(null,'','Hear Mi-ja out','')},
-      5,
+      3.2,
       [Mi('학교 애들은 아직 몰라. 뒤뜰에서 은지를 기다려.','Eun-ji’s class doesn’t know. They’re waiting for her behind the school.'),
         Mi('난 차마 말을 못 했어. …네가 좀 해 줘.','I couldn’t tell them. …Will you do it?')]
     ])

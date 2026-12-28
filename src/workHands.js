@@ -177,6 +177,20 @@ const works={
       }
     }
   },
+  // A nail as long as a finger, worked round and round in old mortar.
+  pry(root,material,left,right){
+    left.visible=false
+    const nail=new Batch()
+    nail.line(0x8d8377,[0,0,.03],[0,0,-.12],.0058,.0046,6)
+    nail.line(0xa59b8c,[0,0,.042],[0,0,.03],.0125,.0125,9)
+    nail.mesh(right,material,'Nail',-.034,-.008,-.075)
+    root.userData.pose=({action=0,time=0})=>{
+      const reach=smooth(action,0,.12)*(1-smooth(action,.94,1)),turn=sin(action*PI*7)*reach
+      right.position.set(.05+.16*(1-reach)+.0015*sin(time*41)*reach,-.13-.32*(1-reach),-.36-.08*reach+.035*action)
+      right.rotation.set(-.16,.22,-.3+.62*turn)
+      right.userData.flex?.(.6+.3*reach)
+    }
+  },
   // Both hands on a bar that will not move.
   pull(root,material,left,right){
     root.userData.pose=({action=0,time=0})=>{

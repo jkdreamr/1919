@@ -58,12 +58,11 @@ const gap=point(-3.3,17.2),home=point(-1.7,16.9)
 const minjae=point(.1,35.9),counter=[1.25,35.7]
 const minjaes=point(-22.5,46),doorstep=point(-20.1,46.4)
 const right=Math.PI/2,sheets=24,bowlful={kind:'bowl',rice:true}
-// Four lanterns between the print shop and home, and the dogs they listen to.
+// One lantern before Min-jae's house and one behind it, and the dogs they listen to.
 const watch=[
   [[-23,61,0],[-34.5,58.5,2],[-33.5,52.5,1.5],[-23.5,54.5,-1.4]],
-  [[-35,40,1.5],[-22.5,39,-1.6]],
-  [[-24,30.5,-1.4],[-34,27,1.2],[-33,21.5,.6],[-24.5,24.5,-.6]],
-  [[-9,28.6,-1.5],[-1.4,28.4,0],[-1.2,43,3],[-9,38.4,-1.6]]
+  // At the end of the lane he turns up the hill, and behind his back the way down is open.
+  [[-15.5,38.4,-1.6],[-4,38.3,1.4],[-1.4,44,0],[-4,38.3,-1.6]]
 ]
 const kennels=[[-21.2,57.8],[-20.9,29.6]]
 
@@ -87,8 +86,9 @@ const off=(p,at,height)=>{
   const range=distance(p,at),yaw=bearing(p,at),pitch=Math.atan2(height-p.y,range)
   return Math.acos(clamp(Math.cos(pitch)*Math.cos(p.pitch)*Math.cos(yaw-p.yaw)+Math.sin(pitch)*Math.sin(p.pitch),-1,1))
 }
-// Along the fence and back, on the road side of it.
-const inspect=[[-2.15,18.9],[-2.2,17.7],[-1.7,19.2],[-2.2,18.2]]
+// He walks down the fence on the road side and raps on every post. The last
+// one is his own.
+const along=[23,21.5,20,18.5,17.6]
 
 // While he has his eye to the instrument, while he straightens his back, and
 // while he looks round.
@@ -167,10 +167,11 @@ function runners(ops,dt){
       lose(ops,'He tore a bundle out of your jacket')
     }
     if(clock-a.hunt.seenAt<(hindered(ops,a)?99:4.5)) continue
-    const leg=a.round.indexOf(a.round.reduce((m,n)=>distance(a,n)<distance(a,m)?n:m))
-    unaware(a,{leg,staged:false,hunt:null})
+    resign(a)
   }
 }
+// He gives up and goes back to the nearest corner of his round.
+const resign=a=>unaware(a,{leg:a.round.indexOf(a.round.reduce((m,n)=>distance(a,n)<distance(a,m)?n:m)),staged:false,hunt:null})
 // A pebble lands where he is looking, and whoever hears it goes to see.
 const beats={
   // Six stakes across the field, and a man with his eye to an instrument. How
@@ -363,7 +364,7 @@ const beats={
       game.held=ops.who('sister').holding=facts.hid?null:'armful'
       facts.time.hunt=0
       delete facts.said.birds
-      Object.assign(facts,{coming:0,kick:0,sweat:0,told:0,leg:-1})
+      Object.assign(facts,{coming:0,kick:0,sweat:0,told:0,leg:0})
     },
     update(ops,dt){
       const {facts,game,p}=ops,{surveyor,taesik,rodman,father}=game.tags
@@ -371,7 +372,7 @@ const beats={
       // They come up the lane, from wherever they lost him.
       if(!facts.coming && time>Math.max(1.2,11-distance(surveyor,home)/2.5)){
         facts.coming=1
-        send(ops,'surveyor',[[-.8,30],[-.35,19.9]],2.5)
+        send(ops,'surveyor',[[-.8,30],[-2.3,24.4]],2.5)
         send(ops,'taesik',[[1.4,30],[.9,19]],2.5)
         send(ops,'rodman',[[.6,31],[.4,21.6]],2.5)
       }
@@ -381,7 +382,7 @@ const beats={
         const range=distance(surveyor,father)
         ops.hint=here?'He’s right behind you':facts.coming?'They’re '+Math.round(range)+' metres away':'They’ll be here any moment'
         const done=facts.hid===0?ops.offer('stand',gap,'Stand them in the gap',{time:.7,reach:2.2,height:.6,hands:'fence'}):
-          facts.hid===1?ops.offer('turn',gap,'Turn the numbers to the wall',{time:.6,reach:2.2,height:.8,hands:'fence'}):
+          facts.hid===1?ops.offer('turn',gap,'Turn the numbers in and rub mud on them',{time:.9,reach:2.2,height:.8,hands:'fence'}):
           facts.knot<2?ops.offer('knot'+facts.knot,fencePost,facts.knot?'Round again':'Wrap the rope',{front:.2,reach:2,time:.6,hands:'fence'}):
           ops.offer('knot2',fencePost,'Pull it toward you',{front:.2,time:.45,reach:3.4,pull:true,hands:'fence'})
         ops.aim(facts.hid<2?gap:fencePost,facts.hid<2?'Gap in the fence':'Rope',undefined,facts.knot===2?'Hold E and step back with S   ·   '+ops.hint:ops.hint)
@@ -403,7 +404,7 @@ const beats={
         ops.aim(null,'','Keep a straight face',facts.coming?'Here he comes':'')
       }
       if(!here) return false
-      for(const name of ['surveyor','taesik','rodman']) if(!facts.kick) look(ops,name,father,dt)
+      for(const name of ['taesik','rodman']) if(!facts.kick) look(ops,name,father,dt)
       for(const name of ['father','sister']) look(ops,name,surveyor,dt)
       // He asks while he walks along the fence, and he watches what the boy looks at.
       if(ops.once('birds')) ops.talk([
@@ -413,6 +414,16 @@ const beats={
         T('… カササギだそうです。','…Magpies, he says.')
       ],true)
       if(!facts.kick){
+        const walking=facts.leg<=along.length && ops.elapsed('along',dt)<16
+        if(walking && !surveyor.path?.length){
+          look(ops,'surveyor',point(-3.3,surveyor.d),dt)
+          if(ops.elapsed('rap',dt)>.6){
+            facts.time.rap=0
+            if(facts.leg) game.emit('wood',point(-3.3,surveyor.d))
+            if(facts.leg<along.length) send(ops,'surveyor',[[-2.35,along[facts.leg]]],1.15)
+            facts.leg++
+          }
+        }
         if(!busy && !facts.told){
           const fence=Math.min(...stakeRow.map(at=>off(p,at,.75))),face=off(p,surveyor,1.55)
           const down=fence<face && fence<.3
@@ -420,20 +431,15 @@ const beats={
           ops.watched='He’s watching your eyes'
           game.suspicion=facts.sweat>.1?facts.sweat:0
           ops.aim(surveyor,'Surveyor','Keep a straight face',down?'He’s looking where you’re looking':'Look at him. Don’t look at the stakes')
-          if(!surveyor.path?.length && ops.elapsed('stroll',dt)>1.1){
-            facts.time.stroll=0
-            facts.leg=(facts.leg??-1)+1
-            send(ops,'surveyor',[inspect[facts.leg%inspect.length]],.9)
-          }
           if(facts.sweat>=1){
             facts.told=1
             surveyor.path=null
             game.emit('grasp',surveyor)
           }
         }
-        if(!facts.told && speaking(ops,'Surveyor','Tae-sik','Dae-hyun')) return false
+        if(!facts.told && (walking || speaking(ops,'Surveyor','Tae-sik','Dae-hyun'))) return false
         facts.kick=1
-        send(ops,'surveyor',[[-2.35,18.5]],1.6)
+        send(ops,'surveyor',[[-2.4,17.7]],1.6)
         return false
       }
       // He gives the fence a kick. It holds, or it doesn't.
@@ -614,7 +620,7 @@ const beats={
       put(ops,'printer',-25.2,77.7,1.2)
       put(ops,'okbun',-23.7,76.1,1.3)
       for(const name of ['post','guard','taesik','shop','rodman','surveyor']) ops.who(name).hidden=true
-      put(ops,'minmother',doorstep.x,doorstep.d,-right,{lantern:true})
+      put(ops,'minmother',doorstep.x,doorstep.d,-right)
       family(ops,{indoors:true})
       ops.beat0=null
       facts.noise=0
@@ -871,7 +877,7 @@ const beats={
       for(const name of ['taesik','guard']) if(!inView(ops.game,ops.who(name))) ops.who(name).hidden=true
       if(facts.minjaeHome<2){
         facts.minjaeHome=0
-        put(ops,'minmother',doorstep.x,doorstep.d,-right,{lantern:true})
+        put(ops,'minmother',doorstep.x,doorstep.d,-right)
         ops.who('friend').seated=false
         bring(ops,'friend')
         ops.join('friend')
@@ -892,8 +898,9 @@ const beats={
       const {facts,game,p}=ops,{friend,minmother}=game.tags
       ops.stealth=true
       if(setback(ops)) return false
-      runners(ops,dt)
-      if(facts.minjaeHome===1) for(const a of ops.every('curfew')) Object.assign(a,{notice:0,wakeAt:null})
+      // Nobody is caught on a doorstep with his hands in somebody's jacket.
+      if(facts.minjaeHome===1 || facts.minjaeHome===2) for(const a of ops.every('curfew')) a.staged?resign(a):Object.assign(a,{notice:0,wakeAt:null})
+      else runners(ops,dt)
       ops.follow(dt)
       gone(ops,'taesik','guard')
       watchdogs(ops,dt)
@@ -902,7 +909,8 @@ const beats={
       if(!facts.minjaeHome){
         ops.aim(minjaes,'Min-jae’s house','Get the handbills home in the dark',hint)
         look(ops,'minmother',p,dt)
-        if(distance(p,minjaes)>3.4) return false
+        // Nobody comes to the door with a lantern running at it.
+        if(distance(p,minjaes)>3.4 || game.pursuit) return false
         // He is a poor liar, and she has known him all his life.
         facts.minjaeHome=1
         facts.corner=1
@@ -910,10 +918,8 @@ const beats={
         ops.leave('friend')
         send(ops,'friend',[[-21.3,46.6]],2)
         ops.talk([
-          H('민재야! 이 밤중에 어디 갔다 와?','Min-jae! Where have you been at this hour?'),
-          K('준서네 농기구 고쳐 주고 왔어요.','Fixing some tools for Jun-seo’s father.'),
-          H('네가? 못 하나 못 박는 애가?','You? You can’t hit a nail.'),
-          J('못은 제가 박고, 민재는 들고 있었어요.','I hit the nails. He held them.')
+          H('민재야! 이 밤중에 어디 갔다 와?','Min-jae! Where have you been at this hour?'), // voice: whisper
+          K('준서네 농기구 고쳐 주고 왔어요.','Fixing some tools for Jun-seo’s father.') // voice: whisper
         ],true)
         return false
       }
@@ -934,8 +940,8 @@ const beats={
           ops.talk([
             ...tuck?[]:
               [H('옷이 이게 뭐니. 다 나왔네.','Look at the state of you. It’s all hanging out.'),K('… 고마워요.','…Thanks.')],
-            H('내일 장에 가면 소금 한 되만 사 와.','If you go to market tomorrow, bring me back a measure of salt.'),
-            K('… 네. 장에 갈게요.','…Yes. I’ll go to market.')
+            H('내일 장에 가면 소금 한 되만 사 와.','If you go to market tomorrow, bring me back a measure of salt.'), // voice: whisper
+            K('… 네. 장에 갈게요.','…Yes. I’ll go to market.') // voice: whisper
           ],!tuck)
         }
         facts.minjaeHome=2
@@ -948,7 +954,8 @@ const beats={
       }
       if(facts.minjaeHome>2) gone(ops,'friend','minmother')
       ops.aim(point(-5.4,17.6),'Home','Get the handbills home in the dark',hint)
-      return p.x>-7 && p.d<21 && p.d>12
+      // Past the last lantern it is his own field.
+      return p.x>-12 && p.d<34 && !game.pursuit
     },
     leave(ops){
       ops.stealth=false

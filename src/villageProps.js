@@ -169,10 +169,13 @@ Object.assign(builders,{
     for(const y of [.45,.85,1.25]) s.box(.056,.03,.46,dark,.605,y,.28,0,-.32)
     return {}
   },
-  stake(s,{number=0}){
-    s.box(.062,.86,.062,(x,y,z)=>y>.4?0xc4a673:sin(x*90+y*7)>.5?0x8f6d45:0xa07c50,0,.33,0)
+  // New pine, until he has rubbed the field into it.
+  stake(s,{number=0,muddy}){
+    const mud=[0x4a3b2c,0x5b4835,0x3f3227],grain=muddy?(x,y,z)=>mud[Math.floor(1.5+1.49*sin(x*70+y*23+z*51+number*2))]:
+      (x,y,z)=>y>.4?0xc4a673:sin(x*90+y*7)>.5?0x8f6d45:0xa07c50
+    s.box(.062,.86,.062,grain,0,.33,0)
     s.rod([0,-.1,0],[0,-.28,0],.03,pale,.004,4)
-    const face=mark(64,64,.052,.052,ctx=>strokes(ctx,numbers[number],8,8,48,6),'#a3261c')
+    const face=mark(64,64,.052,.052,ctx=>strokes(ctx,numbers[number],8,8,48,6),muddy?'#5e2a20':'#a3261c')
     face.position.set(0,.66,.0325)
     return {extra:[face]}
   },

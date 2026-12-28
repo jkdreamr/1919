@@ -25,7 +25,7 @@ function* home(ops){
   const some=facts.have??6,driven=past('letter'),row=game.at('fence')?facts.hid:past('fence')
   if(row) for(const [i,{x,d}] of stakeRow.entries()) if(i<some){
     const fell=facts.fell && i===2 && !driven
-    yield ['post'+i+(row>1||row===true),{kind:'stake',number:i,x:x+(fell?.75:0),d,yaw:row===1?PI/2:-PI/2,...fell?{y:.035,pitch:PI/2,yaw:1.1}:{y:driven?.06:.2,roll:driven?0:.05*sin(i*4)}}]
+    yield ['post'+i+(row>1||row===true),{kind:'stake',number:i,muddy:row!==1,x:x+(fell?.75:0),d,yaw:row===1?PI/2:-PI/2,...fell?{y:.035,pitch:PI/2,yaw:1.1}:{y:driven?.06:.2,roll:driven?0:.05*sin(i*4)}}]
   }
   if(past('hush')){
     const tied=game.at('threshold')
@@ -58,7 +58,8 @@ function* home(ops){
   if(past('hush')){
     const at={x:-1.35,d:.5,y:.02}
     yield ['homeLamp',{kind:'lamp',...at,scale:.8}]
-    if(!game.at('threshold')) yield ['homeFlame',{kind:'flame',...at,scale:.8}]
+    // Turned down low in the morning. Somebody has been up to boil the rice.
+    yield ['homeFlame'+game.at('threshold'),{kind:'flame',...at,...game.at('threshold')?{scale:.5,lamp:.6}:{scale:.8}}]
   }
   if(past('hush') && !game.at('threshold')) yield ['basin',{kind:'basin',...basin}],yield ['dish',{kind:'bowl',empty:true,x:basin.x-.3,d:basin.d+.1,y:.01}]
   if(facts.tally && dark) yield ['tally',{kind:'tally',count:1,x:2.31,d:3.42,y:.47,yaw:PI}]
