@@ -5914,11 +5914,18 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         // One hand does the talking. The other one joins it when it matters.
         const leading=side===(phase<PI||armed?-1:1),accent=leading?1:.8*smooth(force+.5*sin(time*.61+phase*2),.45,.9)
         const open=.5+.5*sin(time*2.73+phase),way=Math.floor(time*.31+phase*2)%4
-        if(way===1 && !armed) target.set(-side*.02,.3+.03*emphasis,.17+.04*open) // to his own chest
-        else if(way===2) target.set(side*(.16-.05*open),.2+.13*Math.abs(emphasis),.4+.08*emphasis) // laid down before you
-        else target.set(side*(.1+.25*open),.19+.16*accent+.11*emphasis+.08*force,.28+.14*(1-open))
+        const inward=way===1 && !armed
+        if(inward) target.set(-side*.02,.3,.17+.04*open) // to his own chest
+        else if(way===2) target.set(side*(.16-.05*open),.22,.4) // laid down before you
+        else target.set(side*(.1+.25*open),.19+.16*accent+.08*force,.28+.14*(1-open))
+        // From one to the next the hand has a way to go.
+        const saying=limb.saying??=target.clone(),travel=reset||handTalk<.03?1:1-Math.exp(-elapsed*5.5)
+        saying.lerp(target,travel)
+        limb.inward=blend(limb.inward??0,Number(inward),travel)
+        target.copy(saying)
+        target.y+=.1*emphasis*(1-.7*limb.inward)
         reach(upper,lower,target,side,handTalk*accent*talkRest,direction,bend,rotation)
-        if(way===1) lower.rotateY(-side*1.4*handTalk*accent*talkRest)
+        lower.rotateY(-side*1.4*limb.inward*handTalk*accent*talkRest)
       }else if(side>0 && (activity==='talk'||activity==='inspect')){
         upper.rotation.x-=(.38+.33*workCycle)*work
         lower.rotation.x-=(.83+.41*workCycle)*work
@@ -5936,7 +5943,9 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
           idleGrip=fingers
         }
       }
-      const itch=habits.length && side===(sin(fidgetAt*9)>0?1:-1)?smooth(time,fidgetAt,fidgetAt+.55)*(1-smooth(time,fidgetAt+1.35,fidgetAt+2))*atEase:0
+      const itching=habits.length && side===(sin(fidgetAt*9)>0?1:-1)?smooth(time,fidgetAt,fidgetAt+.55)*(1-smooth(time,fidgetAt+1.35,fidgetAt+2))*atEase:0
+      // Whoever is spoken to in the middle of it takes the hand down, not away.
+      const itch=limb.itch=reset?0:(limb.itch??0)+(itching-(limb.itch??0))*(1-Math.exp(-elapsed*10))
       if(itch>.001){
         const [x,y,z,flare,fingers,roll]=fidgets[fidget](side,clamp((time-fidgetAt-.4)/1.1,0,1))
         target.set(x,y,z)
