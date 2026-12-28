@@ -21,7 +21,7 @@ const hilltop=[[-25.4,166],[-26,168],[-26.6,170]]
 // The gun goes on one knoll. A rifle pit, if there is time for one, guards the
 // other, because that is the side they will come round.
 const knolls={
-  west:{gun:point(-13.6,127.3),beside:[[-12.6,128.4],[-14.6,128.2]],pit:point(-17.4,127.3),spots:[[-16.9,127.4],[-18.3,127.4],[-15.8,130.6],[-9.4,128.2]],label:'West knoll',
+  west:{gun:point(-13.6,127.3),beside:[[-12.6,128.4],[-14.6,128.2]],pit:point(-17.4,127.3),spots:[[-16.9,127.4],[-18.3,127.4],[-15.8,130.6],[-11.4,127]],label:'West knoll',
     round:[[-25,96],[-23.6,94],[-26,92.6],[-24.4,91],[-26.6,90],[-25,88.6]],way:i=>[[-24.6,108],[-22.6,119-i],[-19.4,124.4-i]],exit:point(-24,84)},
   east:{gun:point(11.6,129.6),beside:[[10.6,130.8],[12.6,130.8]],pit:point(17.4,127),spots:[[16.9,127.2],[18.2,127.2],[14.6,130.2],[9.4,128.6]],label:'East knoll',
     round:[[21,99],[22.4,97],[20,95.6],[21.6,94],[23,93],[21.4,91.6]],way:i=>[[21,106],[21.4,117-i],[19.2,123-i]],exit:point(21,88)}
@@ -264,14 +264,16 @@ export const narrowsPhases=[
       const {step,ropes:left}=g.now
       if(step==='wait'){
         const stone=point(1.9,107.4),rope=left.includes('pine')
-        if(!g.at(placeOf(g),3)) return g.mark(placeOf(g),'Get down behind the logs')
+        // Half a step further west the logs are between him and the lane.
+        if(!g.at(placeOf(g),1.5)) return g.mark(placeOf(g),'Get down beside the logs')
         return g.mark(stone,this.lead(g)<stone.d-.3?'Lie still until the first man passes the white stone':rope?'Now. Pull the rope':'Now. Fire',
-          g.wary>.25?'Don’t move':rope?'The rope is the signal':'Your shot is the signal')
+          g.wary>.25?'Don’t move':g.since>9?'':rope?'The rope is the signal':'Your shot is the signal')
       }
       if(step==='lull') return g.mark(point(-4.6,133.9),'Load. Get your breath back')
       const [worst]=this.troubles(g)
       if(worst) return g.mark(worst.at,worst.title)
-      g.mark(g.p.x<1?ropeOf('pine').pegs:ropeOf('logs').pegs,'Hold the pass',left.includes('logs')?'The log rope is on the east knoll, for when they rush':'')
+      // Behind the logs on whichever side of the lane he is.
+      g.mark(g.p.x<1?point(-10,126.8):point(10,127.6),'Hold the pass')
     },
     // Everything that is going wrong at this moment, worst first.
     troubles(g){
@@ -289,7 +291,8 @@ export const narrowsPhases=[
     action(g){
       const {now}=g
       if(now.step!=='wait' && now.step!=='hold') return
-      for(const id of now.ropes) if((id==='pine' || now.sprung) && g.at(ropeOf(id).pegs,2.8)) return {title:id==='pine'?'Pull the rope to the pine':'Pull the rope to the logs',pull:id}
+      // Nothing between his eyes and the lane until there is something to decide.
+      for(const id of now.ropes) if((now.sprung || id==='pine' && (now.did.includes('forward') || g.wary>.4)) && g.at(ropeOf(id).pegs,2.8)) return {title:id==='pine'?'Pull the rope to the pine':'Pull the rope to the logs',pull:id}
       if(now.jammed && g.at(gunAt(g),2.4)) return {title:'Clear the jammed gun',time:2.4,clear:true}
     },
     use(g,{pull,clear}){
@@ -318,6 +321,8 @@ export const narrowsPhases=[
       if(held) g.deeds.add('heldFire')
       g.shout(held?'fire':own?'soon':'trapped')
       g.volleyUntil=clock+(held?3:.4)
+      // Men who are shot at out of the leaves shoot back at the leaves.
+      if(held) Object.assign(g,{aimedAtPlayer:clock,warnings:40,warnUntil:clock+size(g,8,6,4)})
       setUp(g,true)
       for(const a of g.people) if(a.side>0) a.cooldown=.15+.7*Math.random()
       // The section in the draw is caught standing. The one behind it is trained
@@ -387,7 +392,7 @@ export const narrowsPhases=[
       const {officer,haeSu}=tags
       // Three seconds of it go as planned. After that everybody is afraid.
       now.drill=t<3?1:size(g,1.8,2.3,2.6)
-      now.scatter=size(g,1.6,1.3,1.1)
+      now.scatter=t<14?size(g,2.4,1.9,1.5):size(g,1.7,1.4,1.15)
       if(t>7*pace && !g.queue.length && officer?.hp && !officer.retreating && g.once('spread')) g.talk('spread')
       // Without him it takes them longer to agree on anything.
       const late=officer?.hp?0:9

@@ -264,7 +264,7 @@ export const partingPhases=[
       const who=diners(g)
       for(const tag of everyone) if(tags[tag]){
         if(!tags[tag].hp) g.remove(tags[tag])
-        else g.put(tags[tag],-9.6+Math.random()*2,307+Math.random()*1.4,{hidden:true,seated:false,downed:false,down:0,support:0,supportWeight:0,bears:null,borne:null,lantern:false,pinned:false})
+        else g.put(tags[tag],-11.6+Math.random()*1.8,306.6+Math.random(),{hidden:true,seated:false,downed:false,down:0,support:0,supportWeight:0,bears:null,borne:null,lantern:false,pinned:false})
       }
       Object.assign(g.p,g.field.nearest(-.4,295.6),{yaw:-2.2,pitch:-.1})
       Object.assign(g.now,{empty:true,who,served:[]})

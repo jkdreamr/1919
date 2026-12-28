@@ -46,11 +46,15 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
     b.hiding=hurt
     if(wild || !watched && !hurt || !hurt && !g.reload) return false
     let spot=null,cost=Infinity
-    for(let i=0;i<16;i++) for(const r of [1.2,2.4,4,6.5,9]){
-      const c=at(p.x+r*Math.sin(i*Math.PI/8),p.d+r*Math.cos(i*Math.PI/8))
-      if(!field.open(c.x,c.d,.4) || !field.visible(p,c,.3,.3,.3)) continue
+    const weigh=(c,r)=>{
       const value=r+9*hot.filter(a=>field.visible(a,c,1.5,1)).length
       if(value<cost){cost=value;spot=c}
+    }
+    // In the pass he knows where the logs are, and the ground behind them.
+    if(id==='narrows') for(const [x,d] of [[-10,126.8],[-11.6,126.8],[10,127.6],[11.4,127.6],[-4.6,134.6],[7.6,133.4]]) weigh(at(x,d),.7*gap(p,at(x,d)))
+    else for(let i=0;i<16;i++) for(const r of [1.2,2.4,4,6.5,9]){
+      const c=at(p.x+r*Math.sin(i*Math.PI/8),p.d+r*Math.cos(i*Math.PI/8))
+      if(field.open(c.x,c.d,.4) && field.visible(p,c,.3,.3,.3)) weigh(c,r)
     }
     if(!spot) return false
     const there=gap(p,spot)<.8
@@ -134,7 +138,15 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
     Object.assign(plan,{go:goal,near:.6,run:true,fight:false})
     return false
   }
-  if(hot.length && !g.quiet){fight();return false}
+  if(hot.length && !g.quiet){
+    fight()
+    // Behind the logs he puts his head up to shoot, and down again.
+    if(!wild && id==='narrows' && !plan.go && plan.fight==='halt' && now.did.includes('spread')){
+      if(gap(p,goal)<2.4) Object.assign(plan,{go:gap(p,goal)>.7?goal:null,near:.6})
+      if(hot.filter(a=>gap(a,p)<44 && sees(a)).length>1 && clock%4.4<1.5) plan.crouch=true
+    }
+    return false
+  }
   if(wanted){press();return false}
   if(id==='wade' && now.step==='shoe') plan.near=1.6
   if(id==='hamlet' && me.bills && now.step==='pot' && now.did.includes('tear') && now.bills.some(Boolean))
