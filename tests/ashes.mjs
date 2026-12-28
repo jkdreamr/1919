@@ -43,7 +43,7 @@ for(const options of runs){
     const pulled=options.rope!==0
     assert.equal(has('corporalPulled'),pulled,label)
     assert.equal(said('On this river everybody’s my passenger.'),pulled,label)
-    assert.equal(game.tags.mate.hidden,!pulled,label+' he is in the river')
+    assert.equal(!!game.tags.mate.hidden,!pulled,label+' he is in the river')
     assert.ok(said('Footprints. After them!'),label+' nobody came after them')
     assert.ok((game.ops.facts.taken??0)<3,label+' caught '+game.ops.facts.taken+' times')
     const saved=!!options.thrifty || !!options.brave
