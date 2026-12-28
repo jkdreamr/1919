@@ -581,7 +581,7 @@ export class View {
     this.scars.frustumCulled=false
     this.scene.add(this.scars)
     this.fragmentPose=new T.Object3D()
-    this.burstLight=new T.PointLight(0xffa15a,0,12)
+    this.burstLight=new T.PointLight(0xffb478,0,12)
     this.scene.add(this.burstLight)
     this.marks=[]
     // Batch ground marks and airborne droplets separately so a volley costs
@@ -891,7 +891,7 @@ export class View {
       // Powder light on whatever is close. Brightest at night.
       if(!this.options.still && !this.options.reduced){
         this.burstLight.position.set(at.x,at.y,-at.d)
-        this.burstLight.intensity=(name==='shot'?20:11)*(1+1.6*(this.art.night?.value??0))
+        this.burstLight.intensity=(name==='shot'?25:14)*(1+1.6*(this.art.night?.value??0))
       }
     }
   }
@@ -921,7 +921,8 @@ export class View {
     }
   }
   fx(dt,p){
-    this.burstLight.intensity*=this.options.still?0:Math.exp(-dt*9)
+    // Powder burns for a twentieth of a second. Any longer and it is a lamp.
+    this.burstLight.intensity*=this.options.still?0:Math.exp(-dt*26)
     this.updateFragments(dt)
     const puff=this.puff
     for(const shooter of this.volleys){
@@ -1946,7 +1947,6 @@ export class View {
         model.rotation.z+=weight*(.055*pose.lateral+.025*run*Math.sin(p.pace-.48))
       }
     }
-    if(kind==='long'||kind==='short') buttStroke(model,game.blow,game.clock,kind,this.options.still)
     if((kind==='long'||kind==='short') && pose.haul!==undefined){
       // One hand for the weapon, hanging at the hip, while the other is full.
       const left=model.userData.left??=model.getObjectByName('Left wrist')
@@ -2041,6 +2041,7 @@ export class View {
       arm:game.arm && {age:game.clock-game.arm.at,back:!!game.arm.back,let:game.arm.let==null?null:game.clock-game.arm.let},
       threw:game.clock-(p.threwAt??-9),gun:game.manning
     })
+    if(kind==='long'||kind==='short') buttStroke(model,game.blow,game.clock,kind,this.options.still)
     if(model.userData.flash){
       const flash=model.userData.flash
       // Timed from the shot, so a slow frame cannot swallow the flash.
@@ -2340,36 +2341,36 @@ function bayonet(state,rush,clock,ease){
   }
   state.thrust=thrust
 }
-// The rifle turns end for end round the hand at the small of the butt: up and
-// back over the shoulder with the muzzle, and the butt comes through from below.
-// His arms stay where a man's arms are, so the fists turn less than it does.
-const aside=new T.Quaternion(),strokeTurn=new T.Quaternion(),armTurn=new T.Quaternion(),across=new T.Vector3(1,.16,-.12).normalize()
-const grasp=new T.Vector3(),lifted=new T.Vector3()
+// The rifle comes round flat: the muzzle goes back past his left shoulder and
+// the butt from the right through the middle, with his weight behind it. The
+// arms turn less than the rifle does, each the way an arm can.
+const upward=new T.Vector3(),strokeTurn=new T.Quaternion(),armTurn=new T.Quaternion(),aside=new T.Quaternion()
+const grasp=new T.Vector3()
 function buttStroke(model,blow,clock,kind,still){
-  const {item,left,right}=model.userData.fists
-  const rest=model.userData.rest
+  const {item,left,right}=model.userData.fists,fists=[left,right]
   if(!blow){
-    if(!rest) return
-    for(const [i,hand] of [left,right].entries()) hand.quaternion.copy(rest[i])
+    if(!model.userData.rest) return
+    fists.forEach((hand,i)=>hand.quaternion.copy(model.userData.rest[i]))
     model.userData.rest=null
     return
   }
-  const turned=model.userData.rest??=[left,right].map(hand=>hand.quaternion.clone())
+  const rest=model.userData.rest??=fists.map(hand=>hand.quaternion.clone())
   const {smoothstep:s}=T.MathUtils,age=clock-blow.at,long=kind==='long'
-  const wind=s(age,0,.08)*(1-s(age,.08,.15)),hit=s(age,.07,.165)*(1-s(age,.25,.56))
-  const angle=(still?.5:1)*((long?2.45:.8)*hit-.3*wind)
-  strokeTurn.setFromAxisAngle(across,angle)
-  armTurn.setFromAxisAngle(across,angle*.3)
-  // About the fist, wherever the last pose has put it.
+  const wind=s(age,0,.07)*(1-s(age,.07,.15)),hit=s(age,.05,.165)*(1-s(age,.27,.58))
+  const angle=(still?.5:1)*((long?2.35:.7)*hit-.28*wind)
+  upward.set(-.22,1,.12).normalize()
+  strokeTurn.setFromAxisAngle(upward,angle)
+  // About the right fist, wherever the last pose has put it.
   item.updateMatrix()
   grasp.copy(right.position).applyMatrix4(item.matrix)
   aside.copy(item.quaternion)
-  lifted.copy(item.position).sub(grasp).applyQuaternion(strokeTurn).add(grasp)
-  item.position.copy(lifted)
-  item.position.x-=.1*hit
-  item.position.y+=(long?.13:.06)*hit-.03*wind
-  item.position.z-=(long?.2:.26)*hit-.05*wind
+  item.position.sub(grasp).applyQuaternion(strokeTurn).add(grasp)
+  item.position.x+=(long?-.21:-.1)*hit+.03*wind
+  item.position.y+=(long?.105:.05)*hit-.02*wind
+  item.position.z+=(long?-.17:-.24)*hit+.05*wind
   item.quaternion.premultiply(strokeTurn)
-  for(const [i,hand] of [left,right].entries())
-    hand.quaternion.copy(item.quaternion).invert().multiply(armTurn).multiply(aside).multiply(turned[i])
+  fists.forEach((hand,i)=>{
+    armTurn.setFromAxisAngle(upward,angle*(i?.4:-.1))
+    hand.quaternion.copy(item.quaternion).invert().multiply(armTurn).multiply(aside).multiply(rest[i])
+  })
 }

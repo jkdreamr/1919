@@ -5512,7 +5512,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       torso.rotation.z+=style.cant*free
     }
     if(charge){
-      torso.rotation.x+=charge*(.2+.2*thrust)
+      torso.rotation.x+=charge*(.2+.24*thrust)
       torso.rotation.y-=charge*(.42-.5*Math.max(0,thrust))
     }
     if(armed){
@@ -5723,11 +5723,11 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         .077+.072*loadingRound-.03*kick)
       prop.position.lerp(target,brace)
       if(charge){
-        // From the hip, with the point at the other man's chest. It draws
+        // Butt at the hip and the point at the other man's throat. It draws
         // back before it goes in, and that is the moment to be elsewhere.
-        rotation.copy(torso.quaternion).invert().multiply(lunge.setFromEuler(sightLine.set(.1-.05*thrust,PI+.05,-.12)))
+        rotation.copy(torso.quaternion).invert().multiply(lunge.setFromEuler(sightLine.set(.27-.09*Math.max(0,thrust),PI+.05,-.12)))
         prop.quaternion.slerp(rotation,charge)
-        prop.position.lerp(target.set(-.19+.07*thrust,.16+.16*Math.max(0,thrust),.02+.4*thrust),charge)
+        prop.position.lerp(target.set(-.19+.05*thrust,.2+.17*Math.max(0,thrust),.02+.17*thrust),charge)
       }
       prop.position.sub(target.set(0,0,buttZ).applyQuaternion(prop.quaternion))
       const back=Math.max(paired,slung)
