@@ -122,7 +122,7 @@ function hands(g,b,o){
     if(facts.gun===1 || facts.gun===2){
       // Round by the mill or the east field, two grenades, and then behind it.
       const gun=g.guns?.find(u=>u.id==='road'),east=o.side==='east',me=b.memo
-      if(facts.gun===1 && gap(at(0,136))<12) me.leg=0,me.since=0
+      if(facts.gun===1 && gap(at(0,136))<12 || me.there>now) me.leg=0,me.there=null
       const way=east?[at(13.6,131),at(15.4,119),at(9.6,111),at(4.8,108.6)]:[at(-16,131.4),at(-16.6,119),at(-11,110.8),at(-6.9,104.6)]
       if(o.stay){
         // He won't leave the bank. Somebody else has to go.
@@ -133,11 +133,11 @@ function hands(g,b,o){
         me.leg=Math.min(me.leg??0,way.length-1)
         if(gap(way[me.leg])<1.3 && me.leg<way.length-1) me.leg++
         // Once he has gone for it he doesn't turn back to the tree.
-        const there=me.since>4 || gap(way.at(-1))<1.3
+        if(!me.there && gap(way.at(-1))<1.3) me.there=now
+        const there=!!me.there,late=there && now-me.there>6
         // The first grenade as soon as he is there, and he shoots at whoever is near.
-        Object.assign(plan,{go:there?p.grenades>0 && me.since<4?null:gun:way[me.leg],near:.6,run:true,direct:true,
-          fight:me.since>4?'move':there || me.leg>1?'halt':'move',crouch:there && !(me.since>4),face:there?gun:null})
-        me.since=there?(me.since??0)+1/60:me.since??0
+        Object.assign(plan,{go:there?p.grenades>0 && !late?null:gun:way[me.leg],near:.6,run:true,direct:true,
+          fight:late?'move':there || me.leg>1?'halt':'move',crouch:there && !late,face:there?gun:null})
         return g.done
       }
       if(g.manning) return Object.assign(plan,{go:null,fight:'halt',face:hot.length?null:at(-.6,66)}),g.done
