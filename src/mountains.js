@@ -43,12 +43,15 @@ export function trailDistance(x,d){
 }
 // The floor under the crest was cleared for terraces. Keep that view open.
 export const cleared=(x,d)=>d>150 && d<232 && x>-15 && x<25 || Math.abs(x)<9 && d>92 && d<126
+// Where the machine gun may stand, one place on each knoll.
+export const knollGuns={west:{x:-13.6,d:127.3},east:{x:11.6,d:129.6}}
 // From the ropes to the two white stones beside the lane (mountainPlaces.js):
 // whoever has to pull at the right moment has to see it. And from the knolls
 // down the lane, for whoever sits at the machine gun.
-export const knollGuns={west:{x:-13.6,d:127.3},east:{x:11.6,d:129.6}}
 const watched=[[[-7.8,127],[1.9,107.4]],[[-7.8,127],[2.3,116.4]],
-  ...Object.values(knollGuns).flatMap(({x,d})=>[[6,99],[0,113],[-1,121]].map(at=>[[x,d],at]))]
+  ...Object.values(knollGuns).flatMap(({x,d})=>[[6,99],[0,113],[-1,121]].map(at=>[[x,d],at])),
+  // One stood right beside the muzzle.
+  [[11.6,129.6],[12.4,121]]]
 // What stood in front of the gun was cut with the bayonet before it was set up.
 export const cutAway=(x,d)=>Object.values(knollGuns).some(gun=>{
   const out=Math.hypot(x-gun.x,d-gun.d),along=((x-gun.x)*-gun.x+(d-gun.d)*(113-gun.d))/Math.hypot(gun.x,113-gun.d)
