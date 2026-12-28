@@ -129,11 +129,11 @@ export function prisonYard(field,art){
   crates(4.6,57)
   crates(-6.4,67.4)
   // Sentry box beside the gate.
-  for(const [x,d,w,l] of [[3.2,71.3,1.3,.1],[2.55,70.7,.1,1.2],[3.85,70.7,.1,1.2]]){
+  for(const [x,d,w,l] of [[3.2,71.3,1.3,.1],[2.55,70.95,.1,.7],[3.85,70.95,.1,.7]]){
     field.block(x,d,w,l,2.3,false,'wood')
     shape('timber',x,1.15,d,w,2.3,l,0x5d4534)
   }
-  shape('box',3.2,2.38,70.7,1.6,.1,1.5,0x35383b)
+  shape('box',3.2,2.38,70.9,1.6,.1,1.1,0x35383b)
 
   for(const {x,y,d} of yardLamps){
     const wallSide=d<47?-1:d>70?1:0

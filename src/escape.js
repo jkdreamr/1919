@@ -101,8 +101,8 @@ function free(ops,id,word){
 }
 // The oldest, the youngest, and whoever was beaten on account of something he
 // did. One decent meal puts one of them back on his feet.
-const lame=(ops,id)=>ops.facts.fed!==id && (id==='cell0' || id==='cell4' || id==='cell1' && !!ops.facts.struck?.cell1)
-const strong=(ops,id)=>['cell2','cell5','cell6'].includes(id) && !ops.facts.struck?.[id]
+const lame=(ops,id)=>ops.facts.hitMan===id || ops.facts.fed!==id && (id==='cell0' || id==='cell4' || id==='cell1' && !!ops.facts.struck?.cell1)
+const strong=(ops,id)=>['cell2','cell5','cell6'].includes(id) && ops.facts.hitMan!==id && !ops.facts.struck?.[id]
 const hurtLine={
   cell0:'Prisoner|봄이오? …난 다리가 굳었네. 두고 가게.|Is it spring? …My legs have gone stiff. Leave me here.',
   cell1:'Printer|다리까지 이러네. 부축 좀 해 주게.|Now they’ve done my legs, too. Hold me up, will you?',
@@ -144,6 +144,33 @@ function takedown(ops){
     ops.game.emit('fall',a)
     ops.game.emit('breath')
     return true
+  }
+}
+
+// A bullet meant for the player goes on. Whoever is on his feet behind him may
+// stop it. It happens to one man at most.
+const shotLine={
+  cell1:'Printer|다리에 맞았네! 먼저 가게!|My leg! Go on without me!',
+  cell2:'Schoolmaster|다리에 맞았소. 먼저 가시오!|It’s my leg. Go on ahead!',
+  cell5:'Boatman|다리에 맞았네. 먼저 가!|They got my leg. Go!',
+  cell6:'Porter|다리에 맞았어! 먼저 가!|My leg’s hit! Go on!'
+}
+function stray(ops){
+  const {facts,game,p,clock}=ops
+  if(facts.hitMan) return
+  for(const a of ops.enemies){
+    if(a.calm || a.shotAt==null || a.shotAt===a.strayAt) continue
+    a.strayAt=a.shotAt
+    if(clock-a.shotAt>.3 || a.target!==p) continue
+    const line=bearing(a,p)
+    const b=ops.file.find(b=>shotLine[b.key] && b.hp && (b.duck<.5 || b.going) && !lame(ops,b.key) && !loadOf(ops,b.key) && facts.crawl?.id!==b.key &&
+      distance(a,b)<26 && distance(a,b)*Math.abs(Math.sin(bearing(a,b)-line))<1.5 && Math.cos(bearing(a,b)-line)>0 && ops.field.visible(a,b,1.5,1.2))
+    if(!b || Math.random()>.5) continue
+    facts.hitMan=b.key
+    game.damage(b,30,{x:b.x,d:b.d,y:.6},a)
+    Object.assign(b,{limping:1,speed:1.15})
+    ops.talk([shotLine[b.key]],true)
+    return
   }
 }
 
@@ -651,6 +678,7 @@ export const escape={
     if(!hunting.length) return ops.follow(dt)
     for(const a of ops.enemies) if(a.calm && !a.staged && hunting.some(b=>b.target && distance(a,b)<9 && ops.field.visible(a,b,1.5,1.5))) a.wakeAt??=ops.clock+.7
     settle(ops,12)
+    stray(ops)
     if(!ops.tension) ops.facts.alarm=0
     ops.follow(dt)
   },
