@@ -693,7 +693,8 @@ export class Battle {
     const approach=this.front?.relay && this.p.speed>4.6?8:0
     const landing=this.field.vaultLanding(this.p,angle,approach)
     if(!landing) return null
-    const occupied=a=>a.hp&&!a.hidden&&distance(a,landing)<.85
+    // Whoever runs ahead of him will be gone by the time he lands.
+    const occupied=a=>a.hp&&!a.hidden&&!a.ahead&&distance(a,landing)<.85
     if(this.people.some(occupied)||this.locals?.some(occupied)) return null
     return landing
   }

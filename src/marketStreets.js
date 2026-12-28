@@ -251,10 +251,11 @@ export const streets={
         facts.time.wash=facts.time.beat=0
         ops.seat={x:wash.seat.x,d:wash.seat.d,eye:.86,eyes:point(wash.x,wash.d)}
         game.held='paddle'
-        const from=arrive(game,[point(-26,73.6),point(-27.4,72.9)],{min:15})
+        // The ones who lost him on the road.
+        const from=arrive(game,[point(2.4,76),point(3.4,77)],{min:12})
         for(const [i,a] of [search0,search1].entries()){
-          put(ops,a.key,from[i].x,from[i].d,right,{hidden:false})
-          send(ops,a.key,[[wash.x-2.6-1.1*i,wash.d+2.1]],1.45)
+          put(ops,a.key,from[i].x,from[i].d,-right,{hidden:false})
+          send(ops,a.key,[[-3.4,73.6+.6*i],[wash.x+.9+1.1*i,wash.d+2.1]],1.6)
         }
         ops.talk([
           Z('나 한 번, 너 한 번. 박자 놓치면 저것들이 돌아본다.','I hit, you hit. Miss a beat and they’ll look round.')

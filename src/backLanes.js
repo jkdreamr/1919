@@ -18,13 +18,11 @@ export const mouth=point(21.4,18)
 export const house={x:36,d:.4,front:point(36,-3.1),back:point(35,3.9)}
 export const longWall={x:41.4,from:25.4,to:38.6}
 export const lastGate=point(32,62)
+export const yardGate=point(42.2,20)
 // The gaps between the houses that soldiers come out of, one after another.
 export const sideStreets=[34,43,52,61].map(d=>point(29,d))
-// Stalls that stand on their last leg. dir is the side they fall to.
-export const stands=[
-  {id:'stand0',x:20.9,d:8.4,dir:1},{id:'stand1',x:24.1,d:-9.4,dir:-1},
-  {id:'stand2',x:42.4,d:9.6,dir:-1},{id:'stand3',x:33.1,d:49.6,dir:-1}
-]
+// A stall that stands on its last leg. dir is the side it falls to.
+export const stand={id:'stand0',x:20.9,d:8.4,dir:1}
 // Tall enough to kneel behind, and set out in rows as they are in every yard.
 export const jars=[[32.6,7.4],[33.7,7.2],[34.9,7.5],[38.6,7.3],[39.8,7.6],[31.9,11.4],[33,11.6],[34.2,11.3],[37.2,11.5],[38.4,11.7],[39.6,11.4],
   [34.8,15.4],[36,15.6],[37.2,15.3],[40.4,15.6],[41.5,15.3],[32.4,16]]
@@ -48,7 +46,8 @@ export function backLanes(field,art){
   wall(19.8,-33,20.9,-33)
   wall(24.4,-33,45,-33)
   wall(45,-33,45,-17)
-  wall(45,-13.4,45,70)
+  wall(45,-13.4,45,62.6)
+  wall(45,66.6,45,70)
 
   // Cloth lane.
   low(21.7,14.6,3.4,.8)
@@ -83,11 +82,12 @@ export function backLanes(field,art){
   for(const [i,[x,d]] of jars.entries()) kit.jar(x,d,1.45+.12*(i%3))
   wall(30.4,20,41,20)
   wall(43.4,20,45,20)
+  place(field,{id:'yardGate',kind:'gate',x:yardGate.x,d:yardGate.d,w:2.1,l:.2,state:'open',barSide:1})
 
   // The long wall. Behind it there is room for three people who breathe quietly.
-  wall(longWall.x,21.4,longWall.x,longWall.from-1.6,1.45)
-  wall(longWall.x,longWall.from,longWall.x,longWall.to,1.45)
-  wall(39.6,22,41.2,22,1.45)
+  wall(longWall.x,21.4,longWall.x,longWall.from-1.6,1.6)
+  wall(longWall.x,longWall.from,longWall.x,longWall.to,1.6)
+  wall(39.6,22,41.2,22,1.6)
   for(const [x,d] of [[44.3,24],[44.4,33.6]]) kit.tree(x,d,.9,false)
 
   // The last lane.
@@ -106,7 +106,7 @@ export function backLanes(field,art){
   wall(38.8,70,45,70)
   low(24.6,70.6,2.2,.9)
 
-  for(const [i,spec] of stands.entries()) place(field,{...spec,kind:'stand',w:.95,l:1.7,state:'whole',cloth:dyes[i]})
+  place(field,{...stand,kind:'stand',w:.95,l:1.7,state:'whole',cloth:dyes[0]})
 
   // Baskets on a bench: hip high, one hand on it and over.
   function low(x,d,w,l){

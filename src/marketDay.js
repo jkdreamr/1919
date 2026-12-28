@@ -278,6 +278,31 @@ function notebook(ops){
   return near(ops,pulpit,9) && p.d<13 && !near(ops,pulpit,2.6)
 }
 
+// Round the shop and up through the field to the pines.
+const pines=n=>[[-20.6,79],[-20.5,82.8],[-26.8,84.2],[-32,89],[-38,97],[-44,118]].slice(n<2?0:1).map(([x,d],i,all)=>[x+(i===all.length-1?0:Math.sin(n*2.3)*.9),d-Math.abs(n%9)*.55]).slice(0,n && n<9?4:undefined)
+
+// Two of them go from door to door up the lane. The next one is his.
+function search(ops,share,dt){
+  const {game}=ops,doors=[[-8.4,75.1],[-11.6,75]]
+  if(!ops.doors){
+    ops.doors=1
+    const from=arrive(game,[point(-3,73),point(-1.6,74)],{min:15})
+    for(const [i,name] of ['guard0','guard1'].entries()) put(ops,name,from[i].x,from[i].d,-right,{hidden:false,leaving:false,still:null,post:null,pose:null})
+    ops.bangs=0
+  }
+  const at=share<.42?0:share<.74?1:2
+  for(const [i,name] of ['guard0','guard1'].entries()){
+    const a=ops.who(name),to=doors[at]?point(doors[at][0]+i*.9,doors[at][1]):point(-15.4+i,74.2)
+    if(distance(a,to)>.35) a.pose=null,game.walk(a,to,at===2?3.6:3,dt)
+    else if(at<2){
+      a.yaw=0
+      a.pose=i?null:'pound'
+      if(!i && ops.clock>ops.bangs) ops.bangs=ops.clock+.5+.5*Math.round(Math.abs(Math.sin(ops.clock*3))),game.emit('wood',a)
+      if(!i) ops.once('open'+at,at?null:[line('Soldier')('開けろ！','Open up!')])
+    }
+  }
+}
+
 const beats={...streets,...chase,
   flag:{...streets.flag,resume(ops){
     waitInLanes(ops)
@@ -483,19 +508,21 @@ const beats={...streets,...chase,
       return false
     }
   },
-  // Lead is heavy and paper burns. There is not enough time for both.
+  // Lead is heavy and paper burns, and there are two houses left between them
+  // and the boots. How long to stay is up to him.
   typecase:{
     truce:true,
-    enter(ops){Object.assign(ops.facts,{type:0,ledger:0,boots:0,shop:0})},
+    enter(ops){Object.assign(ops.facts,{type:0,ledger:0,boots:0,shop:0,left:0})},
     resume(ops){
       const {facts}=ops
       facts.boots=0
+      ops.doors=0
       for(const name of ['friend','daughter']) ops.who(name).seated=false,bring(ops,name,name==='friend'?-1.2:1.2)
       if(facts.shop) put(ops,'friend',lookout.x,lookout.d,right),put(ops,'daughter',-24.9,79.7,-right)
     },
     update(ops,dt){
-      const {facts,game,p}=ops,{friend,daughter}=game.tags
-      const time=game.deeds.has('pressSeen')?13:20
+      const {facts,game,p}=ops,{daughter}=game.tags
+      const time=game.deeds.has('pressSeen')?17:23
       if(!facts.shop){
         along(ops,-1.2,-1.1)
         ops.beside('daughter',1.2,-1)
@@ -512,83 +539,98 @@ const beats={...streets,...chase,
         ops.save()
       }
       facts.boots+=dt
+      search(ops,facts.boots/time,dt)
       look(ops,'daughter',typeCase,dt)
       look(ops,'friend',point(0,73),dt)
-      const n=facts.type,full=n>=4
-      ops.aim(full&&facts.ledger?daughter:full?ledger:facts.ledger?typeCase:closest(ops,[typeCase,ledger]),'',undefined,
-        'Type '+n+' of 4   ·   '+(facts.ledger?'Ledger burned':'The ledger is by the lamp')+(facts.boots>time*.55?'   ·   They are close':''))
-      if(!full && ops.offer('type'+n,typeCase,'Fill the type case',{time:1.55,reach:1.7,height:1.1,hands:'aid'})){
+      const n=facts.type,full=n>=4,close=facts.boots>time*.6
+      ops.aim(full&&facts.ledger || close?daughter:full?ledger:facts.ledger?typeCase:closest(ops,[typeCase,ledger]),'',undefined,
+        'Type '+n+' of 4'+(facts.ledger?'':'   ·   The ledger is by the lamp')+(close?'   ·   Go while you can':''))
+      if(!full && ops.offer('type'+n,typeCase,'Fill the type case',{time:1.7,reach:1.7,height:1.1,hands:'aid'})){
         facts.type++
         game.emit('ceramic',typeCase)
       }
-      if(!facts.ledger && ops.offer('ledger',ledger,'Hold the ledger over the lamp',{time:2.7,reach:1.7,height:1.1,hands:'papers'})){
+      if(!facts.ledger && ops.offer('ledger',ledger,'Hold the ledger over the lamp',{time:3.2,reach:1.7,height:1.1,hands:'papers'})){
         facts.ledger=1
         game.deeds.add('ledgerBurned')
         game.emit('paper',ledger)
         ops.talk([O('… 아버지가 삼십 년 적은 건데.','…Father’s kept that book for thirty years.')],true)
       }
-      if(facts.boots>time*.6) ops.once('coming',[K('온다! 넷! … 다섯!','They’re coming! Four! …Five!')])
-      return facts.boots>time || full && facts.ledger && !game.queue.length
+      if(facts.boots>time*.62) ops.once('coming',[K('온다! 넷! … 다섯!','They’re coming! Four! …Five!')])
+      if((n || facts.ledger) && ops.offer('leave',daughter,'Go now',{reach:1.8,height:1.2,cost:close?-1.2:.7})) facts.left=1
+      return facts.boots>time || !!facts.left
     },
     leave(ops){
-      if(ops.facts.type>3) ops.game.deeds.add('typeSaved')
+      const {facts,game}=ops
+      if(facts.type>3) game.deeds.add('typeSaved')
+      for(const name of ['guard0','guard1']) ops.who(name).pose=null
     }
   },
-  // The last thing he does with his hands as a free man.
+  // The last thing he does with his hands as a free man. It is sixty metres to
+  // the pines, and she is carrying lead.
   arrest:{
     truce:true,
     enter(ops){
-      Object.assign(ops.facts,{end:0,clear:0})
+      Object.assign(ops.facts,{end:0,seized:0,held:0})
     },
     resume(ops){
       const {facts,game}=ops
       if(facts.end>2) return
-      facts.end=0
+      Object.assign(facts,{end:1,seized:0,held:0})
+      facts.time.seize=0
       stand(ops,'daughter',-22.2,79.4,1.8)
       stand(ops,'friend',lookout.x,lookout.d,right)
       const from=arrive(game,[point(-13,73),point(-11.6,73.6),point(-10.4,72.6),point(-8.6,73)],{min:9})
-      for(const [i,name] of ['guard4','guard3','guard2','taesik'].entries()) put(ops,name,from[i].x,from[i].d,-right,{hidden:false,pursuing:false,post:null,role:ops.who(name).role})
-      send(ops,'guard4',[[-17.6,73.8]],3.9)
-      send(ops,'guard3',[[-16.6,75.6]],3.7)
-      send(ops,'guard2',[[-16.4,72.4]],3.5)
-      send(ops,'taesik',[[-15.2,73.6]],2.6)
+      for(const [i,name] of ['guard4','guard3','guard2','taesik'].entries()) put(ops,name,from[i].x,from[i].d,-right,{hidden:false,pursuing:false,post:null,leaving:false,still:null,role:ops.who(name).role})
+      // Gone early, they have the length of the lane between them.
+      send(ops,'guard4',pines(1),facts.left?4.9:5.3)
+      send(ops,'guard3',pines(2),4.7)
+      send(ops,'guard2',pines(3),4.4)
+      send(ops,'taesik',pines(4),2.8)
       ops.talk([F('動くな！','Don’t move!'),O('뒤로! 비켜!','Round the back! Move!')],true)
-      send(ops,'daughter',[[-20.6,79],[-20.5,82.6],[-27.4,83.2],[-28.2,70],[-28.6,44]],facts.type>3?2.7:3.3)
-      facts.end=1
+      send(ops,'daughter',pines(0),4.7-.16*facts.type)
+      send(ops,'friend',pines(1.3),4.4)
     },
     update(ops,dt){
       const {facts,game,p}=ops,{daughter,friend,guard3,guard4,guard2,taesik}=game.tags
       const {company}=game
       if(facts.end===1){
-        // The officer goes for her. Only a pair of hands can slow him down.
-        if(!facts.held && (!guard4.path?.length || guard4.chase) && distance(guard4,daughter)>1.2){
-          guard4.chase=true
-          if(ops.elapsed('aimed',dt)>.25) facts.time.aimed=0,send(ops,'guard4',[[daughter.x,daughter.d]],4.5)
+        // The officer is after her and not after him.
+        if(!facts.seized){
+          ops.aim(point(-38,97),'Pines','Run for the trees','')
+          if(ops.elapsed('aimed',dt)>.25) facts.time.aimed=0,distance(guard4,daughter)<9 && send(ops,'guard4',[[daughter.x,daughter.d]],facts.left?5.2:5.5)
+          if(distance(guard4,daughter)<1.15 || daughter.d>95){
+            facts.seized=1
+            daughter.path=guard4.path=null
+            daughter.pose='yield'
+            guard4.pose='snatch'
+            game.emit('grasp',daughter)
+            ops.talk([O('놔! 놓으라고!','Let go! Let go of me!')],true)
+          }
+          return false
         }
-        ops.aim(guard4,'Officer','Give Ok-bun time to get away',game.helpTime?'Don’t let go':'Hold on to the officer')
-        const gripping=game.helpTime>.02 && ops.holding==='grip'
-        if(gripping){
-          guard4.path=null
-          guard4.yaw=bearing(guard4,p)
-          if(!ops.once('grip')) facts.gripped=1
+        const t=ops.elapsed('seize',dt),gripping=ops.holding==='grip' && ops.active
+        if(!facts.held){
+          guard4.yaw=bearing(guard4,gripping?p:daughter)
+          ops.aim(guard4,'Officer','Pull him off her','')
+          if(gripping && daughter.pose){
+            daughter.pose=null
+            send(ops,'daughter',pines(9),5)
+          }
+          if(ops.offer('grip',guard4,'Hold on to him',{time:2.4,reach:2.7,front:.1,hands:'assist'})){
+            facts.held=1
+            game.deeds.add('okbun')
+          }
         }
-        if(ops.offer('grip',guard4,'Hold on to him',{time:2.6,reach:2.7,front:.1,hands:'assist'})){
-          facts.held=1
-          game.deeds.add('okbun')
-        }
-        const caught=distance(guard4,daughter)<1.25
-        if(caught && !facts.held){
-          // She loses the case and keeps running.
+        if(!facts.held && (t<4.5 || gripping)) return false
+        if(!facts.held){
+          // She leaves the case in his hands and keeps running.
           facts.struck=1
           game.deeds.delete('typeSaved')
-          game.emit('hurt',daughter)
-          ops.talk([O('놔! 놓으라고!','Let go! Let go of me!')],true)
-          daughter.pace=4
+          daughter.pose=null
+          send(ops,'daughter',pines(9),5.4)
         }
-        if(!facts.held && !facts.struck && distance(daughter,guard4)<16) return false
         facts.end=2
-        guard4.path=null
-        guard4.chase=false
+        guard4.pose=guard4.path=null
         if(facts.held){
           game.p.landing=1
           game.emit('hurt')
@@ -611,8 +653,8 @@ const beats={...streets,...chase,
         company.torn=company.seizedAt=undefined
         ops.talk([K('소금…','The salt…'),K('… 다 쏟았네.','…I’ve spilled it all.')],true)
         for(const a of [friend,guard3]) a.guided=true,a.dest=null,a.routineCenter=null
-        send(ops,'friend',[[-17.2,75.4]],1.5)
-        send(ops,'guard3',[[-16.6,76.2]],1.5)
+        send(ops,'friend',[[p.x+1.9,p.d-2.3]],1.5)
+        send(ops,'guard3',[[p.x+2.6,p.d-1.6]],1.5)
         send(ops,'guard4',[[p.x+1.6*Math.sin(p.yaw)+.4,p.d+1.6*Math.cos(p.yaw)]],2.4)
         send(ops,'taesik',[[p.x+1.9*Math.sin(p.yaw)-.9,p.d+1.9*Math.cos(p.yaw)+.3]],1.7)
         ops.seat={x:p.x,d:p.d,eye:.92}
@@ -645,7 +687,8 @@ export const marketDay={
     'Ok-bun':'daughter',Schoolmaster:'master',Grandmother:'granny',Potter:'potter',Weaver:'weaver',
     Student:ops=>ops.who(ops.game.at('standoff')?'reader':'student'),'Young mother':'young',Boy:'boy',
     'Old man':ops=>ops.who(ops.game.at('flag') || ops.game.at('street')||ops.game.at('standoff')?'elder':'oldman'),'Cloth seller':'cloth','Rice seller':'rice',Shopkeeper:'shop','Tae-sik':'taesik',
-    'Min-jae’s mother':'minmother','Mother-in-law':'inlaw',Washerwoman:'washer1','Older washerwoman':'washer2',Soldier:'search0','Dae-hyun':'father',
+    'Min-jae’s mother':'minmother','Mother-in-law':'inlaw',Washerwoman:'washer1','Older washerwoman':'washer2',
+    Soldier:({game,pounding})=>game.at('yard')?game.tags[pounding?.[0]??'guard0']:game.tags[game.at('longwall')?'rider0':game.at('typecase')?'guard0':game.at('rope')?'guard3':'search0'],'Dae-hyun':'father',
     Woman:ops=>ops.game.panic===undefined || ops.game.at('trample')?shutterVoice:ops.who('mistress'),'Mak-dong':'makdong','Sun-deok':'sundeok'
   },
   lines:{
@@ -710,7 +753,7 @@ export const marketDay={
       const under=ops.who(ops.facts.victim)
       // He was making for the cart when somebody else's shoulder tipped it.
       if(under) send(ops,ops.facts.victim,[[3.15,30.6]],4.2,{pinned:true})
-      for(const [i,{id}] of buyers.entries()) if(ops.who(id) && id!==ops.facts.victim && id!=='granny' && !(ops.facts.home??[]).includes(id)){
+      for(const [i,{id}] of buyers.entries()) if(ops.who(id) && id!==ops.facts.victim && !ops.who(id).lost && !(ops.facts.home??[]).includes(id)){
         send(ops,id,[[i%2?-2.6:2.4,-1],[i%2?-14:12,-4.4]],3.6+i%3*.3)
       }
     }

@@ -1,12 +1,13 @@
 // Plays market day with the shared Pilot, no renderer.
 //   node tools/play/march.mjs [seed] [visit|hurry] ['{"arm":false}'] [v]
 import {fileURLToPath} from 'node:url'
+import {jars} from '../../src/backLanes.js'
 import {corners,signs} from '../../src/marketStreets.js'
 import {hands,play,report} from './hands.mjs'
 
 // What somebody can do differently. The other way round is the other choice.
 export const choices={hurry:false,flag:true,stand:false,warn:true,ink:false,feed:['makdong','sundeok'],push:false,shield:true,bills:6,
-  topple:true,up:true,door:true,arm:true,wrist:true,call:true,clear:true,pull:true,early:0,granny:true,beat:true,first:'type',hold:true,shut:true}
+  topple:true,up:true,door:true,arm:true,wrist:true,call:true,clear:true,pull:true,early:false,granny:true,beat:true,first:'type',hold:true,shut:true}
 
 const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
   const corners=${JSON.stringify(corners)},right=${JSON.stringify(signs.map(sign=>sign.at))}
@@ -87,12 +88,13 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
   }
   if(event==='trample'){
     plan.run=true
+    if(facts.out===1) return visit({x:12,d:17}),{special:true}
     if(ops.holding==='pull') return Object.assign(plan,{go:{x:7.4,d:16.7},near:.4,run:false,interact:true}),{special:true}
     const time=facts.time.crush
-    if(pick.granny && !facts.sheltered.includes('granny') && away(who('granny'))<9) return visit(who('granny')),press('granny'),{special:true}
-    if(pick.pull && !facts.sheltered.includes(facts.victim) && time<9) return visit(who(facts.victim)),grip('lift'),{special:true}
-    if(pick.granny && !facts.sheltered.includes('makdong') && away(who('makdong'))<7) return visit(who('makdong')),press('kid'),{special:true}
-    if(facts.out===1) return visit({x:10,d:16.7}),{special:true}
+    // The nearest of those who are still in the way, while there is time.
+    const lost=pick.granny && time<8+4*b.skill && ['granny','makdong','oldman'].filter(id=>!facts.sheltered.includes(id) && !who(id).down && away(who(id))<11).sort((x,y)=>away(who(x))-away(who(y)))[0]
+    if(pick.pull && !facts.sheltered.includes(facts.victim) && time<6 && away(who(facts.victim))<5) return visit(who(facts.victim)),grip('lift'),{special:true}
+    if(lost) return visit(who(lost)),press('out'+lost),{special:true}
     visit(who('printer'))
     if(a?.id==='pull') plan.interact=true
     return {special:true}
@@ -103,7 +105,10 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     return follow('lanes',[[8,16.6],[10.6,16.8],[13.2,17.7],[16.4,18],[20.6,18],[21.9,16.1],[21.9,13,'hop'],[21.9,8.6],[22,3.6],[22.7,2.6],[22.8,-.4,'hop'],[21.6,-1.4],[21.4,-5,'hop'],[22.6,-8.6],[22.2,-15],[23.4,-19],[23.4,-22.4,'hop'],[22.8,-27],[24.6,-30],[28,-30.4],[31.4,-30]])
   }
   if(event==='horses'){
-    const out=follow('horses',[[28,-30],[31.6,-28.6],[33.6,-26.3],[34,-23.4,'hop'],[36,-20],[36,-17.2,'hop'],[35,-14.6],[34.9,-8],[36,-5],[36,-1.4],[35.6,1]])
+    if(pick.up && !facts.ox.done && away(who(facts.ox.prey))<7) return visit(who(facts.ox.prey)),plan.run=true,press('prey'),{special:true}
+    // The door is shut: keep away from the wall, where a horse can’t get at him.
+    if(facts.ox.knock<3 && p.d>-7.6) Object.assign(plan,{go:{x:34.6,d:-6.4},near:.5,run:true,face:cavalry.about[0]??{x:36,d:-3}})
+    const out=facts.ox.knock<3 && p.d>-7.6?{special:true}:follow('horses',[[28,-30],[31.6,-28.6],[33.6,-26.3],[34,-23.4,'hop'],[36,-20],[36,-17.2,'hop'],[35,-14.6],[34.9,-8],[36,-5],[36,-1.4],[35.6,1]])
     const r=cavalry?.about.find(r=>r.phase==='charge' && away(r)<9)
     if(r && !gaping && !g.vault && b.skill>.25){
       const side=(p.x-r.x)*Math.cos(r.yaw)-(p.d-r.d)*Math.sin(r.yaw)>0?1:-1
@@ -114,30 +119,36 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
   }
   if(event==='yard'){
     if(!facts.yard.around){
-      if(a?.id==='shut' && pick.door) tap(.3)
       return follow('house',[[36,-1.6],[35.4,1],[35,2.8],[35,5.2]])
     }
     if(hot) return follow('out',[[35,5.2],[36.6,9.5],[42.2,13.4],[42.2,18],[42.2,21.6]])
     plan.crouch=b.skill>.25
-    const near=hunt.men.some(m=>away(m.a)<6.5 && Math.cos(Math.atan2(p.x-m.a.x,p.d-m.a.d)-m.a.yaw)>.1)
+    const men=hunt.men,seen=(m,at)=>Math.hypot(at.x-m.a.x,at.d-m.a.d)<13 && ops.field.visible(m.a,at,1.5,.95)
     const out=follow('sneak',[[35,5.2],[36.8,9.6],[40.9,9.7],[42.9,12.6],[43.3,17],[42.4,19.4],[42.2,21.8]],.6)
-    if(near && b.skill>.25 && (b.froze=(b.froze??0)+1)<500) Object.assign(plan,{go:null,ahead:false})
+    // Whoever looks round gets behind the nearest jar, and stays there while they look his way.
+    if(b.skill>.25 && men.some(m=>m.sure>.5-.4*b.skill || seen(m,plan.go??p) && away(m.a)<9) && (b.froze=(b.froze??0)+1)<1500){
+      const spot=${JSON.stringify(jars)}.flatMap(([x,d])=>men.map(({a})=>{const r=Math.hypot(x-a.x,d-a.d)||1;return {x:x+(x-a.x)/r*.95,d:d+(d-a.d)/r*.95}}))
+        .filter(at=>ops.field.open(at.x,at.d,.34) && !men.some(m=>seen(m,at))).sort((x,y)=>away(x)-away(y))[0]
+      if(spot) Object.assign(plan,{go:spot,near:.2,face:men[0].a,ahead:false})
+    }
     plan.run=b.skill<=.25
     return out
   }
   if(event==='longwall'){
+    if(pick.door && a?.id==='gate') tap(.3)
     const {gone}=facts.wall,off=hot || gone===2 && cavalry.list[0].d<p.d-3.5
     if(off) return follow('north',[[42.4,22],[41.4,24.6],[40.4,26.5],[40.4,36],[39.6,41]])
-    if(p.x<41.2 && p.d>25.8 && p.d<30) return Object.assign(plan,{go:null,face:{x:40.6,d:40},crouch:b.skill>.25}),{special:true}
-    const out=follow('hide',[[42.4,22],[41.5,24.6],[40.5,26],[40.45,28]],.5)
+    if(p.x<41.2 && p.x>40.7 && p.d>27.4 && p.d<30) return Object.assign(plan,{go:null,face:{x:40.6,d:40},crouch:b.skill>.25}),{special:true}
+    const out=follow('hide',[[42.4,22],[41.5,24.6],[40.6,26],[40.85,28]],.3)
     if(p.x<41.3) plan.crouch=b.skill>.25,plan.run=false
     return out
   }
   if(event==='blue'){
-    if(!facts.blue.held) return visit(who('daughter'),.9),grip('hold'),plan.run=true,{special:true}
+    if(!facts.blue.held){
+      if(away(who('daughter'))>5) return follow('north1',[[39.6,41],[36,40.2],[33.4,41],[32.4,43.8],[31.6,49.6]])
+      return visit(who('daughter'),.9),press('hold'),plan.run=true,{special:true}
+    }
     if(pick.topple && a?.id.startsWith('stand') && hot) tap(.3)
-    if(pick.door && a?.id==='gate') tap(.3)
-    if(p.d>62.6 && ops.thing('lastGate').state==='open' && pick.door && b.skill>.25 && hunt.men.every(m=>m.a.d<61 && away(m.a)>4)) return visit({x:32,d:63.6},.4),plan.face={x:32,d:62},{special:true}
     return follow('north2',[[39.6,41],[36,40.2],[33.4,41],[32.4,43.8],[31.6,49.6],[31.8,54.8],[31.8,58,'hop'],[32,61],[32,64.4],[32,71]])
   }
   if(event==='crossing'){
@@ -153,15 +164,17 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
   }
   if(event==='typecase' && facts.shop){
     const type={x:-25.4,d:78.4},ledger={x:-25.4,d:75.7},done=facts.type>3
+    if(facts.ledger && done || pick.early && facts.boots>14) return visit(who('daughter')),press('leave'),{special:true}
     const next=pick.first==='ledger'?facts.ledger?type:ledger:done?ledger:type
     visit(next,1.05)
-    if(a && (a.at.d>77)===(next.d>77)) grip(a.id)
+    if(a && a.id!=='leave' && (a.at.d>77)===(next.d>77)) grip(a.id)
     return {special:true}
   }
   if(event==='arrest'){
+    plan.run=true
     if(facts.end===1){
-      plan.run=true
-      if(!pick.hold) return Object.assign(plan,{go:null,face:who('guard4')}),{special:true}
+      if(!facts.seized) return visit(who('daughter'),2.2),plan.run=away(who('daughter'))>3,{special:true}
+      if(!pick.hold) return Object.assign(plan,{go:{x:-40,d:104}}),{special:true}
       visit(who('guard4'),1.2);grip('grip')
     }else if(facts.end===2){
       const {company}=g

@@ -1,4 +1,5 @@
 import {bounce,saddle,strideOf} from './gait.js'
+import {inView} from './arrivals.js'
 import {bearing,clamp,distance,point} from './field.js'
 
 // Mounted police. A rider is a plain record {x,d,yaw,speed,rolled,turn} that
@@ -35,7 +36,7 @@ export class Riders {
   // Comes along a path and rides on out of it. calm keeps him from hitting anybody.
   send(i,path,speed=8.6,more={}){
     const r=this.list[i],[x,d]=path[0]
-    Object.assign(r,{x,d,yaw:Math.atan2(path[1][0]-x,path[1][1]-d),path:path.slice(1).map(([x,d,pace])=>({x,d,pace})),pace:speed,speed:speed*.8,hidden:false,rear:0,mode:'path',struck:false,rest:0,calm:false,wary:false,...more})
+    Object.assign(r,{x,d,yaw:Math.atan2(path[1][0]-x,path[1][1]-d),path:path.slice(1).map(([x,d,pace])=>({x,d,pace})),pace:speed,speed:speed*.8,hidden:false,rear:0,mode:'path',passed:false,rest:0,calm:false,wary:false,...more})
     seatRider(r)
     return r
   }
@@ -72,6 +73,7 @@ export class Riders {
     const at=r.path[0]
     if(!at){
       if(r.end) return r.end(r)
+      if(r.speed<.2 && !inView(this.game,r)) r.hidden=true
       return this.pace(r,0,dt)
     }
     const gap=distance(r,at)
@@ -87,7 +89,8 @@ export class Riders {
   }
   // After him by himself: line up, go, overshoot, come round again.
   hunt(r,dt){
-    const {game}=this,{p,field}=game
+    // Whoever he has picked out: usually Jun-seo, sometimes somebody slower.
+    const {game}=this,{field}=game,p=r.prey??game.p
     const gap=distance(r,p),yaw=bearing(r,p),off=around(yaw-r.yaw),within=!r.pen || r.pen(p)
     if(r.rear>0 && r.halt){
       r.rear=clamp(r.rear+dt*(r.halt>.55?3.4:-2.6),0,1)
@@ -102,7 +105,7 @@ export class Riders {
       this.steer(r,r.yaw+(off>0?1:-1),dt,2.6)
       return this.pace(r,this.clear(r,1.7)?1.6:0,dt)
     }
-    const line=field.visible(r,p,.95,.95,.45)
+    const line=field.visible(r,p,.95,.95,.45),to=r.roam && !line?r.roam:p
     if(r.phase==='charge'){
       if(!this.clear(r,1.5+r.speed*.12)){
         if(r.speed>3){
@@ -119,24 +122,33 @@ export class Riders {
       return
     }
     // Round in a curve at a canter, never closer to a wall than he can see over.
-    const free=this.clear(r,2.6,.8)
-    if(!free){
-      const left=this.clear({...r,yaw:r.yaw-1},2.6,.7),way=left?-1:1
-      this.steer(r,r.yaw+way,dt,2.9)
-      return this.pace(r,this.clear(r,1.3)?2.6:0,dt)
+    if(!this.clear(r,2.6,.8)){
+      // Nearly on the spot, to whichever side has room.
+      if(!(r.wayUntil>this.ops.clock)){
+        const want=bearing(r,to)
+        r.wayUntil=this.ops.clock+.6
+        r.way=[0,.4,-.4,.8,-.8,1.2,-1.2,1.6,-1.6,2.1,-2.1,2.6,-2.6,PI].map(k=>want+k).find(yaw=>this.clear({...r,yaw},2.4,.55))??r.yaw+PI
+      }
+      this.steer(r,r.way,dt,2.9)
+      return this.pace(r,abs(around(r.way-r.yaw))>.5?.8:this.clear(r,1.5,.55)?3.4:.4,dt)
     }
-    this.steer(r,r.roam && !line?bearing(r,r.roam):yaw,dt,1.75)
-    this.pace(r,abs(off)>.9?4.4:5.6,dt)
+    this.steer(r,bearing(r,to),dt,1.75)
+    this.pace(r,abs(around(bearing(r,to)-r.yaw))>.9?4.4:5.6,dt)
     if(line && abs(off)<.24 && gap>6.5 && within){
       r.phase='charge'
-      r.struck=false
+      r.passed=false
       game.emit('panic',r)
     }
+  }
+  // Anybody else who is standing where he rides. Tells whoever asked.
+  ride(r,a){
+    const dx=a.x-r.x,dd=a.d-r.d,along=dx*sin(r.yaw)+dd*cos(r.yaw),across=dx*cos(r.yaw)-dd*sin(r.yaw)
+    return !r.hidden && r.speed>3.5 && along>-.7 && along<1.3 && abs(across)<.85
   }
   // Shoulder and knee. It throws him down, it doesn't kill him.
   trample(r){
     const {game,ops}=this,{p}=game
-    if(r.calm || r.speed<3.5 || game.vault || r.struck || p.hp<=0) return
+    if(r.calm || r.speed<3.5 || game.vault || ops.clock-(this.struck??-9)<2.6 || ops.hunt?.held || p.hp<=0) return
     const dx=p.x-r.x,dd=p.d-r.d,along=dx*sin(r.yaw)+dd*cos(r.yaw),across=dx*cos(r.yaw)-dd*sin(r.yaw)
     r.reach=along>-.4 && along<3.4 && abs(across)<2.3?min(1,(r.reach??0)+.14):max(0,(r.reach??0)-.08)
     if(along<-.7 || along>1.25) return
@@ -148,9 +160,12 @@ export class Riders {
       }
       return
     }
-    r.struck=r.passed=true
-    this.hits=(this.hits??0)+1
-    game.damage(p,34,r)
+    // At a trot he is only pushed out of the way.
+    const hard=r.speed>6.6
+    this.struck=ops.clock
+    r.passed=true
+    if(hard) this.hits=(this.hits??0)+1,game.damage(p,34,r)
+    if(p.hp<=0) game.fate='The horses ran you down'
     p.landing=1
     const side=Math.sign(across)||1,to=point(p.x+side*1.5*cos(r.yaw)+.8*sin(r.yaw),p.d-side*1.5*sin(r.yaw)+.8*cos(r.yaw))
     const at=game.field.nearest(to.x,to.d)

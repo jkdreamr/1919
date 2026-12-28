@@ -39,6 +39,7 @@ export class Hunt {
   get seen(){return this.men.some(m=>m.sees)}
   get nearest(){return this.men.reduce((best,m)=>min(best,distance(m.a,this.p)),Infinity)}
 
+  // line: he keeps his place in a row and doesn't run after anybody yet.
   // state: chase, search, post (stands in the way until he sees something),
   // enter (comes round a corner along `path`, then post or chase).
   add(name,at,state='chase',more={}){
@@ -49,7 +50,7 @@ export class Hunt {
       hp:100,still:null,pose:null,activity:null,leaving:false,pursuing:false,post:null,shelter:null,flee:null,name:a.key==='guard4'?'Sergeant':(a.seed??0)%2?'Conscript':'Soldier'})
     let m=this.men.find(m=>m.a===a)
     if(!m) this.men.push(m={a})
-    Object.assign(m,{state,since:this.clock,sure:0,sees:false,k:-1,stun:0,hop:null,lunge:0,rest:0,slow:0,at:null,spot:0,share:null,then:null,path:null,side:((this.men.length*37)%7-3)*.16,...more})
+    Object.assign(m,{state,since:this.clock,sure:0,sees:false,k:-1,stun:0,hop:null,lunge:0,rest:0,slow:0,at:null,spot:0,share:null,then:null,path:null,beat:null,line:false,called:false,side:((this.men.length*37)%7-3)*.16,...more})
     if(state==='chase') this.know()
     return m
   }
@@ -125,7 +126,7 @@ export class Hunt {
     const range=m.state==='chase'?30:p.crouch>.6?13:24
     if(gap<range && front>(m.state==='chase'?-.1:.3) || gap<1.6) m.sees=!!field.exposedPlayer(a,p)
     let gain=0
-    if(m.sees) gain=m.state==='chase'?9:(gap<5?3.4:gap<10?1.7:.95)*(p.crouch>.6?.62:1)
+    if(m.sees) gain=m.state==='chase'?9:(gap<5?3.4:gap<9?1.7:.8)*(p.crouch>.6?.62:1)
     else{
       // Running feet, and somebody who stands up next to him.
       const loud=game.vault?11:p.speed>4.4?10:p.speed>2 && p.crouch<.5?4.2:0
@@ -135,7 +136,7 @@ export class Hunt {
         if(m.state!=='chase') m.share=point(p.x+sin(this.clock)*.8,p.d+cos(this.clock)*.8)
       }
     }
-    if(m.state==='chase') return
+    if(m.state==='chase' || m.line) return
     m.sure=clamp(m.sure+(gain?gain*dt*(1+this.ease):-dt*.34),0,1)
     if(m.sure>=.45 && !m.heard && !m.sees){
       m.heard=true
@@ -147,6 +148,11 @@ export class Hunt {
   }
   spot(m){
     this.know()
+    // He comes the whole way round the corner before he turns on anybody.
+    if(m.state==='enter'){
+      if(!m.called) m.called=true,m.then='chase',bark(this.game,m.a,'contact')
+      return
+    }
     bark(this.game,m.a,'contact')
     this.game.emit('whistle',m.a)
     this.found=this.clock
@@ -175,7 +181,7 @@ export class Hunt {
   }
   enter(m,dt){
     const at=m.path[0]
-    if(!at) return this.become(m,m.then??'chase')
+    if(!at) return m.line=false,this.become(m,m.then??'chase')
     if(distance(m.a,at)<.5) return void m.path.shift()
     this.game.walk(m.a,at,m.pace??5.4,dt)
     this.reach(m,dt)
@@ -193,7 +199,10 @@ export class Hunt {
     const gap=distance(a,p)
     let speed=pace(gap,this.ease)
     if(m.slow) speed=min(speed,3.2)
-    if(clock-this.shaken<1.3) speed=min(speed,3.8)
+    if(this.wary && gap<14) speed=min(speed,gap<8?this.wary:5)
+    // Whoever has just been thrown off has to get going again.
+    const fresh=clock-this.shaken
+    if(fresh<6) speed=min(speed,fresh<1.6?3.4:gap<9?5:5.8)
     if(this.reach(m,dt)) return
     // Straight at him if the ground allows it.
     if(m.sees && field.visible(a,p,.1,.1,.339)){
@@ -206,16 +215,21 @@ export class Hunt {
       let best=Infinity
       for(let i=max(0,trail.length-46);i<trail.length;i++){
         const score=distance(a,trail[i])-(trail.length-i<30?i*.12:0)
-        if(score<best && field.visible(a,trail[i],.1,.1,.339)) best=score,m.k=i
+        if(score<best && field.visible(a,trail[i],.1,.1,.2)) best=score,m.k=i
       }
       if(m.k<0) m.k=max(0,trail.length-10)
     }
     while(m.k<trail.length-1 && distance(a,trail[m.k])<.65 && !trail[m.k+1].hop) m.k++
+    // He cuts the corners that can be cut.
+    if(!(m.cut>clock)){
+      m.cut=clock+.12
+      for(let j=m.k+1;j<min(m.k+7,trail.length) && !trail[j].hop;j++) if(field.visible(a,trail[j],.1,.1,.3)) m.k=j
+    }
     const crumb=trail[m.k],next=trail[m.k+1]
     if(!crumb) return
     if(crumb.t>this.lastAt+1.5) return this.lose(m)
     if(next?.hop && distance(a,crumb)<.8){
-      m.hop={from:point(a.x,a.d),to:next,t:0,time:.42+distance(a,next)/4.4}
+      m.hop={from:point(a.x,a.d),to:next,t:0,time:.5+distance(a,next)/3.6}
       m.k++
       return
     }
@@ -224,11 +238,24 @@ export class Hunt {
   }
   // The same few metres that he has just come round, or not getting anywhere.
   run(m,at,speed,dt){
-    const {a}=m,{x,d}=a
-    this.game.walk(a,at,speed,dt)
+    const {a}=m,{x,d}=a,{field}=this.game
+    // Where somebody has just run, there is room to run. The map is coarser.
+    if(field.visible(a,at,.1,.1,.2) && !field.visible(a,at,.1,.1,.339)){
+      const step=min(speed*dt,distance(a,at))
+      a.waypoint=null
+      a.yaw=bearing(a,at)
+      a.walk=1
+      field.move(a,sin(a.yaw)*step,cos(a.yaw)*step)
+    }else this.game.walk(a,at,speed,dt)
     const moved=hypot(a.x-x,a.d-d)
     m.stuck=moved<speed*dt*.25?(m.stuck??0)+dt:0
-    if(m.stuck>.9) m.stuck=0,m.k=-1,a.waypoint=null,m.side=-m.side
+    if(m.stuck>.5){
+      m.stuck=0
+      a.waypoint=null
+      m.side=-m.side
+      if(m.k>=0 && m.k<this.trail.length-2 && !this.trail[m.k+1].hop) m.k++
+      else m.k=-1
+    }
   }
   // Over whatever he went over, a little later and not as well.
   hop(m,dt){
@@ -244,7 +271,7 @@ export class Hunt {
     a.lift=0
     a.waypoint=null
     m.hop=null
-    m.slow=.3
+    m.slow=.6
     this.game.emit('fall',a)
   }
   lose(m){
@@ -265,9 +292,9 @@ export class Hunt {
       return
     }
     if(!m.at){
-      const list=this.spots??this.guess(m)
+      const list=m.beat??this.spots??this.guess(m)
+      m.at=list[(m.spot+(m.beat?0:this.men.indexOf(m)*2))%list.length]
       m.spot=(m.spot+1)%list.length
-      m.at=list[(m.spot+this.men.indexOf(m)*(this.stagger??2))%list.length]
       if(clock-(this.asked??-9)>6) this.asked=clock,bark(game,a,['where','clear','heard'][Math.floor(clock)%2])
     }
     if(distance(a,m.at)<.7){
@@ -376,7 +403,7 @@ export class Hunt {
     a.pose=null
     a.stun=.26
     this.game.emit('fall',a)
-    for(const other of this.men) if(other!==m && distance(other.a,this.p)<3.4) other.stun=max(other.stun,1.1)
+    for(const other of this.men) if(other!==m && distance(other.a,this.p)<4.5) other.stun=max(other.stun,1.9)
   }
   // Something has come down between them.
   tumble(at,reach=1.6,time=2.6){
@@ -405,7 +432,7 @@ export class Hunt {
 // of [x,d] or [x,d,'hop'] for the far side of something he goes over.
 export class Guide {
   constructor(ops,name,route,how){
-    Object.assign(this,{ops,name,route,how:{lead:4.6,top:7,...how},leg:0,hop:null})
+    Object.assign(this,{ops,name,route,how:{lead:5.4,top:7,...how},leg:0,hop:null})
     this.sum=[0]
     for(let i=1;i<route.length;i++) this.sum[i]=this.sum[i-1]+hypot(route[i][0]-route[i-1][0],route[i][1]-route[i-1][1])
   }
@@ -430,7 +457,7 @@ export class Guide {
     // He has gone back for Jun-seo.
     if(ops.hunt?.held?.by===this.name) return void(this.off=true)
     if(this.off) this.off=false,this.hop=null,this.place(a)
-    a.guided=true
+    a.guided=a.ahead=true
     a.path=a.dest=null
     a.seated=false
     if(this.hop){
@@ -459,7 +486,7 @@ export class Guide {
     }
     a.pose=null
     if(how==='hop' && distance(a,point(...route[this.leg-1]))<.7){
-      this.hop={from:point(a.x,a.d),to,t:0,time:.26+distance(a,to)/7}
+      this.hop={from:point(a.x,a.d),to,t:0,time:.22+distance(a,to)/9}
       game.emit('wood',a)
       return false
     }

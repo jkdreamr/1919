@@ -133,7 +133,7 @@ export function clearStreet(ops){
   }
   for(const id of ['elder','reader','young','boy','inlaw','washer1','washer2','potter','weaver','oldman','student','cloth','rice','carter']){
     const a=ops.who(id)
-    if(!a?.hp || a.hidden || a.down || a.under || id===facts.victim) continue
+    if(!a?.hp || a.hidden || a.down || a.under || a.lost || id===facts.victim) continue
     a.duckUntil=clock+.3
     if(!id.startsWith('washer') && !a.path?.length) a.leaving=true
   }
