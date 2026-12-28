@@ -287,6 +287,18 @@ export const acts={
     }
   }},
   // A board held out at chest height until somebody takes it off him.
+  // One end of something long, on the right shoulder.
+  shoulder:{sling:1,play(s,t,{moving=0,pace=0}){
+    const jolt=.012*moving*cos(2*pace)
+    s.bow=.06
+    s.lean=.05
+    s.crouch=.025
+    s.nod=.05
+    s.look=-.12
+    s.right=[-.19,1.5+jolt,.25]
+    s.left=[.2,1.02+jolt,.1+.12*moving*sin(pace)]
+    s.grip=[.75,.3]
+  }},
   hoist:{still:1,sling:1,play(s,t){
     const sag=.02*sometimes(t,6,2,.7)+.004*sin(t*2.3)
     s.nod=.1

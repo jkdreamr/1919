@@ -6,6 +6,7 @@ import {homes,lane,neighbours} from './willow.js'
 import {flight,wall} from './riceCart.js'
 import {dawn} from './cartMorning.js'
 import {hide,layFarm,lure,tracks} from './whistle.js'
+import {glow,stand} from './farmStand.js'
 import {cart,roster,supper,range,jars,farJars} from './winter.js'
 
 // Chapter V: a winter and a spring with the people of the cold open, while
@@ -31,9 +32,9 @@ export const manchuria={
     Sergeant:ops=>ops.enemies.find(a=>a.role==='officer'),Soldier:ops=>ops.enemies.find(a=>a.role==='enemy')},
   sight:24,
   // Until he is close they have eyes for the old man and nobody else.
-  light:ops=>ops.game.step?.event==='tracks'?.55:1,
+  light:ops=>ops.game.step?.event==='tracks'?.55:ops.game.step?.event==='stand'?glow(ops):1,
   shout:20,
   shotRange:60,
   reserves:9,
-  beats:{cart,roster,supper,range,tracks,lure,hide,ankle,watch,packet,light,parting,press,hens,school,dinner,knot,register,lane,flight,dawn}
+  beats:{cart,roster,supper,range,tracks,lure,hide,ankle,watch,packet,light,parting,stand,press,hens,school,dinner,knot,register,lane,flight,dawn}
 }
