@@ -329,8 +329,13 @@ export class HollowArt{
     this.far.add(this.hill,this.lights)
     this.scene.add(this.far)
     // The sky over a village that is burning.
-    this.sky=this.art.glow(0,5,-92,50,0xff5a18,0)
-    this.sky.renderOrder=-7
+    // Low and wide, brightest where the roofs are, and gone before it is a shape.
+    this.sky=[[120,30,0xff7a24,.2],[52,15,0xff9a3c,.34]].map(([w,h,color,full])=>{
+      const glow=this.art.glow(0,1.5,-92,1,color,0)
+      glow.scale.set(w,h,1)
+      glow.renderOrder=-7
+      return {glow,full}
+    })
   }
   // The lamp in here that is nearest to him, for the one light there is to lend.
   nearest(p){
@@ -488,7 +493,7 @@ export class HollowArt{
     // Eleven roofs, one after another.
     const roofs=this.field.hollow?.fires??[]
     roofs.forEach((source,i)=>{source.lit=!facts.dawn && burn*roofs.length*1.15>i+.4})
-    this.sky.material.opacity=facts.dawn?0:.38*min(1,burn*1.3)*(still?1:.94+.04*sin(game.clock*3.1)+.03*sin(game.clock*7.7))
+    for(const {glow,full} of this.sky) glow.material.opacity=facts.dawn?0:full*min(1,burn*1.3)*(still?1:.92+.05*sin(game.clock*3.1)+.04*sin(game.clock*7.7))
   }
   drawStrings(game,facts){
     const {ops,p,clock:t}=game,since=t-(facts.tug??-9)

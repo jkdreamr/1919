@@ -44,6 +44,7 @@ import {sets} from './sets.js'
 import {willowSets} from './willowArt.js'
 import {grave} from './ashesPlaces.js'
 import {advanceAct,advanceHaul,direction,haulShift,haulWrist,involved,lieOf,seatOf,shelter,woundedFirst,wrestled} from './staging.js'
+import {wiped} from './workHands.js'
 
 // Places on the open map that bring their own furniture.
 const elsewhere=['river','bivouac','town']
@@ -2088,17 +2089,17 @@ export class View {
     }
     // Reproject the knot into the hands' separate field of view.
     let knot
-    if(kind==='fence' || kind==='wind'){
-      const at=game.ops?.active && game.action?.at || fencePost
-      knot=new T.Vector3(at.x+.08,.8,-at.d).project(this.camera)
+    const work=game.ops?.active && game.action?.at,cord=kind==='fence' || kind==='wind'
+    if(cord || ['wipe','through'].includes(kind) && work){
+      const at=kind==='wipe'?wiped(work,p,t):kind==='through'?work:{...(work || fencePost),y:.8}
+      knot=new T.Vector3(at.x+(cord?.08:0),at.y,-at.d).project(this.camera)
       knot.z=0
       knot.unproject(this.viewCamera)
-      knot.multiplyScalar(-.54/knot.z)
-      knot.x=clamp(knot.x,-.5,.5)
-      knot.y=clamp(knot.y,-.48,.38)
+      knot.multiplyScalar(-({fence:.54,wind:.54,wipe:.66}[kind]??.6)/knot.z)
+      if(kind!=='through') knot.x=clamp(knot.x,-.5,.5),knot.y=clamp(knot.y,-.48,.38)
     }
     model.userData.pose({
-      knot,received:this.warmBattle && kind==='papers'?0:null,
+      knot,pitch:p.pitch,yaw:p.yaw,received:this.warmBattle && kind==='papers'?0:null,
       time:t,action,grips,pass,dressing,companion:this.companion,
       zoom,clasp:this.clasp,knock:game.knockMotion,lesson,kneelSide:game.farewellSide,
       unfold:game.unfoldAt==null?0:T.MathUtils.smoothstep(game.clock-game.unfoldAt,0,.83),

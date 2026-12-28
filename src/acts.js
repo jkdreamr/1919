@@ -16,6 +16,9 @@ const sometimes=(t,every,length,ease=.3)=>{
   return smooth(at,0,ease)*(1-smooth(at,length-ease,length))
 }
 
+// The knife on the board, for whoever makes the sound of it.
+export const chopAt=turned=>Math.abs(sin(turned*PI*1.3))
+
 // kneel: sits back on the heels. still: only while standing in place.
 // sling: needs both hands, so a rifle goes on the back.
 // rifle: held in the right fist only. Where the butt is, and which way the muzzle points.
@@ -390,7 +393,7 @@ export const acts={
   // Holding something out in front, to look at it or to give it away.
   hold:{play(s,t,{hip,held,moving=0,pace=0}){
     const kind=held?.kind??held,sway=.012*moving*sin(2*pace)
-    const wide={roster:.15,letter:.075,handbill:.085,packet:.07,bowl:.075,jacket:.17,slate:.12,sack:.19,basket:.15,basin:.18,jar:.18,armful:.17}[kind]
+    const wide={roster:.15,letter:.075,handbill:.085,packet:.07,bowl:.075,jacket:.17,slate:.12,sack:.19,basket:.15,basin:.18,jar:.18,armful:.17,stallSieve:.16}[kind]
     s.nod=.16*(1-.6*moving)
     if(wide){
       const y=hip+(kind==='jacket'||wide>.16?.12:.2)+sway,z=kind==='jacket'||wide>.16?.33:.3
@@ -489,6 +492,22 @@ export const acts={
     s.props=[{kind:'gong',hand:'left'},{kind:'mallet',small:true,hand:'right',lean:.05,roll:-1.25+.5*up}]
   }},
   // Round and round, for as long as it takes. turned is where the pole has got to.
+  // Noodles, out of sight of the soup: rolled out, folded, cut, laid aside.
+  // turned is how many seconds of it are done. A strip takes sixteen.
+  dough:{still:1,sling:1,play(s,t,{turned=0}){
+    const c=turned%16,rolling=c<7,cut=c>8.4 && c<13.4,fold=smooth(c,7,7.6)*(1-smooth(c,8,8.4)),lay=smooth(c,13.4,14.4)*(1-smooth(c,15.2,16))
+    const push=sin(turned*4.6),up=chopAt(turned),glance=sometimes(t,7.5,1.7,.4),x=-.13+.2*clamp((c-8.4)/5)
+    s.bow=.34+(rolling?.05*push:0)-.08*glance
+    s.nod=.24-.3*glance
+    s.look=.12*glance
+    s.crouch=.02
+    s.right=rolling?[-.19,.855,.55+.1*push]:cut?[x,.85+.06*up,.4]:[-.12+.1*fold+.3*lay,.845+.07*fold+.05*sin(PI*lay),.62-.16*fold]
+    s.left=rolling?[.19,.855,.55+.1*push]:cut?[x+.12,.835,.5]:[.12-.05*fold+.16*lay,.845+.07*fold+.05*sin(PI*lay),.62-.16*fold]
+    s.grip=rolling?[.75,.75]:cut?[.95,.35]:[.4,.4]
+    s.props=rolling?[{kind:'stallPin',at:[0,.808,.6+.1*push]},{kind:c<2.4?'stallLump':'stallSheet',at:[0,.782,.6]}]:
+      [...cut?[{kind:'knife',hand:'right',lean:PI/2+.12*up}]:[],{kind:c>12?'stallNest':'stallSlab',at:[c>13.4?.02+.2*lay:0,.782+.04*sin(PI*lay),.58]},
+        ...cut && c>10.4?[{kind:'stallNest',at:[-.17,.782,.6]}]:[]]
+  }},
   turnspit:{still:1,sling:1,play(s,t,{turned=0}){
     const hot=sometimes(t,9,2.2,.5)
     s.bow=.2

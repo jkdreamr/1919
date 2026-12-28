@@ -6,7 +6,7 @@ import {climate} from './nature.js'
 import {groundMaterial} from './ground.js'
 import {spacing} from './districts.js'
 import {pitches,rise,town} from './marketTown.js'
-import {seatOf,stations} from './noodleKitchen.js'
+import {seatOf,side,stations} from './noodleKitchen.js'
 import {noodleStrokes} from './noodleStrokes.js'
 import {form,marks} from './noodleForm.js'
 import {plank,sheets} from './noodleEvening.js'
@@ -70,6 +70,36 @@ Object.assign(builders,{
     }
     return {grip:[0,0,0]}
   },
+  // What Dong-wook has in front of him while somebody else is at the pot.
+  stallPin(s){
+    s.rod([-.2,0,0],[.2,0,0],.019,0xb08a5a,.019,12)
+    for(const x of [-1,1]) s.rod([x*.2,0,0],[x*.255,0,0],.01,0x8a6538,.012,8)
+    return {}
+  },
+  stallLump(s){
+    s.ball(.105,.036,.085,0xeadfc2,at(0,.018,0,0,.4),(x,y,z)=>.94+.07*sin(x*60+z*41))
+    return {}
+  },
+  stallSheet(s){
+    s.ball(.21,.006,.145,0xefe5ca,at(0,.004,0),(x,y,z)=>.95+.06*sin(x*44+z*29))
+    return {}
+  },
+  stallSlab(s){
+    for(let i=0;i<4;i++) s.box(.3-.008*i,.009,.12-.004*i,i%2?0xe6dabb:0xf1e8cf,.003*i,.005+.0095*i,.002*i)
+    return {}
+  },
+  stallNest(s){
+    const rng=random(77)
+    for(let i=0;i<13;i++) strand(s,i,rng,.006+.0022*i)
+    return {}
+  },
+  // On its way to the board.
+  stallSieve(s){
+    const rng=random(78),cane=(x,y,z)=>Math.floor((x+4)*60)%2^Math.floor((z+4)*60)%2?0xb8935a:0xcba96d
+    s.turned([[0,0],[.15,0],[.165,.03],[.157,.032],[.145,.008],[0,.008]],cane,24)
+    for(let i=0;i<18;i++) strand(s,i,rng,.014+.0016*i)
+    return {}
+  },
   stallPot(s){
     // Black iron, two ears, soot halfway up.
     s.turned([[0,-.2],[.14,-.18],[.23,-.08],[.255,.02],[.262,.035],[.285,.04],[.285,.05],[.25,.05],[.235,-.02],[.15,-.13],[0,-.15]],(x,y)=>y<-.05?0x1d1b1a:iron,34)
@@ -124,6 +154,8 @@ const leaves=()=>[...boards(.845,.5,.7,4,-.86),...boards(.845,.34,.5,3,.8,.12),
   [-.62,1.57,.42,.045,1.52,.045,dark],[.62,1.57,.42,.045,1.52,.045,dark],[0,2.31,.42,1.42,.05,.05,oak]]
 // Somewhere to sit with your legs under you: a door on two trestles.
 const bench=()=>[...boards(.375,3.1,.78,5),...[-1.35,0,1.35].flatMap(x=>[[x,.18,-.3,.07,.36,.07,dark],[x,.18,.3,.07,.36,.07,dark]]),[0,.3,-.33,2.9,.09,.04,dark],[0,.3,.33,2.9,.09,.04,dark]]
+// And a small one of his own for Dong-wook.
+const trestle=()=>[...boards(.765,.62,.42,3),[0,.783,.0,.4,.004,.3,0xe9dfc6],...[-1,1].flatMap(s=>[[s*.25,.37,-.15,.05,.75,.05,dark],[s*.25,.37,.15,.05,.75,.05,dark],[s*.25,.3,0,.035,.05,.3,dark]]),[0,.3,0,.5,.05,.035,dark]]
 const loose=()=>[-3,-2,-1,0,1,2].flatMap(i=>[[0,.95,(i+.5)*.23,.035,1.86+.05*(i%2),.215,i%2?0x7f6a50:0x6f5b45]]).concat([[.03,.5,0,.04,.09,1.36,0x5d4a37],[.03,1.45,0,.04,.09,1.36,0x5d4a37]])
 const board={w:1.12,l:.44}
 function stallAt(game,u=0,v=.8,y=0){
@@ -209,6 +241,8 @@ const sets=[
   {id:'cart',look:'wood',far:60,parts:cartParts,at:game=>stallAt(game)},
   {id:'leaves',look:'wood',far:60,parts:leaves,at:unfolded},
   {id:'bench',look:'wood',far:60,parts:bench,at:game=>facts(game).set?stallAt(game,0,1.78):null},
+  {id:'trestle',look:'wood',far:60,parts:trestle,at:game=>facts(game).set?stallAt(game,...side):null},
+  ...[-.05,.075].map((z,i)=>({id:'nest'+i,far:20,shadow:false,prop:'stallNest',at:game=>facts(game).set?{...stallAt(game,side[0]+.22,side[1]+z,.782),yaw:i*2}:null})),
   {id:'loose',look:'wood',far:60,parts:loose,at:game=>facts(game).plank?{x:plank.x-.66,d:plank.d+.68,yaw:PI/2-.12}:{x:plank.x,d:plank.d}},
   {id:'pot',far:40,prop:'stallPot',at:game=>facts(game).set?stallAt(game,stations.pot[0],stations.pot[1],.62):stallAt(game,.22,.82,1.07)},
   {id:'stove',far:40,prop:'stallStove',at:game=>facts(game).set?stallAt(game,stations.pot[0],stations.pot[1]):null},
