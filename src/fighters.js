@@ -76,13 +76,14 @@ function neighbors(game,a){
 }
 
 // Check the segment, so a companion behind the shooter or beyond the
-// intended target never blocks the shot. Include civilians crossing the road.
+// intended target never blocks the shot. Include civilians crossing the road,
+// but nobody holds his fire for a prisoner who is running away.
 function occupied(game,a,from,to){
   const dx=to.x-from.x,dd=to.d-from.d
   const length=dx*dx+dd*dd
   if(!length) return false
   function crossing(other){
-    if(other===a || other===to || !other.hp || other.hidden || other.side===-a.side) return false
+    if(other===a || other===to || !other.hp || other.hidden || other.fugitive || other.side===-a.side) return false
     const x=other.x-from.x,d=other.d-from.d
     const along=x*dx+d*dd
     if(along<=0 || along>=length || (x*dd-d*dx)**2>=.47**2*length) return false

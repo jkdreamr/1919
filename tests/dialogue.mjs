@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {Advice,again,quietFor,readFor} from '../src/advice.js'
 import {statSync} from 'node:fs'
 import {Sound} from '../src/audio.js'
 import {Mission} from '../src/mission.js'
@@ -76,4 +77,18 @@ assert.ok(shape(.2)>0)
 assert.equal(shape(.4),shape(.6))
 assert.ok(shape(.8)<0)
 assert.equal(shape(1),undefined)
+// A line of help goes once it has been read, comes back when it says something
+// new or nobody gets any further, and keys and counts stay where they are.
+const advice=new Advice()
+assert.equal(advice.show('The road is watched',10),'The road is watched')
+assert.equal(advice.show('The road is watched',10+readFor-.1),'The road is watched')
+assert.equal(advice.show('The road is watched',10+readFor+.1),'')
+assert.equal(advice.show('The road is watched',10+readFor+quietFor+1),'The road is watched')
+assert.equal(advice.show('The road is watched',10+readFor+quietFor+again+1),'')
+assert.equal(advice.show('They have seen you',80),'They have seen you')
+assert.equal(advice.show('They have seen you',20),'They have seen you','after going back to a save')
+for(const text of ['Hold E to read','A and D to pull the rope','━ ● ━ ━','2 of 4 across','C to crouch']){
+  advice.show(text,100)
+  assert.equal(advice.show(text,130),text)
+}
 console.log('Chapter openers, first-frame delays, restarts and speech cancellation passed')

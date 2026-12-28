@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {distance,random} from './field.js'
 import {OxArt} from './oxcart.js'
+import {Cavalry} from './horse.js'
 import {page,propMesh} from './props.js'
 
 // Draws the things an operation can open, break or push. The state comes from
@@ -315,7 +316,7 @@ export class PropArt {
     this.things.set(thing,item)
     return item
   }
-  update(game,dt,t){
+  update(game,dt,t,camera){
     const {p}=game
     for(const thing of this.field.things?.values()??[]){
       if(!looks[thing.look]) continue
@@ -358,6 +359,7 @@ export class PropArt {
     this.carryLanterns(game,t)
     this.scatter(game,t)
     if(game.ops?.cart) (this.wagon??=new OxArt(this.scene,this.art,this.art?.quality)).update(game.ops.cart,this.field,t,game.still)
+    if(game.ops?.riders) (this.cavalry??=new Cavalry(this.scene,this.art,this.art?.quality)).update(game.ops.riders,this.field,camera,dt,t)
   }
   scatter(game,t){
     const decor=game.ops?.decor
@@ -421,8 +423,10 @@ export class PropArt {
     const lit=(this.field.props??[]).filter(prop=>prop.kind==='flame' && distance(prop,p)<30)
     // So does a lantern that a scene has set down: `lamp` says how far it is uncovered.
     for(const it of game.ops?.decor?.values()??[]) if(it.lamp && !it.hidden && distance(it,p)<30) lit.push(it)
+    // The nearest two have them. A lantern down the road mustn't put out the lamp on the table.
+    const near=[...held.map((a,i)=>({a,lamp:this.lanterns[i],gap:distance(a,p)})),...lit.map(flame=>({flame,gap:distance(flame,p)}))].sort((m,n)=>m.gap-n.gap)
     for(const [i,light] of this.lights.entries()){
-      const a=held[i],lamp=this.lanterns[i],flame=lit[i-held.length]
+      const {a,lamp,flame}=near[i]??{}
       // Gentle up close, or the face of whoever holds it burns out.
       light.intensity=(a?5.2:flame?4.9*(flame.lamp??1):0)*(.93+.07*Math.sin(t*9+i*2))
       if(a) light.position.copy(lamp.body.position).add(place.set(0,.32,0))

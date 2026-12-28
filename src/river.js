@@ -183,7 +183,7 @@ const lie=point(-6.6,6.4)
 function patrol(ops,dt){
   const {facts,p,game}=ops,one=ops.who('lamp'),two=ops.who('mate')
   if(ops.sunk) return under(ops,'signal',()=>{
-    ops.talk([N('엎드려. 움직이지 말고.','Get down. And don’t move.')],true)
+    ops.talk([N('엎드려. 움직이지 말고.','Get down. And don’t move.')],true) // voice: quiet
   },()=>{
     Object.assign(p,lie,{yaw:Math.PI,speed:0,crouch:0})
     facts.by=0
@@ -195,7 +195,7 @@ function patrol(ops,dt){
     ops.send(one,[[-14,2.9],[-2,1.7],[9,2.4],[24,3.4],[36,5]],2.3)
     ops.send(two,[[-15.4,2.4],[-3.6,1.2],[7.4,1.8],[22.4,2.8],[34.4,4.4]],2.3)
     game.queue.splice(1)
-    ops.talk([N('쉿. 불빛이다. 엎드려.','Shh. A light. Get down.')],true)
+    ops.talk([N('쉿. 불빛이다. 엎드려.','Shh. A light. Get down.')],true) // voice: quiet
     ops.seen=0
   }
   for(const id of ['namil','dol','oldman','sundeok']) Object.assign(ops.who(id),{pose:'hide',path:null})
@@ -207,7 +207,7 @@ function patrol(ops,dt){
   ops.seen=clamp((ops.seen??0)+(plain?dt*(p.speed>1?1.6:1):-dt),0,2)
   if(ops.seen>1.1){
     ops.seen=0
-    ops.talk([C('誰だ！','Who’s there!')],true)
+    ops.talk([C('誰だ！','Who’s there!')],true) // voice: shout
     ops.sunk=0
     under(ops,'signal',()=>{})
     return false
@@ -272,7 +272,7 @@ const reeds={
     if(facts.by!==2 && !patrol(ops,dt)) return false
     return play(ops,'met2',dt,[
       1,
-      [N('…지나갔다. 돌아오기 전에 건너야 돼.','…They’ve gone by. We have to be over before they come back.')],
+      [N('…지나갔다. 돌아오기 전에 건너야 돼.','…They’ve gone by. We have to be over before they come back.')], // voice: quiet
       [N('…이 셋도 오늘 밤 건너. 같이 가자.','…These three are crossing tonight as well. We’ll go together.')],
       [has(ops,'lesson')?U('떡 오빠다.','It’s the rice-cake boy.'):U('선생님 오빠다.','That’s Teacher’s brother.'),J('…그래. 은지 오빠야.','…Yes. I’m Eun-ji’s brother.')],
       1.2,
@@ -503,7 +503,7 @@ const lamp={
     if(ops.seen>.35 && !ops.sunk){
       ops.seen=0
       ops.caught=true
-      ops.talk([C('誰だ！','Who’s there!')],true)
+      ops.talk([C('誰だ！','Who’s there!')],true) // voice: shout
     }
     if(ops.caught){
       under(ops,'signal',()=>{
@@ -779,12 +779,14 @@ function hunt(ops,dt){
   const heel=trail[Math.max(0,ops.step-6)]
   if(distance(two,heel)>.5) game.walk(two,heel,clamp(distance(two,heel)*1.4,.8,3.4),dt)
   else two.walk=0
-  const ahead=point(two.x+3.4*Math.sin(two.yaw),two.d+3.4*Math.cos(two.yaw))
+  // The nearer he is the further his light runs out over the ice, until it
+  // passes under the feet of whoever he is after.
+  const size=1+1.5*clamp((22-behind)/14,0,1),reach=2+1.6*size,ahead=point(two.x+reach*Math.sin(two.yaw),two.d+reach*Math.cos(two.yaw))
   ops.pool??={...ahead,on:0}
-  Object.assign(ops.pool,{x:ops.pool.x+(ahead.x-ops.pool.x)*(1-Math.exp(-dt*3)),d:ops.pool.d+(ahead.d-ops.pool.d)*(1-Math.exp(-dt*3)),on:Math.min(1,ops.pool.on+dt),near:false})
+  Object.assign(ops.pool,{x:ops.pool.x+(ahead.x-ops.pool.x)*(1-Math.exp(-dt*3)),d:ops.pool.d+(ahead.d-ops.pool.d)*(1-Math.exp(-dt*3)),on:Math.min(1,ops.pool.on+dt),size,near:false})
   if(behind<3.2) return caught(ops)
   if(behind>27) return
-  if(!ops.once('halt',[B('止まれ！ 撃つぞ！','Stop, or I’ll shoot!')])) shoot(ops,dt,one,hard)
+  if(!ops.once('halt',[B('止まれ！ 撃つぞ！','Stop, or I’ll shoot!')])) shoot(ops,dt,one,hard) // voice: shout
 }
 const caught=ops=>{ops.taken=true}
 function shoot(ops,dt,a,hard){
@@ -934,16 +936,16 @@ const lost={
       game.emit('iceCrack',wreck)
       game.emit('plunge',wreck)
       game.queue.splice(1)
-      ops.talk([B('うわっ！','Aah!'),C('伍長殿！ 伍長殿！','Corporal! Corporal!')],true)
+      ops.talk([B('うわっ！','Aah!'),C('伍長殿！ 伍長殿！','Corporal! Corporal!')],true) // voice: shout
       ops.save()
       return false
     }
     if(!two.path?.length && two.pose!=='tend' && facts.water<3) kneels(ops)
-    if(facts.water<3) ops.pool={x:wreck.x-.5,d:wreck.d-.2,on:.85}
+    if(facts.water<3) ops.pool={x:brink.x+.4,d:brink.d+1,on:.85}
     if(facts.water===1){
       const told=play(ops,'lost',dt,[
         .7,
-        [B('助けてくれ！ 足が…！','Help me! My legs…!')],
+        [B('助けてくれ！ 足が…！','Help me! My legs…!')], // voice: shout
         [N('혼자선 못 꺼내. 저 애도 빠져.','That boy can’t pull him out alone. He’ll go in too.')],
         [facts.rounds?J('우릴 쏜 사람이잖아요.','He was shooting at us.'):J('우릴 잡으러 온 사람이잖아요.','He came to catch us.'),N('…알아.','…I know.')],
         1,
@@ -951,8 +953,8 @@ const lost={
       ]),t=ops.elapsed('freeze',dt)
       ops.aim(wreck,'The corporal','There’s a man in the river','Throw him your rope, or tell Nam-il to walk on')
       if(told && t>20) ops.chat('sleepy',[U('저 아저씨는 졌어요?','Did that man lose?')])
-      if(told && t>29) ops.chat('mother',[B('…母さん。','…Mother.')])
-      if(p.d<66.6 && quiet(ops)) ops.once('please',[C('頼む！ 頼む！','Please! Please!')])
+      if(told && t>29) ops.chat('mother',[B('…母さん。','…Mother.')]) // voice: weak
+      if(p.d<66.6 && quiet(ops)) ops.once('please',[C('頼む！ 頼む！','Please! Please!')]) // voice: shout
       if(onIce(p) && ops.offer('throw',wreck,'Throw him the rope',{time:.7,reach:6.5,front:.5,height:.3,hands:'fence'})){
         facts.water=2
         facts.pulls=0
@@ -1148,7 +1150,7 @@ function ride(ops,dt){
   const dol=ops.who('dol'),him=ops.who('namil')
   if(!ops.facts.carried || !dol || !him) return
   const k=1-Math.exp(-dt*7),x=him.x-.24*Math.sin(him.yaw),d=him.d-.24*Math.cos(him.yaw)
-  Object.assign(dol,{carriedBy:true,still:null,path:null,pose:'hold',yaw:him.yaw,x:dol.x+(x-dol.x)*k,d:dol.d+(d-dol.d)*k,lift:(dol.lift??0)+(.46-(dol.lift??0))*k})
+  Object.assign(dol,{carriedBy:true,still:null,path:null,pose:null,yaw:him.yaw,x:dol.x+(x-dol.x)*k,d:dol.d+(d-dol.d)*k,lift:(dol.lift??0)+(.46-(dol.lift??0))*k})
 }
 
 export const river={

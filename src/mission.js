@@ -20,7 +20,7 @@ const breath=1.2
 const idle={aim:false,crouch:false,run:false,right:0,forward:0}
 const patrolSize=3
 // Exchanges that have to finish before the next objective or battle begins.
-const unhurried=new Set(['aid','rest','dispatch','defend','aftermath'])
+const unhurried=new Set(['rest','dispatch','defend','aftermath'])
 const guardFall=point(-1.03,22)
 // Flag bearers closest to the gap in the procession, in walking order.
 const signalRows=[7,14,21]
@@ -210,10 +210,7 @@ export class Mission extends Chapter {
   }
   get busy(){ return this.wait>0||this.queue.length>0 }
   get marching(){ return this.index===1 && this.panic===undefined && (this.at('standoff')||this.at('crackdown')||this.complete&&this.at('chant')) }
-  get holdDuration(){
-    if(this.objective?.event==='aid') return .95
-    return 0
-  }
+  get holdDuration(){return 0}
   get knockMotion(){
     if(this.bonus?.bell && this.helpTime) return Math.sin(this.helpTime*2*Math.PI)**4
     return Math.max(0,1-Math.abs(this.clock-(this.ops?.knuckle??-9)-.03)/.12)**2
@@ -243,7 +240,6 @@ export class Mission extends Chapter {
     if(target.event==='door') return !p.jump && !p.slide && facing(target) && distance(p,target)<1.25 &&
       this.field.visible(p,target,p.y,1.2)
     if(target.event==='goodbye') return this.field.visible(this.p,this.tags.lee,this.p.y,.45)
-    if(target.event==='aid') return this.canAid(this.tags.printer)
     return true
   }
   get saved(){
@@ -310,7 +306,7 @@ export class Mission extends Chapter {
     }
     if(this.index===1){
       add('friend','friend',-.86,12)
-      add('printer','man',-1.3,29)
+      add('printer','man',1.5,20.4)
       add('daughter','woman',2.02,38).activity='daughter'
       let pair
       for(const [role,x,d,flag=false] of procession){
@@ -578,7 +574,7 @@ export class Mission extends Chapter {
     const chance=super.playerHitChance(range)
     // At night a rifleman aims at where he thinks he saw something. Up close,
     // or by firelight, or right after a muzzle flash, he sees well enough.
-    const night=this.ops?.facts.night
+    const night=this.ops?.plan.night??this.ops?.facts.night
     if(night>.5 && range>5 && this.ops.plan.light){
       const lit=clamp(this.ops.plan.light(this.ops,this.p),0,1)
       return chance*(1-.8*(1-lit)*clamp((range-5)/9,0,1))
@@ -716,10 +712,6 @@ export class Mission extends Chapter {
             this.resultUntil=this.clock+2.5
           }
         }
-        break
-      case 'aid':
-        t.printer.bandaged=true
-        play('breath')
         break
       case 'alarm':
         play('blast',point(0,28))
@@ -949,9 +941,6 @@ export class Mission extends Chapter {
       }
     }
     if(this.bonus) this.advanceBonus(dt,input)
-    // Stay with the people Jun-seo is answering, with free look and skip
-    // available throughout both exchanges.
-    if(this.complete && this.objective.event==='aid') input=idle
     if(this.company && !this.locked) input=this.company.steer(input)
     super.tick(dt,this.locked?idle:this.ops?.steer(input)??input)
     if(this.p.hp>0) this.ops?.update(dt,input)

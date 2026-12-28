@@ -1,5 +1,5 @@
 import {bench,press,signs} from './places.js'
-import {basin,beds,board,jar,letters,parcel,pressLamp,shoes,stack,stakeRow,stakes,toolbox,transit,tree,washing} from './village.js'
+import {basin,baskets as stacked,beds,board,jar,letters,parcel,pressLamp,shoes,stack,stakeRow,stakes,toolbox,transit,tree,washing} from './village.js'
 import {ledger,typeCase} from './marketDay.js'
 import {flagTable} from './marketStreets.js'
 import {ajar} from './flight.js'
@@ -20,11 +20,9 @@ function* home(ops){
     }
     yield ['transit',{kind:'transit',...transit,yaw:-1.95}]
   }
-  // What she let fall on the way, until somebody picks it up.
-  if(game.at('stakes')) for(const drop of facts.drops??[]) if(!drop.got && !drop.taken) yield ['drop'+drop.number,{kind:'stake',number:drop.number,x:drop.x,d:drop.d,y:.035,yaw:drop.yaw,pitch:PI/2}]
   // The rest stand in Father's own fence, first tied in and then, by the time
   // it is dark, driven in.
-  const some=6-(facts.drops??[]).filter(drop=>!drop.got).length,driven=past('letter'),row=game.at('fence')?facts.hid:past('fence')
+  const some=facts.have??6,driven=past('letter'),row=game.at('fence')?facts.hid:past('fence')
   if(row) for(const [i,{x,d}] of stakeRow.entries()) if(i<some){
     const fell=facts.fell && i===2 && !driven
     yield ['post'+i+(row>1||row===true),{kind:'stake',number:i,x:x+(fell?.75:0),d,yaw:row===1?PI/2:-PI/2,...fell?{y:.035,pitch:PI/2,yaw:1.1}:{y:driven?.06:.2,roll:driven?0:.05*sin(i*4)}}]
@@ -41,6 +39,9 @@ function* home(ops){
     if(!deeds.has('kite')) yield ['kite',{kind:'kite',x:tree.x+.2,d:tree.d-.35,y:2.75,yaw:PI-.5,pitch:-.9,roll:.35}]
     else yield ['kiteUp',{kind:'kite',x:27,d:36,y:9,yaw:PI,pitch:-.6,flying:true}]
     yield ['notice',{kind:'notice',x:board.x+.62,d:board.d,yaw:-PI/2}]
+    const over=facts.tipped
+    for(const i of [0,1,2]) yield ['basket'+i+!!over,{kind:'basket',...over?{x:over.x+[-.3,.5,.1][i],d:over.d+[-.5,0,.6][i],y:.18,pitch:1.4,yaw:i*2}:{x:stacked.x,d:stacked.d,y:.3*i,yaw:i}}]
+    if(over) for(let i=0;i<7;i++) yield ['radish'+i,{kind:'radish',x:over.x+.9*sin(i*2.3),d:over.d+.8*cos(i*1.7),y:.05,yaw:i*1.9}]
     yield ['washing'+(facts.sheet==='down'),{kind:'sheet',down:facts.sheet==='down',w:washing.w,x:washing.x,d:washing.d,yaw:PI/2}]
   }
   // The print shop.
@@ -51,7 +52,7 @@ function* home(ops){
     yield ['shopLamp',{kind:'lamp',...pressLamp,scale:3.4}]
     if(facts.lamp===1 && dark) yield ['shopFlame',{kind:'flame',...pressLamp,scale:3.4}]
     yield ['jar',{kind:'jar',...jar,size:1.5}]
-    if(game.at('press') && facts.print>1) yield ['bed'+facts.sheets,{kind:'handbill',x:bench.x+.02*sin(facts.sheets*3),d:bench.d,y:.945,yaw:PI/2+.04*sin(facts.sheets*5)}]
+    if(game.at('press') && facts.print>0) yield ['bed'+facts.sheets,{kind:'handbill',x:bench.x+.02*sin(facts.sheets*3),d:bench.d,y:.945,yaw:PI/2+.04*sin(facts.sheets*5)}]
     if(hid.includes('press')) yield ['cover',{kind:'cover',x:press.x-.2,d:press.d+.5,y:1.42}]
   }
   if(past('hush')){

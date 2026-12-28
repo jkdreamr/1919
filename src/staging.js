@@ -45,7 +45,9 @@ const wanted=(state,a)=>{
   const fear=a.down>.3?null:scared(state,a)
   if(fear) return fear
   const kind=a.holding?.kind??a.holding
-  const name=actOf(a)??(a.still?.low && !a.path?.length?'hide':null)??({notebook:'note',megaphone:'announce'}[kind]??(kind?'hold':null))
+  const act=actOf(a)
+  // Nothing in his hands, nothing to hold. A save can come back that way.
+  const name=(act==='hold' && !kind?null:act)??(a.still?.low && !a.path?.length?'hide':null)??({notebook:'note',megaphone:'announce'}[kind]??(kind?'hold':null))
   if(!name || a.down>.3) return null
   return acts[name].still && state.walk>.2?null:name
 }
@@ -93,6 +95,8 @@ function patient(game,a){
 // Everything the rig needs to know about the others.
 export function direction(view,game,state,a,dt){
   const act=state.act
+  // His hands are the reins' and his back goes with the horse.
+  if(act?.name==='ride') Object.assign(act,a.riding)
   const out={escort:0,carried:0,supportSide:undefined,between:false,act:null}
   if(act?.name){
     const partner=a.dragging||a.draggedBy

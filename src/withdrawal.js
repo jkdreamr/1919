@@ -16,6 +16,7 @@ import {crossingPhases} from './mountainCrossing.js'
 import {partingPhases} from './mountainParting.js'
 import {tags as riflemen} from './riflemen.js'
 import {called} from './squadNames.js'
+import {restoreGuns,saveGuns} from './machineGun.js'
 
 // One day and a night on the way north, told as named phases on ground nobody
 // walks twice. A phase keeps its own small record (`now`). What later phases
@@ -26,15 +27,16 @@ const order=new Map(phases.map((phase,i)=>[phase.id,i]))
 
 const actorKeys=['tag','role','side','x','d','hp','yaw','down','wound','hidden','story','vital','downed','guardPoint','rally','exit',
   'unit','retreating','fled','activity','seed','escortSide','bandaged','seated','dest','speed','watch','support','supportWeight',
-  'name','calm','beat','training','heel','watching','bowl','shot','lantern','path','waitFor','leaves','looted','blood','who','spent','borne','bears','lying','look','perch','held','waits']
+  'name','calm','beat','training','heel','watching','bowl','shot','lantern','path','waitFor','leaves','looted','blood','who','spent','borne','bears','lying','look','perch','held','waits','grenades']
 
 // Everything on the way that can be built, felled or broken. Collision, sight,
 // bullets, routes and the art all read the same state.
 const works=[
   {id:'logs',kind:'barricade',look:'logs',x:0,d:121.6,w:6.4,l:.8,h:1.02,hp:Infinity,vaultable:true},
   {id:'pine',kind:'barricade',look:'pine',x:-.6,d:111.4,w:9.6,l:.8,h:.85,hp:Infinity,vaultable:true},
-  {id:'bank-west',kind:'barricade',look:'bank',x:-9.4,d:124.4,w:3.6,l:.9,h:1.02,hp:Infinity,vaultable:true},
-  {id:'bank-east',kind:'barricade',look:'bank',x:10,d:125.2,w:3.6,l:.9,h:1.02,hp:Infinity,vaultable:true},
+  {id:'pit-west',kind:'barricade',look:'bank',x:-17.6,d:125.5,w:3.8,l:.9,h:1.02,hp:Infinity,vaultable:true},
+  {id:'pit-east',kind:'barricade',look:'bank',x:17.5,d:125.2,w:3.8,l:.9,h:1.02,hp:Infinity,vaultable:true},
+  {id:'bank',kind:'barricade',look:'bank',x:0,d:128.6,w:7.4,l:.9,h:1.02,hp:Infinity,vaultable:true},
   {id:'timbers',kind:'barricade',look:'gate',x:30,d:226,w:.6,l:5,h:1.5,hp:9},
   // Knocked down behind the last man. The gap stops everybody.
   {id:'gap',kind:'barricade',look:'gap',x:30,d:226,w:9,l:5.4,h:.5,hp:Infinity}
@@ -66,6 +68,9 @@ export class Mountains extends Chapter {
     else this.enter('wade')
   }
   get difficultyScale(){return this.difficulty==='veteran'?1.25:this.difficulty==='story'?.7:1}
+  // How far off the riflemen on each side shoot. Frightened men shoot wide.
+  get drill(){return this.now.drill??1}
+  get scatter(){return this.now.scatter??1}
   get phase(){return phases[this.stage]}
   get lines(){return this.chapter.scenes}
   get objective(){return this.goal}
@@ -175,7 +180,7 @@ export class Mountains extends Chapter {
   checkpoint(){
     this.owed=this.cornered
     if(this.owed) return
-    const {x,d,yaw,pitch}=this.p
+    const {x,d,yaw,pitch}=this.p,people=this.people.filter(a=>!a.fled)
     // `stage` keeps its old range, so older menus still accept the save.
     this.emit('save',structuredClone({
       index:5,mountain:true,version:2,phase:this.phase.id,stage:Math.min(9,this.stage),pose:[x,d,yaw,pitch],
@@ -183,7 +188,8 @@ export class Mountains extends Chapter {
       player:savePlayer(this),log:this.log,now:this.now,clock:this.clock,supplies:this.supplies,
       shots:this.shots,hits:this.hits,resupply:this.resupply,supportReady:this.supportReady,
       things:saveThings(this.field),lean:this.lean?.tag,
-      roster:this.people.filter(a=>!a.fled).map(a=>Object.fromEntries(actorKeys.filter(k=>a[k]!=null && a[k]!==false).map(k=>[k,a[k]])))
+      guns:saveGuns({guns:this.guns,people}),
+      roster:people.map(a=>Object.fromEntries(actorKeys.filter(k=>a[k]!=null && a[k]!==false).map(k=>[k,a[k]])))
     }))
   }
   restore(save){
@@ -198,9 +204,14 @@ export class Mountains extends Chapter {
       if(a.tag) this.tags[a.tag]=a
       if(called[a.tag]) a.name=called[a.tag]
       if(!a.hp) a.down=1
+      // The grenade he threw himself down for has gone off by now.
+      else if(a.down && !a.downed && !a.lying) a.rising=true
       a.cooldown=(a.side<0?4.4:2.6)+Math.random()*1.4
     }
+    restoreGuns(this,rest.guns)
     this.relent(save)
+    // Whoever served it isn't coming this time.
+    for(const gun of this.guns??[]) if(gun.side<0 && !gun.crew.some(a=>a.gun)) gun.out=true
     this.lean=this.tags[lean]
     if(this.lean) this.p.support=1
     restoreThings(this.field,things)
@@ -209,7 +220,10 @@ export class Mountains extends Chapter {
     this.p.hp=100
     this.armed()
     // Give a retry time to get behind something before the first shot.
-    if(this.fighting) this.coverFire(8)
+    if(this.fighting){
+      this.coverFire(8)
+      Object.assign(this,{aimedAtPlayer:this.clock,warnings:30,warnUntil:this.clock+4})
+    }
     this.phase.restore?.(this)
     this.think()
     this.checkpoint()
@@ -269,6 +283,7 @@ export class Mountains extends Chapter {
   remove(a){
     const i=this.people.indexOf(a)
     if(i>=0) this.people.splice(i,1)
+    if(a?.gun) a.gun=null
     if(a?.tag) delete this.tags[a.tag]
   }
   company(x,d,gap=2){
@@ -381,7 +396,7 @@ export class Mountains extends Chapter {
     for(const s of this.shells) if(!s.burst && this.clock>=s.at){
       s.burst=true
       this.emit('blast',point(s.x,s.d))
-      const sheltered=['bank-west','bank-east'].some(id=>this.things[id].state==='whole' && distance(this.p,this.things[id])<2.6)
+      const sheltered=['pit-west','pit-east','bank'].some(id=>this.things[id].state==='whole' && distance(this.p,this.things[id])<2.6)
       for(const a of [this.p,...this.people]){
         if(!a.hp || a.hidden) continue
         const range=distance(a,s)
@@ -615,7 +630,7 @@ export class Mountains extends Chapter {
   }
   damage(a,amount,at,shooter){
     // The first aimed volley of a prepared ambush is not a snap shot.
-    if(shooter?.side>0 && shooter!==this.p && this.clock<this.volleyUntil && !shooter.volleyed){
+    if(shooter?.side>0 && shooter!==this.p && this.clock<this.volleyUntil && !shooter.volleyed && !a.spread){
       shooter.volleyed=true
       amount=110
     }

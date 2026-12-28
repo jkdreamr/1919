@@ -108,10 +108,43 @@ function hands(g,b,o){
     }
     // Badly hit, he gets down behind the bank until his breath is back.
     b.memo.low=facts.held && hot.length>0 && p.hp<(b.memo.low?85:45)
+    if(b.memo.low && p.d<126){
+      // Out there he lies low where he is.
+      Object.assign(plan,{go:null,crouch:true,fight:hot.some(e=>gap(e)<14)?'halt':false})
+      return g.done||true
+    }
     if(b.memo.low){
       const down=at(-1.2,138.4)
       Object.assign(plan,{go:gap(down)>.6?down:null,near:.4,run:true,crouch:gap(down)<2,fight:false})
       return g.done||true
+    }
+    if(facts.gun===3 && g.manning) tap('KeyE')
+    if(facts.gun===1 || facts.gun===2){
+      // Round by the mill or the east field, two grenades, and then behind it.
+      const gun=g.guns?.find(u=>u.id==='road'),east=o.side==='east',me=b.memo
+      if(facts.gun===1 && gap(at(0,136))<12) me.leg=0,me.since=0
+      const way=east?[at(13.6,131),at(15.4,119),at(9.6,111),at(4.8,108.6)]:[at(-16,131.4),at(-16.6,119),at(-11,110.8),at(-6.9,104.6)]
+      if(o.stay){
+        // He won't leave the bank. Somebody else has to go.
+        const spot=at(now%40<20?-6:-11,135.4)
+        return Object.assign(plan,{go:gap(spot)>1.5?spot:null,run:true,crouch:hot.length>0,fight:'halt'}),g.done
+      }
+      if(facts.gun===1){
+        me.leg=Math.min(me.leg??0,way.length-1)
+        if(gap(way[me.leg])<1.3 && me.leg<way.length-1) me.leg++
+        const there=gap(way.at(-1))<1.3
+        // The first grenade as soon as he is there, and he shoots at whoever is near.
+        Object.assign(plan,{go:there?p.grenades>0 && me.since<9?null:gun:way[me.leg],near:.6,run:true,direct:true,
+          fight:there || me.leg>1?'halt':'move',crouch:there,face:there?gun:null})
+        me.since=there?(me.since??0)+1/60:me.since??0
+        return g.done
+      }
+      if(g.manning) return Object.assign(plan,{go:null,fight:'halt',face:hot.length?null:at(-.6,66)}),g.done
+      if(gun && !gun.broken && gun.state==='up' && gap(gun)<30 && (gun.rounds||gun.strips)){
+        Object.assign(plan,{go:g.gunNear?null:at(gun.x,gun.d+.9),near:.3,run:true,fight:'move'})
+        if(g.gunNear) tap('KeyE')
+      }else plan.fight='halt'
+      return g.done
     }
     if(a?.id?.startsWith('send-') && !hot.length) done=a.id==='send-'+next?press():true
     else if(facts.held && !hot.length){

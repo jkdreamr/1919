@@ -529,6 +529,31 @@ const builders={
     return thing.look==='yard'?yardWall(rig,L,A,h,context):dryStone(rig,L,A,h,context)
   },
 
+  // Poles lashed together under a scrap of awning, with baskets on three
+  // shelves. It goes over in one piece and sheds what it carried.
+  stand(rig,thing,{rng}){
+    const L=thing.l,A=thing.w,dir=thing.dir??1,h=2.05
+    const frame=rig.joint(0,0,dir*A/2)
+    const post=(x,z,tall)=>rig.add(frame,'wood',pole(.028,.036,tall,6,rng),placed(x,tall/2,z),plank[1])
+    for(const x of [-L/2+.05,L/2-.05]){post(x,-A/2+.05,h);post(x,A/2-.05,h-.2)}
+    for(const y of [.42,.95,1.45]){
+      for(let i=0;i<3;i++) rig.add(frame,'wood',board(L,.028,A/3-.02,rng),placed(0,y,(i-1)*A/3),plank[i])
+      rig.add(frame,'wood',board(L+.12,.05,.05,rng),placed(0,y-.03,dir*(A/2-.05)),plank[3])
+    }
+    const awning=thing.cloth??0x9c4a3a
+    for(let i=0;i<5;i++) rig.add(frame,'cloth',board(L/5+.05,.018,A+.42,rng,.004),placed((i-2)*L/5,h+.02-.02*Math.abs(i-2),dir*.12,dir*.17),i%2?awning:0xd9c8a4)
+    rig.swing(frame,'down',dir*Math.PI/2*.93,0,0,{time:.62,at:[0,.1,0],hop:.02})
+    for(let i=0;i<13;i++){
+      const shelf=[.42,.95,1.45][i%3],x=(i/12-.5)*(L-.3),z=(rng()-.5)*(A-.35),y=shelf+.13
+      const thingy=rig.joint(x,y,z),round=i%4!==1
+      if(round) rig.add(thingy,'cloth',pole(.16+.04*rng(),.11,.19,9,rng),placed(x,y,z),[0xb79559,0xa98147,0x8f4839][i%3])
+      else rig.add(thingy,'cloth',sack(.36,.24,.3,rng,0),placed(x,y,z),straw[i%4])
+      const far=.5+(y/h)*2.1+rng()*.9
+      rig.land(thingy,'down',[x,y,z],[x+(rng()-.5)*1.5,.12,dir*(A/2+far)],[rng()*2.8,rng()*3,rng()*2],{time:.5+rng()*.35,delay:.12+rng()*.2,hop:.25,bounce:.05})
+    }
+    return {surface:'wood',marks:4}
+  },
+
   // Onggi. The whole jar is already cut into the shards it breaks into.
   jar(rig,thing,{rng,detail}){
     const h=thing.h??.82,r=Math.min(thing.w,thing.l)/2
@@ -617,6 +642,7 @@ const builders={
   barricade(rig,thing,{rng,detail}){
     if(thing.look==='rafters') return rafters(rig,thing,rng)
     if(thing.look==='boards') return boards(rig,thing,rng)
+    if(thing.look==='rice') return rice(rig,thing,rng,detail)
     const L=Math.max(thing.w,thing.l),A=Math.min(thing.w,thing.l),h=thing.h??1.55
     const r=Math.min(.14,A/4.2)
     const base=Math.min(3,Math.floor(h*.55/(2*r)))
@@ -703,6 +729,15 @@ function rafters(rig,thing,rng){
   return {surface:'wood',marks:4}
 }
 // Planks nailed over a window from outside.
+// Straw rice sacks, two high, the way they came off a cart.
+function rice(rig,thing,rng,detail){
+  const {w,l,h}=thing,count=Math.round(w/.66),joint=rig.joint(0,0,0)
+  for(const row of [0,1]) for(let i=0;i<count-row;i++){
+    const x=(i+.5+row*.5)*w/count-w/2+(rng()-.5)*.05
+    rig.add(joint,'cloth',sack(w/count+.05,h*.56,l,rng,detail),placed(x,h*(.26+.46*row),(rng()-.5)*.05,0,(rng()-.5)*.14),straw[(i+row)%straw.length])
+  }
+  return {}
+}
 function boards(rig,thing,rng){
   const L=Math.max(thing.w,thing.l),h=thing.h??2,from=.95,count=Math.max(3,Math.round((h-from)/.25)),size=(h-from)/count
   for(let i=0;i<count;i++){

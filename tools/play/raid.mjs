@@ -48,6 +48,27 @@ const forks={
     play({go:packet,near:.6,face:g=>g.packet&&({...g.packet}),interact:true},g=>g.orders.state==='taken',6)
   }
 }
+// What the player does about the machine gun: from the side, as soon as they
+// are busy with a new strip.
+function road(g,play,way){
+  const beat=(...names)=>g=>!names.includes(g.road.beat)
+  if(g.rescue.unresolved) ways[way]?.(play)
+  play({go:point(-3.3,7),near:.6,run:true,fight:'halt',crouch:true},beat('rescue','breath'),40)
+  play({fight:'halt',crouch:true},beat('counter'),60)
+  if(g.road.beat==='tents'){
+    // First whoever has come round, then the rifle, then the gun.
+    const busy=g=>g.alive.some(a=>a.side<0 && !a.gun && !a.retreating && distance(a,g.p)<24 && g.field.visible(g.p,a,g.p.y,1.4))
+    play({fight:'halt',crouch:true},g=>g.road.beat!=='tents' || !busy(g),16)
+    play({tap:'KeyR',crouch:true},g=>!g.reload,3)
+    play({go:point(9.4,28.2),near:.8,run:true,fight:'move'},beat('tents'),30)
+    play({fight:'halt',crouch:true},beat('tents'),20)
+  }
+  if(g.road.beat==='turn'){
+    play({go:point(-.8,33.5),near:.45,run:true,fight:false},g=>g.gunNear || g.road.beat!=='turn',14)
+    play({tap:'KeyE'},g=>g.manning,.4)
+  }
+  play({fight:'halt'},g=>g.stage>0||g.done,60)
+}
 // Go to a man on the ground and hold the key until he is bandaged.
 function bind(play,a){
   play({go:a,near:1,run:true,fight:'halt'},g=>!a.downed || distance(g.p,a)<1.05,25)
@@ -71,11 +92,9 @@ const helping=play=>(plan,until,limit=60)=>{
   return play(plan,until,limit)
 }
 export function act(g,play,{way='wall',side='west'}={}){
-  if(g.stage===0){
-    if(g.rescue.unresolved) ways[way]?.(play)
-    play({fight:'halt',crouch:true},g=>g.beats.has('broken')||g.stage>0,20)
-    play({go:point(3.8,26.4),near:1.2,fight:'halt',run:true},g=>g.stage>0,20)
-    play({go:point(0,32),near:2,fight:'halt',run:true},g=>g.stage>0,25)
+  if(g.stage===0) road(g,play,way)
+  else if(g.stage===1 && g.road.beat!=='over'){
+    play({fight:'halt',crouch:true},g=>g.road.beat==='over',70)
   }else if(g.stage===1){
     for(const go of side==='west'?['west','east']:['east','west']) forks[go](g,play)
   }else if(g.stage===2){
@@ -84,13 +103,18 @@ export function act(g,play,{way='wall',side='west'}={}){
       release(play)
       play({go:point(-4.2,56.15),near:.6,face:{x:-4.8,d:57,y:1.5},interact:true},g=>g.warned,5)
     }
-    const down=g=>g.mentor?.downed
-    play({go:point(-5.8,53.5),near:1,fight:'halt',crouch:true},g=>g.stage>2 || down(g) && g.clock-g.mentor.downedAt>25,60)
+    const down=g=>g.mentor?.downed,back=g.beats.has('field')
+    play({go:back?point(1.9,32.3):point(-5.8,53.5),near:1,run:back,fight:'halt',crouch:true},g=>g.stage>2 || g.gunReady || g.manning || !back && g.beats.has('field') || down(g) && g.clock-g.mentor.downedAt>25,60)
+    if(g.gunReady && !g.manning){
+      play({go:point(-.8,33.5),near:.45,run:true,fight:false},g=>g.gunNear,12)
+      play({tap:'KeyE'},g=>g.manning,.4)
+    }
+    if(g.manning) play({fight:'halt'},g=>g.stage>2 || !g.manning || g.manning.empty,40)
     if(g.stage<3 && down(g)) bind(play,g.mentor)
   }else{
     play({go:point(0,26),near:2,fight:'halt',run:true},null,30)
     play({go:point(2,4),near:2,fight:'halt',run:true},g=>g.done||g.arrivedAt!=null,60)
-    play({go:point(2,4),near:2,fight:'halt'},g=>g.done,30)
+    play({go:point(2,4),near:2,fight:'halt'},g=>g.done,45)
   }
 }
 
@@ -99,7 +123,7 @@ export function act(g,play,{way='wall',side='west'}={}){
 export function playRaid({way,side,help,back,seed=1,skill=.55,difficulty='resistance',part='whole',resume,carry,lives=8,until,watch,emit=()=>{}}={}){
   Math.random=random(seed*977)
   const field=build(4,null,true)
-  const run={deaths:0,kills:0,took:0,clock:0,saves:[],conjured:[],reloads:[]}
+  const run={deaths:0,kills:0,took:0,clock:0,saves:[],conjured:[],reloads:[],back:[]}
   let last=100
   const make=old=>{
     const args=old?[old.saved.stage??old.stage,old.checkpointTime,old.splits.slice(0,old.stage),old.saved]:[undefined,undefined,undefined,undefined]
@@ -127,10 +151,12 @@ export function playRaid({way,side,help,back,seed=1,skill=.55,difficulty='resist
     act(g,help?helping(play):play,{way,side})
     if(g.p.hp>0) continue
     run.deaths++
+    run.back.push(g.runTime-g.checkpointTime)
     run.conjured.push(...run.pilot.conjured)
-    const saved=structuredClone(g.saved)
+    const asked=g.saved,saved=structuredClone(asked)
     g=make(g)
-    run.reloads.push({saved,loaded:g.record()})
+    // After two deaths from one moment the raid goes back to the one before.
+    run.reloads.push({saved:g.saved===asked?saved:saved.before,loaded:g.record()})
   }
   run.conjured.push(...run.pilot.conjured)
   return run

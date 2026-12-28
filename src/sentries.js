@@ -214,4 +214,4 @@ export function regroup(ops){
   if(!ops.tension) ops.facts.alarm=0
   p.hp=Math.max(p.hp,game.difficulty==='veteran'?80:100)
 }
-export const unaware=(a,post)=>Object.assign(a,{calm:true,wary:true,notice:0,curious:null,target:null,path:null,waypoint:null,lostAt:null,waitFrom:null,guardPoint:null,aim:0},post)
+export const unaware=(a,post)=>Object.assign(a,{calm:true,wary:true,notice:0,wakeAt:null,curious:null,target:null,path:null,waypoint:null,lostAt:null,waitFrom:null,guardPoint:null,aim:0},post)

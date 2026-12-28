@@ -51,10 +51,10 @@ export const chapters=[
     name:'When the World Was Still Ours',part:'Prologue',date:'March 1919  ·  The day before market day',
     stakes:'You are Han Jun-seo, a farmer’s son. Japan rules Korea and wants to build a road through your family’s field. You and your little sister Eun-ji are pulling out the surveyors’ stakes.',
     context:'Japan annexed Korea in 1910. The colonial government placed restrictions on assembly, speech and the press.',
-    start:[39.75,41.4,1.2,-.24],
-    intro:['Eun-ji|마지막 하나! 빨리!|Last one! Hurry!','Eun-ji|이것만 뽑으면 우리 밭에 길 못 내!|Once it’s out, they can’t build a road through our field!'],
+    start:[43.4,42.6,1.2,-.2],
+    intro:['Eun-ji|오빠! 저 사람 안 볼 때 뽑아!|Jun-seo! Pull them when he isn’t looking!','Eun-ji|다 뽑으면 우리 밭에 길 못 내!|If they’re all gone, they can’t build a road through our field!'],
     steps:[
-      live('Pull up the last stake','stakes'),
+      live('Pull up his stakes','stakes'),
       live('Hide the stakes in the fence','fence'),
       live('See what Min-jae wants','letter'),
       live('Print the declaration','press'),
@@ -74,9 +74,6 @@ export const chapters=[
     steps:[
       live('Paint the four corners of the flag','flag'),
       live('Hand out the declaration','market'),
-      live('Hide Min-jae from his mother','mother'),
-      live('Give the children your rice and send them home','share'),
-      live('See what Tae-sik is writing','notebook'),
       live('Read the declaration aloud','read'),
       go('Join Min-jae in the procession',-.86,12,[],'chant'),
       live('Carry the call up the street','street'),
@@ -86,16 +83,13 @@ export const chapters=[
         'Officer|解散しろ！ 道を空けろ！|Disperse! Clear the road!',
         'Min-jae|준서야, 엎드려!|Jun-seo, get down!'
       ],'crackdown'),
-      go('Bandage the wounded printer',-1.3,29,[
-        'Printer|옥분이가… 저쪽에… 파란 저고리…|Ok-bun… she went that way… blue jacket…',
-        'Jun-seo|여기 누르고 계세요. 제가 찾아볼게요.|Keep your hand here. I’ll look for her.',
-        'Printer|활자 챙기라고 해. 그래야 여길 떠나.|Tell her to save the type. It’s the only way she’ll leave.',
-        'Jun-seo|활자가 그렇게 중요해요?|Does the type matter that much?',
-        'Printer|… 아니.|…No.'
-      ],'aid'),
-      live('Pull him out from under the cart','cart'),
-      live('Stop Ok-bun before she reaches them','escort'),
-      live('Get off the road','column'),
+      live('Get the printer out of the road','trample'),
+      live('Run','lanes'),
+      live('Get over the rails','horses'),
+      live('Out through the back','yard'),
+      live('Hide behind the wall','longwall'),
+      live('Stop Ok-bun','blue'),
+      live('Get across the road','crossing'),
       live('Get Ok-bun to the print shop','wash'),
       live('Save what you can from the print shop','typecase'),
       live('Give Ok-bun time to get away','arrest'),
@@ -108,16 +102,13 @@ export const chapters=[
     context:'Independence activists were imprisoned and tortured in institutions including Seodaemun Prison. This detention house and escape are fictional.',
     start:[-3.2,-.5,1.35,-.02],
     intro:[
-      'Prisoner|이보게, 젊은이. 오늘이 며칠인가?|You there, young man. What day is it?',
-      'Jun-seo|장날에 잡혀 왔어요.|They arrested me on market day.',
-      'Prisoner|여기 있는 사람 다 장날에 잡혔네.|Everyone in here was arrested on a market day.',
-      'Prisoner|다들 만세 부르다 왔지.|We all marched, and we all shouted for independence.'
+      'Prisoner|소리 지르지 말게. 여기선 벽을 두드려서 말하네.|Don’t shout. In here, we talk by knocking on the wall.',
+      'Prisoner|벽에 박힌 저 못을 뽑게. 그게 우리가 나갈 길일세.|Pull that nail out of your wall. It’s our way out of here.'
     ],
     steps:[
-      live('Find out how long you have been here','night'),
-      live('Find out where Min-jae is','wall'),
+      live('Pull the nail out of the wall','night'),
       live('Take the rice down to Min-jae','bucket'),
-      live('Go with the guard to be questioned','interpret'),
+      live('Answer the inspector with your head','interpret'),
       live('Answer when you hear “Kan Shunzui”','register'),
       live('Tell Min-jae you’re getting out','bowls'),
       live('Get Min-jae out before the fire comes','alarm',[
@@ -376,7 +367,7 @@ export const deeds={
   stonesOwed:'He owes Sun-deok eight pretty stones',
   socksGiven:'Nam-il put his new socks on a boy with wet feet',
   billsDown:'Ok-bun’s handbills came down before the soldiers could ask who printed them',
-  heldFire:'Nobody fired at the narrows',
+  heldFire:'Nobody fired until the first soldier passed the white stone',
   haeSuHome:'Jeong Hae-su walked out of the valley',
   chilBokHome:'Park Chil-bok crossed the bridge',
   legBound:'The last bandage went on Gi-tae’s leg',
@@ -422,7 +413,8 @@ const numbered=[
 // By chapter: there is a meal in the first one as well as in the ruins.
 const renamed={
   0:{meal:'stakes',walk:'stakes',tread:'fence',fields:'letter',jegi:'letter',class:'letter',notice:'letter',patrol:'letter',papers:'letter',merchants:'letter',checkpoint:'letter',gate:'press',salt:'home',fold:'threshold'},
-  2:{listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
+  1:{mother:'market',share:'market',notebook:'market',aid:'trample',cart:'trample',escort:'blue',column:'crossing'},
+  2:{listen:'night',wall:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
   3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'},
   7:{supper:'coats'}
 }

@@ -32,6 +32,7 @@
     "Volunteer": {"mix": {"M1": 0.5, "M5": 0.5}, "pitch": 3, "speed": 1.14},
     "Soldier": {"mix": {"M1": 0.55, "M2": 0.45}, "pitch": 1, "speed": 1.1},
     "Conscript": {"mix": {"M4": 0.5, "M1": 0.5}, "pitch": 2.6, "speed": 1.14},
+    "Corporal": {"mix": {"M3": 0.6, "M2": 0.4}, "pitch": -0.4, "speed": 1.1, "grit": 0.2},
     "Sergeant": {"mix": {"M2": 1}, "pitch": -1, "speed": 1.06, "grit": 0.3},
     "Officer": {"mix": {"M2": 0.5, "M4": 0.5}, "pitch": -1.2, "speed": 1.04},
     "Commander": {"mix": {"M3": 0.5, "M4": 0.5}, "pitch": -2.6, "speed": 0.94, "calm": true}
@@ -184,7 +185,8 @@
     "Sleepy soldier": {"role": "man", "voice": "man-4"},
     "Telegraphist": {"role": "man", "voice": "man-5"},
     "Voice": {"role": "man", "voice": "man-3"},
-    "Young soldier": {"role": "man", "voice": "man-4"}
+    "Young soldier": {"role": "man", "voice": "man-4"},
+    "Assistant": {"role": "man", "voice": "man-3"}
   },
   "deliveries": {
     "spoken": {"level": -18.5},

@@ -110,7 +110,6 @@ export class Battle {
     if(this.binding) return this.patient
     if(this.signalTime && this.front.prop==='aid') return this.contact
     if(this.helpTime && this.bonus?.aid) return this.tags.casualty
-    if(this.hold && this.objective?.event==='aid') return this.tags.printer
   }
   get aidProgress(){return this.binding || this.signalTime || this.helpTime || (this.hold?this.hold/this.holdDuration:0)}
   get covering(){return this.clock<this.coverUntil && this.fighting}
@@ -684,6 +683,8 @@ export class Battle {
       a.waypoint=this.field.route(a,dest)
       a.pathTime=this.clock+.28
     }
+    // No way out of where he stands: he has a shoulder a hair's breadth in a wall.
+    if(a.waypoint===a) this.field.shed(a,.05)
     const yaw=bearing(a,a.waypoint)
     a.yaw=yaw
     a.walk=1
@@ -739,7 +740,8 @@ export class Battle {
     const approach=this.front?.relay && this.p.speed>4.6?8:0
     const landing=this.field.vaultLanding(this.p,angle,approach)
     if(!landing) return null
-    const occupied=a=>a.hp&&!a.hidden&&distance(a,landing)<.85
+    // Whoever runs ahead of him will be gone by the time he lands.
+    const occupied=a=>a.hp&&!a.hidden&&!a.ahead&&distance(a,landing)<.85
     if(this.people.some(occupied)||this.locals?.some(occupied)) return null
     return landing
   }
