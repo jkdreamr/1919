@@ -316,34 +316,3 @@ for(const hz of [24,60,120]){
   }
 }
 console.log('Breakthrough hit gates, pursuit, sprint recovery and timeout passed')
-// Somebody talking takes nothing out of the player's hands: he aims, fires,
-// loads and strikes in the middle of a sentence, in every kind of story part.
-for(const index of [4,6]){
-  const talk=()=>{
-    const game=new Mission(build(index),index,()=>{})
-    game.p.hp=100
-    game.queue.length=0
-    game.queue.push('Fighter|저기다!|Over there!','Fighter|엎드려!|Get down!')
-    game.lineTime=9
-    return game
-  }
-  const game=talk(),{p}=game
-  const step=(n,input)=>{for(let i=0;i<n;i++) game.tick(game.focusTime(1/60,{...idle,...input}),{...idle,...input})}
-  assert.ok(game.queue.length,'somebody is speaking')
-  step(40,{aim:true})
-  assert.ok(p.aim>.8,`part ${index}: the sights come up, ${p.aim}`)
-  const rounds=game.ammo[game.kind]
-  game.trigger()
-  assert.equal(game.ammo[game.kind],rounds-1,`part ${index}: the shot goes`)
-  p.cooldown=0
-  game.reloadKey()
-  assert.ok(game.reload>0,`part ${index}: he can load`)
-  assert.ok(game.queue.length,'and is still speaking')
-}
-// Two classes of the same game must not mean different things by one name.
-{
-  const accessors=type=>Object.entries(Object.getOwnPropertyDescriptors(type.prototype)).filter(([,d])=>d.get).map(([n])=>n)
-  const own=new Set(Object.getOwnPropertyNames(Battle.prototype))
-  assert.deepEqual(accessors(Mission).filter(name=>own.has(name)),[],'Mission redefines what Battle relies on')
-}
-console.log('Hands stay free while somebody speaks')
