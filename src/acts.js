@@ -581,17 +581,28 @@ export const acts={
     s.left=[-.12+shake,hip+.24,.235]
     s.grip=[.6,.6]
   }},
-  // A roof beam across the shoulders, and nothing under it but him.
-  prop:{sling:1,play(s,t){
-    const shake=.004*sin(t*23)+.003*sin(t*31),give=.035*sometimes(t,6.5,1.5,.5)
-    s.bow=.72+give
-    s.crouch=.27+give
-    s.nod=-.62+.4*sometimes(t+2,6.5,1.7,.4)
-    s.look=.12*sin(t*.5)
-    s.right=[-.42,.99-give+shake,.2]
-    s.left=[.4,.99-give-shake,.2]
-    s.grip=[.8,.8]
-    s.props=[{kind:'beam',at:[0,1-give+shake,.15]}]
+  // A roof beam across the shoulders and the neck, and nothing under it but
+  // him. burden runs from 0 to 1 as his back gives out.
+  prop:{sling:1,play(s,t,{burden=0}){
+    const breath=sin(t*3.1),heave=sometimes(t,5.7,1.5,.35),slip=sometimes(t+2.2,5.7,.5,.16)
+    const shake=(.004+.007*burden)*(sin(t*23)+.7*sin(t*31))
+    const sink=.075*burden+.012*slip-.03*heave
+    s.chest=1
+    s.bow=.93+.1*burden-.07*heave+.012*breath
+    s.crouch=.3+sink
+    s.lean=.05*burden+.022*sin(t*.9)+shake
+    s.twist=.03*sin(t*.63)
+    s.brace=[.2,.05,.09]
+    s.strain=.72+.28*max(heave,burden)
+    // His eyes come up for whoever is talking to him, and go down again.
+    s.nod=-.3-.3*sometimes(t+3.4,7.3,2.6,.5)+.14*heave+.12*burden+2*shake
+    s.look=.1*sin(t*.5)
+    // Palms flat under it, fingers up the near side.
+    s.right=[-.45,.425,-.105]
+    s.left=[.43,.425,-.105]
+    s.grip=[.32,.32]
+    s.palms=-1.3
+    s.props=[{kind:'beam',back:[.02,.46,-.1],tilt:-s.bow-.06}]
   }},
   // Hanging on to something that is going faster than he is.
   tow:{sling:1,play(s,t,{moving=0,pace=0}){
@@ -714,7 +725,7 @@ function share(s,t,{hip,phase=0},side){
 // 'tend' was already the name of work in the fields.
 export const actOf=a=>acts[a.pose]?a.pose:a.activity!=='tend' && acts[a.activity]?a.activity:null
 
-const blank={bow:0,lean:0,twist:0,nod:0,look:0,crouch:0,kneel:0,trail:0,raise:0,chest:0,astride:0,palms:0,leftTurn:0,sore:1,
+const blank={bow:0,lean:0,twist:0,nod:0,look:0,crouch:0,kneel:0,trail:0,raise:0,chest:0,astride:0,palms:0,leftTurn:0,sore:1,strain:0,brace:null,
   right:null,left:null,grip:null,props:null,rifle:null}
 export function direct(stage,name,time,context){
   Object.assign(stage,blank)

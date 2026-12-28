@@ -74,6 +74,12 @@ export const light=(ops,...stages)=>{
   const burns=ops.facts.burns??={}
   for(const stage of stages) burns[stage]=1
 }
+// A lantern on the ground by the hatch of the grain store, or no lantern.
+export function lit(ops,on){
+  (ops.facts.burns??={}).hatch=Number(on)
+  if(on) ops.prop('hatch','lantern',-10.45,45.75,{y:.34})
+  else ops.unprop('hatch')
+}
 // The same, with something to do there. at: where, pose and holding: his hands.
 export function settleAs(ops,name,{at:[x,d],pose=null,holding=null,...props}){
   const a=ops.who(name)

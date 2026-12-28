@@ -239,10 +239,12 @@ export function settlement(art){
     fire(-9.4,52,1.5,{y:3.7,stage:'store'})
     fire(-12.2,48.2,1.2,{y:3.5,stage:'store'})
     fire(-8.2,47,.5,{y:1.2,stage:'store'})
-    // Where Tae-sik puts the lantern down to look under the floor.
+    // Where Tae-sik puts the lantern down to look under the floor. The flame
+    // has to fit inside the paper. See `lit` in willowCast.js.
     if(art){
-      art.lamp(-10.45,.23,45.75,0xffb066)
+      art.lamp(-10.45,.1,45.75,0xffb066)
       art.lamps.at(-1).stage='hatch'
+      art.lamps.at(-1).bulb.scale.multiplyScalar(.72)
     }
   }
   function schoolhouse(){

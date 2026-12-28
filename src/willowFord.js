@@ -6,7 +6,7 @@ import {Lesson} from './lesson.js'
 import {hold as takePost,tags as riflemen} from './riflemen.js'
 import {falls,goDown} from './wounded.js'
 import {clearGun,resumeGun,roadGun} from './willowGun.js'
-import {carry,closing,deed,has,idle,light,rest,say,settleAs,unload,walk,went,whereabouts,within} from './willowCast.js'
+import {carry,closing,deed,has,idle,light,lit,rest,say,settleAs,unload,walk,went,whereabouts,within} from './willowCast.js'
 
 // The river half of the last chapter. One rope, one family at a time, and
 // then the only time in the game that he turns round and goes back.
@@ -166,7 +166,10 @@ const ford={
     waves(ops,dt)
     if(going!=='last' && facts.rope!==1 && facts.rope!==2) down(ops,going,dt)
     toll(ops)
-    if(done<4 || p.d<152) return false
+    if(done<4) return false
+    // They may be over before he has stopped shooting.
+    ops.aim(north,'The far bank','Cross','')
+    if(p.d<152) return false
     if(!facts.broken){
       facts.broken=1
       for(const unit of units) ops.breakOff(unit,retreat(unit))
@@ -176,8 +179,7 @@ const ford={
       }
       ops.save()
     }
-    ops.aim(north,'The far bank','Cross','')
-    if(p.d>152 && !facts.lastman){
+    if(!facts.lastman){
       facts.lastman=1
       ops.release(ops.who('mentor'))
       walk(ops,'mentor',[[0,141],[0,159],[-1.6,165]],3.2,{errand:true})
@@ -762,10 +764,11 @@ function overheard(ops){
   ops.talk([X('床の下だ！','Under the floor!')],true)
   raise(ops,man,'heard',store)
 }
-// He stands in the hatch with the floor on his back.
+// He stands in the hatch with the floor on his back, lower with every number.
 function hold(ops){
   const him=ops.who('mentor')
-  Object.assign(him,{side:0,staged:true,duck:.72,yaw:Math.PI,x:-10.55,d:46.55,walk:0,aim:0,hidden:false,pose:'prop',unarmed:true,still:{x:-10.55,d:46.55,yaw:Math.PI}})
+  lit(ops,true)
+  Object.assign(him,{burden:Math.min(1,(ops.facts.n??0)/22),activity:'bareheaded',side:0,staged:true,duck:.72,yaw:Math.PI,x:-10.55,d:46.55,walk:0,aim:0,hidden:false,pose:'prop',unarmed:true,still:{x:-10.55,d:46.55,yaw:Math.PI}})
 }
 // Where she has got to, away from the heat.
 const hiding=point(-12.6,52.7)
@@ -861,12 +864,14 @@ const roof={
     const him=ops.who('mentor'),{game}=ops
     game.unseenBy=null
     Object.assign(him,{staged:false,hp:0,down:1,vital:false,still:null,pose:null})
+    lit(ops,false)
     game.emit('blast',point(-10.4,48))
     ops.set('hatchFall','whole')
     ops.talk([C('…아저씨.','…Mister.'),J('보지 마. 꽉 잡아.','Don’t look. Hold on tight.')],true)
   },
   skip(ops){
     Object.assign(ops.facts,{has:1,spoke:1})
+    lit(ops,false)
     Object.assign(ops.who('mentor'),{hp:0,down:1,vital:false,pose:null})
     ops.set('hatchFall','whole')
     ops.set('crawlWest','burnt')

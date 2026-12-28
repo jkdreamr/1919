@@ -2117,7 +2117,7 @@ export class View {
       pace:p.pace,lean:this.options.still?0:p.lean,slide:pose.slide,landing:pose.landing,
       arm:game.arm && {age:game.clock-game.arm.at,back:!!game.arm.back,let:game.arm.let==null?null:game.clock-game.arm.let},
       threw:game.clock-(p.threwAt??-9),gun:game.manning,frame,
-      held:game.ops?.held??0,loose:kind==='bound'?Number(game.ops.facts.knot===2):0,press:Number(!!game.ops?.active && game.ops.holding==='shut'),pitch:p.pitch
+      held:game.ops?.held??0,loose:kind==='bound'?Number(game.ops.facts.knot===2):0,press:Number(!!game.ops?.active && game.ops.holding==='shut')
     })
     if(model.userData.knuckles) this.knuckles=model.userData.knuckles
     if(kind==='long'||kind==='short') buttStroke(model,game.blow,game.clock,kind,this.options.still)
@@ -2304,8 +2304,8 @@ export class View {
       this.sidearm.visible=!game.kind && !game.tags?.guard?.hp && game.statementAt==null
       this.prisonFire.update(game,dt)
       this.packet.visible=game.statementAt==null && !game.ops?.facts.packet
-      lightLamps(this.art.lamps,game)
     }
+    if(this.sidearm || this.art.lamps?.some(lamp=>lamp.stage)) lightLamps(this.art.lamps,game)
     if(this.orders){
       const runner=game.runner
       this.orders.visible=!!runner && !runner.hp
