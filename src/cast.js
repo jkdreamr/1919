@@ -1384,9 +1384,10 @@ function sculptedHead(style) {
     // From the chin down to the collar, along the jaw, and out over the corners of the mouth.
     whiskers(170,40,i=>[(i/169-.5)*58+3*wild(i,31),2+34*wild(i,17)**2],(i,x)=>[-x*.42+9*wild(i,13),46+44*wild(i,31)**2-26*(x/30)**2,-6+14*wild(i,7)**2],white,2.6,.9)
     whiskers(96,74,i=>{
-      const s=i%2?1:-1,u=(i>>1)/47
-      return [s*(26+36*u+2*wild(i,31)),16+40*u*u+13*wild(i,17)]
-    },(i,x)=>[Math.sign(x)*-5+3*wild(i,13),20+14*wild(i,31)**2-8*Math.abs(x)/60,8],white,2.2,.9)
+      // Thinner and shorter towards the ear, so that no edge shows from the side.
+      const s=i%2?1:-1,u=((i>>1)/47)**1.7
+      return [s*(26+38*u+6*wild(i,31)*u),14+44*u*u+(13+9*u)*wild(i,17)]
+    },(i,x)=>[Math.sign(x)*-5+3*wild(i,13),(20+14*wild(i,31)**2)*(1.25-Math.abs(x)/75),8*(1.2-Math.abs(x)/70)],white,1.7,.9)
     whiskers(76,78,i=>[(i%2?1:-1)*(2.5+21*((i>>1)/37)),67+5*wild(i,17)**2-.12*(i>>1)],(i,x)=>[Math.sign(x)*(8+7*wild(i,13)**2),13+9*wild(i,31)**2,2],white,1.9,.5)
   }
   let strawEnd=0
@@ -4586,7 +4587,8 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
         if(hoary>0. && headPoint.z>.02){
           float ridge=exp(-pow((mm.y-162.)/9.,2.))*smoothstep(5.,13.,abs(mm.x))*(1.-smoothstep(54.,64.,abs(mm.x)));
           float dark=1.-smoothstep(.16,.5,albedo.g);
-          float grown=smoothstep(-6.,14.,62.+.3*abs(mm.x)-mm.y)*smoothstep(-24.,0.,mm.y)*(1.-exp(-dot(lip,lip)*1.8));
+          float grown=smoothstep(-6.,14.,62.+.3*abs(mm.x)-mm.y)*smoothstep(-24.,0.,mm.y)*(1.-exp(-dot(lip,lip)*1.8))
+            *smoothstep(.03,.1,headPoint.z)*(1.-.5*smoothstep(26.,56.,abs(mm.x)));
           float fleck=.35+.65*grainAt(floor(mm*vec2(1.9,.8)));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.63,.57),clamp(ridge*dark*1.2+.42*grown*fleck,0.,.86));
         }
