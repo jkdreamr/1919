@@ -350,6 +350,8 @@ function advanceStride(state,a,dt){
 const castAs={taesik:{role:'clerk'},okbun:{activity:'printer'},gran:{activity:'gran'}}
 // March in Seoul, a stone prison, the river in midwinter, August.
 const chills={0:.4,1:.32,2:.5,3:.45,4:.55,5:.5,6:.75,7:.6,8:0,9:1,10:0,11:.5}
+// How readily the ground lets go of dust, and the colour of it.
+const dry={0:[.7,0xb39b7b],1:[1,0xb7a080],3:[.6,0x77716a],8:[.6,0xb39b7b],10:[1,0xb8a282]},powder=[.8,0xe3e9ef]
 // What fighting, and running from it, does to a face that has nothing to say.
 const strained={...calm,anger:.4,fear:.35,force:.3},scared={...calm,fear:.9}
 const recognise=({tags})=>{for(const name in castAs) if(tags?.[name]) tags[name].tag??=name}
@@ -506,7 +508,7 @@ export class View {
     this.field=build(index,this.art,barricades)
     climate.rain=null
     this.valley=this.field.elevation && barricades!=='bivouac' && !this.field.town && !this.field.settlement?new MountainStage(this):null
-    this.nextPlume=this.nextBreath=0
+    this.nextPlume=this.nextBreath=this.nextGust=0
     this.art.finish()
     this.bell=index===4 && !elsewhere.includes(barricades)?warningBell(this.scene,this.tex):null
     if(index===4){
@@ -934,11 +936,35 @@ export class View {
         }
       }
     }
-    if(clock>=this.nextBreath && !this.options.still){
-      this.nextBreath=clock+(p.sprint>.5?1.1:3.1)
-      const x=p.x+.44*Math.sin(p.yaw),d=p.d+.44*Math.cos(p.yaw)
-      if(p.hp && !p.down && !(p.aim>.3)) this.puff({x,d,y:this.field.ground(p)+p.y-.19},0xe3ebeb,.31,.89,.1,.28,{ambient:true,opacity:.2*this.chill(game)})
-    }
+  }
+  // The cold and the wind of the place: the player's own breath, and dust.
+  weather({p,clock}){
+    if(this.options.still) return
+    if(this.soil[0]>.05) this.gust(p,clock)
+    if(clock<this.nextBreath || !(this.cold>.05)) return
+    this.nextBreath=clock+(p.sprint>.5?1.1:3.1)
+    const x=p.x+.44*Math.sin(p.yaw),d=p.d+.44*Math.cos(p.yaw)
+    if(p.hp && !p.down && !(p.aim>.3)) this.puff({x,d,y:this.field.ground(p)+p.y-.19},0xe3ebeb,.31,.89,.1,.28,{ambient:true,opacity:.2*this.cold})
+  }
+  // Wind goes down a dry street in low sheets, with long pauses in between.
+  gust(p,clock){
+    const [loose,colour]=this.soil
+    if(clock<this.nextGust) return
+    this.nextGust=clock+.12+.2*this.fxRandom()
+    const force=Math.sin(clock*.31)+.7*Math.sin(clock*.73+1.1)-.35
+    if(force<=0) return
+    const turn=p.yaw+1.9*(this.fxRandom()-.5),range=3.5+13*this.fxRandom(),vx=Math.sin(turn),vd=Math.cos(turn)
+    if(this.field.ray(p.x,p.d,1.1,vx,vd,0,range)<range-.1) return
+    const x=p.x+vx*range,d=p.d+vd*range
+    this.puff({x,d,y:this.field.ground({x,d})+.2},colour,.5+.5*this.fxRandom(),1.6+1.2*this.fxRandom(),.05,.4,
+      {ambient:true,opacity:.8*loose*Math.min(1,force),wide:3,jet:{x:1,y:0,z:.2},speed:2.4})
+  }
+  // Dry ground and loose snow smoke a little where a foot comes down.
+  scuff(a,state,range,ground){
+    const step=Math.floor(state.pace/Math.PI),{speed,run}=state.gait,[loose,colour]=this.soil
+    if(step!==state.step && a.hp && range<16 && speed>.9 && loose>.05)
+      this.puff({x:state.x,d:state.d,y:ground+.05},colour,.2+.16*run,.8+.5*run,.14+.1*run,.3,{ambient:true,opacity:loose*(.14+.24*run)})
+    state.step=step
   }
   // How much a breath shows, from the month, the snow and the hour.
   chill(game){
@@ -1358,6 +1384,9 @@ export class View {
     const {p}=game
     recognise(game)
     this.cold=this.chill(game)
+    const [loose,colour]=climate.snow>.2?powder:dry[game.index]??[0,0]
+    this.soil=[loose*(1-this.art.wetness.value),colour]
+    this.weather(game)
     const beat=campBeat(game)
     this.clasp=null
     this.companion=null
@@ -1642,6 +1671,7 @@ export class View {
         obj.userData.receivingHand.localToWorld(offer.set(0,-.31,0))
         this.clasp=this.camera.worldToLocal(offer)
       }
+      this.scuff(a,state,range,ground)
       if(a.hp && range<13) this.breathe(a,state,obj,talking?game.mouth:a.chatter||0,dt)
       if(a.hp && obj.userData.head && (a.side || fighting)){
         // Keep the last visible pose relative to the fighter so the next
