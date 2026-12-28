@@ -79,13 +79,13 @@ export function prisonYard(field,art){
   shape('box',-2.7,1.62,36.27,1.1,.72,.04,0x2c332f)
 
   // Wash-house. Troughs to crawl along and wet sheets that hide a person.
-  for(const [x,d,l] of [[3.1,39.3,3.1],[5.7,39.3,3.1]]){
+  for(const [x,d,l] of [[3.1,39,2.5],[5.7,39,2.5]]){
     field.block(x,d,.86,l,.82,true)
     shape('granite',x,.4,d,.86,.82,l,0x6f6d68)
     shape('box',x,.815,d,.62,.02,l-.26,0x1e2a2e)
     for(const side of [-1,1]) shape('timber',x,.03,d+side*l*.42,.94,.08,.18,beam)
   }
-  for(const [x,d] of [[3,43.7],[4.4,42],[6.4,42.6]]){
+  for(const [x,d] of [[3,43.7],[4.4,42],[6.4,43]]){
     field.block(x,d,1.5,.1,1.95,false,'cloth')
     shape('linen',x,1.12,d,1.5,1.64,.03,0xa7a294)
     shape('pole',x,1.98,d,.035,1.9,.035,beam,0,0,Math.PI/2)

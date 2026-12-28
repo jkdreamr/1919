@@ -42,17 +42,19 @@ export function sneak(game,bot,plan){
   if(event==='cells'){
     const {facts}=ops
     // Somebody is on his way out through the guardroom. The wash-house is dark.
+    const keeper=ops.who('keeper'),facing=keeper?.hp && keeper.calm && (keeper.leg===2 || Math.cos(bearing(keeper,point(.4,41))-keeper.yaw)>.3)
     if(p.d>35 && watchmen.some(a=>a.d>14 && a.d<46.5)){
+      if(facing && p.d<41.4 && Math.abs(p.x)<1.2) return Object.assign(plan,{go:point(.95,37.2),near:.3,face:point(0,39)}),true
       if(!ops.passable('wash') && game.action?.id==='openwash') return act()
       return Object.assign(plan,{go:ops.passable('wash')?point(5.9,41.4):point(.5,42),face:point(1.2,42),near:.4}),true
     }
     if(act()) return true
-    const keeper=ops.who('keeper')
     if(!facts.keys && keeper?.calm && keeper.hp){
-      if(p.d<37 && !(Math.cos(keeper.yaw)>-.2 || keeper.leg===1)){plan.go=point(0,37);return true}
-      if(Math.cos(bearing(keeper,p)-keeper.yaw)>.1 && distance(keeper,p)>3.5){plan.go=point(-.4,38.4);return true}
-      Object.assign(plan,{go:point(keeper.x-Math.sin(keeper.yaw),keeper.d-Math.cos(keeper.yaw)),near:.3})
-      if(distance(keeper,p)<1.8) Object.assign(plan,{face:keeper,go:null})
+      // He warms his hands with his back to the door, and then he walks about.
+      const busy=keeper.leg===0 && keeper.waitFrom!=null
+      if(p.x>-1.2 && !(busy && ops.clock-keeper.waitFrom<2.5)) return Object.assign(plan,{go:point(.95,37.4),near:.4,face:point(-1.2,40)}),true
+      if(!busy && distance(p,keeper)>2.5) return Object.assign(plan,{go:point(-6.6,37.2),near:.4,face:keeper}),true
+      Object.assign(plan,{go:distance(keeper,p)<1.3?null:point(keeper.x-Math.sin(keeper.yaw),keeper.d-Math.cos(keeper.yaw)),near:.3,face:keeper})
       return true
     }
     if(facts.keys && ops.goal?.d>40){

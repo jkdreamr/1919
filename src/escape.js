@@ -1,7 +1,7 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {corridorLamps,openCells} from './world.js'
 import {keyHook,packetHook,doors} from './prisonYard.js'
-import {look} from './sentries.js'
+import {look,settle} from './sentries.js'
 import {arrive} from './arrivals.js'
 import {play} from './cues.js'
 import {toss} from './chase.js'
@@ -129,7 +129,7 @@ function keeper(ops){
   if(!ops.who('keeper')) ops.cast('keeper','enemy',-3,43.2,{side:-1,unit:'keeper',calm:true,yaw:-2.3,round:rounds.keys,leg:0})
 }
 function gatekeeper(ops){
-  if(!ops.who('gateman')) ops.cast('gateman','enemy',1.7,69.6,{side:-1,unit:'watch',calm:true,yaw:Math.PI,fixed:true,keeps:true})
+  if(!ops.who('gateman')) ops.cast('gateman','enemy',1.7,69.6,{side:-1,unit:'watch',calm:true,yaw:Math.PI,fixed:true,keeps:true,round:[{x:1.7,d:69.6,wait:60,yaw:Math.PI}],leg:0})
 }
 const watch=ops=>['watch1','watch2'].map(id=>ops.who(id)).filter(a=>a?.hp>0 && !a.fled)
 
@@ -215,24 +215,27 @@ function ambush(ops,dt){
 
 // Shots carry to the men in the yard. They come at a run, through the doors.
 function answerAlarm(ops,dt){
-  const {facts,clock}=ops
-  if(!facts.alarm || facts.relief) return
-  if(ops.elapsed('alarm',dt)<9) return
-  facts.relief=1
+  const {facts}=ops,sent=facts.relief||0
+  // Two at first. If it goes on, some of the men with the buckets put them down.
+  if(!facts.alarm || sent>1 || ops.elapsed('alarm',dt)<[9,30][sent]) return
+  facts.relief=sent+1
   // In from the road while he is in the yard. Out after him once he isn't.
   const yard=ops.p.d>44 && ops.p.d<70,past=ops.p.d>=70
-  const spots=arrive(ops.game,(yard?[[-1,79],[1.2,80.5]]:[[-3.2,48],[-4.6,49.2]]).map(at=>point(...at)),{min:9}).map(at=>[at.x,at.d])
+  // Nobody can come round through a door that is still shut.
+  if(ops.p.d<=44) ops.set('yard','open'),ops.facts.pulled=0,ops.game.emit('door',point(-4,45.1))
+  const spots=arrive(ops.game,(yard?[[-1,79],[1.2,80.5],[0,82]]:[[-3.2,48],[-4.6,49.2],[-3.8,50.6]]).slice(0,sent+2).map(at=>point(...at)),{min:9}).map(at=>[at.x,at.d])
   const men=ops.section('relief',spots,{lantern:true})
   if(ops.p.d>44) ops.set('gate','open',men[0])
-  else ops.set('yard','open',men[0])
   const {p}=ops
   for(const [i,a] of men.entries()){
-    ops.send(a,past?[[i?1:-1,64],[i?1:-1,69],[i?1.4:-1.4,75]]:yard?[[i?1:-1,74],[i?1.4:-1.4,69]]:[[-4,46.5],[-3,43],[-1.9,40],[0,38.6],[i?.6:-.6,34]],3.6,{errand:'bold'})
+    const side=i%2?1:-1
+    ops.send(a,past?[[side,64],[side,69],[side*1.4,75]]:yard?[[side,74],[side*1.4,69]]:[[-4,46.5],[-3,43],[-1.9,40],[0,38.6],[side*.6,34]],3.6,{errand:'bold'})
     a.rally=point(p.x,p.d)
+    a.round=past?null:rounds[(yard?'yard':'search')+(i%2+1)]
   }
   ops.game.emit('signal',men[0])
   ops.talk([G('こっちだ！ 囚人が逃げるぞ！','Over here! Prisoners are getting out!')],true)
-  ops.notice('Two more guards coming on foot')
+  ops.notice(sent?'Three more guards coming':'Two more guards coming on foot')
 }
 
 const sweep={
@@ -401,7 +404,7 @@ const cells={
     if(Math.abs(p.x)>1.4 && p.d>37) facts.out=p.x>0?1:0
     const out=facts.out ?? (ops.passable('hatch') && !ops.passable('yard'))?way('hatch',5):way('yard',-4)
     const waiting=locked(ops)
-    if(!facts.keys) ops.aim(p.d<37.5?point(0,38.4):p.x>1.2?out:keyHook,p.x>1.2?'Bolted door':'Keys','Get the keys to Min-jae’s cell',
+    if(!facts.keys) ops.aim(p.d<37.5?point(0,38.4):keyHook,'Keys','Get the keys to Min-jae’s cell',
       p.d<37?'Lit guardroom on the left · Dark wash-house on the right':'The keys hang on the guardroom wall · The wash-house is unwatched')
     else if(!facts.tried) ops.aim(his,'Min-jae’s cell','Open Min-jae’s cell',ops.tension?'They have seen you':'')
     else if(facts.cue?.his<5) ops.aim(null,'','Open Min-jae’s cell','')
@@ -413,7 +416,8 @@ const cells={
     }
     if(facts.check===2 && p.d<36) ops.aim(null,'','Hide until he has gone','Hold C in an open cell')
     if(loud) ops.hint='●●'
-    return p.d>46
+    // Chased out of the door is not the same as leaving him behind.
+    return p.d>(facts.tried?46:60)
   }
 }
 const a_near=(ops,id,range)=>{const a=ops.who(id); return a?.hp>0 && a.calm && distance(a,ops.p)<range}
@@ -639,6 +643,13 @@ export const escape={
   },
   always(ops,dt){
     for(const a of ops.people) if(a.role==='enemy' && !a.hp && a.key==='guard') a.noted=true
+    // A man walking into a hunt joins it. Men who have lost him start looking
+    // again with a lantern, and that is the way out of an alarm without a shot.
+    const hunting=ops.enemies.filter(a=>!a.calm)
+    if(!hunting.length) return ops.follow(dt)
+    for(const a of ops.enemies) if(a.calm && !a.staged && hunting.some(b=>b.target && distance(a,b)<9 && ops.field.visible(a,b,1.5,1.5))) a.wakeAt??=ops.clock+.7
+    settle(ops,12)
+    if(!ops.tension) ops.facts.alarm=0
     ops.follow(dt)
   },
   lines:{
