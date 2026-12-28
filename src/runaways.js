@@ -86,6 +86,13 @@ export class Runaways {
       this.sent.set(i,sent)
       if(sent.n>=flow.n || clock<sent.next) continue
       const start=point(...flow.way[0]),yaw=bearing(start,point(...flow.way[1]))
+      // Two behind the same thing are beside each other, not in each other.
+      if(flow.way[0][2] && sent.n) for(const [x,d] of [[.75,0],[-.75,0],[0,.75],[0,-.75],[.7,.7],[-.7,-.7],[1.4,0],[-1.4,0]]){
+        const at=point(start.x+x,start.d+d)
+        if(!this.crowd.field.open(at.x,at.d,.28) || this.out.some(b=>distance(b,at)<.6)) continue
+        Object.assign(start,at)
+        break
+      }
       if(distance(game.p,start)<7 || inView(game,start) || inView(game,point(start.x+Math.sin(yaw),start.d+Math.cos(yaw)))) continue
       // Never the same face twice in a row.
       const a=people.find((a,k)=>a.state==='gone' && (k*5+i*3+sent.n*7)%11===0) ?? people.find(a=>a.state==='gone')
@@ -94,13 +101,6 @@ export class Runaways {
       sent.next=clock+flow.every
       out++
       const aside=.45*(sent.n%3-1)
-      // Two behind the same thing are beside each other, not in each other.
-      if(flow.way[0][2] && sent.n>1) for(const [x,d] of [[.75,0],[-.75,0],[0,.75],[0,-.75],[.7,.7],[-.7,-.7],[1.4,0],[-1.4,0]]){
-        const at=point(start.x+x,start.d+d)
-        if(!this.crowd.field.open(at.x,at.d,.28) || this.out.some(b=>distance(b,at)<.6)) continue
-        Object.assign(start,at)
-        break
-      }
       Object.assign(a,start,{state:'run',flow:i,way:flow.way,leg:1,aside,pace:flow.pace*(.94+.12*a.trait),lift:0,hop:null,until:0,flag:false,wave:0,duck:0,yaw,held:0})
       this.wait(a,flow.way[0],clock)
     }
