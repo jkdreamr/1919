@@ -15,7 +15,7 @@ import {between,bring,closest,gone,line,look,near,put,sees,send,speaking,stand} 
 //   scarf               Min-jae's mother saw him before the march
 //   kidsHome            the children took both rice balls and went home
 //   readWell            the declaration was read without the voice breaking
-//   (and flagRight, elderCame, shopSpared, pinnedOut, washersSafe, fatherKnot from marketStreets.js)
+//   (and flagRight, elderCame, shopSpared, pinnedOut, washersSafe, fatherKnot, saltKept from marketStreets.js)
 //   frontCleared        everybody in the first row went home before the third warning
 //   grannySafe          Grandmother was walked out of the road
 //   typeSaved           Ok-bun got away with her father's type

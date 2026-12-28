@@ -4,6 +4,7 @@ import {figures} from './figure.js'
 import {Acted,jointTexture} from './acted.js'
 import {actorLight} from './grounding.js'
 import {random,distance} from './field.js'
+import {Runaways} from './runaways.js'
 
 // The crowd behind the named marchers. They fill the verges of the March
 // First street, never own a collision block and always give way to Jun-seo.
@@ -67,6 +68,7 @@ export class Multitude {
     for(let d=rear;d<-1.2;d+=.86) for(let x=-2.6;x<=2.7;x+=.74) seat(x,d,order++)
     // Neighbours in the street never share a face or a coat.
     this.people.sort((a,b)=>a.seatD-b.seatD).forEach((a,i)=>{a.kind=i%wardrobes.length})
+    this.runaways=new Runaways(this,share)
   }
   exit(a,away=true){
     let best=alleys[0],cost=Infinity
@@ -91,6 +93,7 @@ export class Multitude {
         a.flag=false
       }
     }
+    this.runaways.litter()
   }
   // Nobody is in the street until somebody reads. Every line that carries
   // brings out one more lane. part goes from 0 to 1.
@@ -123,19 +126,23 @@ export class Multitude {
   }
   step(game,dt){
     const {p,clock=0}=game
-    if(this.clock===undefined || clock<this.clock) this.clock=clock
+    if(this.clock===undefined || clock<this.clock) this.clock=clock,this.runaways.forget()
     dt=Math.min(.1,Math.max(0,clock-this.clock))
     this.clock=clock
     if(game.turnout!==undefined && game.turnout!==this.turnout && !this.panicked) this.answer(game.turnout)
     if(game.panic!==undefined && !this.panicked) this.alarm(game.panic>=20)
     const cheering=game.cheerUntil>clock
+    if(this.panicked) this.runaways.step(game)
     const ordered=!this.panicked && game.tags?.guard4 && game.speaker===game.tags.guard4
     for(const a of this.people){
       if(a.state==='gone') continue
       const lastX=a.x,lastD=a.d
       a.heading=undefined
       let wave=0,duck=0,lean=0
-      if(this.panicked && clock>=a.react){
+      if(a.state==='run'){
+        duck=this.runaways.go(a,game,dt)
+        lean=duck>.5?0:1
+      }else if(this.panicked && clock>=a.react){
         if(a.state==='away'){a.state='gone';continue}
         if(a.state!=='flee' && a.state!=='cower'){
           a.state='cower'
@@ -184,7 +191,7 @@ export class Multitude {
         if(ordered) wave=a.flag?.22:0
       }
       const gap=distance(p,a)
-      if(gap<1.05 && a.state!=='flee'){
+      if(gap<1.05 && a.state!=='flee' && a.state!=='run'){
         const push=(1.05-gap)*3.4*dt/Math.max(.08,gap)
         const x=a.x+(a.x-p.x)*push,d=a.d+(a.d-p.d)*push
         if(this.field.open(x,d,.2)){a.x=x;a.d=d}
@@ -356,7 +363,7 @@ export function multitude(field,art,trunks){
         const {obj,gait}=rig
         obj.scale.setScalar(a.size)
         obj.userData.level(Number(a.range>3))
-        obj.position.set(a.x,0,z)
+        obj.position.set(a.x,a.lift||0,z)
         obj.rotation.y=yaw
         gait.speed=a.walk*1.35
         gait.run=a.lean===1?1:0
@@ -379,7 +386,7 @@ export function multitude(field,art,trunks){
         out[to]=c*scale.x; out[to+2]=-s*scale.x
         out[to+5]=a.size*scale.y
         out[to+8]=s*scale.z; out[to+10]=c*scale.z
-        out[to+12]=a.x; out[to+14]=z; out[to+15]=1
+        out[to+12]=a.x; out[to+13]=a.lift||0; out[to+14]=z; out[to+15]=1
         const dye=mesh.instanceColor.array
         dye[i*3]=dye[i*3+1]=dye[i*3+2]=a.shade
         mesh.geometry.attributes.row.array[i]=row

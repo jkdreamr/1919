@@ -1,5 +1,5 @@
 import {arrive,inView} from './arrivals.js'
-import {house,lastGate,longWall,stand,yardGate} from './backLanes.js'
+import {house,jars,lastGate,longWall,shopDoor,stand,yardGate} from './backLanes.js'
 import {bearing,clamp,distance,point} from './field.js'
 import {Guide,Hunt} from './hunt.js'
 import {Riders,eye} from './riders.js'
@@ -161,8 +161,8 @@ function thin(ops,n){
 }
 // Somebody comes round a corner: he is where nobody can see him, then he is on
 // his way. The path starts in there.
-function enter(ops,path,more){
-  thin(ops,2)
+function enter(ops,path,more,most=2){
+  thin(ops,most)
   const [name]=spare(ops,1)
   if(name) ops.hunt.add(name,point(...path[0]),'enter',{path:path.slice(1).map(([x,d])=>point(x,d)),...more})
   return name
@@ -186,6 +186,72 @@ function others(ops,list){
     Object.assign(a,from[i],{hidden:false,seated:false,down:0,dest:null,flee:null,away:false,shelter:null,guided:true,fear:1,wave:0})
     ops.send(a,path,pace,{leaving:true,guided:true})
   }
+}
+// Somebody from the march whom nobody has a name for.
+const stray=(ops,role)=>ops.game.crowd.find(a=>a.role===role && a.hp>0 && a.hidden && !a.down && !a.still)
+const placed=(ops,a,x,d,yaw,more)=>{
+  if(!a || inView(ops.game,point(x,d))) return null
+  return Object.assign(a,{x,d,yaw,hidden:false,guided:true,seated:false,down:0,path:null,dest:null,flee:null,shelter:null,leaving:false,away:false,wave:0,fear:1,still:null,pose:null},more)
+}
+// He gets his basket in and his door shut, and then he hasn't seen anything.
+function shopkeeper(ops){
+  const {lane}=ops.facts,{p,game}=ops
+  if(!lane.shop && p.x>17 && p.d>5){
+    ops.keeper=placed(ops,stray(ops,'man'),22.4,-5.4,right,{holding:'basket'})
+    lane.shop=1
+    ops.set('shopDoor','open')
+  }
+  const a=ops.keeper
+  if(!a || lane.shop>2) return
+  if(lane.shop===1 && p.d<4.5) lane.shop=2,ops.send(a,[[24,-6.4],[26.6,-6.5],[28.6,-7.2]],2.5,{guided:true})
+  const clear=at=>Math.abs(at.d-shopDoor.d)>1.2 || at.x<shopDoor.x-.9
+  if(lane.shop===2 && a.x>shopDoor.x+1 && clear(p) && ops.hunt.men.every(m=>clear(m.a))){
+    lane.shop=3
+    ops.set('shopDoor','barred')
+    game.emit('slam',shopDoor)
+    Object.assign(a,{holding:null,leaving:true})
+  }
+}
+// One soldier has somebody already. That is why he isn't looking.
+function caught(ops){
+  const [name]=spare(ops,1),man=name && placed(ops,stray(ops,'man'),20.1,65.9,-right,{pose:'yield',still:{x:20.1,d:65.9,yaw:-right}})
+  if(!man) return
+  ops.hunt.drop(name)
+  placed(ops,ops.who(name),21.2,65.5,-right,{side:0,hunting:false,still:{x:21.2,d:65.5,yaw:-1.4}})
+  ops.captive=[man,ops.who(name)]
+}
+// A child has sat down in the middle of the road, and somebody who has never
+// seen him before gets there first.
+function inTime(ops){
+  const {cross}=ops.facts,{game}=ops,[child,woman]=ops.rescued??[]
+  if(!child) return
+  if(cross.child===1 && ops.facts.time.road>.35) cross.child=2,ops.send(woman,[[1.6,78],[.9,74.8]],5.6,{guided:true})
+  if(cross.child===2 && distance(woman,child)<1){
+    cross.child=3
+    game.emit('grasp',child)
+    game.emit('panic',child)
+    child.duckUntil=0
+    for(const [i,a] of [woman,child].entries()) ops.send(a,[[4.6,74.2+.7*i],[9,74.3+.7*i],[21,73.9+.5*i],[22.2,68],[22.3,50]],i?4.7:4.6,{leaving:true,guided:true})
+  }
+}
+// From jar to jar, always with one between him and whoever is looking.
+const hides=jars.flatMap(([x,d])=>[[x-1,d],[x+1,d],[x,d-.95],[x,d+.95]].map(([x,d])=>point(x,d)))
+function sneak(ops,dt){
+  const {field,game,p,hunt,clock}=ops,f=ops.who('friend')
+  f.guided=true
+  f.path=f.dest=null
+  f.duckUntil=clock+.3
+  const danger=hunt.men.reduce((best,m)=>!best || distance(m.a,f)<distance(best,f)?m.a:best,null)
+  if(!(f.looked>clock)){
+    f.looked=clock+.4
+    const shown=at=>hunt.men.some(m=>distance(m.a,at)<3 || distance(m.a,at)<15 && field.visible(m.a,at,1.5,.85))
+    const cost=at=>Math.abs(distance(at,p)-2.6)+.55*distance(at,yardGate)+.3*distance(at,f)+(shown(at)?7:0)-(at===ops.hide?.9:0)
+    ops.hide=distance(p,yardGate)<4?point(41.5,18.9):hides.filter(at=>field.open(at.x,at.d,.36)).reduce((best,at)=>cost(at)<cost(best)?at:best)
+  }
+  const gap=distance(f,ops.hide)
+  if(gap>.22) return game.walk(f,ops.hide,clamp(gap*3,1.4,p.crouch>.5?2.5:4.4),dt)
+  f.walk=0
+  if(danger) f.yaw+=clamp(Math.atan2(Math.sin(bearing(f,danger)-f.yaw),Math.cos(bearing(f,danger)-f.yaw)),-dt*4,dt*4)
 }
 // A stall on its last leg. One pull and it is across the lane.
 function pullDown(ops){
@@ -248,7 +314,9 @@ export const chase={
       open(ops)
       facts.time.crush=Math.min(facts.time.crush??0,2)
       Object.assign(facts,{riders:0,hauled:0,out:0})
-      put(ops,'printer',1.5,20.4,2.4,{down:.9,hp:Math.max(printer.hp,20),wound:1,hidden:false,draggedBy:null})
+      // He lies where he fell. Only a reload has to say where that was.
+      const fell=ops.clock<1?point(1.5,20.4):printer
+      put(ops,'printer',fell.x,fell.d,2.4,{down:.9,hp:Math.max(printer.hp,20),wound:1,hidden:false,draggedBy:null})
       if(ops.clock<1) put(ops,'friend',.4,24,2.6)
       for(const {id,x,d} of inTheRoad) if(!facts.sheltered.includes(id)){
         const a=loose(ops,id)
@@ -390,10 +458,13 @@ export const chase={
         {from:[21.6,5],path:[[20.8,1],[23.8,-4],[22.6,-16],[21,-22],[22.6,-46]],pace:4.4},
         {from:[23,1.6],path:[[21,-.6],[23.6,-4],[22.4,-14],[22.2,-46]],pace:4.2}
       ])
+      if(ops.clock<1) lane.shop=0,ops.keeper=null
       if(!lane.fallen && p.d>-4 && free(ops,'weaver')) put(ops,'weaver',22.2,-7.6,2.6,{hidden:false,down:.55,seated:false,holding:null,pose:null,leaving:false})
     },
     update(ops,dt){
       const {facts,game,p,hunt}=ops,{lane}=facts,weaver=ops.who('weaver')
+      // The first bench is there to learn on.
+      hunt.wary=p.d>13.2 && p.x>12?4:false
       // One comes out of the next alley just as he gets there.
       if(!lane.first && p.x>18 && p.d<14.2){
         lane.first=1
@@ -429,12 +500,14 @@ export const chase={
         }
       }
       pullDown(ops)
+      shopkeeper(ops)
       if(p.x<18) ops.aim(point(21.4,18),'','Run','')
       else if(p.d>-25) ops.aim(distance(ops.who('friend'),p)>3?ops.who('friend'):point(22.4,Math.max(-29,p.d-9)),'Min-jae','Run',p.d>14 && !game.vault?'Space to go over a bench':'')
       else ops.aim(point(30.5,-30),'Ox market','Run')
       return p.x>28.4 && p.d<-20
     },
     leave(ops){
+      ops.hunt.wary=false
       for(const a of ops.people) if(a.still?.face==='printer' && a.role==='enemy') a.still=null,a.leaving=true
       if(!inView(ops.game,ops.who('printer'))) ops.who('printer').hidden=true
     },
@@ -467,7 +540,7 @@ export const chase={
         cavalry.send(1,[[66,-15.6],[50,-15.2],[44.5,-15.2],[41.6,-16.6]],8.2,{pen:market,end:hunting,top:8.6})
       }
       // Nobody on foot cares to be in there with a horse going round.
-      hunt.wary=cavalry.about.some(r=>r.mode==='hunt' || r.path?.length && near(ops,r,26)) && (p.d>-10 && ox.knock<3?2:4.2)
+      hunt.wary=cavalry.about.some(r=>r.mode==='hunt' || r.path?.length && near(ops,r,26)) && (p.d>-10?2:4.2)
       // Between the south end and the house there is one gap wide enough for a horse.
       for(const r of cavalry.about) r.roam=r.d<-25.5 && r.x<39.2?point(40,-26):r.d<-17.6?point(40.2,-16.6):null
       // The first one goes for somebody who isn't fast enough.
@@ -561,12 +634,12 @@ export const chase={
         ops.save()
       }
       if(yard.around){
-        // Low and close behind.
-        f.guided=true
-        ops.beside('friend',-.5,-1.25)
-        if(f.dest) f.speed=clamp(distance(f,f.dest)*2.2,1.4,6)
-        if(!hunt.chased){
-          if(p.crouch>.3) f.duckUntil=ops.clock+.3
+        if(hunt.chased){
+          f.guided=true
+          ops.beside('friend',-.5,-1.25)
+          if(f.dest) f.speed=clamp(distance(f,f.dest)*2.2,1.4,6)
+        }else{
+          if(hunt.held?.by!=='friend') sneak(ops,dt)
           ops.once('low',[K('… 앉아. 저 앞에 있어.','…Get down. They’re in front of us.')]) // voice: whisper
         }
       }
@@ -670,7 +743,7 @@ export const chase={
         north(ops)
         if(fresh) behind(ops,[[36,40],[40,40]])
       }else{
-        put(ops,'daughter',32.4,54.6,Math.PI)
+        put(ops,'daughter',32.2,47.4,Math.PI)
         loose(ops,'daughter')
         send(ops,'daughter',[[32,42.6],[39.5,40.6]],3.9)
       }
@@ -699,12 +772,18 @@ export const chase={
         ops.save()
         return false
       }
-      // Out of a gap just behind them, never into their arms.
-      const gap=p.d<48.6?52:61
-      if(!blue.side && p.d>gap-5.6){
-        blue.side=1
-        const name=enter(ops,[[21.4,gap],[27,gap],[30.2,gap+.2],[31.6,gap+.6]],{pace:5.2})
-        if(name) game.emit('whistle',ops.who(name))
+      // The way north is shut in front of them. Straight on, between two houses,
+      // there is another lane.
+      if(!blue.cut && p.x<37.4 && p.d<45){
+        blue.cut=1
+        thin(ops,1)
+        for(const [i,x] of [32.9,31.3].entries()){
+          const name=enter(ops,[[36+i,51.5],[33.4,51.2],[x,47.6]],{pace:5.6,then:'post',post:Object.assign(point(x,47.6),{yaw:Math.PI}),hold:1.5},3)
+          if(name && !i) game.emit('whistle',ops.who(name))
+        }
+        caught(ops)
+        north(ops)
+        ops.talk([K('이쪽! 뛰어!','This way! Run!')],true)
       }
       const gate=ops.thing('lastGate')
       if(p.d>lastGate.d+.9 && gate.state==='open' && daughter.d>lastGate.d+.9 && f.d>lastGate.d+.9 && hunt.men.every(m=>distance(m.a,lastGate)>1.2 && m.a.d<lastGate.d)){
@@ -714,8 +793,12 @@ export const chase={
         batter(ops,'lastGate',lastGate)
       }
       siege(ops,dt,9,[32,66])
-      ops.aim(p.d<lastGate.d?lastGate:point(32,70),p.d<lastGate.d?'Gate':'','Run')
+      const round=blue.cut && p.d<60 && (p.x>24.4?point(23.2,43.2):point(22.6,60.6))
+      ops.aim(round || (p.d<lastGate.d?lastGate:point(32,70)),round || p.d>lastGate.d?'':'Gate','Run')
       return p.d>68
+    },
+    leave(ops){
+      for(const a of ops.captive??[]) Object.assign(a,{leaving:true})
     },
     skip(ops){Object.assign(ops.facts,{okbun:2,blue:{held:1}})}
   },
@@ -725,8 +808,13 @@ export const chase={
     truce:true,
     enter(ops){ops.facts.cross={}},
     resume(ops){
-      const {facts}=ops,{cross,blue}=facts,fresh=open(ops)
-      Object.assign(cross,{wave:0,shut:0})
+      const {facts,game}=ops,{cross,blue}=facts,fresh=open(ops)
+      Object.assign(cross,{wave:0,shut:0,child:0})
+      const kid=['sundeok','makdong'].map(ops.who,ops).find(a=>a?.hp>0 && a.hidden)
+      const woman=!game.deeds.has('kidsHome') && kid && placed(ops,stray(ops,'woman'),3.1,85,Math.PI)
+      ops.rescued=woman && placed(ops,kid,.3,74.7,Math.PI,{holding:null,asking:false,still:{x:.3,d:74.7,yaw:.4,low:true}})?[kid,woman]:null
+      if(ops.rescued) cross.child=1
+      else if(woman) woman.hidden=true
       facts.time.road=0
       with_(ops,'friend',1.2,-1)
       with_(ops,'daughter',-1.2,-1)
@@ -759,6 +847,7 @@ export const chase={
             enter(ops,[[i%2?.65:-.65,150+i*1.5],[i%2?1:-1,90],[x,d]],{pace:3.4,then:'post',post:Object.assign(point(x,d),{yaw:i%2?right:-right}),sweep:1.1})
         }
       }
+      inTime(ops)
       const clear=p.x>5.5
       ops.aim(clear?point(5.2,72.6):point(-8,72.8),clear?'Road':'Washing place',clear?'Get across the road':'Get out of sight',wait && p.x<13?'Let the horses go past':'')
       return p.x<-6.6
@@ -774,7 +863,8 @@ export const chase={
 }
 
 const north=ops=>{
-  const way=[[33.4,41],[32.4,43.6],[31.8,49.6],[31.8,54.9],[31.8,57.8,'hop'],[32,61],[32,64.4],[32,71]]
+  const way=ops.facts.blue.cut?[[36,40.6],[33.4,41.4],[31,43],[25,43.2],[22.8,45],[22.4,52],[22.6,59.4],[24.8,61],[31,61],[32,63.6],[32,71]]:
+    [[33.4,41],[32.4,43.6],[31.8,49.6],[31.8,54.9],[31.8,57.8,'hop'],[32,61],[32,64.4],[32,71]]
   ops.guide=new Guide(ops,'daughter',way,{lead:4.4})
   ops.guide.place(ops.who('daughter'))
   ops.mate=new Guide(ops,'friend',way,{lead:1.7})
