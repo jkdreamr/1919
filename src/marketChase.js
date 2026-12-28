@@ -248,7 +248,9 @@ export const chase={
       open(ops)
       facts.time.crush=Math.min(facts.time.crush??0,2)
       Object.assign(facts,{riders:0,hauled:0,out:0})
-      put(ops,'printer',1.5,20.4,2.4,{down:.9,hp:Math.max(printer.hp,20),wound:1,hidden:false,draggedBy:null})
+      // He lies where he fell. Only a reload has to say where that was.
+      const fell=ops.clock<1?point(1.5,20.4):printer
+      put(ops,'printer',fell.x,fell.d,2.4,{down:.9,hp:Math.max(printer.hp,20),wound:1,hidden:false,draggedBy:null})
       if(ops.clock<1) put(ops,'friend',.4,24,2.6)
       for(const {id,x,d} of inTheRoad) if(!facts.sheltered.includes(id)){
         const a=loose(ops,id)

@@ -109,7 +109,6 @@ export function storyRoutines(game){
   }
   if(game.index===1){
     route(t.friend,.88,[[-.86,12,Math.PI,1.8],[-.36,12.66,0,1.3],[-1,11.65,Math.PI,1.5]])
-    route(t.printer,.75,[[-1.3,29,Math.PI,1.4],[-.58,29.62,left,1.2],[-1.72,29.36,0,2.1]])
     route(t.daughter,.83,[[2,38,left,2.2],[1.65,37.18,Math.PI,1.2],[2.2,38.79,0,1.9]])
   }
   if(game.index===2){
