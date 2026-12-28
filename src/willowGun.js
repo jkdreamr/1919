@@ -98,6 +98,8 @@ export function roadGun(ops,dt,column){
     // Whoever is still beside it has only his rifle now.
     Object.assign(gun,{strips:4,rounds:30,feeding:0,crew:[],men:[],out:true})
     for(const a of ops.every('gunners')) if(a.gun===gun) Object.assign(a,{gun:null,serving:null})
+    // They have lost it, and they go back to where the others are.
+    for(const unit of ['road','fields','mill','gunners','guard']) if(ops.breakOff(unit,point(0,58))) facts['ran'+unit]=1
     keep(facts,gun)
     if(facts.went) ops.talk([S('…저 애가 너 대신 갔다.','…He went instead of you.')],true) // voice: low
     ops.talk([gun.broken || gun.state!=='up'?S('멎었다! 또 온다. 길을 막아라!','It’s stopped! More of them. Hold the road!'):S('멎었다! 그 총 돌려라! 길로 또 온다!','It’s stopped! Turn that gun round! More of them on the road!')],!facts.went) // voice: shout
@@ -114,7 +116,9 @@ export function roadGun(ops,dt,column){
     gun.yaw=Math.min(Math.PI,gun.yaw+dt*2.3)
     gun.arc=gun.yaw<Math.PI?.12:ours
   }else if(gun && game.manning!==gun && gun.arc!==ours) Object.assign(gun,{yaw:Math.PI,arc:ours})
-  const t=ops.elapsed('counter',dt)
+  // The next ones don't show themselves before he has got this far for good.
+  const held=ops.owed && !facts.columns?.last && ops.elapsed('unsafe',dt)<9
+  const t=ops.elapsed('counter',held?0:dt)
   const ready=gun?.state==='up' && !gun.broken
   if(gun) keep(facts,gun)
   const sent=facts.columns??={}
