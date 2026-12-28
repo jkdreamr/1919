@@ -146,6 +146,7 @@ export const barks={
     where:['Soldier|どこに隠れた？|Where’d he hide?'],
     wounded:['Soldier|お母さん…|Mother…','Soldier|痛い… 痛い…|It hurts… it hurts…','Soldier|水… 水を…|Water… some water…'], // voice: weak
     contact:['Soldier|いたぞ！|There he is!','Soldier|前に敵！|Enemy in front!'],
+    spotted:['Soldier|いたぞ！|There he is!'], // somebody who runs and has no gun
     cover:['Soldier|撃つぞ、行け！|I’ll cover you, go!'],
     reload:['Soldier|弾を込める！|Loading!'],
     down:['Soldier|一人やられた！|One man down!'],
@@ -167,6 +168,7 @@ export const barks={
     where:['Conscript|どこだ… どこにいる？|Where… where are you?'],
     wounded:['Conscript|母さん… 母さん…|Mama… Mama…','Conscript|死にたくない…|I don’t want to die…','Conscript|帰りたい… 家に…|I want to go home…'], // voice: weak
     contact:['Conscript|あそこだ！|Over there!','Conscript|て、敵です！|E-enemy, sir!'],
+    spotted:['Conscript|あそこだ！|Over there!'],
     cover:['Conscript|援護します！|Covering!'],
     reload:['Conscript|弾、弾をくれ！|Rounds, give me rounds!'],
     down:['Conscript|撃たれた！ 誰か！|He’s been shot! Someone!'],
@@ -188,6 +190,7 @@ export const barks={
     where:['Sergeant|まだ近くにいる。探せ。|He’s still close. Find him.'],
     wounded:['Sergeant|まだだ… まだ…|Not yet… not yet…'], // voice: weak
     contact:['Sergeant|敵襲！ 撃て！|We’re under attack! Fire!'],
+    spotted:['Sergeant|二人、横へ回れ！|You two, round the side!'],
     cover:['Sergeant|撃ち続けろ！|Keep firing!'],
     reload:['Sergeant|装填！ 急げ！|Load! Hurry!'],
     down:['Sergeant|止まるな！ 進め！|Don’t stop! Advance!'],
