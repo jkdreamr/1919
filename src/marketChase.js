@@ -644,7 +644,7 @@ export const chase={
         }
       }
       ops.aim(inside?house.back:point(42.2,20.4),inside?'Back door':'Way out',inside?'Out through the back':'Get across the yard',
-        inside || hunt.chased || p.crouch>.4?'':'C to stay low behind the jars')
+        inside || hunt.chased || hunt.held || p.crouch>.4?'':'C to stay low behind the jars')
       return p.d>20.7 && p.x>40.6
     },
     leave(ops){
