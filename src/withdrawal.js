@@ -210,6 +210,8 @@ export class Mountains extends Chapter {
     }
     restoreGuns(this,rest.guns)
     this.relent(save)
+    // Whoever served it isn't coming this time.
+    for(const gun of this.guns??[]) if(gun.side<0 && !gun.crew.some(a=>a.gun)) gun.out=true
     this.lean=this.tags[lean]
     if(this.lean) this.p.support=1
     restoreThings(this.field,things)
@@ -281,6 +283,7 @@ export class Mountains extends Chapter {
   remove(a){
     const i=this.people.indexOf(a)
     if(i>=0) this.people.splice(i,1)
+    if(a?.gun) a.gun=null
     if(a?.tag) delete this.tags[a.tag]
   }
   company(x,d,gap=2){
