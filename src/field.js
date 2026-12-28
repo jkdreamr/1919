@@ -34,6 +34,13 @@ export class Field {
     }
     return block
   }
+  // What closes the top of a door. People walk under it.
+  lintel(x,d,w,l,h,floor,surface){
+    const block=this.block(x,d,w,l,h,false,surface)
+    block.floor=floor
+    ;(this.doorways??=[]).push(block)
+    return block
+  }
   // Nothing grows here: a yard that is swept, a floor laid by a chapter.
   sweep(x,d,w,l,yaw=0){
     const swept=this.swept??=[]
@@ -110,6 +117,8 @@ export class Field {
     // A sample step is shorter than the radius on either side of a thin fence.
     for(let step=1;step<=28+approach;step++){
       const x=p.x+.12*step*dx,d=p.d+.12*step*dd
+      // Nobody dives through a doorway, whatever stands in front of it.
+      if(this.doorways?.some(b=>x>b.left-.1 && x<b.right+.1 && d>b.start-.1 && d<b.end+.1)) return null
       if(this.open(x,d,.38)){
         if(crossed) return point(x,d)
         if(step>=8+approach) return null

@@ -22,14 +22,15 @@ function table(ops){
 const bites=[1.05,1.4,.9,1.55,1.15,.8,1.35]
 const paper=bites.length
 function sheet(ops,id){
-  const {facts,game}=ops,job=facts.job??={at:0},bite=ops.bite=bites[(facts.used??0)%paper]
+  // From the corners of the table he leans on the near end of the press.
+  const {facts,game}=ops,grip=ops.p.x<3.5?point(3.85,15.95):bed,job=facts.job??={at:0},bite=ops.bite=bites[(facts.used??0)%paper]
   if(!job.at){
     ops.aim(bed,'Hand press',facts.proof?'Print the notices':'Pull a proof',facts.proof?(facts.sheets??0)+' of 4 · '+(paper-(facts.used??1))+' sheets left':'Ink and paper, then the bar')
-    if(ops.offer('ink',bed,'Ink it and lay a sheet on',{time:.5,reach:2.1,front:.3})) job.at=1,game.emit('paper',bed)
+    if(ops.offer('ink',grip,'Ink it and lay a sheet on',{time:.5,reach:2.1,front:.3})) job.at=1,game.emit('paper',bed)
     return null
   }
   ops.aim(bed,'Hand press',facts.proof?'Print the notices':'Pull a proof','Three creaks and a bite. Let go when it bites')
-  const full=ops.offer('pull',bed,'Pull the bar, let go when it bites',{time:2.5,reach:2.1,front:.3})
+  const full=ops.offer('pull',grip,'Pull the bar, let go when it bites',{time:2.5,reach:2.1,front:.3})
   const held=ops.holding==='pull'?ops.held:0
   for(const i of [0,1,2]) if(held>bite*(.25+.26*i) && !(job.creak>i)) job.creak=i+1,game.emit('creak',bed)
   if(held>bite && !job.bit) job.bit=1,game.emit('reload',bed)

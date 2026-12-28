@@ -14,18 +14,23 @@ const carry={
   impact:[4,1.1,0],
   body:[4,1.1,0],
   boot:[2.2,1.25,0],
+  // Somebody who runs after him is all he listens for.
+  heel:[4.2,1,.04],
   // A pea whistle is meant to be found from across a field.
   whistle:[16,.62,.24],
   call:[7,.72,.08],
   // Pain carries further than orders do.
   cry:[10,.7,.07],
   near:[1.2,1.2,0],
-  bell:[24,.6,.25]
+  bell:[24,.6,.25],
+  // The ground carries a horse a long way before anybody sees it.
+  hoof:[7,.85,.05]
 }
 const kindOf={
   enemy:'gun',ally:'gun',gun:'gun',blast:'blast',gunFeed:'thing',gunReady:'thing',gunHot:'thing',knocked:'thing',butt:'body',stab:'body',throw:'body',swing:'body',
   fall:'body',hit:'gun',resolve:'gun',lift:'body',lower:'body',settled:'body',grasp:'body',
   whistle:'whistle',signal:'whistle',runnerWhistle:'whistle',bell:'bell',
+  gallop:'hoof',hoof:'hoof',snort:'hoof',
   bowl:'body',cloth:'body',straw:'impact',ignite:'body',pottery:'thing',
   sobs:'call',cry:'call',panic:'call',crowd:'call',knock:'thing',door:'thing',ceramic:'thing'
 }
@@ -81,10 +86,10 @@ const changes={
 }
 function objectSound(thing,{from,to,part}){
   if(part!==undefined) return changes[thing.kind]?.part??'slat'
-  if(thing.kind==='gate' && from==='barred' && to!=='broken') return 'bar'
+  const {surface}=thing.blocks?.[0]??thing
+  if(thing.kind==='gate' && from==='barred' && to!=='broken') return surface==='metal'?'lock':'bar'
   const known=changes[thing.kind]?.[to]
   if(known) return known
-  const {surface}=thing.blocks?.[0]??thing
   if(to==='broken') return surface==='glass'?'lamp':surface==='pottery'?'jar':surface==='stone'?'rubble':'splinter'
   return surface==='metal'?'knock':'creak'
 }
@@ -213,7 +218,7 @@ export class Hearing {
     const at=change.part===undefined?thing:{...thing,...partCentre(thing,change.part)}
     const flight=thing.strike && this.game.clock-thing.struckAt<.02?distance(thing.struckBy??this.game.p,thing)/720:0
     this.play(name,{x:at.x,d:at.d,y:.8},{kind:'thing',flight})
-    if(name==='bar') this.play('creak',{x:at.x,d:at.d,y:.8},{kind:'thing',flight:.5})
+    if(name==='bar' || name==='lock') this.play('creak',{x:at.x,d:at.d,y:.8},{kind:'thing',flight:.5})
   }
 
   // Somebody is hit. Most of them only lose their breath. Four in ten of those
@@ -367,7 +372,8 @@ export class Hearing {
     }
     const near=[]
     for(const a of game.people){
-      if(!a.hp || a.hidden || !a.side && !a.loud || a.down || a.carriedBy || a.draggedBy) continue
+      const boots=a.side<0 || a.loud || a.hunting
+      if(!a.hp || a.hidden || !a.side && !boots || a.riding || a.down || a.carriedBy || a.draggedBy) continue
       const track=this.tracks.get(a)
       if(!track){this.tracks.set(a,{x:a.x,d:a.d,gone:Math.random()*.7,speed:0});continue}
       const step=Math.hypot(a.x-track.x,a.d-track.d)
@@ -376,7 +382,6 @@ export class Hearing {
       track.speed+=(step/dt-track.speed)*(1-Math.exp(-dt*8))
       track.gone+=step
       const range=distance(p,a)
-      const boots=a.side<0 || a.loud
       if(range<(boots?26:9) && track.gone>.72+.13*Math.min(track.speed,4)) near.push([range+(boots?0:8),a,track])
     }
     near.sort((u,v)=>u[0]-v[0])
@@ -385,7 +390,7 @@ export class Hearing {
       // Six pairs of boots are all anyone can tell apart.
       if(near.length>6 && near.findIndex(n=>n[1]===a)>5) continue
       const pace=clamp(track.speed/3.6,.25,1.15)
-      this.play(underfoot(game,a),a,{kind:'boot',scale:(a.side<0||a.loud?1.25:.42)*(.35+.65*pace)*(1-.5*(a.duck||0))})
+      this.play(underfoot(game,a),a,{kind:a.hunting?'heel':'boot',scale:(a.side<0||a.loud||a.hunting?1.25:.42)*(.35+.65*pace)*(1-.5*(a.duck||0))})
     }
   }
 

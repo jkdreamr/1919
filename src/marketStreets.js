@@ -1,7 +1,7 @@
 import {bearing,clamp,distance,point} from './field.js'
 import {along} from './march.js'
 import {arrive} from './arrivals.js'
-import {bring,line,look,near,put,send,speaking,stand} from './scenes.js'
+import {between,bring,line,look,near,put,send,speaking,stand} from './scenes.js'
 
 // The streets of market day: the flag, the houses that open their doors, the
 // people under the carts, the washing and the rope.
@@ -10,6 +10,7 @@ import {bring,line,look,near,put,send,speaking,stand} from './scenes.js'
 //   shopSpared          nobody threw a stone at the bean sprout shop
 //   pinnedOut           whoever was under the cart got away
 //   washersSafe         the washing never missed a beat
+//   saltKept            Min-jae never saw his mother beside the road
 //   fatherKnot          he held Father's knot shut and nobody saw it was loose
 const J=line('Jun-seo'),K=line('Min-jae'),O=line('Ok-bun'),P=line('Printer'),T=line('Tae-sik'),D=line('Dae-hyun')
 const C=line('Crowd'),F=line('Officer'),W=line('Old man'),S=line('Soldier')
@@ -42,9 +43,8 @@ export const line0=[[-9.5,72.7],[.1,72.7],[.1,99]]
 const father=point(1.75,83.6)
 
 // If the player has sent everybody else home, it is the man whose cart it is.
-const victim=ops=>ops.facts.victim??=['rice','cloth','potter','weaver','oldman'].find(id=>ops.who(id) && !(ops.facts.home??[]).includes(id))??'carter'
+export const victim=ops=>ops.facts.victim??=['rice','cloth','potter','weaver','oldman'].find(id=>ops.who(id) && !(ops.facts.home??[]).includes(id))??'carter'
 const slow=(ops,share)=>{ops.game.burden=share}
-const called={rice:'Rice seller',cloth:'Cloth seller',potter:'Potter',weaver:'Weaver',oldman:'Old man',carter:'Carter'}
 // Whoever is in Tae-sik's notebook and wasn't sent home.
 export const listed=ops=>ops.game.deeds.has('inkSpilled')?[]:(ops.facts.written??[]).filter(id=>!(ops.facts.home??[]).includes(id))
 
@@ -212,76 +212,11 @@ export const streets={
     skip(ops){Object.assign(ops.facts,{elder:1,boy:1,young:1,calls:3});ops.game.deeds.add('elderCame')}
   },
 
-  // Three hands and one wheel. Min-jae counts, and three means three.
-  cart:{
-    truce:true,
-    enter(ops){Object.assign(ops.facts,{lift:0,early:0})},
-    resume(ops){
-      const {facts}=ops,id=victim(ops)
-      delete facts.time.count
-      if(facts.lift>1) return
-      stand(ops,id,trapped.x,trapped.d,-.6)
-      stand(ops,'friend',cart.x-1.35,cart.d+.5,right)
-    },
-    update(ops,dt){
-      const {facts,game,p}=ops,id=victim(ops),man=ops.who(id),{friend}=game.tags
-      if(facts.lift>1) return !speaking(ops,'Jun-seo','Min-jae',called[id])
-      man.seated=distance(man,trapped)<.8 && !man.path?.length
-      look(ops,'friend',cart,dt)
-      // His shoulder is under the shaft.
-      friend.duckUntil=ops.clock+.3
-      if(near(ops,man,7)) ops.once('pinned',[
-        K('준서야! 바퀴에 깔렸어!','Jun-seo! The wheel’s on his leg!'),
-        K('내가 셋 세면 들게. 넌 셋에 당겨.','I’ll lift on three. You pull on three.')
-      ])
-      const time=facts.time.count
-      ops.aim(man,'','Pull him out from under the cart',time===undefined?'Pull when Min-jae says three':'')
-      if(time===undefined){
-        if(ops.said('pinned') && !speaking(ops,'Min-jae') && ops.offer('take',man,'Take him under the arms',{reach:2.2,height:.6})){
-          facts.time.count=0
-          facts.counted=0
-        }
-        return p.d>36.6
-      }
-      const now=ops.elapsed('count',dt),beat=facts.early>1?.95:.8
-      if(facts.counted<3 && now>beat*facts.counted+.35){
-        // A count can't wait for the last word to be over.
-        game.queue.length=0
-        ops.talk([[K('하나.','One.'),K('둘.','Two.'),K('셋!','Three!')][facts.counted]],true)
-        facts.counted++
-      }
-      const three=.35+beat*2
-      if(ops.offer('pull',man,'Pull',{reach:3,front:-1,height:.6})){
-        delete facts.time.count
-        if(now<three-.12){
-          facts.early++
-          ops.talk([facts.early>1?K('셋! 셋이라고! 둘 다음!','Three! I said three! The one after two!'):K('셋에! 셋에 당기라고!','On three! I said on three!')],true)
-          return false
-        }
-        game.emit('wood',cart)
-        facts.lift=2
-        game.deeds.add('pinnedOut')
-        man.seated=false
-        send(ops,id,[[1.4,30],[-3.6,33.6],[-6,34.8],[-14,34.8]],1.6)
-        ops.talk([id==='rice'?line('Rice seller')('… 걸리면 어떻게 되는지, 이제 알겠다.','…Well. Now I know what they do if they catch you.'):
-          line(called[id])('… 걸을 수 있어. 어서 가.','…I can walk. Go.')],true)
-        ops.save()
-      }else if(now>three+1.1){
-        delete facts.time.count
-        ops.talk([K('지났어! 다시!','You missed it! Again!')],true)
-      }
-      return false
-    },
-    leave(ops){send(ops,'friend',[[-.52,51]],4)},
-    skip(ops){ops.facts.lift=2}
-  },
-
   // Printers are easy to find. It never comes off their hands.
   wash:{
     truce:true,
     enter(ops){
       Object.assign(ops.facts,{wash:0,hits:0,miss:0})
-      ops.talk([O('뒷길. 빨래터 지나서.','Round the back. Past the washing place.')])
     },
     resume(ops){
       const {facts}=ops
@@ -317,10 +252,11 @@ export const streets={
         facts.time.wash=facts.time.beat=0
         ops.seat={x:wash.seat.x,d:wash.seat.d,eye:.86,eyes:point(wash.x,wash.d)}
         game.held='paddle'
-        const from=arrive(game,[point(-26,73.6),point(-27.4,72.9)],{min:15})
+        // The ones who lost him on the road.
+        const from=arrive(game,[point(2.4,76),point(3.4,77)],{min:12})
         for(const [i,a] of [search0,search1].entries()){
-          put(ops,a.key,from[i].x,from[i].d,right,{hidden:false})
-          send(ops,a.key,[[wash.x-2.6-1.1*i,wash.d+2.1]],1.45)
+          put(ops,a.key,from[i].x,from[i].d,-right,{hidden:false})
+          send(ops,a.key,[[-3.4,73.6+.6*i],[wash.x+.9+1.1*i,wash.d+2.1]],1.6)
         }
         ops.talk([
           Z('나 한 번, 너 한 번. 박자 놓치면 저것들이 돌아본다.','I hit, you hit. Miss a beat and they’ll look round.')
@@ -406,11 +342,11 @@ export const streets={
     place:'The road to the prison',
     truce:true,
     from:[-9.5,72.7,right,0],
-    enter(ops){Object.assign(ops.facts,{walked:0,knot:0,checks:0,slip:0})},
+    enter(ops){Object.assign(ops.facts,{walked:0,knot:0,checks:0,slip:0,salt:0})},
     resume(ops){
       const {facts,game}=ops,{deeds}=game
       const order=['printer','master','friend']
-      const last=[...(deeds.has('listed')?listed(ops).slice(0,2):[]),...(!deeds.has('pinnedOut')?[victim(ops)]:[]),...(!(facts.cleared??[]).includes('reader')?['reader']:[])]
+      const last=[...(deeds.has('listed')?listed(ops).slice(0,2):[]),...(!deeds.has('pinnedOut')?[victim(ops)]:[]),...(!(facts.cleared??[]).includes('reader')?['reader']:[]),...(facts.taken??[])]
       facts.line=[...order,'me',...new Set(last)].slice(0,7)
       for(const name of [...facts.line,'guard4','guard3','guard2','taesik']) if(name!=='me')
         put(ops,name,0,0,0,{hidden:false,hp:Math.max(20,ops.who(name).hp),side:0,seated:false,guided:true,activity:name.startsWith('guard')?ops.who(name).activity:'escort',pursuing:false,chase:false})
@@ -418,6 +354,7 @@ export const streets={
       settle(ops,0)
       const places=[['shop',-2.7,77],['weaver',2.6,78.4],['cloth',-2.8,81],['granny',2.7,87.6],['potter',-2.7,86.2],['student',-2.8,90.4],['washer2',2.8,91.6]]
       for(const [id,x,d] of places) if(ops.who(id) && !facts.line.includes(id) && (id!=='granny' || deeds.has('grannySafe'))) put(ops,id,x,d,x<0?right:-right,{hidden:false,seated:false,pose:null,hp:100})
+      put(ops,'minmother',2.7,83.2,-right,{hidden:false,seated:false,pose:null,hp:100,still:{x:2.7,d:83.2,face:'friend'}})
       put(ops,'father',father.x+(facts.knot?0:.7),father.d,-right,{hidden:false})
       for(const name of ['daughter','inlaw','young','boy','elder','search0','search1']) if(ops.who(name)) ops.who(name).hidden=true
     },
@@ -442,11 +379,7 @@ export const streets={
           J('옥분이는 갔어요. 활자는 못 챙겼고요.','She got away. The type didn’t.'),
         P('… 그럼 됐어.','…Then that’s all right.')
       ])
-      if(p.d>78) ops.chat('salt',[
-        K('우리 어머니 있어?','Is my mother there?'),
-        J('… 안 보여.','…I can’t see her.'),
-        K('다행이다. 소금 산다고 했는데.','Good. I told her I was buying salt.')
-      ])
+      salt(ops,dt)
       if(!facts.knot && facts.pace>21.5){
         facts.knot=1
         send(ops,'father',[[p.x+.75,p.d+.25]],1.6)
@@ -522,6 +455,22 @@ export const streets={
       return !game.queue.length
     }
   }
+}
+// This morning he stood between the two of them for a joke.
+function salt(ops,dt){
+  const {facts,game,p}=ops,{friend,minmother:her}=game.tags
+  if(facts.salt>1 || !her || p.d<74.6) return
+  if(!facts.salt) facts.salt=1,facts.seen=0,ops.talk([K('우리 어머니 있어?','Is my mother there?')])
+  const gap=distance(her,friend),shielded=between(p,her,friend)<.75
+  if(gap<8) ops.aim(her,'','Keep between Min-jae and his mother',shielded?'':'He can see her')
+  if(gap<5.5 && !shielded) facts.seen+=dt
+  if(facts.seen<1.8 && friend.d<her.d+2.4) return
+  facts.salt=2
+  if(facts.seen<1.8) game.deeds.add('saltKept')
+  ops.talk(facts.seen<1.8?[
+    J('… 안 보여.','…I can’t see her.'),
+    K('다행이다. 소금 산다고 했는데.','Good. I told her I was buying salt.')
+  ]:[K('… 다 보셨네.','…She saw me.')],true)
 }
 const progressOf=p=>p.d>73.6?9.6+Math.max(0,p.d-72.7):clamp(p.x+9.5,0,9.6)
 // Where everybody on the rope is, given how far it has gone.

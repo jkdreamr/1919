@@ -3,6 +3,7 @@ import '@fontsource/noto-serif-kr/400.css'
 import './style.css'
 import {View} from './view.js'
 import {speechPose} from './acting.js'
+import {Advice} from './advice.js'
 import {Vector3} from 'three'
 import {Mission} from './mission.js'
 import {Mountains} from './withdrawal.js'
@@ -326,23 +327,30 @@ menu.addEventListener('click',e=>{
 function photo(e){
   return e.image?'<img src="'+e.image+'" alt="'+e.caption+'"><small>'+e.caption+'</small>':''
 }
+// Blood flung in from the edge the way it really lands: one ragged blot, then
+// ever finer specks in the same direction. The middle of the picture stays clear.
 function injury(){
   const canvas=$('drops')
-  const ctx=canvas.getContext('2d')
-  ctx.clearRect(0,0,canvas.width,canvas.height)
-  for(let i=0;i<9;i++){
-    const x=i%2?canvas.width*Math.random():Math.random()*90
-    const y=i%2?Math.random()*55:canvas.height*Math.random()
-    const u=Math.random()<.5?x:canvas.width-x
-    const v=Math.random()<.5?y:canvas.height-y
-    for(let j=0;j<52;j++){
-      const radius=1+Math.random()**5*27
-      const angle=Math.random()*Math.PI*2
-      const offset=Math.random()**2*158
-      ctx.beginPath()
-      ctx.fillStyle=j%2?'#790904bd':'#570202b3'
-      ctx.ellipse(u+Math.cos(angle)*offset,v+Math.sin(angle)*offset,radius,radius*.7,angle,0,Math.PI*2)
-      ctx.fill()
+  const ctx=canvas.getContext('2d'),{width,height}=canvas
+  const dot=(x,y,r,stretch,angle)=>{
+    ctx.beginPath()
+    ctx.ellipse(x,y,r*stretch,r,angle,0,Math.PI*2)
+    ctx.fill()
+  }
+  ctx.clearRect(0,0,width,height)
+  for(let i=0;i<5;i++){
+    const side=Math.random()<.5?-1:1,top=Math.random()<.4
+    const x=top?width*(.5+side*(.2+Math.random()*.3)):width*(.5+side*.5)
+    const y=top?0:height*(.15+Math.random()*.8)
+    const aim=Math.atan2(height*.5-y,width*.5-x)+(Math.random()-.5)*1.1
+    const size=height*(.009+Math.random()*.012)
+    ctx.fillStyle='#360303'
+    for(let j=0;j<16;j++) dot(x+(Math.random()-.5)*size*4,y+(Math.random()-.5)*size*4,size*(.35+Math.random()*.8),1+Math.random()*.5,Math.random()*3)
+    for(let j=0;j<70;j++){
+      const far=Math.random()**1.7,angle=aim+(Math.random()-.5)*(.9-.5*far)
+      const reach=size*2+far*height*.24
+      ctx.fillStyle=j%3?'#4a0504':'#2e0303'
+      dot(x+Math.cos(angle)*reach,y+Math.sin(angle)*reach,Math.max(.6,size*.34*Math.random()**2*(1.15-far)),1+far*2.2,angle)
     }
   }
 }
@@ -749,6 +757,7 @@ function memorial(i){
 }
 // A name keeps its two halves on one line: Dol-i, never Dol- and i.
 const whole=text=>(text||'').replace(/(\p{L}-)(?=\p{Ll})/gu,'$1\u2060')
+const advice=new Advice()
 function hudText(id,value){
   const node=$(id)
   value=pad.words(whole(value))
@@ -862,7 +871,7 @@ function showBearers(){
 }
 const storyLabels=[
   [],
-  {chant:'Min-jae',crackdown:'Front of the march',aid:'Printer'},
+  {chant:'Min-jae',crackdown:'Front of the march'},
   {arm:'Pistol',door:'Packet'},
   [],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
@@ -881,7 +890,6 @@ function storyHint(step){
       if(near) return 'Press E to call for independence'
       if(!company.grip) return 'Walk to the front of the march and press E'
     }
-    if(step.event==='aid') return 'Face the printer on the ground · Hold E beside him'
   }
   if(step.approach) return 'Walk to the marker'
   if(!near) return 'Move close to the marker and press E'
@@ -1068,8 +1076,11 @@ function hud(dt){
     if(!(game.resultUntil>game.clock)) hint=game.ops.hint
   }
   hudText('task',task)
-  hudText('race',hint)
+  // It fades with its words still in it.
+  const said=(game.ops?.live || game.mountain) && countdown===null?advice.show(hint,game.clock):hint
+  if(said) hudText('race',said)
   $('race').hidden=!hint
+  $('race').classList.toggle('read',!said)
   $('race').classList.toggle('timed',countdown!==null)
   if(countdown!==null) $('race').style.setProperty('--left',countdown)
   $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||!!game.front
@@ -1238,7 +1249,7 @@ function hud(dt){
   $('life').hidden=!armed&&(game.locked||!warning&&p.hp>=100)
   $('life').firstChild.style.width=p.hp+'%'
   $('drops').hidden=options.reduced
-  $('injury').style.opacity=(100-p.hp)/130+Math.max(0,.85-game.sinceHit)
+  $('injury').style.opacity=Math.min(1,(100-p.hp)/95+Math.max(0,.85-game.sinceHit))
   $('fallback').hidden=pad.active || !!document.pointerLockElement
   $('dialogue').classList.toggle('meal',!!game.complete && step.event==='rest')
   hudText('advance','F · Next line \u00a0 Hold F · Skip exchange')
@@ -1310,7 +1321,7 @@ function tick(dt){
     sound.stopLine()
     sound.combat(false)
     if(game.front===breakthrough) finishBreakthrough()
-    else screen('dead','<h2>You fell</h2>'+nav([btn('Restart Checkpoint','continue'),btn('Main Menu','home')]))
+    else screen('dead','<h2>'+(game.fate??'You fell')+'</h2>'+nav([btn('Restart Checkpoint','continue'),btn('Main Menu','home')]))
   }else if(game.done){
     // The last picture goes dark before anything else takes its place.
     if((!game.front || game.campaign) && !darker(dt)) return

@@ -1,3 +1,4 @@
+import {backLanes,behind} from './backLanes.js'
 import {Field,random,point} from './field.js'
 import {graniteSolid} from './coverGranite.js'
 import {cellFront} from './cellBlock.js'
@@ -728,7 +729,7 @@ export function build(index, art, barricades=false) {
         // Bars stop rounds. Each hinged panel is an object that can be opened.
         field.block(s*4.02,d-2.5,3.1,.35)
         for(const end of [-1,1]) field.block(s*2.59,d+end*1.53,.08,1.94,5,false,'metal')
-        field.block(s*2.59,d,.08,1.12,5,false,'metal').floor=2.05
+        field.lintel(s*2.59,d,.08,1.12,5,2.05,'metal')
         const id=(s<0?'W':'E')+i
         place(field,{id:'cell'+id,kind:'gate',x:s*2.59,d,w:.08,l:1.12,hp:Infinity,
           surface:'metal',state:openCells.has(id)?'open':'barred',look:'cell'})
@@ -738,7 +739,7 @@ export function build(index, art, barricades=false) {
           art?.glow(s*5.03,2.4,d,2.43,0x7fbbe6,.28)
           continue
         }
-        field.block(s*4.2,d,1.34,2.8,.62,true,'cloth')
+        field.block(s*4.2,d,1.34,2.8,.62,false,'cloth')
         for(let slat=-4;slat<=4;slat++) timber(s*4,.327,d+slat*.325,1.6,.121,.317,slat%2?wood:beam)
         for(const sign of [-1,1]) timber(s*4+sign*.628,.151,d,.161,.303,2.839,beam)
         art?.shape('quilt',s*4,.449,d,1.336,.147,2.599,i%2?0x837b66:0x646766,.023*Math.sin(i))
@@ -766,7 +767,7 @@ export function build(index, art, barricades=false) {
     crate(-1.62,21)
     crate(1.57,27,2)
     // The washtub outside Min-jae's cell.
-    field.block(-1.95,16.35,.66,.66,.44,true,'wood')
+    field.block(-1.95,16.35,.66,.66,.44,false,'wood')
     pole(-1.95,.2,16.35,.66,.4,.66,0x6b4b31)
     for(const y of [.09,.33]) pole(-1.95,y,16.35,.685,.035,.685,0x33261c)
     pole(-1.95,.404,16.35,.58,.008,.58,0x3f4a4c)
@@ -777,7 +778,7 @@ export function build(index, art, barricades=false) {
   }
   const village=index===4 && barricades==='hollow'
   // Spring Hollow lies where the map would have put another farm.
-  countryside(field,art,index,village?(i,j)=>!i && j===-2:undefined)
+  countryside(field,art,index,village?(i,j)=>!i && j===-2:undefined,street?behind:undefined)
   if(village) springHollow(field,art)
   // The road continues past both ends of the story lane to the adjoining districts.
   if(!forest){
@@ -997,6 +998,7 @@ export function build(index, art, barricades=false) {
     // The thatch, if the soldiers get to it.
     if(art) for(const [x,d,y,size] of [[-92.8,-17.4,3.1,1.5],[-94.6,-20.4,4.1,1.9],[-92.4,-23,3,1.1]]) art.fires.push({x,d,y,size,stage:'farm',lit:false})
   }
+  if(street) backLanes(field,art)
   if(street && art) declarations(art,sheets)
   // Drawn only once the view passes it the mission each frame.
   if(street && art?.scene) field.procession=multitude(field,art,trunks)

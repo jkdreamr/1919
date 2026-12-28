@@ -2610,6 +2610,13 @@ const soleRotation=new THREE.Euler()
 const seatedHip=.241
 function stridePose(limb,hipHeight,seated,fall,staticSpread,outward=0){
   const {leg,shin,foot,side}=limb
+  if(limb.astride){
+    // Knees round the saddle, heels down in the stirrups.
+    leg.rotation.set(-.98,side*.34,side*.3,'ZXY')
+    shin.rotation.x=1.14
+    foot.rotation.set(-.3,side*.1,-side*.28)
+    return
+  }
   if(seated){
     // Roll from sole to toe to instep as the hips come to rest on the heels.
     // The same two-link solve places the knees on the floor on the way down.
@@ -3697,6 +3704,8 @@ function combatFall({root,body,torso,head,limbs,prop,rounds,style,impact,gait,fi
   const {height,phase}=style
   const yaw=root.rotation.y
   const floor=stanceFloor(root,gait)/height
+  // Hit on his way down he is already tilted, and the fall takes that out.
+  const tilt=body.rotation.x
   const start=body.position.clone().divide(body.scale)
   const chest=torso.rotation.clone(),chin=head.rotation.clone()
   const cheek=head.position.clone(),neck=neckShift.clone(),face=expression.clone()
@@ -3771,6 +3780,7 @@ function combatFall({root,body,torso,head,limbs,prop,rounds,style,impact,gait,fi
     const pivot=pivotTurn*smooth(down,0,.53)
     body.rotation.y=yaw+pivot-root.rotation.y
     settled=down===1
+    body.rotation.x=tilt*(1-smooth(down,0,.7))
     const strike=smooth(down,0,.126)*(1-smooth(down,.126,.46))
     const drop=Math.min(1,down/seat)
     const rebound=sin(PI*smooth(down,seat,seat+.16))
@@ -5197,7 +5207,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   const motion=root.userData.motion=bodyMotion(phase)
   let mount=0
   let helping=0,supported=0,limp=0
-  let falling, wounded=false
+  let falling, wounded=false, lay=0
   const slump = role === 'prisoner' ? .185 : role === 'mentor' ? .078 : .018
   let turn=0,tilt=0,jaw=0,gazeX=0,gazeY=0,previousTime=0,work=0,handTalk=0,meal=0,sit=0
   let neckYaw=0,neckPitch=0
@@ -5253,6 +5263,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       direct(stage,act.name,time,{...act,phase,size:height,hip:blend(.84,seatedHip,sit),pace:pace??0,at:place(act.at),also:place(act.also)})
       duck*=1-busy
     }
+    for(const limb of limbs) limb.astride=busy>.5 && !!stage.astride
     root.userData.props=busy?stage.props:null
     wrap.z=bandage
     let pain=THREE.MathUtils.clamp(wound,0,1)
@@ -5263,10 +5274,12 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       wounded=false
       body.rotation.y=0
     }
+    if(alive) lay=down
     if(impact){
       // Scripted casualties and the reverse animation when helping a
       // fighter up have no impact direction and use the original pose.
-      if(armed && !alive){
+      // Whoever was on the ground already dies where he lies.
+      if(armed && !alive && lay<.45){
         footing.travel=null
         falling??=combatFall({root,body,torso,head,limbs,prop,rounds,style,impact,gait,field,
           hemSwing,neckShift,expression})

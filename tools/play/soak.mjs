@@ -15,7 +15,7 @@ const raids=[
 const deeds=['letterHeld','legBound','armBound','heldFire','haeSuHome','chilBokHome','porterFreed','boatmanFreed','studentFreed','namesKept',
   'printerFreed','dolSafe','grandmotherSafe','warned','chalkShared','typeSaved','lesson','salt','socks']
 export const evening=(part,n)=>playPart(part,{carry:{raid:raids[n%4],known:deeds.filter((_,i)=>(n*7+i*3)%5<3),destination:n%2?'father':'minjae'},
-  seed:n*31+5,hurry:n%3===0,difficulty:n%3 && n%2?'veteran':'normal'})
+  seed:n*31+5,hurry:n%3===0,difficulty:n%3 && n%2?'veteran':'resistance'})
 
 if(import.meta.url===pathToFileURL(process.argv[1]).href){
   const [from=1,to=from,...parts]=process.argv.slice(2)
