@@ -143,7 +143,7 @@ function lose(ops,what){
     Object.assign(facts,{bundles:3,pebbles:4,trips:(facts.trips??0)+1})
     for(const b of ops.every('curfew')) unaware(b,{x:b.round.at(-1).x,d:b.round.at(-1).d,leg:0,staged:false,hunt:null})
     // Later at night there are fewer of them about.
-    if(facts.trips>1) for(const b of ops.every('curfew').slice(0,Math.min(2,facts.trips-1))) Object.assign(b,{hidden:true,hp:0,down:1,calm:false})
+    if(facts.trips>1) for(const b of ops.every('curfew').slice(0,facts.trips-1)) Object.assign(b,{hidden:true,hp:0,down:1,calm:false})
     if(!safe) put(ops,'friend',-20.6,74.2,Math.PI)
     ops.save()
   })
@@ -750,7 +750,7 @@ const beats={
         put(ops,'taesik',b.x,b.d,-right,{hidden:false})
         send(ops,'guard',guard.x<-13?[[-19.8,73.2],[-18.2,77.3]]:[[-3,73.4],[-13,73.6],[-18.2,77.3]],facts.early?1.15:2.4)
         send(ops,'taesik',[[-4,72.5],[-14,72.6],[-18,75.8]],facts.early?3.6:2.4)
-        ops.talk([O('누가 와. 불. 종이. 판. 빨리!','Somebody’s coming. Lamp. Paper. Press. Quick!')],true)
+        if(facts.hid.length<3) ops.talk([O('누가 와. 불. 종이. 판. 빨리!','Somebody’s coming. Lamp. Paper. Press. Quick!')],true)
       }
       const walking=facts.walking,distant=walking?distance(guard,shop):40
       if(!facts.gone){
