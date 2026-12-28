@@ -640,6 +640,7 @@ export const escape={
     // They already stand in their cells. Give each one a name a checkpoint can find.
     for(let i=0;i<7;i++) ops.who('cell'+i).key='cell'+i
     ops.who('guard').key='guard'
+    for(const id of ['clerk','taesik','inspector','corporal']) if(ops.who(id)) ops.who(id).hidden=true
   },
   always(ops,dt){
     for(const a of ops.people) if(a.role==='enemy' && !a.hp && a.key==='guard') a.noted=true

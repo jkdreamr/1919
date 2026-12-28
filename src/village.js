@@ -768,7 +768,8 @@ const beats={
         }
         const busy=things.length && !here
         for(const name of ['printer','okbun','friend']) ops.who(name).seated=!busy
-        const next=closest(ops,things.map(([,at])=>at))
+        // The lamp last. Nobody finds a jar in the dark.
+        const next=closest(ops,(things.length>1?things.filter(([id])=>id!=='lamp'):things).map(([,at])=>at))
         ops.aim(busy?next:null,'',busy?'Hide everything':'Keep still',
           busy?3-things.length+' of 3 hidden':p.speed>1.5?'They can hear you':'')
         if(!busy && p.speed>1.5 && distant<12 && ops.elapsed('noise',dt)>.5) facts.heard=1

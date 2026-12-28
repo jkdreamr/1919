@@ -805,8 +805,8 @@ const bowls={
     const {facts}=ops
     facts.washed=facts.topic=0
     post(ops,1.72,18.7,-2.2,{lantern:true,still:{x:1.72,d:18.7,face:'player',seated:true}})
-    const clerk=ops.who('clerk')
-    if(clerk) Object.assign(clerk,{x:-.4,d:39.4,path:null})
+    // The ones with desks have gone home.
+    for(const id of ['clerk','taesik','inspector','corporal']) Object.assign(ops.who(id)??{},{hidden:true,path:null})
     // He was on his feet two days ago.
     Object.assign(ops.who('cell3'),{x:-3.12,d:15,seated:true,wound:1})
   },
