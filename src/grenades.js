@@ -5,6 +5,7 @@ import {strike} from './objects.js'
 import {bark} from './squads.js'
 import {toppleGuns} from './machineGun.js'
 import {shove} from './melee.js'
+import {letGo} from './wounded.js'
 
 // A grenade is mostly a way of making people move. Both sides throw the same
 // one: it leaves the hand, falls, bounces and rolls, and four seconds after
@@ -366,6 +367,8 @@ export function dodge(game,a,dt){
     t.tried=true
     t.to=refuge(game,a,g,g.until-clock)
     a.lob=a.rush=null
+    // Nobody runs from that with a man by the collar.
+    if(a.hauls) letGo(a)
     forget(a,clock)
   }
   if(t.to && !t.flat && g.until-clock>.3 && distance(a,t.to)>.3){

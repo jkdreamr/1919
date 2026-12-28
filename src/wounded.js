@@ -129,7 +129,7 @@ export function haul(game,a,dt,leave){
   if(a.fled) Object.assign(hurt,{fled:true,hidden:true})
   return true
 }
-function letGo(a){
+export function letGo(a){
   if(a.dragging) Object.assign(a.dragging,{draggedBy:null,down:1})
   a.hauls=a.dragging=null
   a.waypoint=null

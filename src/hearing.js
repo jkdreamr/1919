@@ -72,7 +72,8 @@ export function underfoot(game,{x,d}){
 // Fires that belong to a place. In the camp everybody is leaving, two more
 // have been lit and nobody sits beside them.
 const camp=[{x:-2,d:3},{x:-2,d:38},{x:-2,d:71}],empty=[camp[0],{x:4.6,d:9.8},{x:-4.5,d:8.1}]
-const hearths=({index,ops})=>index===7?ops?.facts.done?.includes('fire0')?empty:camp:index===4?camp:index===2&&ops?.facts.blaze?[{x:0,d:-1.7,big:ops.facts.blaze}]:[]
+const hearths=({index,ops,road})=>index===7?ops?.facts.done?.includes('fire0')?empty:camp:index===4?road?[camp[0],camp[2]]:camp:
+  index===2&&ops?.facts.blaze?[{x:0,d:-1.7,big:ops.facts.blaze}]:[]
 
 // Which sound a change of state makes. Unlisted things answer for what they
 // are made of, so a new kind is never silent.
