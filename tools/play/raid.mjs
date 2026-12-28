@@ -94,7 +94,7 @@ const helping=play=>(plan,until,limit=60)=>{
 export function act(g,play,{way='wall',side='west'}={}){
   if(g.stage===0) road(g,play,way)
   else if(g.stage===1 && g.road.beat!=='over'){
-    play({fight:'halt'},g=>g.road.beat==='over',70)
+    play({fight:'halt',crouch:true},g=>g.road.beat==='over',70)
   }else if(g.stage===1){
     for(const go of side==='west'?['west','east']:['east','west']) forks[go](g,play)
   }else if(g.stage===2){
@@ -104,12 +104,17 @@ export function act(g,play,{way='wall',side='west'}={}){
       play({go:point(-4.2,56.15),near:.6,face:{x:-4.8,d:57,y:1.5},interact:true},g=>g.warned,5)
     }
     const down=g=>g.mentor?.downed
-    play({go:point(-5.8,53.5),near:1,fight:'halt',crouch:true},g=>g.stage>2 || down(g) && g.clock-g.mentor.downedAt>25,60)
+    play({go:point(-5.8,53.5),near:1,fight:'halt',crouch:true},g=>g.stage>2 || g.gunReady || g.manning || down(g) && g.clock-g.mentor.downedAt>25,60)
+    if(g.gunReady && !g.manning){
+      play({go:point(-.1,33.1),near:.5,run:true,fight:false},null,12)
+      play({interact:true},g=>g.manning,2)
+    }
+    if(g.manning) play({fight:'halt'},g=>g.stage>2 || !g.manning || g.manning.empty,40)
     if(g.stage<3 && down(g)) bind(play,g.mentor)
   }else{
     play({go:point(0,26),near:2,fight:'halt',run:true},null,30)
     play({go:point(2,4),near:2,fight:'halt',run:true},g=>g.done||g.arrivedAt!=null,60)
-    play({go:point(2,4),near:2,fight:'halt'},g=>g.done,30)
+    play({go:point(2,4),near:2,fight:'halt'},g=>g.done,45)
   }
 }
 

@@ -16,7 +16,7 @@ import {Road} from './raidRoad.js'
 import {gunAi,restoreGuns,saveGuns,stepGuns} from './machineGun.js'
 import {restoreActor,restorePlayer,saveActor,savePlayer} from './roster.js'
 import {change,reach,restoreThings,saveThings} from './objects.js'
-import {bellApproach,bellEast,bellWest,camp,desk,garrison,gateSpot,gunSpot,junction,layRoad,market,marchRoute,marketPosts,patrol,northPost,picketPosts,runnerRoute,runnerStart,
+import {bellApproach,bellEast,bellWest,beside,camp,corner,desk,garrison,gateSpot,gunSpot,junction,layRoad,market,marchRoute,marketPosts,patrol,northPost,picketPosts,runnerRoute,runnerStart,
   shelter,shortcut,start} from './raidLayout.js'
 import {breath,lines} from './raidLines.js'
 import {airtime} from './takes.js'
@@ -39,7 +39,6 @@ export const raid={
 }
 
 // The far bounds of the rear guard's retreat down the north road.
-const lull=34
 const bounds=[98.8,80,66,52,41,30]
 const outside=60
 // Riflemen at the mouth of the camp road: behind the boulder, the crates and
@@ -82,7 +81,7 @@ export class Raid extends Battle {
     this.things=layRoad(field)
     if(world) this.restore(world)
     else this.open()
-    this.road=new Road(this,world?.road)
+    this.road=new Road(this,world?.road??(stage?{beat:'over'}:undefined))
     this.saved=world??this.record()
     this.enter(!!world)
     spaceActors(this)
@@ -186,6 +185,8 @@ export class Raid extends Battle {
     if(this.stage===3) this.homeward(reloaded)
   }
   disperse(){
+    const party=this.trap.filter(a=>a.hidden && !a.fled)
+    for(const [i,at] of arrive(this,party.map((a,i)=>point(runnerStart.x+i,runnerStart.d+i)),{min:14}).entries()) Object.assign(party[i],{x:at.x,d:at.d,hidden:false})
     if(this.once('fork')){
       const {state}=this.orders
       this.tell('scout','held',...state==='taken'?[]:[['waiting','running'].includes(state)?'messenger':'dropped','need'])
@@ -206,6 +207,8 @@ export class Raid extends Battle {
   }
   // The dispatch decides who is waiting on the last stretch.
   homeward(reloaded){
+    this.manning=null
+    for(const gun of this.guns??[]) gun.locked=true
     const intercepted=this.orders.intercepted
     if(!this.beats.has('south')){
       this.beats.add('south')
@@ -228,7 +231,7 @@ export class Raid extends Battle {
 
   // The rear guard was followed down the road. Whoever is short is made up
   // from the men who were held back at the pass.
-  get followers(){return ['tail','alley','field'].flatMap(name=>this.standing(name))}
+  get followers(){return ['tail','alley','field','mass'].flatMap(name=>this.standing(name))}
   follow(count){
     const short=count-this.followers.length
     if(short<=0) return
@@ -369,7 +372,7 @@ export class Raid extends Battle {
     if(key==='whistle') return this.orders.state!=='running'
     if(key==='messenger') return !['waiting','running'].includes(this.orders.state)
     if(key==='dropped') return this.orders.state!=='dropped'
-    if(key==='need') return ['taken','fetched'].includes(this.orders.state) || this.captive.state==='free'
+    if(key==='need') return ['taken','fetched'].includes(this.orders.state) || this.captive.state==='free' || !!this.first
     return false
   }
   once(key){
@@ -576,7 +579,7 @@ export class Raid extends Battle {
   }
   // How wide the soldiers shoot at anybody but the player. The raid is long and
   // his friends are out on an open road.
-  get scatter(){return 1.05}
+  get scatter(){return this.stage?1.05:1.5}
   // On the road most of them are firing at smoke. Later there are fewer men on
   // either side, and they know what they are doing.
   get drill(){return this.stage?1:2}
@@ -612,7 +615,9 @@ export class Raid extends Battle {
       if(this.orders.state==='waiting') this.release()
       return this.run(a,dt)
     }
+    if(a.unit==='crew' && this.road.toGun(a,dt)) return
     if(gunAi(this,a,dt)) return
+    if(a.feeding && this.stage===2) return this.serve(a,dt)
     if(a===this.lee && this.road.kneel(a,dt)) return
     if(!this.stage && a.key?.startsWith('rifle') && (a.key==='rifle7' && this.road.ahead(a,dt) || this.road.volunteers(a,dt))) return
     if(a.unit==='picket' && (a.leg!=null && this.road.rush(a,dt) || this.harass(a,dt))) return
@@ -825,8 +830,12 @@ export class Raid extends Battle {
     if(a.hurt){
       a.aim=0
       if(this.leaning) return true
-      const gap=distance(a,this.p)
-      if(gap>2.4) this.walk(a,this.p,gap>14?3:2.5,dt)
+      const goal=this.sheltering?corner:this.p,gap=distance(a,goal)
+      if(this.sheltering && gap<1.2){
+        this.once('rested')
+        a.yaw=0
+        a.duck=(a.duck||0)+(.8-(a.duck||0))*(1-Math.exp(-dt*6))
+      }else if(gap>(this.sheltering?.8:2.4)) this.walk(a,goal,gap>14?3:2.5,dt)
       else a.yaw=bearing(a,this.p)
       return true
     }
@@ -843,15 +852,18 @@ export class Raid extends Battle {
     else a.yaw=bearing(a,this.p)
     return true
   }
+  // Once the bell has gone he can't stay up there with one good leg.
+  get sheltering(){return this.stage===2 && !!this.warned}
   get leaning(){
     const {lee,scout}=this
-    return !!scout?.hurt && scout.hp && !scout.downed && lee?.hp && !lee.downed && !lee.mind?.aiding && this.rescue.helper!==lee && this.stage>=2 && this.captive.state==='free'
+    return !(this.sheltering && this.beats.has('rested')) && !!scout?.hurt && scout.hp && !scout.downed && lee?.hp && !lee.downed && !lee.mind?.aiding && this.rescue.helper!==lee && this.stage>=2 && this.captive.state==='free'
   }
   support(dt){
     const {lee,scout,p}=this
     const gap=distance(lee,p)
     const together=distance(lee,scout)
     if(together>1.3) this.walk(lee,scout,4.4,dt)
+    else if(this.sheltering) this.walk(lee,corner,2.75,dt)
     else if(gap>3){
       const goal=this.stage===3 && !this.fightNear?camp:p
       this.walk(lee,distance(lee,goal)>1.5?goal:p,2.55,dt)
@@ -937,14 +949,11 @@ export class Raid extends Battle {
     for(const [i,at] of arrive(this,wanted,{min:24}).entries()) this.enemy(at,unit,{key:unit+i,face:to})
     summon(this,this.unit(unit),to,{at})
   }
-  // It takes them a while to come down off the pass. That is the time there is
-  // to bandage somebody, fill a magazine and get behind a wall. Nobody waits
-  // it out once all of that is done.
+  // They were waiting for it behind the last rise. Time for one magazine.
   retreatStep(dt){
     const {tail,mentor,column}=this
     if(!mentor){
-      const ready=this.ammo.long===6 && !this.reload && !this.people.some(a=>a.downed && a.side>0)
-      tail.quiet=(tail.quiet??lull)-dt*(ready && lull-(tail.quiet??lull)>7?3:1)
+      tail.quiet=(tail.quiet??5)-dt
       if(tail.quiet>0) return
       this.callRearGuard()
       return this.mark()
@@ -966,14 +975,54 @@ export class Raid extends Battle {
       this.call('alley',3,bellWest)
       this.shout('alley')
     }
-    if(tail.bound>=3 && this.once('field')) this.call('field',this.intercepted?3:5,bellEast)
+    if(tail.bound>=4 && this.once('field')) this.call('field',this.intercepted?3:5,bellEast)
+    if(tail.bound>=6) this.bringBelts()
+    if(mentor.d<64) this.mainForce()
     if((mentor.d<62 || distance(mentor,this.p)<14) && this.once('last')) this.tell('last')
     const all=[...column.filter(able),mentor]
     if(!all.every(a=>a.clear || a.d<41)) return
+    // Everybody is across. The crossroads has to hold until they are down the road.
+    tail.across=(tail.across??0)+dt
+    if(tail.across<26 && (tail.rows<3 || this.standing('mass').length>3)) return
     this.emit('ready')
     const missing=this.people.filter(a=>a.unit==='column' && !a.hp).length
     this.tell(missing?missing>1?'missing':'short':'through')
     this.advanceStage()
+  }
+
+  // The gun they took this morning is as good as scrap without ammunition. The
+  // man they pulled off the road knows where the crew dropped the rest of it.
+  bringBelts(){
+    const [gun]=this.guns??[],{carrier}=this.rescue
+    if(!gun?.locked || !able(carrier) || this.rescue.state==='safe') return
+    Object.assign(carrier,{feeding:true,guardPoint:beside,pose:null,seated:false})
+    if(distance(carrier,beside)>.9) return
+    Object.assign(gun,{locked:false,yaw:0,arc:.75,strips:3,rounds:30})
+    this.shout('belts')
+    this.mark()
+  }
+  serve(a,dt){
+    const there=distance(a,beside)<.8
+    if(!there) this.walk(a,beside,4.6,dt)
+    else a.yaw=bearing(a,this.guns[0])
+    a.target=null
+    a.aim=0
+    a.duck=(a.duck||0)+((there?.85:0)-(a.duck||0))*(1-Math.exp(-dt*7))
+  }
+  get gunReady(){
+    const [gun]=this.guns??[]
+    return this.stage===2 && gun?.out && !gun.locked && !gun.empty?gun:null
+  }
+  // What the old man has been running from all day.
+  mainForce(){
+    const {tail}=this
+    tail.rows??=0
+    tail.next=(tail.next??0)-1/60
+    if(tail.rows>2 || tail.next>0) return
+    const row=tail.rows++,count={story:3,veteran:6}[this.difficulty]??5
+    tail.next=6
+    const from=arrive(this,Array.from({length:count},(_,i)=>point((i-2)*1.9,104)),{min:44})
+    summon(this,from.map((at,i)=>this.enemy(at,'mass',{key:'main'+row+i,face:junction})),point(.6,44),{speed:4.4,at:junction})
   }
 
   // ---- Reading the situation ---------------------------------------------
@@ -1017,11 +1066,11 @@ export class Raid extends Battle {
   }
   get marker(){
     if(this.stage<2) return this.waypoints[0]
-    if(this.stage===2) return this.warned?this.mentor??bellApproach:bellApproach
+    if(this.stage===2) return this.warned?this.manning?null:this.gunReady??this.mentor??bellApproach:bellApproach
     return this.waitingFor??camp
   }
   get guideLabel(){
-    if(this.stage===2) return this.warned?'Seong-ho’s men':'Warning bell'
+    if(this.stage===2) return this.warned?this.gunReady?'Machine gun':'Seong-ho’s men':'Warning bell'
     if(this.stage===3) return this.waitingFor?this.waitingFor.name||'Seong-ho’s men':'Camp'
     return ''
   }
@@ -1036,15 +1085,15 @@ export class Raid extends Battle {
       if(free) return 'Take the orders from the messenger'
       if(taken) return 'Free Nam-il'
     }
-    if(this.stage===2 && this.warned) return this.mentor?'Hold the road so Seong-ho can get away':'Get ready. Seong-ho’s men are coming'
+    if(this.stage===2 && this.warned) return this.mentor?'Hold the road so Seong-ho can get away':'Seong-ho’s men are coming'
+    if(this.stage===3 && this.standAt) return 'Hold the camp'
     if(this.stage===3 && this.waitingFor) return 'Cover them while they get in'
     return this.objective.title
   }
   get hint(){
     if(this.stage<2) return this.road.hint
     if(this.stage===2 && !this.warned) return this.closeToBonus?'':'Shoot the bell twice or ring it by hand'
-    if(this.stage===2 && !this.mentor) return this.people.some(a=>a.downed && a.side>0)?'Get to the wounded while it’s quiet':'Fill your rifle and find a wall'
-    if(this.stage===2) return this.people.filter(a=>(a.unit==='column'||a===this.mentor)&&able(a)&&(a.clear||a.d<41)).length+' / '+(this.column.filter(able).length+1)+' across'
+    if(this.stage===2 && this.mentor) return this.people.filter(a=>(a.unit==='column'||a===this.mentor)&&able(a)&&(a.clear||a.d<41)).length+' / '+(this.column.filter(able).length+1)+' across'
     return ''
   }
   get closeToBonus(){
@@ -1103,10 +1152,10 @@ export class Raid extends Battle {
   // Write the crossroads down as they will be found again, a few seconds on.
   regroup(){
     for(const unit of ['picket','hunter','yard','storm','crew','mass','flankEast','flankWest']) for(const a of this.unit(unit)) Object.assign(a,{fled:true,hidden:true,retreating:false})
-    for(const a of this.trap) Object.assign(a,{hidden:false,held:true})
+    for(const a of this.trap) Object.assign(a,{hidden:['runner','escort'].includes(a.unit),held:true})
     if(this.rescue.hand && this.rescue.state==='home') this.rescue.carrier.guardPoint=gateSpot
     const [gun]=this.guns
-    Object.assign(gun,{state:'out',rounds:0,strips:0,locked:true,crew:[]})
+    Object.assign(gun,{out:true,rounds:0,strips:0,locked:true,crew:[]})
     this.locked=false
     Object.assign(this.p,{x:gunSpot.x+1.3,d:gunSpot.d-1.9,yaw:0,pitch:0,tilt:0,hp:70,y:1.57})
     Object.assign(this,{kind:'long',ammo:{long:4,short:9},reload:0,swap:0})
@@ -1126,7 +1175,7 @@ export class Raid extends Battle {
     const {p,orders,captive}=this
     if(this.road.beat!=='over') return this.road.update(dt)
     // Neither thread waits while the player follows the other.
-    if(captive.state==='held' && distance(p,this.scout)>24 && (p.x>13 || p.d>44 || this.clock-(this.forkAt??=this.clock)>30)){
+    if(captive.state==='held' && distance(p,this.scout)>24 && (p.x>13 || p.d>44 || this.clock-(this.forkAt??=this.clock)>12)){
       captive.state='marching'
       this.shout('marched')
     }
@@ -1177,7 +1226,14 @@ export class Raid extends Battle {
       if(south.length && south.length<=1 && this.unit('south').length!==south.length) for(const a of south) this.leave(a,point(a.x<0?-outside:outside,26))
       const waiting=this.waitingFor
       this.lingering=(this.lingering||0)+(waiting?dt:0)
-      if(p.d>8.6 || Math.abs(p.x)>12 || waiting && this.lingering<14) return
+      if(!this.standAt && (p.d>8.6 || Math.abs(p.x)>12 || waiting && this.lingering<14)) return
+      // They came after them right up to the tents.
+      if(!this.standAt){
+        this.standAt=this.clock
+        summon(this,this.followers,point(.6,19),{speed:4.4,at:camp})
+        this.mark()
+      }
+      if(this.clock-this.standAt<20 && this.followers.filter(a=>distance(a,p)<55).length>2) return
       this.arrivedAt=this.clock
       for(const a of this.alive) this.leave(a,point(a.x<0?-outside:outside,a.d>40?90:34))
       this.homecoming()

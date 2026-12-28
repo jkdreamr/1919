@@ -25,6 +25,10 @@ export const rush=[point(-1.7,25.2),point(1.1,19.7),point(.95,17)]
 // The gap beside the roadblock, where a machine gun has the whole road in front
 // of it: south to the tents, or north to the next village.
 export const gunSpot=point(-.1,34.2)
+// Behind the house on the corner, where nothing from the north can reach a man
+// who can't run, and beside the gun, behind the roadblock.
+export const corner=point(4.4,25)
+export const beside=point(1.45,32.85)
 // One in the open by the desk. The others have a rock, a house or a cart
 // between them and the crossroads.
 export const garrison=[point(-13.4,61.7),point(-10,61.6),point(-3.6,63.3),point(-12.9,67),point(-17,63)]
@@ -38,7 +42,7 @@ export const bellWest={from:point(-27,68),to:point(-13.4,66.4)}
 export const bellEast={from:point(21,45),to:point(13.4,48.6)}
 
 // Where the raid puts people, and where they have to be able to see out.
-export const stands=()=>[start,junction,camp,gateSpot,stoneWall,...rush,bellApproach,runnerGate,market,northRoad,northPost,desk,...picketPosts,...garrison,...marketPosts,
+export const stands=()=>[start,junction,camp,gateSpot,stoneWall,corner,beside,...rush,bellApproach,runnerGate,market,northRoad,northPost,desk,...picketPosts,...garrison,...marketPosts,
   patrol.to,bellWest.to,bellEast.to,...shelter.approach,shelter.bed,shelter.vigil,runnerStart,...runnerRoute,...marchRoute,...shortcut]
 export function layRoad(field){
   for(const at of stands()) field.stand(at)

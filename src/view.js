@@ -2052,7 +2052,7 @@ export class View {
     const motion=this.options.still?0:1
     const sway=motion*(1-p.aim)
     const bob=-Math.cos(2*p.pace)*(.011+.009*p.sprint)*pose.walk*sway*(1-.47*p.crouch)
-    const roll=(.006*Math.sin(p.pace)*pose.walk-.016*p.lean+.009*pose.lateral+.092*pose.slide)*sway
+    const roll=(.006*Math.sin(p.pace)*pose.walk-.016*p.lean+.009*pose.lateral+.092*pose.slide)*sway+(p.tilt??0)*motion
     const event=game.complete && game.objective?.event
     const helping=game.treating
     const tying=game.helpTime>0 && game.at?.('fence') && game.action?.at===fencePost

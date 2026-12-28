@@ -71,6 +71,7 @@ export const lines={
   steady:'Dong-wook|너 손 떨린다. 나도 그래. 국수 생각 해, 국수.|Your hands are shaking. So are mine. Think of noodles. Works for me.',
   coming:'Dong-wook|저기 온다! 성호 형님이야! 엄호해!|There they are! It’s Seong-ho! Cover them!',
   alley:'Dong-wook|왼쪽 골목이다! 셋!|The alley on the left! Three of them!',
+  belts:'Man-su|놈들이 버린 탄통이다! 기관총 잡아!|They left their ammunition! Get on that gun!',
   last:'Seong-ho|먼저 가. 난 끝에 간다.|Go on ahead. I go last.',
   through:'Seong-ho|다 넘어왔다. 이제 집에 가자.|That’s everyone across. Let’s go home.',
   short:'Seong-ho|…한 사람이 안 보인다. 가자. 이름은 내가 적으마.|…We’re one short. Move. I’ll write the name down.',

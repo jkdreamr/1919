@@ -42,12 +42,12 @@ const {outputFiles:[{text}]}=await bundle({
     // to wait for the frames in between.
     b.onLoad({filter:/raid\.mjs$/},({path})=>({loader:'js',contents:readFileSync(path,'utf8')
       .replace('const release=play=>play(','const release=play=>PLAY(')
-      .replace('function bind(play,a)','async function BIND(play,a)').replace('export function act(','export async function act(').replace('export function playRaid(','export async function playRaid(')
+      .replace('function bind(play,a)','async function BIND(play,a)').replace('function road(g,play,way)','async function ROAD(g,play,way)').replace('export function act(','export async function act(').replace('export function playRaid(','export async function playRaid(')
       .replace('const helping=play=>(','export const helping=play=>async (')
       .replace(/^  (wall|yard|carry|west|east)\(/gm,'  async $1(')
-      .replace(/(^|[ ;)])(play\((?:\{|plan)|release\(play\)|bind\(play|ways\[way\]\?\.\(|forks\[go\]\()/gm,'$1await $2')
+      .replace(/(^|[ ;)])(play\((?:\{|plan)|release\(play\)|bind\(play|road\(g|ways\[way\]\?\.\(|forks\[go\]\()/gm,'$1await $2')
       .replace('done=play(','done=await play(')
-      .replaceAll('PLAY(','play(').replace('BIND(','bind(')}))
+      .replaceAll('PLAY(','play(').replace('BIND(','bind(').replace('ROAD(','road(')}))
     b.onLoad({filter:/.*/,namespace:'none'},()=>({contents:'export const readFileSync=()=>{},writeFileSync=readFileSync,fileURLToPath=()=>"";export default ()=>{}'}))
   }}]
 })

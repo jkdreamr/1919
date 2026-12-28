@@ -15,6 +15,7 @@ import {camp,gateSpot,gunSpot,rush,shelter} from './raidLayout.js'
 const sides={hunter:[point(14,27),point(12.7,18.6),point(12,10.2)],flankEast:[point(15,27),point(12.7,18.6),point(12,10.2),point(4.6,4.6)],flankWest:[point(-13.6,30),point(-13.4,13),point(-9.4,10.6),point(-3.6,6)]}
 // Where the riflemen go when the gun has made the front half of the road useless.
 const campLine=[point(-3.4,7.1),point(5.4,9.4),point(6.3,3),point(-2.3,7),point(11.6,10.2),point(-6.4,1.6),point(1,2.6),point(3.4,9.6)]
+const tentsAt=point(4.4,7)
 const stormPosts=[point(-1.7,25.2),point(4.3,30.9),point(3.2,34.9),point(9,32.9),point(-10.7,32.8)]
 // Seconds the hurt men in the tents can take of it.
 const secondWind={story:Infinity,resistance:80,veteran:60}
@@ -40,6 +41,7 @@ export class Road{
     const {game}=this
     this.t+=dt
     this[this.beat](dt)
+    if(this.gun && game.clock<this.hush) this.gun.focus=tentsAt
     // Dying costs him seconds and never the road.
     if(this.beat!=='fell' && game.runTime-game.checkpointTime>10) game.mark()
   }
@@ -225,13 +227,21 @@ export class Road{
   crew(key){
     return arrive(this.game,[0,1,2].map(i=>point(9+i,51.5)),{min:22}).map((at,i)=>this.game.enemy(at,'crew',{key:key+i,face:camp}))
   }
+  // The first crew never got a round off. Three more run for the thing.
   relieve(){
+    const {game,gun}=this,men=game.unit('crew').filter(able)
+    if(!men.length) return this.crew('relief'+gun.crew.length)
+    const first=men.sort((a,b)=>distance(a,gun)-distance(b,gun))[0]
+    if(distance(first,gun)>1.5) return
+    for(const a of men) a.gun=gun
+    gun.crew.push(...men)
+    gun.out=false
+  }
+  toGun(a,dt){
     const {gun}=this
-    this.crew('relief'+gun.crew.length).forEach(a=>{
-      a.gunner=gun
-      gun.crew.push(a)
-    })
-    gun.state='setting'
+    if(!gun?.out || a.gun || this.beat!=='counter') return false
+    this.game.walk(a,gun,4.6,dt)
+    return true
   }
   storm(){
     const {game}=this
@@ -246,13 +256,14 @@ export class Road{
     if(this.t>14) this.flank('flankEast')
     if(this.t>24) this.flank('flankWest')
     // As long as it hasn't had its say, somebody else runs for it.
-    if(gun.state==='out') return this.t<34 && this.upFor<10?this.relieve():this.taken()
+    if(gun.out) return this.t<34 && this.upFor<10?this.relieve():this.taken()
     if(gun.state!=='up'){
       const near=gun.crew.some(a=>distance(a,p)<44 && game.field.visible(p,a,p.y,1.2))
       if(near && game.once('gunSeen')) game.shout('gunSeen')
       return
     }
     this.upFor+=dt
+    gun.focus=null
     this.feed()
     if(this.upFor>.6 && game.once('gunSeen')) game.shout('gunSeen')
     if(this.upFor>2 && game.once('campLine')) game.rifles.forEach((a,i)=>Object.assign(a,{guardPoint:campLine[i%campLine.length],base:null,roam:5}))
@@ -292,13 +303,13 @@ export class Road{
   // ---- And then they turn it on the tents ----------------------------------
   tents(dt){
     const {game,gun}=this,{rescue}=game
-    if(gun.state==='out') return this.taken()
+    if(gun.out) return this.taken()
     this.feed()
     this.flank('flankWest')
     const pair=rescue.state==='home'
     if(game.once('tents')) game.tell(...pair && rescue.hand?['tents','silence']:['silence'])
     // One belt for the canvas, one for whoever tries to do something about it.
-    gun.focus=this.t%15<7?point(4.4,7):null
+    gun.focus=this.t%15<7?tentsAt:null
     if(pair){
       this.second=(this.second??secondWind[game.difficulty]??80)-dt
       if(this.second<30 && game.once('fading2')) game.shout('fading')
@@ -430,8 +441,9 @@ export class Road{
   // Four rounds, a rifle butt, and whoever is still on his feet.
   hold(dt){
     const {game}=this
+    if(this.rows<2 && this.t>3+6*this.rows) this.mass()
     const left=game.standing('mass')
-    if(left.length>2 && this.t<45) return
+    if((left.length>2 || this.rows<2) && this.t<45) return
     for(const a of left) game.leave(a,point(a.x<0?-20:20,90))
     this.go('talk')
     game.tell('who','name','good')
