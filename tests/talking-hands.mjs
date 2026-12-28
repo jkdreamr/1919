@@ -35,7 +35,7 @@ for(const index of [5,6]){
 }
 // A chapter meant one thing by a name and the fight meant another: that is how
 // he once lost the use of his hands. What a chapter redefines stays on this list.
-const known='ai aidProgress damage handsBusy playerHitChance reinforcing sceneryHit spawn treating trigger'.split(' '),over=new Set()
+const known='ai aidProgress arcade damage handsBusy playerHitChance reinforcing sceneryHit spawn treating trigger'.split(' '),over=new Set()
 for(const Kind of [Mission,Raid]) for(let P=Kind.prototype;P!==Battle.prototype;P=Object.getPrototypeOf(P))
   for(const name of Object.getOwnPropertyNames(P)) if(name!=='constructor' && name in Battle.prototype) over.add(name)
 assert.deepEqual([...over].filter(name=>!known.includes(name)),[],'a chapter gives a second meaning to a name the fighting uses')
