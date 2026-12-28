@@ -1935,7 +1935,7 @@ function clothing(style,outfit) {
   if(kit||style.wear) fieldWear(b,kit?.wear??style.wear,'coat')
   const strapStart=b.positions.length/3
   let bagStart,bagEnd
-  if (armed || role === 'friend') {
+  if (!style.plain && (armed || role === 'friend')) {
     const strap = kit?.strap ?? (role === 'friend' ? trim : leather)
     // Continue the strap over the shoulder and around the back to the bag.
     const top=guard ? .517 : .506
@@ -5830,7 +5830,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
     stain.value=impact?pain*(1-.62*flinch):pain
     if(overcoat){
       overcoat.mesh.visible=!!farewell
-      rolledCoat.visible=!farewell && fall<.2
+      rolledCoat.visible=!farewell && fall<.2 && !style.plain
     }
     let onBolt=0, fetchClip=0, seatClip=0
     // Let the trigger hand take the rifle's weight before releasing the

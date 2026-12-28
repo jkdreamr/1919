@@ -117,7 +117,9 @@ export const ankle={
     const him=ops.who('mentor')
     if(!him.path && !him.still) put(ops,'mentor',-87.6,-17.2,{face:'player'})
     return over && ops.cut('That night')
-  }
+  },
+  // In his own clothes again.
+  leave(ops){ops.who('lee').activity=null}
 }
 
 // ---- Nine: counting lights -----------------------------------------------------
