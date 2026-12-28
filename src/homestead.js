@@ -164,7 +164,8 @@ export function homestead(field,art,{burnt=false,seed=77}={}){
     // and two rails nailed across them.
     const post=Math.max(1,Math.round(length/2)),count=Math.ceil(length/.155)
     for(let i=0;i<=count;i++){
-      const s=length*(i/count-.5),tall=h+(rng()-.5)*.16
+      // A fire leaves only a stump of some of them.
+      const s=length*(i/count-.5),left=(i*.618)%1,tall=(h+(rng()-.5)*.16)*(burnt && left>.74?left-.45:1)
       art.shape('pole',x+(along?0:s),tall/2-.05,d+(along?s:0),.062,tall+.1,.062,burnt?0x4c4038:i%3?0xa98a58:0x937447,rng()*6,(rng()-.5)*.07,(rng()-.5)*.07)
     }
     for(let i=0;i<=post;i++){
