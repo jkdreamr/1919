@@ -25,6 +25,7 @@ import {restoreGuns,saveGuns} from './machineGun.js'
 export const phases=[...hollowPhases,...narrowsPhases,...crossingPhases,...partingPhases]
 const order=new Map(phases.map((phase,i)=>[phase.id,i]))
 
+const kept=new Set(['grandmother','dol','manSu','deokJae'])
 const actorKeys=['tag','role','side','x','d','hp','yaw','down','wound','hidden','story','vital','downed','guardPoint','rally','exit',
   'unit','retreating','fled','activity','seed','escortSide','bandaged','seated','dest','speed','watch','support','supportWeight',
   'name','calm','beat','training','heel','watching','bowl','shot','lantern','path','waitFor','leaves','looted','blood','who','spent','borne','bears','lying','look','perch','held','waits','grenades']
@@ -636,6 +637,13 @@ export class Mountains extends Chapter {
     alarm(this,this.p,60)
   }
   damage(a,amount,at,shooter){
+    // What happens to these is told, not rolled for. A child throws himself
+    // down in time. The others are grazed, and go on.
+    if(!a.side && a.hp && a.vital!==false && (a.role==='child' || kept.has(a.tag))){
+      Object.assign(a,{duckUntil:this.clock+1.4,pause:Math.max(a.pause??0,this.clock+.7)})
+      amount=a.role==='child'?0:Math.min(amount,a.hp-30)
+      if(amount<=0) return
+    }
     // The first aimed volley of a prepared ambush is not a snap shot.
     if(shooter?.side>0 && shooter!==this.p && this.clock<this.volleyUntil && !shooter.volleyed && !a.spread){
       shooter.volleyed=true
