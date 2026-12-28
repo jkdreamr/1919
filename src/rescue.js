@@ -173,6 +173,11 @@ export class Rescue {
   alone(dt){
     const {game,carrier,wounded}=this
     const {clock}=game
+    // Left behind on the way, he runs to catch up before he takes hold again.
+    if(distance(carrier,wounded)>2.2){
+      game.walk(carrier,wounded,4.6,dt)
+      return
+    }
     carrier.dragging=wounded
     wounded.draggedBy=carrier
     if(this.state==='dragging'){
@@ -193,7 +198,7 @@ export class Rescue {
       // long way home needs somebody else to be holding their attention.
       const near=this.shelter.close(game)
       const open=game.things.cart.state==='broken'
-      if(quiet>(near?.7:open?.4:1.6) && (near || open || this.drawn>=2.2)) this.state='moving'
+      if(quiet>(near?.7:open?.4:1.6) && (near || !game.road?.threatened && (open || this.drawn>=2.2 && !game.lee.hp))) this.state='moving'
       return
     }
     // A close round puts him over the boy for a moment, then on again.

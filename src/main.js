@@ -1120,9 +1120,7 @@ function hud(dt){
     // Nothing to do but listen to him: no sign on his forehead either.
     if(step.title==='' && !edge && distance(p,target)<3.2) marker.hidden=true
     if(game.front===raid){
-      heading=(game.stage+1)+' / '+raid.steps.length
-      if(!named && (edge || !game.guideLabel || !options.guide)) heading+='   ·   '+Math.round(distance(p,target))+' m'
-      if(game.losses) heading+='   ·   '+game.losses+' lost'
+      if(!named && (edge || !game.guideLabel || !options.guide)) heading=Math.round(distance(p,target))+' m'
     }else if(!step.waves||game.front?.relay||game.front===breakthrough||game.front&&!game.fighting){
       const goal=game.front===breakthrough?game.contact:target
       // Metres to something nobody has named, or to somebody he is talking to, say nothing.
