@@ -505,6 +505,16 @@ export const acts={
     for(const [side,k] of [['right',-1],['left',1]]) s[side]=[k*(.035+.15*open),hip+.36+.02*open,.33]
     s.grip=[.05,.05]
   }},
+  // A flag held up in the left fist, and the other hand saying: come on, come on.
+  greet:{play(s,t){
+    const wave=sin(t*3.1),call=sometimes(t,5.2,2.6,.35),flap=.5+.5*sin(t*7)
+    s.lean=.05*wave
+    s.crouch=.012+.012*sin(t*6.2)
+    s.nod=-.04
+    s.left=[.3+.11*wave,1.6+.03*cos(t*6.2),.2]
+    s.right=mix([-.24,.9,.08],[-.3,1.2+.12*flap,.36-.08*flap],call)
+    s.grip=[.2,.95]
+  }},
   // A drum on a strap round the neck, struck on his right.
   drum:{sling:1,play(s,t,{hip,age=0}){
     const up=smooth(age,.05,.3)*(1-smooth(age,.46,.6)),y=hip+.13
