@@ -166,7 +166,10 @@ const ford={
     waves(ops,dt)
     if(going!=='last' && facts.rope!==1 && facts.rope!==2) down(ops,going,dt)
     toll(ops)
-    if(done<4 || p.d<152) return false
+    if(done<4) return false
+    // They may be over before he has stopped shooting.
+    ops.aim(north,'The far bank','Cross','')
+    if(p.d<152) return false
     if(!facts.broken){
       facts.broken=1
       for(const unit of units) ops.breakOff(unit,retreat(unit))
@@ -176,8 +179,7 @@ const ford={
       }
       ops.save()
     }
-    ops.aim(north,'The far bank','Cross','')
-    if(p.d>152 && !facts.lastman){
+    if(!facts.lastman){
       facts.lastman=1
       ops.release(ops.who('mentor'))
       walk(ops,'mentor',[[0,141],[0,159],[-1.6,165]],3.2,{errand:true})
