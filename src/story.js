@@ -84,7 +84,7 @@ export const chapters=[
         'Min-jae|준서야, 엎드려!|Jun-seo, get down!'
       ],'crackdown'),
       live('Get the printer out of the road','trample'),
-      live('Run','lanes'),
+      live('Run after Min-jae','lanes'),
       live('Get over the rails','horses'),
       live('Out through the back','yard'),
       live('Hide behind the wall','longwall'),

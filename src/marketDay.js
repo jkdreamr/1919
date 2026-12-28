@@ -276,7 +276,7 @@ function notebook(ops){
     ops.save()
   }
   if(!listed(ops).length) return false
-  ops.aim(closest(ops,names.map(id=>ops.who(id))),'Written down','They are in his notebook. Send them home','')
+  ops.aim(closest(ops,names.map(id=>ops.who(id))),'Written down','Send home the people in his notebook','')
   return near(ops,pulpit,9) && p.d<13 && !near(ops,pulpit,2.6)
 }
 
@@ -372,7 +372,7 @@ const beats={...streets,...chase,
       if(notebook(ops)) return false
       const next=closest(ops,left.filter(b=>ops.who(b.id).d>p.d-3).map(b=>ops.who(b.id)))
       const kid=['makdong','sundeok'].map(id=>ops.who(id)).find(a=>a.asking && near(ops,a,4))
-      ops.aim(kid??(given.length<7 && next || pulpit),kid?'':next?'Handbill':'Well',kid?'Two rice balls, three mouths':next?'Hand out the declaration':'Find Mr Seo at the well',
+      ops.aim(kid??(given.length<7 && next || pulpit),kid?'':next?'Handbill':'Well',kid?'Share the two rice balls with the children':next?'Hand out the declaration':'Find Mr Seo at the well',
         watched && !kid?'Tae-sik is looking. Keep walking':given.length?'':'E as you walk past them')
       if(p.d>1.5 && ops.said('stay')) ops.chat('forty',[M('마흔 번을 읽었소. 헌데 오늘은 글자가 가만있질 않는구려.','I have read it forty times. Today the letters will not hold still.')])
       return near(ops,pulpit,2.6) && facts.mother>2 && !speaking(ops,'Schoolmaster') || p.d>13
