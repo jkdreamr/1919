@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import {Batch,handShape,riceBowl,rig} from './cast.js'
-import {grenadeGeometry} from './ordnanceArt.js'
+import {feedAt,grenadeGeometry,gunKinds,part} from './ordnanceArt.js'
 
 // What Jun-seo's hands do when they are not fighting: ladling, washing up,
 // laying grains, hauling a rope. `action` runs 0 to 1 while E is held.
 const smooth=THREE.MathUtils.smoothstep,{sin,cos,PI}=Math
-const offset=new THREE.Vector3()
+const offset=new THREE.Vector3(),reach=new THREE.Vector3()
 const wood=0x7a5636,dark=0x3d2b1f,hemp=0xb89b69
 
 const works={
@@ -362,20 +362,27 @@ const works={
   },
   // Behind the machine gun. `grips` are the handles, seen from his eye.
   spade(root,material,left,right){
-    root.userData.pose=({grips,gun,shotAge=9})=>{
+    const spades=Object.fromEntries(gunKinds.map(kind=>[kind,part('spades',kind)]))
+    for(const mesh of Object.values(spades)){
+      mesh.matrixAutoUpdate=false
+      root.add(mesh)
+    }
+    root.userData.pose=({grips,gun,frame})=>{
       left.visible=right.visible=!!grips
+      for(const [kind,mesh] of Object.entries(spades)) mesh.visible=!!grips && kind===gun.kind
       if(!grips) return
-      const shake=gun?.recoil??0
+      spades[gun.kind].matrix.copy(frame)
+      const shake=gun.recoil
       for(const [i,hand,side] of [[0,left,-1],[1,right,1]]){
-        hand.position.copy(grips[i]).add(offset.set(side*.012,-.012,.045+.006*shake))
+        hand.position.copy(grips[i]).add(offset.set(side*.028,.028,.019+.006*shake))
         hand.rotation.set(-.08,-side*.12,-side*.25)
-        hand.userData.flex?.(.95)
       }
       // While a strip goes in, his left hand is the one that sees to it.
-      if(gun?.feeding){
-        const t=gun.feeding,go=smooth(t,.15,.5)*(1-smooth(t,1.6,2.1))
-        left.position.add(offset.set(-.1*go,.07*go+.02*sin(t*9)*go,-.24*go))
-        left.rotation.y+=.5*go
+      if(gun.feeding){
+        const t=gun.feeding,go=smooth(t,0,.2)*(1-smooth(t,1.35,1.7)),at=feedAt(t)
+        offset.set(at.x+(gun.kind==='type3'?.36:.12),at.y+.03,at.z+.05).applyMatrix4(frame)
+        left.position.lerp(offset.add(reach.set(-.03,.004,.03)),go)
+        left.rotation.z-=.7*go
       }
     }
   }

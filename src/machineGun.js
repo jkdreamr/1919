@@ -14,6 +14,7 @@ import {able} from './wounded.js'
 const strip=30
 const boreHeight=.72
 const seatBack=.86
+const eyesBack={type3:.74,maxim:.86}
 const settingTime=2.6
 const pace={
   story:{swing:.19,rest:1.25,wound:.6},
@@ -339,8 +340,8 @@ export function sitAtGun(game,dt,input){
   gun.aim+=wrap(p.yaw-gun.aim)*lag
   gun.pitch+=(p.pitch-gun.pitch)*lag
   const ease=1-Math.exp(-dt*9)
-  settle(p,gun,seatOf(gun,0),dt,ease)
-  p.y+=(boreHeight+.21-p.y)*ease
+  settle(p,gun,ahead(gun,gun.aim,-eyesBack[gun.kind]),dt,ease)
+  p.y+=(boreHeight+.19-p.y)*ease
   p.crouch+=(.9-p.crouch)*ease
   for(const key of ['sprint','walk','speed','slide','lean','cover','aim']) p[key]*=1-ease
   game.atCover=false
