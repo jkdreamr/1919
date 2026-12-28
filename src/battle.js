@@ -99,7 +99,6 @@ export class Battle {
     if(this.binding) return this.patient
     if(this.signalTime && this.front.prop==='aid') return this.contact
     if(this.helpTime && this.bonus?.aid) return this.tags.casualty
-    if(this.hold && this.objective?.event==='aid') return this.tags.printer
   }
   get aidProgress(){return this.binding || this.signalTime || this.helpTime || (this.hold?this.hold/this.holdDuration:0)}
   get covering(){return this.clock<this.coverUntil && this.fighting}

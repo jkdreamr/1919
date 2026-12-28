@@ -6,8 +6,8 @@ import {physical} from './surfaces.js'
 // body is one skin drawn over measured rings, and the bones that show through
 // it are added afterwards. Everything is in metres with the nose toward +z.
 const tint=new T.Color(),other=new T.Color()
-const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
-const grain=(x,y,z)=>.5+.22*Math.sin(x*23+z*11)*Math.sin(y*19-z*7)+.2*Math.sin(z*31+y*13+x*17)*Math.sin(x*41-y*5)
+export const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
+export const grain=(x,y,z)=>.5+.22*Math.sin(x*23+z*11)*Math.sin(y*19-z*7)+.2*Math.sin(z*31+y*13+x*17)*Math.sin(x*41-y*5)
 
 // rows: [along, sideways centre, half width, then how far it reaches to either
 // side in the third direction]. Values between them follow a smooth curve.
@@ -21,7 +21,7 @@ function curve(rows,count){
   return out
 }
 // upright: the rings are stacked along y, as in a leg, instead of along z.
-function skin(rows,count,sides,{upright=false,bones=[],color,square=.88,spine=0,slick=0}){
+export function skin(rows,count,sides,{upright=false,bones=[],color,square=.88,spine=0,slick=0}){
   const position=[],uv=[],index=[],rings=curve(rows,count),p=new T.Vector3()
   for(const [j,[along,centre,w,fore,back]] of rings.entries()) for(let i=0;i<=sides;i++){
     const a=i/sides*Math.PI*2,s=Math.sin(a),c=Math.cos(a)
@@ -58,7 +58,7 @@ function skin(rows,count,sides,{upright=false,bones=[],color,square=.88,spine=0,
   }
   return paint(g,color)
 }
-function paint(g,color){
+export function paint(g,color){
   const {position}=g.attributes,colors=new Float32Array(position.count*3)
   for(let i=0;i<position.count;i++){
     if(typeof color==='function') color(position.getX(i),position.getY(i),position.getZ(i));else tint.set(color)
@@ -68,13 +68,13 @@ function paint(g,color){
   return g
 }
 // Horn, hoof, eye and wet nose have no hair. They say so with a high u.
-const bare=(g,color)=>{
+export const bare=(g,color)=>{
   const {uv}=g.attributes
   for(let i=0;i<uv.count;i++) uv.setX(i,100+uv.getX(i)*.2)
   return paint(g,color)
 }
-const move=(g,x,y,z,rx=0,ry=0,rz=0)=>g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(1,1,1)))
-const tube=(points,r,color,sides=7,taper=1)=>{
+export const move=(g,x,y,z,rx=0,ry=0,rz=0)=>g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),new T.Vector3(1,1,1)))
+export const tube=(points,r,color,sides=7,taper=1)=>{
   const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),steps=Math.max(6,points.length*4)
   const g=new T.TubeGeometry(path,steps,r,sides)
   if(taper!==1){
@@ -222,7 +222,7 @@ export function ox(material){
   root.add(body,head,tail)
   return {root,head,legs,tail}
 }
-const plain=g=>{
+export const plain=g=>{
   const n=g.index?g.toNonIndexed():g
   for(const k of Object.keys(n.attributes)) if(!['position','normal','uv','color'].includes(k)) n.deleteAttribute(k)
   return n

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {distance,random} from './field.js'
 import {OxArt} from './oxcart.js'
+import {Cavalry} from './horse.js'
 import {page,propMesh} from './props.js'
 
 // Draws the things an operation can open, break or push. The state comes from
@@ -263,7 +264,7 @@ export class PropArt {
     this.things.set(thing,item)
     return item
   }
-  update(game,dt,t){
+  update(game,dt,t,camera){
     const {p}=game
     for(const thing of this.field.things?.values()??[]){
       if(!looks[thing.look]) continue
@@ -306,6 +307,7 @@ export class PropArt {
     this.carryLanterns(game,t)
     this.scatter(game,t)
     if(game.ops?.cart) (this.wagon??=new OxArt(this.scene,this.art,this.art?.quality)).update(game.ops.cart,this.field,t,game.still)
+    if(game.ops?.riders) (this.cavalry??=new Cavalry(this.scene,this.art,this.art?.quality)).update(game.ops.riders,this.field,camera,dt,t)
   }
   scatter(game,t){
     const decor=game.ops?.decor

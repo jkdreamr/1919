@@ -188,6 +188,17 @@ Object.assign(scenes,{
       cameras:[[x-1.9,d-.4,1.35,x-1.9,d+2,.6],[x+1.9,d-.4,1.35,x+1.9,d+2,.6],[x-1.9,d+1.9,1.4,x-1.9,d+4.2,.55],[x+1.9,d+1.9,1.4,x+1.9,d+4.2,.55],[x-4.6,d+1.4,1.3,x-1.2,d+2.3,.6]],
       times:[2.2,2.75]}
   }},
+  // The mounted police standing, at a walk, at a trot and flat out. Needs --part=1.
+  riders:{width:1280,height:720,async setup({game,view}){
+    const {seatRider}=await import('/src/riders.js')
+    const {add}=await company(game)
+    const {x,d}=at
+    const riders=[0,1.5,3.6,8.6].map((speed,i)=>({x:x+(i-1.5)*2.6,d:d+3,yaw:Math.PI*.5+(i%2?.5:-.35),speed,rolled:0,turn:0,man:add('enemy',(i-1.5)*2.6,3,0,{side:0,pose:'ride',seed:3+i,fixed:true})}))
+    game.ops={riders}
+    view.props.cavalry??=undefined
+    return {people:riders.map(r=>r.man),cameras:[[x-2.6,d-1.4,1.5,x-2.6,d+3,1.2],[x+2.6,d-1.4,1.5,x+2.6,d+3,1.2],[x,d-3.5,1.6,x,d+3,1.1]],times:[1.1,1.2,1.3,1.4,1.5],
+      tick(dt){for(const r of riders) r.rolled+=r.speed*dt,seatRider(r)}}
+  }},
   // What people do with their hands when a rifle points at them.
   scared:{width:960,height:540,async setup({game}){
     const {add}=await company(game)

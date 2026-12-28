@@ -102,6 +102,28 @@ export const acts={
     s[left?'left':'right']=[(left?1:-1)*.035,.73+.02*sin(2*pace),.05]
     s.grip=[.4,.4]
   }},
+  // One arm out for the back of a coat.
+  snatch:{play(s,t){
+    s.chest=1
+    s.bow=.34+.03*sin(t*11)
+    s.crouch=.04
+    s.nod=-.2
+    s.left=[.06,.34+.02*sin(t*13),.5]
+    s.grip=[null,.75]
+  }},
+  // In the saddle, both hands on the reins, up on the stirrups at a gallop.
+  // pull is how hard the horse is being held in.
+  ride:{sling:1,play(s,t,{pull=0,gallop=0,beat=0,reach=0}){
+    s.astride=1
+    s.chest=1
+    s.bow=.1+.34*gallop-.26*pull+.05*gallop*sin(beat)+.3*reach
+    s.nod=-.04-.2*gallop+.1*pull
+    s.lean=.03*sin(beat*.5)-.24*reach
+    const give=.05*gallop*sin(beat+.8)
+    s.right=reach?[-.44,.14-.2*reach,.36]:[-.075,.2-.03*pull,.36+give-.1*pull]
+    s.left=[.075,.21,.37+give-.12*pull]
+    s.grip=[.8,.8]
+  }},
   // Come here, now. The whole arm goes over and pulls in to the chest.
   wave:{play(s,t){
     const swing=turn(t,1.5),over=swing<.42?smooth(swing,0,.42):1-smooth(swing,.42,1)
@@ -456,7 +478,7 @@ function share(s,t,{hip,phase=0},side){
 // 'tend' was already the name of work in the fields.
 export const actOf=a=>acts[a.pose]?a.pose:a.activity!=='tend' && acts[a.activity]?a.activity:null
 
-const blank={bow:0,lean:0,twist:0,nod:0,look:0,crouch:0,kneel:0,trail:0,raise:0,chest:0,palms:0,leftTurn:0,sore:1,
+const blank={bow:0,lean:0,twist:0,nod:0,look:0,crouch:0,kneel:0,trail:0,raise:0,chest:0,astride:0,palms:0,leftTurn:0,sore:1,
   right:null,left:null,grip:null,props:null}
 export function direct(stage,name,time,context){
   Object.assign(stage,blank)

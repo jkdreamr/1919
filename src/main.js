@@ -826,7 +826,7 @@ function showBearers(){
 }
 const storyLabels=[
   [],
-  {chant:'Min-jae',crackdown:'Front of the march',aid:'Printer'},
+  {chant:'Min-jae',crackdown:'Front of the march'},
   ['','','','','','','Pistol','','Packet','','',''],
   [],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
@@ -845,7 +845,6 @@ function storyHint(step){
       if(near) return 'Press E to call for independence'
       if(!company.grip) return 'Walk to the front of the march and press E'
     }
-    if(step.event==='aid') return 'Face the printer on the ground · Hold E beside him'
   }
   if(step.approach) return 'Walk to the marker'
   if(!near) return 'Move close to the marker and press E'
@@ -1254,7 +1253,7 @@ function tick(dt){
     sound.stopLine()
     sound.combat(false)
     if(game.front===breakthrough) finishBreakthrough()
-    else screen('dead','<h2>You fell</h2>'+nav([btn('Restart Checkpoint','continue'),btn('Main Menu','home')]))
+    else screen('dead','<h2>'+(game.fate??'You fell')+'</h2>'+nav([btn('Restart Checkpoint','continue'),btn('Main Menu','home')]))
   }else if(game.done){
     // The last picture goes dark before anything else takes its place.
     if((!game.front || game.campaign) && !darker(dt)) return

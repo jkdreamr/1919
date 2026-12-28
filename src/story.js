@@ -74,9 +74,6 @@ export const chapters=[
     steps:[
       live('Paint the four corners of the flag','flag'),
       live('Hand out the declaration','market'),
-      live('Hide Min-jae from his mother','mother'),
-      live('Give the children your rice and send them home','share'),
-      live('See what Tae-sik is writing','notebook'),
       live('Read the declaration aloud','read'),
       go('Join Min-jae in the procession',-.86,12,[],'chant'),
       live('Carry the call up the street','street'),
@@ -86,16 +83,13 @@ export const chapters=[
         'Officer|解散しろ！ 道を空けろ！|Disperse! Clear the road!',
         'Min-jae|준서야, 엎드려!|Jun-seo, get down!'
       ],'crackdown'),
-      go('Bandage the wounded printer',-1.3,29,[
-        'Printer|옥분이가… 저쪽에… 파란 저고리…|Ok-bun… she went that way… blue jacket…',
-        'Jun-seo|여기 누르고 계세요. 제가 찾아볼게요.|Keep your hand here. I’ll look for her.',
-        'Printer|활자 챙기라고 해. 그래야 여길 떠나.|Tell her to save the type. It’s the only way she’ll leave.',
-        'Jun-seo|활자가 그렇게 중요해요?|Does the type matter that much?',
-        'Printer|… 아니.|…No.'
-      ],'aid'),
-      live('Pull him out from under the cart','cart'),
-      live('Stop Ok-bun before she reaches them','escort'),
-      live('Get off the road','column'),
+      live('Get the printer out of the road','trample'),
+      live('Run','lanes'),
+      live('Get over the rails','horses'),
+      live('Out through the back','yard'),
+      live('Hide behind the wall','longwall'),
+      live('Stop Ok-bun','blue'),
+      live('Get across the road','crossing'),
       live('Get Ok-bun to the print shop','wash'),
       live('Save what you can from the print shop','typecase'),
       live('Give Ok-bun time to get away','arrest'),
@@ -417,6 +411,7 @@ const numbered=[
 // By chapter: there is a meal in the first one as well as in the ruins.
 const renamed={
   0:{meal:'stakes',walk:'stakes',tread:'fence',fields:'letter',jegi:'letter',class:'letter',notice:'letter',patrol:'letter',papers:'letter',merchants:'letter',checkpoint:'letter',gate:'press',salt:'home',fold:'threshold'},
+  1:{mother:'market',share:'market',notebook:'market',aid:'trample',cart:'trample',escort:'blue',column:'crossing'},
   2:{listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
   3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'},
   7:{supper:'coats'}

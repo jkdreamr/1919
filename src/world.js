@@ -1,3 +1,4 @@
+import {backLanes,behind} from './backLanes.js'
 import {Field,random,point} from './field.js'
 import {graniteSolid} from './coverGranite.js'
 import {cellFront} from './cellBlock.js'
@@ -777,7 +778,7 @@ export function build(index, art, barricades=false) {
   }
   const village=index===4 && barricades==='hollow'
   // Spring Hollow lies where the map would have put another farm.
-  countryside(field,art,index,village?(i,j)=>!i && j===-2:undefined)
+  countryside(field,art,index,village?(i,j)=>!i && j===-2:undefined,street?behind:undefined)
   if(village) springHollow(field,art)
   // The road continues past both ends of the story lane to the adjoining districts.
   if(!forest){
@@ -993,6 +994,7 @@ export function build(index, art, barricades=false) {
     field.block(-86.6,-18.4,1.1,1.1,.34)
     if(art) hearth(art,-86.6,-18.4)
   }
+  if(street) backLanes(field,art)
   if(street && art) declarations(art,sheets)
   // Drawn only once the view passes it the mission each frame.
   if(street && art?.scene) field.procession=multitude(field,art,trunks)

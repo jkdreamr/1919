@@ -724,7 +724,7 @@ export class Operations {
     this.plan.always?.(this,dt,input)
     this.makeWay(input,dt)
     for(const a of this.people){
-      if(a.side || !a.hp || a.hidden || a.post) continue
+      if(a.side || !a.hp || a.hidden || a.post || a.hunting) continue
       if(takeFright(game,a,dt) || manners(game,a,dt)) continue
       if(a.beside && this.cart) this.keepUp(a,dt)
       else if(a.path?.length) this.stride(a,dt)
@@ -745,7 +745,7 @@ export class Operations {
     for(const home of Object.values(this.homes)) home.update(dt)
     let suspicion=0
     for(const a of this.people) if(a.calm && a.hp && a.side<0 && !a.down && !a.captive && !a.hidden) suspicion=Math.max(suspicion,a.notice||0)
-    game.suspicion=suspicion>.12?suspicion:0
+    game.suspicion=this.hunt?.on?this.hunt.level:suspicion>.12?suspicion:0
     if(this.live && this.beat && !game.done && !(game.curtain?.opens>this.clock)){
       if(this.beat.update(this,dt,input)){
         this.beat.leave?.(this)
