@@ -220,7 +220,7 @@ export class Raid extends Battle {
       posts.forEach((pos,i)=>this.enemy(from[i],'south',{key:'south'+i,guardPoint:pos,face:pos}))
       this.follow((intercepted?4:6)+(this.difficulty==='story'?0:2))
       this.tell(intercepted?'few':'many')
-      if(this.rescue.state==='home' && this.rescue.hand){
+      if(this.rescue.state==='home' && this.rescue.hand && !this.rescue.carrier.feeding){
         const {fence}=this.things
         // He has pulled two slats out so there's a way in from the road.
         fence.parts[2]=fence.parts[3]=0
@@ -516,8 +516,6 @@ export class Raid extends Battle {
       this.leave(a,point(a.x<0?-outside:outside,34))
     }
     this.tell('withdraw')
-    // A year of story goes by before the messenger sets off.
-    if(this.part!=='road') this.release()
   }
   // The picket was sent to finish the two men behind the cart. Each man keeps
   // at it until somebody gives him a better reason to shift his rifle.
@@ -621,7 +619,7 @@ export class Raid extends Battle {
       return this.run(a,dt)
     }
     if(a.unit==='crew' && this.road.toGun(a,dt)) return
-    if(a.feeding && this.stage===2) return this.serve(a,dt)
+    if(a.feeding && this.serve(a,dt)) return
     if(a===this.lee && this.road.kneel(a,dt)) return
     if(!this.stage && a.key?.startsWith('rifle') && (a.key==='rifle7' && this.road.ahead(a,dt) || this.road.volunteers(a,dt))) return
     if(a.unit==='picket' && (a.leg!=null && this.road.rush(a,dt) || this.harass(a,dt))) return
@@ -1011,17 +1009,23 @@ export class Raid extends Battle {
     if(!a) return
     Object.assign(a,{feeding:true,guardPoint:beside,pose:null,seated:false})
     if(distance(a,beside)>.9) return
-    Object.assign(gun,{locked:false,strips:3,rounds:30})
+    Object.assign(gun,{locked:false,empty:false,strips:3,rounds:30})
     if(manSu) this.shout('belts')
     this.mark()
   }
   serve(a,dt){
-    const there=distance(a,beside)<.8
-    if(!there) this.walk(a,beside,4.6,dt)
+    // When it is time to go home he runs with the rest of them.
+    const goal=this.stage===2?beside:shelter.vigil,there=distance(a,goal)<.8
+    if(there && this.stage>2){
+      Object.assign(a,{feeding:false,guardPoint:goal})
+      return false
+    }
+    if(!there) this.walk(a,goal,4.6,dt)
     else a.yaw=bearing(a,this.guns[0])
     a.target=null
     a.aim=0
     a.duck=(a.duck||0)+((there?.85:0)-(a.duck||0))*(1-Math.exp(-dt*7))
+    return true
   }
   get gunReady(){
     const [gun]=this.guns??[]
@@ -1191,7 +1195,7 @@ export class Raid extends Battle {
     const {p,orders,captive}=this
     if(this.road.beat!=='over') return this.road.update(dt)
     // Neither thread waits while the player follows the other.
-    if(captive.state==='held' && distance(p,this.scout)>24 && (p.x>13 || p.d>44 || this.clock-(this.forkAt??=this.clock)>12)){
+    if(captive.state==='held' && distance(p,this.scout)>24 && (p.x>13 || p.d>44 || this.clock-(this.forkAt??=this.clock)>20)){
       captive.state='marching'
       this.shout('marched')
     }

@@ -23,7 +23,7 @@ const secondWind={story:Infinity,resistance:80,veteran:60}
 // However hot it gets, he is good for this long behind the gun.
 const standsFor=22
 const spent=gun=>!gun.rounds && !gun.strips && !gun.feeding
-const rowOf={story:3,resistance:5,veteran:6}
+const rowOf={story:3,resistance:4,veteran:5}
 
 export class Road{
   constructor(game,saved){
@@ -51,7 +51,7 @@ export class Road{
 
   // ---- What the player is told ---------------------------------------------
   get title(){
-    return {rescue:this.game.objective.title,counter:this.upFor?'Hold the camp':'',tents:'Silence the machine gun',turn:'Turn the gun on them',
+    return {rescue:this.game.objective.title,counter:'Hold the camp',tents:'Silence the machine gun',turn:'Turn the gun on them',
       last:'Hold them off',spite:'Hold the camp',hold:'Hold them off'}[this.beat]??''
   }
   get way(){
@@ -384,16 +384,26 @@ export class Road{
   mass(){
     const {game}=this,row=this.rows++,count=(rowOf[game.difficulty]??5)-(game.stage?2:0)
     const from=arrive(game,Array.from({length:count},(_,i)=>point((i-2)*1.9,72)),{min:40})
-    summon(game,from.map((at,i)=>game.enemy(at,'mass',{key:(game.stage?'late':'mass')+row+i,face:gunSpot})),point(.5,37),{speed:4.5,at:gunSpot})
+    summon(game,from.map((at,i)=>game.enemy(at,'mass',{key:(game.stage?'late':'mass')+row+i,row,face:gunSpot})),point(.5,37),{speed:4.5,at:gunSpot})
   }
   last(dt){
     const {game,gun}=this,{p}=game
+    this.waver()
     // They come for as long as there is anything left to fire at them.
     if(this.rows<7 && this.t>(this.rows-1)*4 && game.standing('mass').length<13) this.mass()
     const near=game.unit('mass').some(a=>!a.retreating && distance(a,p)<8)
     this.dry??=spent(gun)?game.clock:undefined
     if(this.dry && game.once('empty')) game.shout('empty')
     if(this.dry && game.clock-this.dry>1.5 || near && this.t>standsFor || this.t>38) this.fall()
+  }
+
+  // Nobody walks on into that alone. When half a row is down the rest of it runs.
+  waver(){
+    const {game}=this
+    for(const a of game.standing('mass')) if(a.row!=null){
+      const row=game.people.filter(b=>b.unit==='mass' && b.row===a.row)
+      if(row.filter(able).length*2<=row.length) game.leave(a,point(a.x<0?-20:20,90))
+    }
   }
 
   // The last stand always ends the same way, and never on a loading screen.
