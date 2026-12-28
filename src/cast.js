@@ -2610,6 +2610,13 @@ const soleRotation=new THREE.Euler()
 const seatedHip=.241
 function stridePose(limb,hipHeight,seated,fall,staticSpread,outward=0){
   const {leg,shin,foot,side}=limb
+  if(limb.astride){
+    // Knees round the saddle, heels down in the stirrups.
+    leg.rotation.set(-.98,side*.34,side*.3,'ZXY')
+    shin.rotation.x=1.14
+    foot.rotation.set(-.3,side*.1,-side*.28)
+    return
+  }
   if(seated){
     // Roll from sole to toe to instep as the hips come to rest on the heels.
     // The same two-link solve places the knees on the floor on the way down.
@@ -5253,6 +5260,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
       direct(stage,act.name,time,{...act,phase,size:height,hip:blend(.84,seatedHip,sit),pace:pace??0,at:place(act.at),also:place(act.also)})
       duck*=1-busy
     }
+    for(const limb of limbs) limb.astride=busy>.5 && !!stage.astride
     root.userData.props=busy?stage.props:null
     wrap.z=bandage
     let pain=THREE.MathUtils.clamp(wound,0,1)

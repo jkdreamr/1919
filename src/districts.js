@@ -282,8 +282,9 @@ export function doorstep(art,x,d,side,along,variant,deck,paint){
   }
 }
 
-// `skip(i,j)` keeps districts empty that a map lays out for itself.
-export function countryside(field,art,index,skip){
+// `skip(i,j)` keeps districts empty that a map lays out for itself, and
+// `built(x,d)` a piece of one.
+export function countryside(field,art,index,skip,built){
   const ruined=index===3||index===6
   const region=index===3?0:index
   const beam=ruined?0x352b29:0x643e2e
@@ -385,11 +386,13 @@ export function countryside(field,art,index,skip){
     if(!ruined && (Math.round(x+d)&3)===1) art.chimneys.push({x:chimney,d:flue,y:5.2})
   }
   const tree=(x,d,size,deciduous)=>{
+    if(built?.(x,d)) return
     field.block(x,d,.45,.45,3.5,false,'wood')
     art?.tree(x,d,size,!deciduous)
     art?.shadow(x,d,5*size,5*size)
   }
   function wall(x,d,length,along=false){
+    if(built?.(x,d)) return
     const w=along?.28:length,l=along?length:.28
     field.block(x,d,w,l,1.45)
     stucco(x,.68,d,w,1.36,l,plaster)
@@ -767,6 +770,7 @@ export function countryside(field,art,index,skip){
     }
   }
   function plot(kind,x,d,s,t,rng){
+    if(built?.(x,d)) return
     if(kind==='farm'){
       for(let row=-5;row<=5;row++){
         const crop=ruined?0x584d42:row%2?0xc3a44f:0x9e9b43

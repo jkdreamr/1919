@@ -3,7 +3,9 @@ import {Multitude} from '../src/multitude.js'
 import {build} from '../src/world.js'
 
 const field=build(1)
-const blocks=JSON.stringify(field.blocks)
+// A door or a stall knows its own blocks, so the way back is left out.
+const solid=()=>JSON.stringify(field.blocks,(key,value)=>key==='thing'?value.id+value.state:value)
+const blocks=solid()
 const crowd=new Multitude(field)
 const game={p:{x:0,d:2},clock:0,tags:{}}
 const advance=(seconds,watch)=>{
@@ -51,5 +53,5 @@ for(const turnout of [.25,.5,.75,1]){
 }
 assert.ok(came.every((n,i)=>n>(came[i-1]??0)+20),came.join())
 assert.equal(came[3],early.people.length)
-assert.equal(JSON.stringify(field.blocks),blocks)
+assert.equal(solid(),blocks)
 console.log('Background march, right of way, repression and restored checkpoints passed')

@@ -95,6 +95,8 @@ function patient(game,a){
 // Everything the rig needs to know about the others.
 export function direction(view,game,state,a,dt){
   const act=state.act
+  // His hands are the reins' and his back goes with the horse.
+  if(act?.name==='ride') Object.assign(act,a.riding)
   const out={escort:0,carried:0,supportSide:undefined,between:false,act:null}
   if(act?.name){
     const partner=a.dragging||a.draggedBy

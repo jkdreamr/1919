@@ -69,7 +69,9 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
     if(shelter()) return
     if(g.goal.title==='Stop the machine gun') fromTheWall()
     // Whatever has to be done under fire is done when nobody is looking.
-    if(a && !a.cache && !a.loot && !(a.time>.8 && hot.some(a=>gap(a,p)<38 && sees(a)) && !a.raise)) press()
+    // With the bridge gone it doesn't matter who is left on the other bank.
+    const near=a?.wedge?24:38
+    if(a && !a.cache && !a.loot && !(a.time>.8 && hot.some(a=>gap(a,p)<near && sees(a)) && !a.raise)) press()
   }
   // Low and slow. If one of them could see him, out of his sight until he
   // looks somewhere else, but not all night.

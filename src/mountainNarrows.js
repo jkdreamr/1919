@@ -236,7 +236,8 @@ export const narrowsPhases=[
     },
     enter(g){
       const {tags,log,now}=g
-      for(const a of g.people.filter(a=>a.side<0 && a.hp && (a.hidden || a.leaves))) g.remove(a)
+      for(const a of g.people.filter(a=>a.side<0 && a.hp && a.leaves && g.watched(a))) a.unit='gone'
+      for(const a of g.people.filter(a=>a.side<0 && a.hp && (a.hidden || a.leaves) && a.unit!=='gone')) g.remove(a)
       Object.assign(tags.lee,{dest:null,guardPoint:null,escortSide:1})
       muster(g,flank(g).spots)
       for(const [tag,[x,d]] of Object.entries(lying(g))) g.post(tag,x,d)
@@ -341,6 +342,10 @@ export const narrowsPhases=[
     },
     update(g,dt){
       const {step}=g.now
+      // The last of the patrol, on their way down through the houses. If they
+      // are still there when it starts, they turn round.
+      for(const a of g.unit('gone')) if(a.hidden) g.remove(a)
+      else if(!a.calm) Object.assign(a,{unit:'second',leaves:false,path:null,rally:point(0,112),exit:point(0,60)})
       this.falling(g)
       if(step==='wait') this.waits(g)
       else if(step==='hold') this.holds(g,dt)
