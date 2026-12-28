@@ -18,7 +18,8 @@ export function sneak(game,bot,plan){
     const a=game.action
     if(!a || a.id==='wait' || (bot.acted.get(a.id)??0)>(a.time?400:2)) return
     if(a.time){
-      Object.assign(plan,{interact:true,go:null,face:a.at})
+      // Knocked off it by a shot, he has to let go of the key before he can start again.
+      Object.assign(plan,{interact:!ops.spent,go:null,face:a.at})
       bot.acted.set(a.id,(bot.acted.get(a.id)??0)+.2)
     }else if(bot.time-(bot.lastTap??-9)>.6){
       plan.tap='KeyE'
