@@ -1,6 +1,6 @@
 import {attention,onDuty} from './attention.js'
 import {arrive} from './arrivals.js'
-import {bandage,closeUp,dress,falls,goDown,hitAgain,lie,limp,losingHeart} from './wounded.js'
+import {bandage,closeUp,dress,falls,goDown,hitAgain,lie,limp,losingHeart,stagger} from './wounded.js'
 import {findCover} from './cover.js'
 import {takeFright} from './bystanders.js'
 import {rouse,underFire} from './contacts.js'
@@ -959,6 +959,7 @@ export class Battle {
       a.walk=0
       a.aim=0
       if(!a.hp) {
+        if(a.side && a.down<1) stagger(this,a,dt)
         a.down=Math.min(1,a.down+dt*1.8)
       }else if(a.downed) lie(this,a,dt)
       // Done with fighting, but not left behind: in the mountains he goes on

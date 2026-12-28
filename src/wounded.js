@@ -1,4 +1,5 @@
 import {distance,point,rifleHeight} from './field.js'
+import {seatOf} from './machineGun.js'
 import {inView} from './arrivals.js'
 import {trail} from './rescue.js'
 import {bark,hadEnough} from './squads.js'
@@ -165,6 +166,7 @@ export function lie(game,a,dt){
     a.draggedBy=null
     a.down=1
   }
+  if(a.down<1) stagger(game,a,dt)
   a.down=Math.min(1,a.down+dt*1.8)
   const tended=clock-(a.tendedAt??-9)<.25
   if(a.blood!=null){
@@ -265,4 +267,32 @@ function dressed(a,hp){
   const spent=unnamed(a) && !a.mortal
   return {downed:false,rising:!spent,spent,bandaged:true,blood:null,alone:0,seated:false,haven:null,limping:0,mending:spent?0:9,
     hp:Math.max(a.hp,spent?30:hp),cooldown:Math.max(a.cooldown,1.6)}
+}
+
+// Nobody comes to lie exactly on top of somebody else, or where the next man
+// has to sit to serve a gun. He staggers clear while he falls.
+export function stagger(game,a,dt){
+  a.lies??=clearOf(game,a)
+  if(!a.lies) return
+  const gap=distance(a,a.lies),step=Math.min(gap,dt*2.6)
+  if(gap<.02) return void (a.lies=false)
+  a.x+=(a.lies.x-a.x)/gap*step
+  a.d+=(a.lies.d-a.d)/gap*step
+}
+function clearOf(game,a){
+  // Somebody the story knows falls where the story wants him.
+  if(a.side>0 && !unnamed(a)) return false
+  const {field,people}=game
+  const others=people.filter(b=>b!==a && !b.hidden && (!b.hp || b.downed) && distance(a,b)<2.4).map(b=>b.lies||b)
+  const seats=(game.guns??[]).filter(gun=>!gun.broken && distance(a,gun)<3).map(gun=>({...seatOf(gun,0),wide:.35}))
+  const room=at=>[...others,...seats].reduce((least,b)=>Math.min(least,distance(at,b)-(b.wide??0)),.95)
+  const here=room(a)
+  if(here>.6) return false
+  let best=a,score=here
+  for(const far of [.45,.8,1.15]) for(let i=0;i<12;i++){
+    const angle=i*Math.PI/6+a.yaw,at=point(a.x+far*Math.sin(angle),a.d+far*Math.cos(angle))
+    const value=room(at)-.28*far
+    if(value>score+.05 && field.open(at.x,at.d,.24) && field.visible(a,at,.5,.5) && Math.abs(field.rise(a,at))<.35) best=at,score=value
+  }
+  return best===a?false:best
 }
