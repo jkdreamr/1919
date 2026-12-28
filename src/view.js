@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {tended} from './clearings.js'
 import {beats,bedside} from './coat.js'
+import {lowered} from './lowered.js'
 import {Art,textureSet} from './art.js'
 import './shading.js'
 import {Sunlight} from './sunlight.js'
@@ -1794,6 +1795,10 @@ export class View {
       pose.rest=T.MathUtils.lerp(pose.rest??Number(atEase),Number(atEase),1-Math.exp(-dt*9))
       pose.tuck=Math.max(p.cover,pose.wall,pose.rest*.8)*(1-p.aim)
       pose.haul=this.haul?T.MathUtils.smoothstep(this.haul.weight,0,1):0
+      // Down without hurry, and up again at once.
+      const down=lowered(game)
+      game.lowered=still?down:T.MathUtils.lerp(game.lowered??0,down,1-Math.exp(-dt*(down<(game.lowered??0)?11:4.2)))
+      pose.lower=game.lowered*(1-p.aim)
       if(game.signalTime && game.canWhistle) pose.tuck+=Math.sin(Math.PI*game.signalTime)
       pose.vault=null
     }
@@ -2025,6 +2030,14 @@ export class View {
         model.rotation.x+=weight*(.027*pose.surge-.022*drive-.054*impact)
         model.rotation.z+=weight*(.055*pose.lateral+.025*run*Math.sin(p.pace-.48))
       }
+    }
+    if((kind==='long'||kind==='short') && pose.lower>.001){
+      const low=Math.min(1,pose.lower),away=Math.max(0,pose.lower-1),long=kind==='long'
+      model.position.y-=(long?.13:.15)*low+.5*away
+      model.position.x-=(long?.02:.0)*low
+      model.rotation.x-=(long?.5:.62)*low+.3*away
+      model.rotation.y+=(long?.42:.2)*low
+      model.rotation.z+=(long?.1:0)*low
     }
     if((kind==='long'||kind==='short') && pose.haul!==undefined){
       // One hand for the weapon, hanging at the hip, while the other is full.

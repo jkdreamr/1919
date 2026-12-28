@@ -1219,7 +1219,7 @@ function hud(dt){
   $('progress').hidden=!progress
   if(progress) $('progress').style.transform='translateX(-50%) scaleX('+progress+')'
   const armed=['long','short'].includes(game.kind)
-  $('reticle').hidden=!armed||!!progress||!!game.arm
+  $('reticle').hidden=!armed||game.lowered>.6||!!progress||!!game.arm
   $('timing').hidden=!game.arcade||!armed||!game.reload||game.handsBusy||!!action
   if(game.reload){
     $('timing').style.setProperty('--cursor',game.reload*100+'%')
@@ -1244,7 +1244,8 @@ function hud(dt){
   const gun=game.manning
   hudText('ammo',gun?gun.feeding?'Feeding':gun.overheated?'Too hot':gun.rounds+(Number.isFinite(gun.strips)?' / '+gun.strips*30:''):
     armed?(game.reload?'Reloading':game.ammo[game.kind]+' / '+remaining):'')
-  const held=armed && !gun?p.grenades:0
+  $('ammo').classList.toggle('down',game.lowered>.6 && !gun)
+  const held=armed && !gun && !(game.lowered>.6)?p.grenades:0
   if($('grenades').childElementCount!==held) $('grenades').replaceChildren(...Array.from({length:held},()=>document.createElement('i')))
   const backup=game.kind==='long'?'short':'long'
   const canDraw=armed && !gun && !p.grenades && game.index>=4 && game.fighting && !game.handsBusy && !game.swap &&

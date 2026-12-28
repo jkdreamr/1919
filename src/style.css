@@ -460,7 +460,9 @@ kbd{
 #ammo{
   bottom:calc(4.6vh + 11px);right:var(--gutter);
   font:600 clamp(27px,4.45vh,50px)/1.2 var(--serif);
+  transition:opacity .3s;
 }
+#ammo.down{opacity:0}
 #backup:not(:empty){
   position:absolute;right:var(--gutter);
   bottom:calc(4.6vh + 14px + clamp(33px,5.34vh,60px));

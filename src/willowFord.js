@@ -826,6 +826,7 @@ const roof={
       }
       return false
     }
+    ops.solemn=true
     ops.aim(p.d>44.9?point(-11.2,44.1):him,'','Get her out','')
     if(p.d<49 && ops.once('last',[S('…그래. '+numbers[total(ops)-1][0]+'. 다 됐다.','…There. '+numbers[total(ops)-1][1]+'. That’s everybody.'),J('하나 더 있어요. 선생님이요.','There’s one more. You.'),
       S('…세는 사람은 안 센다니까.','…I told you. The one counting doesn’t count.')])) facts.out=1
