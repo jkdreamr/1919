@@ -441,7 +441,7 @@ export class PropArt {
       const {a,lamp,flame}=near[i]??{}
       // Gentle up close, or the face of whoever holds it burns out.
       light.intensity=(a?5.2:flame?4.9*(flame.lamp??1):0)*(.93+.07*Math.sin(t*9+i*2))
-      if(near[i]) light.intensity*=this.field.veil?.(p,a??flame)??1
+      if(near[i]) light.intensity*=this.field.lampShare?.(p,a??flame)??1
       if(a) light.position.copy(lamp.body.position).add(place.set(0,.32,0))
       else if(flame) light.position.set(flame.x,this.field.ground(flame)+(flame.y??0)+.27*(flame.scale??1)+.2,-flame.d)
     }

@@ -1,5 +1,6 @@
 // One page, one player who never reloads it: every chapter, then every battle,
-// each opened from the menu of the one before and started again once.
+// each opened from the menu of the one before and started again once. A grenade
+// goes off a little way from him in every one of them, beside a lit lantern.
 //   node tools/play/through.mjs [url] [names…]        e.g. new level2 levelraid raid deploy0
 // Whatever throws on the way in or out leaves him on a dead screen, so any
 // error at all fails it.
@@ -48,6 +49,13 @@ for(const name of names){
   try{
     await enter(...way[name]??(name.startsWith('saved')?['continue']:name.startsWith('level')?['chapters',name]:['fronts',name]))
     await run.step(12)
+    // Somewhere he survives it. What is on screen must go on being drawn.
+    await page.evaluate(async()=>{
+      const {explode}=await import('/src/grenades.js'),{game}=window.__1919,{p}=game
+      game.people.push({name:'Lantern',role:'villager',side:0,hp:100,x:p.x+1,d:p.d+1,yaw:0,seed:1,lantern:true,staged:true})
+      explode(game,{x:p.x+9,d:p.d+9})
+    })
+    await run.step(6)
     await page.keyboard.press('Escape')
     await run.step(2)
     await enter('continue')

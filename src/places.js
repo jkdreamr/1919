@@ -80,7 +80,7 @@ export function printShop(field,art,night){
     for(const [a,b] of [[south,from],[to,north]]) field.block(front,(a+b)/2,.24,b-a,2.9)
     // How much of a lamp on the other side of these walls gets through to him.
     const within=at=>Math.abs(at.x-x)<press.w/2 && Math.abs(at.d-d)<press.l/2,part=u=>Math.max(0,Math.min(1,u))
-    field.veil=(p,lamp)=>{
+    field.lampShare=(p,lamp)=>{
       if(field.things.get('pressDoor').state==='open' || within(p)===within(lamp)) return 1
       const out=within(p)?lamp:p
       return Math.max(part(out.x-front+.6),part(south+.6-out.d))
