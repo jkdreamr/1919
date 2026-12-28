@@ -84,10 +84,10 @@ const changes={
 }
 function objectSound(thing,{from,to,part}){
   if(part!==undefined) return changes[thing.kind]?.part??'slat'
-  if(thing.kind==='gate' && from==='barred' && to!=='broken') return 'bar'
+  const {surface}=thing.blocks?.[0]??thing
+  if(thing.kind==='gate' && from==='barred' && to!=='broken') return surface==='metal'?'lock':'bar'
   const known=changes[thing.kind]?.[to]
   if(known) return known
-  const {surface}=thing.blocks?.[0]??thing
   if(to==='broken') return surface==='glass'?'lamp':surface==='pottery'?'jar':surface==='stone'?'rubble':'splinter'
   return surface==='metal'?'knock':'creak'
 }
@@ -216,7 +216,7 @@ export class Hearing {
     const at=change.part===undefined?thing:{...thing,...partCentre(thing,change.part)}
     const flight=thing.strike && this.game.clock-thing.struckAt<.02?distance(thing.struckBy??this.game.p,thing)/720:0
     this.play(name,{x:at.x,d:at.d,y:.8},{kind:'thing',flight})
-    if(name==='bar') this.play('creak',{x:at.x,d:at.d,y:.8},{kind:'thing',flight:.5})
+    if(name==='bar' || name==='lock') this.play('creak',{x:at.x,d:at.d,y:.8},{kind:'thing',flight:.5})
   }
 
   // Somebody is hit. Most of them only lose their breath. Four in ten of those

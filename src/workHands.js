@@ -185,27 +185,40 @@ const works={
       }
     }
   },
-  // A ring of keys. The right hand finds the lock, the left holds the door still.
+  // One long key out of his fist and the rest of the ring below it. The right
+  // hand finds the lock and turns, the left holds the door still.
   key(root,material,left,right){
-    const ring=new Batch(),iron=0x4b4a48
-    for(let i=0;i<14;i++){
-      const at=k=>[-.03+.026*sin(k*PI/7),-.035+.026*cos(k*PI/7),-.045]
-      ring.line(iron,at(i),at(i+1),.0024,.0024,6)
+    const iron=0x8d8678,worn=0xb3a98f
+    const one=(batch,from,to,r)=>{
+      const at=k=>from.map((v,i)=>v+(to[i]-v)*k)
+      batch.line(iron,at(0),at(1),r,r*.92,8)
+      return at
     }
-    ring.line(iron,[-.032,-.012,-.05],[-.034,-.012,-.135],.0034,.003,7)
-    ring.box(iron,-.034,-.022,-.127,.004,.017,.013)
-    for(const [x,z] of [[-.05,.012],[-.02,.02],[-.008,-.006]]){
-      ring.line(iron,[-.032,-.06,-.045],[x,-.125,-.045+z],.0028,.0024,6)
-      ring.box(iron,x,-.12,-.052+z,.012,.012,.003)
+    const key=new Batch()
+    one(key,[-.012,.012,.02],[-.012,.012,-.2],.0052)
+    key.line(worn,[-.012,.012,-.188],[-.012,.012,-.204],.0066,.0066,8)
+    key.box(worn,-.012,-.006,-.186,.006,.03,.024)
+    key.mesh(right,material,'Key')
+    const bunch=new Batch(),r=.029
+    for(let i=0;i<16;i++){
+      const at=k=>[r*sin(k*PI/8),-r+r*cos(k*PI/8),0]
+      bunch.line(iron,at(i),at(i+1),.0034,.0034,7)
     }
-    ring.mesh(right,material,'Keys')
-    root.userData.pose=({action=0})=>{
-      const out=smooth(action,0,.26),turn=smooth(action,.42,.62)-.55*smooth(action,.64,.7)+.55*smooth(action,.74,.86)
-      right.position.set(.2-.09*out,-.4+.22*out,-.32-.17*out-.045*smooth(action,.28,.4))
-      right.rotation.set(-.3+.12*out,.12*out,.05-.85*turn)
-      left.position.set(-.21+.03*out,-.42+.27*out,-.34-.17*out)
-      left.rotation.set(-.3+.25*out,.25,1.05*out)
-      left.userData.flex?.(.2+.72*out)
+    for(const [x,z,long] of [[-.02,.01,.075],[.002,-.012,.088],[.022,.008,.068]]){
+      const y=-r-Math.sqrt(r*r-x*x)
+      one(bunch,[x,y,z*.4],[x*1.5,y-long,z],.0042)
+      bunch.box(worn,x*1.5+.009,y-long+.012,z,.018,.018,.005)
+    }
+    const hung=bunch.mesh(right,material,'Keys',-.018,-.036,-.022)
+    root.userData.pose=({action=0,time=0})=>{
+      const out=smooth(action,0,.24),into=smooth(action,.26,.4),turn=smooth(action,.44,.64)-.5*smooth(action,.65,.7)+.5*smooth(action,.74,.88)
+      right.position.set(.21-.11*out,-.46+.33*out,-.3-.12*out-.05*into)
+      right.rotation.set(.1*(1-out),.22*out,.5-1.5*turn)
+      hung.rotation.z=-right.rotation.z+.16*sin(time*7)*(1-.5*out)
+      left.position.set(-.23+.04*out,-.46+.37*out,-.32-.22*out)
+      left.rotation.set(-.12-.1*out,.2,.6*out)
+      left.userData.flex?.(.2+.75*out)
+      right.userData.flex?.(.95)
     }
   },
   // Two ends of a cord, over and under, then drawn tight.
@@ -373,7 +386,7 @@ export function workHands(kind){
   // Wrist by wrist, for work that isn't done with two fists.
   const [l,r]={
     lay:['pinch','pinch'],write:['open','pinch'],grind:['open','pinch'],wipe:['open','open'],twist:['open','open'],
-    tie:['pinch','pinch'],push:['open','open'],key:['grip','pinch']
+    tie:['pinch','pinch'],push:['open','open'],key:['grip','grip']
   }[kind]??['grip','grip']
   const left=handShape(root,material,-1,l),right=handShape(root,material,1,r)
   works[kind](root,material,left,right)

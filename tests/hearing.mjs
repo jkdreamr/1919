@@ -65,6 +65,7 @@ const world=(more={})=>({p:{x:0,d:0,y:1.65,yaw:0,pitch:0,hp:100,effort:0,breath:
     {kind,x:5,d:5,blocks:[{surface,left:4,right:6,start:5,end:5.2}]},change)).map(c=>c.name)
   assert.deepEqual(said('cart',{from:'whole',to:'broken'}),['wheel'])
   assert.deepEqual(said('gate',{from:'barred',to:'open'}),['bar','creak'])
+  assert.deepEqual(said('gate',{from:'barred',to:'open'},'metal'),['lock','creak'])
   assert.deepEqual(said('gate',{from:'closed',to:'open'}),['creak'])
   assert.deepEqual(said('gate',{from:'open',to:'closed'}),['slam'])
   assert.deepEqual(said('fence',{from:'whole',to:'whole',part:0}),['slat'])

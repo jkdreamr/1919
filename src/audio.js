@@ -964,7 +964,7 @@ const surfaces = new Set(['step', 'wood', 'stone', 'ash', 'grass', 'water', 'scr
 
 const own = new Set(['click', 'breath', 'inhale', 'exhale', 'hurt', 'nearMiss', 'crack', 'heartbeat', 'pin'])
 // Anything a player might want to turn towards.
-const landmarks = new Set(['runnerWhistle', 'namil', 'namilShort', 'namilCall', 'plunge', 'tockLow', 'tockHigh', 'drip', 'oxbell', 'low', 'hum', 'humFar', 'crunch', 'snort', 'slap', 'gallop', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'slat', 'jar', 'lamp',
+const landmarks = new Set(['runnerWhistle', 'namil', 'namilShort', 'namilCall', 'plunge', 'tockLow', 'tockHigh', 'drip', 'oxbell', 'low', 'hum', 'humFar', 'crunch', 'snort', 'slap', 'gallop', 'whistle', 'wheel', 'creak', 'slam', 'bar', 'lock', 'slat', 'jar', 'lamp',
   'splinter', 'collapse', 'rubble', 'call', 'step', 'wood', 'stone', 'ash', 'grass', 'water', 'scrape', 'knock', 'door', 'pottery', 'signal', 'knocked', 'gun', 'gunFeed', 'gunReady'])
 
 const cutsLoading = new Set(['ready', 'switch', 'reload', 'swing', 'pin', 'gunReady'])
@@ -1484,6 +1484,19 @@ function effect(mix, name, time, pan, gain, listener, openBolt, metres = 0, wher
       voice.noise(540 * pitch, 0.9, 0.34, 0.24, 0.09)
       voice.noise(1450 * pitch, 1.3, 0.24, 0.13, 0.06, 0.07)
       voice.noise(range(2100, 3300), 2.6, 0.07, 0.07, 0.004, range(0.14, 0.32))
+      break
+    case 'keys':
+      for (const delay of [0, range(0.05, 0.09), range(0.13, 0.2), range(0.24, 0.33)]) {
+        const hz = range(1700, 3200)
+        voice.tone(hz, 0.16, 0.05, 0.002, hz * 0.98, delay)
+        voice.tone(hz * 2.7, 0.07, 0.022, 0.001, hz * 2.66, delay)
+      }
+      break
+    case 'lock':
+      // Iron on iron, a wide old bolt that drops into place.
+      bolt(voice, 0, 0.72, 0.4)
+      latch(voice, 0.035, 232, 0.5)
+      voice.tone(96, 0.12, 0.17, 0.002, 71, 0.04)
       break
     case 'door':
       latch(voice, 0, 315, 0.38)
