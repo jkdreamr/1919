@@ -577,6 +577,11 @@ export const narrowsPhases=[
       g.talk('turns')
       g.step('cover')
     },
+    // A shell in the air isn't in a save. If it never came down it comes again.
+    restore(g){
+      const {now,log,tags}=g,landed={chilBok:tags.chilBok?.activity==='blind',giTae:now.gi,mentor:log.hand}
+      now.did=now.did?.filter(id=>!['chilBok','giTae','mentor'].some(who=>id==='who'+who && !landed[who]))
+    },
     describe(g){
       const {step,gi}=g.now
       const hint=g.shells.some(s=>!s.burst && distance(s,g.p)<7)?'Shell. Move':''
@@ -666,7 +671,7 @@ export const narrowsPhases=[
       }
       log.hand=true
       for(const tag of ['lookout','manSu','sunDal','deokJae']) if(tags[tag]?.bears) g.unbear(tag)
-      for(const [tag,[x,d]] of Object.entries(rocks)) if(tags[tag]?.hp) Object.assign(tags[tag],{dest:g.field.nearest(x,d),path:null,guardPoint:null,pinned:false,downed:false,speed:2.4})
+      for(const [tag,[x,d]] of Object.entries(rocks)) if(tags[tag]?.hp) Object.assign(tags[tag],{dest:g.field.nearest(x,d),path:null,guardPoint:null,pinned:false,downed:false,lying:false,speed:2.4})
       Object.assign(tags.giTae,{wound:1,vital:true,hp:60})
       Object.assign(tags.sunDal,{wound:1})
       Object.assign(tags.chilBok,{wound:1,activity:'blind'})

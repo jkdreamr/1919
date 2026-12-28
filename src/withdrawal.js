@@ -545,7 +545,7 @@ export class Mountains extends Chapter {
     const a=this.tags[tag],b=this.tags[burden]
     if(!a?.hp || !b?.hp) return false
     Object.assign(a,{bears:burden,support:1,supportWeight:.8,command:null})
-    Object.assign(b,{borne:tag,support:-1,supportWeight:.8,down:0,seated:false,dest:null,path:null,guardPoint:null,command:null})
+    Object.assign(b,{borne:tag,support:-1,supportWeight:.8,down:0,lying:false,seated:false,dest:null,path:null,guardPoint:null,command:null})
     return true
   }
   unbear(tag){

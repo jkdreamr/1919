@@ -101,6 +101,22 @@ for(const a of save.roster) if(a.unit==='picket') a.calm=false
 const tries=[1,2,3,4].map(()=>make(structuredClone(save)).unit('picket').length)
 assert.ok(tries[0]===tries[1] && tries[2]<tries[1] && tries[3]<=tries[2],'fewer men from the third try on: '+tries)
 
+// Saved while the shell meant for Gi-tae was in the air. It has to come down
+// after all, or nobody ever leaves the hill.
+const hill=make({index:5,stage:0,fresh:true,mountain:true})
+hill.begin('turns')
+hill.step('run')
+Object.assign(hill.now,{falls:7,did:['whochilBok','runUp','whogiTae']})
+hill.checkpoint()
+const held=make(JSON.parse(hill.kept.at(-1)))
+for(let t=0;t<90 && held.phase.id==='turns';t+=1/30){
+  Object.assign(held.p,{x:-18.6,d:151.4,hp:100})
+  held.update(1/30,still)
+}
+assert.equal(held.phase.id,'overhang','a shell in the air when it was saved')
+// Somebody else carried him up. He is on his feet again when they move on.
+assert.ok(held.tags.giTae.hp && !held.tags.giTae.lying,'Gi-tae left lying')
+
 // The noodle stall is remembered, and never mentioned by those who had none.
 for(const [known,lines] of [[[],'voice'],[['takings'],'voiceSold'],[['takings','noOnion'],'voiceOnion']]){
   const game=make(opening(5,{}),known)
