@@ -572,7 +572,7 @@ export class Mission extends Chapter {
   // them behind something. They are hit as often as anywhere else.
   get scatter(){return {5:.85,6:.75,7:.7}[this.index]??1}
   // At the ford they are cold, tired and firing over other people's heads.
-  get drill(){return this.index===6?1.6:1}
+  get drill(){return this.ops?.beat?.drill??(this.index===6?1.6:1)}
   get singled(){return this.index===6 && this.difficulty!=='story'?2:0}
   playerHitChance(range){
     const chance=super.playerHitChance(range)

@@ -22,7 +22,7 @@ export function strikeTarget(game,far=reach,wide=.8){
 // False when there is nobody to hit, so that the key can mean something else.
 export function strikeOut(game){
   const {p}=game
-  if(game.index<4 || p.hp<=0 || game.busy || game.hauling || game.locked || !['long','short'].includes(game.kind) || !strikeTarget(game,2.3)) return false
+  if(game.index<4 || p.hp<=0 || game.occupied || game.hauling || game.locked || !['long','short'].includes(game.kind) || !strikeTarget(game,2.3)) return false
   game.reload=game.buffered=0
   game.blow={at:game.clock,landed:false}
   game.strikes=(game.strikes??0)+1
