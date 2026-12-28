@@ -33,7 +33,8 @@ const rounds={
   yard2:[{x:12.4,d:48.2,wait:2.8,yaw:0},{x:12.2,d:56.6,wait:2.6,yaw:-1.57},{x:12.2,d:66.8,wait:3.4,yaw:Math.PI},{x:3.4,d:65.8,wait:2.2,yaw:-1.57}],
   // Between the wash-house and the drain, so that corner is never quite empty.
   yard3:[{x:10.4,d:52.6,wait:3,yaw:.2},{x:13.2,d:60.4,wait:2.6,yaw:.9},{x:11.6,d:67.6,wait:3.6,yaw:Math.PI},{x:6.4,d:61.6,wait:3,yaw:-1.3}],
-  keys:[{x:-3,d:43.2,wait:6.5,yaw:-2.3},{x:-5.7,d:41.2,wait:3,yaw:-1.57},{x:-2.2,d:40.4,wait:4,yaw:0}]
+  // He listens to the shouting in the yard, with his back to the door.
+  keys:[{x:-3,d:43.2,wait:6.5,yaw:-.5},{x:-5.7,d:41.2,wait:3,yaw:-1.57},{x:-2.2,d:40.4,wait:4,yaw:0}]
 }
 const outside=a=>a.d>72.7 || a.x>16.5
 const trees=point(6,85)
@@ -126,7 +127,7 @@ function manYard(ops){
 }
 // He has been out there all night, not since somebody opened a door.
 function keeper(ops){
-  if(!ops.who('keeper')) ops.cast('keeper','enemy',-3,43.2,{side:-1,unit:'keeper',calm:true,yaw:-2.3,round:rounds.keys,leg:0})
+  if(!ops.who('keeper')) ops.cast('keeper','enemy',-3,43.2,{side:-1,unit:'keeper',calm:true,yaw:-.5,round:rounds.keys,leg:0})
 }
 function gatekeeper(ops){
   if(!ops.who('gateman')) ops.cast('gateman','enemy',1.7,69.6,{side:-1,unit:'watch',calm:true,yaw:Math.PI,fixed:true,keeps:true,round:[{x:1.7,d:69.6,wait:60,yaw:Math.PI}],leg:0})

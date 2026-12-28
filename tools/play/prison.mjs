@@ -1,6 +1,6 @@
 // Play the whole prison, from the first night to the reeds outside, on keys and
 // mouse alone.
-//   node tools/play/prison.mjs [seed] [listen|rush] [v] [quiet=0 pick=L own=LS wrong=1 dead=0 brothers=SS reload=1 until=sweep]
+//   node tools/play/prison.mjs [seed] [listen|rush] [v] [quiet=0 to=cell5 fed=cell1 own=LS wrong=1 dead=0 brothers=SS reload=1 until=sweep stage=9]
 import {fileURLToPath} from 'node:url'
 import {bearing,distance,point,random} from '../../src/field.js'
 import {Mission} from '../../src/mission.js'
@@ -44,16 +44,16 @@ export function sneak(game,bot,plan){
     // Somebody is on his way out through the guardroom. The wash-house is dark.
     const keeper=ops.who('keeper'),facing=keeper?.hp && keeper.calm && (keeper.leg===2 || Math.cos(bearing(keeper,point(.4,41))-keeper.yaw)>.3)
     if(p.d>35 && watchmen.some(a=>a.d>14 && a.d<46.5)){
-      if(facing && p.d<41.4 && Math.abs(p.x)<1.2) return Object.assign(plan,{go:point(.95,37.2),near:.3,face:point(0,39)}),true
+      if(facing && p.d<41.4 && Math.abs(p.x)<1.2) return Object.assign(plan,{go:point(.5,37.4),near:.3,face:point(0,39)}),true
       if(!ops.passable('wash') && game.action?.id==='openwash') return act()
       return Object.assign(plan,{go:ops.passable('wash')?point(5.9,41.4):point(.5,42),face:point(1.2,42),near:.4}),true
     }
     if(act()) return true
     if(!facts.keys && keeper?.calm && keeper.hp){
-      // He warms his hands with his back to the door, and then he walks about.
+      // He stands with his back to the door, and then he walks about.
       const busy=keeper.leg===0 && keeper.waitFrom!=null
-      if(p.x>-1.2 && !(busy && ops.clock-keeper.waitFrom<2.5)) return Object.assign(plan,{go:point(.95,37.4),near:.4,face:point(-1.2,40)}),true
-      if(!busy && distance(p,keeper)>2.5) return Object.assign(plan,{go:point(-6.6,37.2),near:.4,face:keeper}),true
+      if(p.x>-1.2 && !(busy && ops.clock-keeper.waitFrom<2.5)) return Object.assign(plan,{go:point(.5,37.6),near:.4,face:point(-1.2,40)}),true
+      if(!busy && distance(p,keeper)>2.5) return Object.assign(plan,{go:point(-6,37.4),near:.4,face:keeper}),true
       Object.assign(plan,{go:distance(keeper,p)<1.3?null:point(keeper.x-Math.sin(keeper.yaw),keeper.d-Math.cos(keeper.yaw)),near:.3,face:keeper})
       return true
     }
@@ -88,11 +88,11 @@ export function sneak(game,bot,plan){
   return true
 }
 
-export function playPrison({seed=1,mode='rush',difficulty='resistance',skill=.5,quiet=true,reload=false,until,limit=1500,deeds=[],watch,...answers}={}){
+export function playPrison({seed=1,mode='rush',difficulty='resistance',skill=.5,quiet=true,reload=false,until,limit=1500,stage=0,deeds=[],watch,...answers}={}){
   Math.random=random(seed*977)
   const field=build(2),run={clock:0,deaths:0,per:{},saves:[],conjured:[],track:[]}
   const make=save=>{
-    const g=run.game=new Mission(field,2,(event,data)=>{if(event==='save') run.saves.push(JSON.stringify(data))},save??{index:2,stage:0,v:2,deeds})
+    const g=run.game=new Mission(field,2,(event,data)=>{if(event==='save') run.saves.push(JSON.stringify(data))},save??{index:2,stage:+stage,v:2,deeds})
     g.difficulty=difficulty
     return g
   }
