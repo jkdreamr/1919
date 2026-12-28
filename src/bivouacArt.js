@@ -9,6 +9,7 @@ import {arms,barrier,bed,boots,cows,height,hooves,hurdles,medic,naps,onRun,rubs,
 // Nureongi, two of her colleagues, the captain's lamp-lit tent and everything
 // that hangs, stands or leans in the way between it and the gully.
 const facts=game=>game.ops?.facts??{}
+const ease=(now,to,dt)=>Math.abs(to-now)<.004?to:now+(to-now)*(1-Math.exp(-dt*5))
 let raised=0
 const rows=(n,make)=>Array.from({length:n},(_,i)=>make(i))
 const oak=0x74543a,pale=0x8f6d4b,dark=0x4a3626
@@ -90,6 +91,63 @@ function writer(c,w,h,t,shown){
   c.stroke()
   c.fillRect(w*.44,h*.86,w*.42,h*.04)
   c.fillRect(w*.7,h*.7,w*.03,h*.16)
+}
+
+// The two of them on the closed flap, in metres from the foot of the tent pole.
+// One walks up and down and the other one writes. talk is who has the word.
+function council(c,w,h,t,{talk,door=0}){
+  c.setTransform(1,0,0,1,0,0)
+  c.globalAlpha=1
+  const lamp=c.createRadialGradient(w*.6,h*.66,3,w*.52,h*.62,w*.62)
+  lamp.addColorStop(0,'#ffe9b8')
+  lamp.addColorStop(.3,'#f0bf78')
+  lamp.addColorStop(1,'#5b4428')
+  c.fillStyle=lamp
+  c.fillRect(0,0,w,h)
+  c.setTransform(w/4.1,0,0,-h/2.35,w/2,h)
+  c.lineCap=c.lineJoin='round'
+  const line=(width,...points)=>{
+    c.lineWidth=width
+    c.beginPath()
+    for(const [x,y] of points) c.lineTo(x,y)
+    c.stroke()
+  }
+  const blob=(x,y,rx,ry,turn=0)=>{c.beginPath();c.ellipse(x,y,rx,ry,turn,0,7);c.fill()}
+  // First the soft edge, then the shadow.
+  for(const [alpha,grow] of [[.28,.05],[.8,0]]){
+    c.fillStyle=c.strokeStyle='rgba(26,16,9,'+alpha+')'
+    // At the table, bent over the list.
+    const dip=t%7>6?1:0,row=.03*(Math.floor(t/2.3)%5),stroke=dip?0:(t*1.3)%1,nod=talk==='clerk'?.03*Math.sin(t*9):.01*Math.sin(t)
+    c.beginPath()
+    c.moveTo(-1.36-grow,0)
+    c.bezierCurveTo(-1.4-grow,.5,-1.26-grow,.8+grow,-1.02,.82+grow)
+    c.bezierCurveTo(-.84+grow,.82,-.8+grow,.5,-.82+grow,0)
+    c.fill()
+    blob(-.95,1.02+nod,.115+grow,.145+grow,-.3)
+    line(.11+grow,[-1,.7],[-.84,.4],[-.62+row+.1*dip,.5+.05*stroke])
+    line(.022+grow*.4,[-.6+row+.1*dip,.42+.05*stroke],[-.57+row+.1*dip,.7+.05*stroke])
+    c.fillRect(-.9-grow,.32-grow,.72+2*grow,.06+2*grow)
+    // Cap, collar, both hands behind him. He turns at the end of every length.
+    const walk=t*.55,x=door?.1:.3+.24*Math.sin(walk),way=door?-1:Math.cos(walk)>0?1:-1,k=door?1.16:1,bob=door?0:.012*Math.abs(Math.sin(t*3.4))
+    const at=(u,v)=>[x+u*way*k,v*k+bob],step=door?0:.13*Math.sin(t*3.4)*Math.abs(Math.cos(walk))
+    c.beginPath()
+    for(const [u,v] of [[-.17,.62],[-.2,.95],[-.15,1.24],[-.06,1.33],[.07,1.33],[.15,1.22],[.17,.95],[.19,.62]]) c.lineTo(...at(u+Math.sign(u)*grow,v))
+    c.fill()
+    for(const s of [-1,1]) line(.13+grow,at(.05*s,.7),at(.05*s+step*s*.6,.36),at(.05*s+step*s,.03))
+    blob(...at(.01,1.43),.09*k+grow,.115*k+grow)
+    c.beginPath()
+    for(const [u,v] of [[-.115,1.49],[-.125,1.58],[.1,1.6],[.115,1.51],[.2,1.465],[.1,1.48]]) c.lineTo(...at(u,v))
+    c.fill()
+    // When he speaks, the hand comes out in front and says it again.
+    if(talk==='captain') line(.075+grow,at(.08,1.2),at(.24,1),at(.4,1.14+.07*Math.sin(t*7)))
+    else line(.075+grow,at(-.1,1.2),at(-.23,.98),at(-.1,.86))
+  }
+  c.setTransform(1,0,0,1,0,0)
+  // Where the two halves lap over each other, and the tapes that tie them.
+  c.strokeStyle='rgba(50,34,18,.6)'
+  c.lineWidth=2.5
+  c.beginPath();c.moveTo(w*.5,0);c.lineTo(w*.5,h);c.stroke()
+  for(const y of [.36,.58,.8]) c.strokeRect(w*.488,h*y,w*.024,2)
 }
 
 const up=new T.Vector3(0,1,0),from=new T.Vector3(),to=new T.Vector3(),end=new T.Vector3()
@@ -286,6 +344,7 @@ export class OxCamp extends SetArt {
     canvas.height=256
     this.wall={canvas,c:canvas.getContext('2d'),map:new T.CanvasTexture(canvas),at:-9}
     this.wall.map.colorSpace=T.SRGBColorSpace
+    writer(this.wall.c,384,256,0,true)
     const lit=new T.MeshLambertMaterial({map:this.wall.map,emissive:0xffffff,emissiveMap:this.wall.map,emissiveIntensity:.62,side:T.DoubleSide})
     const blank=document.createElement('canvas')
     blank.width=blank.height=64
@@ -302,15 +361,23 @@ export class OxCamp extends SetArt {
       const mesh=new T.Mesh(g,material)
       mesh.position.set(x,floor,-d)
       this.scene.add(mesh)
+      return mesh
     }
     const l=2.35,w=2.05,h=2.35,low=.75
-    // South and north: an upright wall, then the slope. West is the way in.
+    // South and north: an upright wall, then the slope. West is the way in,
+    // and at night that is kept shut.
     face([[-l,0,w],[l,0,w],[l,low+.9,w-.72],[-l,low+.9,w-.72]],[[0,0],[1,0],[1,1],[0,1]],lit)
     for(const [a,b] of [[1,-1]]) face([[-l*a,low+.9,w-.72],[l*a,low+.9,w-.72],[l*a,h,0],[-l*a,h,0]],[[0,.8],[1,.8],[1,1],[0,1]],plain)
     face([[-l,0,-w],[l,0,-w],[l,h,0],[-l,h,0]],[[0,0],[1,0],[1,1],[0,1]],plain)
     face([[l,0,w],[l,0,-w],[l,h,0]],[[0,0],[1,0],[.5,1]],plain)
-    face([[-l,0,w],[-l,0,.55],[-l,h,0]],[[0,0],[.4,0],[.5,1]],plain)
-    face([[-l,0,-.55],[-l,0,-w],[-l,h,0]],[[.6,0],[1,0],[.5,1]],plain)
+    const door=document.createElement('canvas')
+    door.width=door.height=256
+    this.flap={canvas:door,c:door.getContext('2d'),map:new T.CanvasTexture(door),at:-9,open:0}
+    this.flap.map.colorSpace=T.SRGBColorSpace
+    council(this.flap.c,256,256,0,{})
+    const shown=new T.MeshLambertMaterial({map:this.flap.map,emissive:0xffffff,emissiveMap:this.flap.map,emissiveIntensity:.62,side:T.DoubleSide})
+    face([[-l,0,-w],[-l,0,0],[-l,h,0]],[[0,0],[.5,0],[.5,1]],shown)
+    this.flap.edge=face([[-l,0,0],[-l,0,w],[-l,h,0]],[[.5,0],[1,0],[.5,1]],shown)
     for(const [px,pz,py] of [[-l,0,h+.1],[l,0,h+.1],[rubs.x-x,d-rubs.d,1.35]]){
       const post=new T.Mesh(new T.CylinderGeometry(.045,.05,py,7),new T.MeshLambertMaterial({color:oak}))
       post.position.set(x+px,floor+py/2,-d+pz)
@@ -396,10 +463,27 @@ export class OxCamp extends SetArt {
       if(led || state.snag || state.held && !f.loose) this.hang(state.snag?.03:led?.34:.22)
     }
     for(const [i,cow] of this.others.entries()) if(distance(p,cows[i])<30) this.walk(cow,{...cows[i],nod:.15+.5*Math.max(0,Math.sin(t*.13+i*2)),look:.3*Math.sin(t*.2+i)},t+i*3)
-    if(distance(p,tents.find(q=>q.id==='captain'))<24 && t-this.wall.at>.09){
-      this.wall.at=t
-      writer(this.wall.c,384,256,t,!f.awake)
-      this.wall.map.needsUpdate=true
+    const lodge=tents.find(q=>q.id==='captain'),{flap,wall}=this
+    if(distance(p,lodge)<24 && t-wall.at>.09){
+      wall.at=t
+      // Only the sides that he can see.
+      if(p.x<lodge.x-2.3){
+        const says=game.speaker && game.queue.length?['captain','clerk'].find(id=>game.ops?.who(id)===game.speaker):null
+        council(flap.c,256,256,t,{talk:says,door:f.stuck===1})
+        flap.map.needsUpdate=true
+      }
+      if(p.d<lodge.d-1.9){
+        writer(wall.c,384,256,t,!f.awake)
+        wall.map.needsUpdate=true
+      }
+    }
+    // Somebody has an ox on his doorstep. He holds the flap aside to look at her.
+    const open=ease(flap.open,f.stuck===1?1:0,dt)
+    if(open!==flap.open){
+      flap.open=open
+      const {position}=flap.edge.geometry.attributes
+      position.setXYZ(0,-2.35-.2*open,.05*open,.46*open)
+      position.needsUpdate=true
     }
   }
 }
