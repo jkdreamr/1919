@@ -1,5 +1,5 @@
 import {arrive} from './arrivals.js'
-import {wave} from './assault.js'
+import {enough,wave} from './assault.js'
 import {bearing,clamp,distance,point} from './field.js'
 import {fireRifle} from './npcFire.js'
 import {observe} from './contacts.js'
@@ -200,12 +200,12 @@ export class Road{
     for(const a of men) if(a.guardPoint || a.leg!=null || a.held) Object.assign(a,{held:false,guardPoint:null,leg:null,rally:camp})
     if(men.length<4 || this.t>32) this.ease()
   }
-  // Two who were watching the other end of the camp come up as well.
+  // Those who were watching the other end of the camp come up as well.
   ease(){
     const {game}=this
     this.go('breath')
     game.breakPicket()
-    for(const [i,at] of arrive(game,[point(-5,-9),point(6,-9)],{min:9}).entries()) game.join('ally',at.x,at.d,1,{key:'rifle'+(8+i),guardPoint:campLine[i],roam:4})
+    for(const [i,at] of arrive(game,[-5,6,-7,8].map((x,i)=>point(x,-9-i)),{min:9}).entries()) game.join('ally',at.x,at.d,1,{key:'rifle'+(8+i),guardPoint:campLine[i],roam:4})
   }
   breath(dt){
     const {game}=this,{rescue,lee}=game
@@ -263,7 +263,7 @@ export class Road{
   // They bring it round the last house and up behind the roadblock, out of sight
   // for as long as they can.
   crew(key){
-    return arrive(this.game,[0,1,2].map(i=>point(9+i,51.5)),{min:22}).map((at,i)=>this.game.enemy(at,'crew',{key:key+i,face:camp}))
+    return arrive(this.game,[0,1,2].map(i=>point(13+i,51.5)),{min:22}).map((at,i)=>this.game.enemy(at,'crew',{key:key+i,face:camp}))
   }
   // The first crew never got a round off. Three more run for the thing, and
   // three after them. After that nobody wants it.
@@ -421,12 +421,11 @@ export class Road{
   last(dt){
     const {game,gun}=this,{p}=game
     this.pass()
-    // They come for as long as there is anything left to fire at them.
     if(this.rows<6 && this.t>(this.rows-1)*3.9 && game.standing('mass').length<13) this.mass()
     const near=game.unit('mass').some(a=>!a.retreating && distance(a,p)<8)
     this.dry??=spent(gun)?game.clock:undefined
     if(this.dry && game.once('dry')) game.shout('dry')
-    const broken=this.rows>5 && game.standing('mass').length<5
+    const broken=(this.rows>5 || enough(game,'mass')) && game.standing('mass').length<5
     if(this.dry && game.clock-this.dry>1.5 || (near || broken) && this.t>standsFor || this.t>38) this.fall()
   }
 

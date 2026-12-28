@@ -15,6 +15,8 @@ export const rifleHit=roll=>roll<.36?110:58
 // Seconds until a man nobody comes for has bled out.
 const bleeding={story:1.5,resistance:1,veteran:.8}
 const dressTime=1.5
+// On his feet, with his own two hands.
+export const tyingTime=3.2
 
 // People who are needed in a later chapter. They are hit like anybody and lie
 // there like anybody, but they don't die of it.
@@ -192,8 +194,8 @@ export function hitAgain(game,a,amount){
 }
 
 // Bandaged. A rifleman is done with fighting for today: he gets himself
-// behind something and sits down there. The others only until they have
-// their breath back.
+// behind something and sits down there, unless there is nobody left there to
+// fetch him. The others only until they have their breath back.
 export function limp(game,a,dt){
   if(a.down){
     a.down=Math.max(0,a.down-dt*.9)
@@ -264,8 +266,8 @@ export function bandage(a,hp=45){
   if(a.downed) Object.assign(a,dressed(a,hp))
 }
 function dressed(a,hp){
-  const spent=unnamed(a) && !a.mortal
-  return {downed:false,rising:!spent,spent,bandaged:true,blood:null,alone:0,seated:false,haven:null,limping:0,mending:spent?0:9,
+  const spent=unnamed(a) && !a.mortal && !a.onward
+  return {downed:false,rising:!spent,spent,bandaged:true,impact:null,blood:null,alone:0,seated:false,haven:null,limping:0,mending:spent?0:9,
     hp:Math.max(a.hp,spent?30:hp),cooldown:Math.max(a.cooldown,1.6)}
 }
 
