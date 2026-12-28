@@ -318,7 +318,7 @@ export function atmosphere(scene,options,fires=[],flashMap,elevation){
   const mist=new T.Color(),rainColor=new T.Color(0xd1dae0)
   let windTime=0
   function puff(at,color,size,life,rise,spread,style={}){
-    const {glow=false,flash,opacity=1,ambient=false,jet,speed=0}=typeof style==='boolean'?{glow:style}:style
+    const {glow=false,flash,opacity=1,ambient=false,jet,speed=0,wide=1}=typeof style==='boolean'?{glow:style}:style
     // Leave headroom for short-lived events even among dense chimneys.
     const limit=options.quality?capacity-banks.length:96
     if(particles.length>=limit*(ambient?.63:1)) return
@@ -326,7 +326,7 @@ export function atmosphere(scene,options,fires=[],flashMap,elevation){
       x:at.x,y:at.y??1.15,z:-at.d,color:new T.Color(color),size,life,rise,glow:flash?2:Number(glow),opacity,
       age:0,dx:(rng()-.5)*spread+(jet?jet.x*speed:0),dy:jet?jet.y*speed:0,
       dz:(rng()-.5)*spread+(jet?jet.z*speed:0),phase:rng()*13,
-      spin:rng()-.5,angle:rng()*Math.PI*2
+      wide,spin:wide>1?0:rng()-.5,angle:wide>1?0:rng()*Math.PI*2
     })
   }
   function update(dt,p,wetness,evening){
@@ -375,7 +375,7 @@ export function atmosphere(scene,options,fires=[],flashMap,elevation){
       const alpha=e.opacity*fade*(e.glow && quiet?.14:1)
       floors.setX(count,elevation?.(e.x,-e.z)??0)
       centers.setXYZW(count,e.x,e.y,e.z,e.angle+e.spin*t*1.65)
-      sizes.setXYZW(count,scale,scale*(e.glow?1:1.17),e.phase+t*.94,e.glow)
+      sizes.setXYZW(count,scale*e.wide,scale*(e.glow?1:1.17)/Math.sqrt(e.wide),e.phase+t*.94,e.glow)
       colors.setXYZW(count,e.color.r,e.color.g,e.color.b,alpha)
       count++
     }
