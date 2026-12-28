@@ -18,6 +18,7 @@ import {Season} from './season.js'
 import {actor,distantActor,hands,keepsake,flagCloth,droppedPistol,uploadCastTextures} from './cast.js'
 import {weaponShader} from './heldWeapons.js'
 import {bearing,chestDrop,clamp,distance,random,rifleHeight,seatedDrop} from './field.js'
+import {leads} from './fighters.js'
 import {climate,countrysideLife} from './nature.js'
 import {atmosphere,flashTexture} from './atmosphere.js'
 import {MountainStage} from './mountainStage.js'
@@ -1022,11 +1023,12 @@ export class View {
   makeModel(a,distant){
     const known=castAs[a.key??a.tag]
     const role=known?.role??a.role
-    const look=known?.activity??(a.elder?'elder':a.activity)
+    const look=known?.activity??(a.elder?'elder':a.activity??(a.side<0 && leads(a)?'leader':undefined))
     const obj=distant?distantActor(role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness):
       actor(role,a.seed,look,this.tex.linen,this.tex.stain,this.dampness,this.preparing?this.castBuffers:null)
     if(a.small) obj.scale.multiplyScalar(.73)
     obj.userData.dress=a.activity
+    obj.userData.leads=look==='leader'
     obj.userData.part=known?a.key??a.tag:a.role
     actorLight(obj,this.options,this.index)
     this.scene.add(obj)
@@ -1037,7 +1039,7 @@ export class View {
     const reserve=reinforcement?this.reserves.get(a.role):null
     // A fast delivery can cancel an entire wave and shift the remaining
     // spawn numbers. Reuse a model of the same role in that case.
-    const reserved=reserve?.get(a.seed) || reserve?.values().next().value
+    const reserved=reserve?.get(a.seed) || reserve && [...reserve.values()].find(obj=>!obj.userData.leads===!(a.side<0 && leads(a)))
     if(reserved) reserve.delete(reserved.userData.seed)
     // One body each: a seed that two people share must not lend one of them the other's.
     const prepared=distant?null:this.preparedModels.get(a.seed),part=castAs[a.key??a.tag]?a.key??a.tag:a.role
@@ -1248,7 +1250,7 @@ export class View {
       const seed=this.firstReserve+this.castQueue.length-1
       const role=this.castQueue.pop()
       if(!role) continue
-      const obj=this.makeModel({role,seed},false)
+      const obj=this.makeModel({role,seed,side:role==='enemy'?-1:1},false)
       obj.visible=false
       obj.userData.seed=seed
       if(!this.reserves.has(role)) this.reserves.set(role,new Map())

@@ -18,11 +18,13 @@ const training={
   ally:{spread:.81,bead:1.4,steady:.8,lead:.88,cycle:.62,reaction:.9,voice:11,flank:.72}
 }
 
+// Whoever gives the orders. The view hangs a sabre on him for the same reason.
+export const leads=a=>a.training?a.training==='officer':a.role==='general' || a.role==='officer' || a.side<0 && a.seed%9===0
+
 // A shared movement model with private memory, preferences and timing per actor.
 export function recruit(a){
   const roll=random(Math.imul(1931+a.seed,2654435761))
-  const officer=a.role==='general' || a.role==='officer' || a.side<0 && a.seed%9===0
-  const rank=a.training??(officer?'officer':a.seed%4===0?'recruit':'regular')
+  const rank=a.training??(leads(a)?'officer':a.seed%4===0?'recruit':'regular')
   const nerve=rank==='officer'?.84:rank==='recruit'?1.25:1
   return {
     rank,nerve,home:point(a.x,a.d),goal:'duty',evidence:null,heardAt:-Infinity,alertUntil:0,lossUntil:0,retreatUntil:0,retreatAt:0,flinchAt:0,
@@ -527,7 +529,7 @@ function holdCover(game,a,dt,threat){
       // He had a look and there was nobody. The next look can wait.
       m.looks=fired || sees?0:(m.looks||0)+1
       m.downUntil+=Math.min(3,m.looks)*(.5+.6*m.roll())+(cover.peek?.5+.7*m.roll():0)
-      if(cover.low && fired && clock>=m.pinUntil) shuffle(game,a,threat)
+      if(fired && clock>=m.pinUntil) shuffle(game,a,threat)
       if(pinned && m.roll()<.4) bark(game,a,'cover')
     }
   }else if(!loading && a.cooldown<.5 && gapFree(game,a) &&
@@ -568,7 +570,7 @@ function holdCover(game,a,dt,threat){
 function shuffle(game,a,threat){
   const m=a.mind,{field}=game
   const yaw=bearing(a,threat)
-  for(const step of [1.2,-1.2,.55,-.55]){
+  if(m.cover.low) for(const step of [1.2,-1.2,.55,-.55]){
     const side=step*m.favor
     const pos=point(a.x+side*Math.cos(yaw),a.d-side*Math.sin(yaw))
     if(!field.open(pos.x,pos.d,.37) || !firingCover(field,pos,threat,1.35) ||
@@ -581,7 +583,7 @@ function shuffle(game,a,threat){
   // No room along this wall. After a few rounds from one spot they know
   // where he is, so it is time for another wall.
   m.cover.used=(m.cover.used||0)+1
-  if(m.cover.used>2 && a.side<0) quit(m,game.clock)
+  if(m.cover.used>1 && a.side<0) quit(m,game.clock)
 }
 
 // Leave a place and don't come straight back to it.
@@ -963,6 +965,15 @@ export function maneuver(game,a,dt){
     m.shoulder=null
   }
   if(hostile && m.order && carryOut(game,a,dt)) return false
+  // One arm out, so that they all see which way.
+  if(a.directs){
+    if(clock-a.directs.at<1.25 && m.pressure<.6){
+      turnTo(a,a.directs.yaw,dt,5)
+      m.goal='direct'
+      return false
+    }
+    a.directs=null
+  }
   if(!hostile && !command && tend(game,a,dt)) return false
   // What he goes on: somebody in his sights, or the last good clue.
   const e=m.evidence

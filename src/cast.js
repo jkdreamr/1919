@@ -3548,6 +3548,26 @@ function workTools(style,seed,activity,parent,material,distant=false){
   return {basket:load.mesh(parent,material,'Basket')}
 }
 
+// On his left hip, from two short slings, and a map case on the other.
+function sabre(){
+  const b=new Batch()
+  const top=[.197,.075,.03],end=[.245,-.63,-.3]
+  const at=t=>top.map((v,i)=>v+(end[i]-v)*t)
+  b.line(0x2e2a26,at(0),at(.96),.017,.013,8)
+  b.line(0xb0a67c,at(.94),at(1),.016,.009,8)
+  for(const t of [.05,.33]){
+    b.line(0xb0a67c,at(t),at(t+.03),.02,.02,8)
+    b.line(leather,at(t+.015),[.17,.1,.03-.12*t],.006,.006,5)
+  }
+  const grip=t=>top.map((v,i)=>v-(end[i]-v)*t)
+  b.line(0xb0a67c,grip(0),grip(.02),.031,.031,10)
+  b.line(0x5b4634,grip(.02),grip(.25),.014,.016,8)
+  b.line(0xb0a67c,grip(.25),grip(.28),.019,.014,8)
+  b.box(0x5f4a33,-.196,-.02,-.02,.05,.15,.19)
+  b.box(0x4b3a29,-.224,.01,-.02,.012,.1,.192)
+  return b
+}
+
 // Third-person field rifle. Measure the handholds from the receiver,
 // with +Z toward the buttplate and the bore running along -Z.
 const buttZ=.303
@@ -4198,6 +4218,7 @@ export function actor(role, seed = 0, activity = '', grain, stainMap, dampness={
   }
   const {basket,dishes,hoe}=workTools(style,seed,activity,torso,material)
   const load=basket||dishes
+  if(activity==='leader') sabre().mesh(torso,material,'Sabre')
   if(activity==='read'){
     const ledger=new Batch()
     ledger.box(0x624634,0,0,0,.27,.036,.19)

@@ -451,6 +451,17 @@ export const acts={
     s.left=mix([.12,.69,.42],[.02,.22,.34],reach)
     s.grip=[.7,.55]
   }},
+  // This way. The whole arm, held long enough for the last of them to see it.
+  direct:{sling:1,play(s,t,{arm=1,age=0}){
+    const out=smooth(age,.08,.34)*(1-smooth(age,1,1.25)),chop=.1*sin(age*9)*out
+    s.twist=.28*arm*out
+    s.look=.5*arm*out*smooth(age,.45,.6)
+    s.bow=.06
+    const raised=[.7*arm,1.52+chop,.34],rest=[.16*arm,1.05,.26]
+    s[arm>0?'left':'right']=mix(rest,raised,out)
+    s[arm>0?'right':'left']=[-.2*arm,1,.24]
+    s.grip=arm>0?[.8,.1]:[.1,.8]
+  }},
   // The rifle in his left hand, and everything else goes into the right arm.
   lob:{sling:1,play(s,t,{age=0}){
     const pull=smooth(age,.1,.35)*(1-smooth(age,.4,.6)),back=smooth(age,.45,1.05)*(1-smooth(age,1.12,1.27)),out=smooth(age,1.13,1.3)*(1-smooth(age,1.4,1.7))

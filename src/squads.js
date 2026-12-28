@@ -185,14 +185,20 @@ function sweep(game,unit,left,e,goal){
   return pair.length>0
 }
 
-function flankSpot(game,a,unit,left){
-  const {field}=game
-  const at=unit.spot
+// Which way they face him, seen from where he is, and who stands on which side.
+function facing(unit,left){
   let x=0,d=0
   for(const b of left){x+=b.x/left.length;d+=b.d/left.length}
-  const base=bearing(at,{x,d})
-  const away=bearing(at,a)-base
-  const near=Math.sign(Math.atan2(Math.sin(away),Math.cos(away)))||a.mind.favor
+  return bearing(unit.spot,{x,d})
+}
+const sideOf=(unit,base,a)=>{
+  const away=bearing(unit.spot,a)-base
+  return Math.sign(Math.atan2(Math.sin(away),Math.cos(away)))||a.mind.favor
+}
+function flankSpot(game,a,unit,base){
+  const {field}=game
+  const at=unit.spot
+  const near=sideOf(unit,base,a)
   for(const side of [near,-near]) for(const [turn,reach] of [[1.25,11],[1,13],[1.5,9],[.9,9.5]]){
     const yaw=base+side*turn
     const pos=point(at.x+reach*Math.sin(yaw),at.d+reach*Math.cos(yaw))
@@ -214,15 +220,24 @@ function attack(game,unit,left){
   if(clock>=unit.flankAt){
     unit.flankAt=clock+2.5
     const going=game.people.filter(a=>a.side<0 && a.hp && a.mind?.order?.goal==='flank').length
-    const eager=free.sort((a,b)=>b.mind.bold-a.mind.bold)[0]
-    const spot=eager && going<2 && flankSpot(game,eager,unit,left)
+    // He was looking to the left last time. Now it's the right.
+    const base=facing(unit,left)
+    const wish=a=>a.mind.bold+(unit.went && sideOf(unit,base,a)!==unit.went?.6:0)
+    const eager=free.sort((a,b)=>wish(b)-wish(a))[0]
+    const spot=eager && going<2 && flankSpot(game,eager,unit,base)
     if(spot){
       order(eager,{goal:'flank',x:spot.x,d:spot.d,via:spot.via,until:clock+11})
+      unit.went=spot.side
+      // Nobody goes alone if there is somebody to go with him.
+      const mate=!going && left.length>4 && free.filter(a=>a!==eager && distance(a,eager)<10).sort((a,b)=>distance(a,eager)-distance(b,eager))[0]
+      const out=bearing(unit.spot,spot),beside=point(spot.x+3.2*Math.sin(out)-1.4*Math.cos(out),spot.d+3.2*Math.cos(out)+1.4*Math.sin(out))
+      if(mate && game.field.open(beside.x,beside.d,.45)) order(mate,{goal:'flank',...beside,via:spot.via && {...spot.via},until:clock+12})
       unit.flankAt=clock+pace.flank*(.8+.5*eager.mind.roll())
       unit.pushAt=Math.max(unit.pushAt,clock+3.5)
       // The others hold him down while the man on the flank is running.
       unit.suppressUntil=clock+6
       const caller=left.find(a=>a!==eager && officer(a))??left.find(a=>a!==eager && a.target)??eager
+      if(officer(caller) && !caller.mind.order) caller.directs={at:clock,yaw:bearing(caller,unit.spot),side:spot.side}
       bark(game,caller,spot.side<0?'flankLeft':'flankRight')
       return
     }
@@ -243,11 +258,29 @@ function attack(game,unit,left){
 
 // Two in five of them left, or half of them when the others all went down in a
 // few seconds. Men on either side will only stand so much of that.
+// Without the man they looked to it takes less.
 export function hadEnough(unit,left,clock){
   unit.falls=(unit.falls??[]).filter(t=>clock-t<14)
   for(let i=left;i<(unit.left??left);i++) unit.falls.push(clock)
   unit.left=left
-  return unit.size>=3 && left>0 && left<=unit.size*(unit.falls.length>=unit.size*.4?.5:.4)
+  return unit.size>=3 && left>0 && left<=unit.size*((unit.falls.length>=unit.size*.4?.5:.4)+(unit.leaderless?.15:0))
+}
+
+// He is down, and for a moment nobody knows what they are supposed to do.
+function loseLeader(game,unit,left){
+  const {clock}=game,pace=nerves(game)
+  unit.leaderless=true
+  unit.suppressUntil=0
+  unit.flankAt=Math.max(unit.flankAt??0,clock+pace.flank*1.4)
+  unit.pushAt=Math.max(unit.pushAt??0,clock+pace.push*1.4)
+  for(const a of left){
+    // They look round at him, and at each other, with their heads down.
+    const stunned=1.4+1.8*a.mind.roll()
+    a.mind.pressure=Math.min(1,a.mind.pressure+.5*a.mind.nerve)
+    a.mind.downUntil=Math.max(a.mind.downUntil??0,clock+stunned)
+    a.cooldown=Math.max(a.cooldown,stunned)
+    if(a.mind.order) order(a,null)
+  }
 }
 
 function think(game,unit){
@@ -256,6 +289,8 @@ function think(game,unit){
   const left=unit.members.filter(standing)
   if(left.length) fetch(game,unit,left)
   if(!left.length || unit.broken) return
+  if(left.some(officer)) unit.led=true
+  else if(unit.led && !unit.leaderless) loseLeader(game,unit,left)
   if(hadEnough(unit,left.length,clock) && !game.steadfast &&
       (left.length===1 || !left.some(officer))) return breakOff(game,unit,left)
   const pace=nerves(game)

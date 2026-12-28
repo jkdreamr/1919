@@ -78,6 +78,33 @@ for(const kind of ['long','short']){
   sighted.steadyAim(0,true)
   assert.ok(!p.sightDrift && !p.sightLift)
 }
+// Shift while aiming holds the breath, with or without anybody to shoot at.
+for(const hz of [30,60,120]) for(const shotAt of [false,true]){
+  const heard=[],game=new Battle(new Field(),4,name=>heard.push(name))
+  assert.equal(game.fighting,false)
+  const wander=(seconds,input)=>{
+    let most=0
+    const from=game.clock
+    for(let i=0;i<seconds*hz;i++){
+      if(shotAt) game.aimedAtPlayer=game.clock
+      const given={...idle,...input}
+      game.tick(game.focusTime(1/hz,given),given)
+      if(i>seconds*hz*.3) most=Math.max(most,Math.hypot(game.p.sightLift,game.p.sightDrift))
+    }
+    return {most,passed:game.clock-from}
+  }
+  const loose=wander(3,{aim:true}),held=wander(2.2,{aim:true,run:true})
+  assert.ok(game.steady>.95 && held.most<loose.most*.2,loose.most+' loose, '+held.most+' held')
+  assert.ok(Math.abs(held.passed/2.2-(shotAt?.7:1))<.05,'time ran at '+held.passed/2.2)
+  assert.ok(heard.includes('inhaled') && heard.filter(name=>name==='heartbeat').length>=2)
+  // Nobody holds it for ever, and he is worse off for a moment afterwards.
+  const spent=wander(2,{aim:true,run:true})
+  assert.ok(!game.steady || game.steady<.1,'out of air')
+  assert.ok(spent.most>loose.most*1.3,spent.most+' out of breath, '+loose.most+' before')
+  assert.equal(heard.filter(name=>name==='released').length,1,'He does not gasp in and out while the key is down')
+  wander(5,{aim:true})
+  assert.ok(game.air===1 && wander(1,{aim:true}).most<loose.most*1.4)
+}
 for(const hz of [24,60,120]){
   for(const kind of ['long','short']){
     let raised
