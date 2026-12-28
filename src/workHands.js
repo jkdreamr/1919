@@ -321,7 +321,7 @@ const works={
   // One picked up off the ground has no ring left and no time either.
   grenade(root,material,left,right){
     const egg=new THREE.Mesh(grenadeGeometry(),material)
-    egg.position.set(-.034,-.004,-.052)
+    egg.position.set(-.02,-.008,-.036)
     egg.rotation.set(.25,.3,-.35)
     right.add(egg)
     const ring=new Batch()
@@ -334,12 +334,12 @@ const works={
     root.userData.pose=({arm,threw=9,time=0,walk=0,pace=0})=>{
       const age=arm?.age??9,free=arm?.back,loose=arm?.let??(threw<1?.3+threw:-1)
       const up=smooth(age,0,.14),out=free?1:smooth(age,.12,.3),bob=sin(pace)*walk
-      const wind=loose<0?0:smooth(loose,0,.13)*(1-smooth(loose,.14,.24)),cast=loose<0?0:smooth(loose,.14,.31),down=smooth(threw,.05,.34)
+      const wind=loose<0?0:smooth(loose,0,.13)*(1-smooth(loose,.14,.24)),cast=loose<0?0:smooth(loose,.14,.31),down=arm?0:smooth(threw,.05,.34)
       const held=(free?smooth(age,.05,.25):smooth(age,.24,.46))*(1-cast)
-      right.position.set(.045+.17*held-.13*cast+.1*wind,-.36+.21*up+.05*held+.13*wind+.12*cast-.6*down+.006*bob,-.4+.05*held+.2*wind-.24*cast)
-      right.rotation.set(-.12+.5*held+.75*wind-1*cast,.2-.35*cast,-.2-.18*held+.3*cast)
+      right.position.set(.045+.13*held-.1*cast+.08*wind,-.36+.22*up+.04*held+.12*wind+.04*cast-.45*down+.006*bob,-.42+.02*held+.24*wind-.22*cast)
+      right.rotation.set(-.12+.28*held+.45*wind-.3*cast,.2+.3*cast,-.2-.18*held+.3*cast)
       right.userData.flex?.(1-.75*smooth(loose,.26,.34))
-      egg.visible=threw>8
+      egg.visible=!!arm
       // His other hand draws it out to the side and goes ahead for balance.
       left.visible=!free
       left.position.set(-.035-.16*out-.05*held,-.36+.2*up-.05*out-.12*smooth(age,.3,.55)-.5*down+.003*sin(time*2),-.41-.02*out)
@@ -354,7 +354,7 @@ const works={
       if(!grips) return
       const shake=gun?.recoil??0
       for(const [i,hand,side] of [[0,left,-1],[1,right,1]]){
-        hand.position.copy(grips[i]).add(offset.set(side*.03,-.012,.05+.006*shake))
+        hand.position.copy(grips[i]).add(offset.set(side*.012,-.012,.045+.006*shake))
         hand.rotation.set(-.08,-side*.12,-side*.25)
         hand.userData.flex?.(.95)
       }

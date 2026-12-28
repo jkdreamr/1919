@@ -292,14 +292,19 @@ export class Battle {
   holdBreath(dt,input){
     const {p,clock}=this
     const wants=input.aim && input.run && p.aim>.45 && !!props[this.kind] && !this.reload && !this.swap && !this.occupied && p.hp>0
-    const active=wants && this.air>0 && (this.airless || this.air>.4)
+    // Once he has let go of it the key has to be let go of too.
+    if(!wants) this.winded=false
+    const active=!!wants && !this.winded && this.air>0 && (this.airless || this.air>.4)
     if(active && !this.airless){
       this.emit('inhaled')
       this.beatAt=clock+.35
     }
     if(!active && this.airless){
       this.emit('released')
-      if(!this.air) p.effort=Math.max(p.effort,.85)
+      if(!this.air){
+        p.effort=Math.max(p.effort,.85)
+        this.winded=true
+      }
     }
     this.airless=active
     this.air=clamp(this.air+(active?-dt/2.6:dt/3.4),0,1)
@@ -860,9 +865,10 @@ export class Battle {
     p.effort+=(exertion-p.effort)*(1-Math.exp(-dt*(exertion>p.effort?1.8:.57)))
     if(!this.airless) p.breath+=dt*(2.19+2.46*p.effort)
     const weight=still?0:p.aim*(1-.36*p.crouch-.3*p.cover)*(this.kind==='long'?1:1.25)*(1-.94*this.steady)
-    const rise=.00085+.0023*p.effort
-    p.sightLift=weight*(rise*Math.sin(p.breath)-.002*p.walk*Math.cos(2*p.pace))
-    p.sightDrift=weight*(.6*rise*Math.sin(.67*p.breath)+.0016*p.walk*Math.sin(p.pace))
+    // The chest lifts the sights and the arms let them wander.
+    const rise=.0016+.0034*p.effort,wander=Math.sin(.41*p.breath+1.3)
+    p.sightLift=weight*(rise*(Math.sin(p.breath)+.3*wander)-.002*p.walk*Math.cos(2*p.pace))
+    p.sightDrift=weight*(.7*rise*(Math.sin(.67*p.breath)-.4*wander)+.0016*p.walk*Math.sin(p.pace))
   }
   tick(dt,input){
     const p=this.p

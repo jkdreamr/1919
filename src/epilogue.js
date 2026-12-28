@@ -305,6 +305,8 @@ const beats={
         return p.d<33
       }
       if(!facts.sat){
+        // The bowl waits until she has finished about the salt.
+        if(!ops.said('second') && !closing(ops)) return p.d<33
         if(ops.once('second',knows?[B('거기 앉아. 이제 네 자리야.','Sit there. It’s your place now.')]:[B('거긴 민재 자리다. 오늘 장날이잖니.','That’s Min-jae’s place. It’s market day.')])) return false
         ops.title=knows||facts.told?'Have something to eat':'Give her Min-jae’s two pages'
         if(!knows && !facts.told) ops.aim(her,'Min-jae’s mother',ops.title,'Or only sit down with her')
@@ -453,15 +455,17 @@ const beats={
         // The end nearer to him, or the end nearer to the house.
         // Whichever one he looks straight at.
         if(!closing(ops)) return false
-        const mine=point(1.3,13.85),far=point(.7,12.4)
-        if(ops.offer('near',mine,'Bring the end toward you',{time:.9,reach:2.6,front:.2,hands:'fence'})){
+        const mine=point(1.3,13.85),far=point(.7,12.4),off=q=>Math.cos(bearing(p,q)-p.yaw)
+        // Twice is enough of a joke: after that there is only one way to do it.
+        const beyond=(facts.through??0)<2 && off(far)>off(mine)
+        if(!beyond && ops.offer('near',mine,'Bring the end toward you',{time:.9,reach:2.6,front:.2,hands:'fence'})){
           facts.turns=3
           facts.tied=1
           ops.set('homeGate','barred')
           game.emit('wood',post)
           ops.save()
           ops.talk([F('그래. 그래야 네 손으로 풀지.','That’s it. So yours is the hand that can undo it.')])
-        }else if((facts.through??0)<2 && ops.offer('far',far,'Push the end through',{time:.6,reach:3,front:.98,cost:-1.5,hands:'fence'})){
+        }else if(beyond && ops.offer('far',far,'Push the end through',{time:.6,reach:3,front:.9,hands:'fence'})){
           facts.through=(facts.through??0)+1
           ops.talk([F('그럼 밖에서 못 연다. 너도.','Then nobody gets in from outside. You either.')])
         }
