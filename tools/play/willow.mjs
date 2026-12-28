@@ -132,10 +132,11 @@ function hands(g,b,o){
       if(facts.gun===1){
         me.leg=Math.min(me.leg??0,way.length-1)
         if(gap(way[me.leg])<1.3 && me.leg<way.length-1) me.leg++
-        const there=gap(way.at(-1))<1.3
+        // Once he has gone for it he doesn't turn back to the tree.
+        const there=me.since>4 || gap(way.at(-1))<1.3
         // The first grenade as soon as he is there, and he shoots at whoever is near.
         Object.assign(plan,{go:there?p.grenades>0 && me.since<4?null:gun:way[me.leg],near:.6,run:true,direct:true,
-          fight:there || me.leg>1?'halt':'move',crouch:there,face:there?gun:null})
+          fight:there || me.leg>1?'halt':'move',crouch:there && !(me.since>4),face:there?gun:null})
         me.since=there?(me.since??0)+1/60:me.since??0
         return g.done
       }
