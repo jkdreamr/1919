@@ -152,7 +152,7 @@ function dispose(root){
   root.traverse(o=>{
     if(o.isInstancedMesh) o.dispose()
     if(o.shadow) o.shadow.dispose()
-    if(o.userData.localTexture) o.material.map.dispose()
+    if(o.userData.localTexture) o.material.map?.dispose()
     if(o.userData.localMaps){
       for(const map of o.userData.localMaps) map.dispose()
       o.userData.disposed=true
