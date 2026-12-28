@@ -3,7 +3,7 @@ import {bearing,clamp,distance,point} from './field.js'
 import {fireRifle} from './npcFire.js'
 import {observe} from './contacts.js'
 import {emplace} from './machineGun.js'
-import {explode} from './grenades.js'
+import {deafen,explode} from './grenades.js'
 import {summon} from './squads.js'
 import {able} from './wounded.js'
 import {breath} from './raidLines.js'
@@ -15,10 +15,14 @@ import {camp,gateSpot,gunSpot,rush,shelter} from './raidLayout.js'
 const sides={hunter:[point(14,27),point(12.7,18.6),point(12,10.2)],flankEast:[point(15,27),point(12.7,18.6),point(12,10.2),point(4.6,4.6)],flankWest:[point(-13.6,30),point(-13.4,13),point(-9.4,10.6),point(-3.6,6)]}
 // Where the riflemen go when the gun has made the front half of the road useless.
 const campLine=[point(-3.4,7.1),point(5.4,9.4),point(6.3,3),point(-2.3,7),point(11.6,10.2),point(-6.4,1.6),point(1,2.6),point(3.4,9.6)]
+const reservePosts=[point(-4.3,33.2),point(-5.6,33.2),point(-1.7,31.6),point(-3.2,31.4)]
 const tentsAt=point(4.4,7)
 const stormPosts=[point(-1.7,25.2),point(4.3,30.9),point(3.2,34.9),point(9,32.9),point(-10.7,32.8)]
 // Seconds the hurt men in the tents can take of it.
 const secondWind={story:Infinity,resistance:80,veteran:60}
+// However hot it gets, he is good for this long behind the gun.
+const standsFor=22
+const spent=gun=>!gun.rounds && !gun.strips && !gun.feeding
 const rowOf={story:3,resistance:5,veteran:6}
 
 export class Road{
@@ -32,6 +36,7 @@ export class Road{
     return {beat,t:Math.round(t*10)/10,upFor,rows,second}
   }
   get gun(){return this.game.guns?.[0]}
+  get silent(){return this.gun.out || this.gun.broken}
   go(beat){
     this.beat=beat
     this.t=0
@@ -41,9 +46,7 @@ export class Road{
     const {game}=this
     this.t+=dt
     this[this.beat](dt)
-    if(this.gun && game.clock<this.hush) this.gun.focus=tentsAt
-    // Dying costs him seconds and never the road.
-    if(this.beat!=='fell' && game.runTime-game.checkpointTime>10) game.mark()
+    if(game.clock<this.hush && ['counter','tents'].includes(this.beat) && this.gun) this.gun.focus=tentsAt
   }
 
   // ---- What the player is told ---------------------------------------------
@@ -86,7 +89,7 @@ export class Road{
     this.press()
     // The road is empty for a moment. That is when to run out.
     if(!shelter.close(game) && rescue.state==='pinned' && !game.hauling && !this.threatened &&
-        (this.stopped>=2 && rescue.drawn>=1.2 || game.standing('picket').length<3) &&
+        (this.stopped>=4 && rescue.drawn>=1.2 || game.standing('picket').length<4) &&
         able(lee) && distance(lee,rescue.chest)<34 && distance(p,rescue.chest)>3 && rescue.send(lee)){
       game.shout(game.standing('picket').length?'going':'now')
     }
@@ -95,8 +98,8 @@ export class Road{
       for(const a of game.unit('hunter')) a.held=false
       game.shout('hunters')
     }
-    if((this.t>30 || game.standing('picket').length<=6) && game.once('reserves')){
-      for(const a of game.unit('picket')) if(a.held) Object.assign(a,{held:false,guardPoint:point(a.key==='reserve0'?-4.3:-5.6,33.2)})
+    if((this.t>20 || game.standing('picket').length<9) && game.once('reserves')){
+      game.unit('picket').filter(a=>a.held).forEach((a,i)=>Object.assign(a,{held:false,guardPoint:reservePosts[i]}))
       game.shout('reserves')
     }
   }
@@ -232,13 +235,24 @@ export class Road{
   }
   // The first crew never got a round off. Three more run for the thing.
   relieve(){
-    const {game,gun}=this,men=game.unit('crew').filter(able)
+    const {game,gun}=this,men=game.unit('crew').filter(a=>able(a) && !a.gun)
     if(!men.length) return this.crew('relief'+gun.crew.length)
     const first=men.sort((a,b)=>distance(a,gun)-distance(b,gun))[0]
-    if(distance(first,gun)>1.5) return
-    for(const a of men) a.gun=gun
-    gun.crew.push(...men)
+    if(distance(first,gun)<1.5) this.serve(men)
+  }
+  serve(men){
+    const {gun}=this
+    for(const a of men) Object.assign(a,{gun,guardPoint:gun.spot,waypoint:null})
+    gun.crew=[...new Set([...gun.crew,...men])]
     gun.out=false
+  }
+  // Somebody lying near it takes the dead man's place. That costs them time,
+  // and a rifle on the road.
+  refill(){
+    const {game,gun}=this
+    if(gun.state!=='up' || gun.broken || gun.men.length>1) return
+    const next=game.standing('storm').filter(a=>able(a) && !a.gun && distance(a,gun)<15).sort((a,b)=>distance(a,gun)-distance(b,gun))[0]
+    if(next) this.serve([next])
   }
   toGun(a,dt){
     const {gun}=this
@@ -256,11 +270,12 @@ export class Road{
   counter(dt){
     const {game,gun}=this,{p}=game
     if(!gun) return this.bringGun()
+    this.refill()
     if(this.t>14) this.flank('flankEast')
     if(this.t>24) this.flank('flankWest')
     // As long as it hasn't had its say, somebody else runs for it.
-    if(gun.out) return this.t<34 && this.upFor<10?this.relieve():this.taken()
-    if(gun.state!=='up'){
+    if(this.silent) return !gun.broken && this.t<34 && this.upFor<10?this.relieve():this.taken()
+    if(gun.state!=='up' || gun.men.length===0){
       const near=gun.crew.some(a=>distance(a,p)<44 && game.field.visible(p,a,p.y,1.2))
       if(near && game.once('gunSeen')) game.shout('gunSeen')
       return
@@ -306,7 +321,8 @@ export class Road{
   // ---- And then they turn it on the tents ----------------------------------
   tents(dt){
     const {game,gun}=this,{rescue}=game
-    if(gun.out) return this.taken()
+    this.refill()
+    if(this.silent) return this.taken()
     this.feed()
     this.flank('flankWest')
     const pair=rescue.state==='home'
@@ -347,7 +363,7 @@ export class Road{
   taken(){
     const {game,gun}=this
     this.go('turn')
-    Object.assign(gun,{yaw:0,arc:.75,strips:2,rounds:30})
+    Object.assign(gun,{locked:true,crew:[],strips:2,rounds:30,feeding:0,spot:point(gun.x,gun.d)})
     for(const name of ['storm','flankEast','flankWest']) for(const a of game.unit(name)) game.leave(a,point(a.x<0?-60:60,44))
     game.shout('turn')
   }
@@ -355,27 +371,41 @@ export class Road{
     const {game,gun}=this
     if(this.t>3 && !this.rows || this.t>8 && this.rows<2) this.mass()
     game.rifles.forEach((a,i)=>{if(!a.sentUp) Object.assign(a,{sentUp:true,guardPoint:[point(3.2,32.6),point(-4.4,31.2),point(1.6,32.6),point(-1.9,25.2)][i%4],base:null,roam:3})})
-    if(game.manning===gun || this.t>12) this.go('last')
+    if(gun.locked) this.swing(dt)
+    if(game.manning===gun || this.t>14) this.go('last')
+  }
+  // Whoever gets there first puts it back on its feet, facing the other way.
+  swing(dt){
+    const {game,gun}=this
+    if(![game.p,game.lee,...game.rifles].some(a=>able(a) && distance(a,gun)<2.2)) return
+    gun.aim-=Math.min(gun.aim,dt*2.6)
+    if(gun.aim) return
+    Object.assign(gun,{state:'up',broken:false,locked:false,yaw:0,arc:.75})
+    game.emit('lower',game.lee)
   }
   mass(){
-    const {game}=this,row=this.rows++,count=rowOf[game.difficulty]??5
+    const {game}=this,row=this.rows++,count=(rowOf[game.difficulty]??5)-(game.stage?2:0)
     const from=arrive(game,Array.from({length:count},(_,i)=>point((i-2)*1.9,72)),{min:40})
-    summon(game,from.map((at,i)=>game.enemy(at,'mass',{key:'mass'+row+i,face:gunSpot})),point(.5,37),{speed:4.5,at:gunSpot})
+    summon(game,from.map((at,i)=>game.enemy(at,'mass',{key:(game.stage?'late':'mass')+row+i,face:gunSpot})),point(.5,37),{speed:4.5,at:gunSpot})
   }
   last(dt){
     const {game,gun}=this,{p}=game
     // They come for as long as there is anything left to fire at them.
     if(this.rows<7 && this.t>(this.rows-1)*4 && game.standing('mass').length<13) this.mass()
     const near=game.unit('mass').some(a=>!a.retreating && distance(a,p)<8)
-    this.dry??=gun.empty?game.clock:undefined
+    this.dry??=spent(gun)?game.clock:undefined
     if(this.dry && game.once('empty')) game.shout('empty')
-    if(this.dry && game.clock-this.dry>1.5 || near && this.t>8 || p.hp<30 && this.t>5 || this.t>38) this.fall()
+    if(this.dry && game.clock-this.dry>1.5 || near && this.t>standsFor || this.t>38) this.fall()
   }
 
   // The last stand always ends the same way, and never on a loading screen.
   spares(actor,amount){
-    if(this.beat==='last' && actor===this.game.p && actor.hp<=amount) this.fall()
-    return ['fell','rise'].includes(this.beat) && (actor===this.game.p || actor.side===1)
+    const {p}=this.game
+    if(this.beat==='last' && actor===p && actor.hp-amount<22){
+      if(this.t>standsFor) this.fall()
+      return true
+    }
+    return ['fell','rise'].includes(this.beat) && (actor===p || actor.side===1)
   }
 
   // ---- The ground ----------------------------------------------------------
@@ -389,6 +419,7 @@ export class Road{
     const at={x:p.x+1.6*Math.sin(p.yaw+.7),d:p.d+1.6*Math.cos(p.yaw+.7),y:.3}
     game.emit('blast',at)
     game.emit('hurt',at)
+    deafen(game,1)
     Object.assign(game,{locked:true,kind:'',sinceHit:0})
     game.talk.length=game.queue.length=0
     game.callUntil=game.clock+2.6
@@ -419,15 +450,15 @@ export class Road{
 
   // ---- A year of story later, and a few seconds on -------------------------
   charge(){
-    const {game}=this,count={story:4,veteran:7}[game.difficulty]??6
-    this.wave=Array.from({length:count},(_,i)=>game.enemy(point((i-2.5)*1.9,57+4*(i%3)),'mass',{key:'charge'+i,face:gunSpot}))
+    const {game}=this,count={story:3,veteran:6}[game.difficulty]??4
+    this.wave=Array.from({length:count},(_,i)=>game.enemy(point((i-1.5)*2.1,57+4*(i%3)),'mass',{key:'charge'+i,face:gunSpot}))
     summon(game,this.wave,point(.8,37),{speed:4.4,at:gunSpot})
   }
   rise(dt){
     const {game,t}=this,{p}=game
     if(dt===undefined){
       // The last thing he heard is the first thing he hears.
-      Object.assign(this,{t:0,yaw:p.yaw})
+      Object.assign(this,{beat:'rise',t:0,yaw:p.yaw})
       game.talk.length=0
       game.tell('up')
       game.locked=true
@@ -444,7 +475,7 @@ export class Road{
   // Four rounds, a rifle butt, and whoever is still on his feet.
   hold(dt){
     const {game}=this
-    if(this.rows<2 && this.t>3+6*this.rows) this.mass()
+    if(this.rows<2 && this.t>5+8*this.rows) this.mass()
     const left=game.standing('mass')
     if((left.length>2 || this.rows<2) && this.t<45) return
     for(const a of left) game.leave(a,point(a.x<0?-20:20,90))

@@ -56,16 +56,16 @@ function road(g,play,way){
   play({go:point(-3.3,7),near:.6,run:true,fight:'halt',crouch:true},beat('rescue','breath'),40)
   play({fight:'halt',crouch:true},beat('counter'),60)
   if(g.road.beat==='tents'){
-    play({go:point(9.4,9.8),near:1,run:true,fight:false},null,8)
-    play({fight:'halt',crouch:true},g=>g.road.beat!=='tents' || g.road.gun.feeding>2,12)
-    play({go:point(7.4,17.2),near:.6,run:true,fight:false},g=>g.road.beat!=='tents',6)
-    play({go:point(7.4,17.2),near:.7,crouch:true,fight:'halt'},beat('tents'),16)
-    play({fight:'halt',crouch:true},g=>g.road.beat!=='tents' || g.road.gun.feeding>2,12)
-    play({go:point(8.3,28.2),near:.8,run:true,fight:'halt'},beat('tents'),25)
+    // First whoever has come round, then the rifle, then the gun.
+    const busy=g=>g.alive.some(a=>a.side<0 && !a.gun && !a.retreating && distance(a,g.p)<24 && g.field.visible(g.p,a,g.p.y,1.4))
+    play({fight:'halt',crouch:true},g=>g.road.beat!=='tents' || !busy(g),16)
+    play({tap:'KeyR',crouch:true},g=>!g.reload,3)
+    play({go:point(9.4,28.2),near:.8,run:true,fight:'move'},beat('tents'),30)
+    play({fight:'halt',crouch:true},beat('tents'),20)
   }
   if(g.road.beat==='turn'){
-    play({go:point(-.1,33.1),near:.5,run:true,fight:false},beat('turn'),14)
-    play({interact:true},g=>g.manning,2)
+    play({go:point(-.8,33.5),near:.45,run:true,fight:false},g=>g.gunNear || g.road.beat!=='turn',14)
+    play({tap:'KeyE'},g=>g.manning,.4)
   }
   play({fight:'halt'},g=>g.stage>0||g.done,60)
 }
@@ -103,11 +103,11 @@ export function act(g,play,{way='wall',side='west'}={}){
       release(play)
       play({go:point(-4.2,56.15),near:.6,face:{x:-4.8,d:57,y:1.5},interact:true},g=>g.warned,5)
     }
-    const down=g=>g.mentor?.downed
-    play({go:point(-5.8,53.5),near:1,fight:'halt',crouch:true},g=>g.stage>2 || g.gunReady || g.manning || down(g) && g.clock-g.mentor.downedAt>25,60)
+    const down=g=>g.mentor?.downed,back=g.beats.has('field')
+    play({go:back?point(1.9,32.3):point(-5.8,53.5),near:1,run:back,fight:'halt',crouch:true},g=>g.stage>2 || g.gunReady || g.manning || !back && g.beats.has('field') || down(g) && g.clock-g.mentor.downedAt>25,60)
     if(g.gunReady && !g.manning){
-      play({go:point(-.1,33.1),near:.5,run:true,fight:false},null,12)
-      play({interact:true},g=>g.manning,2)
+      play({go:point(-.8,33.5),near:.45,run:true,fight:false},g=>g.gunNear,12)
+      play({tap:'KeyE'},g=>g.manning,.4)
     }
     if(g.manning) play({fight:'halt'},g=>g.stage>2 || !g.manning || g.manning.empty,40)
     if(g.stage<3 && down(g)) bind(play,g.mentor)

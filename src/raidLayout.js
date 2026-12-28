@@ -54,6 +54,8 @@ export function layRoad(field){
     fence:place(field,{id:'fence',kind:'fence',x:-4.75,d:21.64,w:2.6,l:.14,h:1.7,slat:.43}),
     stones:place(field,{id:'stones',kind:'wall',x:7.4,d:18.4,w:3.8,l:.55,h:1.02}),
     roadblock:place(field,{id:'roadblock',kind:'barricade',x:2.5,d:33.7,w:3.2,l:.7,h:1.08,hp:40}),
+    // What the two of them had on the cart, and what the gun is laid behind.
+    rice:place(field,{id:'rice',kind:'barricade',look:'rice',x:-.1,d:32.75,w:1.9,l:.46,h:.58,hp:999,surface:'soil',vaultable:true}),
     jarA:place(field,{id:'jarA',kind:'jar',x:-5.55,d:19.8,w:.62,l:.62}),
     jarB:place(field,{id:'jarB',kind:'jar',x:-5.5,d:20.5,w:.56,l:.56}),
     jarC:place(field,{id:'jarC',kind:'jar',x:-4.7,d:20.7,w:.5,l:.5,h:.66}),
