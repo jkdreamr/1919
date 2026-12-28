@@ -666,6 +666,18 @@ export const acts={
     s[arm>0?'right':'left']=[-.2*arm,1,.24]
     s.grip=arm>0?[.8,.1]:[.1,.8]
   }},
+  // Two grenades on the flat of his hand, held out to whoever is to have them.
+  offer:{sling:1,play(s,t,{held}){
+    const y=1.13+.012*sin(t*1.9)
+    s.bow=.13
+    s.nod=.05
+    s.twist=.16
+    s.right=[-.13,y,.5]
+    s.left=[.16,.98,.2]
+    s.grip=[.08,.45]
+    s.palms=-1.1
+    if(held) s.props=[-1,1].map(i=>({kind:'grenade',at:[-.112+.03*i,y+.045,.55+.012*i],turn:.5+.3*i}))
+  }},
   // The rifle in his left hand, and everything else goes into the right arm.
   lob:{sling:1,play(s,t,{age=0}){
     const pull=smooth(age,.1,.35)*(1-smooth(age,.4,.6)),back=smooth(age,.45,1.05)*(1-smooth(age,1.12,1.27)),out=smooth(age,1.13,1.3)*(1-smooth(age,1.4,1.7))

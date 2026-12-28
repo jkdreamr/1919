@@ -324,7 +324,7 @@ export class Raid extends Battle {
     const gap=distance(a,p)
     a.target=null
     a.guardPoint=null
-    if(gap>1.5 && this.faces(a,.62,5.5)){
+    if(gap>1.9 && this.faces(a,.62,5.5)){
       // Half turned to the road at first, down a little with the rounds going over.
       const road=Math.sin(bearing(a,this.rescue.chest)-bearing(a,p)),low=this.stage?0:.24
       const turn=bearing(a,p)+(this.stage?0:.35*Math.sign(road))-a.yaw
@@ -332,8 +332,12 @@ export class Raid extends Battle {
       a.duck=low+((a.duck||0)-low)*Math.exp(-dt*8)
       return true
     }
-    // A spot in front of his eyes, on the side he is coming from.
-    const side=Math.sin(bearing(p,a)-p.yaw)<0?-1:1,range=p.speed>1?3.4:2.5
+    return this.stepBefore(a,dt,p.speed>1?3.4:2.5)
+  }
+  // A spot in front of the player's eyes, on the side he is coming from.
+  stepBefore(a,dt,range){
+    const {p}=this,gap=distance(a,p)
+    const side=Math.sin(bearing(p,a)-p.yaw)<0?-1:1
     for(const angle of [side*.4,-side*.4,side*.8]){
       const spot=point(p.x+range*Math.sin(p.yaw+angle),p.d+range*Math.cos(p.yaw+angle))
       if(!this.field.open(spot.x,spot.d,.36) || !this.field.visible(p,spot,p.y,1.4)) continue
@@ -627,7 +631,7 @@ export class Raid extends Battle {
     // They keep their distance until the gun has had its say.
     if(['mass','main'].includes(a.unit) && assault(this,a,dt,this.stage===2?this.tail.across>16:!!this.stage || this.road.t>16)) return
     if(a.feeding && this.serve(a,dt)) return
-    if(a===this.lee && this.road.kneel(a,dt)) return
+    if(a===this.lee && (this.road.kneel(a,dt) || this.road.offer(a,dt))) return
     if(!this.stage && a.key?.startsWith('rifle') && (a.key==='rifle7' && this.road.ahead(a,dt) || this.road.volunteers(a,dt))) return
     if(a.unit==='picket' && (a.leg!=null && this.road.rush(a,dt) || this.harass(a,dt))) return
     if(a.unit?.startsWith('flank') && this.road.round(a,dt)) return

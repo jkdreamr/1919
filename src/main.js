@@ -1172,10 +1172,10 @@ function hud(dt){
     else if(game.clock-game.unfoldAt>=.8) action='E  ·  Rejoin the fight'
   }
   // In a fight nothing else that E could do is as near as the gun.
-  // How to get away from the gun: at first, when he tries to, and when it has
-  // nothing left to fire.
+  // How to get away from the gun: when he tries to, and when it has nothing
+  // left to fire. Until then nothing is written over the men in front of it.
   const {manning}=game
-  if(manning) action=game.clock-game.manAt<4 || manning.empty || !manning.rounds && !manning.strips ||
+  if(manning) action=manning.empty || !manning.rounds && !manning.strips ||
     ['KeyW','KeyA','KeyS','KeyD'].some(key=>keys.has(key)) || Math.hypot(pad.move.x,pad.move.y)>.3?'E  ·  Leave the gun':''
   else if(game.gunNear && !(game.ops && game.action)) action='E  ·  Take the machine gun'
   const contact=game.company?.offer

@@ -2041,7 +2041,7 @@ export class View {
     if(kind==='aid' && game.signalTime) action=game.signalTime
     if(kind==='assist') action=game.signalTime?game.signalTime*1.7:game.clock-game.offeredAt
     const zoom=Math.tan(this.viewCamera.fov*Math.PI/360)/Math.tan(this.camera.fov*Math.PI/360)
-    let grips
+    let grips,frame
     if(kind==='cover'){
       action=game.clock-game.coveredAt
       const friend=this.actors.get(game.tags.lee)?.obj
@@ -2057,16 +2057,16 @@ export class View {
     }
     if(kind==='statement') action=game.clock-game.statementAt
     if(kind==='spade'){
-      // Both fists on the handles that are really there.
+      // Both fists on the handles, which are drawn with them, where the gun
+      // stands in the hands' own field of view.
       const mesh=this.ordnance.guns.get(game.manning)
       this.camera.updateMatrixWorld()
-      if(mesh) grips=mesh.userData.grips.map((at,i)=>{
-        const point=(this.grips??=[new T.Vector3(),new T.Vector3()])[i]
-        this.camera.worldToLocal(mesh.userData.head.localToWorld(point.copy(at)))
-        point.x*=zoom
-        point.y*=zoom
-        return point
-      })
+      if(mesh){
+        const {head,grips:at}=mesh.userData
+        head.updateWorldMatrix(true,false)
+        frame=(this.frame??=new T.Matrix4()).makeScale(zoom,zoom,1).multiply(this.camera.matrixWorldInverse).multiply(head.matrixWorld)
+        grips=at.map((spot,i)=>(this.grips??=[new T.Vector3(),new T.Vector3()])[i].copy(spot).applyMatrix4(frame))
+      }
     }
     if(kind==='wrest') grips=wrestled(this,game,zoom)
     const pass=game.signalTime
@@ -2116,7 +2116,7 @@ export class View {
       shot:game.shots,brace:p.brace,still:this.options.still,
       pace:p.pace,lean:this.options.still?0:p.lean,slide:pose.slide,landing:pose.landing,
       arm:game.arm && {age:game.clock-game.arm.at,back:!!game.arm.back,let:game.arm.let==null?null:game.clock-game.arm.let},
-      threw:game.clock-(p.threwAt??-9),gun:game.manning,
+      threw:game.clock-(p.threwAt??-9),gun:game.manning,frame,
       held:game.ops?.held??0,loose:kind==='bound'?Number(game.ops.facts.knot===2):0,press:Number(!!game.ops?.active && game.ops.holding==='shut'),pitch:p.pitch
     })
     if(model.userData.knuckles) this.knuckles=model.userData.knuckles
