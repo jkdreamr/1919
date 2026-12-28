@@ -78,12 +78,17 @@ const standsIn=(a,x0,x1,d0,d1)=>a.x>x0 && a.x<x1 && a.d>d0 && a.d<d1
 
 // He gets down when he is shot at. He doesn't stay there all morning: a few
 // breaths, and on to the next bit of cover.
-function onward(g,men,way,there){
+export function onward(g,men,way,there,{range,rest=5}={}){
   for(const [i,a] of men.entries()){
     a.stoppedAt??=g.clock
+    if(a.pause>g.clock) continue
     if(a.path){
-      if(there(a) || g.clock>a.stoppedAt && meets(g,a)) Object.assign(a,{path:null,stoppedAt:g.clock})
-    }else if(!there(a) && g.clock>a.stoppedAt+5+(i%5)*.9) Object.assign(a,{path:way(i%4).filter(([,d])=>d>a.d+2),stoppedAt:g.clock+2.4})
+      if(there(a) || g.clock>a.stoppedAt && meets(g,a,range)){
+        Object.assign(a,{path:null,stoppedAt:g.clock})
+        // He looks for cover here, not back where he came from.
+        if(a.mind) a.mind.rally=point(a.x,a.d)
+      }
+    }else if(!there(a) && g.clock>a.stoppedAt+rest+(i%5)*.9) Object.assign(a,{path:way(i%4).filter(([,d])=>d>a.d+2),stoppedAt:g.clock+2.4})
   }
 }
 
@@ -222,7 +227,7 @@ export const narrowsPhases=[
     restore(g){if(!g.now.crews) g.begin('dig')}
   },
   {
-    id:'narrows',start:[-8.2,127.6,2.6],light:'dawn',sight:.9,
+    id:'narrows',start:[-7.2,127.6,2.6],light:'dawn',sight:.9,
     arrange(g){
       g.company(-3,134)
       Object.assign(g.log,{pot:'sunDal',jacket:'boy',gun:'east',jobs:['pine','logs','pit']})
@@ -265,7 +270,7 @@ export const narrowsPhases=[
       if(step==='wait'){
         const stone=point(1.9,107.4),rope=left.includes('pine')
         // Half a step further west the logs are between him and the lane.
-        if(!g.at(placeOf(g),1.5)) return g.mark(placeOf(g),'Get down beside the logs')
+        if(!g.at(placeOf(g),1.3)) return g.mark(placeOf(g),'Get down beside the logs')
         return g.mark(stone,this.lead(g)<stone.d-.3?'Lie still until the first man passes the white stone':rope?'Now. Pull the rope':'Now. Fire',
           g.wary>.25?'Don’t move':g.since>9?'':rope?'The rope is the signal':'Your shot is the signal')
       }
@@ -280,7 +285,7 @@ export const narrowsPhases=[
       const {now,tags}=g,{haeSu}=tags,{pit}=flank(g),list=[]
       if(now.ropes.includes('logs') && g.unit('rush').some(a=>!a.retreating && a.path)) list.push({at:ropeOf('logs').pegs,title:'Roll the logs down on them',label:'Log rope'})
       if(haeSu?.hp && haeSu.downed) list.push({at:haeSu,title:'Get Hae-su out of the open',label:'Hae-su'})
-      if(!now.pitLost && this.round(g).some(a=>distance(a,pit)<17)) list.push({at:pit,title:'Stop them on the '+flankName(g),label:'They’re at the '+flankName(g)+' knoll'})
+      if(!now.pitLost && this.round(g).some(a=>distance(a,pit)<17)) list.push({at:pit,title:'Stop them on the '+flankName(g),label:flankName(g)==='left'?'Left knoll':'Right knoll'})
       if(now.jammed) list.push({at:gunAt(g),title:'Clear the machine gun',label:'Jammed gun'})
       return list
     },
@@ -660,8 +665,12 @@ export const narrowsPhases=[
     action(g){
       const {step}=g.now,{tags}=g
       if(g.queue.length && step!=='eyes') return
-      if(step==='choose') for(const [tag,title] of [['giTae','Bandage Gi-tae’s leg'],['sunDal','Bandage Sun-dal’s arm']])
-        if(g.beside(tags[tag],2.1)) return {title,time:3.2,patient:tag,dress:tag}
+      if(step==='choose'){
+        // They sit close together. It is the one he is looking at.
+        const turn=tag=>Math.cos(bearing(g.p,tags[tag])-g.p.yaw)
+        const [tag]=['giTae','sunDal'].filter(tag=>g.beside(tags[tag],2.1)).sort((a,b)=>turn(b)-turn(a))
+        if(tag) return {title:tag==='giTae'?'Bandage Gi-tae’s leg':'Bandage Sun-dal’s arm',time:3.2,patient:tag,dress:tag}
+      }
       if(step==='eyes' && g.beside(tags.chilBok,2.2)) return {title:'Tie your scarf over his eyes',time:2.8,patient:'chilBok',eyes:true}
       if(step==='book' && g.beside(tags.mentor,2.6)) return {title:'Take the book',book:true}
     },

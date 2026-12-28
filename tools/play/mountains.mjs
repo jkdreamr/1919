@@ -34,7 +34,7 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
   if(g.veiled || !g.goal) return false
   const goal=at(g.goal.x,g.goal.d),a=g.action
   const press=()=>{
-    if(a.time){plan.interact=true;plan.go=null;plan.face=goal}
+    if(a.time){plan.interact=true;plan.go=null;plan.face=a.dress?at(g.tags[a.dress].x,g.tags[a.dress].d):goal}
     else if(clock-(b.pressed??-9)>.6){b.pressed=clock;plan.tap='KeyE'}
   }
   plan.go=goal
@@ -171,7 +171,7 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
     }
   }
   if(id==='overhang' && now.step==='choose'){
-    plan.go=at(g.tags[me.dress].x,g.tags[me.dress].d)
+    plan.go=plan.face=at(g.tags[me.dress].x,g.tags[me.dress].d)
     plan.near=1.4
   }
   if(id==='bridge'){
