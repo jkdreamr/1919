@@ -60,7 +60,7 @@ const borrowed=text=>{
 export const hands={0:hurry=>borrowed(villager({hurry})),1:hurry=>borrowed(marcher({hurry})),2:()=>listener(),3:()=>listener(),4:()=>(0,eval)(valleyHands()),6:()=>finalPlayer({patient:true}),8:hurry=>finalPlayer(hurry?{hurry}:{patient:true}),
   7:()=>borrowed(nightHands('careful')),9:hurry=>borrowed(actRiver({listen:!hurry})),10:hurry=>borrowed(actNoodles({listen:!hurry})),11:hurry=>borrowed(drover({listen:!hurry}))}
 
-export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance',hurry=false,limit=2700,patience=100,tell,look}={}){
+export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance',hurry=false,limit=2700,patience=100,tell,look,keep}={}){
   Math.random=random(seed*977)
   const track=[],lines=[],holes=new Set()
   let time=0,second=-1,line,shots=0,last=0,mark='',since=0,stuck=null,fought=0
@@ -95,7 +95,7 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
     const bind=g=>{
       const {emit}=g,ears=new Hearing(deaf)
       g.emit=(name,...args)=>{
-        if(name==='save') saved=JSON.stringify(args[0])
+        if(name==='save'){saved=JSON.stringify(args[0]);keep?.(saved)}
         else ears.event(g,name,...args)
         return emit?.call(g,name,...args)
       }
@@ -106,6 +106,7 @@ export function playPart(part,{carry={},seed=1,skill=.45,difficulty='resistance'
     if(part===5){
       const run=playMountains({...first,deeds:carry.known,seed,skill,difficulty,limit,mode:hurry?'sprint':'first',watch:g=>watch(g,1/60),until:()=>!!stuck})
       ;({game,deaths,conjured}=run)
+      if(keep) run.saves.forEach(keep)
       stages=Object.entries(run.per)
     }else{
       const field=build(mapOf(part),null,chapters[part].ground??false)

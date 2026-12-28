@@ -863,7 +863,7 @@ function showBearers(){
 const storyLabels=[
   [],
   {chant:'Min-jae',crackdown:'Front of the march'},
-  ['','','','','','','Pistol','','Packet','','',''],
+  {arm:'Pistol',door:'Packet'},
   [],
   ['Campfire','Patrol route','','Farmhouse','','Supper','Settlement','','Company'],
   [],
@@ -928,9 +928,9 @@ function hud(dt){
   if(warning){
     const shooting=game.panic!==undefined && game.spotted
     // The police in the towns, the army in the burnt village and over the river.
-    const they=[0,1,2,10].includes(game.index)?'Police':'Soldiers'
+    const they=game.index===2?'Guards':[0,1,10].includes(game.index)?'Police':'Soldiers'
     $('danger').firstChild.textContent=game.pursuit>0?
-      (shooting?'Under fire · Run!':they+' searching'):game.ops?.watched??game.ops?.plan?.watched??they+' watching'
+      (shooting?'Under fire · Run!':game.ops?.chased??they+' searching'):game.ops?.watched??game.ops?.plan?.watched??they+' watching'
     const amount=game.pursuit>0?game.pursuit/4:game.suspicion
     $('danger').lastChild.style.transform='scaleX('+amount+')'
   }
@@ -1234,7 +1234,7 @@ function hud(dt){
   const canDraw=armed && !gun && !p.grenades && game.index>=4 && game.fighting && !game.handsBusy && !game.swap &&
     game.ammo[game.kind]<=1 && game.ammo[backup]>0
   hudText('backup',canDraw?'Q  ·  '+(backup==='short'?'Pistol':'Rifle')+'  ·  '+game.ammo[backup]:'')
-  $('life').hidden=!armed&&!warning&&p.hp>=100
+  $('life').hidden=!armed&&(game.locked||!warning&&p.hp>=100)
   $('life').firstChild.style.width=p.hp+'%'
   $('drops').hidden=options.reduced
   $('injury').style.opacity=(100-p.hp)/130+Math.max(0,.85-game.sinceHit)

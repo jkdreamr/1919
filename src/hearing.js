@@ -370,8 +370,8 @@ export class Hearing {
     }
     const near=[]
     for(const a of game.people){
-      const foe=a.side<0 || a.hunting
-      if(!a.hp || a.hidden || !a.side && !foe || a.riding || a.down || a.carriedBy || a.draggedBy) continue
+      const boots=a.side<0 || a.loud || a.hunting
+      if(!a.hp || a.hidden || !a.side && !boots || a.riding || a.down || a.carriedBy || a.draggedBy) continue
       const track=this.tracks.get(a)
       if(!track){this.tracks.set(a,{x:a.x,d:a.d,gone:Math.random()*.7,speed:0});continue}
       const step=Math.hypot(a.x-track.x,a.d-track.d)
@@ -380,7 +380,7 @@ export class Hearing {
       track.speed+=(step/dt-track.speed)*(1-Math.exp(-dt*8))
       track.gone+=step
       const range=distance(p,a)
-      if(range<(foe?26:9) && track.gone>.72+.13*Math.min(track.speed,4)) near.push([range+(foe?0:8),a,track])
+      if(range<(boots?26:9) && track.gone>.72+.13*Math.min(track.speed,4)) near.push([range+(boots?0:8),a,track])
     }
     near.sort((u,v)=>u[0]-v[0])
     for(const [,a,track] of near){
@@ -388,7 +388,7 @@ export class Hearing {
       // Six pairs of boots are all anyone can tell apart.
       if(near.length>6 && near.findIndex(n=>n[1]===a)>5) continue
       const pace=clamp(track.speed/3.6,.25,1.15)
-      this.play(underfoot(game,a),a,{kind:'boot',scale:(a.side<0||a.hunting?1.25:.42)*(.35+.65*pace)*(1-.5*(a.duck||0))})
+      this.play(underfoot(game,a),a,{kind:'boot',scale:(a.side<0||a.loud||a.hunting?1.25:.42)*(.35+.65*pace)*(1-.5*(a.duck||0))})
     }
   }
 

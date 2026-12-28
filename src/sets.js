@@ -59,28 +59,29 @@ const prison=[
   {id:'ink',look:'glaze',parts:[[0,.012,0,.09,.024,.13,0x26231f],[0,.026,-.02,.06,.004,.07,0x090909]],at:game=>between(game,'interpret')?{...desk,x:-4.46,d:41.86}:null,far:12},
   {id:'chalk',parts:[[0,.007,0,.0125,.0125,.034,0xf4f1e6,.5,0,.4]],at:game=>between(game,'interpret') && !facts(game).chalk?{...desk,x:facts(game).slid?-3.72:-3.3,d:facts(game).slid?41.8:42.1}:null,far:12},
   {id:'marks',parts:scratches,at:()=>({x:-3.22,y:1.42,d:-2.318,flat:true}),shadow:false},
-  {id:'crate',look:'wood',parts:[[0,.06,0,.44,.12,.22,0x54402c]],at:game=>game.stage>1?{...typeset,y:0}:null},
-  {id:'type',look:'wood',parts:board,at:game=>game.stage>1?typeset:null},
-  {id:'line',parts:()=>letters.flatMap(type),at:game=>game.stage>1?typeset:null,shadow:false,far:9},
-  {id:'stroke1',parts:()=>type([person[0]],2),at:game=>facts(game).strokes>0||game.stage>2?typeset:null,shadow:false,far:9},
-  {id:'stroke2',parts:()=>type([person[1]],2),at:game=>facts(game).strokes>1||game.stage>2?typeset:null,shadow:false,far:9},
+  {id:'nail',parts:[[0,0,.03,.013,.013,.1,0x7d6f60],[0,0,.08,.034,.034,.01,0x9b8d7c]],at:game=>between(game,'night') && !facts(game).nail?{x:-3.25,y:1.2,d:-2.33+.012*(facts(game).turned??0)}:null,shadow:false},
+  {id:'crate',look:'wood',parts:[[0,.06,0,.44,.12,.22,0x54402c]],at:game=>game.stage>0?{...typeset,y:0}:null},
+  {id:'type',look:'wood',parts:board,at:game=>game.stage>0?typeset:null},
+  {id:'line',parts:()=>letters.flatMap(type),at:game=>game.stage>0?typeset:null,shadow:false,far:9},
+  {id:'stroke1',parts:()=>type([person[0]],2),at:game=>facts(game).strokes>0||game.stage>1?typeset:null,shadow:false,far:9},
+  {id:'stroke2',parts:()=>type([person[1]],2),at:game=>facts(game).strokes>1||game.stage>1?typeset:null,shadow:false,far:9},
   // Two brothers, two bowls, two pairs of shoes set straight.
-  {id:'shoes1',parts:shoes(1),at:game=>game.stage>1?{x:-3.06,d:9.45,yaw:1.57}:null},
-  {id:'shoes2',parts:shoes(.86,0xa88b56),at:game=>game.stage>1?{x:-3.06,d:9.8,yaw:1.57}:null},
-  {id:'empty1',look:'glaze',parts:bowl(0x8f8672,true),at:game=>game.stage>1?{x:-2.95,d:10.3}:null},
-  {id:'empty2',look:'glaze',parts:bowl(0x857a64,true),at:game=>game.stage>1?{x:-2.95,d:10.5}:null},
+  {id:'shoes1',parts:shoes(1),at:game=>game.stage>0?{x:-3.06,d:9.45,yaw:1.57}:null},
+  {id:'shoes2',parts:shoes(.86,0xa88b56),at:game=>game.stage>0?{x:-3.06,d:9.8,yaw:1.57}:null},
+  {id:'empty1',look:'glaze',parts:bowl(0x8f8672,true),at:game=>game.stage>0?{x:-2.95,d:10.3}:null},
+  {id:'empty2',look:'glaze',parts:bowl(0x857a64,true),at:game=>game.stage>0?{x:-2.95,d:10.5}:null},
   // What they gave Min-jae, and what they wanted for it.
   {id:'white',look:'glaze',parts:bowl(0xd8d2c2,false,0xfaf6ea),at:game=>{
-    const {served=[]}=facts(game)
-    if(!between(game,'bucket')) return null
-    return served.includes('cell4')?{x:2.95,d:19.45}:served.includes('cell3')?null:{x:-2.94,d:15.42}
+    const {white,fed}=facts(game)
+    if(!between(game,'bucket') || white===1 || white===0) return null
+    return fed?{x:fed==='cell1'?-2.95:2.95,d:Number(fed[4])*5-.55}:{x:-2.94,d:15.42}
   }},
   {id:'paper',parts:[[0,.006,0,.21,.012,.29,0xe9dfc6],[.014,.014,.01,.21,.004,.29,0xf2ead4,.08],[.03,.021,.02,.006,.006,.16,0x3a2a1e,.7]],
-    at:game=>game.stage>1?{x:-2.93,d:14.62,yaw:1.5}:null},
+    at:game=>game.stage>0?{x:-2.93,d:14.62,yaw:1.5}:null},
   {id:'pail',look:'wood',parts:[[0,.14,0,.26,.28,.26,0x7a5636,0,0,0,14],[0,.07,0,.275,.03,.275,0x3d2b1f,0,0,0,14],[0,.23,0,.275,.03,.275,0x3d2b1f,0,0,0,14],[0,.272,0,.23,.02,.23,0xe7dcc2,0,0,0,14]],
     at:game=>between(game,'bucket') && !facts(game).pail?{x:-1.5,d:.55}:null},
-  {id:'stool',look:'wood',parts:[[0,.34,0,.34,.05,.3,0x6d4a35],...[-1,1].flatMap(x=>[-1,1].map(d=>[x*.13,.16,d*.11,.045,.32,.045,0x4e3527]))],at:()=>({x:1.72,d:18.7})},
+  {id:'stool',look:'wood',parts:[[0,.34,0,.34,.05,.3,0x6d4a35],...[-1,1].flatMap(x=>[-1,1].map(d=>[x*.13,.16,d*.11,.045,.32,.045,0x4e3527]))],at:game=>between(game,'bucket','interpret')?{x:-1.72,d:33.5}:{x:1.72,d:18.7}},
   {id:'dirty',look:'glaze',parts:[0,1,2,3].flatMap(i=>bowl(i%2?0x8f8672:0x857a64).map(([x,y,d,...rest])=>[x+.01*(i%2),y+i*.042,d,...rest])),at:game=>between(game,'bowls') && facts(game).topic<4?{x:-1.42,d:16.62}:null},
-  {id:'clean',look:'glaze',parts:[0,1,2].flatMap(i=>bowl(0xa39880,true).map(([x,y,d,...rest])=>[x,y+i*.036,d,...rest])),at:game=>between(game,'bowls') && facts(game).topic>2 || game.stage>4?{x:-1.98,d:16.95}:null}
+  {id:'clean',look:'glaze',parts:[0,1,2].flatMap(i=>bowl(0xa39880,true).map(([x,y,d,...rest])=>[x,y+i*.036,d,...rest])),at:game=>between(game,'bowls') && facts(game).topic>2 || game.stage>3?{x:-1.98,d:16.95}:null}
 ]
 export const sets={2:prison,3:home}

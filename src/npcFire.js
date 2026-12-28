@@ -105,7 +105,7 @@ function trace(game,a,point,height=rifleHeight){
   let hit=null
   const passes=[]
   function inspect(b){
-    if(b===a || !b.hp || b.hidden) return
+    if(b===a || !b.hp || b.hidden || b.fugitive) return
     const x=b.x-a.x,d=b.d-a.d
     const t=x*vx+d*vd
     const offset=Math.abs(x*vd-d*vx)

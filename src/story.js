@@ -51,10 +51,10 @@ export const chapters=[
     name:'When the World Was Still Ours',part:'Prologue',date:'March 1919  ·  The day before market day',
     stakes:'You are Han Jun-seo, a farmer’s son. Japan rules Korea and wants to build a road through your family’s field. You and your little sister Eun-ji are pulling out the surveyors’ stakes.',
     context:'Japan annexed Korea in 1910. The colonial government placed restrictions on assembly, speech and the press.',
-    start:[39.75,41.4,1.2,-.24],
-    intro:['Eun-ji|마지막 하나! 빨리!|Last one! Hurry!','Eun-ji|이것만 뽑으면 우리 밭에 길 못 내!|Once it’s out, they can’t build a road through our field!'],
+    start:[43.4,42.6,1.2,-.2],
+    intro:['Eun-ji|오빠! 저 사람 안 볼 때 뽑아!|Jun-seo! Pull them when he isn’t looking!','Eun-ji|다 뽑으면 우리 밭에 길 못 내!|If they’re all gone, they can’t build a road through our field!'],
     steps:[
-      live('Pull up the last stake','stakes'),
+      live('Pull up his stakes','stakes'),
       live('Hide the stakes in the fence','fence'),
       live('See what Min-jae wants','letter'),
       live('Print the declaration','press'),
@@ -102,16 +102,13 @@ export const chapters=[
     context:'Independence activists were imprisoned and tortured in institutions including Seodaemun Prison. This detention house and escape are fictional.',
     start:[-3.2,-.5,1.35,-.02],
     intro:[
-      'Prisoner|이보게, 젊은이. 오늘이 며칠인가?|You there, young man. What day is it?',
-      'Jun-seo|장날에 잡혀 왔어요.|They arrested me on market day.',
-      'Prisoner|여기 있는 사람 다 장날에 잡혔네.|Everyone in here was arrested on a market day.',
-      'Prisoner|다들 만세 부르다 왔지.|We all marched, and we all shouted for independence.'
+      'Prisoner|소리 지르지 말게. 여기선 벽을 두드려서 말하네.|Don’t shout. In here, we talk by knocking on the wall.',
+      'Prisoner|벽에 박힌 저 못을 뽑게. 그게 우리가 나갈 길일세.|Pull that nail out of your wall. It’s our way out of here.'
     ],
     steps:[
-      live('Find out how long you have been here','night'),
-      live('Find out where Min-jae is','wall'),
+      live('Pull the nail out of the wall','night'),
       live('Take the rice down to Min-jae','bucket'),
-      live('Go with the guard to be questioned','interpret'),
+      live('Answer the inspector with your head','interpret'),
       live('Answer when you hear “Kan Shunzui”','register'),
       live('Tell Min-jae you’re getting out','bowls'),
       live('Get Min-jae out before the fire comes','alarm',[
@@ -417,7 +414,7 @@ const numbered=[
 const renamed={
   0:{meal:'stakes',walk:'stakes',tread:'fence',fields:'letter',jegi:'letter',class:'letter',notice:'letter',patrol:'letter',papers:'letter',merchants:'letter',checkpoint:'letter',gate:'press',salt:'home',fold:'threshold'},
   1:{mother:'market',share:'market',notebook:'market',aid:'trample',cart:'trample',escort:'blue',column:'crossing'},
-  2:{listen:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
+  2:{listen:'night',wall:'night',knock:'bucket',answer:'bowls',breakout:'sweep'},
   3:{search:'doorstep',report:'shop',homeward:'untie',meal:'home',pouch:'home',bury:'burial'},
   7:{supper:'coats'}
 }
