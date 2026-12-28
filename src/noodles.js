@@ -3,7 +3,7 @@ import {attend,populate,streetLife} from './noodleCast.js'
 import {cart,first,pushing,rush,sign} from './noodleMorning.js'
 import {glasses,tray,wire} from './noodlePost.js'
 import {hill,out,pencil} from './noodleEvening.js'
-import {chase,runThings} from './noodleRun.js'
+import {chase,litter,runThings} from './noodleRun.js'
 
 // One day in June. The shop he talks about all winter opens at dawn and shuts
 // before dark. Nobody fires a shot. Who eats what, in which order and next to
@@ -27,6 +27,7 @@ export const noodles={
     runThings(ops)
   },
   always(ops,dt){
+    litter(ops)
     if(ops.facts.beat==='cart' || street.includes(ops.facts.beat)) streetLife(ops,dt)
     attend(ops,dt)
   },
