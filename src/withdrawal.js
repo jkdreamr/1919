@@ -33,8 +33,9 @@ const actorKeys=['tag','role','side','x','d','hp','yaw','down','wound','hidden',
 const works=[
   {id:'logs',kind:'barricade',look:'logs',x:0,d:121.6,w:6.4,l:.8,h:1.02,hp:Infinity,vaultable:true},
   {id:'pine',kind:'barricade',look:'pine',x:-.6,d:111.4,w:9.6,l:.8,h:.85,hp:Infinity,vaultable:true},
-  {id:'bank-west',kind:'barricade',look:'bank',x:-9.4,d:124.4,w:3.6,l:.9,h:1.02,hp:Infinity,vaultable:true},
-  {id:'bank-east',kind:'barricade',look:'bank',x:10,d:125.2,w:3.6,l:.9,h:1.02,hp:Infinity,vaultable:true},
+  {id:'pit-west',kind:'barricade',look:'bank',x:-17.6,d:125.5,w:3.8,l:.9,h:1.02,hp:Infinity,vaultable:true},
+  {id:'pit-east',kind:'barricade',look:'bank',x:17.5,d:125.2,w:3.8,l:.9,h:1.02,hp:Infinity,vaultable:true},
+  {id:'bank',kind:'barricade',look:'bank',x:0,d:128.6,w:7.4,l:.9,h:1.02,hp:Infinity,vaultable:true},
   {id:'timbers',kind:'barricade',look:'gate',x:30,d:226,w:.6,l:5,h:1.5,hp:9},
   // Knocked down behind the last man. The gap stops everybody.
   {id:'gap',kind:'barricade',look:'gap',x:30,d:226,w:9,l:5.4,h:.5,hp:Infinity}
@@ -381,7 +382,7 @@ export class Mountains extends Chapter {
     for(const s of this.shells) if(!s.burst && this.clock>=s.at){
       s.burst=true
       this.emit('blast',point(s.x,s.d))
-      const sheltered=['bank-west','bank-east'].some(id=>this.things[id].state==='whole' && distance(this.p,this.things[id])<2.6)
+      const sheltered=['pit-west','pit-east','bank'].some(id=>this.things[id].state==='whole' && distance(this.p,this.things[id])<2.6)
       for(const a of [this.p,...this.people]){
         if(!a.hp || a.hidden) continue
         const range=distance(a,s)

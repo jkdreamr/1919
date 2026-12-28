@@ -9,9 +9,10 @@ import {Pilot} from './headless.mjs'
 export {phases}
 // What a player can choose with hands or feet, and what this one does unless
 // told otherwise. back: walks into the pines heels first. scuff: rubs out the
-// sign. jobs: the two dug before light. pull: metres past the white stone
-// when the rope goes. creep: tries the picket at the bridge unseen.
-export const choices={back:true,scuff:false,jobs:['pine','logs'],pull:1,dress:'giTae',spare:'back',bills:true,sign:true,letter:true,creep:false,shootFirst:false}
+// sign. gun: the knoll the machine gun goes on. jobs: what gets done before
+// light, first things first. pull: metres past the white stone when the fight
+// is opened. creep: tries the picket at the bridge unseen.
+export const choices={back:true,scuff:false,gun:'east',jobs:['pine','logs','pit','bank'],pull:1,dress:'giTae',spare:'back',bills:true,sign:true,letter:true,creep:false,shootFirst:false}
 
 // Go where the marker is, do what the prompt says. A string, so the browser
 // can run the same hands: it is rebuilt there with only the game and brain.
@@ -81,23 +82,46 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
     }
     Object.assign(plan,{go:spot,near:.5})
   }
-  const wanted=a && !(a.job && !me.jobs.includes(a.job) || a.dress && a.dress!==me.dress || a.how && a.how!==me.spare ||
+  const wanted=a && !(a.job || a.send || a.side && a.side!==me.gun || a.dress && a.dress!==me.dress || a.how && a.how!==me.spare ||
     a.bill!=null && (!me.bills || now.step==='greet') || a.lifted && me.bills && now.bills.some(Boolean) || a.swap && !me.sign || a.scuff && !me.scuff ||
-    a.letter && !me.letter || a.pull)
-  if(id==='narrows' && !now.sprung && now.step!=='pull' && !(now.step==='hold' && hot.length)){
-    const pegs=now.ropes?.[0]==='logs' || !now.ropes?.length && g.log.jobs.includes('logs')?at(6,127):at(-8,127.4)
-    if(wild || me.shootFirst && now.step==='advance'){
-      Object.assign(plan,{fight:'halt',go:pegs,range:46})
-      return false
-    }
-    Object.assign(plan,{go:gap(p,pegs)>1.2?pegs:null,crouch:true,run:false,face:at(0,108)})
-    if(now.step==='advance' && a?.pull){
-      const lead=Math.max(...g.unit(now.round===1?'first':'second').filter(a=>a.calm && a.tag!=='officer').map(a=>a.d))
-      if(lead>=(now.ropes[0]==='pine'?107.4:116.4)+me.pull && clock-(b.pressed??-9)>1.2){b.pressed=clock;plan.tap='KeyE'}
-    }
+    a.letter && !me.letter)
+  // A shell on its way to where he stands. He has two seconds to be elsewhere.
+  const shell=!wild && g.shells.find(s=>!s.burst && gap(s,p)<5.4)
+  if(shell && !g.quiet){
+    const way=gap(shell,p)<.5?p.yaw:Math.atan2(p.x-shell.x,p.d-shell.d)
+    const spots=[0,.7,-.7,1.4,-1.4,2.4].map(turn=>at(p.x+5.5*Math.sin(way+turn),p.d+5.5*Math.cos(way+turn))).filter(c=>field.open(c.x,c.d,.4))
+    if(spots[0]) Object.assign(plan,{go:spots[0],near:.5,run:true,fight:false})
     return false
   }
-  if(hot.length && !g.quiet && g.now.step!=='pull'){fight();return false}
+  if(id==='dig'){
+    if(wanted){press();return false}
+    if(now.step==='carry') plan.go={west:at(-10.6,127.3),east:at(10.6,128)}[me.gun]
+    if(now.step!=='work') return false
+    const spots={pine:at(-6.2,112.8),logs:at(3.4,123.4),pit:me.gun==='west'?at(17.4,127):at(-17.4,127.3),bank:at(0,130.2)}
+    const left=me.jobs.filter(job=>!g.log.jobs.includes(job)),manned=job=>now.crews.some(c=>c.job===job)
+    // Send whoever is free to the next job, then help with the first.
+    const next=now.crews.some(c=>!c.job) && left.find(job=>!manned(job)),here=next||left.find(manned)||left[0]
+    if(!here) return false
+    plan.go=gap(p,spots[here])>(next?18:1.8)?spots[here]:null
+    plan.face=spots[here]
+    if(a?.send===next && next) press()
+    else if(a?.job===here && !next) press()
+    return false
+  }
+  if(id==='narrows' && now.step==='wait'){
+    const stone=at(1.9,107.4),lying=g.goal.d<109
+    if(wild || me.shootFirst && now.did.includes('forward')){
+      Object.assign(plan,{fight:'halt',range:46})
+      return false
+    }
+    Object.assign(plan,{go:lying?null:goal,crouch:lying || foes.length>0,run:false,face:stone})
+    const lead=Math.max(-1,...g.unit('first').map(a=>a.d))
+    if(lead<107.4+me.pull) return false
+    if(!a?.pull) Object.assign(plan,{fight:'halt',range:46})
+    else if(clock-(b.pressed??-9)>1.2){b.pressed=clock;plan.tap='KeyE'}
+    return false
+  }
+  if(hot.length && !g.quiet){fight();return false}
   if(wanted){press();return false}
   if(id==='wade' && now.step==='shoe') plan.near=1.6
   if(id==='hamlet' && me.bills && now.step==='pot' && now.did.includes('tear') && now.bills.some(Boolean))
@@ -120,10 +144,6 @@ export const act=(mode='first',picked={})=>`(g,b)=>{
         if(clock-now.heardOut<7 && g.unit('patrol').some(o=>o.calm && gap(o,p)<14 && o.d>97)) plan.go=null
       }
     }
-  }
-  if(id==='dig' && now.step==='work'){
-    const next=me.jobs.find(job=>!g.log.jobs.includes(job))
-    if(next) plan.go={pine:at(-6.2,112.8),logs:at(3.4,123.4),bank:at(9.6,127.6)}[next]
   }
   if(id==='overhang' && now.step==='choose'){
     plan.go=at(g.tags[me.dress].x,g.tags[me.dress].d)

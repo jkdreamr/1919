@@ -131,7 +131,7 @@ export class MountainStage{
       fall-=bounce
     }
     // It leans a little once the saw has been in it.
-    const cut=game.log.jobs?.includes('pine')?.03:game.now.job?.name==='pine'?.03*game.now.job.part:0
+    const cut=.03*readiness(game,'pine')
     const angle=lerp(cut+.004*Math.sin(game.clock*.9),PI/2-this.rest,fall)
     this.pine.rotation.set(0,.07,-angle)
     if(age>=1.65 && !this.once('pine',age)) this.dust(thing,game)
@@ -147,7 +147,7 @@ export class MountainStage{
   }
   drawLogs(game){
     const {logs:thing}=game.things,age=this.age(game,thing)
-    const done=game.log.jobs?.includes('logs'),part=done?1:game.now.job?.name==='logs'?game.now.job.part:0
+    const part=readiness(game,'logs')
     this.logs.forEach((mesh,i)=>{
       const roll=clamp((age-.12*i)/1.25,0,1),put=smoothstep(part*5-i,0,1)
       // Scattered where they were cut, then stacked, then across the lane.
@@ -172,7 +172,6 @@ export class MountainStage{
     if(age>=1.2 && !this.once('logs',age)) this.dust(thing,game)
   }
   bank(){
-    const thing=this.field.things?.get('bank-east')
     const g=new T.BoxGeometry(3.9,1,1.5,26,7,10),p=g.attributes.position
     for(let i=0;i<p.count;i++){
       const x=p.getX(i),y=p.getY(i)+.5,z=p.getZ(i)
@@ -181,18 +180,24 @@ export class MountainStage{
       p.setXYZ(i,x*(1-.12*y),height,z*(1-.55*y)+rough*.6)
     }
     g.computeVertexNormals()
-    const mound=new Shape().add(g,(x,y)=>tint.set(soil).multiplyScalar(.8+.25*Math.sin(x*9+y*13)*.5+.12*y).getHex())
+    const shape=new Shape().add(g,(x,y)=>tint.set(soil).multiplyScalar(.8+.25*Math.sin(x*9+y*13)*.5+.12*y).getHex())
     // Twigs and cut turf pushed into the front of it.
-    for(let i=0;i<22;i++) mound.rod([-1.8+i*.17,.2+.55*((i*7%5)/5),.42],[-1.86+i*.18,.35+.6*((i*7%5)/5),.62],.012,i%3?0x4b5a36:0x6d5a43,.005,5)
-    this.mound=this.add(mound,this.plain)
-    this.moundAt=thing??{x:10,d:125.2}
+    for(let i=0;i<22;i++) shape.rod([-1.8+i*.17,.2+.55*((i*7%5)/5),.42],[-1.86+i*.18,.35+.6*((i*7%5)/5),.62],.012,i%3?0x4b5a36:0x6d5a43,.005,5)
+    // One mound for a pit, two end to end across the gap.
+    const mound=mapped(shape.geometry)
+    this.mounds=[['pit-west',0],['pit-east',0],['bank',-1.75],['bank',1.75]].map(([id,off])=>({id,off,mesh:this.add(mound,this.plain)}))
   }
   drawBank(game){
-    const thing=game.things['bank-east'],built=thing.state==='whole'
-    const part=built?1:game.now.job?.name==='bank'?game.now.job.part:0
-    this.mound.visible=part>.02
-    this.mound.scale.set(.5+.5*part,Math.max(.05,part),.6+.4*part)
-    this.mound.position.set(thing.x,this.ground(thing.x,thing.d)-.04,-thing.d)
+    for(const {id,off,mesh} of this.mounds){
+      const thing=game.things[id],pit=id!=='bank'
+      // The pit is only ever begun on the side without the gun.
+      const part=thing.state==='whole'?1:pit && id===`pit-${game.log.gun}`?0:readiness(game,pit?'pit':id)
+      mesh.visible=part>.02 && ['dig','narrows','turns'].includes(game.phase.id)
+      if(!mesh.visible) continue
+      const x=thing.x+off
+      mesh.scale.set(.5+.5*part,Math.max(.05,part),.6+.4*part)
+      mesh.position.set(x,this.ground(x,thing.d)-.04,-thing.d)
+    }
   }
   // Rope over the leaves from the knoll to each trap, and the stones they
   // whitened with flour to know when to pull.
@@ -226,7 +231,8 @@ export class MountainStage{
     const here=phase.id==='dig' || phase.id==='narrows'
     ropes.forEach(({id},i)=>{
       this.rope[id].visible=here && jobs.includes(id) && game.things[id].state==='absent'
-      this.stones[i].visible=here && jobs.includes(id)
+      // The first stone is there whether or not there is a rope to pull.
+      this.stones[i].visible=here && (!i || jobs.includes(id))
     })
     this.pegs.forEach((mesh,i)=>{mesh.visible=here && jobs.includes(i<2?'pine':'logs')})
   }
@@ -459,6 +465,9 @@ export class MountainStage{
     }
   }
 }
+
+// How much of a job is done, from nothing to one.
+const readiness=({log,now},job)=>log.jobs?.includes(job)?1:now.work?.[job]??0
 
 // Boxes and rods from props.js carry no texture coordinates. Give the wood
 // some, in metres along its own length.

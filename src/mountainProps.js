@@ -54,9 +54,10 @@ export function dress(g){
     }else if(log.why) give('lee','sack')
   }else if(phase.id==='dig'){
     if(!log.jobs.includes('pine')) put('axe','axe',-5.4,113.1,{y:.12,pitch:east})
-    if(now.job){
-      if(now.job.name==='pine') held='axe'
-      if(tags[now.job.by] && !tags[now.job.by].dest) poses.set(tags[now.job.by],'hammer')
+    for(const {men,job} of now.crews??[]) if(job) for(const tag of men) pose(tag,'hammer')
+    if(busy?.job){
+      if(busy.job==='pine') held='axe'
+      pose('lee','hammer')
     }
   }else if(phase.id==='overhang'){
     if(step==='count' || step==='call') pose('mentor','write')
