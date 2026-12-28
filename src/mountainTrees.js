@@ -106,7 +106,7 @@ function pine(seed,detail){
     const a=k*2.1+phase,direction=new T.Vector3(.28*Math.cos(a),1,.28*Math.sin(a)).normalize()
     s.card(tile.pine[k%2*3],spine(.9),direction,new T.Vector3(-Math.sin(a),0,Math.cos(a)),1.3,1.6,new T.Vector3(.4*Math.cos(a),1,.4*Math.sin(a)),leaf,1.05,0,1)
   }
-  return s.build()
+  return Object.assign(s.build(),{spine:y=>spine(y/height)})
 }
 
 // Mongolian oak in late October: some hold bronze leaves, others are bare.
@@ -322,11 +322,32 @@ export function woods(art,plan,map){
 
 // One pine that can be cut down. Its foot stands on the origin of the group.
 export function lonePine(art,map){
-  const mesh=instances(pine(41,true),leafMaterial(art,map),[{x:0,y:-.4,d:0,yaw:.4,scale:1.02}],()=>tint.setRGB(.6,.74,.52))
+  const whole=pine(41,true),yaw=.4
+  const mesh=instances(whole,leafMaterial(art,map),[{x:0,y:-.4,d:0,yaw,scale:1.02}],()=>tint.setRGB(.6,.74,.52))
   mesh.castShadow=mesh.receiveShadow=true
   mesh.customDepthMaterial=leafDepth(map)
   mesh.frustumCulled=false
-  return new T.Group().add(mesh)
+  // It comes down towards +x, on half of its branches, and the other half
+  // breaks and folds over the trunk. Nobody can stand behind a wall of
+  // needles that he sees through and the man in front of him doesn't.
+  let broken
+  const across=new T.Vector3(Math.cos(yaw),0,Math.sin(yaw)),at=new T.Vector3()
+  const group=new T.Group().add(mesh)
+  group.userData.crush=down=>{
+    if(down && !broken){
+      broken=whole.clone()
+      const {position}=broken.attributes
+      for(let i=0;i<position.count;i++){
+        at.fromBufferAttribute(position,i)
+        const out=at.clone().sub(whole.spine(at.y)).dot(across)
+        if(out<-.22) at.addScaledVector(across,(-.22+(out+.22)*.15)-out)
+        position.setXYZ(i,at.x,at.y,at.z)
+      }
+      broken.computeBoundingSphere()
+    }
+    mesh.geometry=down?broken:whole
+  }
+  return group
 }
 
 // The village zelkova keeps the last gold of the year.
