@@ -66,7 +66,7 @@ export class Road{
   get hint(){
     const {game}=this,{rescue,p}=game
     if(this.beat==='rescue'){
-      if(game.hauling) return 'Behind the boulder or through the gate'
+      if(game.hauling) return ''
       if(rescue.helper) return 'Dong-wook has him · Keep them busy'
       if(rescue.state==='moving') return 'Man-su is moving · Keep them busy'
       if(rescue.blood<40) return 'Deok-jae is fading'
@@ -186,6 +186,8 @@ export class Road{
   // ---- A breath ------------------------------------------------------------
   resolve(){
     const {game}=this
+    // Whatever was still to be said was about getting them out.
+    game.talk.length=0
     if(game.rescue.state==='lost') game.tell('gone')
     // Whoever ran straight out and took him still has all of them to face.
     if(game.standing('picket').length>3) this.go('spite')
