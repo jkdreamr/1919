@@ -3,6 +3,7 @@ import '@fontsource/noto-serif-kr/400.css'
 import './style.css'
 import {View} from './view.js'
 import {speechPose} from './acting.js'
+import {Advice} from './advice.js'
 import {Vector3} from 'three'
 import {Mission} from './mission.js'
 import {Mountains} from './withdrawal.js'
@@ -756,6 +757,7 @@ function memorial(i){
 }
 // A name keeps its two halves on one line: Dol-i, never Dol- and i.
 const whole=text=>(text||'').replace(/(\p{L}-)(?=\p{Ll})/gu,'$1\u2060')
+const advice=new Advice()
 function hudText(id,value){
   const node=$(id)
   value=pad.words(whole(value))
@@ -1074,8 +1076,11 @@ function hud(dt){
     if(!(game.resultUntil>game.clock)) hint=game.ops.hint
   }
   hudText('task',task)
-  hudText('race',hint)
+  // It fades with its words still in it.
+  const said=(game.ops?.live || game.mountain) && countdown===null?advice.show(hint,game.clock):hint
+  if(said) hudText('race',said)
   $('race').hidden=!hint
+  $('race').classList.toggle('read',!said)
   $('race').classList.toggle('timed',countdown!==null)
   if(countdown!==null) $('race').style.setProperty('--left',countdown)
   $('mapHint').hidden=game.mountain?game.quiet:waiting||!game.field.districts||!!game.front

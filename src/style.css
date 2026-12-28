@@ -505,6 +505,8 @@ kbd{
   top:4vh;right:var(--gutter);
   max-width:42vw;text-align:right;
 }
+#race{transition:opacity .5s}
+#race.read{opacity:0;transition-duration:1.2s}
 #race.timed{
   padding:.52em .9em .66em;
   background:var(--backing);
