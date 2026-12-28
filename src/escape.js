@@ -394,11 +394,15 @@ const cells={
     if(a_near(ops,'keeper',9)) ops.chat('grumble',G('水だ、水を運べ！ …俺はここから動けん。','Water, bring water! …And I’m stuck in here.'))
     if(!facts.keys && ops.offer('keys',keyHook,'Take the cell keys',{time:.5,reach:1.8})){
       facts.keys=1
-      ops.game.emit('switch')
+      ops.game.emit('keys',keyHook)
       ops.talk([J('열쇠다. 민재야, 조금만 기다려.','The keys. Hold on, Min-jae.')])
       ops.save()
     }
     if(facts.keys){
+      // The key goes in, and gives once before the door does.
+      const turn=ops.active && /^(cell|his)/.test(ops.holding)?ops.game.helpTime:0,was=ops.turned??0
+      for(const [at,name] of [[.3,'keys'],[.62,'lock']]) if(turn>=at && was<at) ops.game.emit(name,ops.game.action.at)
+      ops.turned=turn
       for(const id of locked(ops)){
         const door=ops.thing(inmates[id].door)
         if(ops.offer(id,door,'Unlock the cell',{time:1,reach:1.9})) free(ops,id)

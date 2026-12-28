@@ -154,6 +154,20 @@ for(const rig of [actor('enemy',9),distantActor('enemy',9)]){
     assert.ok(Math.abs(Math.atan2(bore.x,-bore.z)-.15)<.035)
   }
 }
+// Wounded, flat for a grenade or halfway down: whoever is killed then ends up
+// on the ground with his rifle, not on his head with his feet in the air.
+for(const role of ['enemy','ally']) for(const lay of [0,.2,.4,.6,1]){
+  const rig=actor(role,17),impact={yaw:0,side:.4,height:1.2},at=new Vector3()
+  for(let i=0;i<30;i++) rig.userData.pose({time:i/60,alive:true,down:lay*Math.min(1,i/20),impact,wound:1})
+  for(let i=1;i<=60;i++) rig.userData.pose({time:.5+i/60,alive:false,down:Math.min(1,lay+i/40),impact,wound:1})
+  rig.updateMatrixWorld(true)
+  let top=0
+  rig.traverseVisible(part=>{
+    const spots=part.isMesh && part.geometry.attributes.position
+    for(let i=0;i<(spots?.count??0);i+=7) top=Math.max(top,part.getVertexPosition(i,at).applyMatrix4(part.matrixWorld).y)
+  })
+  assert.ok(top<.75,`${role} killed when ${lay} down reaches ${top.toFixed(2)} m`)
+}
 const rifle=hands('long'),pistol=hands('short')
 for(const [root,height,rear,front] of [[rifle,rifleSight,.207,.645],[pistol,pistolSight,.102,.304]]){
   const item=root.userData.tip.parent

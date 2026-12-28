@@ -5,6 +5,7 @@ import {look,raise,regroup,settle} from './sentries.js'
 import {Lesson} from './lesson.js'
 import {hold as takePost,tags as riflemen} from './riflemen.js'
 import {falls,goDown} from './wounded.js'
+import {clearGun,resumeGun,roadGun} from './willowGun.js'
 import {carry,closing,deed,has,idle,light,rest,say,settleAs,unload,walk,went,whereabouts,within} from './willowCast.js'
 
 // The river half of the last chapter. One rope, one family at a time, and
@@ -73,6 +74,7 @@ const ford={
     if(!facts.held) return
     post(ops)
     regroup(ops)
+    resumeGun(ops)
   },
   update(ops,dt){
     const {facts,p,game}=ops
@@ -121,6 +123,20 @@ const ford={
     }
     const waiting=order.filter(id=>over[id]==='waiting'),going=order.find(id=>over[id]==='going')
     const done=order.filter(id=>over[id]==='over').length
+    // The last two can't go while there is a gun laid on the rope.
+    if(!going && waiting.length===1 && waiting[0]==='last' && roadGun(ops,dt,column)){
+      waves(ops,dt)
+      if(facts.down && !facts.tended) down(ops,going,dt)
+      toll(ops)
+      return false
+    }
+    // He is still up the road, and nobody goes without him.
+    if(!going && waiting.length===1 && waiting[0]==='last' && p.d<124){
+      ops.aim(bank,'The ford','Get back to the river','')
+      waves(ops,dt)
+      toll(ops)
+      return false
+    }
     if(!going && waiting.length){
       const free=waiting.filter(id=>id!=='last' || waiting.length===1)
       const t=ops.elapsed('choose'+done,dt)
@@ -153,7 +169,7 @@ const ford={
     if(done<4 || p.d<152) return false
     if(!facts.broken){
       facts.broken=1
-      for(const unit of ['road','fields','mill','last']) ops.breakOff(unit,point(unit==='fields'?46:unit==='mill'?-46:0,unit==='road'||unit==='last'?58:104))
+      for(const unit of units) ops.breakOff(unit,retreat(unit))
       for(const [name,x] of Object.entries(landed)) if(ops.who(name)?.hp && !ops.who(name).downed && ops.who(name).d<150){
         ops.release(ops.who(name))
         walk(ops,name,[[0,141],[0,159],[x,167]],3,{errand:true,pose:null,brave:false})
@@ -432,7 +448,9 @@ const strength={story:.62,resistance:1.25,veteran:1.5}
 // Two garden walls and what's left of a house, twenty metres from the bank.
 // Each column makes for the ones on its own side.
 const west=[[-8.7,114.8],[-7,114.8],[-5.3,114.8]],east=[[5.6,117.8],[7.3,117.8],[9,117.8]],yard=[[10.5,121],[12.4,121]]
-const covers={road:[...west,...east],fields:[...yard,...east],mill:[...west,[-9.2,111.8],[-7.6,111.8]],last:[...east,...west,...yard]}
+const units=['road','fields','mill','gunners','guard','last','more','end','late']
+const retreat=unit=>unit==='fields'?point(46,104):unit==='mill'?point(-46,104):point(0,58)
+const covers={road:[...west,...east],fields:[...yard,...east],mill:[...west,[-9.2,111.8],[-7.6,111.8]],late:[...east,...west,...yard],guard:[[-6.2,99.4],[4.3,101],[-5.2,87.6],[3.6,88]],last:[],more:[[-5.6,91],[-5.4,86.4],[-5.4,82],[3.7,87.4],[-6.4,95.6]],end:[[1.6,79],[-3.4,79]]}
 function column(ops,unit,n,from,way,officer){
   const {game}=ops
   const count=Math.max(2,Math.round(n*(strength[game.difficulty]??1)))
@@ -472,17 +490,17 @@ function waves(ops,dt){
     column(ops,'mill',8,[-34,104],[[-22,114],[-7,120.5]])
     ops.talk([S('방앗간 쪽!','By the mill!')],true)
   }
-  if(due('last',turns>3 && ops.elapsed('t4',dt)>1.5)){
-    column(ops,'last',11,[1,82],[[-1,97],[0,117]],true)
+  if(due('late',turns>3 && ops.elapsed('t4',dt)>1.5)){
+    column(ops,'late',7,[1,82],[[-1,97],[0,117]],true)
     ops.talk([S('돌아보지 마라! 건너!','Don’t look round! Cross!')],true)
   }
   // A section that has lost most of its men doesn't come on again.
-  for(const unit of ['road','fields','mill','last']){
+  for(const unit of units){
     if(!sent[unit] || facts['ran'+unit]) continue
     const all=ops.every(unit).length
     if(left(unit) && left(unit)<=Math.floor(all*.34)){
       facts['ran'+unit]=1
-      ops.breakOff(unit,point(unit==='fields'?46:unit==='mill'?-46:0,unit==='road'||unit==='last'?58:104))
+      ops.breakOff(unit,retreat(unit))
     }
   }
 }
@@ -528,6 +546,8 @@ const count={
   enter(ops){
     const {facts}=ops
     facts.counted=[]
+    clearGun(ops)
+    ops.p.grenades=0
     gone(ops)
     for(const a of [...Object.keys(parties).flatMap(id=>members(ops,id)),ops.who('okbun')]) if(a) a.brave=false
     for(const a of ops.people) if(a.side<0 && a.hp) Object.assign(a,{hidden:true,fled:true,side:0,post:true,path:null})

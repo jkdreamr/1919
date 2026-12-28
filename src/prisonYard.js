@@ -29,7 +29,7 @@ export function prisonYard(field,art){
     shape(type,x,h/2,d,w,h,l,tone)
   }
   function lintel(x,d,w,l,h=3.3){
-    field.block(x,d,w,l,5).floor=2.08
+    field.lintel(x,d,w,l,5,2.08)
     shape('cellWall',x,(h+2.08)/2,d,w,h-2.08,l,0x9d9689)
   }
   // A wall along x or d with one doorway in it.
