@@ -7,10 +7,6 @@ export function noticing(game,dt){
   let most=0
   for(const a of game.people){
     if(a.side>=0 || !a.calm || !a.hp || a.hidden) continue
-    if(game.phase?.overlooks?.(game,a)){
-      a.wary=0
-      continue
-    }
     const range=distance(a,p)
     // Sitting beside somebody in the bushes is as hidden as anyone gets.
     const low=game.now.low?.28:p.crouch>.65?.52:1

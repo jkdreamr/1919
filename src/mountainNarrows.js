@@ -39,7 +39,8 @@ const flank=g=>knolls[across(gunSide(g))]
 // One old Maxim, with Seong-ho behind it and Sun-dal feeding. It says nothing
 // before the first shot, and anybody may take it over after that.
 const ours=g=>g.guns?.find(gun=>gun.id==='ours')
-const laidOn=point(.4,104)
+// Down the lane, with the rock beside it out of the way of his eyes.
+const laidOn=point(0,113)
 // Where the man who fires it sits.
 const seatOf=g=>{
   const at=gunAt(g),yaw=bearing(at,laidOn)
@@ -47,7 +48,7 @@ const seatOf=g=>{
 }
 function setUp(g,ready=false){
   const {tags}=g,at=gunAt(g)
-  const gun=ours(g)??emplace(g,{id:'ours',side:1,kind:'maxim',...at,yaw:bearing(at,laidOn),arc:.8,strips:size(g,14,9,7),ready:true,
+  const gun=ours(g)??emplace(g,{id:'ours',side:1,kind:'maxim',...at,yaw:bearing(at,laidOn),arc:.6,strips:size(g,14,9,7),ready:true,
     crew:[tags.mentor,tags.sunDal].filter(a=>a && able(a))})
   Object.assign(gun,{jammed:!ready,handover:ready})
 }
@@ -74,6 +75,9 @@ const carrier=g=>['manSu','deokJae'].find(tag=>g.tags[tag]?.hp)
 const ropeOf=id=>ropes.find(rope=>rope.id===id)
 // Where he lies: by the first rope, or by the gun if nobody cut the pine.
 const placeOf=g=>g.log.jobs.includes('pine') || gunSide(g)==='west'?ropeOf('pine').pegs:ropeOf('logs').pegs
+// How near the man comes who climbs up to look. Whoever isn't lying down is seen
+// from there.
+const upTheSlope=10.4
 const standsIn=(a,x0,x1,d0,d1)=>a.x>x0 && a.x<x1 && a.d>d0 && a.d<d1
 
 // With nobody in front of it, a machine gun goes on hammering the ground it
@@ -233,7 +237,7 @@ export const narrowsPhases=[
     restore(g){if(!g.now.crews) g.begin('dig')}
   },
   {
-    id:'narrows',start:[-7.2,127.6,2.6],light:'dawn',sight:.9,
+    id:'narrows',start:[-7.2,127.6,2.6],light:'dawn',
     arrange(g){
       g.company(-3,134)
       Object.assign(g.log,{pot:'sunDal',jacket:'boy',gun:'east',jobs:['pine','logs','pit']})
@@ -269,9 +273,6 @@ export const narrowsPhases=[
       if(!g.log.gun) g.begin('dig')
       else if(!ours(g)) setUp(g,!!g.now.sprung)
     },
-    // Lying still under their feet. The man who climbs up to look watches where
-    // he puts them.
-    overlooks:(g,a)=>g.now.step==='wait' && a.unit==='point' && g.p.crouch>.6 && g.p.speed<.5,
     describe(g){
       const {step,ropes:left}=g.now
       if(step==='wait'){
@@ -290,15 +291,11 @@ export const narrowsPhases=[
     // Everything that is going wrong at this moment, worst first.
     troubles(g){
       const {now,tags}=g,{haeSu}=tags,{pit}=flank(g),list=[]
-      if(now.ropes.includes('logs') && g.unit('rush').some(a=>!a.retreating && a.path)) list.push({at:ropeOf('logs').pegs,title:'Roll the logs down on them',label:'Log rope'})
-      if(haeSu?.hp && haeSu.downed) list.push({at:haeSu,title:'Get Hae-su out of the open',label:'Hae-su'})
-      if(!now.pitLost && this.round(g).some(a=>distance(a,pit)<17)) list.push({at:pit,title:'Stop them on the '+flankName(g),label:flankName(g)==='left'?'Left knoll':'Right knoll'})
-      if(now.jammed) list.push({at:gunAt(g),title:'Clear the machine gun',label:'Jammed gun'})
+      if(now.ropes.includes('logs') && g.unit('rush').some(a=>!a.retreating && a.path)) list.push({at:ropeOf('logs').pegs,title:'Roll the logs down on them'})
+      if(haeSu?.hp && haeSu.downed) list.push({at:haeSu,title:'Get Hae-su out of the open'})
+      if(!now.pitLost && this.round(g).some(a=>distance(a,pit)<17)) list.push({at:pit,title:'Stop them on the '+flankName(g)})
+      if(now.jammed) list.push({at:gunAt(g),title:'Clear the machine gun'})
       return list
-    },
-    ways(g){
-      const list=g.now.step==='hold'?this.troubles(g):[]
-      return list.length>1?list.map(({at,label})=>({x:at.x,d:at.d,y:.9,label})):null
     },
     action(g){
       const {now}=g
@@ -380,10 +377,11 @@ export const narrowsPhases=[
         g.talk(!sign || scuffed?'callNobody':sign==='jun'?'callJun':'callLee','callA')
       }
       if(scout && !scout.path?.length && now.did.includes('call') && g.once('climb')){
-        const way=bearing(p,point(0,117)),{x,d}=now.spot=field.nearest(p.x+1.9*Math.sin(way),p.d+1.9*Math.cos(way))
-        Object.assign(scout,{path:[[(scout.x+x)/2,(scout.d+d)/2,.8],[x,d]],speed:1.5})
+        const way=bearing(p,scout),far=Math.min(upTheSlope,distance(p,scout))
+        const {x,d}=now.spot=field.nearest(p.x+far*Math.sin(way),p.d+far*Math.cos(way))
+        Object.assign(scout,{path:[[x,d]],speed:1.5})
       }
-      if(now.spot && scout && !now.lookedAt && distance(scout,now.spot)<1.2){
+      if(now.spot && scout && !now.lookedAt && distance(scout,now.spot)<.5){
         now.lookedAt=clock
         Object.assign(scout,{path:null,watching:bearing(scout,p)+.5})
         g.voice=scout
@@ -393,7 +391,7 @@ export const narrowsPhases=[
       if(looked>3 && scout && !now.did.includes('goes')) scout.watching=bearing(scout,p)-.35
       if(looked>5.5 && g.once('goes')){
         g.talk('wind','callC')
-        if(scout) Object.assign(scout,{watching:null,path:[[-3,120],[1,116.6]],speed:1.9})
+        if(scout) Object.assign(scout,{watching:null,path:[[1,116.6]],speed:1.9})
       }
       // Whether or not anybody came back to say so, they come on in the end.
       if(halted && (looked>9 && !g.queue.length || g.since>70) && g.once('forward')){

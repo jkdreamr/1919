@@ -44,8 +44,10 @@ export function trailDistance(x,d){
 // The floor under the crest was cleared for terraces. Keep that view open.
 export const cleared=(x,d)=>d>150 && d<232 && x>-15 && x<25 || Math.abs(x)<9 && d>92 && d<126
 // From the ropes to the two white stones beside the lane (mountainPlaces.js):
-// whoever has to pull at the right moment has to see it.
-const watched=[[[-7.8,127],[1.9,107.4]],[[-7.8,127],[2.3,116.4]]]
+// whoever has to pull at the right moment has to see it. And from the knolls
+// down the lane, for whoever sits at the machine gun.
+const watched=[[[-7.8,127],[1.9,107.4]],[[-7.8,127],[2.3,116.4]],
+  ...[[11.6,129.6],[-13.6,127.3]].flatMap(gun=>[[1,98],[0,113],[-1,121]].map(at=>[gun,at]))]
 function placeDistance(x,d){
   let best=Infinity
   for(const p of Object.values(places)) best=Math.min(best,Math.hypot(x-p.x,d-p.d))

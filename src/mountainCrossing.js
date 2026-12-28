@@ -1,4 +1,5 @@
 import {bearing,distance,point} from './field.js'
+import {mindOf} from './fighters.js'
 import {emplace,relieve} from './machineGun.js'
 import {march} from './march.js'
 import {elders,villagers} from './mountainHollow.js'
@@ -276,11 +277,14 @@ export const crossingPhases=[
         g.build('gap')
         g.crash(g.things.gap,.5)
         g.log.bridge='down'
-        for(const a of g.hostile) if(Math.abs(a.x-30)<5 && Math.abs(a.d-226)<3){
+        for(const a of g.people) if(a.side<0 && a.hp && Math.abs(a.x-30)<5 && Math.abs(a.d-226)<3){
+          // Nobody comes back up out of that water.
+          Object.assign(a,{vital:false,downed:false})
           g.damage(a,200,{x:a.x,d:a.d,y:.6},g.p)
           g.emit('impact-water',point(a.x,a.d))
         }
-        for(const a of g.hostile) Object.assign(a,{path:null,guardPoint:g.field.nearest(Math.min(a.x,17+Math.random()*4),219+Math.random()*3)})
+        // Whoever is over already can't go back. He fights where he is.
+        for(const a of g.hostile) if(a.x<34) Object.assign(a,{path:null,guardPoint:g.field.nearest(Math.min(a.x,17+Math.random()*4),219+Math.random()*3)})
         g.now.dropped=g.clock
         g.talk('flood')
         g.checkpoint()
@@ -409,6 +413,8 @@ export const crossingPhases=[
       const {now,p,tags,things,clock}=g
       const {lee,dol,chilBok,mentor}=tags
       const enemies=g.hostile
+      // Nobody gives himself up to people who are running away.
+      for(const a of g.people) if(a.side<0 && a.hp) mindOf(a).stands=true
       if(now.step==='picket'){
         if(g.age>1.4 && g.once('stuck')) g.talk('stuck')
         if(now.whistleAt<clock && g.unit('picket').every(a=>a.calm)){
@@ -532,7 +538,7 @@ export const crossingPhases=[
       if(now.step==='drop'){
         this.sweep(g)
         for(const [i,a] of standing(g).entries()) if(a.x>34 && !a.path && !a.guardPoint) g.post(a.tag,...farbank[i])
-        if(now.dropped && clock-now.dropped>9 || p.d>238) g.breakOff(enemies,[18,190])
+        if(now.dropped && clock-now.dropped>9 || p.d>238) g.breakOff(enemies.filter(a=>a.x<34),[18,190])
         if(now.dropped && g.at([41,243],5)) g.next()
       }
     },

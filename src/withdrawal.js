@@ -429,6 +429,9 @@ export class Mountains extends Chapter {
     // Keep the farewell objective stable while F is timing this exchange.
     if(this.goal?.event==='goodbye' && this.complete) return
     this.phase.describe(this)
+    // With a man at his feet there is one thing to do, and E says what.
+    const fallen=this.action?.raise
+    if(fallen) this.mark(this.tags[fallen],'',this.hint)
     if(this.noticeUntil>this.clock) this.hint=this.notice
     if(!this.hold) this.action=this.interaction()
   }
@@ -665,7 +668,7 @@ export class Mountains extends Chapter {
       return
     }
     if(a===this.lean || a.borne || a===this.pair || a.stun>0) return
-    if(a.side<0 && a.path?.length) return tread(this,a,dt)
+    if(a.side<0 && a.path?.length && !a.retreating) return tread(this,a,dt)
     if(a.dest){
       if(a.side>=0 && !a.path) this.unstick(a)
       if(this.closeEnough(a,a.dest,.5,dt)) a.dest=null
