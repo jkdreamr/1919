@@ -112,7 +112,7 @@ export function foresee(game,from,height,path,seconds=fuse-swing){
 // ---- The player -----------------------------------------------------------
 const free=game=>!game.handsBusy && !game.swap && game.p.hp>0 && !game.manning && !game.hauling && !game.locked &&
   (game.kind==='long' || game.kind==='short')
-export const canThrow=game=>game.index>=4 && game.p.grenades>0 && free(game)
+export const canThrow=game=>game.p.grenades>0 && free(game)
 
 // Somebody else's, lying at his feet. There may be time to send it back.
 export function atFeet(game){
