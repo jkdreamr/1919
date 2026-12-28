@@ -540,7 +540,7 @@ export const chase={
         cavalry.send(1,[[66,-15.6],[50,-15.2],[44.5,-15.2],[41.6,-16.6]],8.2,{pen:market,end:hunting,top:8.6})
       }
       // Nobody on foot cares to be in there with a horse going round.
-      hunt.wary=cavalry.about.some(r=>r.mode==='hunt' || r.path?.length && near(ops,r,26)) && (p.d>-10 && ox.knock<3?2:4.2)
+      hunt.wary=cavalry.about.some(r=>r.mode==='hunt' || r.path?.length && near(ops,r,26)) && (p.d>-10?2:4.2)
       // Between the south end and the house there is one gap wide enough for a horse.
       for(const r of cavalry.about) r.roam=r.d<-25.5 && r.x<39.2?point(40,-26):r.d<-17.6?point(40.2,-16.6):null
       // The first one goes for somebody who isn't fast enough.
