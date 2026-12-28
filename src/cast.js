@@ -370,6 +370,8 @@ const resistanceCoats = [
 
 // People whose clothes are part of the story. Set as the activity of an actor.
 const outfits={
+  // Nam-il, two winters in the hills. Without it he and Dong-wook are one man in two coats.
+  namil:{whiskers:25,stubble:.62,hair:0x231d1b},
   // A tiger hunter from the hills: farm jacket, headcloth, no uniform at all.
   hunter:{coat:0xa3957a,trim:0xe9dfc8,tunic:false,wrap:true,whiskers:24,grey:true,hair:0x5d5752,puttees:0xc2b497,portrait:15,face:15},
   // An apron’s worth of town clothes on two men who own none.

@@ -148,7 +148,9 @@ function warningBell(scene,tex){
   }
 }
 
-function dispose(root){
+// Every retry and every new chapter clears the last scene with this. Whatever
+// it throws leaves the player on a paused screen for good.
+export function dispose(root){
   const materials=new Set(),geometries=new Set()
   root.traverse(o=>{
     if(o.isInstancedMesh) o.dispose()
@@ -349,7 +351,7 @@ function advanceStride(state,a,dt){
 
 // People the player has to know again at twenty metres, whatever role a
 // chapter gives them.
-const castAs={taesik:{role:'clerk'},okbun:{activity:'printer'},gran:{activity:'gran'}}
+const castAs={taesik:{role:'clerk'},okbun:{activity:'printer'},gran:{activity:'gran'},namil:{activity:'namil'}}
 // March in Seoul, a stone prison, the river in midwinter, August.
 const chills={0:.4,1:.32,2:.5,3:.45,4:.55,5:.5,6:.75,7:.6,8:0,9:1,10:0,11:.5}
 // How readily the ground lets go of dust, and the colour of it.

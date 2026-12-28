@@ -7,6 +7,8 @@ import {Battle} from '../src/battle.js'
 import {change,place,restoreThings,saveThings,strike} from '../src/objects.js'
 import {objectArt} from '../src/objectArt.js'
 import {layRoad} from '../src/raidLayout.js'
+import {prisonFloor} from '../src/prison.js'
+import {dispose} from '../src/view.js'
 
 const textures=new Proxy({},{get:(all,name)=>all[name]??=Object.assign(new T.Texture(),{userData:{}})})
 function scene(){
@@ -110,4 +112,17 @@ for(const [i,{top,...spec}] of specs.entries()){
   objects.sync(0)
   assert.equal(objects.entries.size,field.things.size)
   assert.ok(Math.abs(bounds(objects,'new').max.y-1.1)<.05)
+}
+
+// Clearing a scene for a retry or the next chapter never throws: the prison
+// floor is painted by its shader and has no picture of its own to give back.
+{
+  const world=new T.Scene(),floor=new T.Mesh(new T.PlaneGeometry(1,1),prisonFloor(textures,1))
+  floor.userData.localTexture=true
+  world.add(floor)
+  assert.equal(floor.material.map??null,null)
+  let cleared=0
+  floor.material.addEventListener('dispose',()=>cleared++)
+  dispose(world)
+  assert.equal(cleared,1)
 }

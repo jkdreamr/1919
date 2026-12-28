@@ -1267,7 +1267,6 @@ export class Art {
     const floor=new T.Mesh(floorShape,index===2?sharedFloorLight(prisonFloor(textures,quality),this.painted={value:quality?0:1}):earth)
     floor.rotation.x=-Math.PI/2
     floor.position.set(0,-.015,index===2?-17:-35)
-    if(index===2) floor.userData.localTexture=true
     floor.receiveShadow=true
     scene.add(floor)
     this.floor=floor
