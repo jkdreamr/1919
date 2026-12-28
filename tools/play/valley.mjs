@@ -254,7 +254,8 @@ export const act=(choices={})=>`(game,bot,plan)=>{
   if(event==='register' && !c.doors && !facts.alarm && (facts.warned?.length??0)>=2){
     // Goes to see what the soldiers want.
     const near=ops.enemies.reduce((x,y)=>!x || away(y)<away(x)?y:x,null)
-    if(near) return Object.assign(plan,{go:near,run:true,crouch:false}),true
+    // Not into the middle of them. They can see him well enough from there.
+    if(near) return Object.assign(plan,{go:near,near:17,face:near,run:true,crouch:false}),true
   }
   if(event==='flight' && !game.curtain){
     // Hands that know rice from cover: shoot, duck when hurt, tie what leaks.

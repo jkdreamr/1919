@@ -308,6 +308,7 @@ export const chapters=[
       live('Carry ten bowls into the police post','tray'),
       live('Take the last bowl to the telegraph man','pencil'),
       live('Take the day to Ok-bun','out'),
+      live('Lead the police away from Ok-bun','chase'),
       live('Count the money','hill')
     ]
   }

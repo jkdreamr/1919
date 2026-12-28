@@ -313,7 +313,8 @@ function whispers(ops,dt,input){
   const off=Math.abs(Math.atan2(Math.sin(bearing(p,man)-p.yaw),Math.cos(bearing(p,man)-p.yaw)))
   if(looking){
     ops.aim(null,'','Get your head down','C to keep low')
-    w.alarm=clamp(w.alarm+(low || w.t<back+.7?-dt*.5:dt*.8*hard),0,1)
+    // The first time there is a line to read before there is a key to press.
+    w.alarm=clamp(w.alarm+(low || w.t<back+(w.turns?.7:1.7)?-dt*.5:dt*.8*hard),0,1)
     w.seen=0
   }else{
     ops.aim(null,'','Tell Seong-ho when the soldier turns his back','Look over the woodpile at the soldier')

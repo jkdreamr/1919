@@ -444,6 +444,7 @@ const swing=(ops,i)=>{
 }
 function hang(ops){
   const {facts}=ops
+  if(facts.swung>ops.clock) facts.swung=ops.clock
   ops.prop('beam','beam',beam.x,beam.d)
   for(const [i,[u]] of ropes.entries()) ops.prop('rope'+i,facts.hit?.includes(i)?'rope':'hung',beam.x+u,beam.d,{y:2.38,roll:swing(ops,i).roll})
 }

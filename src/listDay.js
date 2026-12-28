@@ -208,7 +208,7 @@ const table=[
     ops.shoutAt=null
     return !line || (ops.once('bird',line),true)
   },
-  (ops,dt)=>ops.facts.spoons>=3 || ops.elapsed('eating',dt)>9,
+  (ops,dt)=>ops.facts.spoons>=3 || ops.elapsed('eating',dt)>(ops.facts.spoons?26:9),
   ops=>{
     ops.facts.eating=0
     if(ops.facts.spoons>=3) ops.game.deeds.add('grannyAte')
