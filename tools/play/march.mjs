@@ -108,7 +108,7 @@ const scenes=`({g,b,plan,ops,p,event,a,facts,away,who,tap,pick,goal})=>{
     if(pick.up && !facts.ox.done && away(who(facts.ox.prey))<7) return visit(who(facts.ox.prey)),plan.run=true,press('prey'),{special:true}
     // The door is shut: keep away from the wall, where a horse can’t get at him.
     if(facts.ox.knock<3 && p.d>-7.6) Object.assign(plan,{go:{x:34.6,d:-6.4},near:.5,run:true,face:cavalry.about[0]??{x:36,d:-3}})
-    const out=facts.ox.knock<3 && p.d>-7.6?{special:true}:follow('horses',[[28,-30],[31.6,-28.6],[33.6,-26.3],[34,-23.4,'hop'],[36,-20],[36,-17.2,'hop'],[35,-14.6],[34.9,-8],[36,-5],[36,-1.4],[35.6,1]])
+    const out=facts.ox.knock<3 && p.d>-7.6?{special:true}:follow('horses',[[28,-30],[31.6,-28.6],[33.6,-26.3],[Math.max(34,Math.min(38,p.x)),-23.4,'hop'],[36,-20],[36,-17.2,'hop'],[35,-14.6],[34.9,-8],[36,-5],[36,-1.4],[35.6,1]])
     const r=cavalry?.about.find(r=>r.phase==='charge' && away(r)<9)
     if(r && !gaping && !g.vault && b.skill>.25){
       const side=(p.x-r.x)*Math.cos(r.yaw)-(p.d-r.d)*Math.sin(r.yaw)>0?1:-1

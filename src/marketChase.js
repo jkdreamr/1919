@@ -118,8 +118,8 @@ function open(ops){
   if(tries.at!==game.step.event) Object.assign(tries,{at:game.step.event,n:0})
   ops.hunt.mercy=Math.min(.75,.25*Math.max(0,tries.n++-1))
   helpers(ops)
-  // Whoever got him last time gave him one more chance.
-  facts.grabs=Math.min(facts.grabs??0,1)
+  // Whoever got him last time gave him one more chance, and then a fresh start.
+  facts.grabs=ops.hunt.mercy?0:Math.min(facts.grabs??0,1)
   return true
 }
 // All that moves by itself, also in the breath between two scenes.
@@ -406,7 +406,8 @@ export const chase={
         ops.cavalry.send(0,[[46,-63],[28,-62.6],[23.6,-58],[22.7,-46],[22.7,-35],[24.4,-31],[29.4,-30.2]],8.4,{pen:market,end:hunting})
       }
       if(p.d<-15) ops.once('head',[K('말이다! 시장으로!','A horse! Into the market!')])
-      if(!lane.second && p.d<-6.5) lane.second=1,straggler(ops),enter(ops,[[13.4,-15.3],[18.4,-15.2],[21.6,-15.4]],{pace:5.4})
+      // Just behind him, never into his arms.
+      if(!lane.second && p.d<-10.4) lane.second=1,straggler(ops),enter(ops,[[13.4,-15.3],[18.4,-15.2],[21.6,-15.4]],{pace:5.4})
       // Somebody has gone down in front of him.
       if(!lane.fallen && weaver && !weaver.hidden && free(ops,'weaver')){
         if(near(ops,weaver,7)) ops.once('down',[V('발이… 발목이…','My ankle… I can’t…')])
@@ -446,7 +447,7 @@ export const chase={
     truce:true,
     enter(ops){ops.facts.ox??={}},
     resume(ops){
-      if(open(ops)) behind(ops,[[22.4,-24],[23.4,-21]])
+      if(open(ops)) behind(ops,[[22.4,-19],[23.4,-16]])
       const {ox}=ops.facts
       Object.assign(ox,{second:0,done:0,knock:0})
       ops.set('houseFront','barred')
@@ -508,7 +509,7 @@ export const chase={
           lead(ops,[[36,-4],[36,-1.4],[35.2,1.4],[35,2.4]],{lead:3})
         }
       }
-      ops.aim(p.d<-24?point(35,-22):house.front,'',p.d<-24?'Get over the rails':ox.knock<3 && p.d>-8?'Stay out of its way':'Get to the house',
+      ops.aim(p.d<-24?point(Math.max(33.4,Math.min(38,p.x)),-22):house.front,'',p.d<-24?'Get over the rails':ox.knock<3 && p.d>-8?'Stay out of its way':'Get to the house',
         cavalry.about.some(r=>r.phase==='charge')?'Out of its way!':'')
       return p.d>house.front.d+.5 && Math.abs(p.x-house.x)<4.2
     },

@@ -39,7 +39,8 @@ export class Visit extends Pilot {
     const step=game.objective
     const plan={near:.55,fight:false,crouch:false,interact:false,run:this.hurry||(this.time+this.pace)%12<4}
     const foes=enemies(game),hot=foes.filter(a=>!a.calm)
-    const danger=hot.some(a=>distance(a,p)<50)
+    // Nobody with soldiers at his heels stops to hear somebody out.
+    const danger=ops?.hunt?.chased || hot.some(a=>distance(a,p)<50)
     if(game.queue.length && !danger){
       if(this.hurry) plan.tap='KeyF'
       else if(!foes.length && !game.step?.live) return plan

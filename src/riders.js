@@ -10,15 +10,16 @@ import {bearing,clamp,distance,point} from './field.js'
 // between that it won't jump.
 const {sin,cos,max,min,abs,hypot,PI}=Math
 const around=a=>Math.atan2(sin(a),cos(a))
-const height=1.72
-export const eye=2.75
+// How far above his soles a standing man would touch the saddle.
+const hips=.77
+export const eye=2.3
 
 export function seatRider(r){
   const {man,yaw,speed,rolled}=r,up=bounce(speed,rolled),rear=r.rear??0
   if(!man) return
   const gallop=clamp((speed-3)/4,0,1)
   Object.assign(man,{x:r.x-(.06+.5*rear)*sin(yaw),d:r.d-(.06+.5*rear)*cos(yaw),yaw,hidden:!!r.hidden,
-    lift:saddle-.8*height*.98+up+.34*rear,pose:'ride',walk:0,path:null,dest:null,waypoint:null,seated:false,duck:0,
+    lift:saddle-hips+up+.34*rear,pose:'ride',walk:0,path:null,dest:null,waypoint:null,seated:false,duck:0,
     riding:{gallop,pull:max(r.pull??0,rear),beat:rolled*2.4,reach:r.reach??0}})
 }
 
@@ -52,7 +53,17 @@ export class Riders {
     for(const r of this.list) if(!r.hidden){
       const yaw=r.yaw,before=r.rolled
       if(r.mode==='path') this.follow(r,dt)
-      else if(r.mode==='hunt') this.hunt(r,dt)
+      else if(r.mode==='hunt'){
+        const {x,d}=r,{field}=this.game
+        this.hunt(r,dt)
+        // His shoulder slides along what he has run into.
+        if(!field.open(r.x,r.d,.3) && field.open(x,d,.3)){
+          if(field.open(r.x,d,.3)) r.d=d
+          else if(field.open(x,r.d,.3)) r.x=x
+          else Object.assign(r,{x,d})
+          Object.assign(r,{speed:min(r.speed,1.8),phase:'round'})
+        }
+      }
       else this.pace(r,0,dt)
       r.turn=dt?around(r.yaw-yaw)/dt:0
       r.rolled+=r.speed*dt
@@ -84,9 +95,11 @@ export class Riders {
     const off=abs(around(bearing(r,at)-r.yaw))
     this.pace(r,(at.pace??r.pace)*(off>.7?.55:1),dt)
   }
+  // Room at the end of it, and nothing on the way there: a rail is thin.
   clear(r,ahead,wide=.62){
-    const {field}=this.game
-    return field.open(r.x+ahead*sin(r.yaw),r.d+ahead*cos(r.yaw),wide)
+    const {field}=this.game,at=(s,wide)=>field.open(r.x+s*sin(r.yaw),r.d+s*cos(r.yaw),wide)
+    for(let s=.6;s<ahead;s+=.6) if(!at(s,.3)) return false
+    return at(ahead,wide)
   }
   // After him by himself: line up, go, overshoot, come round again.
   hunt(r,dt){

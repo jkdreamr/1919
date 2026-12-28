@@ -56,6 +56,7 @@ const buyers=[
     J('… 모르겠어요.','…I don’t know.')
   ]}
 ]
+const caught=buyers.find(b=>b.id==='rice').say()
 // His walk down the stalls and back. He looks where he is going.
 const rounds=[[.9,-8.4],[-1,-9.6],[-1.1,-17.4],[1,-19.2],[1.1,-12]]
 const hide=point(2.7,-3.6)
@@ -350,7 +351,9 @@ const beats={...streets,...chase,
         given.push(b.id)
         if(b.seller) game.invited.add(b.id)
         game.emit('paper',a)
-        ops.talk(b.say(ops),true)
+        // One question waits its turn. The rest of the talk is left behind.
+        const asked=game.queue.slice(1).filter(text=>caught.includes(text))
+        ops.talk([...asked,...b.say(ops)],true)
         // A hand that brushes past is nothing. Two people standing are a meeting.
         if(watched){
           facts.written.push(b.id)
